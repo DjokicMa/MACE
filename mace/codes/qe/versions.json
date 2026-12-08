@@ -1,0 +1,368 @@
+{
+ "schema": "mace.code_versions/1",
+ "code": "qe",
+ "reference": "7.4.1",
+ "floor": null,
+ "sources": [
+  {
+   "id": "qe",
+   "path": "tests/data/qe/MANIFEST.json",
+   "sha256": "ed596e961d16b44eea52f17ce43e4795f43d8d10b236d3d29ea20f97b0c35c2c"
+  },
+  {
+   "id": "qe_versions",
+   "path": "tests/data/qe/versions/VERDICTS.json",
+   "sha256": "ea0d82e5fd513d732c1d4b93c4a3d3f5cc7791b7069c528688f662a06fe89a7e"
+  },
+  {
+   "id": "rows",
+   "path": "tests/data/code_versions/manual_rows.json",
+   "sha256": "006f88286dc219f3a9b79d7cef2b1e9a5ba2698ee99d03a53acafd2ef6796ff3"
+  }
+ ],
+ "checks": [
+  {
+   "version": "7.2",
+   "what": "version detection from the pw.x banner (diamond PBE SCF)",
+   "evidence": [
+    "qe:F01_banner_72"
+   ]
+  },
+  {
+   "version": "7.3",
+   "what": "version detection from the pw.x banner (diamond PBE SCF)",
+   "evidence": [
+    "qe:F01_banner_73"
+   ]
+  },
+  {
+   "version": "7.3.1",
+   "what": "version detection from the pw.x banner (diamond PBE SCF)",
+   "evidence": [
+    "qe:F01_banner_731"
+   ]
+  },
+  {
+   "version": "7.2",
+   "what": "an antiferromagnetic NiO PBE SCF ran to completion and was read",
+   "evidence": [
+    "qe:F11_nio_afm_72"
+   ]
+  }
+ ],
+ "features": {
+  "calc_type:OPT": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.2": "checked",
+    "7.3": "checked",
+    "7.3.1": "checked",
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "qe_versions:OPT/diamond, relax",
+    "qe_versions:OPT/diamond, vc-relax",
+    "qe_versions:OPT/hBN monolayer, vc-relax 2Dxy"
+   ]
+  },
+  "calc_type:SP": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.2": "checked",
+    "7.3": "checked",
+    "7.3.1": "checked",
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "qe_versions:SP/NiO, antiferromagnetic",
+    "qe_versions:SP/bcc Fe, ferromagnetic",
+    "qe_versions:SP/diamond, HSE06-D3BJ",
+    "qe_versions:SP/diamond, PBE-D3BJ",
+    "qe_versions:SP/ethylene carbonate, 0D",
+    "qe_versions:SP/trans-polyacetylene, 1D"
+   ]
+  },
+  "keyword:diagonalization=ppcg": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "the ppcg diagonalization ends support in QE 7.5 (INPUT_PW 7.5)",
+   "evidence": [
+    "rows:qe-ppcg"
+   ]
+  },
+  "keyword:starting_magnetization>=1": {
+   "min_version": "7.3",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "starting_magnetization of 1 or more is a moment from QE 7.3 on",
+   "evidence": [
+    "rows:qe-magnetization"
+   ]
+  },
+  "method:B3LYP": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:BLYP": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:HSEsol": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "HSEsol runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:PBE0": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:PBESOL": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:PBESOL0": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "PBESOL0 runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:PWGGA": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:SCAN": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "SCAN runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:SCAN0": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "SCAN0 runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:SOGGA": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:SVWN": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "SVWN runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:TB09": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "TB09 runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:WCGGA": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "WCGGA runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:optB88-vdW": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:r2SCAN": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [
+    "libxc"
+   ],
+   "note": "r2SCAN runs in pw.x through libxc",
+   "evidence": [
+    "rows:qe-libxc"
+   ]
+  },
+  "method:rVV10": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:vdW-DF": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:vdW-DF-cx": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "method:vdW-DF2": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:functionals"
+   ]
+  },
+  "spin_mode:closed": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "7.4.1": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "offered:spin_modes"
+   ]
+  }
+ }
+}

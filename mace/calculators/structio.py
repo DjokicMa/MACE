@@ -2,8 +2,8 @@
 
 CIF, .d12, xyz/extxyz and POSCAR go through ``mace preopt``'s reader (the
 CIF's own space group and site map are kept, so an optimized structure can
-be written back in that group; a group-1 SLAB/POLYMER/MOLECULE deck and an
-extended XYZ keep their pbc; a deck whose geometry block edits the cell,
+be written back in that group; a SLAB deck in group 1, a POLYMER or MOLECULE
+deck and an extended XYZ keep their pbc; a deck whose geometry block edits the cell,
 such as SUPERCEL or ATOMREMO, is refused with the same words). Every other format the GUI opens
 (CRYSTAL outputs at any frame, xyz/extxyz, POSCAR, fort.34, gen, pdb, mol)
 goes through the GUI's reader; ase trajectories through ase.

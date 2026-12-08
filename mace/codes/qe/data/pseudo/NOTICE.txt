@@ -1,0 +1,28 @@
+The PseudoDojo pseudopotential tables bundled with MACE are licensed under the Creative Commons Attribution 4.0 International license (CC BY 4.0)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/legalcode
+Credit: PseudoDojo project (pseudo-dojo.org)
+
+Each .tar.xz archive beside this notice holds one PseudoDojo norm-conserving,
+scalar-relativistic table (ONCVPSP, standard accuracy, UPF), repackaged as xz,
+contents unchanged. MACE unpacks an archive read-only on first use and checks
+every file against the sha256 in the archive's manifest
+(mace/codes/qe/data/<family>.json).
+
+Tables
+  pseudodojo-nc-sr-pbe-0.4.tar.xz     PseudoDojo NC SR PBE v0.4.1, 72 files <El>_std.upf
+    from https://github.com/PseudoDojo/ONCVPSP-PBE-SR
+    at commit 823b18f7701b6303e0e69114eaa645173f706600
+  pseudodojo-nc-sr-pbesol-0.4.tar.xz  PseudoDojo NC SR PBEsol v0.4.1, 72 files <El>_std.upf
+    from https://github.com/PseudoDojo/ONCVPSP-PBEsol-SR
+    at commit a548e87ee70237ee42caa602abef395edead1d8b
+  pseudodojo-nc-sr-pbe-0.5.tar.xz     PseudoDojo NC SR PBE v0.5, 72 files <El>.upf
+    from https://www.pseudo-dojo.org/pseudos/nc-sr-05_pbe_standard_upf.tgz
+  The cutoff hints in the manifests come from each repository's standard.djson.
+
+Citation (please cite both when you publish results made with these tables)
+  M. J. van Setten, M. Giantomassi, E. Bousquet, M. J. Verstraete,
+  D. R. Hamann, X. Gonze and G.-M. Rignanese, The PseudoDojo: Training and
+  grading a 85 element optimized norm-conserving pseudopotential table,
+  Comput. Phys. Commun. 226, 39-54 (2018), doi:10.1016/j.cpc.2018.01.012.
+  D. R. Hamann, Optimized norm-conserving Vanderbilt pseudopotentials,
+  Phys. Rev. B 88, 085117 (2013), doi:10.1103/PhysRevB.88.085117.

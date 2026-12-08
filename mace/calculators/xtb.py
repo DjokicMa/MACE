@@ -83,7 +83,7 @@ class XTBBackend(base.Backend):
         if st.get("status") != "ready":
             raise base.CalcError(f"xtb: {st.get('reason') or st.get('status')}", kind="unavailable",
                                  hint=detect.xtb_hint(st))
-        per = periodicity(atoms)
+        per = periodicity(atoms, spec.dimensionality_vacuum_A)
         n = len(atoms)
         timeout = float(o.get("per_call_timeout") or (60.0 if m == "gfnff" else max(120.0, 1.0 * n)))
         threads = int(spec.threads or proc.default_threads())

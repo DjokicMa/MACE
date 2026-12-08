@@ -1,0 +1,16 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "XFAC",
+  "description": "X-ray structure factors: every reflection of the 5-90 degree pattern at Cu K-alpha, conventional cell, the SCF density",
+  "configuration": {
+    "calculation_type": "XFAC",
+    "reflections": "auto",
+    "cell": "conventional",
+    "wavelength": "CuKa",
+    "b_iso": 0.0,
+    "two_theta_range": [5.0, 90.0],
+    "density": "scf",
+    "xrdspec": false
+  }
+}

@@ -24,6 +24,8 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+from mace.utils import helpfmt
+
 TASKS = ("sp", "opt", "freq", "md", "charges")
 SETUP = {
     "uff": "UFF and UFF4MOF are built in: nothing to install.",
@@ -64,66 +66,79 @@ class _Parser(argparse.ArgumentParser):
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = _Parser(prog="mace calc", description="Force fields, tight binding, charges and ML potentials.")
+    p = _Parser(prog="mace calc", description="Force fields, tight binding, charges and ML potentials.",
+                formatter_class=helpfmt.MaceHelpFormatter)
     sub = p.add_subparsers(dest="cmd", parser_class=_Parser)
-    ls = sub.add_parser("list", help="the backends, their methods and what is installed")
-    ls.add_argument("--json", action="store_true")
+    ls = sub.add_parser("list", help="the backends, their methods and what is installed",
+                        formatter_class=helpfmt.MaceHelpFormatter)
+    ls.add_argument("--json", action="store_true", help="print the backends as JSON")
     ls.add_argument("--recheck", action="store_true", help="detect again (skip the caches)")
-    st = sub.add_parser("setup", help="how to install a backend")
-    st.add_argument("backend", nargs="?")
+    st = sub.add_parser("setup", help="how to install a backend", formatter_class=helpfmt.MaceHelpFormatter)
+    st.add_argument("backend", nargs="?", metavar="BACKEND", help="uff, eqeq, xtb, dftb or mlip (default: every backend)")
     for task in TASKS:
         t = sub.add_parser(task, help={"sp": "single point: energy, forces, stress",
                                        "opt": "geometry optimization (atoms, optionally the cell)",
                                        "freq": "frequencies by finite differences, harmonic thermochemistry",
                                        "md": "molecular dynamics (NVE, NVT Langevin, NPT Berendsen)",
-                                       "charges": "partial charges (EQeq, or xTB/DFTB+ charges)"}[task])
-        t.add_argument("input")
+                                       "charges": "partial charges (EQeq, or xTB/DFTB+ charges)"}[task],
+                           formatter_class=helpfmt.MaceHelpFormatter)
+        t.add_argument("input", metavar="INPUT", help="the structure: a CIF, .d12, CRYSTAL .out, xyz, POSCAR or fort.34")
         t.add_argument("-b", "--backend", required=task != "charges", default="eqeq" if task == "charges" else None,
-                       help="uff, eqeq, xtb, dftb, mlip (or uff4mof, gfn2, gfn1, gfnff, mlip:MODEL)")
-        t.add_argument("-m", "--method", help="uff4mof|uff, gfn2|gfn1|gfnff, skf|gfn2|gfn1, an ML model id")
-        t.add_argument("-o", "--output-dir", dest="outdir")
+                       metavar="NAME", help="uff, eqeq, xtb, dftb, mlip (or uff4mof, gfn2, gfn1, gfnff, mlip:MODEL)")
+        t.add_argument("-m", "--method", metavar="NAME", help="uff4mof|uff, gfn2|gfn1|gfnff, skf|gfn2|gfn1, an ML model id")
+        t.add_argument("-o", "--output-dir", dest="outdir", metavar="DIR", help="where the files go (default: next to INPUT)")
         t.add_argument("--force", action="store_true", help="overwrite existing output files")
         t.add_argument("--json", action="store_true", help="print the report as JSON on stdout")
-        t.add_argument("--frame", type=int, default=-1, help="which frame of a CRYSTAL output or trajectory")
-        t.add_argument("--device", default="auto", help="auto (GPU 0 when there is one), cpu or cuda:N (ML only)")
-        t.add_argument("--threads", type=int)
-        t.add_argument("--charge", type=int, default=None, help="total charge (default 0; OrbMol-v2 and UMA omol "
+        t.add_argument("--frame", type=int, default=-1, metavar="N", help="which frame of a CRYSTAL output or trajectory")
+        t.add_argument("--device", default="auto", metavar="NAME", help="auto (GPU 0 when there is one), cpu or cuda:N (ML only)")
+        t.add_argument("--threads", type=int, metavar="N", help="threads for xtb, dftb+ or the ML worker")
+        t.add_argument("--charge", type=int, default=None, metavar="Q", help="total charge (default 0; OrbMol-v2 and UMA omol "
                                                                  "read the deck or output when it is not given)")
-        t.add_argument("--uhf", type=int, default=None, help="unpaired electrons (xTB; ML: multiplicity - 1)")
-        t.add_argument("--multiplicity", type=int, default=None, help="spin multiplicity 2S+1 (OrbMol-v2, UMA omol)")
+        t.add_argument("--uhf", type=int, default=None, metavar="N", help="unpaired electrons (xTB; ML: multiplicity - 1)")
+        t.add_argument("--multiplicity", type=int, default=None, metavar="N", help="spin multiplicity 2S+1 (OrbMol-v2, UMA omol)")
         t.add_argument("--task-head", default=None, metavar="HEAD",
                        help="UMA's task head: omat, omol, oc20, odac, omc (default by dimensionality)")
-        t.add_argument("--time-limit", type=float, help="seconds of wall clock for the whole run")
+        t.add_argument("--time-limit", type=float, metavar="TIME", help="seconds of wall clock for the whole run")
+        t.add_argument("--vacuum-threshold", type=float, default=None, metavar="LENGTH",
+                       help="Å of empty space between atom surfaces (gap minus covalent radii) that makes an axis "
+                            "non-periodic (default 5)")
         t.add_argument("--debug", action="store_true", help="show the Python traceback when the calculation fails")
         if task == "opt":
-            t.add_argument("--fmax", type=float, default=0.02, help="eV/Å (default 0.02)")
-            t.add_argument("--steps", type=int, default=500)
-            t.add_argument("--relax-cell", action="store_true")
+            t.add_argument("--fmax", type=float, default=0.02, metavar="FORCE", help="eV/Å (default 0.02)")
+            t.add_argument("--steps", type=int, default=500, metavar="N", help="the step limit (default 500)")
+            t.add_argument("--relax-cell", action="store_true", help="relax the cell too (off: positions only)")
             t.add_argument("--keep-symmetry", action="store_true", help="FixSymmetry: keep the space group")
-            t.add_argument("--optimizer", default="fire", choices=("fire", "bfgs", "lbfgs"))
+            t.add_argument("--optimizer", default="fire", choices=("fire", "bfgs", "lbfgs"),
+                           help="ase's optimizer (default fire)")
         if task == "freq":
-            t.add_argument("--displacement", type=float, default=0.01, help="Å (default 0.01)")
+            t.add_argument("--displacement", type=float, default=0.01, metavar="LENGTH", help="Å (default 0.01)")
         if task in ("freq", "md"):
-            t.add_argument("--temperature", type=float, default=298.15 if task == "freq" else 300.0, help="K")
+            t.add_argument("--temperature", type=float, default=298.15, metavar="T", help="K (default 298.15)")
         if task == "md":
-            t.add_argument("--ensemble", default="nvt", choices=("nve", "nvt", "npt"))
-            t.add_argument("--timestep", type=float, default=1.0, help="fs (default 1)")
-            t.add_argument("--md-steps", type=int, default=1000)
-            t.add_argument("--friction", type=float, default=0.01, help="1/fs, Langevin (default 0.01)")
-            t.add_argument("--pressure", type=float, default=1.01325, help="bar, NPT (default 1 atm)")
-            t.add_argument("--interval", type=int, default=10, help="steps between saved frames")
-            t.add_argument("--seed", type=int)
-        g = t.add_argument_group("backend options")
-        g.add_argument("--kpts", help="DFTB+: a k-point grid, e.g. 4,4,4 (default from --kpoint-density)")
-        g.add_argument("--kpoint-density", type=float, help="DFTB+: n_i = ceil(D / |a_i|), D in Å (default 20)")
-        g.add_argument("--skf-dir", help="DFTB+ skf: the Slater-Koster set (else MACE_DFTB_SKF)")
+            t.add_argument("--ensemble", default="nvt", choices=("nve", "nvt", "npt"),
+                           help="NVE, NVT (Langevin; default) or NPT (Berendsen)")
+            t.add_argument("--timestep", type=float, default=1.0, metavar="TIME", help="fs (default 1)")
+            t.add_argument("--md-steps", type=int, default=1000, metavar="N", help="the number of steps (default 1000)")
+            t.add_argument("--friction", type=float, default=0.01, metavar="RATE", help="1/fs, Langevin (default 0.01)")
+            t.add_argument("--pressure", type=float, default=1.01325, metavar="P", help="bar, NPT (default 1 atm)")
+            t.add_argument("--taut", type=float, metavar="TIME",
+                           help="NPT (Berendsen): temperature coupling time, fs (default 100)")
+            t.add_argument("--taup", type=float, metavar="TIME",
+                           help="NPT (Berendsen): pressure coupling time, fs (default 1000)")
+            t.add_argument("--interval", type=int, default=10, metavar="N", help="steps between saved frames")
+            t.add_argument("--seed", type=int, metavar="N", help="the random seed of the starting velocities")
+        g = t.add_argument_group("Backend options")
+        g.add_argument("--kpts", metavar="GRID", help="DFTB+: a k-point grid, e.g. 4,4,4 (default from --kpoint-density)")
+        g.add_argument("--kpoint-density", type=float, metavar="D", help="DFTB+: n_i = ceil(D / |a_i|), D in Å (default 20)")
+        g.add_argument("--skf-dir", metavar="DIR", help="DFTB+ skf: the Slater-Koster set (else MACE_DFTB_SKF)")
         g.add_argument("--engine", choices=("xtb", "tblite"), help="xTB: the xtb program (default) or tblite")
         g.add_argument("--uff-charges", choices=("none", "eqeq"), help="UFF: fixed point charges (default none)")
-        g.add_argument("--cutoff", type=float, help="UFF: van der Waals and Coulomb cutoff, Å (default 12.5)")
-        g.add_argument("--charge-centers", help="EQeq: e.g. Zn=2,Cu=1 (defaults: the paper's)")
-        g.add_argument("--eqeq-method", choices=("auto", "ewald", "direct", "nonperiodic"))
-        g.add_argument("--gpu-mem-fraction", type=float, help="ML: share of the GPU's memory (default 0.5)")
-        g.add_argument("--dtype", help="ML: float32 or float64 (default: the model's)")
+        g.add_argument("--cutoff", type=float, metavar="LENGTH", help="UFF: van der Waals and Coulomb cutoff, Å (default 12.5)")
+        g.add_argument("--charge-centers", metavar="LIST", help="EQeq: e.g. Zn=2,Cu=1 (defaults: the paper's)")
+        g.add_argument("--eqeq-method", choices=("auto", "ewald", "direct", "nonperiodic"),
+                       help="EQeq: the Coulomb sums (default auto: Ewald for a 3D cell, direct sums otherwise)")
+        g.add_argument("--gpu-mem-fraction", type=float, metavar="X", help="ML: share of the GPU's memory (default 0.5)")
+        g.add_argument("--dtype", metavar="TYPE", help="ML: float32 or float64 (default: the model's)")
         if task != "charges":
             g.add_argument("--model-file", metavar="PATH",
                            help="ML: a model file you already have (with -b mlip); read where it is, never copied")
@@ -132,7 +147,7 @@ def _parser() -> argparse.ArgumentParser:
             g.add_argument("--model-license-ok", action="store_true",
                            help="ML: you hold --model-file's license and it allows this use (MACE cannot check it)")
         g.add_argument("--option", action="append", default=[], metavar="KEY=VALUE",
-                       help="any other backend option (repeatable)")
+                       help="any other backend option (repeatable; default: none)")
     return p
 
 
@@ -170,21 +185,28 @@ def cmd_list(args) -> int:
         print(json.dumps({"backends": rows, "gpus": gpus, "device_default": device.default_text()}, indent=2,
                          default=str))
         return 0
-    print("mace calc backends (the ML potentials are third-party models, unrelated to this MACE tool)")
-    print(f"Device for ML potentials: {device.default_text()}")
+    from mace.preopt import detect
+    from mace.utils import ui
+
+    def say(line: str = "", indent: int = 2) -> None:
+        print(ui.wrap(line, indent=indent))           # wrapped on a terminal; piped output is as it was
+    say("mace calc backends (the ML potentials are third-party models, unrelated to this MACE tool)")
+    say(f"Device for ML potentials: {device.default_text()}")
     for r in rows:
-        print()
-        print(f"  {r['name']}: {r['label']}  [{', '.join(r['tasks'])}]")
-        print(f"      license: {r['license']}")
+        say()
+        say(f"  {r['name']}: {r['label']}  [{', '.join(r['tasks'])}]")
+        say(f"      license: {r['license']}")
         shown = set()
         for m in r["methods"]:
             mark = " (default)" if m.get("default") else ""
-            st = "ready" if m.get("available") else (m.get("reason") or m.get("status") or "not available")
-            print(f"    {r['name']} -m {m['id']}{mark}")
-            print(f"        {m['label']}; {st}" + (f" ({m['version']})" if m.get("version") and m.get("available") else ""))
+            st = "ready" if m.get("available") else (m.get("reason") or (detect.status_words(m["status"])
+                                                                         if m.get("status") else "not available"))
+            say(f"    {r['name']} -m {m['id']}{mark}")
+            say(f"        {m['label']}; {st}" + (f" ({m['version']})" if m.get("version") and m.get("available") else ""))
             if not m.get("available") and m.get("hint") and m["hint"] not in shown:
                 shown.add(m["hint"])
-                print(f"        next: {m['hint']}")
+                for i, line in enumerate(detect.next_lines(m["hint"], " " * 8)):
+                    say(line, indent=6 if i == 0 else 0)
     return 0
 
 
@@ -240,10 +262,10 @@ def cmd_task(args) -> int:
         _err(f"mace calc: error: {exc}")
         return 2
     for k in ("fmax", "steps", "relax_cell", "keep_symmetry", "optimizer", "displacement", "temperature",
-              "ensemble", "timestep", "md_steps", "friction", "pressure", "interval", "seed"):
+              "ensemble", "timestep", "md_steps", "friction", "pressure", "taut", "taup", "interval", "seed"):
         if hasattr(args, k) and getattr(args, k) is not None:
             setattr(spec, k, getattr(args, k))
-    for k in ("fmax", "displacement", "timestep", "time_limit"):
+    for k in ("fmax", "displacement", "timestep", "taut", "taup", "time_limit"):
         v = getattr(spec, k)
         if v is not None and not v > 0:
             _err(f"mace calc: error: --{k.replace('_', '-')} must be positive")
@@ -251,6 +273,14 @@ def cmd_task(args) -> int:
     if spec.steps < 1 or spec.md_steps < 1 or spec.interval < 1 or (spec.threads is not None and spec.threads < 1):
         _err("mace calc: error: step counts and --threads must be at least 1")
         return 2
+    from mace.core.dimensionality import DIM_VACUUM_A, detect
+    vt = DIM_VACUUM_A if args.vacuum_threshold is None else args.vacuum_threshold
+    try:
+        detect(((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), [], [], vt)    # detect's own check of the value
+    except ValueError as exc:
+        _err(f"mace calc: error: --vacuum-threshold: {exc}")
+        return 2
+    spec.dimensionality_vacuum_A = vt
     if args.device != "auto":
         from mace.preopt import mlip_client
         try:

@@ -1,0 +1,16 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "TRANSPORT",
+  "description": "Transport coefficients (BOLTZTRA): 100 to 800 K in steps of 50 K, the chemical potential within 2 eV of the Fermi level, relaxation time 10 fs",
+  "configuration": {
+    "calculation_type": "TRANSPORT",
+    "transport_type": "conductivity",
+    "temperature_range": [100, 800, 50],
+    "mu_range": [-2.0, 2.0, 0.01],
+    "mu_reference": "fermi",
+    "mu_range_type": "auto_fermi",
+    "tdf_range": [-5.0, 5.0, 0.01],
+    "relaxation_time": 10
+  }
+}

@@ -8,7 +8,9 @@ In order:
 2. the file the structure came from: a .d12 deck (no CHARGED, CHEMOD or
    DOPING: neutral; SPINLOCK n: n unpaired electrons) or a CRYSTAL .out (the
    charge from N. OF ELECTRONS PER CELL and the atomic numbers when no
-   effective core potential hides core electrons; the spin from ALPHA-BETA
+   effective core potential hides core electrons, or, when the deck beside
+   it has DOPING, from the electron count of its last Mulliken analysis: the
+   header counts the electrons before the doping; the spin from ALPHA-BETA
    ELECTRONS LOCKED TO, else the last TOTAL ATOMIC SPINS of a spin-polarized
    run);
 3. otherwise charge 0 and the lowest multiplicity the electron count allows
@@ -21,13 +23,8 @@ each came from.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-
-_ELECTRONS = re.compile(r"N\. OF ELECTRONS PER CELL\s+(\d+)")
-_LOCKED = re.compile(r"ALPHA-BETA ELECTRONS LOCKED TO\s+(-?\d+)")
-_FLOAT = re.compile(r"^-?\d+\.\d+$")
 
 
 def needs(model: Dict[str, Any], task: Optional[str] = None) -> bool:
@@ -45,70 +42,10 @@ def default_task(model: Dict[str, Any], atoms) -> Optional[str]:
     return td[str(int(sum(bool(x) for x in atoms.pbc)))]
 
 
-def _deck(path: Path) -> Dict[str, Any]:
-    from mace.preopt import deckscan
-    text = path.read_text(errors="replace")
-    scan = deckscan.scan(text)
-    out: Dict[str, Any] = {"charge": None, "uhf": None, "what": path.name, "notes": []}
-    if scan["charge_records"]:
-        out["notes"].append(f"the deck is charged ({'/'.join(scan['charge_records'])}) but states no net charge MACE "
-                            "can read: give it (--charge)")
-    else:
-        out["charge"] = 0
-    lines = [ln.strip() for ln in text.splitlines()]
-    for i, ln in enumerate(lines):
-        if ln.upper() == "SPINLOCK" and i + 1 < len(lines):
-            tok = lines[i + 1].split()
-            try:
-                out["uhf"] = abs(int(tok[0]))
-            except (IndexError, ValueError):
-                pass
-            break
-    return out
-
-
-def _out(path: Path) -> Dict[str, Any]:
-    text = path.read_text(errors="replace")
-    out: Dict[str, Any] = {"charge": None, "uhf": None, "what": path.name, "notes": []}
-    m = _ELECTRONS.search(text)
-    if m:
-        try:
-            from mace.gui.structures import read_structure
-            nums = [int(n) for n in read_structure(path, 0)["numbers"]]
-        except Exception:
-            nums = []
-        if nums and all(n < 100 for n in nums):
-            out["charge"] = sum(nums) - int(m.group(1))
-        elif nums:
-            out["notes"].append("effective core potentials hide core electrons: the charge is not read from the output")
-    m = _LOCKED.search(text)
-    if m:
-        out["uhf"] = abs(int(m.group(1)))
-    else:
-        spins = _last_total_spins(text)
-        if spins is not None:
-            out["uhf"] = abs(int(round(spins)))
-    return out
-
-
-def _last_total_spins(text: str) -> Optional[float]:
-    """The sum of the last TOTAL ATOMIC SPINS table (Mulliken), or None."""
-    lines = text.splitlines()
-    idx = [i for i, ln in enumerate(lines) if ln.strip().startswith("TOTAL ATOMIC SPINS")]
-    if not idx:
-        return None
-    vals: List[float] = []
-    for ln in lines[idx[-1] + 1:]:
-        tok = ln.split()
-        if not tok or not all(_FLOAT.match(t) for t in tok):
-            break
-        vals += [float(t) for t in tok]
-    return sum(vals) if vals else None
-
-
 def from_file(path) -> Optional[Dict[str, Any]]:
     """{charge, uhf, what, notes} read from the structure's file, or None
-    (a CIF, an xyz, ...: no charge or spin in it)."""
+    (a CIF, an xyz, ...: no charge or spin in it). A .d12 deck and a CRYSTAL
+    output are read by CRYSTAL's own reader, ``mace.codes.crystal.charge``."""
     if not path:
         return None
     p = Path(path)
@@ -116,10 +53,11 @@ def from_file(path) -> Optional[Dict[str, Any]]:
         return None
     suffix = p.suffix.lower()
     try:
+        from mace.codes.crystal import charge
         if suffix == ".d12":
-            return _deck(p)
+            return charge.deck(p)
         if suffix in (".out", ".o", ".log"):
-            return _out(p)
+            return charge.output(p)
     except Exception:
         return None
     return None

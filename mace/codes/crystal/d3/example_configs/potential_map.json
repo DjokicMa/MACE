@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "POTENTIAL",
+  "description": "2D potential map (POTM): the plane through the cell's origin and its first two lattice vectors, 50 points along B-A",
+  "configuration": {
+    "calculation_type": "POTENTIAL",
+    "type": "POTM",
+    "derivative_order": 0,
+    "itol": 5,
+    "n_points": 50,
+    "map_coord_type": "F",
+    "map_points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "COOP",
+  "description": "Bonding populations: COOP and COHP of the symmetry-distinct bonded pairs, bands by index",
+  "configuration": {
+    "calculation_type": "COOP",
+    "quantity": "both",
+    "interactions": "bonds",
+    "energy_range": "bands",
+    "n_points": "auto",
+    "npol": 14
+  }
+}

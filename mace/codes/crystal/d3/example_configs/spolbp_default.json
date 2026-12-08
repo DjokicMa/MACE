@@ -1,0 +1,11 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "SPOLBP",
+  "description": "Spontaneous polarization by the Berry phase: the parents' NEWK mesh (IS at least 4); set reference to the reference structure's SCF output",
+  "configuration": {
+    "calculation_type": "SPOLBP",
+    "reference": null,
+    "newk": "auto"
+  }
+}

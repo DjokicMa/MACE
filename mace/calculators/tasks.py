@@ -138,22 +138,20 @@ class _Clock:
             self.progress(max(0.0, min(1.0, frac)), text)
 
 
-def periodicity(atoms) -> int:
+def periodicity(atoms, vacuum_A: Optional[float] = None) -> int:
     """Periodic axes with real material along them. A slab, polymer or
     molecule given with its pbc (a SLAB/POLYMER/MOLECULE deck, an extended
     XYZ with pbc="T T F", the GUI's non-3D documents) has its periodic axes;
-    in a cell periodic in 3D, an axis with a vacuum gap of 5 Å or more counts
-    as non-periodic (a molecule or slab in a box)."""
+    in a cell periodic in 3D, an axis with at least ``vacuum_A`` Å of empty
+    space between atom surfaces (gap minus covalent radii; ``--vacuum-threshold``;
+    default 5) counts as non-periodic (a molecule or slab in a box)."""
     pbc = [bool(p) for p in atoms.pbc]
     if not any(pbc) or atoms.cell.rank < 3:
         return 0
     if not all(pbc):
         return sum(pbc)
-    try:
-        from mace.preopt.core import vacuum_axes
-        vac = set(vacuum_axes(atoms))
-    except Exception:
-        vac = set()
+    from mace.preopt.core import vacuum_axes
+    vac = set(vacuum_axes(atoms, vacuum_A))
     return sum(1 for i, p in enumerate(pbc) if p and i not in vac)
 
 
@@ -204,7 +202,7 @@ def single_point(atoms, calc, spec, clock) -> CalcResult:
     a = atoms.copy()
     a.calc = calc
     clock.report(0.1, "computing", force=True)
-    e, f, s, q = _props(a, calc, periodicity(a) == 3)
+    e, f, s, q = _props(a, calc, periodicity(a, spec.dimensionality_vacuum_A) == 3)
     _check_finite(e, f)
     return CalcResult("sp", spec.backend, spec.method, atoms=a, energy=e, forces=f, stress=s, charges=q)
 
@@ -227,7 +225,7 @@ def optimize(atoms, calc, spec, clock) -> CalcResult:
             else:
                 obj = _cell_filter(a, mask)
                 warnings.append("only the periodic directions of the cell relax")
-        elif periodicity(a) < 3:
+        elif periodicity(a, spec.dimensionality_vacuum_A) < 3:
             warnings.append("the cell has vacuum (a slab or a molecule in a box): the cell is kept fixed")
         else:
             obj = _cell_filter(a)
@@ -255,7 +253,7 @@ def optimize(atoms, calc, spec, clock) -> CalcResult:
     final.set_constraint()
     frames.append(final.copy())
     final.calc = calc
-    e, f, s, q = _props(final, calc, periodicity(final) == 3)
+    e, f, s, q = _props(final, calc, periodicity(final, spec.dimensionality_vacuum_A) == 3)
     r = CalcResult("opt", spec.backend, spec.method, atoms=final, energy=e, forces=f, stress=s, charges=q,
                    converged=bool(converged), steps=steps, trajectory=frames, log=log, warnings=warnings,
                    stopped=stopped)
@@ -282,7 +280,7 @@ def frequencies(atoms, calc, spec, clock) -> CalcResult:
     h = float(spec.displacement)
     if not h > 0:
         raise base.CalcError("the displacement must be positive", kind="usage")
-    e0, f0, s0, q0 = _props(a, calc, periodicity(a) == 3)
+    e0, f0, s0, q0 = _props(a, calc, periodicity(a, spec.dimensionality_vacuum_A) == 3)
     _check_finite(e0, f0)
     H = np.zeros((3 * n, 3 * n))
     total = 6 * n
@@ -312,7 +310,7 @@ def frequencies(atoms, calc, spec, clock) -> CalcResult:
     f = _freq_factor()
     freq = np.sign(w) * np.sqrt(np.abs(w)) * f
     modes = (v / np.sqrt(m)[:, None]).T.reshape(3 * n, n, 3)
-    per = periodicity(a)
+    per = periodicity(a, spec.dimensionality_vacuum_A)
     n_zero = 3 if per == 3 else (6 if n > 2 else 5)
     if per in (1, 2):
         n_zero = 3
@@ -326,6 +324,7 @@ def frequencies(atoms, calc, spec, clock) -> CalcResult:
     if r.report["fmax_at_reference_eV_A"] > 0.05:
         r.warnings.append(f"the structure is not at a minimum (fmax {r.report['fmax_at_reference_eV_A']:.3f} eV/Å): "
                           "optimize it first for meaningful frequencies")
+        r.report["thermo_note"] = r.warnings[-1]     # the GUI's ZPE and F vib rows carry it (one sentence)
     return r
 
 
@@ -361,7 +360,7 @@ def molecular_dynamics(atoms, calc, spec, clock) -> CalcResult:
     from ase.md.velocitydistribution import MaxwellBoltzmannDistribution, Stationary, ZeroRotation
     a = atoms.copy()
     a.calc = calc
-    per = periodicity(a)
+    per = periodicity(a, spec.dimensionality_vacuum_A)
     rng = np.random.default_rng(spec.seed)
     T = float(spec.temperature)
     if T > 0:
@@ -384,7 +383,8 @@ def molecular_dynamics(atoms, calc, spec, clock) -> CalcResult:
         from ase.md.nptberendsen import NPTBerendsen
         comp = float((spec.options or {}).get("compressibility_per_bar", 4.57e-5))
         dyn = NPTBerendsen(a, dt, temperature_K=T, pressure_au=float(spec.pressure) * units.bar,
-                           taut=100 * units.fs, taup=1000 * units.fs, compressibility_au=comp / units.bar)
+                           taut=float(spec.taut) * units.fs, taup=float(spec.taup) * units.fs,
+                           compressibility_au=comp / units.bar)
     else:
         raise base.CalcError(f"ensemble is nve, nvt or npt, not {spec.ensemble!r}", kind="usage")
     nsteps = int(spec.md_steps)
@@ -618,7 +618,34 @@ def provenance(be, method: str, spec: base.CalcSpec, r: CalcResult) -> Dict[str,
     for k in ("device_text", "versions", "code_version"):
         if r.report.get(k) is not None:
             p[k] = r.report[k]
+    p.update(_method_keys(be, method, spec, p))
     return p
+
+
+def _method_keys(be, method: str, spec: base.CalcSpec, p: Dict[str, Any]) -> Dict[str, Any]:
+    """The structured method record of a run (CORE CS2-CS3): ``method_descriptor``, ``method_fingerprint`` and
+    ``calculation`` (code and calc type). Inert extras of the provenance: any failure gives ``{}``, so
+    a run never fails because of them."""
+    try:
+        import dataclasses
+        from mace.codes import code_for_backend
+        from mace import methods
+        from mace.core.calculation import from_calcspec
+        from mace.core.methods import MethodDescriptor
+        code = code_for_backend(be.name)
+        run = dataclasses.replace(spec, backend=be.name, method=method)
+        if str(method).startswith("user:"):         # --model-file: no registry id, identity by content
+            desc = MethodDescriptor("mlip", "user:" + p["weights_sha256"] if p.get("weights_sha256") else method,
+                                    source="user")
+            cs = from_calcspec(run, method=desc, code=code)
+        else:
+            cs = methods.calculation_from_calcspec(run, code=code)
+        return {"method_descriptor": cs.method.to_dict(), "method_fingerprint": cs.method.fingerprint(),
+                "calculation": {"code": cs.code, "calc_type": cs.calc_type}}
+    except Exception:
+        import logging
+        logging.getLogger(__name__).debug("method record not written", exc_info=True)
+        return {}
 
 
 # --------------------------------------------------------------------------- files

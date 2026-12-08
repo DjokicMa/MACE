@@ -1,0 +1,577 @@
+{
+ "schema": "mace.code_versions/1",
+ "code": "crystal",
+ "reference": "23 v1.0.1",
+ "floor": null,
+ "sources": [
+  {
+   "id": "crystal17",
+   "path": "tests/data/crystal17/VERDICTS.json",
+   "sha256": "81ff2984bdf1c241a60d18200a8e3b4277bbc2adaf58862ec44f3554092605c1"
+  },
+  {
+   "id": "rows",
+   "path": "tests/data/code_versions/manual_rows.json",
+   "sha256": "006f88286dc219f3a9b79d7cef2b1e9a5ba2698ee99d03a53acafd2ef6796ff3"
+  }
+ ],
+ "checks": [
+  {
+   "version": "17 v1.0.2",
+   "what": "7 calculation types of the example suite read the same and 7 with a recorded difference; 27 of its decks stop on BASISSET SOLDEF2MSVP; 22 are untested (the deck they start from stopped)",
+   "evidence": [
+    "crystal17"
+   ]
+  }
+ ],
+ "features": {
+  "calc_type:BAND": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "crystal17:BAND/diamond"
+   ]
+  },
+  "calc_type:CHARGE+POTENTIAL": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "crystal17:CHARGE+POTENTIAL/diamond"
+   ]
+  },
+  "calc_type:COOP": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "not checked on CRYSTAL 17",
+   "evidence": [
+    "rows:c23-run-coop"
+   ]
+  },
+  "calc_type:CPHF": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL17 does not print the exchange and correlation energies",
+   "evidence": [
+    "crystal17:CPHF/diamond"
+   ]
+  },
+  "calc_type:DOSS": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "crystal17:DOSS/diamond"
+   ]
+  },
+  "calc_type:ELASTIC": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL17 does not print the exchange and correlation energies",
+   "evidence": [
+    "crystal17:ELASTIC/diamond"
+   ]
+  },
+  "calc_type:EOS": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL17 does not print the exchange and correlation energies",
+   "evidence": [
+    "crystal17:EOS/diamond"
+   ]
+  },
+  "calc_type:FREQ": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "crystal17:FREQ/diamond"
+   ]
+  },
+  "calc_type:OPT": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "crystal17:OPT/diamond"
+   ]
+  },
+  "calc_type:ORBITALS": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "",
+   "evidence": [
+    "crystal17:ORBITALS/diamond"
+   ]
+  },
+  "calc_type:PHONON_BAND": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "the supercell's SCF energy differs by 2.27e-8 Ha",
+   "evidence": [
+    "crystal17:PHONON_BAND/diamond"
+   ]
+  },
+  "calc_type:PHONON_DOS": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "the supercell's SCF energy differs by 2.27e-8 Ha",
+   "evidence": [
+    "crystal17:PHONON_DOS/diamond",
+    "rows:c17-new-vdos"
+   ]
+  },
+  "calc_type:QHA": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL17 prints the Grueneisen-model table without its volume column",
+   "evidence": [
+    "crystal17:QHA/diamond",
+    "rows:c17-new-qha"
+   ]
+  },
+  "calc_type:SP": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL17 does not print the exchange and correlation energies",
+   "evidence": [
+    "crystal17:SP/diamond"
+   ]
+  },
+  "calc_type:SPOLBP": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "not checked on CRYSTAL 17",
+   "evidence": [
+    "rows:c23-run-spolbp"
+   ]
+  },
+  "calc_type:TRANSPORT": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {
+    "17": "checked",
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL 17 added electronic transport properties",
+   "evidence": [
+    "crystal17:TRANSPORT/diamond",
+    "rows:c17-new-transport"
+   ]
+  },
+  "calc_type:XFAC": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "not checked on CRYSTAL 17",
+   "evidence": [
+    "rows:c23-run-xfac"
+   ]
+  },
+  "method:B1B95": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the B1B95 functional",
+   "evidence": [
+    "rows:c23-new-b95"
+   ]
+  },
+  "method:CAM-B3LYP": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 17 added the CAM-B3LYP range-separated hybrid",
+   "evidence": [
+    "rows:c17-new-hybrids"
+   ]
+  },
+  "method:HF3C": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 17 added the HF-3c and PBEh-3c composite methods",
+   "evidence": [
+    "rows:c17-new-3c"
+   ]
+  },
+  "method:HFSOL3C": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the sol-3c composite methods and their basis sets",
+   "evidence": [
+    "crystal17:CPHF/EC",
+    "crystal17:CPHF/hBN",
+    "crystal17:CPHF/polyacetylene",
+    "crystal17:ELASTIC/hBN",
+    "crystal17:ELASTIC/polyacetylene",
+    "crystal17:FREQ/EC",
+    "crystal17:FREQ/SOD",
+    "crystal17:FREQ/hBN",
+    "crystal17:FREQ/polyacetylene",
+    "crystal17:OPT/4LG_AA",
+    "crystal17:OPT/EC",
+    "crystal17:OPT/SOD",
+    "crystal17:OPT/graphene",
+    "crystal17:OPT/hBN",
+    "crystal17:OPT/polyacetylene",
+    "crystal17:PHONON_BAND/hBN",
+    "crystal17:PHONON_BAND/polyacetylene",
+    "crystal17:PHONON_DOS/EC",
+    "crystal17:PHONON_DOS/hBN",
+    "crystal17:PHONON_DOS/polyacetylene",
+    "crystal17:QHA/hBN",
+    "crystal17:QHA/polyacetylene",
+    "crystal17:SP/EC",
+    "crystal17:SP/SOD",
+    "crystal17:SP/graphene",
+    "crystal17:SP/hBN",
+    "crystal17:SP/polyacetylene",
+    "rows:c23-new-sol3c"
+   ]
+  },
+  "method:HSESOL3C": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL 23 added the sol-3c composite methods and their basis sets",
+   "evidence": [
+    "crystal17:CPHF/EC",
+    "crystal17:CPHF/hBN",
+    "crystal17:CPHF/polyacetylene",
+    "crystal17:ELASTIC/hBN",
+    "crystal17:ELASTIC/polyacetylene",
+    "crystal17:FREQ/EC",
+    "crystal17:FREQ/SOD",
+    "crystal17:FREQ/hBN",
+    "crystal17:FREQ/polyacetylene",
+    "crystal17:OPT/4LG_AA",
+    "crystal17:OPT/EC",
+    "crystal17:OPT/SOD",
+    "crystal17:OPT/graphene",
+    "crystal17:OPT/hBN",
+    "crystal17:OPT/polyacetylene",
+    "crystal17:PHONON_BAND/hBN",
+    "crystal17:PHONON_BAND/polyacetylene",
+    "crystal17:PHONON_DOS/EC",
+    "crystal17:PHONON_DOS/hBN",
+    "crystal17:PHONON_DOS/polyacetylene",
+    "crystal17:QHA/hBN",
+    "crystal17:QHA/polyacetylene",
+    "crystal17:SP/EC",
+    "crystal17:SP/SOD",
+    "crystal17:SP/graphene",
+    "crystal17:SP/hBN",
+    "crystal17:SP/polyacetylene",
+    "rows:c23-new-sol3c",
+    "rows:c23-run-hsesol3c"
+   ]
+  },
+  "method:LC-BLYP": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 17 added the LC-BLYP range-separated hybrid",
+   "evidence": [
+    "rows:c17-new-hybrids"
+   ]
+  },
+  "method:MN15": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the MN15 functional",
+   "evidence": [
+    "rows:c23-new-mn15"
+   ]
+  },
+  "method:MN15L": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the MN15L functional",
+   "evidence": [
+    "rows:c23-new-mn15"
+   ]
+  },
+  "method:PBEH3C": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 17 added the HF-3c and PBEh-3c composite methods",
+   "evidence": [
+    "rows:c17-new-3c"
+   ]
+  },
+  "method:PBESOL03C": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the sol-3c composite methods and their basis sets",
+   "evidence": [
+    "crystal17:CPHF/EC",
+    "crystal17:CPHF/hBN",
+    "crystal17:CPHF/polyacetylene",
+    "crystal17:ELASTIC/hBN",
+    "crystal17:ELASTIC/polyacetylene",
+    "crystal17:FREQ/EC",
+    "crystal17:FREQ/SOD",
+    "crystal17:FREQ/hBN",
+    "crystal17:FREQ/polyacetylene",
+    "crystal17:OPT/4LG_AA",
+    "crystal17:OPT/EC",
+    "crystal17:OPT/SOD",
+    "crystal17:OPT/graphene",
+    "crystal17:OPT/hBN",
+    "crystal17:OPT/polyacetylene",
+    "crystal17:PHONON_BAND/hBN",
+    "crystal17:PHONON_BAND/polyacetylene",
+    "crystal17:PHONON_DOS/EC",
+    "crystal17:PHONON_DOS/hBN",
+    "crystal17:PHONON_DOS/polyacetylene",
+    "crystal17:QHA/hBN",
+    "crystal17:QHA/polyacetylene",
+    "crystal17:SP/EC",
+    "crystal17:SP/SOD",
+    "crystal17:SP/graphene",
+    "crystal17:SP/hBN",
+    "crystal17:SP/polyacetylene",
+    "rows:c23-new-sol3c"
+   ]
+  },
+  "method:PW6B95": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the PW6B95 functional",
+   "evidence": [
+    "rows:c23-new-b95"
+   ]
+  },
+  "method:PWB6K": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the PWB6K functional",
+   "evidence": [
+    "rows:c23-new-b95"
+   ]
+  },
+  "method:SC-BLYP": {
+   "min_version": "17",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 17 added the SC-BLYP range-separated hybrid",
+   "evidence": [
+    "rows:c17-new-hybrids"
+   ]
+  },
+  "method:SCAN": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the SCAN functional",
+   "evidence": [
+    "rows:c23-new-scan"
+   ]
+  },
+  "method:SCAN0": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the SCAN0 functional",
+   "evidence": [
+    "rows:c23-new-scan"
+   ]
+  },
+  "method:mPW1B1K": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the mPW1B1K functional",
+   "evidence": [
+    "rows:c23-new-b95"
+   ]
+  },
+  "method:mPW1B95": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the mPW1B95 functional",
+   "evidence": [
+    "rows:c23-new-b95"
+   ]
+  },
+  "method:r2SCAN": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the r2SCAN functional",
+   "evidence": [
+    "rows:c23-new-scan"
+   ]
+  },
+  "method:r2SCAN0": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the r2SCAN0 functional",
+   "evidence": [
+    "rows:c23-new-scan"
+   ]
+  },
+  "method:r2SCAN50": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the r2SCAN50 functional",
+   "evidence": [
+    "rows:c23-new-scan"
+   ]
+  },
+  "method:r2SCANh": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the r2SCANh functional",
+   "evidence": [
+    "rows:c23-new-scan"
+   ]
+  },
+  "method:revM06": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the revM06 functional",
+   "evidence": [
+    "rows:c23-new-revm06"
+   ]
+  },
+  "method:revM06L": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {},
+   "requires": [],
+   "note": "CRYSTAL 23 added the revM06L functional",
+   "evidence": [
+    "rows:c23-new-revm06"
+   ]
+  },
+  "spin_mode:2c": {
+   "min_version": "23",
+   "status": "untested",
+   "status_at": {
+    "23": "validated"
+   },
+   "requires": [],
+   "note": "CRYSTAL 23 added two-component spin-orbit coupling",
+   "evidence": [
+    "rows:c23-new-2c",
+    "rows:c23-run-2c"
+   ]
+  }
+ }
+}

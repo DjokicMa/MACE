@@ -381,7 +381,13 @@ def assign_types(atoms, nbrs, rings, arom, mode: str = "uff4mof") -> Tuple[List[
 # --------------------------------------------------------------------------- bond orders
 
 def bond_orders(atoms, nbrs, types, rings, arom, carbox, mode) -> Dict[Tuple[int, int, Shift], float]:
-    """Bond order per bond key (i, j, shift) with i < j, or i == j and shift > 0."""
+    """Bond order per bond key (i, j, shift) with i < j, or i == j and shift > 0.
+
+    Where an atom could take its double bond on more than one neighbor, the shorter bond takes it: a
+    conjugated chain's (polyacetylene's) double bonds are its shorter bonds, also at a thermal geometry.
+    Each atom's neighbors are read sorted by (j, shift) and any other tie is broken by the order the
+    loops below meet them in, so the order ase's neighbor search returns pairs in decides nothing."""
+    nbrs = [sorted(x) for x in nbrs]
     z = [int(x) for x in atoms.numbers]
     metal = [is_metal(x) for x in z]
     n = len(z)
@@ -448,7 +454,10 @@ def bond_orders(atoms, nbrs, types, rings, arom, carbox, mode) -> Dict[Tuple[int
             continue
         cands = [(j, s) for j, s in nbrs[i] if need[j] == 1]
         if cands:
-            j, s = min(cands, key=lambda c: sum(need[k] == 1 for k, _ in nbrs[c[0]]))
+            # the fewest open neighbors first, then the shorter bond (a conjugated chain's double bonds are its
+            # shorter ones, also at a thermal geometry); an exact tie (1e-6 A) keeps the (j, shift) order
+            j, s = min(cands, key=lambda c: (sum(need[k] == 1 for k, _ in nbrs[c[0]]),
+                                             round(float(np.linalg.norm(_vec(atoms, i, *c))), 6), c))
             order[key(i, j, s)] = 2.0
             need[i] = need[j] = 0
     return order

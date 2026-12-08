@@ -1,0 +1,19 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "BAND",
+  "description": "Band structure along SeeK-path's full k-path of the cell, from its coordinates: 200 points, bands chosen automatically",
+  "configuration": {
+    "calculation_type": "BAND",
+    "n_points": 200,
+    "bands": "auto",
+    "path": "auto",
+    "path_method": "coordinates",
+    "auto_path": true,
+    "labels": "auto",
+    "shrink": "auto",
+    "seekpath_full": true,
+    "plot": true,
+    "print_eigenvalues": false
+  }
+}

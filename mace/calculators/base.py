@@ -92,9 +92,12 @@ class CalcSpec:
     md_steps: int = 1000
     friction: float = 0.01                # 1/fs, Langevin
     pressure: float = 1.01325             # bar, NPT
+    taut: float = 100.0                   # fs, NPT (Berendsen) temperature coupling time
+    taup: float = 1000.0                  # fs, NPT (Berendsen) pressure coupling time
     interval: int = 10                    # steps between saved frames
     seed: Optional[int] = None
     time_limit: Optional[float] = None    # s, wall clock for the whole run
+    dimensionality_vacuum_A: Optional[float] = None   # Å between atom surfaces that marks a vacuum axis (None: 5)
     options: Dict[str, Any] = field(default_factory=dict)   # backend-specific (kpts, skf_dir, charges, ...)
 
     def as_dict(self) -> Dict[str, Any]:

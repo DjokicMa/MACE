@@ -1,0 +1,749 @@
+{
+ "citation": [
+  "10.1016/j.cpc.2018.01.012",
+  "10.1103/PhysRevB.88.085117"
+ ],
+ "elements": {
+  "Ag": {
+   "file": "Ag_std.upf",
+   "hints": {
+    "high": 47.0,
+    "low": 37.0,
+    "normal": 41.0
+   },
+   "sha256": "1b63676ec1961a982276c71129ef2526462bea75d37e42a9f49caf5112ca65ae",
+   "z_valence": 19.0
+  },
+  "Al": {
+   "file": "Al_std.upf",
+   "hints": {
+    "high": 26.0,
+    "low": 16.0,
+    "normal": 20.0
+   },
+   "sha256": "acf6bb98e0ccdd937c0b48d8339848b07d5cffaec802e4d301b93d2eaad23b90",
+   "z_valence": 3.0
+  },
+  "Ar": {
+   "file": "Ar_std.upf",
+   "hints": {
+    "high": 37.0,
+    "low": 29.0,
+    "normal": 33.0
+   },
+   "sha256": "0bdb5dc64bb741dd8bb8d706130549e5d83cbd13e65534c2a58e9560c8c13497",
+   "z_valence": 8.0
+  },
+  "As": {
+   "file": "As_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "c88ec19ebaa9bfc32aa4b382944113f12eb480d2585a5bf24cdb6a4dc70919eb",
+   "z_valence": 15.0
+  },
+  "Au": {
+   "file": "Au_std.upf",
+   "hints": {
+    "high": 44.0,
+    "low": 32.0,
+    "normal": 38.0
+   },
+   "sha256": "98bb96f03684bdec717f01c6ae8b3590d95b8d6c0c30e6d400b2c2c1e5af7825",
+   "z_valence": 19.0
+  },
+  "B": {
+   "file": "B_std.upf",
+   "hints": {
+    "high": 44.0,
+    "low": 34.0,
+    "normal": 38.0
+   },
+   "sha256": "e855d992431f35557680533a85cb99cd384fc5e3e42913c86dafab061b7aed73",
+   "z_valence": 3.0
+  },
+  "Ba": {
+   "file": "Ba_std.upf",
+   "hints": {
+    "high": 28.0,
+    "low": 18.0,
+    "normal": 22.0
+   },
+   "sha256": "3760e6ae95025661d00817482a01ccb685c2bf72705f9b6f399d2423f0fcd6a2",
+   "z_valence": 10.0
+  },
+  "Be": {
+   "file": "Be_std.upf",
+   "hints": {
+    "high": 50.0,
+    "low": 38.0,
+    "normal": 44.0
+   },
+   "sha256": "b554cf30051617dc2987dfb1aad2c4834922db5152cd7629858ab7b9e15d2521",
+   "z_valence": 4.0
+  },
+  "Bi": {
+   "file": "Bi_std.upf",
+   "hints": {
+    "high": 37.0,
+    "low": 29.0,
+    "normal": 33.0
+   },
+   "sha256": "0f097d8f623d898dd9febc9b35e25e1aa2b0b552b309e28a68867645ae43e94b",
+   "z_valence": 15.0
+  },
+  "Br": {
+   "file": "Br_std.upf",
+   "hints": {
+    "high": 29.0,
+    "low": 19.0,
+    "normal": 23.0
+   },
+   "sha256": "5de98309f8d92fc02bf89a414bbf443bb8d1e2bf35acafc56ccdf187f4455519",
+   "z_valence": 7.0
+  },
+  "C": {
+   "file": "C_std.upf",
+   "hints": {
+    "high": 45.0,
+    "low": 37.0,
+    "normal": 41.0
+   },
+   "sha256": "9b59ddbef78ede4cf5022eb74b5c9f828cc843c71de017f48639acf21b5d49c4",
+   "z_valence": 4.0
+  },
+  "Ca": {
+   "file": "Ca_std.upf",
+   "hints": {
+    "high": 38.0,
+    "low": 28.0,
+    "normal": 34.0
+   },
+   "sha256": "dcd67f350987f425e1f9e2f99b0b2eed60d31cd14030abbb30dde268351b0e7f",
+   "z_valence": 10.0
+  },
+  "Cd": {
+   "file": "Cd_std.upf",
+   "hints": {
+    "high": 57.0,
+    "low": 47.0,
+    "normal": 51.0
+   },
+   "sha256": "7de8dc61fe364279ebe9d8fe7ea7f78976e72fd7c643feab25e3febdd9cf7070",
+   "z_valence": 20.0
+  },
+  "Cl": {
+   "file": "Cl_std.upf",
+   "hints": {
+    "high": 33.0,
+    "low": 25.0,
+    "normal": 29.0
+   },
+   "sha256": "95ce6090801ed812d6dc86e6b11b7f77e28d2c8137841845bcd72ba2e2c90aab",
+   "z_valence": 7.0
+  },
+  "Co": {
+   "file": "Co_std.upf",
+   "hints": {
+    "high": 54.0,
+    "low": 42.0,
+    "normal": 48.0
+   },
+   "sha256": "1c0d7e90be95f0064b76e1463a98ab241ac3e60a5fb0fe4d440609176ee12b6e",
+   "z_valence": 17.0
+  },
+  "Cr": {
+   "file": "Cr_std.upf",
+   "hints": {
+    "high": 55.0,
+    "low": 43.0,
+    "normal": 47.0
+   },
+   "sha256": "7d2c9b4af0cb70778d52f970e3f3667d96808d15618a575bfd4b5d1f64fc9904",
+   "z_valence": 14.0
+  },
+  "Cs": {
+   "file": "Cs_std.upf",
+   "hints": {
+    "high": 29.0,
+    "low": 19.0,
+    "normal": 25.0
+   },
+   "sha256": "251995df5dfcada85b62fb9101c2c6b827ff633294b43525cc4a8dc4dbf7c7b2",
+   "z_valence": 9.0
+  },
+  "Cu": {
+   "file": "Cu_std.upf",
+   "hints": {
+    "high": 52.0,
+    "low": 42.0,
+    "normal": 46.0
+   },
+   "sha256": "062fa42d0d499d08ccfdca00c0a632ae05f175000c387cc83ffc545177c5c92c",
+   "z_valence": 19.0
+  },
+  "F": {
+   "file": "F_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 36.0,
+    "normal": 42.0
+   },
+   "sha256": "5c20bfc59514a3999a45d1245b85dd15f734885869744caff21e5d2c03d8711b",
+   "z_valence": 7.0
+  },
+  "Fe": {
+   "file": "Fe_std.upf",
+   "hints": {
+    "high": 53.0,
+    "low": 41.0,
+    "normal": 45.0
+   },
+   "sha256": "178cd82f299f13a621d839bcfe67f6f81c7dbec2596dda23426082f6899ea6c6",
+   "z_valence": 16.0
+  },
+  "Ga": {
+   "file": "Ga_std.upf",
+   "hints": {
+    "high": 46.0,
+    "low": 36.0,
+    "normal": 40.0
+   },
+   "sha256": "161b166d1c0b65cfed319ed0f9f403f3421db158761a50160bc37c3cb18eeb4f",
+   "z_valence": 13.0
+  },
+  "Ge": {
+   "file": "Ge_std.upf",
+   "hints": {
+    "high": 45.0,
+    "low": 35.0,
+    "normal": 39.0
+   },
+   "sha256": "8f5e2610a3e7854258c7978abaef6f6fc5ec6e580e5762d8c1fef21cdd6d08be",
+   "z_valence": 14.0
+  },
+  "H": {
+   "file": "H_std.upf",
+   "hints": {
+    "high": 42.0,
+    "low": 32.0,
+    "normal": 36.0
+   },
+   "sha256": "f3465000fc1a7b4c3125850d055e4d064ebdc23dda38fc09262774f77bc3ca69",
+   "z_valence": 1.0
+  },
+  "He": {
+   "file": "He_std.upf",
+   "hints": {
+    "high": 49.0,
+    "low": 39.0,
+    "normal": 45.0
+   },
+   "sha256": "47e268b05853ca8a28bca921da723f68cdad48e862e6f76e39abb8c5204bedb6",
+   "z_valence": 2.0
+  },
+  "Hf": {
+   "file": "Hf_std.upf",
+   "hints": {
+    "high": 35.0,
+    "low": 25.0,
+    "normal": 29.0
+   },
+   "sha256": "a543a43dd68bfea12f69e888bc64f85904840d83c9627e908c748e71915cc3ed",
+   "z_valence": 12.0
+  },
+  "Hg": {
+   "file": "Hg_std.upf",
+   "hints": {
+    "high": 39.0,
+    "low": 29.0,
+    "normal": 33.0
+   },
+   "sha256": "6dd1c8675dbe9d9224541653deee8383b7a91c92524ed1348c013f8c21b2ab19",
+   "z_valence": 20.0
+  },
+  "I": {
+   "file": "I_std.upf",
+   "hints": {
+    "high": 41.0,
+    "low": 31.0,
+    "normal": 35.0
+   },
+   "sha256": "032c8b4c8feee4504fc1d3af21e0a861dbcf2dac90af9dcc4bcfd3419effab0c",
+   "z_valence": 7.0
+  },
+  "In": {
+   "file": "In_std.upf",
+   "hints": {
+    "high": 41.0,
+    "low": 31.0,
+    "normal": 35.0
+   },
+   "sha256": "9b16147169b59186137db13df3e2e4cb8c12581d8c464d8aac778d715d8ab2e5",
+   "z_valence": 13.0
+  },
+  "Ir": {
+   "file": "Ir_std.upf",
+   "hints": {
+    "high": 40.0,
+    "low": 30.0,
+    "normal": 34.0
+   },
+   "sha256": "38ea35897c42af2605103ceefc94aec8b3c32c4c0a5548c78056d00d5ffcec40",
+   "z_valence": 17.0
+  },
+  "K": {
+   "file": "K_std.upf",
+   "hints": {
+    "high": 43.0,
+    "low": 33.0,
+    "normal": 37.0
+   },
+   "sha256": "f0c6250cd37ff11506250f7e11f95ff8ca67b89c79cc41c7dd8c6ef2b6ce917a",
+   "z_valence": 9.0
+  },
+  "Kr": {
+   "file": "Kr_std.upf",
+   "hints": {
+    "high": 34.0,
+    "low": 22.0,
+    "normal": 26.0
+   },
+   "sha256": "27529792153ded0acec1f4f69018260d61c054000bbdedaea24c30668611f7f1",
+   "z_valence": 8.0
+  },
+  "La": {
+   "file": "La_std.upf",
+   "hints": {
+    "high": 65.0,
+    "low": 50.0,
+    "normal": 55.0
+   },
+   "sha256": "dbdc7af14f482dfbe1b24425a3b7f087e253a08fdbfa5dcd2a958d66f92d9996",
+   "z_valence": 11.0
+  },
+  "Li": {
+   "file": "Li_std.upf",
+   "hints": {
+    "high": 41.0,
+    "low": 33.0,
+    "normal": 37.0
+   },
+   "sha256": "f0ec56208a524f53f5b03c5a5c05ae135832c6d34d95f1022efdd64bfccd664a",
+   "z_valence": 3.0
+  },
+  "Lu": {
+   "file": "Lu_std.upf",
+   "hints": {
+    "high": 58.0,
+    "low": 46.0,
+    "normal": 50.0
+   },
+   "sha256": "7adb8c36d0d36180fc50782d578d1a0df82d3ba0d3e11d24f85c5a40ee52dfe9",
+   "z_valence": 25.0
+  },
+  "Mg": {
+   "file": "Mg_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "c2fe6c132ae3b2cdbe2732958666644b6e0c69c094c7e5d5dac1910d64b1eabf",
+   "z_valence": 10.0
+  },
+  "Mn": {
+   "file": "Mn_std.upf",
+   "hints": {
+    "high": 54.0,
+    "low": 42.0,
+    "normal": 48.0
+   },
+   "sha256": "1fc03bfa22162a00c2be86270902df99a2ed2f1b853a18e03e607d987d65e051",
+   "z_valence": 15.0
+  },
+  "Mo": {
+   "file": "Mo_std.upf",
+   "hints": {
+    "high": 46.0,
+    "low": 36.0,
+    "normal": 40.0
+   },
+   "sha256": "7d9e896d30564e2fe20bddd12fe22fc92191e0e748d91b18eade2e37c177ddc2",
+   "z_valence": 14.0
+  },
+  "N": {
+   "file": "N_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 36.0,
+    "normal": 42.0
+   },
+   "sha256": "9d173b6ca975d23fd3e9db8b00e894541d377ddd78d8675c0073fea98c192a1f",
+   "z_valence": 5.0
+  },
+  "Na": {
+   "file": "Na_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 38.0,
+    "normal": 44.0
+   },
+   "sha256": "472933be123eebe7edea4e80f07dde5a65698ed9dba7238188005639d4ca1ca5",
+   "z_valence": 9.0
+  },
+  "Nb": {
+   "file": "Nb_std.upf",
+   "hints": {
+    "high": 49.0,
+    "low": 37.0,
+    "normal": 41.0
+   },
+   "sha256": "8e564c7f6879f322880d825eec5e6a18419d09993810a4804a32a55117cc95cc",
+   "z_valence": 13.0
+  },
+  "Ne": {
+   "file": "Ne_std.upf",
+   "hints": {
+    "high": 40.0,
+    "low": 30.0,
+    "normal": 34.0
+   },
+   "sha256": "5feaefe62b766b23865ebbef20b8e2af164909804fb9e641320260b698f63d28",
+   "z_valence": 8.0
+  },
+  "Ni": {
+   "file": "Ni_std.upf",
+   "hints": {
+    "high": 55.0,
+    "low": 45.0,
+    "normal": 49.0
+   },
+   "sha256": "1ad091a605156ed0f24a09feac95111aeb32b335b99bdeee5b7294bb765f87a4",
+   "z_valence": 18.0
+  },
+  "O": {
+   "file": "O_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 36.0,
+    "normal": 42.0
+   },
+   "sha256": "d91e3e76b237bb20c22fd32187fa3ed08250014cd11e74d0e13f305ccd73996f",
+   "z_valence": 6.0
+  },
+  "Os": {
+   "file": "Os_std.upf",
+   "hints": {
+    "high": 43.0,
+    "low": 33.0,
+    "normal": 37.0
+   },
+   "sha256": "2bb639fd01d91cda6441209f982e99928269a6cf8570b32fa97f724f0ec00c2d",
+   "z_valence": 16.0
+  },
+  "P": {
+   "file": "P_std.upf",
+   "hints": {
+    "high": 28.0,
+    "low": 18.0,
+    "normal": 22.0
+   },
+   "sha256": "968ace0db925b09293fb7c766023cacd4b336119827c4b5726412770d3a5ffc0",
+   "z_valence": 5.0
+  },
+  "Pb": {
+   "file": "Pb_std.upf",
+   "hints": {
+    "high": 34.0,
+    "low": 24.0,
+    "normal": 28.0
+   },
+   "sha256": "0c81b1d8ead6f31166cad7e0cb1e64c08d3c0fbb0b30fad023af7eb5b398cccf",
+   "z_valence": 14.0
+  },
+  "Pd": {
+   "file": "Pd_std.upf",
+   "hints": {
+    "high": 49.0,
+    "low": 37.0,
+    "normal": 41.0
+   },
+   "sha256": "8805526cb3638886a84876d89c736206abb6c9c4237c5fbde1b89b9fcfb29c83",
+   "z_valence": 18.0
+  },
+  "Po": {
+   "file": "Po_std.upf",
+   "hints": {
+    "high": 38.0,
+    "low": 28.0,
+    "normal": 32.0
+   },
+   "sha256": "053cab33561bfba9345f718036f403766594e5bac7706ca3a1ee131d9810aa5e",
+   "z_valence": 16.0
+  },
+  "Pt": {
+   "file": "Pt_std.upf",
+   "hints": {
+    "high": 50.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "e6789a1e9d815fabc0bcb5abe15cd96448cedc472f757834cb3615d37942e133",
+   "z_valence": 18.0
+  },
+  "Rb": {
+   "file": "Rb_std.upf",
+   "hints": {
+    "high": 29.0,
+    "low": 19.0,
+    "normal": 23.0
+   },
+   "sha256": "cb89cf6dc8d9e5832b7364de7b91ba801247db292d1532d364ad853c0307de4b",
+   "z_valence": 9.0
+  },
+  "Re": {
+   "file": "Re_std.upf",
+   "hints": {
+    "high": 42.0,
+    "low": 30.0,
+    "normal": 36.0
+   },
+   "sha256": "6c0a2b6c7c29c79f039af0bfd41c30e507cb1bd65873ac25d0076444e480922c",
+   "z_valence": 15.0
+  },
+  "Rh": {
+   "file": "Rh_std.upf",
+   "hints": {
+    "high": 50.0,
+    "low": 40.0,
+    "normal": 44.0
+   },
+   "sha256": "377b1e24818991f9be9b688ba98c77c04daa9ef8ae476c1da537858bb33252c8",
+   "z_valence": 17.0
+  },
+  "Rn": {
+   "file": "Rn_std.upf",
+   "hints": {
+    "high": 42.0,
+    "low": 32.0,
+    "normal": 36.0
+   },
+   "sha256": "4510311afb21590b7502b2a375ed28a47747b4670ec9833b289be7ffc89806d9",
+   "z_valence": 18.0
+  },
+  "Ru": {
+   "file": "Ru_std.upf",
+   "hints": {
+    "high": 50.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "c6107849b34d75546139a983fd397234219c57cb2229539f3fd36937fb090d7b",
+   "z_valence": 16.0
+  },
+  "S": {
+   "file": "S_std.upf",
+   "hints": {
+    "high": 32.0,
+    "low": 20.0,
+    "normal": 26.0
+   },
+   "sha256": "6620c20e7441935faa8c2118d92439cffea96bd3b3abd8e918277fab94f90ba4",
+   "z_valence": 6.0
+  },
+  "Sb": {
+   "file": "Sb_std.upf",
+   "hints": {
+    "high": 44.0,
+    "low": 36.0,
+    "normal": 40.0
+   },
+   "sha256": "3b5ce902f244d0dc6b6a34c02776696840d74aa6e74357316126c9ed8bc327f4",
+   "z_valence": 15.0
+  },
+  "Sc": {
+   "file": "Sc_std.upf",
+   "hints": {
+    "high": 45.0,
+    "low": 35.0,
+    "normal": 39.0
+   },
+   "sha256": "fa781d441899351576f7d6e763761accc2f5339e068e01608e8d4d4b09d12f2a",
+   "z_valence": 11.0
+  },
+  "Se": {
+   "file": "Se_std.upf",
+   "hints": {
+    "high": 49.0,
+    "low": 39.0,
+    "normal": 43.0
+   },
+   "sha256": "f150c85e0f9ca7599473e8d059b07e748ff980618feae9436366a4c25fea98e3",
+   "z_valence": 16.0
+  },
+  "Si": {
+   "file": "Si_std.upf",
+   "hints": {
+    "high": 24.0,
+    "low": 14.0,
+    "normal": 18.0
+   },
+   "sha256": "11cdc54d3adee0a7c251920431b2b68864bedb3fd4a2dabde642dc7f6185ec18",
+   "z_valence": 4.0
+  },
+  "Sn": {
+   "file": "Sn_std.upf",
+   "hints": {
+    "high": 42.0,
+    "low": 32.0,
+    "normal": 36.0
+   },
+   "sha256": "ff8cb6ac59949ad7f28e8ae5aa25d1e8879b74da20b786ec1ae4a2f1ce164ebb",
+   "z_valence": 14.0
+  },
+  "Sr": {
+   "file": "Sr_std.upf",
+   "hints": {
+    "high": 40.0,
+    "low": 28.0,
+    "normal": 34.0
+   },
+   "sha256": "324b3362c42129b1af527204d5cce103c7daade8afd8e9c7cb908e058eca06b9",
+   "z_valence": 10.0
+  },
+  "Ta": {
+   "file": "Ta_std.upf",
+   "hints": {
+    "high": 35.0,
+    "low": 25.0,
+    "normal": 29.0
+   },
+   "sha256": "9439cc77651bb3fd2971d8e3be4984b145579a106e4f17e5f64006b6493083a2",
+   "z_valence": 13.0
+  },
+  "Tc": {
+   "file": "Tc_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "e7a9dfa81d9bdfdae498e517ad971f440bcb2848ccaecb32c00b2a9413bd4de6",
+   "z_valence": 15.0
+  },
+  "Te": {
+   "file": "Te_std.upf",
+   "hints": {
+    "high": 46.0,
+    "low": 34.0,
+    "normal": 40.0
+   },
+   "sha256": "6a428eb0907ae3631bfa0be201a49a2fc2692c1446d1100cdb3800faf73e5d35",
+   "z_valence": 16.0
+  },
+  "Ti": {
+   "file": "Ti_std.upf",
+   "hints": {
+    "high": 46.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "336c46fb791efedbe56798ca008838910ec74bf23f6c86f5e4f6dff0ed9c282d",
+   "z_valence": 12.0
+  },
+  "Tl": {
+   "file": "Tl_std.upf",
+   "hints": {
+    "high": 37.0,
+    "low": 27.0,
+    "normal": 31.0
+   },
+   "sha256": "ee83f95d2e352b41993075e9f79546c11bab29dc515dd4ffed08ce845a098053",
+   "z_valence": 13.0
+  },
+  "V": {
+   "file": "V_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "bbc919b9f9ae1c68d36dccebfbdaf880c6c262d9d133af3e454334d2d0c68f91",
+   "z_valence": 13.0
+  },
+  "W": {
+   "file": "W_std.upf",
+   "hints": {
+    "high": 41.0,
+    "low": 31.0,
+    "normal": 37.0
+   },
+   "sha256": "1f9f15d893175f44a227f1e9da7b60808ad549e34b1c6016bc747bf0636678e3",
+   "z_valence": 14.0
+  },
+  "Xe": {
+   "file": "Xe_std.upf",
+   "hints": {
+    "high": 42.0,
+    "low": 28.0,
+    "normal": 34.0
+   },
+   "sha256": "d9be12da4f837edd6ebb3ba6078a971e9e6f921e5e016d5c2066ac8680f07bcc",
+   "z_valence": 8.0
+  },
+  "Y": {
+   "file": "Y_std.upf",
+   "hints": {
+    "high": 42.0,
+    "low": 30.0,
+    "normal": 36.0
+   },
+   "sha256": "a71086ab6f9c660041b34e2550f87281467b60ebb0117f79fd7b6b1b78ac4663",
+   "z_valence": 11.0
+  },
+  "Zn": {
+   "file": "Zn_std.upf",
+   "hints": {
+    "high": 48.0,
+    "low": 38.0,
+    "normal": 42.0
+   },
+   "sha256": "5cf8843063d0c1e18fb49b260e2251567e702daf0e48c5f5af31a38ca19bdaf4",
+   "z_valence": 20.0
+  },
+  "Zr": {
+   "file": "Zr_std.upf",
+   "hints": {
+    "high": 49.0,
+    "low": 29.0,
+    "normal": 33.0
+   },
+   "sha256": "1d0b648290e1b8b8e70f934b040fcb314d4ef60bc2de6f3ac66e45013855ef16",
+   "z_valence": 12.0
+  }
+ },
+ "family": "pseudodojo-nc-sr-pbesol-0.4",
+ "label": "PseudoDojo NC SR PBEsol v0.4.1",
+ "license": "CC-BY-4.0",
+ "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+ "notice": "pseudo/NOTICE.txt",
+ "retrieved": "2026-11-05",
+ "source": {
+  "commit": "a548e87ee70237ee42caa602abef395edead1d8b",
+  "hints": "standard.djson",
+  "hints_sha256": "6522857d70668a10c0bc9d5f7405193e65f2cb07864079582ec465f522e2ddf3",
+  "path": "<El>/<El>_std.upf",
+  "repository": "https://github.com/PseudoDojo/ONCVPSP-PBEsol-SR"
+ },
+ "tar_sha256": "b89234e5e4cb163657310ba1e3e0482f533a4003abc60aad7fc79ff9d54ad31f",
+ "tarball": {
+  "file": "pseudo/pseudodojo-nc-sr-pbesol-0.4.tar.xz",
+  "sha256": "1b01eb1cfa85015184edcdf0c37002a17721c7d6687ccb76d234b5b48f9b9d27",
+  "size": 3332980
+ },
+ "version": "0.4.1",
+ "xc": "PBEsol"
+}

@@ -141,7 +141,7 @@ def _kpts(atoms, spec, per: int):
     if all(pbc) and per < 3:
         # a slab or polymer in a 3D box: one k-point along its vacuum axes, as with its pbc
         from mace.preopt.core import vacuum_axes
-        vac = set(vacuum_axes(atoms))
+        vac = set(vacuum_axes(atoms, spec.dimensionality_vacuum_A))
         pbc = [i not in vac for i in range(3)]
     # one k-point along a non-periodic axis (a slab or polymer with its pbc, boxed for DFTB+)
     return tuple(int(max(1, np.ceil(density / L))) if p else 1 for L, p in zip(lens, pbc))
@@ -193,7 +193,7 @@ class DFTBBackend(base.Backend):
         b = binary()
         if not b["path"]:
             raise base.CalcError(f"DFTB+: {b['reason']}", kind="unavailable", hint=HINT)
-        per = periodicity(atoms)
+        per = periodicity(atoms, spec.dimensionality_vacuum_A)
         params: Dict[str, Any] = {}
         if m == "skf":
             d = skf_dir(o)

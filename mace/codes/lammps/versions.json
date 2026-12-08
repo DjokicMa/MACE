@@ -1,0 +1,58 @@
+{
+ "schema": "mace.code_versions/1",
+ "code": "lammps",
+ "reference": "2Aug2023_update2",
+ "floor": null,
+ "sources": [
+  {
+   "id": "rows",
+   "path": "tests/data/code_versions/manual_rows.json",
+   "sha256": "006f88286dc219f3a9b79d7cef2b1e9a5ba2698ee99d03a53acafd2ef6796ff3"
+  }
+ ],
+ "checks": [],
+ "features": {
+  "keyword:thermo_colname": {
+   "min_version": "4May2022",
+   "status": "untested",
+   "status_at": {
+    "2Aug2023_update2": "validated"
+   },
+   "requires": [],
+   "note": "MACE names its thermo columns with thermo_modify colname (LAMMPS 4May2022)",
+   "evidence": [
+    "rows:lammps-colname",
+    "rows:lammps-run-colname"
+   ]
+  },
+  "method:UFF": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {},
+   "requires": [
+    "pkg:EXTRA-MOLECULE",
+    "pkg:MOLECULE"
+   ],
+   "note": "UFF runs on LAMMPS's MOLECULE and EXTRA-MOLECULE styles",
+   "evidence": [
+    "rows:lammps-uff"
+   ]
+  },
+  "method:UFF4MOF": {
+   "min_version": null,
+   "status": "untested",
+   "status_at": {
+    "2Aug2023_update2": "validated"
+   },
+   "requires": [
+    "pkg:EXTRA-MOLECULE",
+    "pkg:MOLECULE"
+   ],
+   "note": "UFF4MOF runs on LAMMPS's MOLECULE and EXTRA-MOLECULE styles",
+   "evidence": [
+    "rows:lammps-run-uff4mof",
+    "rows:lammps-uff"
+   ]
+  }
+ }
+}

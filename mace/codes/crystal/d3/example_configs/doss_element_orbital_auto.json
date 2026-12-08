@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "DOSS",
+  "description": "Density of states projected on each element and its orbital types, with element totals: from 20 eV below to 15 eV above the Fermi level",
+  "configuration": {
+    "calculation_type": "DOSS",
+    "projection_type": 3,
+    "project_orbital_types": true,
+    "element_only": false,
+    "include_element_totals": true,
+    "energy_range": "window",
+    "energy_window": [-0.735, 0.5512],
+    "energy_resolution": "standard",
+    "n_points": "auto",
+    "print_integrated": true,
+    "output_format": 2,
+    "projections": []
+  }
+}
