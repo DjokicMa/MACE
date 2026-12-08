@@ -36,7 +36,7 @@ def test_plan_resources_stores_the_new_keys(tmp_path):
 
 def test_no_new_keys_without_settings(tmp_path):
     stored = site.plan_resources(_env(tmp_path))
-    assert set(stored) <= {"account", "module", "modules", "module_root_from_path", "partition",
+    assert set(stored) <= {"account", "account_source", "module", "modules", "module_root_from_path", "partition",
                            "python_modules", "python_executable", "queue_limits"}
 
 

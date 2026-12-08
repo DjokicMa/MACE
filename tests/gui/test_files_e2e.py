@@ -93,7 +93,7 @@ def test_export_formats_download_and_no_write(fresh):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         ref = ase_io.read(str(H.EXAMPLES / "structures" / "NaCl.cif"))
-    for cmd, name, reader in (("file.export.CIF", "NaCl.cif", "cif"), ("file.export.POSCAR", "NaCl.vasp", "vasp"),
+    for cmd, name, reader in (("file.export.CIF", "NaCl_P1.cif", "cif"), ("file.export.POSCAR", "NaCl.vasp", "vasp"),
                               ("file.export.XYZ", "NaCl.xyz", "xyz"), ("file.export.extXYZ", "NaCl.extxyz", "extxyz")):
         # each export is a real click on its menu entry, as a student makes it: Chromium-based
         # browsers (Chrome, Brave, Edge) let a page download a second file only after a user
@@ -106,7 +106,7 @@ def test_export_formats_download_and_no_write(fresh):
         assert len(a) == len(ref) and sorted(a.get_chemical_symbols()) == sorted(ref.get_chemical_symbols()), cmd
     assert U.tree_md5(root) == before                      # downloads never touch --dir
     # the P1 CIF is what Save As writes for the same document
-    cif = (Path(downloads) / "NaCl.cif").read_bytes()
+    cif = (Path(downloads) / "NaCl_P1.cif").read_bytes()
     s = U.req(base, "api/structure?path=structures/NaCl.cif")[2]
     st, _, out = U.post(base, "api/structure/save", {"open": {"path": "structures/NaCl.cif", "expected": s["file"]},
                                                      "path": "structures/NaCl_saveas.cif", "format": "cif"})
@@ -142,18 +142,20 @@ def test_submenu_stays_open_on_a_slow_move_into_it(fresh):
         ["File", "Export Structure"]
     downloads = fresh[5]
     ActionChains(drv).click().perform()
-    wait_download(downloads, "NaCl.cif")
+    wait_download(downloads, "NaCl_P1.cif")
     U.no_errors(drv)
 
 
-def test_export_qe_disabled_with_reason(fresh):
+def test_export_structure_lists_the_code_inputs(fresh):
+    """Set Up Quantum ESPRESSO Input… and Set Up LAMMPS Input… open Calculation Setup with that code (a 3D crystal: both
+    offered; the grayed case and Setup itself are in test_explorer_file_ops_e2e)."""
     drv = fresh[0]
     U.open_doc(drv, "structures/MgO.cif")
-    assert drv.execute_script("return window.__mace.menuReason('file.export.QE')") == "Needs the Quantum ESPRESSO backend"
+    H.wait(drv, "return window.__mace.menuReason('file.export.QE') === '' && window.__mace.menuReason('file.export.LAMMPS') === ''", 15)
     assert drv.execute_script("return window.__mace.menuReason('file.export.CIF')") == ""
     tips = drv.execute_script("""const c = window.__mace.commands.filter((x) => x.id.startsWith('file.export.'));
         return c.map((x) => x.title)""")
-    assert tips == ["CIF (P1)", "CIF (Symmetrized)", "POSCAR", "XYZ", "extXYZ", "Quantum ESPRESSO Input"]
+    assert tips == ["CIF (P1)", "CIF (Symmetrized)", "POSCAR", "XYZ", "extXYZ", "Set Up Quantum ESPRESSO Input…", "Set Up LAMMPS Input…"]
 
 
 def test_held_claim_on_reload_keeps_doc(fresh):
@@ -273,12 +275,12 @@ def test_trajectory_doc_uses_summary_and_steps(fresh):
     assert not any("api/out/step?" in x for x in n), n
     assert drv.execute_script("return window.MACE.state.traj.frames.map((f) => !!f)") == [True, False, False, False, False, True]
     drv.execute_script("performance.clearResourceTimings(); const el = document.querySelector('#o-frame'); el.value = 2; el.dispatchEvent(new Event('input'))")
-    H.wait(drv, "return !!window.MACE.state.traj.frames[2] && window.MACE.state.cmp && document.querySelector('#o-frame-out').textContent.startsWith('2 ')", 10)
+    H.wait(drv, "return !!window.MACE.state.traj.frames[2] && window.MACE.state.cmp && document.querySelector('#o-frame-out').textContent === 'Step 3 of 6'", 10)
     time.sleep(0.4)
     steps = sorted(int(x.split("step=")[1].split("&")[0]) for x in names() if "api/out/step?" in x)
     assert steps == [1, 2, 3], steps
     drv.execute_script("performance.clearResourceTimings(); const el = document.querySelector('#o-frame'); el.value = 3; el.dispatchEvent(new Event('input'))")
-    H.wait(drv, "return document.querySelector('#o-frame-out').textContent.startsWith('3 ')", 10)
+    H.wait(drv, "return document.querySelector('#o-frame-out').textContent === 'Step 4 of 6'", 10)
     time.sleep(0.4)
     steps = sorted(int(x.split("step=")[1].split("&")[0]) for x in names() if "api/out/step?" in x)
     assert steps == [4], steps                          # 2 and 3 were already here

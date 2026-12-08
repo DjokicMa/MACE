@@ -1,0 +1,49 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 10
+  ntyp = 3
+  ecutwfc = 84
+  ecutrho = 336
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  starting_magnetization(2) = 0.1
+  starting_magnetization(3) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+  assume_isolated = 'martyna-tuckerman'
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 300
+/
+ATOMIC_SPECIES
+  C 12.011000 C_std.upf
+  O 15.999000 O_std.upf
+  H 1.008000 H_std.upf
+CELL_PARAMETERS angstrom
+  23.837782 0 0
+  0 23.837782 0
+  0 0 23.837782
+ATOMIC_POSITIONS crystal
+  C 0.472546124467452 0.531295612989497 0.484204801436644
+  C 0.533664436565448 0.546742771621957 0.496452165725822
+  O 0.463560011581614 0.483948590519034 0.519224628365173
+  O 0.555963658867255 0.496115074800164 0.518552124522323
+  C 0.513533536803047 0.462280886703301 0.535063560024167
+  O 0.519347248833805 0.419502116430127 0.559999562878794
+  H 0.465742806944035 0.519521782689346 0.440000437121205
+  H 0.442755139718955 0.564666377098339 0.495194540330975
+  H 0.537490044166021 0.580497883569872 0.527837803869504
+  H 0.557244860281044 0.559028897906693 0.458837550406325
+K_POINTS automatic
+  1 1 1 0 0 0

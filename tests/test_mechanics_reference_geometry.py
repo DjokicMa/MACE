@@ -22,9 +22,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from d12_parsers import CrystalOutputParser  # noqa: E402
+from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser  # noqa: E402
 from mace.utils.calc_detection import mechanics_reference_problem  # noqa: E402
 
 MECH = REPO_ROOT / "tests" / "data" / "hpcc_116" / "mechanics"

@@ -14,8 +14,12 @@ from conftest import find_data
 
 
 def _props(extractor, pattern):
+    from mace.codes.crystal.properties import fermi_level
     content = find_data(pattern).read_text(errors="ignore")
-    return {**extractor._band_gap_properties(content),
+    # the stored Fermi energy: extract_all_properties reads it with fermi_level.output_fermi (P4-J)
+    fl = fermi_level.output_fermi(None, text=content)
+    return {**({"fermi_energy_au": fl.value_au} if fl.known else {}),
+            **extractor._band_gap_properties(content),
             **extractor._extract_computational_properties(content),
             **extractor._extract_energy_components(content)}
 

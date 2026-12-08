@@ -156,39 +156,23 @@ import pytest
 
 from conftest import find_data
 
-_D3 = str(Path(__file__).resolve().parent.parent / "Crystal_d3")
-if _D3 not in sys.path:
-    sys.path.insert(0, _D3)
 
-import CRYSTALOptToD3 as d3gen
-import d3_interactive as d3int
-import d3_kpoints  # noqa: F401  (ensures the bare-name copy is loaded)
+from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
+from mace.codes.crystal.d3 import d3_interactive as d3int
+from mace.codes.crystal.d3 import d3_kpoints  # noqa: F401  (ensures d3_kpoints is loaded)
 
 
 # ---------------------------------------------------------------- helpers ---
 
 def _kpoint_module_copies():
-    """Every loaded copy of d3_kpoints.
+    """Every loaded name of d3_kpoints.
 
-    Crystal_d3/ has no __init__.py but still imports as a PEP-420 namespace
-    package, so CRYSTALOptToD3's top-level ``from Crystal_d3.d3_kpoints import
-    ...`` (CRYSTALOptToD3.py:43-46) and its function-local ``from d3_kpoints
-    import ...`` (:1092-1093) bind two DISTINCT module objects.
-
-    The copy that matters here is the BARE one. The three fallback guards -
-    ``if result:`` (:1098) and ``if frac_segments:`` (:1130, :1159) - resolve
-    ``get_seekpath_full_kpath`` and ``get_literature_kpath_vectors`` from the
-    function-local import at :1092-1093, which is unconditionally spelled
-    ``from d3_kpoints import ...``. That is why the pre-existing tests in
-    tests/test_manual_conformance_crystal_d3.py:148-149 patch only
-    ``d3_kpoints`` and work today.
-
-    Patching only the DOTTED copy does not fail silently: it leaves the real
-    lookup live, and the exact-segment assertions below then fail loudly
-    (measured at sg 225/'F', shrink 12: 9 segments with kpath_source
-    "seekpath_inv", against _FCC_DEFAULT[12]'s 4). Patching both copies is
-    defensive future-proofing against the import spelling at :1092-1093
-    changing, not a fix for a currently-silent failure.
+    Since MACE 1.1.7 the module lives at mace/codes/crystal/d3/d3_kpoints.py
+    and the Crystal_d3/d3_kpoints.py stand-in replaces itself in sys.modules
+    with it, so the bare name, the dotted Crystal_d3.d3_kpoints and the package
+    import give ONE module object (CRYSTALOptToD3 imports it package-relative).
+    Every name it is loaded under is still patched, so a test patches the one
+    object however it was reached.
     """
     copies = [mod for name, mod in list(sys.modules.items())
               if mod is not None

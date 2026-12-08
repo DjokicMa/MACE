@@ -1,7 +1,7 @@
 """The builders' commands, menus and other entry points (plan T12): every
 Phase 4 id is real (enabled on a structure, with a reason elsewhere), each
 dialog loads lazily and stays small, keeps focus and Esc, fits 1024x640, the
-classic panel's buttons and the Inspector's Cell section open the dialogs,
+Build menu's entries and the Inspector's Cell section open the dialogs,
 the Result control is the same everywhere, and In place is one History
 entry for each builder."""
 import gzip
@@ -102,19 +102,22 @@ def test_builder_dialogs_fit_1024x640(fresh, cid):
     close_frame(drv)
 
 
-def test_classic_buttons_open_new_dialogs(fresh):
+def test_build_menu_entries_open_the_dialogs(fresh):
+    """The classic card's Make, Primitive, Symmetrize and Clean: Build > Supercell..., Transform Cell...,
+    Symmetrize... and Clean Geometry..., each a click on the menu entry."""
     drv = fresh[0]
     U.open_doc(drv, "structures/MgO.cif")
-    H.wait(drv, "return !!document.querySelector('#inspector #e-supercell')", 10)
-    labels = drv.execute_script("return ['#e-supercell', '#e-primitive', '#e-symmetrize', '#e-clean'].map((s) => document.querySelector(s).textContent.trim())")
-    assert labels == ["Make", "Primitive", "Symmetrize", "Clean"], labels         # the Phase 3 labels stay
-    drv.execute_script("document.querySelector('#e-n1').value = 3; document.querySelector('#e-n2').value = 3; document.querySelector('#e-n3').value = 1")
-    for sel, fid in (("#e-supercell", "supercell"), ("#e-primitive", "transform"), ("#e-symmetrize", "symmetrize"), ("#e-clean", "clean")):
-        drv.execute_script("document.querySelector(arguments[0]).click()", sel)
+    find = "const e = document.querySelector(`.menu-item[data-cmd-id='${arguments[0]}']`); return e && e.offsetParent ? e : null"
+    for cid, fid, label in (("build.supercell", "supercell", "Supercell…"), ("build.transform", "transform", "Transform Cell…"),
+                            ("build.symmetrize", "symmetrize", "Symmetrize…"), ("build.clean", "clean", "Clean Geometry…")):
+        [b for b in drv.find_elements("css selector", ".menu-top") if b.text == "Build"][0].click()
+        H.wait(drv, find, 10, cid)
+        item = drv.execute_script(find, cid)
+        assert item.text.startswith(label), item.text
+        item.click()
         wait_frame(drv, fid)
-        if fid == "supercell":
-            n = drv.execute_script("return [...document.querySelectorAll('dialog.builder-dialog[open] [data-n]')].map((x) => Number(x.value))")
-            assert n == [3, 3, 1], n
+        if fid == "transform":
+            assert "Primitive" in drv.execute_script("return document.querySelector('dialog.builder-dialog[open]').textContent")
         close_frame(drv)
     assert U.ed_state(drv)["rows"] == ["Opened MgO.cif"]          # nothing ran without a Create or Apply
 
@@ -169,6 +172,10 @@ def test_builder_result_is_one_history_entry_in_place(fresh, cid, setup, label):
     U.open_doc(drv, "structures/NaCl.cif")
     drv.execute_script("window.__mace.run(arguments[0])", cid)
     wait_frame(drv, DIALOGS[cid][0])
+    # "This structure" is disabled until the dialog has its parameters (the defect
+    # dialog: until its sites arrive), and a click on it before then does nothing
+    H.wait(drv, "const b = document.querySelector('dialog.builder-dialog[open] [data-r=inplace]');"
+                " return !b || b.getAttribute('aria-disabled') !== 'true'")
     drv.execute_script("const b = document.querySelector('dialog.builder-dialog[open] [data-r=inplace]'); if (b) b.click()")
     if setup == "pick":
         H.wait(drv, "return document.querySelectorAll('dialog.builder-dialog[open] li[data-i]').length > 0", 15)

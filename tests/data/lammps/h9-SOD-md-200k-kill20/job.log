@@ -1,0 +1,95 @@
+LAMMPS (2 Aug 2023 - Update 2)
+  using 1 OpenMP thread(s) per MPI task
+# MACE 1.1.6 LAMMPS input: job (MD, UFF4MOF, 3D, supercell 2 2 2)
+units           metal
+atom_style      full
+boundary        p p p
+read_data       job.data
+Reading data file ...
+  triclinic box = (0 0 0) to (17.3654 17.3654 17.3654) with tilt (0 0 0)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  288 atoms
+  scanning bonds ...
+  4 = max bonds/atom
+  scanning angles ...
+  6 = max angles/atom
+  scanning dihedrals ...
+  12 = max dihedrals/atom
+  reading bonds ...
+  384 bonds
+  reading angles ...
+  768 angles
+  reading dihedrals ...
+  1152 dihedrals
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+     6 = max # of 1-3 neighbors
+    16 = max # of 1-4 neighbors
+    20 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+  read_data CPU = 0.009 seconds
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.017432369905204 3.82640999441276
+pair_coeff      1 2 0.00673471204618682 3.454171848194
+pair_coeff      2 2 0.00260184625450806 3.11814551349119
+bond_style      harmonic
+bond_coeff      1 19.0767091911378 1.59174505723402
+angle_style     fourier
+angle_coeff     1 11.566735488902 0.343737290051187 0.374971754988513 0.281245763350396
+angle_coeff     2 5.97858222222202 1.89849026901808 2.65125140056485 0.799496756339358
+dihedral_style  harmonic
+dihedral_coeff  1 0.00107320682593102 1 3
+special_bonds   lj 0.0 0.0 1.0
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        1       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+     6 = max # of 1-3 neighbors
+    16 = max # of 1-4 neighbors
+    20 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+timestep        0.001
+compute_modify  thermo_temp extra/dof 0
+velocity        all create 298.15 778 dist gaussian mom yes rot no temp thermo_temp
+fix             mace_nve all nve
+fix             mace_tstat all langevin 298.15 298.15 0.1 778
+thermo_style    custom step time temp pe ke etotal press vol density evdwl ebond eangle edihed eimp
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname time time colname temp temp colname pe pe colname ke ke colname etotal etotal colname press press colname vol vol colname density density colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp
+thermo          10
+dump            mace_traj all custom 10 job.lammpstrj id type element x y z ix iy iz
+dump_modify     mace_traj sort id element Si O format float %.15g
+run             200000
+Generated 0 of 1 mixed pair_coeff terms from arithmetic mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 14.5
+  ghost atom cutoff = 14.5
+  binsize = 7.25, bins = 3 3 3
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/charmm/coul/charmm, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton/tri
+      stencil: half/bin/3d/tri
+      bin: standard
+WARNING: Inconsistent image flags (src/domain.cpp:815)
+Per MPI rank memory allocation (min/avg/max) = 13.76 | 13.76 | 13.76 Mbytes
+MACE fixture trim: 1142 of 1155 thermo rows of the next block removed (kept steps 0 1150 2310 3460 4620 5770 6920 8080 9230 10390 11540, and the last 3 lines verbatim)
+   step          time           temp            pe             ke           etotal         press           vol          density         evdwl          ebond          eangle         edihed          eimp     
+         0  0 298.15 -19.5613770414816 11.099206722744 -8.46217031873759 -47983.4879353569 5236.65996233026 1.82901609578753 -22.4838607323705 2.44003424816999 0.311263989960005 0.171185452758962 0
+      1150  1.15 309.812885532487 -10.4922793469014 11.5333800499577 1.04110070305634 -22228.7507182519 5236.65996233026 1.82901609578753 -22.4288958543197 5.11488034126883 6.50860419911127 0.313131967038179 0
+      2310  2.31 301.577195838942 -9.45580497318847 11.2267906740965 1.77098570090801 -24689.6876506772 5236.65996233026 1.82901609578753 -22.4109140290331 5.71256893292707 6.93582542091077 0.306714702006822 0
+      3460  3.46 311.181219519865 -9.73613395291651 11.5843189122474 1.84818495933089 -23825.1017256993 5236.65996233026 1.82901609578753 -22.4124070119464 5.21355307530031 7.12826315666958 0.334456827059975 0
+      4620  4.62 295.320692678361 -9.98984262454838 10.9938803204463 1.00403769589796 -24672.8064180173 5236.65996233026 1.82901609578753 -22.4219891194772 5.35909792121681 6.76076138644288 0.312287187269181 0
+      5770  5.77 282.669877684796 -9.66242816019795 10.5229294204807 0.860501260282712 -26384.8689255744 5236.65996233026 1.82901609578753 -22.417246335396 5.88950248448308 6.54939902034158 0.315916670373384 0
+      6920  6.92 323.257769451147 -10.5669682259198 12.03389169167 1.46692346575016 -26776.7256210976 5236.65996233026 1.82901609578753 -22.4191375682775 4.96673069088254 6.57709988934364 0.308338762131478 0
+      8080  8.08 294.216723324075 -10.751831173837 10.9527829396689 0.200951765831874 -25262.7144044938 5236.65996233026 1.82901609578753 -22.4522068720722 5.02265304035742 6.34561135175177 0.332111306126003 0
+      9230  9.23 299.396737679116 -10.3801654209371 11.1456189287797 0.765453507842551 -24216.1327763652 5236.65996233026 1.82901609578753 -22.4380467571447 5.51475192149651 6.22430374406967 0.318825670641367 0
+     10390  10.39 314.939175647297 -10.6289053758222 11.7242160509808 1.09531067515868 -22801.6316505665 5236.65996233026 1.82901609578753 -22.3982935484607 4.85347459679411 6.61117962002254 0.304733955821936 0
+     11520  11.52 307.689285652349 -11.6699703453762 11.4543249633703 -0.215645382005974 -27458.5623922486 5236.65996233026 1.82901609578753 -22.4684889173847 4.8588203642306 5.63639029881027 0.303307908967578 0
+     11530  11.53 288.895830618363 -10.7238173737527 10.75470248322 0.0308851094673592 -25366.2990081312 5236.65996233026 1.82901609578753 -22.4290731980505 4.77318588137959 6.63520212760384 0.296867815314442 0
+     11540  11.54 304.418240222643 -11.0177900402455 11.3325540110852 0.314763970839754 -21888.739973421 5236.65996233026 1.82901609578753 -22.3922359837449 4.56

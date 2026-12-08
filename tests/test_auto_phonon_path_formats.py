@@ -6,8 +6,8 @@ either format stopped with NameError before returning anything.
 """
 import pytest
 
-import d12_calc_freq
-from d3_kpoints import get_band_path_from_symmetry, get_kpoint_coordinates_from_labels
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d3.d3_kpoints import get_band_path_from_symmetry, get_kpoint_coordinates_from_labels
 
 
 @pytest.mark.parametrize("space_group, lattice", [(221, "P"), (225, "F"), (194, "P")])

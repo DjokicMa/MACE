@@ -116,7 +116,7 @@ def test_derived_rows_say_where_they_came_from(suite):
     view = PR.run_view(St(suite), band)
     rows = {r["name"]: r for r in view["rows"]}
     m = rows["effective_mass_hole_mc"]
-    assert m["derived"] == "effective_masses" and m["version"] == "1" and m["unit_text"] == "m_e"
+    assert m["derived"] == "effective_masses" and m["version"] == "1" and m["unit_text"] == "mₑ"
     assert m["label"] == "Effective mass m<sub>c</sub>, holes (accurate)" and m["inputs"][0] == "diamond_band.out"
     assert m["script"] == registry.EXTRACTOR_SCRIPT and m["file"] == "diamond_band.out"
     assert rows["effective_masses"]["blob"] and rows["effective_masses"]["json"]

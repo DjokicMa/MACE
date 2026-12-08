@@ -85,4 +85,4 @@ def test_band_log_dos_is_refused(run_dir):
 def test_matplotlib_refuses_log_dos(run_dir):
     r = mace(run_dir, "--band-dos", "both/polyacetylene_band.BAND.DAT", "--log-dos", "--backend", "matplotlib",
              "--format", "png", "-o", str(run_dir / "mpl"))
-    assert r.returncode != 0 and "cannot draw" in r.stdout and "--log-dos" in r.stdout, r.stdout[-600:]
+    assert r.returncode != 0 and "cannot draw" in r.stderr and "--log-dos" in r.stderr, r.stderr[-600:]

@@ -1,0 +1,782 @@
+
+         
+ *******************************************************************************
+ *                                                                             *
+ *                               CRYSTAL23                                     *
+ *                      public : 1.0.1 - October 2022                          *
+ *                       HTTP://WWW.CRYSTAL.UNITO.IT                           *
+ *                                                                             *
+ *                              MAIN AUTHORS                                   *
+ *                                                                             *
+ *  R. DOVESI(1,11), V.R. SAUNDERS(2), C. ROETTI(1,11), R. ORLANDO(1,11),      *
+ *  C.M. ZICOVICH-WILSON(1,3), F. PASCALE(4), B. CIVALLERI(1,11),              *
+ *  K. DOLL(5), N.M. HARRISON(6), I.J. BUSH(7), Ph. D'ARCO(8),                 *
+ *  M. LLUNELL(9), M. CAUSA'(10), Y. NOEL(8), L. MASCHIO(1,11), A. ERBA(1,11)  *
+ *  M. RE'RAT(14), S. CASASSA(1,11), B.G. SEARLE(2), J.K. DESMARAIS(1)         *
+ *                                                                             *
+ *        CONTRIBUTIONS TO THE CODE HAVE ALSO BEEN GIVEN BY                    *
+ *                                                                             *
+ *  M. FERRABONE(1,11), M. DE LA PIERRE(1,11), M. FERRERO(1,11),               *
+ *  J. BAIMA(1,11), E. ALBANESE(1,11), M.F. PEINTINGER(12), R. BAST(13),       *
+ *  B. KIRTMAN(15), V. LACIVITA(1,11), R. DEMICHELIS(1,16)                     *
+ *  G. BRANDEBURG(17), S. SALUSTRO(1,11), G. SANSONE(1,11)                     *
+ *  M.T. RUGGIERO(18), L.E. DAGA(1), L. DONA'(1), A. COSSARD(1)                *
+ *                                                                             *
+ * (1) THEORETICAL CHEMISTRY GROUP - UNIVERSITA' DI TORINO - TORINO (ITALY)    *
+ * (2) SCIENTIFIC COMPUTING DEPARTMENT - STFC DARESBURY (UK)                   *
+ * (3) UNIVERSIDAD AUTONOMA DEL ESTADO DE MORELOS - CUERNAVACA (MEXICO)        *
+ * (4) UNIVERSITE' DE LORRAINE - NANCY (FRANCE)                                *
+ * (5) UNIVERSITAET STUTTGART- STUTTGART (GERMANY)                             *
+ * (6) IMPERIAL COLLEGE - LONDON (UK)                                          *
+ * (7) SCIENTIFIC COMPUTING DEPARTMENT - STFC RAL (UK)                         *
+ * (8) UPMC - SORBONNE UNIVERSITES - PARIS (FRANCE)                            *
+ * (9) UNIVERSIDAD DE BARCELONA - BARCELONA (SPAIN)                            *
+ *(10) UNIVERSITA' DI NAPOLI "FEDERICO II" - NAPOLI (ITALY)                    *
+ *(11) NIS - NANOSTRUCTURED INTERFACES AND SURFACES - TORINO (ITALY)           *
+ *(12) MPI FUER CHEMISCHE ENERGIEKONVERSION - MUELHEIM AN DER RUHR (GERMANY)   *
+ *(13) UNIVERSITY OF TROMSO - TROMSO (NORWAY)                                  *
+ *(14) UNIVERSITE' DE PAU ET DES PAYS DE L'ADOUR - PAU (FRANCE)                *
+ *(15) UNIVERSITY OF CALIFORNIA SANTA BARBARA - SANTA BARBARA (USA)            *
+ *(16) CURTIN UNIVERSITY - PERTH (AUSTRALIA)                                   *
+ *(17) UNIVERSITY COLLEGE LONDON - LONDON (UK)                                 *
+ *(18) UNIVERSITY OF VERMONT - BURLINGTON (USA)                                *
+ *                                                                             *
+ *******************************************************************************
+ EEEEEEEEEE STARTING  DATE 12 11 2026 TIME 09:26:46.8
+ MgO rock salt, one electron added (DOPING)                                      
+
+ CRYSTAL CALCULATION
+ (INPUT ACCORDING TO THE INTERNATIONAL TABLES FOR X-RAY CRYSTALLOGRAPHY)
+ CRYSTAL FAMILY                       :  CUBIC       
+ CRYSTAL CLASS  (GROTH - 1921)        :  CUBIC HEXAKISOCTAHEDRAL              
+
+ SPACE GROUP (CENTROSYMMETRIC)        :  F M 3 M         
+
+ LATTICE PARAMETERS  (ANGSTROMS AND DEGREES) - CONVENTIONAL CELL
+        A           B           C        ALPHA        BETA       GAMMA
+     4.21200     4.21200     4.21200    90.00000    90.00000    90.00000
+
+
+ NUMBER OF IRREDUCIBLE ATOMS IN THE CONVENTIONAL CELL:    2
+
+ INPUT COORDINATES
+
+ ATOM AT. N.              COORDINATES
+   1   8     0.000000000000E+00  0.000000000000E+00  0.000000000000E+00
+   2  12     5.000000000000E-01  5.000000000000E-01  5.000000000000E-01
+
+ *******************************************************************************
+
+ << INFORMATION >>: FROM NOW ON, ALL COORDINATES REFER TO THE PRIMITIVE CELL
+
+ *******************************************************************************
+
+ LATTICE PARAMETERS  (ANGSTROMS AND DEGREES) - PRIMITIVE CELL
+       A          B          C        ALPHA      BETA     GAMMA        VOLUME
+    2.97833    2.97833    2.97833    60.00000  60.00000  60.00000     18.681214
+
+ COORDINATES OF THE EQUIVALENT ATOMS (FRACTIONAL UNITS)
+
+ N. ATOM EQUIV AT. N.          X                  Y                  Z
+
+   1   1   1    8 O     0.00000000000E+00  0.00000000000E+00  0.00000000000E+00
+
+   2   2   1   12 MG   -5.00000000000E-01 -5.00000000000E-01 -5.00000000000E-01
+
+ NUMBER OF SYMMETRY OPERATORS         :   48
+ *******************************************************************************
+ * GEOMETRY EDITING - INPUT COORDINATES ARE GIVEN IN ANGSTROM         
+ *******************************************************************************
+
+ GEOMETRY NOW FULLY CONSISTENT WITH THE GROUP
+
+ GCALCO - MAX INDICES DIRECT LATTICE VECTOR    14    14    14
+ NO.OF VECTORS CREATED 6999 STARS  105 RMAX    59.56364 BOHR
+
+ GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    3
+ (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)
+ *******************************************************************************
+ LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM
+ PRIMITIVE CELL - CENTRING CODE 5/0 VOLUME=    18.681214 - DENSITY  3.554 g/cm^3
+         A              B              C           ALPHA      BETA       GAMMA 
+     2.97833376     2.97833376     2.97833376    60.000000  60.000000  60.000000
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    2
+     ATOM                 X/A                 Y/B                 Z/C    
+ *******************************************************************************
+      1 T   8 O     0.000000000000E+00  0.000000000000E+00  0.000000000000E+00
+      2 T  12 MG   -5.000000000000E-01  5.000000000000E-01  5.000000000000E-01
+
+ TRANSFORMATION MATRIX PRIMITIVE-CRYSTALLOGRAPHIC CELL
+ -1.0000  1.0000  1.0000  1.0000 -1.0000  1.0000  1.0000  1.0000 -1.0000
+
+ *******************************************************************************
+ CRYSTALLOGRAPHIC CELL (VOLUME=         74.72485613)
+         A              B              C           ALPHA      BETA       GAMMA 
+     4.21200000     4.21200000     4.21200000    90.000000  90.000000  90.000000
+
+ COORDINATES IN THE CRYSTALLOGRAPHIC CELL
+     ATOM                 X/A                 Y/B                 Z/C    
+ *******************************************************************************
+      1 T   8 O     0.000000000000E+00  0.000000000000E+00  0.000000000000E+00
+      2 T  12 MG    5.000000000000E-01  5.000000000000E-01  5.000000000000E-01
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+
+ ****   48 SYMMOPS - TRANSLATORS IN FRACTIONAL UNITS
+ **** MATRICES AND TRANSLATORS IN THE CRYSTALLOGRAPHIC REFERENCE FRAME
+   V INV                    ROTATION MATRICES                   TRANSLATORS
+   1   1  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   2   2  0.00  1.00 -0.00  1.00  0.00  0.00 -1.00 -1.00 -1.00  0.00  0.00  0.00
+   3   3 -1.00 -1.00 -1.00 -0.00 -0.00  1.00  0.00  1.00 -0.00  0.00  0.00  0.00
+   4   4 -0.00 -0.00  1.00 -1.00 -1.00 -1.00  1.00  0.00  0.00  0.00  0.00  0.00
+   5   6  0.00  0.00  1.00  1.00 -0.00  0.00 -0.00  1.00 -0.00  0.00  0.00  0.00
+   6   5  0.00  1.00  0.00 -0.00  0.00  1.00  1.00 -0.00 -0.00  0.00  0.00  0.00
+   7   8  1.00 -0.00  0.00  0.00  0.00  1.00 -1.00 -1.00 -1.00  0.00  0.00  0.00
+   8   7  1.00 -0.00 -0.00 -1.00 -1.00 -1.00  0.00  1.00  0.00  0.00  0.00  0.00
+   9  10 -1.00 -1.00 -1.00 -0.00  1.00 -0.00  1.00 -0.00  0.00  0.00  0.00  0.00
+  10   9 -0.00  0.00  1.00  0.00  1.00  0.00 -1.00 -1.00 -1.00  0.00  0.00  0.00
+  11  12 -0.00  1.00 -0.00 -1.00 -1.00 -1.00  0.00  0.00  1.00  0.00  0.00  0.00
+  12  11 -1.00 -1.00 -1.00  1.00 -0.00 -0.00 -0.00  0.00  1.00  0.00  0.00  0.00
+  13  13 -0.00 -1.00 -0.00 -1.00 -0.00  0.00  0.00  0.00 -1.00  0.00  0.00  0.00
+  14  14 -1.00 -0.00  0.00 -0.00 -1.00 -0.00  1.00  1.00  1.00  0.00  0.00  0.00
+  15  16  0.00  0.00 -1.00  1.00  1.00  1.00 -0.00 -1.00 -0.00  0.00  0.00  0.00
+  16  15  1.00  1.00  1.00  0.00  0.00 -1.00 -1.00 -0.00  0.00  0.00  0.00  0.00
+  17  17 -1.00 -0.00 -0.00 -0.00  0.00 -1.00  0.00 -1.00  0.00  0.00  0.00  0.00
+  18  18 -0.00 -0.00 -1.00  0.00 -1.00 -0.00 -1.00  0.00  0.00  0.00  0.00  0.00
+  19  21 -0.00  0.00 -1.00 -1.00 -0.00 -0.00  1.00  1.00  1.00  0.00  0.00  0.00
+  20  22  1.00  1.00  1.00 -1.00  0.00  0.00  0.00 -1.00 -0.00  0.00  0.00  0.00
+  21  19  0.00 -1.00  0.00  1.00  1.00  1.00 -1.00 -0.00 -0.00  0.00  0.00  0.00
+  22  20  0.00 -1.00 -0.00 -0.00 -0.00 -1.00  1.00  1.00  1.00  0.00  0.00  0.00
+  23  23  1.00  1.00  1.00  0.00 -1.00  0.00 -0.00  0.00 -1.00  0.00  0.00  0.00
+  24  24 -1.00  0.00  0.00  1.00  1.00  1.00 -0.00 -0.00 -1.00  0.00  0.00  0.00
+  25  25 -1.00 -0.00 -0.00 -0.00 -1.00  0.00  0.00  0.00 -1.00  0.00  0.00  0.00
+  26  26 -0.00 -1.00  0.00 -1.00 -0.00 -0.00  1.00  1.00  1.00  0.00  0.00  0.00
+  27  27  1.00  1.00  1.00  0.00  0.00 -1.00 -0.00 -1.00  0.00  0.00  0.00  0.00
+  28  28  0.00  0.00 -1.00  1.00  1.00  1.00 -1.00 -0.00 -0.00  0.00  0.00  0.00
+  29  30 -0.00 -0.00 -1.00 -1.00  0.00 -0.00  0.00 -1.00  0.00  0.00  0.00  0.00
+  30  29 -0.00 -1.00 -0.00  0.00 -0.00 -1.00 -1.00  0.00  0.00  0.00  0.00  0.00
+  31  32 -1.00  0.00 -0.00 -0.00 -0.00 -1.00  1.00  1.00  1.00  0.00  0.00  0.00
+  32  31 -1.00  0.00  0.00  1.00  1.00  1.00 -0.00 -1.00 -0.00  0.00  0.00  0.00
+  33  34  1.00  1.00  1.00  0.00 -1.00  0.00 -1.00  0.00 -0.00  0.00  0.00  0.00
+  34  33  0.00 -0.00 -1.00 -0.00 -1.00 -0.00  1.00  1.00  1.00  0.00  0.00  0.00
+  35  36  0.00 -1.00  0.00  1.00  1.00  1.00 -0.00 -0.00 -1.00  0.00  0.00  0.00
+  36  35  1.00  1.00  1.00 -1.00  0.00  0.00  0.00 -0.00 -1.00  0.00  0.00  0.00
+  37  37  0.00  1.00  0.00  1.00  0.00 -0.00 -0.00 -0.00  1.00  0.00  0.00  0.00
+  38  38  1.00  0.00 -0.00  0.00  1.00  0.00 -1.00 -1.00 -1.00  0.00  0.00  0.00
+  39  40 -0.00 -0.00  1.00 -1.00 -1.00 -1.00  0.00  1.00  0.00  0.00  0.00  0.00
+  40  39 -1.00 -1.00 -1.00 -0.00 -0.00  1.00  1.00  0.00 -0.00  0.00  0.00  0.00
+  41  41  1.00  0.00  0.00  0.00 -0.00  1.00 -0.00  1.00 -0.00  0.00  0.00  0.00
+  42  42  0.00  0.00  1.00 -0.00  1.00  0.00  1.00 -0.00 -0.00  0.00  0.00  0.00
+  43  45  0.00 -0.00  1.00  1.00  0.00  0.00 -1.00 -1.00 -1.00  0.00  0.00  0.00
+  44  46 -1.00 -1.00 -1.00  1.00 -0.00 -0.00 -0.00  1.00  0.00  0.00  0.00  0.00
+  45  43 -0.00  1.00 -0.00 -1.00 -1.00 -1.00  1.00  0.00  0.00  0.00  0.00  0.00
+  46  44 -0.00  1.00  0.00  0.00  0.00  1.00 -1.00 -1.00 -1.00  0.00  0.00  0.00
+  47  47 -1.00 -1.00 -1.00 -0.00  1.00 -0.00  0.00 -0.00  1.00  0.00  0.00  0.00
+  48  48  1.00 -0.00 -0.00 -1.00 -1.00 -1.00  0.00  0.00  1.00  0.00  0.00  0.00
+
+ DIRECT LATTICE VECTORS CARTESIAN COMPONENTS (ANGSTROM)
+          X                    Y                    Z
+   0.000000000000E+00   0.210600000000E+01   0.210600000000E+01
+   0.210600000000E+01   0.000000000000E+00   0.210600000000E+01
+   0.210600000000E+01   0.210600000000E+01   0.000000000000E+00
+
+
+ CARTESIAN COORDINATES - PRIMITIVE CELL
+ *******************************************************************************
+ *      ATOM          X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+    1     8 O     0.000000000000E+00  0.000000000000E+00  0.000000000000E+00
+    2    12 MG    2.106000000000E+00  2.106000000000E+00  2.106000000000E+00
+
+ *******************************************************************************
+ STARTING BASIS SET HANDLING 
+ *******************************************************************************
+
+ Loading internal basis set: POB-TZVP-REV2       
+
+ Please cite in your publication:
+ D. Vilela Oliveira, M. F. Peintinger, J. Laun, and T. Bredow, J. Comput. Chem.,
+  40 (2019)                                                                     
+                                                                                
+                    
+ J. Laun, and T. Bredow, J. Comput. Chem., 42 (2021)                            
+                                                                                
+                                                                                
+                    
+ J. Laun, and T. Bredow, J. Comput. Chem., 43 (2022)                            
+                                                                                
+                                                                                
+                    
+
+ *******************************************************************************
+ LOCAL ATOMIC FUNCTIONS BASIS SET
+ *******************************************************************************
+   ATOM   X(AU)   Y(AU)   Z(AU)  N. TYPE  EXPONENT  S COEF   P COEF   D/F/G COEF
+ *******************************************************************************
+   1 O    0.000   0.000   0.000
+                                  1 S  
+                                         2.703E+04 2.173E-04 0.000E+00 0.000E+00
+                                         4.052E+03 1.684E-03 0.000E+00 0.000E+00
+                                         9.223E+02 8.740E-03 0.000E+00 0.000E+00
+                                         2.612E+02 3.524E-02 0.000E+00 0.000E+00
+                                         8.535E+01 1.115E-01 0.000E+00 0.000E+00
+                                         3.104E+01 2.559E-01 0.000E+00 0.000E+00
+                                  2 S  
+                                         1.226E+01 3.977E-01 0.000E+00 0.000E+00
+                                         4.999E+00 2.463E-01 0.000E+00 0.000E+00
+                                  3 S  
+                                         1.099E+00 1.000E+00 0.000E+00 0.000E+00
+                                  4 S  
+                                         3.566E-01 1.000E+00 0.000E+00 0.000E+00
+                           5-     7 P  
+                                         6.327E+01 0.000E+00 6.069E-03 0.000E+00
+                                         1.463E+01 0.000E+00 4.191E-02 0.000E+00
+                                         4.450E+00 0.000E+00 1.615E-01 0.000E+00
+                                         1.528E+00 0.000E+00 3.571E-01 0.000E+00
+                           8-    10 P  
+                                         5.490E-01 0.000E+00 1.000E+00 0.000E+00
+                          11-    13 P  
+                                         1.859E-01 0.000E+00 1.000E+00 0.000E+00
+                          14-    18 D  
+                                         4.535E-01 0.000E+00 0.000E+00 1.000E+00
+   2 MG   3.980   3.980   3.980
+                                 19 S  
+                                         3.144E+04 6.091E-04 0.000E+00 0.000E+00
+                                         4.716E+03 4.707E-03 0.000E+00 0.000E+00
+                                         1.073E+03 2.414E-02 0.000E+00 0.000E+00
+                                         3.036E+02 9.363E-02 0.000E+00 0.000E+00
+                                         9.863E+01 2.665E-01 0.000E+00 0.000E+00
+                                         3.494E+01 4.789E-01 0.000E+00 0.000E+00
+                                         1.286E+01 3.370E-01 0.000E+00 0.000E+00
+                                 20 S  
+                                         6.488E+01 1.918E-02 0.000E+00 0.000E+00
+                                         1.973E+01 9.091E-02 0.000E+00 0.000E+00
+                                         2.895E+00-3.956E-01 0.000E+00 0.000E+00
+                                 21 S  
+                                         1.196E+00 1.683E+00 0.000E+00 0.000E+00
+                                         5.433E-01 5.214E-01 0.000E+00 0.000E+00
+                                 22 S  
+                                         8.347E-01 1.000E+00 0.000E+00 0.000E+00
+                                 23 S  
+                                         1.451E-01 1.000E+00 0.000E+00 0.000E+00
+                          24-    26 P  
+                                         1.799E+02 0.000E+00 5.380E-03 0.000E+00
+                                         4.212E+01 0.000E+00 3.932E-02 0.000E+00
+                                         1.312E+01 0.000E+00 1.574E-01 0.000E+00
+                                         4.626E+00 0.000E+00 3.592E-01 0.000E+00
+                                         1.670E+00 0.000E+00 4.553E-01 0.000E+00
+                          27-    29 P  
+                                         5.663E-01 0.000E+00 1.000E+00 0.000E+00
+                          30-    32 P  
+                                         1.881E-01 0.000E+00 1.000E+00 0.000E+00
+                          33-    37 D  
+                                         2.936E-01 0.000E+00 0.000E+00 1.000E+00
+
+ *******************************************************************************
+ FINISHED BASIS SET HANDLING 
+ *******************************************************************************
+
+ INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION
+ INFORMATION **** READM2 **** NEW DEFAULT: FOCK/KS MATRIX MIXING SET TO 30 %
+ INFORMATION **** READM2 **** NEW DEFAULT: FULL DIRECT SCF MODE
+ INFORMATION **** READM2 **** NEW DEFAULT: COULOMB BIPOLAR BUFFER SET TO 32 Mb
+ INFORMATION **** READM2 **** NEW DEFAULT: EXCHANGE BIPOLAR BUFFER SET TO 32 Mb
+
+ *******************************************************************************
+ NEW DEFAULT: DFT INTEGRATION GRID INCREASED TO XLGRID
+ NEW DEFAULT: DIIS ACCELERATOR ACTIVE
+ USE KEYWORD NODIIS TO TURN IT OFF
+ *******************************************************************************
+
+ INFORMATION **** TOLINTEG **** COULOMB AND EXCHANGE SERIES TOLERANCES MODIFIED
+ INFORMATION **** TOLDEE **** SCF TOL ON TOTAL ENERGY SET TO           7
+ INFORMATION **** READM2 **** FULL DIRECT SCF (MONO AND BIEL INT) SELECTED
+ INFORMATION **** MAXCYCLE **** MAX NUMBER OF SCF CYCLES SET TO         200
+ INFORMATION **** DIIS **** DIIS FOR SCF ACTIVE
+ INFORMATION **** DIIS **** LEVEL SHIFTER DISABLED
+ INFORMATION **** PPAN ****  MULLIKEN POPULATION ANALYSIS AT THE END OF SCF
+ *******************************************************************************
+ N. OF ATOMS PER CELL         2  COULOMB OVERLAP TOL         (T1) 10**   -7
+ NUMBER OF SHELLS            17  COULOMB PENETRATION TOL     (T2) 10**   -7
+ NUMBER OF AO                37  EXCHANGE OVERLAP TOL        (T3) 10**   20
+ N. OF ELECTRONS PER CELL    20  EXCHANGE PSEUDO OVP (F(G))  (T4) 10**   20
+ CORE ELECTRONS PER CELL     12  EXCHANGE PSEUDO OVP (P(G))  (T5) 10**   20
+ N. OF SYMMETRY OPERATORS    48  POLE ORDER IN MONO ZONE                  4
+ *******************************************************************************
+ TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL
+ KOHN-SHAM HAMILTONIAN
+
+ (EXCHANGE)[CORRELATION] FUNCTIONAL:(PERDEW-BURKE-ERNZERHOF)[PERDEW-BURKE-ERNZERHOF]
+
+
+ SPIN POLARIZED DFT SELECTED
+
+ CAPPA:IS1  4;IS2  4;IS3  4; K PTS MONK NET   8; SYMMOPS:K SPACE  48;G SPACE  48
+
+ *******************************************************************************
+ MAX NUMBER OF SCF CYCLES     200  CONVERGENCE ON DELTAP        10**-17
+ WEIGHT OF F(I) IN F(I+1)      30% CONVERGENCE ON ENERGY        10**- 7
+ SHRINK. FACT.(MONKH.)    4  4  4  NUMBER OF K POINTS IN THE IBZ      8
+ SHRINKING FACTOR(GILAT NET)    4  NUMBER OF K POINTS(GILAT NET)      8
+ *******************************************************************************
+ *** K POINTS COORDINATES (OBLIQUE COORDINATES IN UNITS OF IS =  4)
+   1-R(  0  0  0)   2-C(  1  0  0)   3-R(  2  0  0)   4-C(  1  1  0)
+   5-C(  2  1  0)   6-C(  3  1  0)   7-R(  2  2  0)   8-C(  3  2  1)
+
+ DIRECT LATTICE VECTORS COMPON. (A.U.)     RECIP. LATTICE VECTORS COMPON. (A.U.) 
+        X            Y            Z              X            Y            Z
+    0.0000000    3.9797632    3.9797632     -0.7893918    0.7893918    0.7893918
+    3.9797632    0.0000000    3.9797632      0.7893918   -0.7893918    0.7893918
+    3.9797632    3.9797632    0.0000000      0.7893918    0.7893918   -0.7893918
+
+ DISK SPACE FOR EIGENVECTORS (FTN 10)       17797 REALS
+
+ SYMMETRY ADAPTION OF THE BLOCH FUNCTIONS ENABLED
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT gordsh1     TELAPSE        0.11 TCPU        0.10
+
+ MATRIX SIZE: P(G)   33101, F(G)   17077, P(G) IRR    1924, F(G) IRR    1924
+ MAX G-VECTOR INDEX FOR 1- AND 2-ELECTRON INTEGRALS 247
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INPUT       TELAPSE        0.11 TCPU        0.10
+
+ NEIGHBORS OF THE NON-EQUIVALENT ATOMS
+
+ N = NUMBER OF NEIGHBORS AT DISTANCE R
+    ATOM  N     R/ANG      R/AU   NEIGHBORS (ATOM LABELS AND CELL INDICES)
+   1 O    6     2.1060     3.9798    2 MG  -1 0 0    2 MG   0-1 0    2 MG   0 0-1
+                                     2 MG  -1-1 0    2 MG  -1 0-1    2 MG   0-1-1
+   1 O   12     2.9783     5.6282    1 O   -1 0 0    1 O    1 0 0    1 O   -1 0 1
+                                     1 O    1 0-1    1 O   -1 1 0    1 O    1-1 0
+                                     1 O    0-1 0    1 O    0 1 0    1 O    0-1 1
+                                     1 O    0 1-1    1 O    0 0-1    1 O    0 0 1
+   1 O    8     3.6477     6.8932    2 MG   0 0 0    2 MG  -1-1 1    2 MG  -1 1-1
+                                     2 MG   1-1-1    2 MG  -2 0 0    2 MG   0-2 0
+                                     2 MG   0 0-2    2 MG  -1-1-1
+   1 O    6     4.2120     7.9595    1 O   -1-1 1    1 O    1 1-1    1 O   -1 1-1
+                                     1 O    1-1 1    1 O   -1 1 1    1 O    1-1-1
+   1 O   24     4.7092     8.8990    2 MG   1 0-1    2 MG  -1 0 1    2 MG   1-1 0
+                                     2 MG  -1 1 0    2 MG   0 1-1    2 MG   0-1 1
+                                     2 MG  -2 0 1    2 MG  -2 1 0    2 MG   1 0-2
+                                     2 MG   1-2 0    2 MG   0-2 1    2 MG   0 1-2
+                                     2 MG  -2-1 1    2 MG  -2 1-1    2 MG  -1-2 1
+                                     2 MG  -1 1-2    2 MG   1-1-2    2 MG   1-2-1
+                                     2 MG  -2-1 0    2 MG  -2 0-1    2 MG  -1-2 0
+                                     2 MG  -1 0-2    2 MG   0-2-1    2 MG   0-1-2
+   1 O   24     5.1586     9.7484    1 O   -2 0 1    1 O    2 0-1    1 O   -2 1 0
+                                     1 O    2-1 0    1 O   -2 1 1    1 O    2-1-1
+                                     1 O   -1-1 0    1 O    1 1 0    1 O   -1-1 2
+                                     1 O    1 1-2    1 O   -1 0-1    1 O    1 0 1
+                                     1 O   -1 0 2    1 O    1 0-2    1 O   -1 2-1
+                                     1 O    1-2 1    1 O   -1 2 0    1 O    1-2 0
+                                     1 O    0-2 1    1 O    0 2-1    1 O    0-1-1
+                                     1 O    0 1 1    1 O    0-1 2    1 O    0 1-2
+
+   2 MG   6     2.1060     3.9798    1 O    1 0 0    1 O    0 1 0    1 O    0 0 1
+                                     1 O    1 1 0    1 O    1 0 1    1 O    0 1 1
+   2 MG  12     2.9783     5.6282    2 MG  -1 0 0    2 MG   1 0 0    2 MG  -1 0 1
+                                     2 MG   1 0-1    2 MG  -1 1 0    2 MG   1-1 0
+                                     2 MG   0-1 0    2 MG   0 1 0    2 MG   0-1 1
+                                     2 MG   0 1-1    2 MG   0 0-1    2 MG   0 0 1
+   2 MG   8     3.6477     6.8932    1 O    0 0 0    1 O    1 1-1    1 O    1-1 1
+                                     1 O   -1 1 1    1 O    2 0 0    1 O    0 2 0
+                                     1 O    0 0 2    1 O    1 1 1
+   2 MG   6     4.2120     7.9595    2 MG  -1-1 1    2 MG   1 1-1    2 MG  -1 1-1
+                                     2 MG   1-1 1    2 MG  -1 1 1    2 MG   1-1-1
+   2 MG  24     4.7092     8.8990    1 O   -1 0 1    1 O    1 0-1    1 O   -1 1 0
+                                     1 O    1-1 0    1 O    0-1 1    1 O    0 1-1
+                                     1 O    2 0-1    1 O    2-1 0    1 O   -1 0 2
+                                     1 O   -1 2 0    1 O    0 2-1    1 O    0-1 2
+                                     1 O    2 1-1    1 O    2-1 1    1 O    1 2-1
+                                     1 O    1-1 2    1 O   -1 1 2    1 O   -1 2 1
+                                     1 O    2 1 0    1 O    2 0 1    1 O    1 2 0
+                                     1 O    1 0 2    1 O    0 2 1    1 O    0 1 2
+   2 MG  24     5.1586     9.7484    2 MG  -2 0 1    2 MG   2 0-1    2 MG  -2 1 0
+                                     2 MG   2-1 0    2 MG  -2 1 1    2 MG   2-1-1
+                                     2 MG  -1-1 0    2 MG   1 1 0    2 MG  -1-1 2
+                                     2 MG   1 1-2    2 MG  -1 0-1    2 MG   1 0 1
+                                     2 MG  -1 0 2    2 MG   1 0-2    2 MG  -1 2-1
+                                     2 MG   1-2 1    2 MG  -1 2 0    2 MG   1-2 0
+                                     2 MG   0-2 1    2 MG   0 2-1    2 MG   0-1-1
+                                     2 MG   0 1 1    2 MG   0-1 2    2 MG   0 1-2
+
+
+ THERE ARE NO SYMMETRY ALLOWED DIRECTIONS
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SYMM        TELAPSE        0.12 TCPU        0.11
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INT_SCREEN  TELAPSE        0.12 TCPU        0.11
+
+ DFT PARAMETERS
+
+     ATOM       ELECTRONS   NET CHARGE   R(ANGSTROM)
+   1   8  O       8.0000      0.0000     0.74000000
+   2  12  MG     12.0000      0.0000     1.60000000
+
+ SIZE OF GRID=       1292
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MAKE_GRID2  TELAPSE        0.31 TCPU        0.29
+ BECKE WEIGHT FUNCTION
+ RADSAFE =     2.00
+ TOLERANCES - DENSITY:10**- 6; POTENTIAL:10**- 9; GRID WGT:10**-14
+
+ RADIAL INTEGRATION  - INTERVALS (POINTS,UPPER LIMIT):            1( 75,  4.0*R)
+
+ ANGULAR INTEGRATION - INTERVALS (ACCURACY LEVEL [N. POINTS] UPPER LIMIT):
+  1(  4[  86]   0.2)  2(  8[ 194]   0.5)  3( 12[ 350]   0.9)  4( 16[ 974]   3.5)
+  5( 12[ 350]9999.0)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INT_CALC    TELAPSE        0.32 TCPU        0.31
+ EEEEEEEEEE INT_CALC TERMINATION  DATE 12 11 2026 TIME 09:26:47.1
+
+ *******************************************************************************
+ MgO rock salt, one electron added (DOPING)                                      
+ CRYSTAL - SCF - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL
+ *******************************************************************************
+
+ CAPPA:IS1  4;IS2  4;IS3  4; K PTS MONK NET   8; SYMMOPS:K SPACE  48;G SPACE  48
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SDIK        TELAPSE        0.33 TCPU        0.31
+
+ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+         ATOMIC WAVEFUNCTION(S)
+
+
+ NUCLEAR CHARGE  8.0  SYMMETRY SPECIES            S    P
+ N. ELECTRONS    8.0  NUMBER OF PRIMITIVE GTOS   10    6
+                      NUMBER OF CONTRACTED GTOS   4    3
+                      NUMBER OF CLOSED SHELLS     2    0
+                      OPEN SHELL OCCUPATION       0    4
+
+  ZNUC  SCFIT    TOTAL HF ENERGY   KINETIC ENERGY   VIRIAL THEOREM ACCURACY
+   8.0    13    -7.480300557E+01  7.484348361E+01 -1.999459164E+00  4.9E-06
+
+ NUCLEAR CHARGE 12.0  SYMMETRY SPECIES            S    P
+ N. ELECTRONS   12.0  NUMBER OF PRIMITIVE GTOS   14    7
+                      NUMBER OF CONTRACTED GTOS   5    3
+                      NUMBER OF CLOSED SHELLS     3    1
+                      OPEN SHELL OCCUPATION       0    0
+
+  ZNUC  SCFIT    TOTAL HF ENERGY   KINETIC ENERGY   VIRIAL THEOREM ACCURACY
+  12.0     8    -1.994903813E+02  2.003482110E+02 -1.995718306E+00  4.2E-06
+
+ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   8.0000000  12.0000000
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+   0.0000000   0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.35 TCPU        0.33
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        2.36 TCPU        2.34
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        2.38 TCPU        2.36
+ NUMERICALLY INTEGRATED DENSITY     10.0000151403     10.0000151403
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE        2.87 TCPU        2.84
+ CYC   0 ETOT(AU) -2.749858878410E+02 DETOT -2.75E+02 tst  0.00E+00 PX  1.00E+00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        2.87 TCPU        2.85
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        2.88 TCPU        2.85
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  1.1791973E-01 (RES. CHARGE  5.10E-11;IT. 10)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        2.89 TCPU        2.86
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.6959045  11.3040955
+ SUMMED SPIN DENSITY          -0.00000000
+ TOTAL ATOMIC SPINS  :
+  -0.0000000   0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        2.90 TCPU        2.88
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        5.10 TCPU        5.06
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        5.11 TCPU        5.08
+ NUMERICALLY INTEGRATED DENSITY     10.5000195951     10.5000195951
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE        5.60 TCPU        5.57
+ CYC   1 ETOT(AU) -2.745410532445E+02 DETOT  4.45E-01 tst  0.00E+00 PX  1.00E+00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        5.61 TCPU        5.58
+ DIIS TEST: 0.24571E+01 AT SCF   CYCLE   1 - MIX   30 %
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        5.62 TCPU        5.58
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  1.5945808E-01 (RES. CHARGE  4.13E-12;IT. 10)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        5.63 TCPU        5.59
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   8.7888075  12.2111925
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+  -0.0000000   0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        5.64 TCPU        5.61
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        7.83 TCPU        7.79
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        7.85 TCPU        7.81
+ NUMERICALLY INTEGRATED DENSITY     10.5000327917     10.5000327917
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE        8.35 TCPU        8.31
+ CYC   2 ETOT(AU) -2.744963934133E+02 DETOT  4.47E-02 tst  5.21E-02 PX  2.49E-01
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        8.36 TCPU        8.32
+ DIIS TEST: 0.33990E+01 AT SCF   CYCLE   2 - DIIS ACTIVE - HISTORY:     2 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        8.37 TCPU        8.32
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  5.3912559E-02 (RES. CHARGE  3.13E-12;IT. 10)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        8.38 TCPU        8.33
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3113113  11.6886887
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+  -0.0000000   0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        8.40 TCPU        8.35
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       10.58 TCPU       10.53
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       10.60 TCPU       10.54
+ NUMERICALLY INTEGRATED DENSITY     10.5000270662     10.5000270662
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       11.09 TCPU       11.04
+ CYC   3 ETOT(AU) -2.747288440185E+02 DETOT -2.32E-01 tst  9.07E-03 PX  2.66E-01
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE       11.10 TCPU       11.04
+ DIIS TEST: 0.13571E-01 AT SCF   CYCLE   3 - DIIS ACTIVE - HISTORY:     3 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE       11.11 TCPU       11.05
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  4.5892157E-02 (RES. CHARGE  7.91E-11;IT. 10)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE       11.12 TCPU       11.06
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3258823  11.6741177
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+   0.0000000  -0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE       11.14 TCPU       11.08
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       13.40 TCPU       13.34
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       13.42 TCPU       13.36
+ NUMERICALLY INTEGRATED DENSITY     10.5000268295     10.5000268295
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       13.95 TCPU       13.88
+ CYC   4 ETOT(AU) -2.747296093787E+02 DETOT -7.65E-04 tst  1.18E-05 PX  1.02E-02
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE       13.95 TCPU       13.89
+ DIIS TEST: 0.12392E-02 AT SCF   CYCLE   4 - DIIS ACTIVE - HISTORY:     4 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE       13.96 TCPU       13.89
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  4.3277383E-02 (RES. CHARGE  4.26E-10;IT. 10)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE       13.97 TCPU       13.90
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3340657  11.6659343
+ SUMMED SPIN DENSITY          -0.00000000
+ TOTAL ATOMIC SPINS  :
+   0.0000000  -0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE       13.99 TCPU       13.92
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       16.25 TCPU       16.17
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       16.26 TCPU       16.19
+ NUMERICALLY INTEGRATED DENSITY     10.5000267133     10.5000267133
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       16.76 TCPU       16.68
+ CYC   5 ETOT(AU) -2.747297337246E+02 DETOT -1.24E-04 tst  3.47E-06 PX  3.03E-03
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE       16.77 TCPU       16.69
+ DIIS TEST: 0.96721E-05 AT SCF   CYCLE   5 - DIIS ACTIVE - HISTORY:     5 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE       16.77 TCPU       16.69
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  4.3088648E-02 (RES. CHARGE  8.17E-14;IT.  8)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE       16.79 TCPU       16.70
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3347610  11.6652390
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+   0.0000000  -0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE       16.80 TCPU       16.72
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       19.00 TCPU       18.91
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       19.01 TCPU       18.93
+ NUMERICALLY INTEGRATED DENSITY     10.5000267032     10.5000267032
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       19.52 TCPU       19.43
+ CYC   6 ETOT(AU) -2.747297377176E+02 DETOT -3.99E-06 tst  2.52E-08 PX  2.34E-04
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE       19.52 TCPU       19.43
+ DIIS TEST: 0.23856E-06 AT SCF   CYCLE   6 - DIIS ACTIVE - HISTORY:     6 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE       19.53 TCPU       19.44
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  4.3070523E-02 (RES. CHARGE  1.44E-12;IT.  6)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE       19.54 TCPU       19.45
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3349074  11.6650926
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+  -0.0000000   0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE       19.56 TCPU       19.47
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       21.78 TCPU       21.68
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       21.80 TCPU       21.70
+ NUMERICALLY INTEGRATED DENSITY     10.5000267016     10.5000267016
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       22.30 TCPU       22.20
+ CYC   7 ETOT(AU) -2.747297383464E+02 DETOT -6.29E-07 tst  9.17E-10 PX  5.47E-05
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE       22.31 TCPU       22.21
+ DIIS TEST: 0.59140E-09 AT SCF   CYCLE   7 - DIIS ACTIVE - HISTORY:     7 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE       22.32 TCPU       22.21
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  4.3071200E-02 (RES. CHARGE  1.30E-11;IT.  4)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE       22.33 TCPU       22.22
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3349110  11.6650890
+ SUMMED SPIN DENSITY           0.00000000
+ TOTAL ATOMIC SPINS  :
+  -0.0000000   0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE       22.34 TCPU       22.24
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       24.56 TCPU       24.45
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       24.57 TCPU       24.46
+ NUMERICALLY INTEGRATED DENSITY     10.5000267015     10.5000267015
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       25.08 TCPU       24.97
+ CYC   8 ETOT(AU) -2.747297383624E+02 DETOT -1.59E-08 tst  5.73E-13 PX  3.39E-06
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE       25.08 TCPU       24.97
+ DIIS TEST: 0.31442E-10 AT SCF   CYCLE   8 - DIIS ACTIVE - HISTORY:     8 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE       25.09 TCPU       24.97
+ POSSIBLY CONDUCTING STATE - EFERMI(AU)  4.3071204E-02 (RES. CHARGE  0.00E+00;IT.  4)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE       25.10 TCPU       24.99
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   9.3349128  11.6650872
+ SUMMED SPIN DENSITY          -0.00000000
+ TOTAL ATOMIC SPINS  :
+   0.0000000  -0.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE       25.12 TCPU       25.00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE       27.41 TCPU       27.29
+ +++ ENERGIES IN A.U. +++
+ ::: EXT EL-POLE                                  -5.4379694368890E+02
+ ::: EXT EL-SPHEROPOLE                             5.9551763512141E+00
+ ::: BIELET ZONE E-E                               6.0882210234683E+02
+ ::: TOTAL E-E                                     7.0980335009146E+01
+ ::: TOTAL E-N + N-E                              -5.2322574852665E+02
+ ::: TOTAL N-N                                    -7.3049573791351E+01
+ ::: KINETIC ENERGY                                2.7611536910917E+02
+ ::: PSEUDO TOTAL   ENERGY                        -2.4917961819969E+02
+ ::: VIRIAL COEFFICIENT                            1.0512773804438E+00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE       27.43 TCPU       27.30
+ NUMERICALLY INTEGRATED DENSITY     10.5000267015     10.5000267015
+ EXCHANGE ENERGY: -0.247497789998E+02  CORRELATION ENERGY: -0.800341169868E+00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NUMDFT      TELAPSE       27.95 TCPU       27.82
+ CYC   9 ETOT(AU) -2.747297383694E+02 DETOT -6.97E-09 tst  1.20E-13 PX  3.39E-06
+
+ == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7472973836935E+02 CYCLES   9
+
+
+ ENERGY EXPRESSION=HARTREE+FOCK EXCH*0.00000+(PBE        EXCH)*1.00000+PBE        CORR
+
+
+ TOTAL ENERGY(DFT)(AU)(  9) -2.7472973836935E+02 DE-7.0E-09 tester 1.2E-13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT EDFT        TELAPSE       27.95 TCPU       27.82
+
+ NEIGHBORS OF THE NON-EQUIVALENT ATOMS
+
+ N = NUMBER OF NEIGHBORS AT DISTANCE R
+    ATOM  N     R/ANG      R/AU   NEIGHBORS (ATOM LABELS AND CELL INDICES)
+   1 O    6     2.1060     3.9798    2 MG  -1 0 0    2 MG   0-1 0    2 MG   0 0-1
+                                     2 MG  -1-1 0    2 MG  -1 0-1    2 MG   0-1-1
+   1 O   12     2.9783     5.6282    1 O   -1 0 0    1 O    1 0 0    1 O   -1 0 1
+                                     1 O    1 0-1    1 O   -1 1 0    1 O    1-1 0
+                                     1 O    0-1 0    1 O    0 1 0    1 O    0-1 1
+                                     1 O    0 1-1    1 O    0 0-1    1 O    0 0 1
+   1 O    8     3.6477     6.8932    2 MG   0 0 0    2 MG  -1-1 1    2 MG  -1 1-1
+                                     2 MG   1-1-1    2 MG  -2 0 0    2 MG   0-2 0
+                                     2 MG   0 0-2    2 MG  -1-1-1
+   1 O    6     4.2120     7.9595    1 O   -1-1 1    1 O    1 1-1    1 O   -1 1-1
+                                     1 O    1-1 1    1 O   -1 1 1    1 O    1-1-1
+   1 O   24     4.7092     8.8990    2 MG   1 0-1    2 MG  -1 0 1    2 MG   1-1 0
+                                     2 MG  -1 1 0    2 MG   0 1-1    2 MG   0-1 1
+                                     2 MG  -2 0 1    2 MG  -2 1 0    2 MG   1 0-2
+                                     2 MG   1-2 0    2 MG   0-2 1    2 MG   0 1-2
+                                     2 MG  -2-1 1    2 MG  -2 1-1    2 MG  -1-2 1
+                                     2 MG  -1 1-2    2 MG   1-1-2    2 MG   1-2-1
+                                     2 MG  -2-1 0    2 MG  -2 0-1    2 MG  -1-2 0
+                                     2 MG  -1 0-2    2 MG   0-2-1    2 MG   0-1-2
+   1 O   24     5.1586     9.7484    1 O   -2 0 1    1 O    2 0-1    1 O   -2 1 0
+                                     1 O    2-1 0    1 O   -2 1 1    1 O    2-1-1
+                                     1 O   -1-1 0    1 O    1 1 0    1 O   -1-1 2
+                                     1 O    1 1-2    1 O   -1 0-1    1 O    1 0 1
+                                     1 O   -1 0 2    1 O    1 0-2    1 O   -1 2-1
+                                     1 O    1-2 1    1 O   -1 2 0    1 O    1-2 0
+                                     1 O    0-2 1    1 O    0 2-1    1 O    0-1-1
+                                     1 O    0 1 1    1 O    0-1 2    1 O    0 1-2
+
+   2 MG   6     2.1060     3.9798    1 O    1 0 0    1 O    0 1 0    1 O    0 0 1
+                                     1 O    1 1 0    1 O    1 0 1    1 O    0 1 1
+   2 MG  12     2.9783     5.6282    2 MG  -1 0 0    2 MG   1 0 0    2 MG  -1 0 1
+                                     2 MG   1 0-1    2 MG  -1 1 0    2 MG   1-1 0
+                                     2 MG   0-1 0    2 MG   0 1 0    2 MG   0-1 1
+                                     2 MG   0 1-1    2 MG   0 0-1    2 MG   0 0 1
+   2 MG   8     3.6477     6.8932    1 O    0 0 0    1 O    1 1-1    1 O    1-1 1
+                                     1 O   -1 1 1    1 O    2 0 0    1 O    0 2 0
+                                     1 O    0 0 2    1 O    1 1 1
+   2 MG   6     4.2120     7.9595    2 MG  -1-1 1    2 MG   1 1-1    2 MG  -1 1-1
+                                     2 MG   1-1 1    2 MG  -1 1 1    2 MG   1-1-1
+   2 MG  24     4.7092     8.8990    1 O   -1 0 1    1 O    1 0-1    1 O   -1 1 0
+                                     1 O    1-1 0    1 O    0-1 1    1 O    0 1-1
+                                     1 O    2 0-1    1 O    2-1 0    1 O   -1 0 2
+                                     1 O   -1 2 0    1 O    0 2-1    1 O    0-1 2
+                                     1 O    2 1-1    1 O    2-1 1    1 O    1 2-1
+                                     1 O    1-1 2    1 O   -1 1 2    1 O   -1 2 1
+                                     1 O    2 1 0    1 O    2 0 1    1 O    1 2 0
+                                     1 O    1 0 2    1 O    0 2 1    1 O    0 1 2
+   2 MG  24     5.1586     9.7484    2 MG  -2 0 1    2 MG   2 0-1    2 MG  -2 1 0
+                                     2 MG   2-1 0    2 MG  -2 1 1    2 MG   2-1-1
+                                     2 MG  -1-1 0    2 MG   1 1 0    2 MG  -1-1 2
+                                     2 MG   1 1-2    2 MG  -1 0-1    2 MG   1 0 1
+                                     2 MG  -1 0 2    2 MG   1 0-2    2 MG  -1 2-1
+                                     2 MG   1-2 1    2 MG  -1 2 0    2 MG   1-2 0
+                                     2 MG   0-2 1    2 MG   0 2-1    2 MG   0-1-1
+                                     2 MG   0 1 1    2 MG   0-1 2    2 MG   0 1-2
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT AFTER FIRST TELAPSE       27.96 TCPU       27.82
+ MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+     ALPHA+BETA ELECTRONS
+ MULLIKEN POPULATION ANALYSIS - NO. OF ELECTRONS   21.000000
+
+  ATOM    Z CHARGE  A.O. POPULATION
+
+   1 O    8  9.335  0.795  1.176  0.740  1.138  0.630  0.630  0.630  0.581
+                    0.581  0.581  0.602  0.602  0.602  0.003  0.013  0.013
+                    0.003  0.013
+   2 MG  12 11.665  2.005  0.698  1.284 -0.022  0.536  1.713  1.713  1.713
+                    0.280  0.280  0.280  0.276  0.276  0.276  0.082  0.065
+                    0.065  0.082  0.065
+
+  ATOM    Z CHARGE  SHELL POPULATION
+
+   1 O    8  9.335  0.795  1.176  0.740  1.138  1.890  1.742  1.807  0.047
+   2 MG  12 11.665  2.005  0.698  1.284 -0.022  0.536  5.138  0.841  0.827
+                    0.359
+
+ OVERLAP POPULATION CONDENSED TO ATOMS FOR FIRST   6 NEIGHBORS
+
+ ATOM A   1 O    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  2 MG   ( -1  0  0)     3.980     2.106    -0.009
+                  1 O    ( -1  0  0)     5.628     2.978    -0.018
+                  2 MG   (  0  0  0)     6.893     3.648    -0.002
+                  1 O    ( -1 -1  1)     7.960     4.212    -0.001
+                  2 MG   (  1  0 -1)     8.899     4.709     0.000
+                  1 O    ( -2  0  1)     9.748     5.159    -0.000
+
+ ATOM A   2 MG   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 O    (  1  0  0)     3.980     2.106    -0.009
+                  2 MG   ( -1  0  0)     5.628     2.978     0.068
+                  1 O    (  0  0  0)     6.893     3.648    -0.002
+                  2 MG   ( -1 -1  1)     7.960     4.212     0.005
+                  1 O    ( -1  0  1)     8.899     4.709     0.000
+                  2 MG   ( -2  0  1)     9.748     5.159     0.000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT AFTER FIRST TELAPSE       27.96 TCPU       27.82
+ MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+     ALPHA-BETA ELECTRONS
+ MULLIKEN POPULATION ANALYSIS - NO. OF ELECTRONS   -0.000000
+
+  ATOM    Z CHARGE  A.O. POPULATION
+
+   1 O    8  0.000  0.000  0.000  0.000 -0.000 -0.000 -0.000 -0.000  0.000
+                    0.000  0.000  0.000  0.000  0.000  0.000  0.000  0.000
+                    0.000  0.000
+   2 MG  12 -0.000 -0.000 -0.000  0.000 -0.000 -0.000 -0.000 -0.000 -0.000
+                    0.000  0.000  0.000 -0.000 -0.000 -0.000  0.000 -0.000
+                   -0.000  0.000 -0.000
+
+  ATOM    Z CHARGE  SHELL POPULATION
+
+   1 O    8  0.000  0.000  0.000  0.000 -0.000 -0.000  0.000  0.000  0.000
+   2 MG  12 -0.000 -0.000 -0.000  0.000 -0.000 -0.000 -0.000  0.000 -0.000
+                    0.000
+
+ OVERLAP POPULATION CONDENSED TO ATOMS FOR FIRST   6 NEIGHBORS
+
+ ATOM A   1 O    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  2 MG   ( -1  0  0)     3.980     2.106     0.000
+                  1 O    ( -1  0  0)     5.628     2.978     0.000
+                  2 MG   (  0  0  0)     6.893     3.648     0.000
+                  1 O    ( -1 -1  1)     7.960     4.212    -0.000
+                  2 MG   (  1  0 -1)     8.899     4.709     0.000
+                  1 O    ( -2  0  1)     9.748     5.159    -0.000
+
+ ATOM A   2 MG   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 O    (  1  0  0)     3.980     2.106     0.000
+                  2 MG   ( -1  0  0)     5.628     2.978    -0.000
+                  1 O    (  0  0  0)     6.893     3.648     0.000
+                  2 MG   ( -1 -1  1)     7.960     4.212     0.000
+                  1 O    ( -1  0  1)     8.899     4.709     0.000
+                  2 MG   ( -2  0  1)     9.748     5.159     0.000
+ EIGENVECTORS IN FORTRAN UNIT 10
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE       27.99 TCPU       27.85
+ EEEEEEEEEE TERMINATION  DATE 12 11 2026 TIME 09:27:14.8

@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "id": "VER-3c-dispersion",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "VER-FIX",
+  "title": "HF-3c and HFsol-3c record D3 with Becke-Johnson damping",
+  "what_changes": "mace.methods (mace/methods/dft.py COMPOSITES_3C) gave HF3C and HFSOL3C the bare dispersion label \"D3\" (\"damping not stated\"). The manual's HF-3c and HFsol-3c sections (sec. 5.3.1 p. 158, sec. 5.4.1 p. 162) defer to sec. 5.1, whose default (p. 150) is \"a damped (BJ damping) atom-atom pairwise term (no three-body term)\", and CRYSTAL23 prints DFT-D V3(BJ) with s8 0.8777, a1 0.4171, a2 2.9149 (HF-3c) and s8 0.2370 (HFsol-3c) and no E6(ABC). Both now carry \"D3BJ\". dispersion_family gives D3 for both labels, so no cross-code carry or ladder result changes; CRYSTAL's capability record (mace/codes/crystal/capabilities.py DISPERSION, and so its dispersion_limits) names only \"D3BJ\" now: HF3C and HFSOL3C were the only CRYSTAL methods with the bare label, and no product code builds it (an intent naming plain D3 would map to D3BJ by the ladder's variant step, and offer() names D3BJ as what CRYSTAL runs). The comment above the table also states that the five DFT composites' D3 includes the three-body term (pp. 160-164), which their \"D3BJ\" label does not name (audit M1, left for the dispersion-family rule).",
+  "upgrading": "HF-3c and HFsol-3c now record their dispersion as D3 with Becke-Johnson damping, as CRYSTAL prints it; it was recorded as plain D3.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "3. a",
+    "question": "M-5: correct HF-3c and HFsol-3c's dispersion label from \"D3, damping not stated\" to \"D3(BJ)\". The manual's HF-3c and HFsol-3c sections (pp. 158, 162) refer to §5.1, where BJ damping is the default. …",
+    "option": "(a) correct it",
+    "answered_at": "2026-10-30T16:22:02Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fifth round M-5 (sent 16:10:23Z); briefs/W10/README.md sec. 0 row M-5"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "hf3c",
+      "kind": "constructed",
+      "call": "listed_ver_fix:method_label",
+      "text": "HF3C",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "name": "HF3C",
+        "dispersion": "D3",
+        "corrections": [
+          "gCP",
+          "SRB"
+        ]
+      },
+      "expect": {
+        "name": "HF3C",
+        "dispersion": "D3BJ",
+        "corrections": [
+          "gCP",
+          "SRB"
+        ]
+      }
+    },
+    {
+      "id": "hfsol3c",
+      "kind": "constructed",
+      "call": "listed_ver_fix:method_label",
+      "text": "hfsol3c",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "name": "HFSOL3C",
+        "dispersion": "D3",
+        "corrections": [
+          "gCP",
+          "SRB"
+        ]
+      },
+      "expect": {
+        "name": "HFSOL3C",
+        "dispersion": "D3BJ",
+        "corrections": [
+          "gCP",
+          "SRB"
+        ]
+      }
+    },
+    {
+      "id": "hsesol3c-unchanged",
+      "kind": "constructed",
+      "call": "listed_ver_fix:method_label",
+      "text": "HSESOL3C",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "name": "HSESOL3C",
+        "dispersion": "D3BJ",
+        "corrections": [
+          "gCP"
+        ]
+      },
+      "expect": {
+        "name": "HSESOL3C",
+        "dispersion": "D3BJ-3B",
+        "corrections": [
+          "gCP"
+        ]
+      },
+      "note": "a DFT composite: unchanged by VER-FIX; changed by M1-3c-dispersion (D3BJ-3B)"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/core/methods.py dispersion_family",
+      "why": "D3BJ and D3 are one family, so the ladder and the cross-code carry give the same method (tests/test_ver_fix.py, every descriptor on CRYSTAL)"
+    },
+    {
+      "site": "the ladder for a source named in mace.methods",
+      "why": "every descriptor and -D3 variant maps onto CRYSTAL as before: identical, with its own dispersion (only HF3C/HFSOL3C's label text moved); tests/test_ver_fix.py test_no_ladder_result_moves_on_crystal"
+    },
+    {
+      "site": "COMPOSITES_3C DFT composites (PBEH3C, HSE3C, B973C, PBESOL03C, HSESOL3C)",
+      "why": "values unchanged; their three-body term (audit M1) waits for the dispersion-family rule in mace.core"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "crystal23": "VER-W10 HPCC capture (MgO, CRYSTAL23, MSU HPCC): verw10_a_mgo_HF3C.out:574-580 (DFT-D V3(BJ), s8 0.8777, a1 0.4171, a2 2.9149) and verw10_a_mgo_HFSOL3C.out:555-559 (DFT-D V3(BJ), s8 0.2370); E6(ABC) in neither",
+    "manual": "CRYSTAL23 manual sec. 5.1 p. 150 (default BJ damping, no three-body term), sec. 5.3.1 p. 158, sec. 5.4.1 p. 162"
+  }
+}

@@ -1,0 +1,315 @@
+{
+  "schema": 1,
+  "id": "P4-standalone",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C4",
+  "title": "the frozen scripts' dimensionality readers answer as the one CRYSTAL reader",
+  "what_changes": "D23 (decision 23, option C): the Crystal_d12/Crystal_d3 script readers call mace/codes/crystal/dimensionality.py (loaded by path where mace cannot be imported; decision 24: no copy): CrystalOutputParser._extract_dimensionality's first pass (from_text, mapped to CRYSTAL/SLAB/POLYMER/MOLECULE; the second pass unchanged for an output the reader has no answer for), d3_kpoints.output_dimensionality (of_output, 3 for no answer), is_slab_output (of_output == 2), _final_dimensionality (the same DIMENSIONALITY pattern, logic unchanged), d3_bz._dim_of (the dimensionality from the routed output_dimensionality, the 499 A rule as dimensionality.from_lengths), CRYSTALOptToD3's structure-info reader (from_text, default 3) and d3_interactive's slab test before it reads a slab's corresponding space group (from_text == 2; 'SLAB GROUP' is printed by no output of test/, examples/suite or the fixtures, so the substring is dropped). Verdicts change for: outputs of geometry-editing runs (SLABCUT reads 2, not 3; CLUSTER 0, not 3; NANOTUBE 1, not 2, so d3_bz's nanotube zone is 1D and d3_interactive no longer gives a nanotube its input slab's corresponding space group), the HELIX banner in d12_parsers (POLYMER), the unanchored 'PCRYSTAL CALCULATION' match in d12_parsers (a properties output now reads its cell), and properties outputs (BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS) of slabs and polymers (their 500 A cell: 2 or 1, not 3): 18 corpus and 15 suite outputs per reader (is_slab_output: 18 and 10). Inside the reader, _from_cell and from_lengths share one rule (< 499 A; CRT-W10 F-21), so a primitive cell printed as a = b = c = 500 reads as 0D (it read 1D); no corpus or suite output moves.",
+  "upgrading": "Outputs of runs that edit the geometry (SLABCUT, CLUSTER, NANOTUBE and the other geometry-editing keywords) are now read with the dimensionality CRYSTAL prints for the edited system, and properties outputs (BAND, DOSS) of slabs and polymers with the one their lattice vectors show; earlier versions read the input geometry's banner, so a SLABCUT slab counted as 3D.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "go with c",
+    "question": "Shall I run the check and then rewrite P4-C4 in the plan as C?",
+    "option": "option C: one shared CRYSTAL dimensionality reader that the scripts and mace both use … Otherwise, read the output: … 3. then the 500 Å cell vectors, for properties runs, which print neither. … The existing readers then call it. Any answer that changes, such as `HELIX` or edited runs, becomes a listed change with an Upgrading note.",
+    "answered_at": "2026-10-28T23:32:27Z",
+    "source": ".planning/1.1.7/SPEC_1_1_7.md decision 23; .planning/1.1.7/briefs/W10/README.md §0 row D23 (marcus_messages_117.md 2026-10-28T23:32:27Z)"
+  },
+  "golden": {
+    "item_11": [
+      "BAND__4LG_2x2_AA_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_2x2_ABAB_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_TopMiddleBottom_2x2_ABAB_band.out@out",
+      "BAND__4LG_FSI_TopMiddle_2x2_ABAB_band.out@out",
+      "DOSS__4LG_2x2_AA_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_2x2_ABAB_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_TopMiddleBottom_2x2_ABAB_doss.out@out",
+      "DOSS__4LG_FSI_TopMiddle_2x2_ABAB_doss.out@out",
+      "ECH3POT3__4LG_FSI_TopMiddleBottom_2x2_ABAB_charge+potential.out@out",
+      "ECH3POT3__4LG_FSI_TopMiddle_2x2_ABAB_charge+potential.out@out",
+      "suite__3-slab-2d__4LG_AA__DOSS__4LG_AA_doss.out@out",
+      "suite__3-slab-2d__graphene__BAND__graphene_band.out@out",
+      "suite__3-slab-2d__graphene__CHARGE+POTENTIAL__graphene_charge+potential.out@out",
+      "suite__3-slab-2d__graphene__DOSS__graphene_doss.out@out",
+      "suite__3-slab-2d__graphene__TRANSPORT__graphene_transport.out@out",
+      "suite__3-slab-2d__hBN__BAND__hBN_band.out@out",
+      "suite__3-slab-2d__hBN__CHARGE+POTENTIAL__hBN_charge+potential.out@out",
+      "suite__3-slab-2d__hBN__DOSS__hBN_doss.out@out",
+      "suite__3-slab-2d__hBN__ORBITALS__hBN_orbitals.out@out",
+      "suite__3-slab-2d__hBN__TRANSPORT__hBN_transport.out@out",
+      "suite__4-polymer-1d__polyacetylene__BAND__polyacetylene_band.out@out",
+      "suite__4-polymer-1d__polyacetylene__CHARGE+POTENTIAL__polyacetylene_charge+potential.out@out",
+      "suite__4-polymer-1d__polyacetylene__DOSS__polyacetylene_doss.out@out",
+      "suite__4-polymer-1d__polyacetylene__ORBITALS__polyacetylene_orbitals.out@out",
+      "suite__4-polymer-1d__polyacetylene__TRANSPORT__polyacetylene_transport.out@out"
+    ]
+  },
+  "cases": [
+    {
+      "id": "c1-slabcut-parser",
+      "kind": "repo",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut.out",
+      "args": [],
+      "kwargs": {},
+      "note": "P4-C0 case 1: SLABCUT 3D -> 2D; CRYSTAL prints CRYSTAL CALCULATION and DIMENSIONALITY OF THE SYSTEM 2",
+      "before": "CRYSTAL",
+      "expect": "SLAB"
+    },
+    {
+      "id": "c1-slabcut-kpoints",
+      "kind": "repo",
+      "call": "listed_p4_standalone:kpoints_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut.out",
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 2
+    },
+    {
+      "id": "c1-slabcut-is-slab",
+      "kind": "repo",
+      "call": "listed_p4_standalone:is_slab",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut.out",
+      "args": [],
+      "kwargs": {},
+      "before": false,
+      "expect": true
+    },
+    {
+      "id": "c1-slabcut-doss-parser",
+      "kind": "repo",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut_doss.out",
+      "args": [],
+      "kwargs": {},
+      "note": "DOSS of the SLABCUT run: the old first pass matched 'CRYSTAL CALCULATION' inside 'PCRYSTAL CALCULATION'; the reader reads the 500 A cell",
+      "before": "CRYSTAL",
+      "expect": "SLAB"
+    },
+    {
+      "id": "c1-slabcut-doss-kpoints",
+      "kind": "repo",
+      "call": "listed_p4_standalone:kpoints_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut_doss.out",
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 2
+    },
+    {
+      "id": "c2-cluster-parser",
+      "kind": "repo",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c2_cluster.out",
+      "args": [],
+      "kwargs": {},
+      "note": "P4-C0 case 2: CLUSTER 3D -> 0D",
+      "before": "CRYSTAL",
+      "expect": "MOLECULE"
+    },
+    {
+      "id": "c2-cluster-kpoints",
+      "kind": "repo",
+      "call": "listed_p4_standalone:kpoints_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c2_cluster.out",
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 0
+    },
+    {
+      "id": "c3-nanotube-parser",
+      "kind": "repo",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c3_nanotube.out",
+      "args": [],
+      "kwargs": {},
+      "note": "P4-C0 case 3: NANOTUBE 2D -> 1D; CRYSTAL prints SLAB CALCULATION and DIMENSIONALITY OF THE SYSTEM 1",
+      "before": "SLAB",
+      "expect": "POLYMER"
+    },
+    {
+      "id": "c3-nanotube-kpoints",
+      "kind": "repo",
+      "call": "listed_p4_standalone:kpoints_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c3_nanotube.out",
+      "args": [],
+      "kwargs": {},
+      "note": "d3_bz.structure_of reads its dim from here: 2 before, 1 after (tests/test_p4_standalone.py)",
+      "before": 2,
+      "expect": 1
+    },
+    {
+      "id": "c3-nanotube-is-slab",
+      "kind": "repo",
+      "call": "listed_p4_standalone:is_slab",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c3_nanotube.out",
+      "args": [],
+      "kwargs": {},
+      "before": true,
+      "expect": false
+    },
+    {
+      "id": "c4-slab-parser-unchanged",
+      "kind": "repo",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c4_slab.out",
+      "args": [],
+      "kwargs": {},
+      "note": "control: a slab given with SLAB reads the same",
+      "before": "SLAB",
+      "expect": "SLAB"
+    },
+    {
+      "id": "helix-parser",
+      "kind": "constructed",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": " HELIX CALCULATION\n CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the old first pass had no HELIX branch; its second pass read 'CRYSTAL - SCF' as CRYSTAL",
+      "before": "CRYSTAL",
+      "expect": "POLYMER"
+    },
+    {
+      "id": "helix-kpoints-unchanged",
+      "kind": "constructed",
+      "call": "listed_p4_standalone:kpoints_dim",
+      "text": " HELIX CALCULATION\n CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": 1,
+      "expect": 1
+    },
+    {
+      "id": "corpus-slab-band-parser",
+      "kind": "corpus",
+      "call": "listed_p4_standalone:parser_dim",
+      "text": " INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION\n CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL\n LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL\n       A          B          C         ALPHA      BETA     GAMMA        VOLUME\n    8.49692    8.49666  500.00000     90.0000   90.0000  119.9988      62.52382\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "deciding lines of test/BAND/4LG_2x2_AA_opt_HSESOL3C_optimized_band.out (lines 102, 106, 126-128); 18 corpus and 15 suite properties outputs of slabs and polymers move the same way",
+      "before": "CRYSTAL",
+      "expect": "SLAB"
+    },
+    {
+      "id": "corpus-slab-band-kpoints",
+      "kind": "corpus",
+      "call": "listed_p4_standalone:kpoints_dim",
+      "text": " INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION\n CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL\n LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL\n       A          B          C         ALPHA      BETA     GAMMA        VOLUME\n    8.49692    8.49666  500.00000     90.0000   90.0000  119.9988      62.52382\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 2
+    },
+    {
+      "id": "corpus-slab-band-is-slab",
+      "kind": "corpus",
+      "call": "listed_p4_standalone:is_slab",
+      "text": " INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION\n CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL\n LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL\n       A          B          C         ALPHA      BETA     GAMMA        VOLUME\n    8.49692    8.49666  500.00000     90.0000   90.0000  119.9988      62.52382\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": false,
+      "expect": true
+    },
+    {
+      "id": "cell-500-500-500",
+      "kind": "constructed",
+      "call": "mace.codes.crystal.dimensionality:_from_cell",
+      "text": "\n LATTICE PARAMETERS  (ANGSTROMS AND DEGREES) - PRIMITIVE CELL\n         A              B              C           ALPHA      BETA       GAMMA \n   500.00000000   500.00000000   500.00000000    90.000000  90.000000  90.000000\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "no corpus or suite case: a = b = c = 500 now reads as 0D, the rule from_lengths shares (CRT-W10 F-21; REV-W9 nit 11)",
+      "before": 1,
+      "expect": 0
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d3/d3_kpoints.py default_band_format (_LOW_DIM_OUTPUT_LINE)",
+      "why": "opt2d3's default band-path format reads an anchored SLAB/POLYMER CALCULATION line in the first 400 kB; not in P4-C4's brief (its write set names output_dimensionality, is_slab_output and _final_dimensionality); recorded for the orchestrator"
+    },
+    {
+      "site": "Crystal_d12/check_geometry_mismatch.py:86-93, charge_records.py:199, d12_calc_elastic.py:256",
+      "why": "deck-keyword readers: they read the input geometry keyword, not an output (W10 README §8 item 5)"
+    },
+    {
+      "site": "Crystal_d3/d3_interactive.py configure_band_calculation for a SLABCUT output",
+      "why": "the slab test now reads 2, but a SLABCUT run prints no TWO-SIDED PLANE GROUP / CORRESPONDING SPACE GROUP lines, so the automatic path keeps the space group found before (the input's); unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured_at": "c2060029 (git archive) against the branch head, the same 777 outputs (7 P4-C0 fixtures, 63 suite, 707 corpus)",
+    "changed_verdicts_per_reader": {
+      "d12_parsers._extract_dimensionality": {
+        "fixtures": 6,
+        "suite": 15,
+        "corpus": 18
+      },
+      "d3_kpoints.output_dimensionality": {
+        "fixtures": 6,
+        "suite": 15,
+        "corpus": 18
+      },
+      "d3_kpoints.is_slab_output": {
+        "fixtures": 5,
+        "suite": 10,
+        "corpus": 18
+      },
+      "CRYSTALOptToD3 structure-info reader": {
+        "fixtures": 6,
+        "suite": 15,
+        "corpus": 18
+      },
+      "d3_interactive slab test": {
+        "fixtures": 5,
+        "suite": 10,
+        "corpus": 18
+      },
+      "d3_bz.structure_of dim": {
+        "fixtures": 2,
+        "suite": 0,
+        "corpus": 0
+      },
+      "d3_kpoints._final_dimensionality": {
+        "fixtures": 0,
+        "suite": 0,
+        "corpus": 0
+      }
+    },
+    "changed_suite_and_corpus_class": "every one is a properties output (BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS) whose 500 A cell reads 2 (28) or 1 (5); before: CRYSTAL / 3 / False",
+    "slab_group_printed": "0 of 777 outputs print 'SLAB GROUP': d3_interactive's test is from_text == 2 alone",
+    "from_cell_moved": "0 of 258 properties outputs (fixtures, suite, corpus): _from_cell, from_text and of_output equal c2060029 on each",
+    "reader_no_answer": "69 outputs (2 suite, 67 corpus properties outputs without a cell); d12_parsers keeps its second pass there (CRYSTAL, as before)",
+    "golden_check": "items 1, 2, 3, 11, 12, 13, 17 (slot 3, 2026-10-30, 1499 s): item_11 33 changed (the ids above), key-level diff vs INT-W9 run1 touches only the d12_parsers, d3_kpoints.output_dimensionality, is_slab_output and gui.setup._kpath_dimensionality keys (the last calls d3_kpoints.output_dimensionality)"
+  }
+}

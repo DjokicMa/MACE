@@ -12,8 +12,8 @@ import sys
 
 import pytest
 
-import CRYSTALOptToD12 as M
-import soc_ecp as S
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import soc_ecp as S
 from test_soc_decks import (PB, PBTE, SOC_PARENT, TE, _basis, _deck, _NoTTY,  # noqa: F401
                             _Parser, cif2d12)
 

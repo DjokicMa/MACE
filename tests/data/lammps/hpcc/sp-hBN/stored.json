@@ -1,0 +1,49 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type SP --method-forcefield UFF4MOF --dimensionality 2 hBN.cif",
+"mace run --track -n 4 --scratch <base>/sp-hBN/scr hBN_ff_lmp_sp_UFF4MOF.lmp"
+],
+"gui": {
+"equal_to_db": 28,
+"rows": 28,
+"state": "db"
+},
+"mace_run_rc": 0,
+"mace_run_wall_s": 6.1,
+"node": "dev-amd24",
+"row": {
+"calc_type": "SP",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": null,
+"flags_json": "{\"lammps_warnings\":[\"Triclinic box skew is large. LAMMPS will run inefficiently. (src/domain.cpp:220)\",\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\",\"Inconsistent image flags (src/domain.cpp:815)\"]}",
+"status": "completed"
+},
+"run": "hBN_ff_lmp_sp_UFF4MOF",
+"test": "sp-hBN",
+"utc": "2026-11-13T22:12:52Z",
+"values": {
+"atoms_in_unit_cell": 2,
+"ff_angle_energy_ev": 0.0,
+"ff_bond_energy_ev": 0.006156334274328959,
+"ff_copy_force_spread_ev_per_a": 5.4375527179499505e-12,
+"ff_energy_per_atom_ev": 0.1080797411858498,
+"ff_fold_deviation_a": 6.936895214610187e-14,
+"ff_inversion_energy_ev": 0.0,
+"ff_max_force_ev_per_a": 3.397145542014055e-08,
+"ff_supercell": "5 5 1",
+"ff_torsion_energy_ev": 8.952067628904521e-17,
+"ff_total_energy_ev": 0.2161594823716996,
+"ff_vdw_energy_ev": 0.21000314809737042,
+"initial_atoms_count": 2,
+"initial_primitive_a": 2.504,
+"initial_primitive_b": 2.504000000000005,
+"initial_primitive_cell_area": 5.429993138134905,
+"initial_primitive_gamma": 119.99999999999994,
+"primitive_a": 2.504,
+"primitive_b": 2.504000000000005,
+"primitive_cell_area": 5.429993138134905,
+"primitive_gamma": 119.99999999999994,
+"wall_time_s": 0.0
+}
+}

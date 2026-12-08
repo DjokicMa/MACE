@@ -38,8 +38,12 @@ def _calc(calc_type, cid, end):
 
 @pytest.mark.parametrize("done", [["OPT", "FREQ"], ["OPT", "FREQ", "SP"],
                                   ["OPT", "FREQ", "SP", "OPT2", "FREQ2"]])
-def test_no_step_takes_the_freq_run_as_its_parent(done):
+def test_no_step_takes_the_freq_run_as_its_parent(done, tmp_path, monkeypatch):
     eng = WorkflowEngine.__new__(WorkflowEngine)
+    # __init__'s folder, which the plan lookup reads first (_load_workflow_plan), and a working folder
+    # without workflow_configs/: no plan is found, so every row and step is CRYSTAL
+    eng.base_work_dir = tmp_path
+    monkeypatch.chdir(tmp_path)
     calcs = [_calc(t, f"{t.lower()}_id", f"2026-01-0{i + 1}") for i, t in enumerate(done)]
     eng.db = _FakeDB(calcs)
     eng.get_workflow_sequence = lambda wf: SEQ

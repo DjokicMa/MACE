@@ -16,7 +16,7 @@ from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 PARENT = TEST_DATA / "OPT" / "1_dia_opt_rev1.out"
-CONFIG = REPO_ROOT / "Crystal_d3" / "example_configs" / "doss_total_only.json"
+CONFIG = REPO_ROOT / "mace" / "codes" / "crystal" / "d3" / "example_configs" / "doss_total_only.json"
 
 
 def _batch(tmp_path, config):
@@ -50,5 +50,5 @@ def test_batch_without_any_calc_type_stops_cleanly(tmp_path):
     r = _batch(tmp_path, cfg)
     log = r.stdout + r.stderr
     assert "Traceback" not in log and "EOFError" not in log, log[-3000:]
-    assert r.returncode == 1, log[-3000:]
+    assert r.returncode == 2, log[-3000:]
     assert "--calc-type" in log

@@ -1,0 +1,60 @@
+{
+ "schema": 1,
+ "id": "M10-register-order",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "FIX-M10a",
+ "title": "building a database from a folder registers its outputs in sorted path order",
+ "what_changes": "mace/database/populate_completed_jobs.py scan_for_completed_calculations: the walk is sorted(base_dir.rglob('*.out'), key=str) instead of the file system's order. An explicit files list (one run's Extract) keeps the caller's order. The order decides which of two same-named but different structures keeps the plain material id (distinct_material_id, unchanged).",
+ "upgrading": "Building a database from a folder registers its outputs in sorted path order, so which of two same-named but different structures keeps the plain material id (the other gets its folder name added) no longer depends on the file system.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-01",
+  "answered_at": "2026-11-01T05:04:15Z",
+  "question": "Q3, three small fixes found in an audit (M10): the chemical-potential prompt, and the order in which materials are registered and launched (today it follows whatever order the file system returns, so it can differ between machines). Should they go in, and how should the order be sorted?",
+  "option": "Approve, plain sort (Recommended): Sort names as plain text (m10 before m2). The stored reference results for golden items 6 and 18 stay unchanged.",
+  "quote": "Approve, plain sort (Recommended)",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md fifteenth round Q3"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "m10-scan-tree",
+   "kind": "constructed",
+   "call": "listed_m10a:scan_order",
+   "text": "b/a.out\na/b.out\na-b/x.out\nA/z.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the walk returns them in this order; sorted by the full path as text (the item-6 harness patch's key)",
+   "before": [
+    "b/a.out",
+    "a/b.out",
+    "a-b/x.out",
+    "A/z.out"
+   ],
+   "expect": [
+    "A/z.out",
+    "a-b/x.out",
+    "a/b.out",
+    "b/a.out"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/database/populate_completed_jobs.py distinct_material_id",
+   "why": "unchanged: it decides the suffix; only the order it sees is now fixed"
+  },
+  {
+   "site": "golden items 6 and 18",
+   "why": "their harness already patches the walk to sorted(key=str): unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "6b6a1453",
+  "callers": "populate_completed_jobs.py:584, queue/manager.py:388 and utils/db_build.py:271 get the order with no edit"
+ }
+}

@@ -1,0 +1,199 @@
+{
+ "schema": 1,
+ "id": "U-320-category-default",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "Enter after a functional category takes the category's default",
+ "what_changes": "Enter after choosing a functional category took the first name of the list (GGA BLYP, meta-GGA SCAN, 3c PBEh-3c). It now takes d12_constants.CATEGORY_DEFAULT: SVWN (LDA), PBE (GGA), r2SCAN (meta-GGA), HSE06 (hybrid), HSEsol-3c (3c), marked \"(default)\" in the list; a follow-up keeps its parent's functional when it is in the category; a typed number selects by position as before.",
+ "upgrading": "After choosing a functional category, Enter now selects PBE (GGA), r2SCAN (meta-GGA), HSE06 (hybrid) or HSEsol-3c (3c); 1.1.6 selected the first name of the list.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10 with item 11 (a): the sentences marked ready are approved as written (S-41)"
+ },
+ "golden": {
+  "item_09": [
+   "batch@cif",
+   "batch@out",
+   "builder__basic_opt__cif",
+   "builder__charge_analysis__cif",
+   "builder__combined_analysis__cif",
+   "builder__complete__cif",
+   "builder__double_opt__cif",
+   "builder__full_electronic__cif",
+   "builder__opt_sp__cif",
+   "builder__opt_sp_freq__cif",
+   "builder__transport_analysis__cif",
+   "cif2d12-FREQ@a-calc_type=FREQ",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Custom_settings",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Custom_settings-ir=True",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_+_Raman_spectra",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_spectrum",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_spectrum-q_Customize_spectral_range_=y",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure-q_Customize_supercell_size_=y-q_Select_method__1-4___1_=2",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure-q_Select_format__1-4___1_=2-q_Customize_k-point_density_=y",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_density_of_states",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_density_of_states-q_2__INS_-_Inelastic_neutron_scattering_spectrum=2-q_Customize_supercell_size_=y",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Raman_spectrum",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Thermodynamic_properties",
+   "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Thermodynamic_properties-q_Customize_temperature_range_=y",
+   "cif2d12-FREQ@a-calc_type=FREQ-ir=True",
+   "cif2d12-FREQ@defaults",
+   "cif2d12-FREQ@survey",
+   "cif2d12-OPT@a-basis_set=POB-DZVP-REV2",
+   "cif2d12-OPT@a-basis_type=EXTERNAL",
+   "cif2d12-OPT@a-dimensionality=CRYSTAL",
+   "cif2d12-OPT@a-dimensionality=MOLECULE",
+   "cif2d12-OPT@a-dimensionality=SLAB",
+   "cif2d12-OPT@a-fixed_atoms=1",
+   "cif2d12-OPT@a-functional=HF3C",
+   "cif2d12-OPT@a-functional=HSE3C",
+   "cif2d12-OPT@a-functional=PBE",
+   "cif2d12-OPT@a-functional=PBE0",
+   "cif2d12-OPT@a-functional=PBEH3C",
+   "cif2d12-OPT@a-functional=UHF",
+   "cif2d12-OPT@a-functional=VBH",
+   "cif2d12-OPT@a-functional=r2SCAN",
+   "cif2d12-OPT@a-k_mesh=8_8_8",
+   "cif2d12-OPT@a-method=HF",
+   "cif2d12-OPT@a-method=HF-functional=HFSOL3C",
+   "cif2d12-OPT@a-opt_convergence=Custom",
+   "cif2d12-OPT@a-smearing=True-smear_width=0.005-fmixing=30",
+   "cif2d12-OPT@a-spin=False",
+   "cif2d12-OPT@a-target_pressure=5",
+   "cif2d12-OPT@a-tolerance=Custom",
+   "cif2d12-OPT@defaults",
+   "cif2d12-OPT@survey",
+   "cif2d12-SP@a-basis_set=POB-TZVP-gcp=gCP__automatic__GCPAUTO_",
+   "cif2d12-SP@a-calc_type=SP",
+   "cif2d12-SP@a-dispersion_form=D3_BJ__+_three-body",
+   "cif2d12-SP@a-dispersion_form=D3_zero_",
+   "cif2d12-SP@a-dispersion_form=D3_zero__+_three-body",
+   "cif2d12-SP@a-functional=PBE-dispersion_form=D2",
+   "cif2d12-SP@defaults",
+   "cif2d12-SP@survey",
+   "opt2d12-SP@a-functional=VBH",
+   "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-FREQ@survey",
+   "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-OPT@survey",
+   "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-SP@survey",
+   "other__graphene_slab_sp.out__opt2d12-FREQ@survey",
+   "other__graphene_slab_sp.out__opt2d12-OPT@survey",
+   "other__graphene_slab_sp.out__opt2d12-SP@survey",
+   "other__molecule.cif__cif2d12-FREQ@defaults",
+   "other__molecule.cif__cif2d12-FREQ@survey",
+   "other__molecule.cif__cif2d12-OPT@defaults",
+   "other__molecule.cif__cif2d12-OPT@survey",
+   "other__molecule.cif__cif2d12-SP@defaults",
+   "other__molecule.cif__cif2d12-SP@survey",
+   "other__p1.cif__cif2d12-FREQ@defaults",
+   "other__p1.cif__cif2d12-FREQ@survey",
+   "other__p1.cif__cif2d12-OPT@defaults",
+   "other__p1.cif__cif2d12-OPT@survey",
+   "other__p1.cif__cif2d12-SP@defaults",
+   "other__p1.cif__cif2d12-SP@survey",
+   "other__slab.cif__cif2d12-FREQ@defaults",
+   "other__slab.cif__cif2d12-FREQ@survey",
+   "other__slab.cif__cif2d12-OPT@defaults",
+   "other__slab.cif__cif2d12-OPT@survey",
+   "other__slab.cif__cif2d12-SP@defaults",
+   "other__slab.cif__cif2d12-SP@survey",
+   "special__charge-cif2d12@ask",
+   "special__gui-defaults-cif2d12@ask",
+   "special__la-refusal@ask"
+  ]
+ },
+ "cases": [
+  {
+   "id": "gga-enter",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert --output-dir out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/1_dia_opt_BULK_OPTGEOM_symm.cif",
+      "1_dia_opt_BULK_OPTGEOM_symm.cif"
+     ]
+    ],
+    "stdin": "n\n\n\n\n\n\n\n\n\n\n2\n",
+    "enters": 120,
+    "glob": "out/*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [],
+    "files": [
+     "1_dia_opt_BULK_OPTGEOM_symm_CRYSTAL_OPT_symm_BLYP-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [],
+    "files": [
+     "1_dia_opt_BULK_OPTGEOM_symm_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  },
+  {
+   "id": "3c-enter",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert --output-dir out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/1_dia_opt_BULK_OPTGEOM_symm.cif",
+      "1_dia_opt_BULK_OPTGEOM_symm.cif"
+     ]
+    ],
+    "stdin": "n\n\n\n\n\n\n\n\n\n\n5\n",
+    "enters": 120,
+    "glob": "out/*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [],
+    "files": [
+     "1_dia_opt_BULK_OPTGEOM_symm_CRYSTAL_OPT_symm_PBEH3C_def2-mSVP.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [],
+    "files": [
+     "1_dia_opt_BULK_OPTGEOM_symm_CRYSTAL_OPT_symm_HSESOL3C_SOLDEF2MSVP.d12"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "LDA and hybrid",
+   "why": "SVWN and HSE06 were already the first names"
+  },
+  {
+   "site": "a typed number",
+   "why": "selects by position as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base write BLYP-D3 and PBEH3C decks (the cases' before, a9e0e6654)",
+  "commits": "test c72948f09, fixes d8ddc2c82 and 2034ed3f1 (UXR2-y), merged in 98ef3e8b3",
+  "tests": [
+   "tests/test_uxr2_y_category_default.py",
+   "tests/test_ux_cry_method.py"
+  ],
+  "sentence": "S-41"
+ }
+}

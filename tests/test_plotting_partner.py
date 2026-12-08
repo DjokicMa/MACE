@@ -55,9 +55,11 @@ def runs(tmp_path):
     return tmp_path
 
 
-def test_without_partner_there_is_no_dos_beside_it(runs):
+def test_without_partner_the_sibling_doss_folder_is_found(runs):
+    """UX-PAIR: the DOS in the sibling DOSS/ folder is found without --partner, and checked as --partner's."""
     r = mace(runs / "BAND", "--band-dos", "polyacetylene_band.BAND.DAT", "--backend", "plotly", "--format", "html", "-o", "out")
-    assert r.returncode != 0 and "No DOS of the same run beside it" in r.stdout, r.stdout[-400:]
+    assert r.returncode == 0 and "with ../DOSS/polyacetylene_doss.DOSS.DAT" in r.stdout, r.stdout[-400:]
+    assert [f.name for f in (runs / "BAND" / "out").glob("*.BAND_DOS.html")] == ["polyacetylene.BAND_DOS.html"]
 
 
 @pytest.mark.parametrize("file,partner", [("polyacetylene_band.BAND.DAT", "../DOSS/polyacetylene_doss.DOSS.DAT"),
@@ -90,8 +92,9 @@ def test_the_dos_moves_onto_the_band_runs_fermi_level(runs):
     from mace.gui import results
     out = runs / "DOSS" / "polyacetylene_doss.out"
     text = out.read_text()
-    ef = -0.143 + 0.2 / results.HARTREE_EV
-    out.write_text(text.replace("FERMI ENERGY              -0.143E+00", f"FERMI ENERGY              {ef:.6E}"))
+    # an insulator's E_F is its valence-band maximum, the largest TOP OF VALENCE BANDS (fermi_level.output_fermi)
+    ef = float(f"{-0.14252096 + 0.2 / results.HARTREE_EV:.7E}")
+    out.write_text(text.replace("EIG -1.4252096E-01", f"EIG {ef:.7E}"))
     r = results.pair_check(runs / "BAND" / "polyacetylene_band.BAND.DAT", runs / "DOSS" / "polyacetylene_doss.DOSS.DAT")
     assert r["error"] is None and r["band"]["formula"] == r["dos"]["formula"] == "CH", r
     assert abs(r["dos_shift"] - (ef * results.HARTREE_EV - r["band"]["fermi_ev"])) < 1e-6 and r["dos_shift"] > 0.1, r

@@ -15,8 +15,8 @@ import sys
 
 import pytest
 
-import CRYSTALOptToD12 as M
-import soc_ecp as S
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import soc_ecp as S
 from test_soc_decks import PBTE, SOC_PARENT, _basis, _NoTTY, _Parser, cif2d12  # noqa: F401
 
 QUIET = dict(log=lambda m: None)

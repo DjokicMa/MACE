@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "id": "FIX10-hf3c-opt-pane",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10 (outindex: FIX-W10b)",
+  "title": "the first optimization point of an HF-3c or HFsol-3c run uses the corrected energy",
+  "what_changes": "mace.codes.crystal.facts counts CRYSTAL's HF-3c-family totals as point 1's corrected energy: 'TOTAL ENERGY HF-3c (AU)' (an OPT), 'TOTAL ENERGY + HF-3c(v) (AU)' and 'TOTAL ENERGY + HFsol-3c (AU)', as it already did 'TOTAL ENERGY + DISP (+ GCP)'. Later points print the corrected total on their TOTAL ENERGY(HF) line, so point 1 was the bare HF energy: on VER-FIX's MgO HF-3c OPT the first step read -1534.1 meV instead of CRYSTAL's DE -8.470E-03 Ha (-230.5 meV), and point 1 sat 1,634.8 meV above the final point instead of 331.2. Used by the GUI optimization chart, the opt pane of the plot gallery and mace analyze --convergence. FIX-W10b: mace/gui/outindex.py (the GUI's output index: opt_energies, sent as opt_energies_at in /api/out/summary for the structure view's optimization energy card and comparison tables) drops its own copy of the pattern, which knew only '+ DISP (+ GCP)', and compiles facts.py's _CORRECTED as bytes, so both read point 1 the same way.",
+  "upgrading": "For HF-3c and HFsol-3c optimizations, the first point of the GUI's optimization chart, energy card and comparison tables, the plot gallery's optimization pane and `mace analyze --convergence` now uses the energy with the D3, gCP and SRB corrections, like every later point; it used the bare Hartree-Fock energy.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "A1 a is ok, but please make sure its clear which one has the corrections and that the one with corrections should be the definitive final one reported",
+    "question": "A1. Stored energy with D3/gCP. This re-asks ruling 2, because my premise was false.",
+    "option": "(a) keep the keys, add HF-3c's missing SRB term to the corrected value, and show both energies on the run card",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A1; ORCH_DECISIONS (REV-W10): FIX-W10 is facts.py's writer; REV-W10 finding 12 / FIX-W10 queue row 13"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "hf3c-opt-point1",
+      "kind": "corpus",
+      "call": "listed_fix_w10:opt_energies",
+      "text": " CELL OPTIMIZATION - POINT    1\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04\n D3 DISPERSION ENERGY (AU)      -5.4531795377734E-02\n GCP ENERGY (AU)                 1.1426263679387E-02\n SRB ENERGY (AU)                -4.8023231478872E-03\n TOTAL ENERGY HF-3c (AU)        -2.7311428911078E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03\n CELL OPTIMIZATION - POINT    3\n TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03\n * OPT END - FAILED    * E(AU):  -2.731264588196E+02  POINTS    3 *\n ENERGY CONTRIBUTIONS OF SEMICLASSICAL CORRECTIONS\n  D3 DISPERSION ENERGY (AU)      -6.415587498393E-02\n  GCP ENERGY (AU)                 1.582994477355E-02\n  SRB ENERGY (AU)                -8.658634330755E-03\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "VER-FIX HPCC capture vf_mgo_HF3C_opt2.out (the VER-srb excerpt, lines 444-800): point energies",
+      "before": [
+        -273.06638125594,
+        -273.12275941984,
+        -273.12645881965
+      ],
+      "expect": [
+        -273.11428911078,
+        -273.12275941984,
+        -273.12645881965
+      ]
+    },
+    {
+      "id": "hfsol3c-opt-point1",
+      "kind": "constructed",
+      "call": "listed_fix_w10:opt_energies",
+      "text": " CELL OPTIMIZATION - POINT    1\n TOTAL ENERGY(HF)(AU)(   7) -2.7314081744295E+02 DE-1.1E-08 tst 3.4E-10 PX 2.4E-04\n D3 DISPERSION ENERGY (AU)      -3.4255823506181E-02\n GCP ENERGY (AU)                 1.1627108973673E-02\n SRB ENERGY (AU)                -5.3517240390477E-03\n TOTAL ENERGY + HFsol-3c (AU)   -2.7316879788152E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(HF)(AU)(   5) -2.7317000000000E+02     DE (AU)   -1.202E-03\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the VER-W10 MgO HFsol-3c SP lines (verw10_a_mgo_HFSOL3C.out:549-608) as point 1, a made-up point 2",
+      "before": [
+        -273.14081744295,
+        -273.17
+      ],
+      "expect": [
+        -273.16879788152,
+        -273.17
+      ]
+    },
+    {
+      "id": "dft3c-opt-unchanged",
+      "kind": "constructed",
+      "call": "listed_fix_w10:opt_energies",
+      "text": " CELL OPTIMIZATION - POINT    1\n TOTAL ENERGY(DFT)(AU)(   9) -4.5031659630561E+02 DE 1.5E-08 tester 4.0E-12\n D3 DISPERSION ENERGY (AU)      -5.8045660499444E-02\n GCP ENERGY (AU)                -4.7825026575603E-02\n TOTAL ENERGY + DISP + GCP (AU) -4.5042246699269E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(DFT)(AU)(   6) -4.5042300000000E+02     DE (AU)   -5.300E-04\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "VER-FIX urea B97-3c SP lines (vf_urea_B973C_sp.out:733-795) as point 1: unchanged",
+      "before": [
+        -450.42246699269,
+        -450.423
+      ],
+      "expect": [
+        -450.42246699269,
+        -450.423
+      ]
+    },
+    {
+      "id": "hf3c-opt-point1-gui-index",
+      "kind": "corpus",
+      "call": "listed_fix_w10:gui_opt_energies",
+      "text": " NO.OF VECTORS CREATED 6999 STARS  105 RMAX    60.10102 BOHR\n\n GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    3\n (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)\n *******************************************************************************\n LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM\n PRIMITIVE CELL - CENTRING CODE 5/0 VOLUME=    19.191406 - DENSITY  3.459 g/cm^3\n         A              B              C           ALPHA      BETA       GAMMA \n     3.00520382     3.00520382     3.00520382    60.000000  60.000000  60.000000\n *******************************************************************************\n ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    2\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T  12 MG    0.000000000000E+00  0.000000000000E+00  0.000000000000E+00\n      2 T   8 O    -5.000000000000E-01 -5.000000000000E-01 -5.000000000000E-01\n\n TRANSFORMATION MATRIX PRIMITIVE-CRYSTALLOGRAPHIC CELL\n -1.0000  1.0000  1.0000  1.0000 -1.0000  1.0000  1.0000  1.0000 -1.0000\n\n *******************************************************************************\n CRYSTALLOGRAPHIC CELL (VOLUME=         76.76562500)\n         A              B              C           ALPHA      BETA       GAMMA \n     4.25000000     4.25000000     4.25000000    90.000000  90.000000  90.000000\n\n COORDINATES IN THE CRYSTALLOGRAPHIC CELL\n     ATOM                 X/A                 Y/B                 Z/C    \n          0.10000000E-01           0.80000000                 10\n *******************************************************************************\n\n *******************************************************************************\n CELL OPTIMIZATION - POINT    1\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INT_CALC    TELAPSE        0.65 TCPU        0.18\n\n CYC   7 ETOT(AU) -2.730663812559E+02 DETOT  5.11E-09 tst  1.29E-09 PX  1.78E-04\n\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7\n\n TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04\n\n *******************************************************************************\n *                             FORCE CALCULATION                               *\n *******************************************************************************\n\n INFORMATION **** EXCPOG **** EXCH. BIPO BUFFER LENGTH (WORDS) =      643104\n INFORMATION **** GENPOG **** BIPO BUFFER LENGTH (WORDS) =      233500\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELXG      TELAPSE      159.17 TCPU      158.65\n\n\n D3 DISPERSION ENERGY (AU)      -5.4531795377734E-02\n GCP ENERGY (AU)                 1.1426263679387E-02\n SRB ENERGY (AU)                -4.8023231478872E-03\n TOTAL ENERGY HF-3c (AU)        -2.7311428911078E+02\n\n CARTESIAN FORCES IN HARTREE/BOHR (ANALYTICAL)\n\n OPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPT\n *******************************************************************************\n CELL OPTIMIZATION - POINT    2\n *******************************************************************************\n LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM\n PRIMITIVE CELL - CENTRING CODE 5/0 VOLUME=    17.857419 - DENSITY  3.718 g/cm^3\n         A              B              C           ALPHA      BETA       GAMMA \n     2.93389495     2.93389495     2.93389495    60.000000  60.000000  60.000000\n *******************************************************************************\n ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    2\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T  12 MG    0.000000000000E+00  0.000000000000E+00  0.000000000000E+00\n      2 T   8 O     5.000000000000E-01 -5.000000000000E-01  5.000000000000E-01\n\n TRANSFORMATION MATRIX PRIMITIVE-CRYSTALLOGRAPHIC CELL\n -1.0000  1.0000  1.0000  1.0000 -1.0000  1.0000  1.0000  1.0000 -1.0000\n\n *******************************************************************************\n CRYSTALLOGRAPHIC CELL (VOLUME=         71.42967441)\n         A              B              C           ALPHA      BETA       GAMMA \n     4.14915402     4.14915402     4.14915402    90.000000  90.000000  90.000000\n\n COORDINATES IN THE CRYSTALLOGRAPHIC CELL\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T  12 MG    0.000000000000E+00  0.000000000000E+00  0.000000000000E+00\n      2 T   8 O     5.000000000000E-01 -5.000000000000E-01 -5.000000000000E-01\n\n T = ATOM BELONGING TO THE ASYMMETRIC UNIT\n\n TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03\n\n UPDATED TRUST RADIUS     0.100E+01\n\n SYMMETRY ALLOWED FORCES  (COORDINATE, FORCE)\n\n    1 -1.4815623E-01\n\n GRADIENT NORM     0.148156  GRADIENT THRESHOLD     0.500000\n\n EIGENVALUES OF THE ESTIMATED HESSIAN\n   2.670    \n\n PREDICTED ENERGY CHANGE    -0.411E-02\n\n MAX GRADIENT      0.148156  THRESHOLD              0.000450 CONVERGED NO\n RMS GRADIENT      0.148156  THRESHOLD              0.000300 CONVERGED NO\n MAX DISPLAC.      0.055481  THRESHOLD              0.001800 CONVERGED NO\n RMS DISPLAC.      0.055481  THRESHOLD              0.001200 CONVERGED NO\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT OPTI        TELAPSE      292.71 TCPU      292.12\n *******************************************************************************\n CELL OPTIMIZATION - POINT    3\n *******************************************************************************\n LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM\n PRIMITIVE CELL - CENTRING CODE 5/0 VOLUME=    16.195771 - DENSITY  4.099 g/cm^3\n         A              B              C           ALPHA      BETA       GAMMA \n     2.83991630     2.83991630     2.83991630    60.000000  60.000000  60.000000\n *******************************************************************************\n ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    2\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T  12 MG    0.000000000000E+00  0.000000000000E+00  0.000000000000E+00\n      2 T   8 O    -5.000000000000E-01  5.000000000000E-01  5.000000000000E-01\n\n TRANSFORMATION MATRIX PRIMITIVE-CRYSTALLOGRAPHIC CELL\n -1.0000  1.0000  1.0000  1.0000 -1.0000  1.0000  1.0000  1.0000 -1.0000\n\n *******************************************************************************\n CRYSTALLOGRAPHIC CELL (VOLUME=         64.78308359)\n         A              B              C           ALPHA      BETA       GAMMA \n     4.01624815     4.01624815     4.01624815    90.000000  90.000000  90.000000\n\n COORDINATES IN THE CRYSTALLOGRAPHIC CELL\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T  12 MG    0.000000000000E+00  0.000000000000E+00  0.000000000000E+00\n      2 T   8 O    -5.000000000000E-01  5.000000000000E-01  5.000000000000E-01\n\n T = ATOM BELONGING TO THE ASYMMETRIC UNIT\n\n TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03\n\n UPDATED TRUST RADIUS     0.200E+01\n\n SYMMETRY ALLOWED FORCES  (COORDINATE, FORCE)\n\n    1  2.0441438E-02\n\n GRADIENT NORM     0.020441  GRADIENT THRESHOLD     0.500000\n\n EIGENVALUES OF THE ESTIMATED HESSIAN\n   3.039    \n\n PREDICTED ENERGY CHANGE    -0.688E-04\n\n MAX GRADIENT      0.020441  THRESHOLD              0.000450 CONVERGED NO\n RMS GRADIENT      0.020441  THRESHOLD              0.000300 CONVERGED NO\n MAX DISPLAC.      0.006727  THRESHOLD              0.001800 CONVERGED NO\n RMS DISPLAC.      0.006727  THRESHOLD              0.001200 CONVERGED NO\n CONVERGENCE TESTS UNSATISFIED AFTER   3 ENERGY AND GRADIENT CALCULATIONS\n\n ******************************************************************\n * OPT END - FAILED    * E(AU):  -2.731264588196E+02  POINTS    3 *\n ******************************************************************\n\n ENERGY CONTRIBUTIONS OF SEMICLASSICAL CORRECTIONS\n  D3 DISPERSION ENERGY (AU)      -6.415587498393E-02\n  GCP ENERGY (AU)                 1.582994477355E-02\n  SRB ENERGY (AU)                -8.658634330755E-03\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "VER-FIX capture vf_mgo_HF3C_opt2.out lines 125-150, 440-446, 605-625, 690-800 (a geometry block per point) through mace.gui.outindex.build().opt_energies(); the whole capture gives the same three values, equal to facts.parse's points",
+      "before": [
+        -273.06638125594,
+        -273.12275941984,
+        -273.12645881965
+      ],
+      "expect": [
+        -273.11428911078,
+        -273.12275941984,
+        -273.12645881965
+      ]
+    }
+  ],
+  "not_changed": [],
+  "parity_pins_moved": [],
+  "evidence": {
+    "capture": "VER-FIX HPCC capture vf_mgo_HF3C_opt2.out, sha256 c1112afecfdad655240de80b8417d872986bb3ce4406e5f89952b5dbe57d1d27: point 1 TOTAL ENERGY(HF) -273.06638125594 (L609), TOTAL ENERGY HF-3c -273.11428911078 (L623), point 2 -273.12275941984 DE -8.470E-03 (L722), point 3 -273.12645881965 (L772)",
+    "corpus": "test/ has no HF-3c or HFsol-3c output; the HPCC capture is the real output checked"
+  }
+}

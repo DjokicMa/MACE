@@ -20,6 +20,7 @@ import pytest
 
 import guiharness as H
 import p4util as U
+import setup_dom as D
 import submit_util as SU
 
 pytestmark = pytest.mark.gui
@@ -107,25 +108,29 @@ def test_setup_charged_system(app):
     drv.execute_script("window.__mace.run('calc.setup', {open: true})")
     H.wait(drv, "return !!document.querySelector('#inspector .setup')", 30)
     H.wait(drv, SETUP_READY, 180)
-    sec = drv.find_element("css selector", '#inspector .su-sec[data-sec="Charged system"]')
-    if "collapsed" in sec.get_attribute("class"):
-        _click(drv, '#inspector .su-sec[data-sec="Charged system"] > .su-sec-h')
-    # Find ions (a real click), then CHEMOD yes from the menu
-    _click(drv, "#su-cf-ion_charges")
+    sec = drv.find_element("css selector", D.section("charged"))
+    if "su-folded" in sec.get_attribute("class"):
+        _click(drv, f'{D.section("charged")} .su-fold')
+    # Charged system on (a real click on its switch), Find ions from its list, then CHEMOD yes (an Advanced switch:
+    # the section shows Advanced first)
+    _click(drv, D.control("charged"))
+    H.wait(drv, "return !!document.querySelector(arguments[0]) && !!document.querySelector(arguments[1])", 30,
+           f'{D.section("charged")} .su-tier [data-su-tier=advanced]', D.control("charge.ion_charges"))
+    _click(drv, f'{D.section("charged")} .su-tier [data-su-tier=advanced]')
+    drv.execute_script(D.SET, "charge.ion_charges", "auto")
     H.wait(drv, SETUP_READY + " && !!s.flags.ion_charges", 180)
-    drv.execute_script("const s = document.querySelector('#su-cf-chemod'); s.value = 'yes'; s.dispatchEvent(new Event('change', {bubbles: true}))")
+    drv.execute_script(D.SET, "charge.chemod", "yes")
     H.wait(drv, SETUP_READY + " && s.flags.chemod === 'yes' && /--chemod yes/.test(s.result.command || '')", 180)
     st = drv.execute_script("const s = window.__mace.setup.state(); return {cmd: s.result.command, deck: s.result.deck || ''}")
     assert st["cmd"].endswith("--ion-charges auto --chemod yes"), st["cmd"]
     assert "CHEMOD" in st["deck"].split()
     # the fragment bond scale is offered with Find ions
-    assert drv.execute_script("return !document.querySelector('#su-cf-fragment_bond_scale').disabled")
-    box = drv.find_element("css selector", '#inspector .su-sec[data-sec="Charged system"]')
+    assert drv.execute_script("return !document.querySelector(arguments[0]).disabled", D.control("charge.fragment_bond_scale"))
+    box = drv.find_element("css selector", D.section("charged"))
     assert drv.execute_script(FITS, box) == []
     found = _axe_in(drv, "#inspector .setup", "setup-charged")
     # site states without a net charge: opt2d12's own refusal, in Problems
-    drv.execute_script("""const t = document.querySelector('#su-cf-site_states'); t.value = '[{"atom": 1, "shell_charges": [2, 2, 0, 0, 4, 0, 0]}]';
-        t.dispatchEvent(new Event('change', {bubbles: true}))""")
+    drv.execute_script(D.SET, "charge.site_states", '[{"atom": 1, "shell_charges": [2, 2, 0, 0, 4, 0, 0]}]')
     H.wait(drv, SETUP_READY + " && 'site_states' in s.flags", 180)
     H.wait(drv, """return [...document.querySelectorAll('*')].some((e) => e.children.length === 0 && /give the net charge too/.test(e.textContent))
         || JSON.stringify(window.__mace.setup.state().result || {}).includes('give the net charge too')""", 60)
@@ -154,7 +159,7 @@ def test_settings_cluster_defaults(app):
     _close(drv)
     drv.execute_script("window.__mace.run('file.settings')")
     H.wait(drv, "return !!document.querySelector('#settings[open]')", 20)
-    _click(drv, '#settings .set-nav-item[data-sec="clusterdefaults"]')
+    _click(drv, '#settings .set-nav-item[data-sec="cluster"]')
     H.wait(drv, "return !!document.querySelector('#settings .cd-text')", 60)
     text = drv.execute_script("return document.querySelector('#settings .cd-text').textContent")
     assert "built-in" in text and str(site) in drv.execute_script("return document.querySelector('#settings .set-pane').textContent")
@@ -199,7 +204,7 @@ def test_submit_shows_the_estimate_and_never_waits_for_it(app):
     H.wait(drv, "return !!document.querySelector('#submit-dialog [data-part=estimates]') && "
                 "!/Estimating/.test(document.querySelector('#submit-dialog [data-part=estimates]').textContent)", 120)
     est = drv.execute_script("return document.querySelector('#submit-dialog [data-part=estimates]').textContent")
-    assert "cannot estimate" in est and "Advisory only" in est, est
+    assert "No estimate yet: 0 similar runs found" in est and "Advisory only" not in est, est
     # Submit is enabled by the preview alone (n/x.d12 has no history to estimate from)
     H.wait(drv, "return !document.querySelector('#submit-dialog [data-act=submit]').disabled", 60)
     # the CLI's words and the command, one click away
@@ -217,14 +222,17 @@ def test_batch_setup_takes_the_switches(app):
     drv.execute_script("window.__mace.run('calc.batch', {dir: 'structures'})")
     H.wait(drv, "return document.querySelectorAll('#batch-host [data-part=rows] tbody tr').length > 0", 120)
     _click(drv, '#batch-host [data-go="settings"]')
-    H.wait(drv, "return !!document.querySelector('#batch-host [data-part=fields]') && !!document.querySelector('#batch-host [data-part=charge]')", 180)
+    H.wait(drv, "return !!document.querySelector('#batch-host [data-part=cry-form] .sf-field') && !!document.querySelector('#batch-host [data-part=charge]')", 180)
     time.sleep(0.5)
     # no site states in a batch (they name atoms of one structure)
-    assert not drv.find_elements("css selector", "#bat-cf-site_states")
-    _click(drv, "#bat-cf-ion_charges")
+    assert not drv.find_elements("css selector", '#batch-host .sf-field[data-key="charge.site_states"]')
+    _click(drv, '#batch-host .sf-field[data-key="charged"] input[type=checkbox]')
+    H.wait(drv, "return !!document.querySelector('#batch-host .sf-field[data-key=\"charge.ion_charges\"] select')", 20)
+    drv.execute_script("""const s = document.querySelector('#batch-host .sf-field[data-key="charge.ion_charges"] select');
+        const o = [...s.options].find((x) => /auto/.test(x.textContent)); s.value = o.value; s.dispatchEvent(new Event('change', {bubbles: true}))""")
     H.wait(drv, "return /--ion-charges auto/.test(document.querySelector('#batch-host [data-part=charge]').textContent)", 20)
-    assert drv.execute_script("return !document.querySelector('#bat-cf-fragment_bond_scale').disabled")
+    assert drv.execute_script("return !document.querySelector('#batch-host .sf-field[data-key=\"charge.fragment_bond_scale\"] input').disabled")
     box = drv.find_element("css selector", "#batch-host [data-part=charge]")
     assert drv.execute_script(FITS, box) == []
-    found = _axe_in(drv, "#batch-host .bat-charge", "batch-charged")
+    found = _axe_in(drv, '#batch-host .sf-sec[data-sec="charged"]', "batch-charged")
     assert found == [], found

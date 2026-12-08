@@ -173,7 +173,7 @@ def test_new_settings_rows_sit_in_their_sections(fresh):
     H.wait(drv, "return document.querySelector('#settings') && document.querySelector('#settings').open", 10)
     where = {}
     for sec, key in (("appearance", "notifications.infoSeconds"), ("viewport", "volume.quality"), ("viewport", "volume.mepColors"),
-                     ("editor", "structure.vacuumGap"), ("files", "export.dpi"), ("files", "spectra.lineShape"),
+                     ("editor", "structure.vacuumGap"), ("files", "export.dpi"), ("plots", "spectra.lineShape"),
                      ("files", "files.openFreqAs")):
         click(drv, drv.find_element(By.CSS_SELECTOR, f"#settings .set-nav-item[data-sec='{sec}']"))
         time.sleep(0.2)
@@ -181,6 +181,7 @@ def test_new_settings_rows_sit_in_their_sections(fresh):
     assert all(where.values()), where
     # a real change through its control reaches the profile
     click(drv, drv.find_element(By.CSS_SELECTOR, "#settings .set-nav-item[data-sec='viewport']"))
+    click(drv, drv.find_element(By.CSS_SELECTOR, "#settings details[data-group=volumes] > summary"))   # Volumes starts folded (U-207)
     click(drv, drv.find_element(By.CSS_SELECTOR, "#set-pane [data-key='volume.quality'][data-val='high']"))
     assert drv.execute_script("return window.__mace.settings.get('volume.quality')") == "high"
     drv.execute_script("window.__mace.settings.set('volume.quality', 'medium'); document.querySelector('#settings').close()")

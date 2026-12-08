@@ -68,7 +68,7 @@ COMMANDS = _commands()
 
 
 def test_command_list_is_complete():
-    for name in ("convert", "opt2d12", "opt2d3", "opt2cif", "completion", "ions",
+    for name in ("convert", "opt2d12", "opt2d3", "opt2cif", "next", "completion", "ions",
                  "defects", "workflow", "version", "preopt", "mlip"):
         assert name in COMMANDS, (name, COMMANDS)
 
@@ -90,12 +90,13 @@ def test_curated_and_forwarded_commands_do_not_overlap():
 
 
 @pytest.mark.parametrize("command, example", [
-    ("convert", "mace convert --cif_dir . --batch --options_file myopts.json"),
+    ("convert", "mace convert --cif-dir . --batch --options-file myopts.json"),
     ("opt2d12", "mace opt2d12 --out-file optimized.out --calc-type SP --non-interactive"),
     ("opt2d12", "mace opt2d12 --directory opts --config-file sp_template.json --yes"),
     ("opt2d3", "mace opt2d3 --input optimized.out --calc-type BAND"),
     ("opt2d3", "mace opt2d3 --batch --calc-type BAND"),
     ("opt2cif", "mace opt2cif . --output-dir cifs/"),
+    ("next", "mace next --batch --calc-type SP relax.pwo"),
     ("completion", "mace completion --organize --output-dir results"),
 ])
 def test_forwarded_help_carries_the_examples(command, example):
@@ -110,6 +111,7 @@ def test_forwarded_help_carries_the_examples(command, example):
     ("opt2d12", "There is no positional argument"),
     ("opt2d3", "There is no positional argument"),
     ("opt2cif", "3D, 2D, 1D and 0D"),
+    ("next", "Every other flag goes to the writer of the chosen code"),
     ("completion", "Status categories"),
 ])
 def test_forwarded_help_carries_the_usage_notes(command, note):

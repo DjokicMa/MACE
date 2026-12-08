@@ -50,6 +50,17 @@ def test_the_placeholder_is_a_spin_locked_scf(diamond):
     assert FL.is_placeholder(-1.0) and FL.is_placeholder("-0.100E+01") and not FL.is_placeholder(-0.07797)
 
 
+def test_the_placeholder_tolerance_is_half_the_printed_digit():
+    """AUD-MUT M3 (missed): the tolerance is pinned below 1e-5. CRYSTAL prints the placeholder with
+    5 decimals at most (suite diamond_band.out: "FERMI ENERGY -0.100E+01"; its BAND.DAT:
+    "# EFERMI (HARTREE)   -1.00000"), so anything within half the last printed digit (5e-6) of
+    -1.0 is the placeholder, and -1.00001 (one printed digit off) is a real level."""
+    assert FL.is_placeholder(-1.0 + 4e-6)
+    assert not FL.is_placeholder(-0.99)
+    assert not FL.is_placeholder(-1.05)
+    assert not FL.is_placeholder(-1.00001)
+
+
 def test_the_band_files_fermi_level_is_derived(diamond):
     for name in ("diamond_band.BAND.DAT", "diamond_band.f25"):
         fl = FL.band_fermi(diamond / "BAND" / name)
@@ -99,7 +110,13 @@ def test_the_band_plot_gui_and_cli(diamond, tmp_path):
     assert "# EFERMI (HARTREE)   -0.07797" in text
     env = {**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"}, "MPLBACKEND": "Agg"}
     r = subprocess.run([sys.executable, str(REPO_ROOT / "mace_cli"), "--no-banner", "plotting", "--band",
-                        str(diamond / "BAND" / "diamond_band.BAND.DAT"), "--format", "html"],
+                        str(diamond / "BAND" / "diamond_band.BAND.DAT"), "--no-band-dos", "--format", "html"],
                        capture_output=True, text=True, env=env, timeout=300, cwd=tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "E_F derived" in r.stdout
+    # the default run draws the bands with their sibling DOSS (round 63) and says the band's note too
+    r = subprocess.run([sys.executable, str(REPO_ROOT / "mace_cli"), "--no-banner", "plotting", "--band",
+                        str(diamond / "BAND" / "diamond_band.BAND.DAT"), "--format", "html"],
+                       capture_output=True, text=True, env=env, timeout=300, cwd=tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "E_F derived" in r.stdout and "diamond.BAND_DOS" in r.stdout, r.stdout

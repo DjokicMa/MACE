@@ -20,11 +20,10 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from d12_constants import DEFAULT_TOLERANCES  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES  # noqa: E402
 
-BASIS_TZ = str(REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta") + "/"
+BASIS_TZ = str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta") + "/"
 
 BI2_CIF = """data_Bi2
 _symmetry_space_group_name_H-M   'P -3 m 1'
@@ -97,7 +96,7 @@ loop_
 @pytest.fixture
 def writer():
     pytest.importorskip("ase", reason="NewCifToD12 imports ase.io")
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
 
     return NewCifToD12
 

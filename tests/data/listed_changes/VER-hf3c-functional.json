@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "id": "VER-hf3c-functional",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "the functional of an HF-3c or HFsol-3c run",
+  "what_changes": "mace.properties.defs.run_info.functional (the GUI run card, the database's dft_functional) returns the deck's HF3C or HFSOL3C record; before, such a run (no DFT block, no HF/RHF/UHF record, no ENERGY EXPRESSION line printed) had none.",
+  "upgrading": "The functional of HF-3c and HFsol-3c runs is now shown and stored (`HF3C`, `HFSOL3C`); it was empty.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "fix all 4",
+    "question": "A4. Four HF-3c bugs (found by testing; your item-13 answer only covered menu placement)",
+    "option": "(a) fix all four, each recorded as a listed change. Fix 3 changes stored corrected energies for HF-3c, HFsol-3c and B97-3c runs.",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A4; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "mgo-hf3c",
+      "kind": "constructed",
+      "call": "listed_p4_god:functional_of",
+      "text": " INFORMATION **** HFC_INPUT **** PERFORM HF-3c CALCULATION\n TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [
+        "mgo_HF3C\nCRYSTAL\n0 0 0\n225\n4.20700000\n2\n12 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 Mg\n8 0.5000000000 0.5000000000 0.5000000000 Biso 1.000000 O\nBASISSET\nMINIX\nHF3C\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n10 20\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": "HF3C",
+      "note": "VER-W10's MgO deck (ver-w10/decks/mgo_HF3C.d12) and verw10_a_mgo_HF3C.out:260,300"
+    },
+    {
+      "id": "mgo-hfsol3c",
+      "kind": "constructed",
+      "call": "listed_p4_god:functional_of",
+      "text": "  29-C(  5  4  0)  30-C(  6  4  0)  31-R(  5  5  0)  32-C(  3  2  1)\n",
+      "text_file": null,
+      "args": [
+        "mgo_HFSOL3C\nCRYSTAL\n0 0 0\n225\n4.20700000\n2\n12 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 Mg\n8 0.5000000000 0.5000000000 0.5000000000 Biso 1.000000 O\nBASISSET\nSOLMINIX\nHFSOL3C\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n10 20\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": "HFSOL3C",
+      "note": "ver-w10/decks/mgo_HFSOL3C.d12 and verw10_a_mgo_HFSOL3C.out:300"
+    },
+    {
+      "id": "uhf-hf3c",
+      "kind": "constructed",
+      "call": "listed_p4_god:functional_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "mgo_HF3C\nCRYSTAL\n0 0 0\n225\n4.20700000\n2\n12 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 Mg\n8 0.5000000000 0.5000000000 0.5000000000 Biso 1.000000 O\nBASISSET\nMINIX\nUHF\nHF3C\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n10 20\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n"
+      ],
+      "kwargs": {},
+      "before": "HF",
+      "expect": "HF3C",
+      "note": "opt2d12's form (BASISSET MINIX / UHF / HF3C / END, VER-W10)"
+    },
+    {
+      "id": "plain-uhf",
+      "kind": "constructed",
+      "call": "listed_p4_god:functional_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "mgo_HF3C\nCRYSTAL\n0 0 0\n225\n4.20700000\n2\n12 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 Mg\n8 0.5000000000 0.5000000000 0.5000000000 Biso 1.000000 O\nBASISSET\nMINIX\nUHF\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n10 20\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n"
+      ],
+      "kwargs": {},
+      "before": "HF",
+      "expect": "HF"
+    },
+    {
+      "id": "dft-pbe",
+      "kind": "constructed",
+      "call": "listed_p4_god:functional_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "mgo_HF3C\nCRYSTAL\n0 0 0\n225\n4.20700000\n2\n12 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 Mg\n8 0.5000000000 0.5000000000 0.5000000000 Biso 1.000000 O\nBASISSET\nMINIX\nDFT\nPBE\nENDDFT\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n10 20\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n"
+      ],
+      "kwargs": {},
+      "before": "PBE",
+      "expect": "PBE"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/utils/settings_extractor.py, Crystal_d12/d12_parsers.py",
+      "why": "not bugs (settings_extractor) or P4-C4's VER-hf3c-parser"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "ver_w10_outputs": {
+      "verw10_a_mgo_HF3C.out": "65405ba82ef3180e599840116a8248f028c64838a30f1d1cd33535354df424a2",
+      "verw10_a_mgo_HFSOL3C.out": "1a9cbc03c02527cfdb48b942baefc776a2160c6cf0f6fa88449e69cfcbd47078"
+    }
+  }
+}

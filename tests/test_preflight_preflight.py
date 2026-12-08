@@ -611,7 +611,7 @@ def test_cli_static_only_exits_zero(tmp_path):
     assert proc.returncode == 0, f"exit {proc.returncode}\n{combined[-2000:]}"
     assert "CRYSTAL was not run" in combined, combined[-2000:]
     # The count of decks CRYSTAL accepted must be zero: it was never asked.
-    assert "0 passed" in combined, combined[-2000:]
+    assert " passed" not in combined, combined[-2000:]
     assert "1 structure-only" in combined, combined[-2000:]
 
 

@@ -65,7 +65,7 @@ def test_doss_has_one_dos_at_fermi():
     assert p["dos_at_fermi_total"] == pytest.approx(p["dos_at_fermi_alpha"] + p["dos_at_fermi_beta"])
     assert PK.KEYS["dos_at_fermi_total"].unit == "states/eV"
     assert p["calculation_type"] == "DOSS"
-    assert p["fermi_energy_au"] == -0.29                   # the DOSS print: its .out has no SCF EFERMI
+    assert p["fermi_energy_au"] == pytest.approx(-0.28962462)   # the HOMO (P4-fermi): its .out has no SCF EFERMI
 
 
 def test_one_fermi_energy_prefers_the_scf():
@@ -134,6 +134,7 @@ def db_with_old_names(tmp_path, monkeypatch):
     db = MaterialDatabase(str(tmp_path / "m.db"))
     db.create_material("m1", "C2", space_group=227)
     cid = db.create_calculation("m1", "TRANSPORT")
+    db.update_calculation_status(cid, "completed")      # a finished run: the values a material's routes read
     with db._get_connection() as conn:
         for name, value in (("transport_zt_max", 19.5), ("transport_zt_electronic_max", 19.5),
                             ("total_cpu_time", 12.0), ("fermi_energy", -0.2), ("band_gap", 1.1),

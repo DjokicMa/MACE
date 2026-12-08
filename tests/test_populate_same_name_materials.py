@@ -2,11 +2,11 @@
 folders are two materials (bug hunt 1.1.5).
 
 ``A/mat_opt.out`` (diamond) and ``B/mat_opt.out`` (TiO) both map to the id
-"mat", so a build filed both runs under one material. Now a new
-calculation whose structure clearly differs from the material its id names
-(another reduced formula or space group) gets the id plus its folder
-("mat_B"), with a warning; the same structure in another folder (a copied
-project) stays the same material, and existing rows are never renamed.
+"mat", so a build filed both runs under one material. Now the outputs of one
+name that hold different structures are named by their folders ("mat_A",
+"mat_B"), whatever order they are found in, and the build prints the table;
+the same structure in another folder (a copied project) stays the same
+material, and existing rows are never renamed.
 Real outputs, real CLI subprocess (the GUI's build runs the same command)."""
 import os
 import shutil
@@ -68,12 +68,10 @@ def test_different_structures_with_one_name_are_two_materials(tmp_path):
     by = _by_folder(db)
     assert by["A"] == by["C"]                       # the same structure in another folder
     assert by["A"] != by["B"]
-    assert {by["A"], by["B"]} & {"mat"}             # the first keeps the plain id
-    other = next(f for f in ("A", "B") if by[f] != "mat")
-    assert by[other] == f"mat_{other}"
+    assert (by["A"], by["B"]) == ("mat_A", "mat_B")  # each structure by its folder, whatever the order
     mats = dict(_q(db, "SELECT material_id, formula FROM materials"))
     assert sorted(mats.values()) == ["C", "TiO"]
-    assert "a different structure" in p.stdout
+    assert "3 files are named mat: each gets its folder" in p.stdout
     # a second build changes nothing
     _build(root, db)
     assert _by_folder(db) == by

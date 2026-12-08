@@ -979,3 +979,519 @@ def test_config_connect_timeout_parity(tmp_path, hop, value):
         assert ps.returncode == 0, ps.stderr.decode()
         args, _ = _ps_dry(ps.stdout)
         assert args == "".join(a + "\n" for a in want[1:])
+
+
+# ------------------------------------------------------------------ --save / -Save and the first run
+SAVED = "Saved the profile "
+
+
+def _sub(tmp_path, name):
+    (tmp_path / name).mkdir(exist_ok=True)
+    return tmp_path / name
+
+
+def _flags(prof):
+    """A profile as mace gui connect's (and mace-gui-connect.sh's) flags."""
+    out = []
+    for k in ("gateway", "jump", "node", "hop", "dir", "mace", "setup", "conda"):
+        if k in prof:
+            out += [f"--{k}", prof[k]]
+    if "local_port" in prof:
+        out += ["--local-port", str(prof["local_port"])]
+    out += [f"--ssh-option={x}" for x in prof.get("ssh_options", [])]
+    for x in prof.get("roots", []):
+        out += ["--root", x]
+    if prof.get("open") is False:
+        out.append("--no-open")
+    return out
+
+
+def _ps_flags(prof):
+    """The same profile as the .ps1's parameters, in PowerShell syntax (for -Command)."""
+    names = {"gateway": "Gateway", "jump": "Jump", "node": "Node", "hop": "Hop", "dir": "Dir", "mace": "Mace",
+             "setup": "Setup", "conda": "Conda"}
+    out = [f"-{n} {CS._ps_str(prof[k])}" for k, n in names.items() if k in prof]
+    if "local_port" in prof:
+        out.append(f"-LocalPort {int(prof['local_port'])}")
+    for k, n in (("ssh_options", "SshOption"), ("roots", "Root")):
+        if prof.get(k):
+            out.append(f"-{n} " + ",".join(CS._ps_str(x) for x in prof[k]))
+    if prof.get("open") is False:
+        out.append("-NoOpen")
+    return " ".join(out)
+
+
+def _run_ps_cmd(env, args_text, script=PS1):
+    return subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command",
+                           f"& {CS._ps_str(str(script))} {args_text}; exit $LASTEXITCODE"], env=env,
+                          capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+
+
+def _conf(env):
+    return Path(env["XDG_CONFIG_HOME"]) / "mace" / "connect.toml"
+
+
+def _sh(env, *args, **kw):
+    return subprocess.run(["bash", str(SH), *args], env=env, capture_output=True, timeout=60,
+                          stdin=subprocess.DEVNULL, **kw)
+
+
+def _py(env, *args):
+    return subprocess.run([sys.executable, str(REPO / "mace_cli"), "--no-banner", "gui", "connect", *args],
+                          env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+
+
+def _unsaved(lines):
+    return [ln for ln in lines if not ln.startswith(SAVED)]
+
+
+@pytest.mark.parametrize("name", sorted(PROFILES))
+def test_save_parity_with_mace_gui_connect(tmp_path, name):
+    """--save p with a profile's flags writes what mace gui connect --save p writes, and the
+    --dry-run after it is the same argv."""
+    a, b = _env(_sub(tmp_path, "a")), _env(_sub(tmp_path, "b"))
+    flags = _flags(PROFILES[name])
+    r = _sh(a, *flags, "--save", "p", "--dry-run", text=True)
+    assert r.returncode == 0, r.stderr
+    py = _py(b, *flags, "--save", "p", "--dry-run")
+    assert py.returncode == 0, py.stderr
+    assert C.load_profiles(_conf(a)) == C.load_profiles(_conf(b)) == {"defaults": {"profile": "p"},
+                                                                      "profiles": {"p": PROFILES[name]}}
+    assert f"{SAVED}p in {_conf(a)}." in r.stdout
+    want = shlex.split([ln for ln in py.stdout.splitlines() if ln.startswith("ssh ")][0])
+    assert _unsaved(_argv_lines(r.stdout)) == want
+
+
+@needs_pwsh
+@pytest.mark.parametrize("name", sorted(PROFILES))
+def test_powershell_save_parity_with_mace_gui_connect(tmp_path, name):
+    a, b = _ps_env(_sub(tmp_path, "a")), _env(_sub(tmp_path, "b"))
+    p = _run_ps_cmd(a, _ps_flags(PROFILES[name]) + " -Save -SaveAs p -DryRun")
+    assert p.returncode == 0, p.stderr.decode()
+    py = _py(b, *_flags(PROFILES[name]), "--save", "p", "--dry-run")
+    assert C.load_profiles(_conf(a)) == C.load_profiles(_conf(b))
+    want = shlex.split([ln for ln in py.stdout.splitlines() if ln.startswith("ssh ")][0])
+    out = p.stdout.decode("utf-8").replace("\r\n", "\n")
+    assert f"{SAVED}p in {_conf(a)}." in out
+    kept = "".join(ln + "\n" for ln in _unsaved(out.split("\n")))
+    assert _ps_dry(kept.encode())[0].splitlines() == want[1:]
+
+
+MERGE = {"defaults": {"profile": "other"},
+         "profiles": {"other": {"gateway": "o@gw", "node": "o1", "dir": "~/o"},
+                      "t": {"gateway": "me@gw", "node": "n1", "dir": "~/x", "slurm": True,
+                            "slurm_time": "1:00:00", "remote_shell": "bash", "custom": "keep me"}}}
+
+
+def _merge_file(env):
+    text = C.dump_profiles(MERGE).replace("[profiles.t]\n", "[profiles.t]\n# my own note\n")
+    _conf(env).parent.mkdir(parents=True, exist_ok=True)
+    _conf(env).write_text(text, encoding="utf-8")
+    return text
+
+
+def _outside(text, section):
+    """The lines of text outside [section]."""
+    out, inside = [], False
+    for ln in text.split("\n"):
+        if ln.startswith("["):
+            inside = ln == f"[{section}]"
+        if not inside:
+            out.append(ln)
+    return out
+
+
+@pytest.mark.parametrize("kind", ["bash", "pwsh"])
+def test_save_merges_into_its_own_section_only(tmp_path, kind):
+    if kind == "pwsh" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    env = _ps_env(tmp_path) if kind == "pwsh" else _env(tmp_path)
+    run = (lambda e, *a: _sh(e, *a)) if kind == "bash" else (lambda e, *a: _run_ps_cmd(e, " ".join(a)))
+    before = _merge_file(env)
+    args = ("t", "--node", "n2", "--save", "--dry-run") if kind == "bash" else ("t", "-Node", "n2", "-Save",
+                                                                                 "-DryRun")
+    r = run(env, *args)
+    assert r.returncode == 0, r.stderr
+    after = _conf(env).read_text(encoding="utf-8")
+    want = {"defaults": dict(MERGE["defaults"]), "profiles": {k: dict(v) for k, v in MERGE["profiles"].items()}}
+    want["profiles"]["t"]["node"] = "n2"
+    assert C.load_profiles(_conf(env)) == want
+    assert _outside(after, "profiles.t") == _outside(before, "profiles.t")
+    assert "# my own note" in after
+    r = run(env, *args)
+    assert r.returncode == 0 and _conf(env).read_text(encoding="utf-8") == after      # idempotent
+
+
+@pytest.mark.parametrize("kind", ["bash", "pwsh"])
+def test_save_as_another_name_copies_the_keys_mace_gui_connect_copies(tmp_path, kind):
+    """t saved as j2: the slurm and remote_shell keys go along (PROFILE_KEYS), custom does not."""
+    if kind == "pwsh" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    a = _ps_env(_sub(tmp_path, "a")) if kind == "pwsh" else _env(_sub(tmp_path, "a"))
+    b = _env(_sub(tmp_path, "b"))
+    _merge_file(a)
+    _merge_file(b)
+    r = (_sh(a, "t", "--save", "j2", "--dry-run") if kind == "bash"
+         else _run_ps_cmd(a, "t -SaveAs j2 -DryRun"))
+    assert r.returncode == 0, r.stderr
+    _py(b, "t", "--save", "j2", "--dry-run")
+    got = C.load_profiles(_conf(a))
+    assert got == C.load_profiles(_conf(b))
+    assert got["profiles"]["j2"]["slurm_time"] == "1:00:00" and "custom" not in got["profiles"]["j2"]
+
+
+ESC = {"gateway": "me@gw.example.edu", "node": "dev-node-01",
+       "dir": 'C:\\Users\\me\\tmp q"uote\\ tab\there nl\nx del\x7f caf\u00e9 \x01 \U0001F600',
+       "setup": "echo '\\t' \"$X\"", "roots": ["a\\tb", "x\\\\y", "\u00e9\t"]}
+
+
+@pytest.mark.parametrize("lc", ["C", "C.UTF-8"])
+def test_save_escapes_round_trip(tmp_path, lc):
+    env = dict(_env(tmp_path), LC_ALL=lc)
+    r = _sh(env, *_flags(ESC), "--save", "e", "--dry-run")
+    assert r.returncode == 0, r.stderr
+    text = _conf(env).read_text(encoding="utf-8")
+    assert C.load_profiles(_conf(env))["profiles"]["e"] == ESC
+    assert "\\u007f" in text and "\\u0001" in text and "caf\u00e9" in text      # as _qstr: only C0 and DEL
+    r = _sh(_env(tmp_path), "--dry-run")
+    want = _want(tmp_path, text)
+    assert "".join(a + "\n" for a in _argv_lines(r.stdout.decode("utf-8"))) == "".join(a + "\n" for a in want)
+
+
+@needs_pwsh
+def test_powershell_save_escapes_round_trip(tmp_path):
+    env = _ps_env(tmp_path)
+    p = _run_ps_cmd(env, _ps_flags(ESC) + " -SaveAs e")
+    assert C.load_profiles(_conf(env))["profiles"]["e"] == ESC, p.stderr.decode()
+    assert C.dump_profiles({"profiles": {"e": ESC}}).split("[profiles.e]\n")[1] in _conf(env).read_text("utf-8")
+
+
+def _form_checks(conf):
+    raw = conf.read_bytes()
+    assert raw.startswith(C.HEADER.encode()) and b"\r" not in raw            # no BOM, LF only
+    assert raw.endswith(b"\n") and not raw.endswith(b"\n\n")
+    if os.name == "posix":
+        assert (conf.stat().st_mode & 0o777) == 0o600
+    assert [p.name for p in conf.parent.iterdir()] == ["connect.toml"]       # no temporary file left
+
+
+def test_save_file_form(tmp_path):
+    env = _env(tmp_path)
+    r = _sh(env, "--gateway", "me@gw", "--node", "n1", "--save", "--dry-run")
+    assert r.returncode == 0, r.stderr
+    _form_checks(_conf(env))
+    assert _conf(env).read_text() == C.HEADER + '\n[defaults]\nprofile = "default"\n\n[profiles.default]\n' \
+                                                 'gateway = "me@gw"\nnode = "n1"\n'
+
+
+@needs_pwsh
+def test_powershell_save_file_form(tmp_path):
+    env = _ps_env(tmp_path)
+    p = _run_ps_cmd(env, "-Gateway me@gw -Node n1 -Save -DryRun")
+    assert p.returncode == 0, p.stderr.decode()
+    _form_checks(_conf(env))
+    assert _conf(env).read_text() == C.HEADER + '\n[defaults]\nprofile = "default"\n\n[profiles.default]\n' \
+                                                 'gateway = "me@gw"\nnode = "n1"\n'
+
+
+REFUSED = {
+    "multiline": '[defaults]\nprofile = "p"\n\n[profiles.p]\ngateway = "gw"\nssh_options = [\n  "-v",\n]\n',
+    "literal": "[profiles.p]\nnode = 'lit'\n",
+    "inline": '[profiles]\np = { gateway = "gw" }\n',
+    "dotted": '[profiles]\np.gateway = "gw"\n',
+    "subtable": '[profiles.p]\ngateway = "gw"\n\n[profiles.p.extra]\nx = 1\n',
+    "root-dotted": 'profiles.p.gateway = "gw"\n',
+    "triple-quoted": '[profiles.q]\nsetup = """\n[profiles.p]\n"""\n',
+    "quoted-header": '[profiles."p"]\ngateway = "gw"\n',
+}
+
+
+@pytest.mark.parametrize("case", sorted(REFUSED))
+def test_save_refuses_a_form_it_cannot_rewrite(tmp_path, case):
+    """A profile in a form the script cannot rewrite: nothing written, exit 2 (else a file tomllib refuses)."""
+    import tomllib
+    tomllib.loads(REFUSED[case])                                              # valid TOML, every one
+    for kind in ("bash", "pwsh"):
+        if kind == "pwsh" and PWSH is None:
+            continue
+        env = _ps_env(_sub(tmp_path, kind)) if kind == "pwsh" else _env(_sub(tmp_path, kind))
+        _conf(env).parent.mkdir(parents=True)
+        _conf(env).write_bytes(REFUSED[case].encode())
+        r = (_sh(env, "p", "--gateway", "gw2", "--save", "--dry-run") if kind == "bash"
+             else _run_ps_cmd(env, "p -Gateway gw2 -Save -DryRun"))
+        assert r.returncode == 2, (kind, r.stdout, r.stderr)
+        assert b"connect.toml has a form this script cannot rewrite (line " in r.stderr, kind
+        assert _conf(env).read_bytes() == REFUSED[case].encode()
+        assert [p.name for p in _conf(env).parent.iterdir()] == ["connect.toml"]
+
+
+@pytest.mark.parametrize("kind", ["bash", "pwsh"])
+def test_save_drops_crlf_and_a_byte_order_mark(tmp_path, kind):
+    if kind == "pwsh" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    env = _ps_env(tmp_path) if kind == "pwsh" else _env(tmp_path)
+    text = C.dump_profiles({"defaults": {"profile": "w"}, "profiles": {"w": {"gateway": "me@gw", "node": "n1"},
+                                                                     "x": {"gateway": "x@gw"}}})
+    _conf(env).parent.mkdir(parents=True)
+    _conf(env).write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode())
+    r = _sh(env, "--node", "n2", "--save", "--dry-run") if kind == "bash" else _run_ps_cmd(env, "-Node n2 -Save -DryRun")
+    assert r.returncode == 0, r.stderr
+    _form_checks(_conf(env))
+    assert C.load_profiles(_conf(env))["profiles"] == {"w": {"gateway": "me@gw", "node": "n2"},
+                                                       "x": {"gateway": "x@gw"}}
+
+
+def test_save_names(tmp_path):
+    env = _env(tmp_path)
+    r = _sh(env, "--gateway", "g", "--save", "bad name", "--dry-run", text=True)
+    assert r.returncode == 2 and "mace-gui-connect: profile names use letters, digits, - and _" in r.stderr
+    assert not _conf(env).exists()
+    # no name: the positional profile, then the [defaults] profile, then "default"
+    assert _sh(env, "work", "--gateway", "g", "--save", "--dry-run").returncode == 0
+    assert C.load_profiles(_conf(env)) == {"defaults": {"profile": "work"}, "profiles": {"work": {"gateway": "g"}}}
+    assert _sh(env, "--node", "n9", "--save", "--dry-run").returncode == 0
+    assert C.load_profiles(_conf(env))["profiles"]["work"] == {"gateway": "g", "node": "n9"}
+    env2 = _env(_sub(tmp_path, "2"))
+    assert _sh(env2, "--gateway", "g", "--save=", "--dry-run").returncode == 0
+    assert list(C.load_profiles(_conf(env2))["profiles"]) == ["default"]
+
+
+@needs_pwsh
+def test_powershell_save_names(tmp_path):
+    env = _ps_env(tmp_path)
+    p = _run_ps_cmd(env, "-Gateway g -SaveAs 'bad name' -DryRun")
+    assert p.returncode == 2 and b"profile names use letters, digits, - and _" in p.stderr
+    assert not _conf(env).exists()
+    assert _run_ps_cmd(env, "work -Gateway g -Save -DryRun").returncode == 0
+    assert _run_ps_cmd(env, "-Node n9 -Save -DryRun").returncode == 0
+    assert C.load_profiles(_conf(env)) == {"defaults": {"profile": "work"},
+                                           "profiles": {"work": {"gateway": "g", "node": "n9"}}}
+
+
+def test_bash_save_writes_the_windows_file_under_git_bash(tmp_path):
+    env = _fake_windows_bash(tmp_path, "MINGW64_NT-10.0-22631", with_cygpath=True)
+    r = _sh(env, "--gateway", "me@gw", "--node", "n1", "--dir", "/c/x", "--save", "--dry-run", text=True)
+    assert r.returncode == 0, r.stderr
+    win = tmp_path / "win" / "mace" / "connect.toml"
+    assert f"saving to the profiles of Windows' mace gui connect in {win}" in r.stderr
+    assert f"{SAVED}default in {win}." in r.stdout
+    assert C.load_profiles(win)["profiles"]["default"] == {"gateway": "me@gw", "node": "n1", "dir": "/c/x"}
+    assert not _conf(env).exists()
+
+
+@pytest.mark.parametrize("kind", ["bash", "powershell"])
+def test_save_in_an_exported_copy_keeps_its_filled_values_only(tmp_path, kind):
+    if kind == "powershell" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    out = tmp_path / ("c.sh" if kind == "bash" else "c.ps1")
+    out.write_text(CS.export_script(kind, {"gateway": "me@gw", "node": "n1"}), encoding="utf-8")
+    if kind == "bash":
+        env = _env(tmp_path)
+        r = subprocess.run(["bash", str(out), "--save", "--dry-run"], env=env, capture_output=True, timeout=60)
+    else:
+        env = _ps_env(tmp_path)
+        r = _run_ps_cmd(env, "-Save -DryRun", script=out)
+    assert r.returncode == 0, r.stderr
+    assert C.load_profiles(_conf(env))["profiles"] == {"default": {"gateway": "me@gw", "node": "n1"}}
+
+
+# the first run: the questions of mace gui connect, read from its source
+def _first_run_strings():
+    import inspect
+    src = inspect.getsource(C.first_run_prompts)
+    return re.findall(r'ask\("([^"]+)"\)', src), re.findall(r'say\("([^"]+)"\)', src)
+
+
+def test_first_run_strings_are_in_both_scripts():
+    qs, says = _first_run_strings()
+    assert len(qs) == 7 and len(says) == 2
+    sh, ps = SH.read_text(), PS1.read_text()
+    for s in qs + says + ["No connection profile yet: a few questions (saved to ", ", no passwords)."]:
+        assert s in sh and s in ps, s
+    code = "\n".join(c for _, c in _ps_code_lines())
+    for word in ("Read-Host", "Set-Content", "Out-File", "Move-Item"):
+        assert word not in code, word
+    assert re.search(r"UTF8Encoding\(?\s*\$false", code) and "[System.IO.File]::Replace(" in code
+    params = set(re.findall(r"\[(?:string|int|string\[\]|switch)\]\$(\w+)", ps))
+    assert {"Save", "SaveAs"} <= params
+    assert {"save"} <= set(re.findall(r"^\s+--([a-z-]+)[)=]", sh, re.M))
+
+
+def _stub_ssh_255(tmp_path):
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir(exist_ok=True)
+    (fakebin / "ssh").write_text("#!/bin/sh\nexit 255\n")
+    (fakebin / "ssh").chmod(0o755)
+    return fakebin
+
+
+def _pty_dialog(argv, env, answers, limit=60.0):
+    """Run argv on a terminal; write each reply when its question shows. -> (output, exit code or None)."""
+    pty = pytest.importorskip("pty")
+    import select
+    import signal
+    import time
+    pid, fd = pty.fork()
+    if pid == 0:                                    # pragma: no cover - the child
+        os.execvpe(argv[0], argv, env)
+    buf, pos, todo, code, t0 = b"", 0, list(answers), None, time.monotonic()
+    try:
+        while time.monotonic() - t0 < limit:
+            r, _, _ = select.select([fd], [], [], 0.2)
+            if r:
+                try:
+                    data = os.read(fd, 4096)
+                except OSError:
+                    data = b""
+                if data:
+                    buf += data
+                    continue
+            elif todo and todo[0][0].encode() in buf[pos:]:
+                # the question shows and the program went quiet: it waits for the reply now
+                pos = buf.index(todo[0][0].encode(), pos) + len(todo[0][0].encode())
+                os.write(fd, todo.pop(0)[1].encode())
+                continue
+            done, status = os.waitpid(pid, os.WNOHANG)
+            if done:
+                code = os.waitstatus_to_exitcode(status)
+                pid = 0
+                break
+    finally:
+        if pid:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+            except (ProcessLookupError, ChildProcessError, PermissionError):
+                pass
+        os.close(fd)
+    return buf.decode("utf-8", errors="replace").replace("\r\n", "\n"), code
+
+
+# the questions in order: Gateway (asked again after a blank), Node, Jump, Folder, Setup, mace, profile name
+FIRST_ANSWERS = ["", "me@gw.example.edu", "dev-node-01", "", "~/runs", "module load Python", "", "bad name"]
+
+
+def _first_run_argv(kind):
+    return ["bash", str(SH)] if kind == "bash" else [PWSH, "-NoProfile", "-File", str(PS1)]
+
+
+@pytest.mark.parametrize("kind", ["bash", "pwsh"])
+def test_first_run_asks_mace_gui_connects_questions_and_saves(tmp_path, kind):
+    if kind == "pwsh" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    env = _ps_env(tmp_path) if kind == "pwsh" else _env(tmp_path)
+    env["PATH"] = f"{_stub_ssh_255(tmp_path)}:{env.get('PATH', '/usr/bin:/bin')}"
+    qs, says = _first_run_strings()
+    order = [qs[0]] + qs
+    out, code = _pty_dialog(_first_run_argv(kind), env, [(q, a + "\n") for q, a in zip(order, FIRST_ANSWERS)])
+    assert code is not None, out
+    # the dev-node hint right after the gateway, then the node, and only then the jump host
+    assert qs[1].startswith("Node to run on") and qs[2].startswith("Jump host before the gateway")
+    seen = [f"No connection profile yet: a few questions (saved to {_conf(env)}, no passwords).", qs[0], qs[0],
+            says[0]] + qs[1:] + [says[1], f"{SAVED}default in {_conf(env)}."]
+    at = 0
+    for s in seen:
+        at = out.index(s, at) + len(s)                                       # each one, in this order
+    assert "): : " not in out and ": :" not in out
+    answers = iter(FIRST_ANSWERS)
+    got = C.first_run_prompts(lambda q: next(answers), say=lambda s: None)
+    name = got.pop("_name")
+    assert C.load_profiles(_conf(env)) == {"defaults": {"profile": name}, "profiles": {name: got}}
+
+
+@pytest.mark.parametrize("kind", ["bash", "pwsh"])
+@pytest.mark.parametrize("key,at", [("\x04", 0), ("\x03", 3)])
+def test_first_run_end_of_input_or_ctrl_c_writes_nothing(tmp_path, kind, key, at):
+    """Ctrl+D at the gateway question ends the run (no loop); Ctrl+C at question 3 writes nothing."""
+    if kind == "pwsh" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    if kind == "pwsh" and key == "\x03" and os.name != "nt":
+        pytest.skip("pwsh outside Windows holds Ctrl+C in [Console]::ReadLine; Windows checks it in a console")
+    env = _ps_env(tmp_path) if kind == "pwsh" else _env(tmp_path)
+    qs, _ = _first_run_strings()
+    replies = [(q, a + "\n") for q, a in zip(qs[:at], FIRST_ANSWERS[1:])] + [(qs[at], key)]
+    out, code = _pty_dialog(_first_run_argv(kind), env, replies, limit=30.0)
+    assert code is not None and code != 0, out
+    assert not _conf(env).exists()
+    if not _conf(env).parent.exists():
+        return
+    assert list(_conf(env).parent.iterdir()) == []
+
+
+@pytest.mark.parametrize("kind", ["bash", "pwsh"])
+def test_first_run_needs_a_terminal_and_no_dry_run(tmp_path, kind):
+    if kind == "pwsh" and PWSH is None:
+        pytest.skip("needs pwsh (PowerShell 7) to run the .ps1")
+    env = _ps_env(tmp_path) if kind == "pwsh" else _env(tmp_path)
+    if kind == "bash":
+        r, flags = _sh(env, text=True), ("--gateway", "--node", "--dir")
+        err = r.stderr
+    else:
+        r, flags = _run_ps(env), ("-Gateway", "-Node", "-Dir")
+        err = r.stderr.decode()
+    assert r.returncode == 2
+    assert (f"mace-gui-connect: no profile yet. Pass {flags[0]} <login host> (and usually {flags[1]} <dev node> "
+            f"and {flags[2]} <folder>), or run it in a terminal to answer a few questions.") in err
+    assert not _conf(env).exists()
+    out, code = _pty_dialog(_first_run_argv(kind) + ["--dry-run" if kind == "bash" else "-DryRun"], env, [])
+    assert code == 2 and "Gateway (" not in out and "no profile yet" in out
+
+
+# A Ctrl+Z inside an answer ("me@host", Ctrl+Z, Enter in a Windows console) ends input, as a line-leading one
+# does: [Console]::ReadLine() and Python's input() return the text with U+001A, and neither Trim() nor strip()
+# removes it. A terminal elsewhere sends Ctrl+Z as SIGTSTP, so the answer is fed on stdin here.
+def _ps_ask_function():
+    m = re.search(r"(?ms)^function Ask\(.*?^}$", PS1.read_text())
+    assert m, "function Ask not found in the .ps1"
+    return m.group(0)
+
+
+PS_HOST = PWSH or (shutil.which("powershell") if os.name == "nt" else None)
+
+
+@pytest.mark.skipif(PS_HOST is None, reason="needs PowerShell (pwsh, or powershell.exe on Windows)")
+@pytest.mark.parametrize("line,code,got", [("me@host\x1a\n", 2, None), ("\x1a\n", 2, None),
+                                           ("  me@host \n", 0, "me@host")])
+def test_powershell_ask_treats_ctrl_z_in_an_answer_as_end_of_input(tmp_path, line, code, got):
+    """The .ps1's own Ask function, its answer read from stdin: exit 2 for an answer with U+001A."""
+    script = tmp_path / "ask.ps1"
+    script.write_text(_ps_ask_function() + '\n$a = Ask "Gateway: "\n[Console]::Out.WriteLine("GOT[" + $a + "]")\n'
+                      "exit 0\n", encoding="utf-8")
+    argv = [PS_HOST, "-NoProfile", "-NonInteractive"] + (["-ExecutionPolicy", "Bypass"] if os.name == "nt" else [])
+    env = {**_env(tmp_path), "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1", "POWERSHELL_TELEMETRY_OPTOUT": "1",
+           "POWERSHELL_UPDATECHECK": "Off"}
+    r = subprocess.run(argv + ["-File", str(script)], input=line.encode("utf-8"), env=env, capture_output=True,
+                       timeout=120)
+    out = r.stdout.decode("utf-8", errors="replace")
+    assert r.returncode == code, (out, r.stderr.decode("utf-8", errors="replace"))
+    assert ("GOT[" in out) == (got is not None), out
+    if got is not None:
+        assert f"GOT[{got}]" in out
+
+
+def test_first_run_prompts_treats_ctrl_z_in_an_answer_as_end_of_input():
+    asked = []
+
+    def ask(q):
+        asked.append(q)
+        return "me@host\x1a"
+    with pytest.raises(EOFError):
+        C.first_run_prompts(ask, say=lambda s: None)
+    assert len(asked) == 1 and asked[0].startswith("Gateway")       # not asked again, not saved as the gateway
+    answers = iter(["me@gw.example.edu", "dev-node\x1a"])
+    with pytest.raises(EOFError):
+        C.first_run_prompts(lambda q: next(answers), say=lambda s: None)
+
+
+def test_mace_gui_connect_ctrl_z_in_an_answer_exits_2_and_saves_nothing(tmp_path, monkeypatch):
+    class _Tty:
+        def isatty(self):
+            return True
+    answers = iter(["me@host\x1a"])
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.setattr(sys, "stdin", _Tty())
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    assert C.main(["--save"]) == 2
+    assert not (tmp_path / "cfg").exists() and not (tmp_path / "home").exists()

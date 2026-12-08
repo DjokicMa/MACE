@@ -135,7 +135,7 @@ def test_defaults_show_values_and_origins(srv):
     assert steps["BAND_3"]["resources"]["memory"] == "48G" and steps["BAND_3"]["origins"]["memory"] == "spec"
     assert steps["DOSS_4"]["origins"]["memory"] != "spec"
     assert steps["SP_2"]["settings_origin"].startswith("spec")
-    assert steps["OPT_1"]["settings"]["dft_functional"] == "B3LYP"
+    assert steps["OPT_1"]["settings"]["dft_functional"] == "HSE06"
     draft = _draft("defs")
     draft["steps"]["OPT_1"] = {"answers": {"functional": "PBE0", "dispersion": "No"}}
     st, r = _task(srv, "workflow/defaults", {"draft": draft})
@@ -167,13 +167,13 @@ def test_step_forms_reuse_calculation_setup(srv):
     st, r = _task(srv, "workflow/step-form", {"draft": draft, "step": "OPT_1"})
     assert st == 200 and r["mode"] == "cif2d12" and r["deck"], r
     form = {f["id"]: f for f in r["form"]}
-    assert form["functional"]["value"] == "B3LYP" and r["base_values"]["functional"] == "B3LYP"
-    assert "B3LYP-D3" in r["deck"] and r["overrides"] == {}
+    assert form["functional"]["value"] == "HSE06" and r["base_values"]["functional"] == "HSE06"
+    assert "HSE06-D3" in r["deck"] and r["overrides"] == {}
     assert "functional" in r["editable"] and "calc_type" not in r["editable"]
     st, r = _task(srv, "workflow/step-form", {"draft": draft, "step": "OPT_1", "answers": {"functional": "PBE0"}})
     assert st == 200, r
     assert r["overrides"]["dft_functional"] == "PBE0" and "PBE0-D3" in r["deck"]
-    assert r["base_values"]["functional"] == "B3LYP" and {f["id"]: f for f in r["form"]}["functional"]["value"] == "PBE0"
+    assert r["base_values"]["functional"] == "HSE06" and {f["id"]: f for f in r["form"]}["functional"]["value"] == "PBE0"
     # the SP form is built from the first step's deck as changed
     draft2 = dict(draft, steps={**draft["steps"], "OPT_1": {"answers": {"functional": "PBE0"}}})
     st, r = _task(srv, "workflow/step-form", {"draft": draft2, "step": "SP_2"})
@@ -182,15 +182,17 @@ def test_step_forms_reuse_calculation_setup(srv):
     tr = dict(draft, template="transport_analysis", sequence=["OPT", "SP", "TRANSPORT"], steps={})
     st, r = _task(srv, "workflow/step-form", {"draft": tr, "step": "TRANSPORT_3"})
     assert st == 200 and r["mode"] == "opt2d3" and r["parent"] == "SP_2" and r["standin"], r
-    rows = {f["label"]: f for f in r["form"]}
-    assert rows["Minimum temperature (K) [100]"]["value"] == "100" and "BOLTZTRA" in r["deck"]
-    tmin = rows["Minimum temperature (K) [100]"]["id"]
+    # opt2d3's TRANSPORT questions are named rows (transport_t_min, "Minimum temperature")
+    rows = {f["id"]: f for f in r["form"]}
+    assert rows["transport_t_min"]["value"] == "100" and "BOLTZTRA" in r["deck"]
+    tmin = "transport_t_min"
     st, r = _task(srv, "workflow/step-form", {"draft": tr, "step": "TRANSPORT_3", "answers": {tmin: "200"}})
     assert st == 200 and json.loads(r["json_text"])["configuration"]["temperature_range"][0] == 200.0, r
     cp = dict(draft, template=None, sequence=["OPT", "SP", "CHARGE+POTENTIAL"], steps={})
     st, r = _task(srv, "workflow/step-form", {"draft": cp, "step": "CHARGE+POTENTIAL_3"})
     assert st == 200 and r["mode"] == "opt2d3" and "ECH3" in r["deck"] and "POT3" in r["deck"], r
-    assert len([f for f in r["form"] if f["id"].endswith("#2")]) >= 2
+    # the second block repeats the grid question; a 3D parent is not asked its non-periodic directions (U-347)
+    assert len([f for f in r["form"] if f["id"].endswith("#2")]) >= 1
     # a later d12 step inherits its parent's settings and can change what its step type has (the method, the
     # basis set, the DFT grid, the SCF block, spin polarization and the k-point mesh;
     # tests/gui/test_workflow_builder_step_options_api.py): not another step type's (an SP has no OPTGEOM)

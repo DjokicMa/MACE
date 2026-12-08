@@ -30,7 +30,7 @@ def _mace(tmp_path, *args):
 def test_convert_help_needs_no_ase(tmp_path):
     rc, text = _mace(tmp_path, "--help")
     assert rc == 0, text
-    assert "--cif_dir" in text and "--batch" in text
+    assert "--cif-dir" in text and "--batch" in text
     assert "Traceback" not in text
 
 
@@ -45,7 +45,7 @@ def test_convert_without_ase_says_what_is_missing(tmp_path):
 def test_convert_help_names_the_mace_command_and_gives_examples(tmp_path):
     rc, text = _mace(tmp_path, "--help")
     assert rc == 0, text
-    assert text.startswith("usage: mace convert"), text
+    assert text.startswith("Usage: mace convert"), text
     assert "Examples:" in text
-    assert "mace convert --cif_dir cifs/ --save_options" in text
-    assert "mace convert --cif_dir more_cifs/ --batch" in text
+    assert "mace convert --cif-dir cifs/ --save-options" in text
+    assert "mace convert --cif-dir more_cifs/ --batch" in text

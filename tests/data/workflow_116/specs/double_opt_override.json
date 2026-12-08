@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "label": "dbl-opt",
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "template": "double_opt",
+  "steps": {
+    "OPT2_2": {
+      "overrides": {
+        "optimization_type": "FULLOPTG",
+        "scf_modifications": {
+          "MAXCYCLE": 200
+        }
+      }
+    }
+  }
+}

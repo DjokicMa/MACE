@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "id": "MAG-e-spin-off-nonmagnetic",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "MAG-e",
+ "title": "Calculation Setup: Spin polarized turned off on a structure with a magnetic element sets Magnetic order to Nonmagnetic",
+ "what_changes": "1.1.6's Calculation Setup (CRYSTAL) wrote a deck without spin into setup/<name>/ when Spin polarized was turned off. Spin polarized now follows Magnetic order (MAG-SPEC section 4.1): turned off by hand it sets Magnetic order to Nonmagnetic (on again: Not set), so for a structure with an element that can carry a magnetic moment the command holds --magnetic-order nonmagnetic and Write Input writes the same deck into the study's NM folder, setup/<name>/NM/, beside magnetic_orderings.json. A structure without such an element writes its plain deck where it did.",
+ "upgrading": "In Calculation Setup, turning Spin polarized off for a structure with an element that can carry a magnetic moment now sets Magnetic order to Nonmagnetic: Write Input writes the same deck into the structure's NM folder (setup/<name>/NM/) beside magnetic_orderings.json.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-12-05",
+  "quote": "for the spin polarized off thing, i pick a as you recc.",
+  "answered_at": "2026-12-05T08:43:00Z",
+  "answered_at_note": "the time the ruling reached this package; round 380 holds the ruling's own time",
+  "question": "Calculation Setup with Spin polarized turned off by hand on a CRYSTAL structure with a magnetic element: (a) the spec's rule (Nonmagnetic, the deck in setup/<name>/NM/) or (b) 1.1.6's plain deck in setup/<name>/",
+  "source": "Marcus Djokic, 2026-12-05, round 380: (a), as recommended"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "spin-follows-order-in-the-form",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/magnetic/form.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "spin[\"sets\"] = {\"key\": ORDER, \"off\": \"nonmagnetic\"}"
+    ]
+   },
+   "before": [
+    false
+   ],
+   "expect": [
+    true
+   ],
+   "note": "the deck: Spin polarized off by hand before this change and Nonmagnetic now write the same text (NiO.cif OPT: same_text true), the folder is setup/NiO/NM/; tests/gui/test_mag_e_spin_follow_api.py (nonmagnetic and off by hand), tests/gui/test_mag_e_custom_e2e.py::test_spin_polarized_follows_magnetic_order"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the deck's text",
+   "why": "Nonmagnetic writes the deck Spin polarized off wrote (no SPIN line)"
+  },
+  {
+   "site": "diamond and every structure without an element that can carry a magnetic moment",
+   "why": "Nonmagnetic writes its plain deck in setup/<name>/"
+  },
+  {
+   "site": "mace convert --no-spin-polarized on the command line",
+   "why": "1.1.6's flag, unchanged (MAG-SPEC section 4.1 item 6)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "Calculation Setup with Spin polarized off wrote setup/NiO/NiO_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12 (the form's spin answer No); probe at 6f8fa8aa7: that deck and the NM deck have the same text",
+  "commits": "test 1d4a4d271, fix a614aeade (form.spin_follows, schema_form.js follow)",
+  "tests": [
+   "tests/gui/test_mag_e_spin_follow_api.py",
+   "tests/gui/test_mag_e_custom_e2e.py"
+  ]
+ }
+}

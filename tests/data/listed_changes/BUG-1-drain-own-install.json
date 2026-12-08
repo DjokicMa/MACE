@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "BUG-1-drain-own-install",
+  "status": "listed",
+  "phase": "P2",
+  "wp": "BUG-1",
+  "title": "A queue drain releases held work only in its own MACE install's databases",
+  "what_changes": "The queue registry (active_workflows.json in the queue state folder) is one file per user, shared by every MACE install of that user, and every drain (a job's completion step, mace queue drain, the sentinel, the executor's first step, the GUI) released the held work of every registered database: a test or second install's job end submitted another install's held jobs. Now an entry records the install that registered it (the resolved folder of the mace package, the folder a job script records as MACE_SUBMIT_HOME), and a drain releases this install's databases, the databases named to it (a completion step names its own; mace queue drain --db), and an entry an earlier MACE wrote (no install) whose held job scripts all record this install, which it then records as this install's. mace queue status prints how many databases it leaves to other installs (--json: other_installs). A database named with --db whose held job scripts name another install is drained once and keeps no install. The sentinel and its check for a queued MACE job count only this install's jobs (the submission ledger and the sentinel marker record the install), so another install's queued job no longer keeps this install's sentinel from being submitted.",
+  "upgrading": "MACE 1.2.0 drains held work only in the databases its own install registered (a 1.1.6 install still drains every registered one); a database an earlier MACE registered is drained by the install that wrote its held job scripts, by a completion step of its own jobs, or by `mace queue drain --db <db>`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-12",
+    "quote": "Q-B1 a. also a bit unrelated Im curious how mace automaically handles zombie jobs and we also well defined what a zombie job for crystal23 is, but does it also occur for QE and Lampps?",
+    "answered_at": "2026-11-12T14:36:30Z",
+    "option": "(a) an entry an earlier MACE registered is stamped with the install its held job scripts record as MACE_SUBMIT_HOME and drained by that install; an entry whose scripts record no install is left to its own jobs' completion steps and mace queue drain --db",
+    "source": "Marcus, 2026-11-12T14:36:30Z (message 391ea63d-34a8-487e-97d3-c6e4faf904ba), item Q-B1: \"Q-B1 a. also a bit unrelated Im curious how mace automaically handles zombie jobs and we also well defined what a zombie job for crystal23 is, but does it also occur for QE and Lampps?\""
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "registry-of-four",
+      "kind": "constructed",
+      "call": "test_bug1_drain_install:listed_drain_scope",
+      "text": "own, another install, an old entry whose script names this install, an old entry with no pin",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "drained": [
+          "old_pinned",
+          "old_unpinned",
+          "other",
+          "own"
+        ],
+        "left_to_others": 0
+      },
+      "expect": {
+        "drained": [
+          "old_pinned",
+          "own"
+        ],
+        "left_to_others": 2
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/queue/manager.py _drain_queue",
+      "why": "it already names its own database (dbs=[self.db_path]), which is always drained"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "report": "on HPCC (2026-11-04) a test install's completion steps released held jobs of the research install; test runs since isolate MACE_QUEUE_STATE_DIR"
+  }
+}

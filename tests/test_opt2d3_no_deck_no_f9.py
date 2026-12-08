@@ -41,7 +41,7 @@ def _run(tmp_path, calc_type, stdin):
 def test_input_that_ends_early_leaves_no_wavefunction_copy(tmp_path, calc_type):
     d, r = _run(tmp_path, calc_type, None)
     text = r.stdout + r.stderr
-    assert "no D3 file was written" in text, text
+    assert "before every question was answered; nothing was written." in text, text
     stem = PARENT.stem
     assert not (d / f"{stem}_{calc_type.lower()}.d3").exists()
     assert not (d / f"{stem}_{calc_type.lower()}.f9").exists(), sorted(p.name for p in d.iterdir())

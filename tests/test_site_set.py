@@ -207,3 +207,24 @@ def test_a_read_only_folder_is_named_not_the_temp_file(tmp_path):
     assert f"cannot write {p}" in r.stderr and "read-only" in r.stderr
     assert ".tmp" not in r.stderr
     assert "ntasks = 8" in p.read_text()
+
+
+def test_set_show_unset_the_local_queue_cores(tmp_path):
+    """P5-I: `[scheduler.none] cores` (decision 58: adjustable) is set, read back and removed like
+    `[resources.properties]`'s keys; the GUI's site editor lists it through valid_keys()."""
+    env = _env(tmp_path)
+    p = _write(tmp_path, MINE)
+    r = _site(tmp_path, env, "set", "scheduler.none.cores", "2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Set [scheduler.none] cores = 2 in" in r.stdout
+    assert tomllib.loads(p.read_text())["scheduler"] == {"none": {"cores": 2}}
+    assert site.load(dict(env, MACE_SITE_CONFIG=str(p))).scheduler_none_cores == 2
+    assert "scheduler.none.cores" in site_edit.valid_keys() and "scheduler.none" not in site_edit.valid_keys()
+    assert site_edit.parse_key("scheduler.none.cores") == (("scheduler", "none"), "cores")
+    with pytest.raises(site_edit.EditError):
+        site_edit.parse_key("scheduler.none")
+    r = _site(tmp_path, env, "set", "scheduler.none.cores", "0")
+    assert r.returncode != 0 and tomllib.loads(p.read_text())["scheduler"] == {"none": {"cores": 2}}
+    r = _site(tmp_path, env, "unset", "scheduler.none.cores")
+    assert r.returncode == 0 and "Removed " in r.stdout, r.stdout + r.stderr
+    assert p.read_text() == MINE

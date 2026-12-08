@@ -12,9 +12,9 @@ import io
 
 import pytest
 
-import menu_nav
-import d12_calc_freq
-from d12_calc_freq import crystal_system_with_lattice, write_frequency_section
+from mace.codes.crystal.d12 import menu_nav
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d12.d12_calc_freq import crystal_system_with_lattice, write_frequency_section
 
 # MgO (Fm-3m) as cif2d12 passes it
 CUBIC = (crystal_system_with_lattice(225), 225)

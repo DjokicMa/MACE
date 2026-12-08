@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from conftest import REPO_ROOT, find_data
+from listed_fix_plot import nspin1
 from test_gui_results import HA, write_band, write_band_crystal
 from mace.gui import results
 from mace.utils.plot_labels import fermi_key, mathtext
@@ -28,7 +29,7 @@ def test_spin_state_closed_identical_polarized():
     import ipBANDS_V2 as ipb
     a = np.array([[-1.0, 2.0], [-1.1, 2.1]])
     assert ipb.spin_state(a, np.zeros_like(a)) == ("closed", 0.0)
-    assert ipb.spin_state(a, a.copy()) == ("closed", 0.0)
+    assert ipb.spin_state(a, a.copy()) == ("identical", 0.0)      # two equal blocks: spin-polarized (B16)
     state, diff = ipb.spin_state(a, a + 0.0027)
     assert state == "identical" and diff == pytest.approx(0.0027)
     assert ipb.spin_state(a, a + 0.03)[0] == "polarized"
@@ -48,19 +49,23 @@ def test_gui_keeps_both_spins_of_a_magnetic_run_and_closed_shell_is_plain(tmp_pa
     path, _, _ = write_band_crystal(tmp_path, beta_shift=0.002)     # 54 meV
     b = results.band_data(path)
     assert b["spin_polarized"] is True and b["spin_identical"] is False and b["down"]
-    (tmp_path / "closed").mkdir()
-    path, _, _ = write_band(tmp_path / "closed", stem="c_band")
+    (tmp_path / "equal").mkdir()
+    path, _, _ = write_band(tmp_path / "equal", stem="c_band")          # two equal blocks: non-magnetic (B16)
     b = results.band_data(path)
+    assert b["spin_polarized"] is False and b["spin_identical"] is True and b["spin_max_diff"] == 0.0
+    (tmp_path / "closed").mkdir()
+    b = results.band_data(nspin1(tmp_path / "closed"))                  # one block (NSPIN 1): closed shell
     assert b["spin_polarized"] is False and b["spin_identical"] is False
 
 
 def test_real_runs_magnetic_and_closed_shell():
-    """4LG AA (2x2) is magnetic (bands split by up to 0.13 eV); diamond is closed-shell."""
+    """4LG AA (2x2) is magnetic (bands split by up to 0.13 eV); diamond is a spin-polarized run whose
+    spins are identical (non-magnetic, B16)."""
     from mace.gui import results
     mag = results.band_data(find_data("BAND/4LG_2x2_AA_opt_*_band.BAND.DAT"))
     assert mag["spin_polarized"] is True and mag["down"] and mag["spin_max_diff"] > 0.05
     closed = results.band_data(find_data("BAND/1_dia_opt_rev1_sp_*_band.BAND.DAT"))
-    assert closed["spin_polarized"] is False and closed["spin_identical"] is False
+    assert closed["spin_polarized"] is False and closed["spin_identical"] is True and closed["spin_max_diff"] == 0.0
 
 
 def _cli_figure(monkeypatch, path, band_style=None):

@@ -16,7 +16,7 @@ from mace.gui import editor as E  # noqa: E402
 from mace.gui import structures as S  # noqa: E402
 
 EXAMPLES = REPO_ROOT / "examples" / "gui"
-CONFIG = json.loads((REPO_ROOT / "Crystal_d12" / "example_configs" /
+CONFIG = json.loads((REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" /
                      "standard_dft_opt.json").read_text())
 
 
@@ -534,12 +534,16 @@ def test_ledger_shares_one_budget(tmp_path, monkeypatch):
         assert sessions[-1].history[0]["meta"]["label"] == "Opened MgO"
         assert st.static_used() == static_before          # static files were not needed
         assert led.max_history <= led.history_cap() and led.max_total <= led.limit
-        # a smaller limit: history first, then idle sessions, then static files
-        led.set_limit(4 * 1024 * 1024)
-        assert st.sessions.history_bytes() <= 2 * 1024 * 1024 and led.total() <= led.limit
+        # a smaller limit: history first, then idle sessions, then static files; the step is set from the
+        # measured static files (their share is a quarter of the limit), so it tests the order, not their size
+        small = max(4 * 1024 * 1024, 4 * static_before)
+        history_before = st.sessions.history_bytes()
+        led.set_limit(small)
+        assert st.sessions.history_bytes() < history_before          # history was trimmed
+        assert st.sessions.history_bytes() <= led.history_cap() and led.total() <= led.limit
         assert st.static_used() == static_before          # history went first
         rep = led.report()
-        assert rep["limit_mb"] == 4.0 and "history_mb" in rep and "static_mb" in rep
+        assert rep["limit_mb"] == round(small / (1024 * 1024), 2) and "history_mb" in rep and "static_mb" in rep
         # idle sessions go, least recently used first; one used just now stays
         now = __import__("time").monotonic()
         for s in sessions[:-1]:

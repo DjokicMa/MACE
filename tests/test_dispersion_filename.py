@@ -7,7 +7,7 @@ filename never carries a doubled '-D3'. Self-contained (pure helper, no corpus).
 """
 import pytest
 
-from CRYSTALOptToD12 import dedupe_dispersion_suffix as dedupe
+from mace.codes.crystal.d12.CRYSTALOptToD12 import dedupe_dispersion_suffix as dedupe
 
 
 @pytest.mark.parametrize("functional, expected", [

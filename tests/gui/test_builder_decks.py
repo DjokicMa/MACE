@@ -29,7 +29,7 @@ np = pytest.importorskip("numpy")
 ase_io = pytest.importorskip("ase.io")
 pytest.importorskip("spglib")
 
-CONFIG = H.REPO_ROOT / "Crystal_d12" / "example_configs" / "standard_dft_opt.json"
+CONFIG = H.REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "standard_dft_opt.json"
 
 
 @pytest.fixture(scope="module")
@@ -156,14 +156,17 @@ def split_deck(text):
     lines = text.splitlines()
     title = lines[0]
     rest = lines[1:]
-    # CRYSTAL geometry: CRYSTAL, 0 0 0, space group, cell, natoms, then natoms rows
-    k = rest.index("CRYSTAL")
-    sg = rest[k + 2].strip()
-    cell = rest[k + 3].split()
-    n = int(rest[k + 4].split()[0])
-    rows = rest[k + 5:k + 5 + n]
-    atoms = sorted((int(r.split()[0]), *(round(float(x), 6) % 1.0 for x in r.split()[1:4])) for r in rows)
-    keywords = rest[:k + 2] + rest[k + 5 + n:]
+    # CRYSTAL geometry: CRYSTAL, 0 0 0, space group, cell, natoms, then natoms rows; a SLAB (S-39: a slab
+    # CIF is a SLAB deck on both routes): SLAB, layer group, cell, natoms, rows (z in Angstrom, not a fraction)
+    k = next(i for i, line in enumerate(rest) if line in ("CRYSTAL", "SLAB"))
+    o, per = (2, 3) if rest[k] == "CRYSTAL" else (1, 2)
+    sg = rest[k + o].strip()
+    cell = rest[k + o + 1].split()
+    n = int(rest[k + o + 2].split()[0])
+    rows = rest[k + o + 3:k + o + 3 + n]
+    atoms = sorted((int(r.split()[0]), *(round(float(x), 6) % 1.0 if j < per else round(float(x), 6)
+                                          for j, x in enumerate(r.split()[1:4]))) for r in rows)
+    keywords = rest[:k + o] + rest[k + o + 3 + n:]
     return title, keywords, sg, [float(x) for x in cell], atoms
 
 
@@ -229,6 +232,7 @@ def test_gui_deck_equals_manual_route(served, name):
         g = split_deck(gui_deck(base, path, cfg))
         m = split_deck(cli_deck(manual(name), name, cfg, tmp))
         assert g[1] == m[1], (name, cfg.name, g[1], m[1])                 # every keyword line, in order
+        assert ("SLAB" in g[1]) == name.endswith("_5L"), (name, g[1][:3])  # the slab is a SLAB deck (S-39)
         assert g[2] == m[2] == "1", (name, g[2], m[2])                     # the space group (S5: P1 kept)
         assert np.allclose(g[3], m[3], atol=1e-6), (name, g[3], m[3])
         assert same_atoms(g[4], m[4], translate=name.endswith("_5L")), (name, len(g[4]), len(m[4]))

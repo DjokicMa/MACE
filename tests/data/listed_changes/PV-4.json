@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "id": "PV-4",
+  "status": "listed",
+  "phase": "P3-A",
+  "wp": "PV-B",
+  "title": "A CRYSTAL17 QHA run's Grueneisen-model table is read from its own header",
+  "what_changes": "The QHA reader took CRYSTAL's Grueneisen-model table as rows of five numbers (T, alpha, V, gamma, Cp-Cv). CRYSTAL17 prints it without the volume column, so its four-number rows were skipped and a later five-column table (T, V, P, F, G) was read in its place: the stored table had T 10 K throughout and gamma -76.2, and qha_gamma_mode_298k and _300k were missing. The columns now come from the table's header: when GRUNEISEN follows ALPHA (1/K) directly, the table is read with no volume (left out, not guessed); a header with the volume, a slab's area (S (Ang^2)) or a polymer's length (a (Ang)) is read with five columns as before. CRYSTAL23's table is read as before.",
+  "upgrading": "A CRYSTAL17 QHA run now stores CRYSTAL's Grueneisen-model table and the mode Grueneisen parameter at 298.15 K and 300 K, as a CRYSTAL23 run does (CRYSTAL17 prints the table without its volume column, and another table had been read in its place).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-14",
+    "quote": "4 a",
+    "answered_at": "2026-11-14T06:05:52Z",
+    "question": "4 Q-PVB, CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged ((a) approve as a class, each listed in CHANGELOG with its pin, recommended; (b) per fix)",
+    "option": "(a) approve as a class, each listed in CHANGELOG with its pin",
+    "source": "Marcus, 2026-11-14 (about 06:05Z), round 98 of his rulings: answer \"4 a\" to question 4 (Q-PVB) of the eight open questions; CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged are approved as a class"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "crystal17-no-volume-column",
+      "kind": "repo",
+      "call": "listed_pv_b:gruneisen",
+      "text": " THERMAL PROPERTIES FROM GRUNEISEN PARAMETERS\n *******************************************************************************\n\n\n NUMBER OF POINTS: 4\n\n    ORDER OF POLYNOMIALS: 2\n\n    T (K)    ALPHA (1/K)    GRUNEISEN   Cp-Cv (J/mol*K)\n\n    10.00     0.16984E-86       0.919        0.0000\n    15.92     0.77067E-55       0.919        0.0000\n    21.84     0.19691E-40       0.919        0.0000\n    27.76     0.32099E-32       0.919        0.0000\n    33.67     0.62979E-27       0.919        0.0000\n    39.59     0.30663E-23       0.919        0.0000\n    45.51     0.15777E-20       0.919        0.0000\n    51.43     0.18721E-18       0.919        0.0000\n    57.35     0.80938E-17       0.919        0.0000\n    63.27     0.16964E-15       0.919        0.0000\n    69.18     0.20790E-14       0.919        0.0000\n    75.10     0.16935E-13       0.919        0.0000\n    81.02     0.10038E-12       0.919        0.0000\n    86.94     0.46232E-12       0.919        0.0000\n    92.86     0.17375E-11       0.919        0.0000\n    98.78     0.55294E-11       0.919        0.0000\n   104.69     0.15334E-10       0.919        0.0000\n   110.61     0.37895E-10       0.919        0.0000\n   116.53     0.84967E-10       0.919        0.0000\n   122.45     0.17534E-09       0.919        0.0000\n   128.37     0.33695E-09       0.919        0.0000\n   134.29     0.60881E-09       0.919        0.0000\n   140.20     0.10425E-08       0.919        0.0000\n   146.12     0.17033E-08       0.919        0.0000\n   152.04     0.26701E-08       0.919        0.0000\n   157.96     0.40351E-08       0.919        0.0000\n   163.88     0.59029E-08       0.919        0.0000\n   169.80     0.83880E-08       0.919        0.0000\n   175.71     0.11613E-07       0.919        0.0000\n   181.63     0.15707E-07       0.919        0.0000\n   187.55     0.20800E-07       0.919        0.0000\n   193.47     0.27023E-07       0.919        0.0000\n   199.39     0.34505E-07       0.919        0.0000\n   205.31     0.43367E-07       0.919        0.0000\n   211.22     0.53725E-07       0.919        0.0000\n   217.14     0.65685E-07       0.919        0.0000\n   223.06     0.79342E-07       0.919        0.0000\n   228.98     0.94778E-07       0.919        0.0000\n   234.90     0.11206E-06       0.919        0.0000\n   240.82     0.13125E-06       0.919        0.0000\n   246.73     0.15239E-06       0.919        0.0000\n   252.65     0.17551E-06       0.919        0.0000\n   258.57     0.20062E-06       0.919        0.0000\n   264.49     0.22773E-06       0.919        0.0000\n   270.41     0.25683E-06       0.919        0.0001\n   276.33     0.28789E-06       0.919        0.0001\n   282.24     0.32090E-06       0.919        0.0001\n   288.16     0.35581E-06       0.919        0.0001\n   294.08     0.39256E-06       0.919        0.0001\n   300.00     0.43112E-06       0.919        0.0002\n\n *******************************************************************************\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "tests/data/crystal17 diamond_qha.out (CRYSTAL17 1.0.2), the Grueneisen-model table: header 'T (K)    ALPHA (1/K)    GRUNEISEN   Cp-Cv (J/mol*K)', first row '10.00     0.16984E-86       0.919        0.0000', last '300.00     0.43112E-06       0.919        0.0002'. Before, this table gave no row; in the whole output the reader then took a later five-column table (T, V, P, F, G), giving T 10 K throughout and gamma -76.2",
+      "before": null,
+      "expect": {
+        "columns": [
+          "temperature_k",
+          "alpha_per_k",
+          "gamma",
+          "cp_minus_cv_j_mol_k"
+        ],
+        "rows": 50,
+        "first": [
+          10.0,
+          1.6984e-87,
+          0.919,
+          0.0
+        ],
+        "last": [
+          300.0,
+          4.3112e-07,
+          0.919,
+          0.0002
+        ]
+      }
+    },
+    {
+      "id": "crystal23-unchanged",
+      "kind": "suite",
+      "call": "listed_pv_b:gruneisen",
+      "text": " THERMAL PROPERTIES FROM GRUNEISEN PARAMETERS\n *******************************************************************************\n\n\n NUMBER OF POINTS: 4\n\n    ORDER OF POLYNOMIALS: 2\n\n    T (K)    ALPHA (1/K)       V (Ang^3)    GRUNEISEN   Cp-Cv (J/mol*K)\n\n    10.00     0.16982E-86        11.1357        0.919        0.0000\n    15.92     0.77063E-55        11.1357        0.919        0.0000\n    21.84     0.19690E-40        11.1357        0.919        0.0000\n    27.76     0.32098E-32        11.1357        0.919        0.0000\n    33.67     0.62978E-27        11.1357        0.919        0.0000\n    39.59     0.30662E-23        11.1357        0.919        0.0000\n    45.51     0.15776E-20        11.1357        0.919        0.0000\n    51.43     0.18721E-18        11.1357        0.919        0.0000\n    57.35     0.80938E-17        11.1357        0.919        0.0000\n    63.27     0.16964E-15        11.1357        0.919        0.0000\n    69.18     0.20790E-14        11.1357        0.919        0.0000\n    75.10     0.16935E-13        11.1357        0.919        0.0000\n    81.02     0.10038E-12        11.1357        0.919        0.0000\n    86.94     0.46232E-12        11.1357        0.919        0.0000\n    92.86     0.17375E-11        11.1357        0.919        0.0000\n    98.78     0.55294E-11        11.1357        0.919        0.0000\n   104.69     0.15334E-10        11.1357        0.919        0.0000\n   110.61     0.37895E-10        11.1357        0.919        0.0000\n   116.53     0.84967E-10        11.1357        0.919        0.0000\n   122.45     0.17534E-09        11.1357        0.919        0.0000\n   128.37     0.33695E-09        11.1357        0.919        0.0000\n   134.29     0.60881E-09        11.1357        0.919        0.0000\n   140.20     0.10425E-08        11.1357        0.919        0.0000\n   146.12     0.17033E-08        11.1357        0.919        0.0000\n   152.04     0.26701E-08        11.1357        0.919        0.0000\n   157.96     0.40351E-08        11.1357        0.919        0.0000\n   163.88     0.59029E-08        11.1357        0.919        0.0000\n   169.80     0.83881E-08        11.1357        0.919        0.0000\n   175.71     0.11613E-07        11.1357        0.919        0.0000\n   181.63     0.15707E-07        11.1357        0.919        0.0000\n   187.55     0.20800E-07        11.1358        0.919        0.0000\n   193.47     0.27024E-07        11.1358        0.919        0.0000\n   199.39     0.34505E-07        11.1358        0.919        0.0000\n   205.31     0.43367E-07        11.1358        0.919        0.0000\n   211.22     0.53725E-07        11.1358        0.919        0.0000\n   217.14     0.65686E-07        11.1358        0.919        0.0000\n   223.06     0.79342E-07        11.1358        0.919        0.0000\n   228.98     0.94778E-07        11.1358        0.919        0.0000\n   234.90     0.11206E-06        11.1358        0.919        0.0000\n   240.82     0.13125E-06        11.1358        0.919        0.0000\n   246.73     0.15239E-06        11.1358        0.919        0.0000\n   252.65     0.17551E-06        11.1358        0.919        0.0000\n   258.57     0.20062E-06        11.1358        0.919        0.0000\n   264.49     0.22773E-06        11.1358        0.919        0.0000\n   270.41     0.25683E-06        11.1359        0.919        0.0001\n   276.33     0.28790E-06        11.1359        0.919        0.0001\n   282.24     0.32090E-06        11.1359        0.919        0.0001\n   288.16     0.35581E-06        11.1359        0.919        0.0001\n   294.08     0.39257E-06        11.1359        0.919        0.0001\n   300.00     0.43112E-06        11.1360        0.919        0.0002\n\n *******************************************************************************\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite diamond_qha.out (CRYSTAL23 1.0.1): the same table with its V (Ang^3) column, read as before",
+      "before": {
+        "columns": [
+          "temperature_k",
+          "alpha_per_k",
+          "volume_ang3",
+          "gamma",
+          "cp_minus_cv_j_mol_k"
+        ],
+        "rows": 50,
+        "first": [
+          10.0,
+          1.6982e-87,
+          11.1357,
+          0.919,
+          0.0
+        ],
+        "last": [
+          300.0,
+          4.3112e-07,
+          11.136,
+          0.919,
+          0.0002
+        ]
+      },
+      "expect": {
+        "columns": [
+          "temperature_k",
+          "alpha_per_k",
+          "volume_ang3",
+          "gamma",
+          "cp_minus_cv_j_mol_k"
+        ],
+        "rows": 50,
+        "first": [
+          10.0,
+          1.6982e-87,
+          11.1357,
+          0.919,
+          0.0
+        ],
+        "last": [
+          300.0,
+          4.3112e-07,
+          11.136,
+          0.919,
+          0.0002
+        ]
+      }
+    },
+    {
+      "id": "crystal23-slab-area-column",
+      "kind": "suite",
+      "call": "listed_pv_b:gruneisen",
+      "text": " THERMAL PROPERTIES FROM GRUNEISEN PARAMETERS\n *******************************************************************************\n\n\n NUMBER OF POINTS: 4\n\n    ORDER OF POLYNOMIALS: 2\n\n    T (K)    ALPHA (1/K)       S (Ang^2)    GRUNEISEN   Cp-Cv (J/mol*K)\n\n    10.00    -0.32879E-54         5.3904       -0.260        0.0000\n    15.92    -0.32796E-35         5.3904       -0.260        0.0000\n    21.84    -0.13384E-26         5.3904       -0.260        0.0000\n    27.76    -0.10334E-21         5.3904       -0.260        0.0000\n    33.67    -0.14161E-18         5.3904       -0.260        0.0000\n    39.59    -0.21239E-16         5.3904       -0.260        0.0000\n    45.51    -0.83227E-15         5.3904       -0.260        0.0000\n    51.43    -0.13605E-13         5.3904       -0.260        0.0000\n    57.35    -0.12198E-12         5.3904       -0.260        0.0000\n    63.27    -0.71166E-12         5.3904       -0.260        0.0000\n    69.18    -0.30212E-11         5.3904       -0.259        0.0000\n    75.10    -0.10073E-10         5.3904       -0.259        0.0000\n    81.02    -0.27829E-10         5.3904       -0.259        0.0000\n    86.94    -0.66238E-10         5.3904       -0.259        0.0000\n    92.86    -0.13977E-09         5.3904       -0.258        0.0000\n    98.78    -0.26719E-09         5.3904       -0.257        0.0000\n   104.69    -0.47041E-09         5.3904       -0.255        0.0000\n   110.61    -0.77257E-09         5.3904       -0.253        0.0000\n   116.53    -0.11955E-08         5.3904       -0.250        0.0000\n   122.45    -0.17570E-08         5.3904       -0.246        0.0000\n   128.37    -0.24677E-08         5.3904       -0.241        0.0000\n   134.29    -0.33291E-08         5.3904       -0.235        0.0000\n   140.20    -0.43309E-08         5.3904       -0.227        0.0000\n   146.12    -0.54499E-08         5.3904       -0.219        0.0000\n   152.04    -0.66494E-08         5.3904       -0.209        0.0000\n   157.96    -0.78791E-08         5.3904       -0.197        0.0000\n   163.88    -0.90758E-08         5.3904       -0.185        0.0000\n   169.80    -0.10165E-07         5.3904       -0.171        0.0000\n   175.71    -0.11062E-07         5.3904       -0.156        0.0000\n   181.63    -0.11674E-07         5.3904       -0.139        0.0000\n   187.55    -0.11904E-07         5.3904       -0.122        0.0000\n   193.47    -0.11650E-07         5.3904       -0.103        0.0000\n   199.39    -0.10811E-07         5.3904       -0.084        0.0000\n   205.31    -0.92847E-08         5.3904       -0.063        0.0000\n   211.22    -0.69740E-08         5.3904       -0.042        0.0000\n   217.14    -0.37858E-08         5.3904       -0.021        0.0000\n   223.06     0.36678E-09         5.3904        0.002        0.0000\n   228.98     0.55629E-08         5.3904        0.025        0.0000\n   234.90     0.11873E-07         5.3904        0.048        0.0000\n   240.82     0.19360E-07         5.3904        0.071        0.0000\n   246.73     0.28076E-07         5.3904        0.095        0.0000\n   252.65     0.38063E-07         5.3904        0.118        0.0000\n   258.57     0.49354E-07         5.3904        0.142        0.0000\n   264.49     0.61974E-07         5.3904        0.165        0.0000\n   270.41     0.75936E-07         5.3904        0.189        0.0000\n   276.33     0.91246E-07         5.3904        0.212        0.0000\n   282.24     0.10790E-06         5.3904        0.235        0.0000\n   288.16     0.12589E-06         5.3904        0.257        0.0000\n   294.08     0.14521E-06         5.3904        0.280        0.0000\n   300.00     0.16581E-06         5.3905        0.302        0.0001\n\n *******************************************************************************\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite hBN_qha.out (CRYSTAL23 1.0.1, a slab): the header 'T (K)    ALPHA (1/K)       S (Ang^2)    GRUNEISEN   Cp-Cv (J/mol*K)', first row '10.00    -0.32879E-54         5.3904       -0.260        0.0000': five columns, read as before",
+      "before": {
+        "columns": [
+          "temperature_k",
+          "alpha_per_k",
+          "volume_ang3",
+          "gamma",
+          "cp_minus_cv_j_mol_k"
+        ],
+        "rows": 50,
+        "first": [
+          10.0,
+          -3.2879e-55,
+          5.3904,
+          -0.26,
+          0.0
+        ],
+        "last": [
+          300.0,
+          1.6581e-07,
+          5.3905,
+          0.302,
+          0.0001
+        ]
+      },
+      "expect": {
+        "columns": [
+          "temperature_k",
+          "alpha_per_k",
+          "volume_ang3",
+          "gamma",
+          "cp_minus_cv_j_mol_k"
+        ],
+        "rows": 50,
+        "first": [
+          10.0,
+          -3.2879e-55,
+          5.3904,
+          -0.26,
+          0.0
+        ],
+        "last": [
+          300.0,
+          1.6581e-07,
+          5.3905,
+          0.302,
+          0.0001
+        ]
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "every CRYSTAL23 output",
+      "why": "its header matches as before; golden items 6, 7, 13 and 17 are the same for every CRYSTAL23 output"
+    },
+    {
+      "site": "the zero-pressure, lattice and pressure-volume-temperature tables",
+      "why": "read by their own headers; CRYSTAL17 prints the same columns"
+    },
+    {
+      "site": "a slab's or polymer's Grueneisen table (CRYSTAL23)",
+      "why": "it prints the area (S (Ang^2)) or length (a (Ang)) between ALPHA and GRUNEISEN, so it keeps five columns, stored under volume_ang3 as before"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "crystal17": "tests/data/crystal17 diamond_qha.out: CRYSTAL17 1.0.2, the suite's deck unchanged (README.md there); gamma 0.919 at 300 K as its CRYSTAL23 twin",
+    "parity": "tests/test_crystal17_outputs.py: the QHA row differs from the CRYSTAL23 twin only by the volume column CRYSTAL17 does not print"
+  }
+}

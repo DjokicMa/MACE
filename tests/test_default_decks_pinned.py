@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-from basis_library import read_record
+from mace.codes.crystal.d12.basis_library import read_record
 from conftest import REPO_ROOT
 from ion_fixtures import cluster, ec, fsi, li_near, molecule_cif, molecule_deck, p1_cif, shuffled, synth_out
 
@@ -78,7 +78,7 @@ def test_cif2d12_molecule_deck_is_unchanged(tmp_path):
 def test_cif2d12_explicit_basis_crystal_deck_is_unchanged(tmp_path):
     pytest.importorskip("ase")
     options = {"calculation_type": "SP", "method": "DFT", "dft_functional": "PBE0",
-               "basis_set": str(REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta") + "/",
+               "basis_set": str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta") + "/",
                "basis_set_type": "EXTERNAL", "dimensionality": "CRYSTAL", "symmetry_handling": "P1",
                "write_only_unique": False, "dft_grid": "XLGRID",
                "tolerances": {"TOLINTEG": "7 7 7 7 14", "TOLDEE": 7}}
@@ -116,7 +116,7 @@ def test_opt2d12_sp_of_a_charged_internal_parent_is_unchanged(tmp_path):
     _check("opt2d12_sp_charged_internal.d12", _opt2d12(tmp_path, deck, out))
 
 
-TZ = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+TZ = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 
 
 def _explicit_block():

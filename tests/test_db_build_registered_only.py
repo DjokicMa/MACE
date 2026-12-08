@@ -76,8 +76,10 @@ def test_every_property_has_its_material_and_the_summaries_agree(tmp_path):
                      "(SELECT material_id FROM materials)")
     assert orphans == [], orphans
     recs = {Path(r["file"]).name: r for r in _lines(p) if "i" in r}
+    # a failed run is recorded (FR-ROWS: one failed row with its class and no values; 1.1.6 skipped it)
     for failed in ("3_dia3_opt_killed_signal9_oom.out", "1_dia_b3lyp_fermi_not_in_interval.out"):
-        assert recs[failed]["status"] == "skipped", recs[failed]
+        assert recs[failed]["status"] == "recorded" and recs[failed]["class"] == "incomplete", recs[failed]
+        assert recs[failed]["properties"] == 0
     temp = Path(EC_FREQ).name + "_temp.out"
     assert recs[temp]["status"] == "skipped" and recs[temp]["class"] == "skipped"
     assert recs[Path(EC_FREQ).name + ".out"]["status"] == "extracted"
@@ -86,7 +88,8 @@ def test_every_property_has_its_material_and_the_summaries_agree(tmp_path):
     assert [Path(c[0]).name for c in calcs] == [Path(EC_FREQ).name + ".out"]
     done = [r for r in _lines(p) if r.get("done")][-1]
     n_mat = _q(db, "SELECT count(*) FROM materials")[0][0]
-    assert done["materials"] == n_mat == 2 and done["materials_new"] == 2
+    # 1_dia, EC and the failed 3_dia3 (FR-ROWS: its row has a material); the build wrote rows of all three
+    assert n_mat == done["materials_new"] == 3 and done["materials"] == 3
     # the GUI's summary of the same lines is the CLI's
     from mace.gui import dbbuild
     from mace.utils import db_build
@@ -94,18 +97,21 @@ def test_every_property_has_its_material_and_the_summaries_agree(tmp_path):
              "done": done, "backup": None, "pruned": []}
     gui = dbbuild.summary(state, ["analyze", "x", "--progress-json"])
     assert gui["message"] == db_build.summary_message(done) == done["message"]
-    assert gui["new"] == 2 and gui["skipped"] == 3 and gui["failed"] == []
+    # the two recorded failed runs count as new rows (FR-ROWS); the temp copy alone is skipped
+    assert gui["new"] == 4 and gui["skipped"] == 1 and gui["failed"] == []
 
-    assert "Database updated: 2 new, 0 changed, 0 failed outputs; 2 materials (2 new); 3 skipped" == gui["message"]
+    assert ("Database updated: 4 new (2 failed runs: recorded, no values to extract), 0 changed, 0 could not be read; "
+            "3 materials (3 new); 1 skipped") == gui["message"]
     # the plain run prints the same sentence
     p2 = _build(d, db, "--register")
-    # (both outputs extracted again, unchanged: counted as re-extracted)
-    assert ("Database updated: 0 new, 0 changed, 2 re-extracted, 0 failed outputs; 2 materials (0 new); "
-            "3 skipped") in p2.stdout
+    # (both outputs extracted again, unchanged, and the two failed runs' rows read again: counted as re-extracted)
+    assert ("Database updated: 0 new, 0 changed, 4 re-extracted, 0 could not be read; 3 materials (0 new); "
+            "1 skipped") in p2.stdout
     # a skipped output says why, as the dry run does
     temp = Path(EC_FREQ).name + "_temp.out"
     assert f"{temp}: a copy of {Path(EC_FREQ).name}.out" in p2.stdout
-    assert "failed or unfinished run with no calculation record" in p2.stdout
+    assert "📝 CRYSTAL run recorded as failed" in p2.stdout          # the same rows, brought up to date
+    assert _q(db, "SELECT count(*) FROM calculations WHERE status = 'failed'")[0][0] == 2
 
 
 def test_an_old_temp_registration_is_kept_and_the_run_output_files_under_it(tmp_path):
@@ -146,10 +152,10 @@ def test_dry_run_lists_what_the_build_skips(tmp_path):
     p = _build(d, db, "--register", "--dry-run", "--json")
     doc = json.loads(p.stdout)
     cls = {Path(f["file"]).name: f["class"] for f in doc["files"]}
-    assert cls["3_dia3_opt_killed_signal9_oom.out"] == "skipped"
+    assert cls["3_dia3_opt_killed_signal9_oom.out"] == "incomplete"         # recorded as failed (FR-ROWS)
     assert cls[Path(EC_FREQ).name + "_temp.out"] == "skipped"
     assert cls[Path(EC_FREQ).name + ".out"] == "new"
-    assert doc["counts"]["skipped"] == 3
+    assert doc["counts"]["skipped"] == 1 and doc["counts"]["incomplete"] == 2       # the temp copy; the failed two
 
 
 def test_without_register_a_partial_run_is_extracted_as_a_plain_run_does(tmp_path):

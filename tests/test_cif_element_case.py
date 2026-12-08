@@ -103,14 +103,14 @@ def test_deuterium_kept(tmp_path):
 
 def test_cif2d12_parse_cif(tmp_path):
     """The `mace convert` / cif2d12 path: Z=83 for BI, not boron's 5."""
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     data = NewCifToD12.parse_cif(str(_cif(tmp_path, ROWS)), interactive=False)
     assert list(data["atomic_numbers"]) == [83, 5, 17, 50]
     assert list(data["symbols"]) == ["Bi", "B", "Cl", "Sn"]
 
 
 def test_cif2d12_parse_cif_labels_only(tmp_path):
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     rows = [("BI1",), ("B2",), ("CL1",), ("SN1",)]
     data = NewCifToD12.parse_cif(str(_cif(tmp_path, rows, with_type=False)), interactive=False)
     assert list(data["atomic_numbers"]) == [83, 5, 17, 50]
@@ -183,7 +183,7 @@ def test_cif2d12_manual_fallback(tmp_path, monkeypatch):
     """When ase cannot read the CIF (here an H-M name it does not know),
     parse_cif falls back to its own reader; that reader used an undefined
     `Element` and stopped with NameError."""
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     text = _cif(tmp_path, ROWS).read_text()
     text = text.replace("'P 1'", "'X 1'").replace("_cell_length_a 5.0", "_cell_length_a 5.0(1)")
     text = text.replace("loop_\n_symmetry_equiv_pos_as_xyz\n'x, y, z'\n", "")
@@ -201,7 +201,7 @@ def test_cif2d12_manual_fallback(tmp_path, monkeypatch):
 
 def test_cif2d12_raw_records_first_letter_run(tmp_path):
     """A label-only "C1A" is carbon: the letters after the digit are a suffix."""
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     rows = [("C1A",), ("BI1",), ("O2-",), ("Bi1a",)]
     syms, _ = NewCifToD12._parse_cif_atom_site_records(str(_cif(tmp_path, rows, with_type=False)))
     assert syms == ["C", "Bi", "O", "Bi"]

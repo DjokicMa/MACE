@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -24,17 +25,61 @@ needs_ase = pytest.mark.skipif(importlib.util.find_spec("ase") is None,
 URL_RE = r"(http://127\.0\.0\.1:\d+/s/[A-Za-z0-9_-]+/)\?(?:login|token)="
 
 
+# The folders and files MACE writes that a variable of the runner's environment can name: the config folder (its
+# licenses/ hold the academic acknowledgments), the GUI's state and File History, the queue's state, a workflow's
+# context and database, the GUI's restart file. A test's server and children write under the test's xdg instead
+# (Marcus 19a: an acknowledgment only in a scratch test HOME); a test that wants its own folder passes it in **extra.
+RUNNER_FOLDERS = ("MACE_CONFIG_DIR", "MACE_GUI_STATE_DIR", "MACE_GUI_HISTORY_DIR", "MACE_QUEUE_STATE_DIR",
+                  "MACE_CONTEXT_DIR", "MACE_DB_PATH", "MACE_GUI_RESTART_FILE")
+
+
+def runner_ack_dir(environ=None) -> Path:
+    """Where the product records an acknowledgment for `environ` (mace.utils.license_ack.ack_dir's rule:
+    MACE_CONFIG_DIR, else $XDG_CONFIG_HOME/mace, else ~/.config/mace; then licenses/)."""
+    e = os.environ if environ is None else environ
+    base = e.get("MACE_CONFIG_DIR") or os.path.join(e.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+                                                    "mace")
+    return Path(base) / "licenses"
+
+
+def acknowledgments(folder) -> dict:
+    """{name: (size, mtime_ns)} of the *.json files in `folder` (stat only: nothing is read)."""
+    try:
+        return {p.name: (s.st_size, s.st_mtime_ns) for p in Path(folder).glob("*.json") for s in [p.stat()]}
+    except OSError:
+        return {}
+
+
+# read when the harness loads (at collection), before tests/conftest.py points XDG_CONFIG_HOME at a test's folder
+RUNNER_ACK_DIR = runner_ack_dir()
+RUNNER_ACKS = acknowledgments(RUNNER_ACK_DIR)
+
+
+def check_runner_config():
+    """The guard (19a): the runner's own config folder has gained or changed no acknowledgment since the harness
+    loaded. Checked before every server or child a test starts (env) and when a test's server has ended."""
+    now = acknowledgments(RUNNER_ACK_DIR)
+    gained = sorted(n for n, s in now.items() if RUNNER_ACKS.get(n) != s)
+    assert not gained, (f"the runner's config folder {RUNNER_ACK_DIR} gained or changed {', '.join(gained)} while "
+                        "GUI tests ran: a test records an acknowledgment in its own xdg only (Marcus 19a)")
+
+
 def env(xdg: Path, **extra):
+    check_runner_config()
     # the user's own xtb, ML interpreter and weights never leak into a test's server (a test passes its own)
     e = {k: v for k, v in os.environ.items()
          if k not in ("COLORTERM", "TERM", "NO_COLOR", "MACE_HOME", "PYTHONPATH", "MACE_XTB", "MACE_MLIP_PYTHON",
                       "MACE_MLIP_DIR", "MACE_MLIP_NO_DOWNLOAD", "MACE_GUI_TOKEN", "MACE_GUI_PORT")}
     # the user's cache folder too (provenance sidecars): never the real ~/.cache
     # stdout is a pipe here: MACE_GUI_PRINT_TOKEN keeps the token in the printed URL
-    # File History (XDG_STATE_HOME) too: a test's saves never reach ~/.local/state
-    e.pop("MACE_GUI_HISTORY_DIR", None)
+    # File History (XDG_STATE_HOME) too: a test's saves never reach ~/.local/state; nor the other RUNNER_FOLDERS
+    for k in RUNNER_FOLDERS:
+        e.pop(k, None)
+    # the user data folder (XDG_DATA_HOME) is each app's own too: two apps of one run never share what MACE keeps
+    # there (the Trash when $SCRATCH is not a folder, the example suite's copy, the Builder's tools and environments,
+    # the ML potentials' environment and models, Quantum ESPRESSO's pseudopotentials); a test passes its own in extra
     e.update(PYTHONDONTWRITEBYTECODE="1", XDG_CONFIG_HOME=str(xdg), XDG_CACHE_HOME=str(Path(xdg) / "cache"),
-             XDG_STATE_HOME=str(Path(xdg) / "state"), MACE_GUI_PRINT_TOKEN="1",
+             XDG_STATE_HOME=str(Path(xdg) / "state"), XDG_DATA_HOME=str(Path(xdg) / "data"), MACE_GUI_PRINT_TOKEN="1",
              # 1.1.6: every Inspector control shows (Advanced) unless a test picks Basic itself
              MACE_GUI_INSPECTOR_TIER="advanced")
     e.update(extra)
@@ -52,18 +97,81 @@ def die_with_pytest():
         pass
 
 
+def group_service(cls, **kw):
+    """Selenium's driver Service `cls` whose driver runs in a process group of its own (the browser and its
+    helpers are in it too). A reaper in the group (sh and cat on a pipe from this process) kills the whole
+    group when this process ends in any way (a SIGKILL, a crash, a timeout); stop() (quit, or a failed start)
+    kills it at once. Without it a run that dies leaves its drivers and browsers behind (F456-90). Where no session
+    bus is (no DBUS_SESSION_BUS_ADDRESS: wsbox, a CI runner), the browser must not autolaunch one: that bus
+    daemonizes out of the group with gvfsd, the portals and the keyring it activates, and all of them outlive the run
+    (F456-109: 843 such processes on dev-amd24). "disabled:" is an address GLib and libdbus refuse, so neither starts
+    a bus; a user's own session bus is kept."""
+    env = dict(os.environ if kw.get("env") is None else kw["env"])
+    env.setdefault("DBUS_SESSION_BUS_ADDRESS", "disabled:")
+    kw["env"] = env
+    if os.name != "posix":
+        return cls(**kw)
+    r, w = os.pipe()
+    try:
+        # the reaper leads the group, so its id is never reused while a member lives; kill 0 = the whole group
+        reaper = subprocess.Popen(["/bin/sh", "-c", "cat > /dev/null; kill -KILL 0"], stdin=r,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **_group_kw(0))
+    finally:
+        os.close(r)
+    try:
+        svc = cls(popen_kw=_group_kw(reaper.pid), **kw)
+    except BaseException:
+        _end_group(reaper, w)
+        raise
+    stop, ended = svc.stop, []
+
+    def stop_group():
+        try:
+            stop()
+        finally:
+            if not ended:
+                ended.append(1)
+                _end_group(reaper, w)
+    svc.stop = stop_group
+    return svc
+
+
+def _group_kw(pgid):
+    """Popen arguments that put the child in process group `pgid` (0: a new group led by the child)."""
+    if sys.version_info >= (3, 11):
+        return {"process_group": pgid}
+    return {"preexec_fn": lambda: os.setpgid(0, pgid)}
+
+
+def _end_group(reaper, w):
+    os.close(w)                     # the reaper's cat ends: it kills what is left of the group, then itself
+    try:
+        reaper.wait(10)
+    except subprocess.TimeoutExpired:
+        os.killpg(reaper.pid, 9)
+        reaper.wait(5)
+
+
 class ServerProcess(subprocess.Popen):
     """A test's `mace gui` server. Teardown never hangs a CI runner: after
     terminate(), a wait() that times out kills the server's whole session (it
     and its pool workers) and waits again. Started in its own session."""
 
     _terminated = False
+    _checked = False
 
     def terminate(self):
         self._terminated = True
         super().terminate()
 
     def wait(self, timeout=None):
+        rc = self._wait_or_kill(timeout)
+        if not self._checked:           # once, when the server has ended: the last writes of a test's server too
+            self._checked = True
+            check_runner_config()
+        return rc
+
+    def _wait_or_kill(self, timeout):
         try:
             return super().wait(timeout)
         except subprocess.TimeoutExpired:
@@ -230,9 +338,12 @@ def firefox(width=1280, height=800, download_dir=None, env=None, prefs=None):
     if os.environ.get(REQUIRE) == "1":
         # a CI runner without a GPU: let Firefox use WebGL on its software rasterizer
         opts.set_preference("webgl.force-enabled", True)
+    service = group_service(Service, env=software_gl_env() if env is None else env)
     try:
-        drv = webdriver.Firefox(options=opts, service=Service(env=software_gl_env() if env is None else env))
+        drv = webdriver.Firefox(options=opts, service=service)
     except Exception as exc:  # no geckodriver and no network for Selenium Manager
+        with contextlib.suppress(Exception):
+            service.stop()
         _unavailable(f"cannot start headless Firefox: {exc}")
     set_viewport(drv, width, height)
     if env is None and not (prefs or {}).get("webgl.disabled"):
@@ -248,6 +359,16 @@ def _major(text):
     import re as _re
     m = _re.search(r"(\d+)\.\d+", text or "")
     return int(m.group(1)) if m else None
+
+
+def _driver_log(path, lines=20):
+    """For a failed session start: the driver log's path and its last `lines` lines."""
+    try:
+        with open(path, errors="replace") as fh:
+            tail = fh.read().splitlines()[-lines:]
+    except OSError as exc:
+        return f"\nchromedriver log {path}: {type(exc).__name__}"
+    return f"\nchromedriver log {path}, its last {len(tail)} lines:\n" + "\n".join(tail)
 
 
 def chromium(width=1280, height=800, download_dir=None, args=()):
@@ -268,7 +389,8 @@ def chromium(width=1280, height=800, download_dir=None, args=()):
         opts.binary_location = binary
     if download_dir is not None:
         opts.add_experimental_option("prefs", {"download.default_directory": str(download_dir),
-                                               "download.prompt_for_download": False})
+                                               "download.prompt_for_download": False,
+                                               "profile.default_content_setting_values.automatic_downloads": 1})
     driver = os.environ.get("MACE_GUI_CHROMEDRIVER") or shutil.which("chromedriver")
     if driver and binary:
         try:
@@ -279,11 +401,27 @@ def chromium(width=1280, height=800, download_dir=None, args=()):
         if _major(bv) is not None and _major(dv) is not None and _major(bv) != _major(dv):
             _unavailable(f"chromedriver {dv.strip()!r} does not match the browser {bv.strip()!r} (major versions differ); "
                          "set MACE_GUI_CHROMEDRIVER to a chromedriver of the browser's major version")
+    # chromedriver's own log, in a folder of its own under the temporary folder: a session that does not start names
+    # it and its last lines (F3-CHROME-DIAG: one "chrome not reachable" under -n 3 kept no driver log); a session that
+    # starts removes it when its driver stops
+    logdir = tempfile.mkdtemp(prefix="mace-chromedriver-")
+    log = os.path.join(logdir, "chromedriver.log")
+    service = group_service(Service, executable_path=driver, env=software_gl_env(), service_args=[f"--log-path={log}"]) \
+        if driver else group_service(Service, env=software_gl_env(), service_args=[f"--log-path={log}"])
     try:
-        service = Service(executable_path=driver, env=software_gl_env()) if driver else Service(env=software_gl_env())
         drv = webdriver.Chrome(options=opts, service=service)
     except Exception as exc:
-        _unavailable(f"cannot start headless Chromium: {exc}")
+        with contextlib.suppress(Exception):
+            service.stop()
+        _unavailable(f"cannot start headless Chromium: {exc}{_driver_log(log)}")
+    stop = service.stop
+
+    def stop_and_clean():
+        try:
+            stop()
+        finally:
+            shutil.rmtree(logdir, ignore_errors=True)
+    service.stop = stop_and_clean
     set_viewport(drv, width, height)
     if "--disable-webgl" not in args:
         drv.get("about:blank")
@@ -331,22 +469,124 @@ def webgl_renderer(drv):
         "return String(e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER))")
 
 
+VIEWPORT_JS = ("return [innerWidth, innerHeight, outerWidth, outerHeight, screen.availWidth, screen.availHeight,"
+               " !!navigator.webdriver, navigator.userAgent]")
+VIEWPORT_SETTLE = 2.0                             # seconds a resized window may take to reach its size
+
+
+def _headless(drv, outer_width, webdriver, avail_width, agent):
+    """A headless browser: Firefox's MOZ_HEADLESS or capability, a headless
+    Chromium's user agent, or a screen as wide as the window asked for (headless
+    Firefox reports its own window as the screen)."""
+    caps = getattr(drv, "capabilities", None) or {}
+    return (os.environ.get("MOZ_HEADLESS", "") not in ("", "0") or bool(caps.get("moz:headless"))
+            or "Headless" in str(agent or "") or (bool(webdriver) and avail_width == outer_width))
+
+
 def set_viewport(drv, width, height):
-    """Size the window so the page's viewport is width x height."""
+    """Size the window so the page's viewport is width x height. On an http
+    page a window that stays more than 1 CSS px short fails the test under a
+    headless browser (it has no display limit); under a real display too
+    small for the window it skips (fails under MACE_GUI_REQUIRE_BROWSER=1)."""
     drv.set_window_size(width, height)
-    w, h = drv.execute_script("return [innerWidth, innerHeight]") if drv.current_url.startswith("http") else (width, height)
-    if (w, h) != (width, height):
-        drv.set_window_size(width + (width - w), height + (height - h))
+    if not drv.current_url.startswith("http"):
+        return
+    w, h = drv.execute_script("return [innerWidth, innerHeight]")
+    if (w, h) == (width, height):
+        return
+    outer = (width + (width - w), height + (height - h))
+    look = []
+
+    def reached():
+        look[:] = drv.execute_script(VIEWPORT_JS)
+        return abs(look[0] - width) <= 1 and abs(look[1] - height) <= 1
+    # up to three corrections: a browser's frame around the page may change with the window's size (headless
+    # Firefox 158's frame grows by 12 px once the window is taller than its 1366 x 768 virtual screen), so one step
+    # can fall short; the exact size is still required at the end
+    for _ in range(3):
+        drv.set_window_size(*outer)
+        if _poll(reached, VIEWPORT_SETTLE):       # a loaded Chromium can apply the size a moment late
+            return
+        outer = (outer[0] + width - look[0], outer[1] + height - look[1])
+    w, h, ow, oh, aw, ah, webdriver, agent = look
+    short = f"window reached {w}x{h}, not {width}x{height}"
+    if not _headless(drv, outer[0], webdriver, aw, agent) and (width + ow - w > aw or height + oh - h > ah):
+        _unavailable(f"the display cannot hold a {width}x{height} viewport (screen {aw}x{ah}, reached {w}x{h})")
+    raise AssertionError(short)
+
+
+def _poll(look, timeout):
+    """Call look() every 0.1 s until it answers truthy or `timeout` seconds pass; the last answer."""
+    end = time.time() + timeout
+    while True:
+        r = look()
+        if r or time.time() >= end:
+            return r
+        time.sleep(0.1)
+
+
+def _swapping(drv, origin):
+    """Whether the page is between two documents: no root element yet, not yet parsed, or another document than the
+    one `origin` (performance.timeOrigin) named; True also when the page cannot be asked."""
+    from selenium.common.exceptions import WebDriverException
+    try:
+        root, state, now = drv.execute_script(
+            "return [!!document.documentElement, document.readyState, performance.timeOrigin]")
+    except WebDriverException:
+        return True
+    return not root or state != "complete" or (origin is not None and now != origin)
+
+
+#: wait()'s script around the caller's: its answer, or its error with the page's state at that moment (whether there is
+#: a root element, the readyState, the document's timeOrigin); a script that answers with a promise is answered when
+#: the promise settles, as WebDriver answers a promise returned at the top
+_IN_ONE_CALL = ("const no = (e) => [false, String(e), !!document.documentElement, document.readyState, "
+                "performance.timeOrigin]; try { const v = (function () {\n",
+                "\n}).apply(this, arguments); return v && typeof v.then === 'function' ? v.then((x) => [true, x], no) "
+                ": [true, v]; } catch (e) { return no(e); }")
 
 
 def wait(drv, script, timeout=30, *args):
-    end = time.time() + timeout
-    while time.time() < end:
-        r = drv.execute_script(script, *args)
-        if r:
-            return r
-        time.sleep(0.1)
-    raise AssertionError(f"timed out waiting for: {script}")
+    """Evaluate `script` every 0.1 s until it answers truthy, and return that answer. It is evaluated at
+    least once, also for timeout=0, and once more after the deadline before it gives up (that last
+    answer counts); still falsy, it raises AssertionError. A script error raised while the page is between two
+    documents (a reload or a navigation: no root element yet, F456-179) counts as "not yet", and at the deadline the
+    AssertionError carries its text; a script error on a settled document is raised at once, as before."""
+    from selenium.common.exceptions import JavascriptException
+    origin = drv.execute_script("return performance.timeOrigin")
+    last = []
+
+    def look():
+        # the page's state is read in the same call as the script's error: a second call could find the new root
+        # already in place and take the error for a settled page's
+        try:
+            ok, *rest = drv.execute_script(_IN_ONE_CALL[0] + script + _IN_ONE_CALL[1], *args)
+        except JavascriptException as exc:          # the script does not parse: its own error, read as before
+            if not _swapping(drv, origin):
+                raise
+            last[:] = [str(exc).splitlines()[0]]
+            return None
+        if ok:
+            return rest[0]
+        text, root, state, now = rest
+        if root and state == "complete" and now == origin:
+            raise JavascriptException(text)
+        last[:] = [text]
+        return None
+    r = _poll(look, timeout)
+    if r:
+        return r
+    raise AssertionError(f"timed out waiting for: {script}" + (f" (last script error, between documents: {last[0]})"
+                                                                if last else ""))
+
+
+# the app's own "ready" mark, read null-safe: right after a navigation the new document may have no root element yet
+READY = "const r = document.documentElement; return !!r && r.dataset.appReady === '1'"
+
+
+def ready(drv, timeout=30):
+    """Wait until the app's page has marked itself ready (a load, a reload, a sign-in)."""
+    return wait(drv, READY, timeout)
 
 
 def free_port():
@@ -373,9 +613,29 @@ def login_url(base, token=None):
     return f"{base}?login={code}"
 
 
+def warm(base, path="structures/MgO.cif", token=None):
+    """One structure request in a test's setup, so the server's first open of a structure (the cold import of numpy,
+    spglib and ASE it pays under MACE_GUI_NO_WARMUP=1; 0.8-0.9 s on dev-amd24, 30 s and more where the shared file
+    system is slow, F456-109) is not paid inside a case's 30 s WebDriver script. tests/gui/test_first_open_cold_e2e.py
+    keeps the cold first open as a case of its own. The 600 s bound only stops a hung setup."""
+    import http.client
+    from urllib.parse import quote, urlsplit
+    u = urlsplit(base)
+    c = http.client.HTTPConnection(u.hostname, u.port, timeout=600)
+    try:
+        c.request("GET", f"{u.path}api/structure?path={quote(path)}&packed=1",
+                  headers={"X-Mace-Token": token or TOKEN, "X-Requested-With": "mace-gui"})
+        r = c.getresponse()
+        r.read()
+        if r.status != 200:
+            raise AssertionError(f"warming the server with {path}: HTTP {r.status}")
+    finally:
+        c.close()
+
+
 def load(drv, base, token=None):
     drv.get(login_url(base, token or TOKEN))
-    wait(drv, "return document.documentElement.dataset.appReady === '1'")
+    ready(drv)
 
 
 def errors(drv):
@@ -786,7 +1046,7 @@ def visible_firefox(display, width=1600, height=1000):
     opts.add_argument(f"--height={height}")
     opts.set_preference("gfx.webrender.software", True)
     opts.set_preference("layers.acceleration.disabled", True)
-    drv = webdriver.Firefox(options=opts, service=Service(env=env))
+    drv = webdriver.Firefox(options=opts, service=group_service(Service, env=env))
     return drv
 
 

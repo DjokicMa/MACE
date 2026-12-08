@@ -1,0 +1,142 @@
+== Enter alone
+QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 
+-> None
+== 3, then y
+QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 3
+QE also write the nonmagnetic calculation? [y/N] y
+-> order=ferromagnetic cell=this pick=None with_fm=False with_nm=True moments=None
+== 4, 2, all, n, n
+QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 4
+  1: This cell
+  2: Cells up to 2x the primitive cell
+  3: Cells up to 4x the primitive cell
+  4: A supercell
+Select QE where to search (1-4) [This cell]: 2
+Magnetic orderings of NiO.cif (Fm-3m, Ni 2 μB), cells up to 2x the primitive
+  cell.
+Numbers are the order in this list.
+  1: FM     1 Ni up            2 μB   Fm-3m (225)    1x
+  2: AFM-1  1 up 1 down        0 μB   P4/mmm (123)   2x  ferromagnetic (001)…
+  3: AFM-2  1 up 1 down        0 μB   R-3m (166)     2x  ferromagnetic (111)…
+Note: these are starting patterns; a run can end in another state, and the true
+      order may need a larger cell.
+QE orderings to write (numbers, or all): all
+QE also write the ferromagnetic state? [y/N] n
+QE also write the nonmagnetic calculation? [y/N] n
+-> order=antiferromagnetic cell=2x pick='all' with_fm=False with_nm=False moments=None
+== 4, 2, Enter at the pick prompt, then 3
+QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 4
+  1: This cell
+  2: Cells up to 2x the primitive cell
+  3: Cells up to 4x the primitive cell
+  4: A supercell
+Select QE where to search (1-4) [This cell]: 2
+Magnetic orderings of NiO.cif (Fm-3m, Ni 2 μB), cells up to 2x the primitive
+  cell.
+Numbers are the order in this list.
+  1: FM     1 Ni up            2 μB   Fm-3m (225)    1x
+  2: AFM-1  1 up 1 down        0 μB   P4/mmm (123)   2x  ferromagnetic (001)…
+  3: AFM-2  1 up 1 down        0 μB   R-3m (166)     2x  ferromagnetic (111)…
+Note: these are starting patterns; a run can end in another state, and the true
+      order may need a larger cell.
+QE orderings to write (numbers, or all): 
+Enter numbers from the list, or all.
+QE orderings to write (numbers, or all): 3
+QE also write the ferromagnetic state? [y/N] 
+QE also write the nonmagnetic calculation? [y/N] 
+-> order=antiferromagnetic cell=2x pick=('AFM-2',) with_fm=False with_nm=False moments=None
+== 6 with s
+QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 6
+QE starting moment of Ni (μB; s = set its 4 atoms separately) [2]: s
+Note: In Fm-3m the 4 Ni sites are equivalent, so they cannot take different moments. Set them separately? MACE then writes the input in the highest symmetry that keeps your moments.
+QE starting moment of Ni1 (μB) [2]: 2
+QE starting moment of Ni2 (μB) [2]: 
+QE starting moment of Ni3 (μB) [2]: -2
+QE starting moment of Ni4 (μB) [2]: -2
+QE also write the ferromagnetic state? [y/N] y
+QE also write the nonmagnetic calculation? [y/N] 
+-> order=custom cell=this pick=None with_fm=True with_nm=False moments={1: 2.0, 2: 2.0, 3: -2.0, 4: -2.0}
+== a folder, first 1
+QE 1 of 2 files holds elements that can carry a magnetic moment (Ni).
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom (not available: one structure at a time)
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 4
+  1: This cell
+  2: Cells up to 2x the primitive cell
+  3: Cells up to 4x the primitive cell
+  4: A supercell (not available: one structure at a time)
+Select QE where to search (1-4) [This cell]: 2
+QE orderings to write for each structure (all, or first N): first 1
+QE also write the ferromagnetic state? [y/N] y
+QE also write the nonmagnetic calculation? [y/N] n
+-> order=antiferromagnetic cell=2x pick='first:1' with_fm=True with_nm=False moments=None
+== 4, b, 3, n
+QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: 4
+  1: This cell
+  2: Cells up to 2x the primitive cell
+  3: Cells up to 4x the primitive cell
+  4: A supercell
+Select QE where to search (1-4) [This cell]: b
+Select QE magnetic order (1-6) [Not set]: 3
+QE also write the nonmagnetic calculation? [y/N] n
+-> order=ferromagnetic cell=this pick=None with_fm=False with_nm=False moments=None

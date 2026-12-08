@@ -7,10 +7,11 @@ on:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
-    # a cap, not a behavior change: a server a test fails to stop cannot hold
-    # the runner for GitHub's 6-hour default. The suite takes 21-27 minutes on
-    # a 5900X workstation and longer on a runner, so 30 was hit; 60 leaves room.
+    runs-on: ubuntu-24.04
+    # a cap, so a server a test fails to stop cannot hold the runner for
+    # GitHub's 6-hour default. The suite runs in parallel, one test file per
+    # worker (--dist loadfile, never loadgroup, which spreads a module's
+    # unmarked tests over workers so order-dependent tests fail falsely).
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -38,15 +39,25 @@ jobs:
         # data-dependent tests skip; the self-contained logic tests run.
         # selenium is not installed (requirements-gui-test.txt is opt-in), so
         # the GUI's browser tests skip; its API and CLI tests run.
-        run: python -m pytest -ra
+        run: python -m pytest -ra -n auto --dist loadfile
 
   pytest-optional:
     # The same suite with the optional scientific packages installed, so the
     # tests that importorskip ase/spglib (CIF conversion, symmetry) run in CI
     # instead of skipping. seekpath, a required dependency, is installed by
     # requirements-test.txt in both jobs.
-    runs-on: ubuntu-latest
+    # In one piece the job passed its timeout, so it runs in two shards, two
+    # parallel jobs: shard 1 runs the test paths listed in
+    # tests/optional_shards.txt (the corpus golden items and the Builder
+    # files), shard 2 every other test, so a new test file runs in shard 2
+    # until it is listed. tests/test_ci_workflow.py checks that every test
+    # file runs in exactly one shard and that every Builder file is listed.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
 
@@ -63,8 +74,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-test.txt -r requirements-optional.txt
 
-      - name: Run regression suite
-        run: python -m pytest -ra
+      # the list's comment and blank lines never reach pytest
+      - name: Run regression suite, shard 1 (the paths in tests/optional_shards.txt)
+        if: matrix.shard == 1
+        run: python -m pytest -ra -n auto --dist loadfile $(grep -Ev '^\s*(#|$)' tests/optional_shards.txt)
+
+      - name: Run regression suite, shard 2 (every other test)
+        if: matrix.shard == 2
+        run: python -m pytest -ra -n auto --dist loadfile $(grep -Ev '^\s*(#|$)' tests/optional_shards.txt | sed 's/^/--ignore=/')
 
   gui-smoke:
     # Headless Firefox and Chromium with software WebGL on the repo's own
@@ -73,8 +90,17 @@ jobs:
     # turns a missing browser, driver or software WebGL into a failure, not a skip.
     # The smoke set includes the accessibility scan (axe, from requirements-gui-test.txt) on the light,
     # dark and one high-contrast theme, the Tab walk and one dialog's Esc; it takes about 8 minutes more.
+    # The smoke set runs in two shards, two parallel jobs that each stay well
+    # under the timeout: shard 1 runs the test files listed in
+    # tests/gui/smoke_shards.txt, shard 2 every other guismoke test, so a new
+    # smoke file runs in shard 2 until it is listed. tests/test_ci_workflow.py
+    # checks that every smoke test runs in exactly one shard.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
 
@@ -102,16 +128,25 @@ jobs:
         # preinstalled on GitHub's Ubuntu 24.04 image; a missing one fails here, by name
         run: firefox --version && geckodriver --version && google-chrome --version && chromedriver --version
 
-      - name: GUI smoke tests
+      # the list's comment and blank lines never reach pytest
+      - name: GUI smoke tests, shard 1 (the files in tests/gui/smoke_shards.txt)
+        if: matrix.shard == 1
         env:
           MACE_GUI_REQUIRE_BROWSER: "1"
           MACE_GUI_ARTIFACTS: ${{ runner.temp }}/gui-artifacts
-        run: xvfb-run -a python -m pytest -m guismoke -ra -p no:cacheprovider
+        run: xvfb-run -a python -m pytest -m guismoke -ra -p no:cacheprovider $(grep -Ev '^\s*(#|$)' tests/gui/smoke_shards.txt)
+
+      - name: GUI smoke tests, shard 2 (every other smoke test)
+        if: matrix.shard == 2
+        env:
+          MACE_GUI_REQUIRE_BROWSER: "1"
+          MACE_GUI_ARTIFACTS: ${{ runner.temp }}/gui-artifacts
+        run: xvfb-run -a python -m pytest -m guismoke -ra -p no:cacheprovider $(grep -Ev '^\s*(#|$)' tests/gui/smoke_shards.txt | sed 's/^/--ignore=/')
 
       - name: Keep screenshots and logs of failures
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: gui-smoke-artifacts
+          name: gui-smoke-artifacts-${{ matrix.shard }}
           path: ${{ runner.temp }}/gui-artifacts
           retention-days: 7

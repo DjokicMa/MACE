@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "id": "FIX10-defects-cycles",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10",
+  "title": "the defect tools read the last SCF when it printed CYCLES ***",
+  "what_changes": "mace.defects.outputs' SCF line pattern accepts CYCLES *** (ruling A9): the last '== SCF ENDED' line is read even past 999 cycles, so its energy is used, scf_cycles is None and the new scf_cycles_overflow (and OutputSummary.cycles_overflow) is True. Before, the line was skipped: an earlier SCF's energy and cycles were used, or \"no '== SCF ENDED' line\" was reported. Case overflow-energy moved here from B7 (b7-cycles-overflow-defects), which recorded the old reading as unchanged by B7.",
+  "upgrading": "The defect tools (`mace defects`) now read an output whose last SCF ran more than 999 cycles (`CYCLES ***`): its energy is used and its cycle count is reported as unknown; they used an earlier SCF's energy and cycles, or found no SCF line.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "a",
+    "question": "A9. Optimization cycle count and `CYCLES ***`.",
+    "option": "(a) use the OPT END point count, and read `***` as \"unknown\" with an overflow flag",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A9 (lands: defects/outputs.py → FIX-W10); MARCUS_RULINGS.md third round A9"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "overflow-energy",
+      "kind": "corpus",
+      "call": "mace.defects.outputs:scf_energy",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out:13168 (the same form at test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out:54549)",
+      "before": [
+        null,
+        "no '== SCF ENDED' line (still running, or failed)"
+      ],
+      "expect": [
+        -1175.5459987172,
+        ""
+      ]
+    },
+    {
+      "id": "overflow-last-scf",
+      "kind": "constructed",
+      "call": "listed_fix_w10:defects_scf",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.0000000000000E+02 CYCLES  12\n CELL OPTIMIZATION - POINT    2\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "an earlier SCF (E -100, 12 cycles) and the corpus overflow line last; before: the earlier SCF's energy and cycles, no flag field",
+      "before": [
+        -100.0,
+        "",
+        12,
+        null
+      ],
+      "expect": [
+        -1175.5459987172,
+        "",
+        null,
+        true
+      ]
+    },
+    {
+      "id": "digits-unchanged",
+      "kind": "constructed",
+      "call": "listed_fix_w10:defects_scf",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES 317\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a digit count reads as before; before: no flag field",
+      "before": [
+        -1175.5459987172,
+        "",
+        317,
+        null
+      ],
+      "expect": [
+        -1175.5459987172,
+        "",
+        317,
+        false
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/defects/outputs.py total_energy",
+      "why": "its D3/gCP rule is REV-W10 nit 22 (backlog), not this change"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {}
+}

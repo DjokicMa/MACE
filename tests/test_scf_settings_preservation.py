@@ -18,8 +18,8 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
-from d12_parsers import CrystalInputParser
-from d12_writer import write_scf_section
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_writer import write_scf_section
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 
@@ -254,8 +254,8 @@ def test_planless_child_keeps_broyden_and_levshift(tmp_path):
 
 def test_saved_options_round_trip_through_json(tmp_path):
     """--save-options turns the tuples into lists; the writer must take them."""
-    import CRYSTALOptToD12 as M
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
     name, parent_tail = _edited_rev1(tmp_path)
     geo = CrystalOutputParser(str(tmp_path / f"{name}.out")).parse()
@@ -277,8 +277,8 @@ def _planless_answers(tmp_path, monkeypatch, name, levshift_answers):
     """The planless interactive flow in-process, blank (default) answers
     everywhere except the level-shifting prompts."""
     import builtins
-    import CRYSTALOptToD12 as M
-    import menu_nav
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import menu_nav
 
     prompts = []
     queue = list(levshift_answers)

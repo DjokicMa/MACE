@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 from mace.submission import preflight as pf
 from mace.utils.calc_detection import (is_frequency_output, is_optimization_output,
                                        is_transport_output)
@@ -57,7 +57,10 @@ def test_the_sample_has_every_kind_of_deck_the_sweeps_need():
 def test_geometry_rebuilds_from_the_parse(tmp_path, deck):
     with contextlib.redirect_stdout(io.StringIO()):
         parsed = CrystalInputParser(str(deck)).parse()
-    assert parsed.get("cell_parameters")
+    # a molecule deck has no cell records (MOLECULE: the point group, then the atoms in Ångstrom, no
+    # translation vectors; CRYSTAL23 manual sec. 2.1, p. 20): its sweep checks the atoms only
+    if parsed["dimensionality"] != "MOLECULE":
+        assert parsed.get("cell_parameters")
     assert len(parsed["atoms"]) == parsed["n_atoms"]
     orig = _records(deck.read_text().splitlines())
     new = _records(_rebuild(tmp_path, parsed))
@@ -103,7 +106,11 @@ def test_testpdim_insertion_is_byte_exact_and_before_the_final_end(deck):
     idx = [i for i, ln in enumerate(lines) if ln.strip() == "TESTPDIM"]
     assert len(idx) == 1
     records = [ln.strip() for ln in prepared.splitlines() if ln.strip()]
-    assert records[-3:] == ["PPAN", "TESTPDIM", "END"]
+    # TESTPDIM goes right before the deck's final END, after whatever record ends its SCF block: PPAN in
+    # most committed decks, the ATOMSPIN records in handoff_structures/nio_afm.d12 (a deck CRYSTAL23 ran,
+    # nio_afm_scf_start.out)
+    before = [ln.strip() for ln in original.splitlines() if ln.strip()]
+    assert records[-2:] == ["TESTPDIM", "END"] and records[:-2] == before[:-1]
     del lines[idx[0]]
     assert "".join(lines) == original
 

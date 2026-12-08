@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "id": "UXR2-EH2-monitor-named-database",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-EH",
+ "title": "mace monitor and mace status read the database named with --db also in a folder with a workflow",
+ "what_changes": "In a folder with one workflow, 1.1.6's mace monitor --action stats --db-path X read the workflow's database ('Using workflow context: <id>'), and mace monitor --status --db-path X and mace status --db-path X ignored X. A database named with --db (or --db-path) is now the one read, and the command says which workflow database it leaves: 'Using X (this folder's workflow database is <path>: leave out --db to use it)'. Without the option, as before.",
+ "upgrading": "`mace monitor` and `mace status` read the database named with `--db` (or `--db-path`) also in a folder with a workflow, and say which workflow database they leave; 1.1.6 read the workflow's database there.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence written true to the behavior measured at 1.1.6 (evidence)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "monitor-reads-the-named-database",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/queue/monitor.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "# a database named here is the one read, never the folder's workflow database",
+     "monitor = MaterialMonitor(args.base_dir, args.db_path, use_context=not (args.no_context or named))"
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ],
+   "note": "the behavior through mace_cli: tests/test_named_database_is_the_one_read.py"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace monitor and mace status without --db",
+   "why": "read the folder's workflow database as before"
+  },
+  {
+   "site": "mace manager",
+   "why": "has no database option; it reads materials.db in its folder"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured at v1.1.6 (b2eb67b9e) (2026-12-01 19:21Z): monitor stats, monitor --status and status with --db-path X in a folder with one workflow opened only .mace_context_wf_1/materials.db ('Materials: 0', where X held one material)",
+  "tests": [
+   "tests/test_named_database_is_the_one_read.py"
+  ],
+  "sentence": "`mace monitor` and `mace status` read the database named with `--db` (or `--db-path`) also in a folder with a workflow, and say which workflow database they leave; 1.1.6 read the workflow's database there."
+ }
+}

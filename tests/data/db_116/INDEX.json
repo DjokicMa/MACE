@@ -1,0 +1,32 @@
+{
+ "header": {
+  "tag": "v1.1.6",
+  "tag_sha": "b2eb67b9e62809e7cb96f08c38ab2163db9156da",
+  "generator": "python tests/test_db_migration_117.py --regen --mace-116 <worktree at v1.1.6> --work <folder>",
+  "python": "3.12.2",
+  "sqlite": "3.46.0",
+  "date": "2026-11-04",
+  "child": {
+   "journal_mode": "wal",
+   "checkpoint": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "db": {
+  "file": "materials.db.xz",
+  "bytes": 5016,
+  "sha256": "5c87d5e460853c7a230bfacaaa52f3d3543dc493699047dcff7485459ab707d6",
+  "db_bytes": 139264,
+  "db_sha256": "868551b4fee313e733ef14ad263f911d8861472eaa84743732ca6e242a24ec0b",
+  "user_version": 1
+ },
+ "counts": {
+  "materials": 3,
+  "calculations": 4,
+  "properties": 8,
+  "property_blobs": 1
+ }
+}

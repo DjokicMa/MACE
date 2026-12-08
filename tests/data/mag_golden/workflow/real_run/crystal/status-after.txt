@@ -1,0 +1,10 @@
+Workflow workflow_20261205_012338_7a72 (NiO-orderings-real-crystal)
+  State:    completed
+  Sequence: SP -> SP2
+  Plan:     <run>/workflow_configs/workflow_plan_20261205_012338_7a72.json
+  Database: <run>/archived_workflows/workflow_20261205_012338_7a72_20261205_014801/materials.db
+
+  Material  SP                       SP2                    
+  NiO       completed 4/4 orderings  completed 1/1 orderings
+
+  completed: 2

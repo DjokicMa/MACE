@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "id": "WF-METHOD-planner-method-menus",
+  "status": "listed",
+  "phase": "P1-B",
+  "wp": "WF-METHOD",
+  "title": "mace workflow asks mace convert's method menus",
+  "what_changes": "The workflow planner's advanced first step (mace/workflow/planner.py get_advanced_customization) asked 'Method' 1 DFT, 2 HF, 3 HF3C, 4 HFSOL3C, then for DFT its own five categories (1 Hybrid, 2 GGA, 3 LDA, 4 meta-GGA, 5 3c methods) with a subset of each (Hybrid 6, GGA 5, LDA 3, meta-GGA 4, 3c 5 functionals), then its own D3 yes/no after the basis set; a later step's '7: Custom functional' (_select_custom_functional) asked its own six categories (1 Hartree-Fock methods ... 6 3C Composite) with its own lists and no default. Both now call d12_interactive.configure_method, the menus mace convert asks (one code path; rounds 53, 58, 59; round 67's route parity): the method type (1 Hartree-Fock (HF), 2 Density Functional Theory (DFT), 3 Post-HF (not available: later); default 2), then for DFT the groups 1 LDA/LSD, 2 GGA, 3 meta-GGA, 4 Hybrid, 5 Composite (3c) (default 4) and the group's full member list with the CLI's numbers, descriptions and [D3✓] marks (default HSE06; another group's first entry), with the CLI's D3 question for the D3-parametrized functionals; for Hartree-Fock the groups 1 Hartree-Fock Methods (RHF, UHF) and 2 Composite (3c) (HF3C, HFSOL3C). Enter-through gives the same plan (HSE06, D3 on, POB-TZVP-REV2, spin on, FULLOPTG). What comes with it: (i) the planner's LDA entries PZ and PWLDA are gone: PZ is only a CORRELAT keyword (manual p. 134) and PWLDA is not in the manual; (ii) a plain Hartree-Fock plan no longer carries the unused dft_functional HSE06 and the D3 answer asked 'for HSE06' (use_dispersion is false); RHF and UHF answer the spin question (RHF: spin off; UHF: spin on), Enter gives UHF, the planner's spin default; (iii) a functional typed at the method prompt is taken for what it names (before, any answer but 1 chose plain Hartree-Fock); (iv) the 3c group's Enter gives mace convert's first entry, PBEH3C (the planner listed B973C first). The basic first step's quick list and a later step's quick list (1 Keep current ... 6 M062X) are unchanged; their 'Custom' entries open the new menus.",
+  "upgrading": "`mace workflow`'s method menus are now mace convert's (the method type, then the functional's group and the functional, numbered as mace convert numbers them), so an answer file that chose a method by number needs the new numbers; Enter still gives HSE06 with D3, and in Composite (3c) PBEH3C (it gave B973C).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-06",
+    "quote": "Q3 yes",
+    "answered_at": "2026-11-06T03:46:46Z",
+    "question": "Q-UX3: the workflow planner's method menus (planner.py \"1: DFT 2: HF\", \"1: Hybrid ... 5: 3c methods\") brought to Q-M1's layout (the method type first, then that type's list, each group numbered from 1) by a later WP after W20 (briefs/UX/README.md §6.3)",
+    "option": "yes: a later WP (after W20) brings the workflow planner's method menus to Q-M1's layout",
+    "source": "Marcus, 2026-11-06, round 58, \"Q2 yes consistent everywhere / Q3 yes\" (Q3: the planner's method menus in Q-M1's layout); the layout: round 53, 2026-11-06, Q-M1 \"A / The other stuff ok\", and round 59, 2026-11-06 (the 3c functionals under DFT, the HF composites in a category under HF, composite not its own method); route parity: round 67, 2026-11-06"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "enter-through",
+      "kind": "constructed",
+      "call": "listed_wf_method:planner_method",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "every question Enter: DFT, Hybrid, HSE06, D3 yes (before: Method [1], Category [1], Select [1], D3 yes)",
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HSE06",
+        "use_dispersion": true
+      },
+      "expect": {
+        "method": "DFT",
+        "dft_functional": "HSE06",
+        "use_dispersion": true
+      }
+    },
+    {
+      "id": "hse06-by-number",
+      "kind": "constructed",
+      "call": "listed_wf_method:planner_method",
+      "text": "2\n4\n7",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "2 DFT, 4 Hybrid, 7 HSE06 (FUNCTIONAL_CATEGORIES' 7th hybrid); before, the same plan was 1, 1, 1, and these answers chose plain HF",
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HSE06",
+        "use_dispersion": true
+      },
+      "expect": {
+        "method": "DFT",
+        "dft_functional": "HSE06",
+        "use_dispersion": true
+      }
+    },
+    {
+      "id": "lda-entries",
+      "kind": "constructed",
+      "call": "listed_wf_method:planner_numbered",
+      "text": "2\n1",
+      "text_file": null,
+      "args": [
+        "Available LDA"
+      ],
+      "kwargs": {},
+      "note": "the LDA group lists mace convert's members (FUNCTIONAL_CATEGORIES['LDA']); before (answers 1, 3): SVWN, PZ (a CORRELAT keyword only, manual p. 134), PWLDA (not in the manual)",
+      "before": [
+        "1: SVWN",
+        "2: PZ",
+        "3: PWLDA"
+      ],
+      "expect": [
+        "1: SVWN - Slater exchange + VWN5 correlation (default)",
+        "2: VBH - von Barth-Hedin LSD functional"
+      ]
+    },
+    {
+      "id": "plain-hf",
+      "kind": "constructed",
+      "call": "listed_wf_method:planner_method",
+      "text": "1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1 Hartree-Fock, then Enter: Hartree-Fock Methods, UHF; before (answer 2): the plan also carried dft_functional HSE06 and the D3 answer asked for HSE06",
+      "before": {
+        "method": "HF",
+        "dft_functional": "HSE06",
+        "hf_method": "UHF",
+        "use_dispersion": true
+      },
+      "expect": {
+        "method": "HF",
+        "hf_method": "UHF",
+        "use_dispersion": false
+      }
+    },
+    {
+      "id": "typed-name",
+      "kind": "constructed",
+      "call": "listed_wf_method:planner_method",
+      "text": "PBE0",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a functional's name typed at the method prompt (d12_interactive.py's alias); before, any answer but 1 chose plain HF",
+      "before": {
+        "method": "HF",
+        "dft_functional": "HSE06",
+        "hf_method": "UHF",
+        "use_dispersion": true
+      },
+      "expect": {
+        "method": "DFT",
+        "dft_functional": "PBE0",
+        "use_dispersion": true
+      }
+    },
+    {
+      "id": "custom-step-uhf",
+      "kind": "constructed",
+      "call": "listed_wf_method:custom_functional",
+      "text": "7\n1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a later step's 7 Custom functional, then 1 Hartree-Fock and Enter: UHF; before, these answers chose HF3C (the old list 1 RHF, 2 UHF, 3 HF3C took no default)",
+      "before": {
+        "custom_functional": "HF3C"
+      },
+      "expect": {
+        "custom_functional": "UHF"
+      }
+    },
+    {
+      "id": "custom-step-hse06-d3",
+      "kind": "constructed",
+      "call": "listed_wf_method:custom_functional",
+      "text": "7",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "7, then Enter: DFT, Hybrid, HSE06 and the CLI's D3 question (yes); before, the same was 7, 4, 3 and the planner's D3 yes/no",
+      "before": {
+        "custom_functional": "HSE06-D3"
+      },
+      "expect": {
+        "custom_functional": "HSE06-D3"
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/workflow/planner.py get_basic_customization (the quick list 1 HSE06 ... 6 HF3C, 7 Custom)",
+      "why": "a shortcut list, not a grouped method menu (briefs/P1B/WF-METHOD.md §1.4); its typed Custom name is unchanged"
+    },
+    {
+      "site": "mace/workflow/planner.py _get_method_modifications quick list (1 Keep current functional ... 6 M062X)",
+      "why": "shortcuts; 1 keeps the parent's functional (follow-ups default to the parent); 7 opens the new menus"
+    },
+    {
+      "site": "mace/workflow/planner.py get_default_cif_config",
+      "why": "the CIF start of item 5's frozen plans; not a menu"
+    },
+    {
+      "site": "mace/gui/workflow_build.py step_form",
+      "why": "the GUI workflow builder's Method section already lists the CLI's groups (UX-CRY)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "29249609: planner.py:742-836 (the old menus), :877-897 (the planner's D3 yes/no), :3307-3404 (_select_custom_functional)",
+    "before_values": "each case's before was run at 29249609 through tests/listed_wf_method.py (the old numbers where the note gives them)",
+    "tests": "tests/test_wf_method_menus.py: the printed blocks equal configure_method's for the same answers; the plan's method keys equal mace convert's saved options; NewCifToD12 writes the same method lines from both",
+    "manual": "CRYSTAL23 user manual: CORRELAT PZ p. 134; RHF/UHF p. 123, p. 131; HF3C 5.3.1 p. 158; HFSOL3C 5.4.1 p. 162"
+  }
+}

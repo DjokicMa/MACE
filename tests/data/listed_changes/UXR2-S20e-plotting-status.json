@@ -1,0 +1,209 @@
+{
+ "schema": 1,
+ "id": "UXR2-S20e-plotting-status",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-l",
+ "title": "mace plotting: 2 when nothing could be drawn, 1 when a named file was missing beside drawn figures",
+ "what_changes": "mace plotting ended with 1 when nothing could be drawn from what it was given (a missing file, a vacuum reference without its POTC file, a matplotlib band or DOS figure that can draw nothing) and with 0 when a missing name stood beside a file it drew (1.1.6 skipped the name as unrecognized); an isosurface view without scikit-image wrote an empty picture and ended with 0. Now: 2 when nothing could be drawn, 1 when some figures were drawn and a named file was missing or failed; the figure it cannot draw is named once, in one line on stderr, with the file as typed.",
+ "upgrading": "`mace plotting`: 2 when nothing could be drawn from what it was given; 1 when some figures were drawn and a named file was missing or failed (1.1.6 skipped a missing name and ended with 0).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the six groups of exit-status changes accepted, the wording delegated (S-20e; row 46b settled at 1)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "plotting-missing-file",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "plotting nosuch.DAT",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "plotting-transport-missing-file",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "plotting --transport nope.SIGMA.DAT",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "plotting-good-and-missing",
+   "kind": "repo",
+   "call": "listed_uxr2_w5:run",
+   "text": "plotting fe_doss.DOSS.DAT nosuch.DAT --format html",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/spin_fe/fe_doss.DOSS.DAT",
+      "fe_doss.DOSS.DAT"
+     ]
+    ],
+    "look": [
+     "Traceback"
+    ],
+    "glob": "*.html",
+    "needs": [
+     "plotly"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "fe.DOSS.html"
+    ]
+   },
+   "expect": {
+    "exit": 1,
+    "seen": [
+     false
+    ],
+    "files": [
+     "fe.DOSS.html"
+    ]
+   }
+  },
+  {
+   "id": "plotting-band-vacuum-without-potc",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "plotting --band fe_band.BAND.DAT --energy-reference vacuum",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/spin_fe/fe_band.BAND.DAT",
+      "fe_band.BAND.DAT"
+     ]
+    ],
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace plotting --dos good.DAT nosuch.DAT (a forced type, one bad file among good ones)",
+   "why": "1, as in 1.1.6 (S20-TABLE row 46)"
+  },
+  {
+   "site": "mace plotting --freq FILE --format png",
+   "why": "0, the HTML and one note (row 46c)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 45, 45b, 46b, 46d; l1 step 0 measured 1.1.6 at b2eb67b9e",
+  "commits": "fixes 97f3b7df1 (the rule, l row 8), 9fc1cc1b1 (row 46d, the isosurface refusal), merged in 673631ad0 (UXR2-l)",
+  "tests": [
+   "tests/test_uxr2_l_plotting.py",
+   "tests/test_plotting_exit_status.py",
+   "tests/test_cli_one_line_refusals.py"
+  ],
+  "sentence": "S-20e",
+  "exit_status": [
+   {
+    "command": "mace plotting nosuch.DAT",
+    "case": "nothing drawn",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace plotting --transport nope.SIGMA.DAT",
+    "case": "a missing file",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace plotting good.DAT nosuch.DAT",
+    "case": "a missing name beside a drawn figure",
+    "1.1.6": 0,
+    "after": 1
+   },
+   {
+    "command": "mace plotting --band FILE --energy-reference vacuum",
+    "case": "no POTC file",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace plotting --band-dos ... --units meV --backend matplotlib",
+    "case": "a figure it cannot draw",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace plotting --cube X.CUBE --iso 0.5 --format png",
+    "case": "no scikit-image",
+    "1.1.6": 0,
+    "after": 2
+   },
+   {
+    "command": "mace plotting --cube X.CUBE --iso 0.5 and a DOS file",
+    "case": "no scikit-image, the DOS drawn",
+    "1.1.6": 0,
+    "after": 1
+   }
+  ]
+ }
+}

@@ -158,7 +158,7 @@ def test_kind_chips_and_every_kind_opens(fresh):
     # a wave function: the info document, never read
     click_file(drv, "mixed/dia_doss.f9")
     H.wait(drv, "return document.querySelector('#text-info').textContent.includes('CRYSTAL wave function')", 20)
-    assert drv.execute_script("return !!document.querySelector('#text-info [data-info-open]')")       # Reveal the run's output
+    assert drv.execute_script("return !!document.querySelector('#text-info [data-info-open]')")       # Reveal the Run's Output
     # a job script opens as text
     click_file(drv, "mixed/dia_doss.sh")
     H.wait(drv, "const d = window.__mace.activeDoc(); return d && d.kind === 'text' && d.srcPath === 'mixed/dia_doss.sh'", 20)

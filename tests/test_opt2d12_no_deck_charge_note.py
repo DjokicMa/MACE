@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from charge_records import charge_from_parent_out
+from mace.codes.crystal.d12.charge_records import charge_from_parent_out
 from conftest import REPO_ROOT
 from ion_fixtures import molecule_deck, synth_out
 

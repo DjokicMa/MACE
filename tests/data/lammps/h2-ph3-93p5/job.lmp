@@ -1,0 +1,22 @@
+# MACE 1.1.6 LAMMPS input: job (SP, UFF4MOF, 0D, supercell 1 1 1)
+units           metal
+atom_style      full
+boundary        m m m
+read_data       job.data
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.0132260517937493 3.69455698412799
+pair_coeff      1 2 0.00502350267268074 3.0820772168304
+pair_coeff      2 2 0.00190802058663924 2.57113370055302
+bond_style      harmonic
+bond_coeff      1 9.57347730778377 1.45275660144965
+angle_style     fourier
+angle_coeff     1 2.24284757866382 0.253308704998612 0.0665662747807081 0.251102901666204
+improper_style  fourier
+improper_coeff  1 0.31800343110654 -0.943552937360965 -0.387976159539166 1 1
+special_bonds   lj 0.0 0.0 1.0
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+write_dump      all custom job_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element P H format float %.15g
+write_data      job_final.data nocoeff

@@ -85,7 +85,7 @@ def test_refused_names(tmp_path, name):
     assert p.returncode == 2 and not sh.exists(), p.stdout
 
 
-@pytest.mark.parametrize("launcher,msg", [("mpiexec -n 4 {exe}", "custom launchers are planned for MACE 1.2"),
+@pytest.mark.parametrize("launcher,msg", [("mpiexec -n 4 {exe}", "custom launchers are planned for a later release"),
                                           ("mpiexec", "launcher (mpirun or srun)")])
 def test_custom_launcher_is_refused(tmp_path, launcher, msg):
     _toml(tmp_path, f'[mpi]\nlauncher = "{launcher}"\n')

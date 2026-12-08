@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "template": "complete",
+  "steps": {
+    "BAND_3": {
+      "settings_file": "settings_files.BAND_3.json",
+      "note": "n_points"
+    },
+    "FREQ_5": {
+      "settings_file": "settings_files.FREQ_5.json"
+    }
+  }
+}

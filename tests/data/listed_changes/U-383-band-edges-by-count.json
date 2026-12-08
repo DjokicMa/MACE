@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "id": "U-383-band-edges-by-count",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ab",
+ "title": "A band structure's edges are counted from the electrons, not by a tolerance above E_F",
+ "what_changes": "The band edges, effective masses and Fermi crossings of a BAND run were read with every band below 27 meV above CRYSTAL's Fermi energy taken as occupied (mace.transport.mass.OCCUPIED_TOL), which for the suite's hBN, whose valence top lies 0.075 eV above that E_F on a k point off the SCF mesh, gave a metal with m_c 0.0075 and 0.3717 and a Fermi velocity. The occupied bands are now counted from the electrons of the run (mace.transport.mass.occupied_counts: the spin occupations of the .out beside the band file, less the bands below its FROM BAND); the tolerance rule stays where no count can be read. hBN: a direct gap of 5.98544 eV at K, m_c 0.6863 (electrons) and 0.5712 (holes), no Fermi crossing; every other band file of the suite and the corpus keeps its rows.",
+ "upgrading": "A band structure's valence and conduction edges are now counted from the electrons; 1.1.6 took any band rising more than 27 meV above CRYSTAL's Fermi energy as empty, which called hBN a metal and stored wrong effective masses and Fermi velocities for it. Extract such BAND runs again.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-03)"
+ },
+ "golden": {
+  "item_06": [
+   "suite__3-slab-2d__hBN@db",
+   "suite__3-slab-2d__hBN__BAND__hBN_band.out@json"
+  ],
+  "item_18": [
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "hbn-band",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/hBN/BAND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "hBN_band.out",
+    "keys": [
+     "band_path_gap_type",
+     "effective_mass_electron_mc",
+     "effective_mass_hole_mc",
+     "fermi_level_crossings"
+    ],
+    "digits": 4
+   },
+   "before": {
+    "props": {
+     "band_path_gap_type": "metal or semimetal (no DOS to tell)",
+     "effective_mass_electron_mc": 0.0075,
+     "effective_mass_hole_mc": 0.3717,
+     "fermi_level_crossings": 1.0
+    }
+   },
+   "expect": {
+    "props": {
+     "band_path_gap_type": "direct",
+     "effective_mass_electron_mc": 0.6863,
+     "effective_mass_hole_mc": 0.5712,
+     "fermi_level_crossings": null
+    }
+   }
+  },
+  {
+   "id": "diamond-band-unchanged",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/BAND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "diamond_band.out",
+    "keys": [
+     "band_path_gap_type",
+     "fermi_level_crossings"
+    ],
+    "digits": 4
+   },
+   "before": {
+    "props": {
+     "band_path_gap_type": "indirect",
+     "fermi_level_crossings": null
+    }
+   },
+   "expect": {
+    "props": {
+     "band_path_gap_type": "indirect",
+     "fermi_level_crossings": null
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the effective-mass fit itself (mace.transport.mass.band_masses)",
+   "why": "only which bands count as occupied changed; the fit window and form are as before"
+  },
+  {
+   "site": "band files with no .out beside them, or whose counts do not fit the blocks",
+   "why": "they keep the 27 meV tolerance rule"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base store hBN BAND as \"metal\" with m_c 0.00749 and 0.3717 (the case's before, measured at a9e0e6654)",
+  "commits": "test 4c38cc60a, fix b62b6ab1e (UXR2-ab), merged in dbbe9c053",
+  "tests": [
+   "tests/test_uxr2_ab_band_edges.py",
+   "tests/test_select_golden.py"
+  ],
+  "output_lines": "hBN_band.out: N. OF ELECTRONS PER CELL 12; hBN_band.BAND.DAT # NKPT 1000 NBND 30 NSPIN 2, band 6 at K 0.0750762 eV, band 7 6.0605199 eV",
+  "sentence": "S-03"
+ }
+}

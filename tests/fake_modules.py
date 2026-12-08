@@ -22,7 +22,8 @@ from pathlib import Path
 BINARIES = ("Pcrystal", "Pproperties")
 
 
-BUILTIN_PYTHON = ("Python/3.11.3-GCCcore-12.3.0", "Python-bundle-PyPI/2023.06-GCCcore-12.3.0")
+BUILTIN_PYTHON = ("Python/3.11.3-GCCcore-12.3.0", "Python-bundle-PyPI/2023.06-GCCcore-12.3.0",
+                  "SciPy-bundle/2023.07-gfbf-2023a")
 
 
 class FakeModules:

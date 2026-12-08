@@ -8,8 +8,8 @@ import re
 
 from conftest import REPO_ROOT
 
-DOCS = ("README.md", "INSTALLATION.md", "Crystal_d12/README.md",
-        "Crystal_d3/README.md")
+DOCS = ("README.md", "INSTALLATION.md", "mace/codes/crystal/d12/README.md",
+        "mace/codes/crystal/d3/README.md")
 
 
 def _ci_minimum():

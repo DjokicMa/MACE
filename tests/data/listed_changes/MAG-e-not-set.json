@@ -1,0 +1,119 @@
+{
+ "schema": 1,
+ "id": "MAG-e-not-set",
+ "status": "listed",
+ "phase": "MAG",
+ "wp": "MAG-e",
+ "title": "Calculation Setup's CRYSTAL command shows --magnetic-order not-set while Magnetic order is unset",
+ "what_changes": "mace/gui/setup.py: magnetic_args (the unset row's flags), with_magnetic (placed right after --batch), run_setup's printed command and run_printed; mace/gui/server.py _setup_save_route: the saved command; mace/mcp_server/tools/setup.py _magnetic_args: the command setup_d12_write answers for a new deck from a CIF. 1.1.6 printed `mace convert --batch --options_file ... --cif_dir ... --output_dir ...`. The settings file and the deck are unchanged: the flag only keeps mace convert's Magnetic order question from being asked. Follow-up decks (opt2d12, opt2d3) take no flag.",
+ "upgrading": "Calculation Setup's CRYSTAL command now includes --magnetic-order not-set when Magnetic order is left unset; the input it writes is unchanged.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the record's scope (CRYSTAL's 1.1.6 surfaces only): Marcus Djokic, round 386 (Q3 (a)); the sentence found true by run: V1-UXR2.w1417.A.md, section E (P3b)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "setup-command-unset",
+   "kind": "constructed",
+   "call": "listed_w1417:setup_command",
+   "text": "cif2d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "convert",
+    "--batch",
+    "--options_file",
+    "opts.json",
+    "--cif_dir",
+    "cif",
+    "--output_dir",
+    "out"
+   ],
+   "expect": [
+    "convert",
+    "--batch",
+    "--magnetic-order",
+    "not-set",
+    "--options_file",
+    "opts.json",
+    "--cif_dir",
+    "cif",
+    "--output_dir",
+    "out"
+   ]
+  },
+  {
+   "id": "follow-up-command-unchanged",
+   "kind": "constructed",
+   "call": "listed_w1417:setup_command",
+   "text": "opt2d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "convert",
+    "--batch",
+    "--options_file",
+    "opts.json",
+    "--cif_dir",
+    "cif",
+    "--output_dir",
+    "out"
+   ],
+   "expect": [
+    "convert",
+    "--batch",
+    "--options_file",
+    "opts.json",
+    "--cif_dir",
+    "cif",
+    "--output_dir",
+    "out"
+   ],
+   "note": "a follow-up's command takes no Magnetic order flag (setup.magnetic_args returns none)"
+  },
+  {
+   "id": "mcp-new-deck-command",
+   "kind": "constructed",
+   "call": "listed_w1417:mcp_deck_flags",
+   "text": "cif2d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [],
+   "expect": [
+    "--magnetic-order",
+    "not-set"
+   ],
+   "note": "setup_d12_write's command ends with these flags; its deck is the one mace convert --batch writes (tests/test_mag_f_mcp.py)"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the settings file and the deck Calculation Setup writes",
+   "why": "byte for byte as without the flag (NiO and diamond compared by run)"
+  },
+  {
+   "site": "Quantum ESPRESSO's and LAMMPS's Setup commands, MCP's code preview and write",
+   "why": "new in 1.2.0-preview: not a 1.1.6 surface"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: Calculation Setup, Save and MCP setup_d12_write existed; no --magnetic-order flag in mace",
+  "commits": "MAG-e part 1",
+  "tests": [
+   "tests/gui/test_mag_e_form_api.py",
+   "tests/gui/test_setup_api.py",
+   "tests/test_mag_f_mcp.py"
+  ],
+  "sentence": "MAG-e (no S-id)"
+ }
+}

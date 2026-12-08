@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "id": "UXR2-extract-properties-refusals",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "FR-C-2, FR-C-10",
+ "title": "mace analyze --extract-properties: no folder, or a database in a missing folder, is refused in one line",
+ "what_changes": "mace analyze --extract-properties DIR --db-path NOFOLDER/m.db printed \"Found N output files to process\", then a traceback ending in sqlite3.OperationalError (unable to open database file), and ended with 1. Now it says \"mace analyze: NOFOLDER: no such folder\" on stderr before anything is read, and ends with 2. mace analyze --extract-properties with no folder printed \"Please specify either --output-file or --scan-directory\" (two options mace analyze does not have) on stdout and ended with 1; now \"mace analyze: give a folder: mace analyze --extract-properties DIR\" on stderr, and 2.",
+ "upgrading": "`mace analyze --extract-properties` without a folder, or with `--db-path` in a folder that does not exist, says so in one line and ends with 2; 1.1.6 ended with 1 (and a traceback for the missing folder).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence drafted with the change (FR-C-2, FR-C-10)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "extract-database-in-a-missing-folder",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "analyze --extract-properties . --db-path nofolder/m.db",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "diamond_sp.out"
+     ]
+    ],
+    "look": [
+     "Traceback",
+     "mace analyze: nofolder: no such folder"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "extract-without-a-folder",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "analyze --extract-properties",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Please specify either --output-file or --scan-directory",
+     "mace analyze: give a folder: mace analyze --extract-properties DIR"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace analyze --extract-properties DIR --db-path m.db (a folder that exists)",
+   "why": "the database is made or updated there, as in 1.1.6"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: the cases' before, run through mace_cli",
+  "commits": "FR-C-2, FR-C-10",
+  "tests": [
+   "tests/test_cli_one_line_refusals.py"
+  ],
+  "sentence": "FR-C-2, FR-C-10 (no S-id)",
+  "exit_status": [
+   {
+    "command": "mace analyze --extract-properties DIR --db-path NOFOLDER/m.db",
+    "case": "a folder that does not exist",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace analyze --extract-properties",
+    "case": "no folder",
+    "1.1.6": 1,
+    "after": 2
+   }
+  ]
+ }
+}

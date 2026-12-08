@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "P8-E-codes-list",
+  "status": "listed",
+  "phase": "P8",
+  "wp": "P8-E",
+  "title": "mace codes --list is a visible command: the calculation codes in this installation, their versions and what each can run",
+  "what_changes": "The general help and `mace help setup` gain one line, `codes`; `mace codes [--list|--json]` is new. mace_cli hands `mace codes` to mace/codes/listing.py (forwarded like `mace update`, so `mace codes --help` is the module's own). The listing has one block per code that mace.codes.names() lists (hidden codes never; development fakes only when registered, with the status \"development fake (never submitted or stored)\"): its label, name and status (\"available\", or the registry's CodeUnavailable reason, printed verbatim, exit 0), its reference version (\"—\" until a code carries a version table), the installed version (\"not detected yet\"), the calculation kinds options() offers for it, its method classes, periodicity, domain and facets; --json prints the same rows as {\"schema\": \"mace.codes.list/1\", \"codes\": [...]}. docs/cli.md lists `mace codes` in \"Setup and information\". Nothing imports the listing at startup.",
+  "upgrading": "`mace help` and `mace help setup` list a new command, `mace codes`: `mace codes --list` shows the calculation codes this installation can run, their versions and what each can run.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "yes",
+    "question": "should mace codes --list become a visible command?",
+    "answered_at": "2026-10-30T15:22:37.622Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round C9 (\"the only one that doesnt make sense is why mace code --list is hidden\"); fourth-round answer time from from-workstation/2026-11-01b/RECORD-3-4.md:8"
+  },
+  "golden": {},
+  "cases": [
+    {"id": "setup-group", "kind": "repo", "call": "listed_p8e:group_commands",
+     "text": "setup", "text_file": null, "args": [], "kwargs": {},
+     "note": "the setup group of mace_cli's COMMAND_GROUPS, in the order the general help prints it; `qe` added by QL-H1b (W18, `mace qe pseudo`, SPEC_1_1_7.md:206)",
+     "before": ["site", "examples", "help", "version", "update", "credits"],
+     "expect": ["setup", "site", "examples", "help", "version", "codes", "qe", "update", "credits"]},
+    {"id": "codes-list", "kind": "repo", "call": "listed_p8e:codes_list",
+     "text": "--list", "text_file": null, "args": [], "kwargs": {},
+     "note": "before: argparse refuses the unknown command (invalid choice: 'codes', exit 2)",
+     "before": {"rc": 2, "lists_crystal": false},
+     "expect": {"rc": 0, "lists_crystal": true}}
+  ],
+  "not_changed": [
+    {"site": "mace/codes/__init__.py names(), entry(), get()", "why": "the listing reads the registry as it is: hidden codes stay unlisted (G3) and the development switch is read as before (G4)"},
+    {"site": "tests/data/startup_imports.json", "why": "mace_cli imports mace.codes.listing only in the `mace codes` dispatch block, so `mace --help` imports nothing new"},
+    {"site": "tests/test_surface_parity.py", "why": "P8-I owns OWNERS[\"cli\"] in W13; tests/test_p8e_seams.py checks the listing's calculation kinds against options() instead"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "P8-E on a dev node: the two cases at the W13 base (6c580b92) give the before values, at P8-E the expect values (P8-E hand-off)",
+    "golden": "items 5, 9 and 14 at P8-E against the W13 base on one node (P8-E hand-off)"
+  }
+}

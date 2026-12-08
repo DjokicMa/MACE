@@ -157,7 +157,7 @@ def test_every_unit_duplicate_is_declared():
     found = {tuple(g) for g in U.find_unit_duplicates()}
     declared = {tuple(sorted(g)) for g in U.same_quantity_groups().values()}
     assert found == declared
-    assert len(declared) == 30
+    assert len(declared) == 31
 
 
 def test_the_shown_key_is_the_most_precise_and_alike():

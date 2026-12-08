@@ -257,7 +257,7 @@ def test_slab_dipole_and_work_functions(name, opt, tol):
         vals["potential_vacuum_step_ev"])
     ef = vals["potential_planar_average"]["fermi_ev"]
     assert vals["work_function_top_ev"] == pytest.approx(vals["vacuum_level_top_ev"] - ef)
-    assert ef == pytest.approx(-0.174 * 27.211386245988 if "Bottom" in name else -0.166 * 27.211386245988)
+    assert ef == pytest.approx(-0.17363372 * 27.211386245988 if "Bottom" in name else -0.16590305 * 27.211386245988)
     curve = vals["potential_planar_average"]
     assert curve["axis"] == "c" and len(curve["z_A"]) == len(curve["planar_ev"]) == len(curve["macroscopic_ev"])
     assert 2.5 < curve["window_A"] < 3.8                   # the layers' spacing (graphene and FSI)
@@ -269,7 +269,7 @@ def test_graphene_work_function_is_minus_the_fermi_energy(suite):
     slab), so Φ = -E_F = 0.150 Ha = 4.0817 eV, the step and the dipole vanish."""
     out = suite / "3-slab-2d" / "graphene" / "CHARGE+POTENTIAL" / "graphene_charge+potential.out"
     vals, rep = derived(out, ["potential_profile", "cell_dipole", "bader_charges"])
-    assert vals["work_function_top_ev"] == pytest.approx(0.150 * 27.211386245988, abs=2e-3)
+    assert vals["work_function_top_ev"] == pytest.approx(0.14951632 * 27.211386245988, abs=2e-3)
     assert vals["work_function_bottom_ev"] == pytest.approx(vals["work_function_top_ev"], abs=1e-3)
     assert abs(vals["potential_vacuum_step_ev"]) < 1e-3 and abs(vals["cell_dipole_z_debye"]) < 1e-3
     # the suite's cubes keep every 2nd point: no grid sums on them

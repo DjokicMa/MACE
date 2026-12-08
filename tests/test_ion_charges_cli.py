@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT
-from ion_charges import read_deck_geometry, strip_charge_records
+from mace.codes.crystal.d12.ion_charges import read_deck_geometry, strip_charge_records
 from ion_fixtures import carbonate, cluster, ec, fsi, li_near, molecule_cif, molecule_deck, no3, p1_cif, shuffled
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -183,7 +183,7 @@ def test_read_slab_polymer_crystal_and_ecp_decks():
 
 
 def test_geometry_editing_after_the_atoms_is_refused():
-    from ion_charges import IonChargeError
+    from mace.codes.crystal.d12.ion_charges import IonChargeError
     with pytest.raises(IonChargeError, match="SUPERCEL"):
         read_deck_geometry("t\nCRYSTAL\n0 0 0\n1\n4 4 4 90 90 90\n1\n3 0 0 0\nSUPERCEL\n2 0 0\n0 2 0\n0 0 2\nEND\n")
 
@@ -209,7 +209,7 @@ def test_the_ion_cluster_example_config(tmp_path):
     cifs = tmp_path / "cifs"
     cifs.mkdir()
     (cifs / "li_fsi_ec.cif").write_text(molecule_cif(atoms, name="li_fsi_ec"))
-    cfg = REPO_ROOT / "Crystal_d12" / "example_configs" / "ion_cluster_molecule.json"
+    cfg = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "ion_cluster_molecule.json"
     run = _run(["convert", "--no-banner", "--batch", "--options_file", str(cfg), "--cif_dir", str(cifs),
                 "--output_dir", str(tmp_path / "out")], tmp_path)
     assert run.returncode == 0, run.stdout + run.stderr

@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 
 TE_PB_BASIS = ["282 1", "HAYWSC", "0 0 1 2.0 1.0", "1.0 1.0",
                "252 1", "HAYWSC", "0 0 1 2.0 1.0", "1.0 1.0"]

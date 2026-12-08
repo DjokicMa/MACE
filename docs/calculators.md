@@ -6,14 +6,18 @@ dynamics or partial charges on any structure MACE reads: a CIF, a `.d12`
 deck, a CRYSTAL output (any frame), xyz/extxyz, POSCAR, fort.34 and the other
 formats the GUI opens.
 
-Slabs, polymers and molecules keep their periodicity (a group-1 SLAB,
-POLYMER or MOLECULE deck, an extended XYZ with `pbc="T T F"`, an XYZ, or a
+Slabs, polymers and molecules keep their periodicity (a SLAB deck in group
+1, a POLYMER or MOLECULE deck, an extended XYZ with `pbc="T T F"`, an XYZ, or a
 GUI document of one): nothing wraps or sees an image along a non-periodic
 axis, `--relax-cell` relaxes only the periodic directions, and a molecule
 keeps its box. xtb, DFTB+ and the ML potentials, which want a 3D cell, get a
 copy with 20 Å of vacuum along the open axes. The optimized structure is
 written as an extended XYZ (exact, pbc kept) and as a P1 CIF in a box with
-15 Å of vacuum. `mace preopt` behaves the same.
+15 Å of vacuum. `mace preopt` behaves the same. A CIF is read with its 3D
+cell, so a slab, chain or molecule from a CIF is computed in that periodic
+cell with its vacuum; LAMMPS (`mace convert --code lammps`) detects the
+dimensionality from the vacuum and takes `--dimensionality`
+([LAMMPS.md](LAMMPS.md#relation-to-mace-calc)).
 
 These are not CRYSTAL results. An optimized structure is a force-field or ML
 geometry: the CIF it writes carries the `# mace-preopt:` marker, so
@@ -183,7 +187,7 @@ use half of that GPU's memory (`--gpu-mem-fraction`).
 | `sp` | energy, forces, stress (periodic), charges (xTB, DFTB+) | `<stem>_<backend>-<method>_sp.json` |
 | `opt` | FIRE, BFGS or L-BFGS; `--relax-cell` (not for a cell with vacuum), `--keep-symmetry` | the report, `_opt.cif` (in the input's space group when it kept it, else P1; `.xyz` for a molecule), `_opt.traj` |
 | `freq` | central finite differences (`--displacement` 0.01 Å); Gamma-point phonons of a crystal cell, or a molecule's vibrations; harmonic ZPE, free energy, entropy at `--temperature` | the report, `_freq_modes.extxyz` (each mode a frame with its displacement vectors) |
-| `md` | NVE (Velocity Verlet), NVT (Langevin, `--friction`), NPT (Berendsen, `--pressure` bar); Maxwell-Boltzmann start at `--temperature`, `--seed` | the report, `_md.traj`, `_md.extxyz`, `_md_log.csv` (energies, temperature, volume, pressure) |
+| `md` | NVE (Velocity Verlet), NVT (Langevin, `--friction`), NPT (Berendsen, `--pressure` bar, coupling times `--taut` 100 fs and `--taup` 1000 fs); Maxwell-Boltzmann start at `--temperature`, `--seed` | the report, `_md.traj`, `_md.extxyz`, `_md_log.csv` (energies, temperature, volume, pressure) |
 | `charges` | EQeq, or the xTB/DFTB+ charges | the report, `<stem>_<backend>-<method>_charges.cif` |
 
 Exit codes: 0 done; 3 done but not converged, or stopped by `--time-limit`
@@ -201,7 +205,7 @@ structure: backend, method, task and its settings, Run and Cancel. The job
 runs in the GUI's process pool with progress in the Tasks panel. The answer
 shows the energy, maximum force, pressure, charges by element, frequencies
 and thermochemistry or the MD summary, warnings and the citation (Copy
-citation). An optimized or MD structure opens as a new document. With *Save
+Citation). An optimized or MD structure opens as a new document. With *Save
 files next to the document* the CLI's files are written into the document's
 folder (never over existing files unless *Overwrite* is ticked). Backends that
 are not installed list the commands that set them up; the GUI never installs

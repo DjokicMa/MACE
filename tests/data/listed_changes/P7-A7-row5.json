@@ -1,0 +1,288 @@
+{
+ "schema": 1,
+ "id": "P7-A7-row5",
+ "status": "listed",
+ "phase": "P7",
+ "wp": "P7-C",
+ "title": "A job the running-job check cancels is recorded as failed with the end-of-job answer and gets its recovery",
+ "what_changes": "mace/queue/manager.py: check_early_job_failure, once cancel_job's scancel succeeds (cancel_job now returns True or False), records the job 'failed' (slurm_state CANCELLED, with its .out) and runs handle_failed_calculation, as recover_running_finalrun_loops already does: the end-of-job check (analyze_calculation_error, whose screened-hybrid odd-electron pre-check runs before the memory patterns) gives the error type, and the usual recovery follows. Before, the row stayed canceled with error_type 'early_failure', and `mace recover` (failed rows only) never saw it. In the words of the A7 entry: an out-of-memory kill seen while the job is still in the queue gets more memory; a segmentation fault would get more memory, a full disk would be cleaned up, and the rest are recorded as failed instead of canceled (a SLURM time-limit line gets more walltime). cancel_job itself still stores the canceled status first.",
+ "upgrading": "A job that `mace manager` or the early-failure check cancels while it is still running (for example an out-of-memory kill) is now recorded as failed with the same error type as at the job's end and recovered the same way (more memory, disk cleanup or more walltime), instead of staying canceled with no recovery.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-03",
+  "answered_at": "2026-11-03T18:01:35.053Z",
+  "quote": "For 1, see what it should be, idk and cant tell you. Just pick the real best option and make sure its consistent",
+  "option": "Orchestrator's choice, by Marcus's delegation: all seven rows of P7_PARITY.md section 1 as recommended, under one rule: one CRYSTAL output gets one verdict wherever MACE looks at it (end-of-job check, running-job check, mace recover, the mace monitor report, mace completion folders, the GUI failed list), from P7-C's single shared classifier.",
+  "source": "MARCUS_RULINGS.md twenty-eighth round (2026-11-03T18:01:35.053Z, uuid a5819f43-e6a8-4530-b614-57ea790565bf), row 'Gate A7' (item 1 of that message, delegated); round 27 item 10 answered \"fix\" (2026-11-03T17:22:12.810Z, uuid e0101dab-0e51-40fd-80c0-9a0999693b2e)",
+  "question": "Gate A7: may W14 make MACE's error checks agree as below? (added 2026-11-02, P7-A). When a tracked job fails, the job monitor (MACE's own failure handling, which `mace recover` also uses) and the error report in `mace monitor` disagree about 6 kinds of failed CRYSTAL output, and a seventh case cannot be checked on the corpus. The table is one page: `P7_PARITY.md` §1. On all 770 test-suite outputs, 765 finished runs and 2 failed ones get the same answer everywhere; 3 do not. Fixing this changes what happens to two kinds of job. A finished run whose output lacks the \"TOTAL CPU TIME\" line (seen on a real QHA run) is recorded as failed today and would be recorded as finished (row 2). An out-of-memory kill that MACE catches while the job is still in the queue is only canceled today and would get more memory (row 5). The other rows change report and GUI text only, or nothing. Failed SCF runs stay automatically recovered, as now. Recommendation: approve all. Reply \"approve all\", or give the row numbers you want changed. Blocks only P7-C (W14), which waits for your answer; the rest of W14 goes ahead. Amendment (machine W, 2026-11-02, CRT-B C-2): This also applies to the other crash signs the running-job check cancels for: a segmentation fault would get more memory, a full disk would be cleaned up, and the rest are recorded as failed instead of canceled."
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "early_crystal_stops",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Crystal Stops\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; no table pattern matches: the job monitor's unknown_error, not recoverable",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "failed",
+    "error_type": "unknown_error",
+    "sbatch": 0
+   }
+  },
+  {
+   "id": "early_fortran_stop",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Fortran Stop\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; no table pattern matches: unknown_error, not recoverable",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "failed",
+    "error_type": "unknown_error",
+    "sbatch": 0
+   }
+  },
+  {
+   "id": "early_segmentation_fault",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Segmentation Fault (core dumped)\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; crystal_errors segfault class ('segmentation fault') -> memory_error -> memory_handler",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "memory_error",
+    "sbatch": 1
+   }
+  },
+  {
+   "id": "early_killed_by_signal",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Killed By Signal: 9\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; crystal_errors oom class ('KILLED BY SIGNAL: 9') -> memory_error -> memory_handler",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "memory_error",
+    "sbatch": 1
+   }
+  },
+  {
+   "id": "early_out_of_memory",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Out Of Memory\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; crystal_errors oom class ('OUT OF MEMORY') -> memory_error -> memory_handler",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "memory_error",
+    "sbatch": 1
+   }
+  },
+  {
+   "id": "early_disk_full",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Disk Full\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; crystal_errors disk class ('DISK FULL') -> disk_space_error -> cleanup_handler",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "disk_space_error",
+    "sbatch": 1
+   }
+  },
+  {
+   "id": "early_slurmstepd_error",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n SlurmStepD: Error: *** STEP 1.0 ON node CANCELLED ***\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; only the runtime class ('slurmstepd: error: ***') matches, which the job monitor drops: unknown_error",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "failed",
+    "error_type": "unknown_error",
+    "sbatch": 0
+   }
+  },
+  {
+   "id": "early_due_to_time_limit",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n Due To Time Limit\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "the line in mixed case after 13 filler SCF lines; crystal_errors time_limit class ('DUE TO TIME LIMIT') -> timeout_error -> timeout_handler (more walltime)",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "timeout_error",
+    "sbatch": 1
+   }
+  },
+  {
+   "id": "early_short_opt",
+   "kind": "constructed",
+   "call": "listed_p7c:early_cancel",
+   "text": " CRYSTAL23 constructed output for tests/test_p7c_classify.py\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.32E-04 tst  2.75E-06 PX  1.00E+00\n CYC   4 ETOT(AU) -2.886424535468E+02 DETOT -1.",
+   "text_file": null,
+   "args": [
+    "OPT"
+   ],
+   "kwargs": {},
+   "note": "an OPT output under 1,000 characters (the size rule); no table pattern: unknown_error, not recoverable",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "failed",
+    "error_type": "unknown_error",
+    "sbatch": 0
+   }
+  },
+  {
+   "id": "corpus_3_dia3_opt_killed_signal9_oom",
+   "kind": "corpus",
+   "call": "listed_p7c:early_cancel",
+   "text": "===================================================================================\n=   BAD TERMINATION OF ONE OF YOUR APPLICATION PROCESSES\n=   RANK 31 PID 132689 RUNNING AT acm-032\n=   KILLED BY SIGNAL: 9 (Killed)\n===================================================================================\n",
+   "text_file": null,
+   "args": [
+    "OPT"
+   ],
+   "kwargs": {},
+   "note": "the last five lines of test/FAILED_QA/3_dia3_opt_killed_signal9_oom.out (255,811 bytes, an OPT; the full file: tests/test_p7c_classify.py part 7)",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "memory_error",
+    "sbatch": 1
+   }
+  },
+  {
+   "id": "corpus_T7_sp_killed_signal9_scf_converged",
+   "kind": "corpus",
+   "call": "listed_p7c:early_cancel",
+   "text": "[acm-020:1725414:0:1725414] Caught signal 11 (Segmentation fault: address not mapped to object at address 0x41d6bd698)\n===================================================================================\n=   BAD TERMINATION OF ONE OF YOUR APPLICATION PROCESSES\n=   RANK 31 PID 1725481 RUNNING AT acm-020\n=   KILLED BY SIGNAL: 9 (Killed)\n===================================================================================\n",
+   "text_file": null,
+   "args": [
+    "SP"
+   ],
+   "kwargs": {},
+   "note": "line 1271 and the last five lines of test/FAILED_QA/T7_sp_killed_signal9_scf_converged.out (an SP; the oom class is checked before segfault, so memory_error from 'KILLED BY SIGNAL: 9')",
+   "before": {
+    "status": "cancelled",
+    "error_type": "early_failure",
+    "sbatch": 0
+   },
+   "expect": {
+    "status": "resubmitted",
+    "error_type": "memory_error",
+    "sbatch": 1
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "convergence_error routing (crystal_errors scf class -> convergence_handler)",
+   "why": "SCF FAILED already auto-recovers; no row changes it (phases/P7.md, P7_PARITY.md section 1)"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.RECOVERABLE_ERRORS",
+   "why": "which error types recover automatically is unchanged"
+  },
+  {
+   "site": "is_job_failing_early (EARLY_FAILURE_PATTERNS, the OPT size rule)",
+   "why": "what counts as an early failure is unchanged"
+  },
+  {
+   "site": "P7_PARITY.md rows 1-4, 6, 7",
+   "why": "their own commits and pins (rows 1 and 7 change nothing)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured": "tests/test_p7c_classify.py part 4 (one case per early pattern, in-process; one OOM kill across run_monitoring_cycle and a later check_queue_status gives exactly one sbatch; callback mode early_failure as a subprocess) and part 7 (the two corpus files whole)",
+  "parity": "P7_PARITY.md section 1 row 5; section 5 per-row note 5"
+ }
+}

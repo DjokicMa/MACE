@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "id": "P3M-B-help-paths",
+  "status": "listed",
+  "phase": "P3M",
+  "wp": "P3M-B",
+  "title": "Help text, the GUESSPNOSO how-to and the GUI's default-source notes name the moved files' paths",
+  "what_changes": "Decision 46 (P3M-B, W20): the three --help texts that point at the charged-systems section (CRYSTALOptToD12's group title, NewCifToD12's and ion_charges' epilogs, so also `mace opt2d12 --help`, `mace convert --help` and `mace ions --help`) and CRYSTALOptToD12's GUESSPNOSO refusal how-to name mace/codes/crystal/d12/README.md instead of Crystal_d12/README.md; the GUI's three default-source notes (mace/gui/server.py mace_defaults) name mace/codes/crystal/d12/d12_constants.py and mace/codes/crystal/d12/d12_config.py. Nothing else in those texts changes (the --help bytes are the base's with that one substitution; argparse does not rewrap a group title and the epilogs are raw text). Golden item 9 holds the how-to in its builder and batch cases (one V1 class: the README path only); item 10's setup_tables@json records the GUI's CLI_SOURCES, which gains the two package folders after Crystal_d3 (one V1 class), so edits in the moved modules also refresh the GUI's cached CLI answers.",
+  "upgrading": "Help text and the GUI's default-source notes now name `mace/codes/crystal/d12/README.md` and the moved module files; the old `Crystal_d12/` and `Crystal_d3/` paths keep working until after MACE 1.2.0.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-29",
+    "quote": "17 this should be generalized and all crystal specific stuff move into the code spexific folders",
+    "answered_at": "2026-10-29T01:07:22.142Z",
+    "source": ".planning/1.1.7/SPEC_1_1_7.md:65 (decision 46; and 2026-10-29T01:15:09.373Z, \"17 Yes\"), as quoted in tests/data/listed_changes/P3M-move.json; the help-path rewrite: CRT-W16's ruling on W16 section 6.1 Q3, .planning/1.1.7/briefs/W16/CRT-W16.md:81, \"(c) in W16, (b) in P3M-B, approved\""
+  },
+  "golden": {
+    "item_09": [
+      "batch@out",
+      "builder-custom__OPT-SP-TAU-TRANSPORT__d12",
+      "builder__charge_analysis__cif",
+      "builder__charge_analysis__d12",
+      "builder__combined_analysis__cif",
+      "builder__combined_analysis__d12",
+      "builder__complete__cif",
+      "builder__complete__d12",
+      "builder__double_opt__cif",
+      "builder__double_opt__d12",
+      "builder__full_electronic__cif",
+      "builder__full_electronic__d12",
+      "builder__opt_sp__cif",
+      "builder__opt_sp__d12",
+      "builder__opt_sp_freq__cif",
+      "builder__opt_sp_freq__d12",
+      "builder__transport_analysis__cif",
+      "builder__transport_analysis__d12"
+    ],
+    "item_10": [
+      "setup_tables@json"
+    ]
+  },
+  "cases": [
+    {
+      "id": "help-opt2d12-script",
+      "kind": "constructed",
+      "call": "listed_p3m_b:help_paths",
+      "text": "--help",
+      "text_file": null,
+      "args": [
+        "Crystal_d12/CRYSTALOptToD12.py"
+      ],
+      "kwargs": {},
+      "note": "--help names the README at its new path; every other byte is the base's (tests/test_ps_bootstrap.py and tests/test_p6a_parsers_split.py pin the bytes, the base bytes with one substitution)",
+      "before": [
+        true,
+        false
+      ],
+      "expect": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "help-cif2d12-script",
+      "kind": "constructed",
+      "call": "listed_p3m_b:help_paths",
+      "text": "--help",
+      "text_file": null,
+      "args": [
+        "Crystal_d12/NewCifToD12.py"
+      ],
+      "kwargs": {},
+      "note": "--help names the README at its new path; every other byte is the base's (tests/test_ps_bootstrap.py and tests/test_p6a_parsers_split.py pin the bytes, the base bytes with one substitution)",
+      "before": [
+        true,
+        false
+      ],
+      "expect": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "help-ions-script",
+      "kind": "constructed",
+      "call": "listed_p3m_b:help_paths",
+      "text": "--help",
+      "text_file": null,
+      "args": [
+        "Crystal_d12/ion_charges.py"
+      ],
+      "kwargs": {},
+      "note": "--help names the README at its new path; every other byte is the base's (tests/test_ps_bootstrap.py and tests/test_p6a_parsers_split.py pin the bytes, the base bytes with one substitution)",
+      "before": [
+        true,
+        false
+      ],
+      "expect": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "help-mace-opt2d12",
+      "kind": "constructed",
+      "call": "listed_p3m_b:help_paths",
+      "text": "--help",
+      "text_file": null,
+      "args": [
+        "mace_cli opt2d12"
+      ],
+      "kwargs": {},
+      "note": "--help names the README at its new path; every other byte is the base's (tests/test_ps_bootstrap.py and tests/test_p6a_parsers_split.py pin the bytes, the base bytes with one substitution)",
+      "before": [
+        true,
+        false
+      ],
+      "expect": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "help-mace-convert",
+      "kind": "constructed",
+      "call": "listed_p3m_b:help_paths",
+      "text": "--help",
+      "text_file": null,
+      "args": [
+        "mace_cli convert"
+      ],
+      "kwargs": {},
+      "note": "--help names the README at its new path; every other byte is the base's (tests/test_ps_bootstrap.py and tests/test_p6a_parsers_split.py pin the bytes, the base bytes with one substitution)",
+      "before": [
+        true,
+        false
+      ],
+      "expect": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "guesspnoso-howto",
+      "kind": "constructed",
+      "call": "listed_p3m_b:guesspnoso_howto",
+      "text": "-",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the GUESSPNOSO refusal's how-to (CRYSTALOptToD12.GUESSPNOSO_HOWTO, printed in the refusal, not in --help)",
+      "before": [
+        true,
+        false
+      ],
+      "expect": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "gui-default-source",
+      "kind": "constructed",
+      "call": "listed_p3m_b:defaults_source",
+      "text": "-",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the GUI's default-source note for the functional (mace/gui/server.py mace_defaults); the two basis-set notes name mace/codes/crystal/d12/d12_config.py the same way",
+      "before": "Crystal_d12/d12_constants.py",
+      "expect": "mace/codes/crystal/d12/d12_constants.py"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/calculations/deviations.py:337, :434 (the two deviation sources naming Crystal_d3/CRYSTALOptToD3.py)",
+      "why": "citations in the style of the other rows, copied into tests/data/defaults_deviations.md and the planning table DEFAULTS_DEVIATIONS.md; the path still resolves through its stand-in (README W20 section 6.2 Q-b2 (b)); owner the contract fixer or the stand-in removal"
+    },
+    {
+      "site": "docs link texts naming Crystal_d12/README.md or Crystal_d3/README.md (README.md, docs/cli.md, docs/citations.md, DOCUMENTATION.md, mace/codes/crystal/d12/example_configs/README.md)",
+      "why": "their targets already point at the package; QL-DOC (W23) rewrites the docs"
+    },
+    {
+      "site": "the old-path compatibility mappings (basis_library.py's old basis-set folders, d3_config's and d12_config's old example_configs paths) and the entry-script paths (engine.get_script_paths, planner, executor, setup_mace.py)",
+      "why": "they name the old path as an accepted input or launch the stand-in by file, which stays until after 1.2.0"
+    },
+    {
+      "site": "CLI_SOURCES' Crystal_d12 and Crystal_d3 entries (mace/gui/clirun.py)",
+      "why": "kept, so an edit of a stand-in still refreshes the cache; the two package folders are added after them"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "c6fbd8d4 (the W20 base); cases and goldens measured at the base and the head on HPCC dev nodes",
+    "help_bytes": "each head --help equals sed 's#Crystal_d12/README.md#mace/codes/crystal/d12/README.md#' of the base capture, byte for byte (cmp)"
+  }
+}

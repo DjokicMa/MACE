@@ -13,7 +13,7 @@ from test_setup_soc_api import HFO_CIF, INAS_CIF, PBTE_CIF, SOC_READY
 
 pytest.importorskip("ase")
 sys.path.insert(0, str(SU.H.REPO_ROOT))
-import soc_ecp  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp  # noqa: E402
 
 CORPUS = SU.H.REPO_ROOT / "test"
 TIPBO3_SP = "SP/TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized"

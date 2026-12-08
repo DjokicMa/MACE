@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 
 AG_BASIS = ["247 3", "INPUT", "19. 0 1 2 1 0 0", "0 0 1 2.0 1.0", "1.0 1.0"]
 BR_BASIS = ["35 2", "0 0 1 2.0 1.0", "1.0 1.0"]
@@ -29,7 +29,9 @@ def _out(atoms, spacegroup=225):
 def _deck_data(basis_records=None, basis="POB-TZVP-REV2", k_points="8 16"):
     data = {"functional": "B3LYP-D3", "dispersion": True, "dft_grid": "XLGRID",
             "calculation_type": "OPT", "k_points": k_points,
-            "tolerances": {"TOLINTEG": "7 7 7 7 14", "TOLDEE": 7}}
+            "tolerances": {"TOLINTEG": "7 7 7 7 14", "TOLDEE": 7},
+            # the parser's PPAN (every corpus deck has one); a parent deck without it gives no PPAN
+            "mulliken_analysis": True}
     if basis_records:
         data.update(basis_set_type="EXTERNAL", external_basis_data=basis_records)
     else:
@@ -353,7 +355,7 @@ def test_inputs_whose_decks_share_a_name_are_not_written(batch, tmp_path, capsys
 
 def test_a_deck_is_never_overwritten_within_a_run(batch, tmp_path):
     """The last guard: a deck name already written in this run fails the file."""
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
     reserved = {}
     (tmp_path / "sp").mkdir()
     assert M.process_files("nacl.out", "nacl.d12", config_file="t.json", output_dir="sp",

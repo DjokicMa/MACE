@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "label": "run-116",
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "template": "complete",
+  "steps": {
+    "OPT_1": {
+      "resources": {
+        "ntasks": 16,
+        "partition": "short"
+      },
+      "note": "first step"
+    },
+    "BAND_3": {
+      "resources": {
+        "memory": "48G",
+        "exclude": "node-[1-2]"
+      },
+      "note": "bands"
+    },
+    "FREQ_5": {
+      "resources": {
+        "walltime": "5-00:00:00",
+        "memory_per_cpu": "6G"
+      }
+    }
+  },
+  "execution": {
+    "walltime": "4:00:00",
+    "max_jobs": 50,
+    "auto_progression": true,
+    "job_arrays": {
+      "first_step": true,
+      "max_running": 5
+    }
+  },
+  "description": "every step key and execution key"
+}

@@ -16,10 +16,10 @@ import io
 
 import pytest
 
-import menu_nav
-import d12_calc_basic
-import d12_calc_freq
-import d3_interactive
+from mace.codes.crystal.d12 import menu_nav
+from mace.codes.crystal.d12 import d12_calc_basic
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d3 import d3_interactive
 
 STANDARD = {"toldeg": 0.0003, "toldex": 0.0012, "toldee": 7, "maxcycle": 800}
 
@@ -61,48 +61,48 @@ def opt(**parent):
 # ------------------------------------------------------------ optimization
 
 def test_optimization_straight_through(terminal):
-    t = terminal(["2", "3", "n"])
+    t = terminal(["2", "3", "n", ""])
     assert opt() == {"type": "CELLONLY", "convergence": "Very Tight", "toldeg": 3e-05,
                      "toldex": 0.00012, "toldee": 9, "maxcycle": 800, "maxtradius": None}
-    assert t.reads == 3
+    assert t.reads == 4
     assert "[b=back]" not in t.prompts[0]              # nothing to go back to yet
     assert all(p.rstrip().endswith("[b=back]") for p in t.prompts[1:])
 
 
 def test_back_from_maxtradius_changes_the_convergence_level(terminal):
-    t = terminal(["1", "1", "b", "3", "n"])
+    t = terminal(["1", "1", "b", "3", "n", "", ""])
     got = opt()
     assert got["convergence"] == "Very Tight" and got["toldee"] == 9
     assert got["maxtradius"] is None
-    assert t.reads == 5
+    assert t.reads == 7
     # the question landed on shows what was answered there before
     assert "(previously: 1) [b=back]" in t.prompts[3]
 
 
 def test_back_twice_reaches_the_first_question(terminal):
-    t = terminal(["1", "2", "b", "b", "4", "", "n"])
+    t = terminal(["1", "2", "b", "b", "4", "", "n", ""])
     got = opt()
     assert got["type"] == "ITATOCEL" and got["convergence"] == "Standard"
-    assert t.reads == 7
+    assert t.reads == 8
     assert t.prompts[4].startswith("Enter your choice:")
 
 
 def test_back_inside_custom_tolerances(terminal):
     """'b' at a number prompt goes back one number, never into float()."""
     t = terminal(["1", "4", "0.0001", "b", "0.0002", "0.0008", "8", "back", "9", "400",
-                  "y", "0.1"])
+                  "y", "0.1", "", ""])
     got = opt()
     assert got == {"type": "FULLOPTG", "convergence": "Custom", "toldeg": 0.0002,
                    "toldex": 0.0008, "toldee": 9, "maxcycle": 400, "maxtradius": 0.1}
-    assert t.reads == 12
+    assert t.reads == 14
 
 
 def test_going_back_and_giving_the_same_answers_changes_nothing(terminal):
-    terminal(["6", "2", "y", "0.3"])
+    terminal(["6", "2", "y", "0.3", ""])
     straight = opt()
-    t = terminal(["6", "2", "y", "b", "y", "0.3"])
+    t = terminal(["6", "2", "y", "b", "y", "0.3", ""])
     assert opt() == straight
-    assert t.reads == 6
+    assert t.reads == 7
 
 
 def test_parent_settings_stay_the_defaults_after_going_back(terminal):
@@ -110,23 +110,23 @@ def test_parent_settings_stay_the_defaults_after_going_back(terminal):
     again with 'b'."""
     parent = {"type": "CELLONLY", "toldeg": 1e-4, "toldex": 4e-4, "toldee": 8,
               "maxcycle": 300, "maxtradius": 0.25}
-    t = terminal(["", "", "b", "", "", ""])
+    t = terminal(["", "", "b", "", "", "", ""])
     got = opt(**parent)
     assert got == {"type": "CELLONLY", "maxcycle": 300, "toldeg": 1e-4, "toldex": 4e-4,
                    "toldee": 8, "maxtradius": 0.25}
-    assert t.reads == 6
+    assert t.reads == 7
 
 
 def test_b_at_the_first_question_is_just_an_invalid_answer(terminal):
-    t = terminal(["b", "1", "1", "n"])
+    t = terminal(["b", "1", "1", "n", "", ""])
     assert opt()["type"] == "FULLOPTG"
-    assert t.reads == 4
+    assert t.reads == 6
 
 
 def test_unknown_convergence_level_is_asked_again(terminal):
-    t = terminal(["1", "5", "1", "n"])
+    t = terminal(["1", "5", "1", "n", "", ""])
     assert opt()["convergence"] == "Standard"
-    assert t.reads == 4
+    assert t.reads == 6
 
 
 # ------------------------------------------------------------ single point
@@ -219,7 +219,7 @@ def test_without_a_terminal_there_is_no_back(monkeypatch):
     number prompt is just an invalid number, asked again."""
     monkeypatch.setattr(menu_nav, "_FORCE_ENABLE", False)
     monkeypatch.setattr("sys.stdin", io.StringIO())        # not a TTY
-    answers = ["1", "4", "b", "0.0001", "", "", "", "n"]
+    answers = ["1", "4", "b", "0.0001", "", "", "", "n", "", ""]
     monkeypatch.setattr(menu_nav, "_REAL_INPUT", lambda p="": answers.pop(0))
     got = opt()
     assert got["toldeg"] == 0.0001 and got["convergence"] == "Custom"

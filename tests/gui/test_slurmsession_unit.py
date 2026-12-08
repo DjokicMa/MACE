@@ -118,6 +118,9 @@ def test_scancel_only_the_parsed_id(monkeypatch):
 
 def test_every_slurm_read_goes_through_the_query_layer(monkeypatch):
     from mace.cluster import query
+    # the backend this test means: SLURM (the reads below are squeue's and scontrol's), never the local queue
+    # (its folder below os.devnull, as the suite default), so it holds with the default off too
+    monkeypatch.setenv("MACE_LOCAL_QUEUE_DIR", "/dev/null/mace-local-queue")
     keys = []
 
     def spy(key, argv, **kw):

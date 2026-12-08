@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "id": "CRY-PROP-b-spolbp-template",
+  "status": "listed",
+  "phase": "P5",
+  "wp": "CRY-PROP-b",
+  "title": "The properties job script keeps a POLARI run's unit 27 and stages units 28 and 29 for a SPOLBP deck",
+  "what_changes": "submit_prop.sh staged only <job>.d3 and <job>.f9 and copied back a fixed list of files, so the unit 27 a POLARI run writes was lost and a SPOLBP deck had nothing to read (CRYSTAL23 manual pp. 361-362: the two POLARI runs save unit 27, the third run reads them as units 28 and 29). Now the script stages <job>.f28 and <job>.f29 beside the deck as fort.28 and fort.29 (each only when it is there) and copies fort.27 back as <job>.f27 (only when the run wrote it). A job with none of these files runs the same commands and leaves the same files (tests/test_cry_prop_spolbp.py, a stand-in for Pproperties, the template with and without the two blocks side by side); the text of every properties job script grows by the lines.",
+  "upgrading": "Properties job scripts written by MACE 1.2.0 keep unit 27 of a POLARI run beside the output (as `<job>.f27`) and stage `<job>.f28` and `<job>.f29` for a SPOLBP deck; a job with none of these files runs as before.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-16",
+    "quote": "7 a",
+    "answered_at": "2026-11-16T14:57:31Z",
+    "question": "May the CRYSTAL properties job script gain two small steps for the spontaneous-polarization calculation (CRY-PROP-b)? (a, recommended) approve the two steps as a listed change, with the Upgrading line ...; (b) add them only to the scripts of the spontaneous-polarization decks; (c) hold the spontaneous-polarization type for 1.2.0",
+    "option": "(a, recommended) approve the two steps as a listed change, with the Upgrading line",
+    "source": "Marcus, 2026-11-16, the hundred-sixteenth round of rulings, item 7 (answer \"7 a\")"
+  },
+  "golden": {
+    "item_04": [
+      "array@other@prop",
+      "array@owner@prop",
+      "run_local@ws@BAND",
+      "run_local@ws@CHARGE+POTENTIAL",
+      "run_local@ws@DOSS",
+      "run_local@ws@ORBITALS",
+      "run_local@ws@TRANSPORT",
+      "run_local@ws_site@BAND",
+      "run_local@ws_site@CHARGE+POTENTIAL",
+      "run_local@ws_site@DOSS",
+      "run_local@ws_site@ORBITALS",
+      "run_local@ws_site@TRANSPORT",
+      "submit@other@BAND",
+      "submit@other@CHARGE+POTENTIAL",
+      "submit@other@DOSS",
+      "submit@other@ORBITALS",
+      "submit@other@TRANSPORT",
+      "submit@owner@BAND",
+      "submit@owner@CHARGE+POTENTIAL",
+      "submit@owner@DOSS",
+      "submit@owner@ORBITALS",
+      "submit@owner@TRANSPORT",
+      "submit@ws@BAND",
+      "submit@ws@CHARGE+POTENTIAL",
+      "submit@ws@DOSS",
+      "submit@ws@ORBITALS",
+      "submit@ws@TRANSPORT",
+      "submit@ws_res@BAND",
+      "submit@ws_res@CHARGE+POTENTIAL",
+      "submit@ws_res@DOSS",
+      "submit@ws_res@ORBITALS",
+      "submit@ws_res@TRANSPORT",
+      "submit@ws_site@BAND",
+      "submit@ws_site@CHARGE+POTENTIAL",
+      "submit@ws_site@DOSS",
+      "submit@ws_site@ORBITALS",
+      "submit@ws_site@TRANSPORT",
+      "submit_i@other@prop",
+      "submit_i@owner@prop",
+      "submit_i@ws_site@prop",
+      "submit_walltime@other@prop",
+      "submit_walltime@owner@prop",
+      "submit_walltime@ws_site@prop"
+    ],
+    "item_05": [
+      "charge_analysis-cif@launch",
+      "charge_analysis-d12@launch",
+      "charge_analysis-d12@plan",
+      "combined_analysis-cif@launch",
+      "combined_analysis-d12@launch",
+      "combined_analysis-d12@plan",
+      "complete-cif@launch",
+      "complete-d12@launch",
+      "complete-d12@plan",
+      "full_electronic-cif@launch",
+      "full_electronic-d12@launch",
+      "full_electronic-d12@plan",
+      "transport_analysis-cif@launch",
+      "transport_analysis-d12@launch",
+      "transport_analysis-d12@plan"
+    ],
+    "item_16": [
+      "charge_analysis-EC@cif",
+      "charge_analysis-EC@d12",
+      "charge_analysis-diamond@cif",
+      "charge_analysis-diamond@d12",
+      "charge_analysis-hBN@cif",
+      "charge_analysis-hBN@d12",
+      "charge_analysis-polyacetylene@cif",
+      "charge_analysis-polyacetylene@d12",
+      "combined_analysis-diamond@cif",
+      "combined_analysis-diamond@d12",
+      "combined_analysis-hBN@cif",
+      "combined_analysis-hBN@d12",
+      "combined_analysis-polyacetylene@cif",
+      "combined_analysis-polyacetylene@d12",
+      "complete-diamond@cif",
+      "complete-diamond@d12",
+      "complete-hBN@cif",
+      "complete-hBN@d12",
+      "complete-polyacetylene@cif",
+      "complete-polyacetylene@d12",
+      "custom__after-props-diamond@d12",
+      "custom__after-props-hBN@d12",
+      "custom__after-props-polyacetylene@d12",
+      "custom__d3-after-opt-EC@d12",
+      "custom__d3-after-opt-diamond@d12",
+      "custom__d3-after-opt-hBN@d12",
+      "custom__d3-after-opt-polyacetylene@d12",
+      "custom__orbitals-sp-EC@d12",
+      "custom__orbitals-sp-diamond@d12",
+      "custom__orbitals-sp-hBN@d12",
+      "custom__orbitals-sp-polyacetylene@d12",
+      "custom__tau-diamond@d12",
+      "full_electronic-diamond@d12",
+      "full_electronic-hBN@d12",
+      "full_electronic-polyacetylene@d12",
+      "transport_analysis-diamond@d12",
+      "transport_analysis-hBN@d12",
+      "transport_analysis-polyacetylene@d12"
+    ]
+  },
+  "cases": [
+    {
+      "id": "staging",
+      "kind": "repo",
+      "call": "test_cry_prop_spolbp:listed_template_lines",
+      "text": "submit_prop.sh",
+      "text_file": null,
+      "args": [
+        "[ -f \"$DIR/$JOB.f2"
+      ],
+      "kwargs": {},
+      "before": [],
+      "expect": [
+        "[ -f \"$DIR/$JOB.f28\" ] && cp \"$DIR/$JOB.f28\" \"$scratch/$JOB/fort.28\"",
+        "[ -f \"$DIR/$JOB.f29\" ] && cp \"$DIR/$JOB.f29\" \"$scratch/$JOB/fort.29\""
+      ]
+    },
+    {
+      "id": "copy-back",
+      "kind": "repo",
+      "call": "test_cry_prop_spolbp:listed_template_lines",
+      "text": "submit_prop.sh",
+      "text_file": null,
+      "args": [
+        "[ -f fort.27 ]"
+      ],
+      "kwargs": {},
+      "before": [],
+      "expect": [
+        "[ -f fort.27 ] && cp fort.27 \"$DIR/$JOB.f27\""
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/submission/submitcrystal23.sh",
+      "why": "the SCF script runs no POLARI or SPOLBP"
+    },
+    {
+      "site": "the staging of <job>.d3 and <job>.f9 and every other copy-back line of submit_prop.sh",
+      "why": "unchanged"
+    }
+  ],
+  "parity_pins_moved": [
+    "tests/test_p5b_site_owners.py TEMPLATE_SHA256 prop",
+    "tests/test_site_jobscript.py TEMPLATE_SHA256 submit_prop.sh",
+    "tests/data/site_g_golden.json",
+    "tests/data/array_default_golden/*.json"
+  ],
+  "evidence": {
+    "manual": "CRYSTAL23 manual sec. 14.18, pp. 361-362",
+    "hpcc": "POLARI writes fort.27 under Pproperties; SPOLBP reads fort.28, fort.29 and a fort.9 (HPCC dev-amd24, 2026-11-18, diamond and KNbO3)"
+  }
+}

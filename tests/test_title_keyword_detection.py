@@ -170,7 +170,7 @@ def test_formula_update_still_treats_real_opt_decks_as_opt():
     ("DOSS/*BULK_OPTGEOM*_doss.out", "SP"),
 ])
 def test_title_trap_outputs_are_not_optimizations(extractor, pattern, expected):
-    from CrystalOutToCif import CrystalOutToCifConverter
+    from mace.codes.crystal.d12.CrystalOutToCif import CrystalOutToCifConverter
     for out in _traps(pattern):
         content = out.read_text(errors="ignore")
         assert 'OPTGEOM' in content  # the trap: only in the echoed title

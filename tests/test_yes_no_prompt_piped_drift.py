@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-import d12_constants
+from mace.codes.crystal.d12 import d12_constants
 from conftest import REPO_ROOT
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -33,7 +33,7 @@ def test_cif2d12_stops_on_answers_out_of_step(tmp_path):
         capture_output=True, text=True, timeout=300)
     log = r.stdout + r.stderr
     assert r.returncode != 0, log[-3000:]
-    assert "not a terminal" in log
+    assert "the piped answers are out of step with the questions" in log
     assert not list((tmp_path / "out").glob("*.d12"))
 
 

@@ -14,9 +14,9 @@ import pytest
 
 from conftest import REPO_ROOT
 
-import CRYSTALOptToD12 as M
-import soc_ecp as S
-from basis_file_check import basis_block_problem
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import soc_ecp as S
+from mace.codes.crystal.d12.basis_file_check import basis_block_problem
 from test_soc_decks import (I_AE, PBTE, SOC_PARENT, _basis, _deck, _library_block,  # noqa: F401
                             cif2d12)
 from test_soc_stutsc import opt2d12_parent  # noqa: F401
@@ -47,7 +47,7 @@ def test_the_bi_block_is_pinned_and_is_maces_bi_valence_basis():
 
 
 def test_the_library_records_where_each_set_came_from():
-    text = (REPO_ROOT / "Crystal_d12" / "basis_sets" / f"{FAMILY}.lib").read_text()
+    text = (REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / f"{FAMILY}.lib").read_text()
     assert text.count("#%record ") == len(COVERED)
     assert text.count("#%  doi 10.1002/jcc.26839") == len(COVERED)
     assert "#%  url https://www.crystal.unito.it/Basis_Sets/bismuth.html#Bi_pob_TZVP_rev2_SOC" in text
@@ -57,7 +57,7 @@ def test_the_library_records_where_each_set_came_from():
 
 
 def test_a_record_that_breaks_the_grammar_is_refused(monkeypatch):
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     bad = "282 3\nSTUTSC\n0 0 1 2.0 1.0\n1.0 1.0\n"
     monkeypatch.setattr(basis_library, "soc_basis_elements", lambda: [82])
     monkeypatch.setattr(basis_library, "soc_basis_record", lambda z: bad)
@@ -96,7 +96,7 @@ def test_all_electron_atoms_keep_their_block_with_a_note():
 def test_a_heavy_all_electron_atom_is_warned_with_soc_basis_too():
     """F2-3: with soc_basis, an all-electron Br (Z = 35) only got a mild note;
     the default path's Z >= 31 warning (its 4p splitting is missing) applies."""
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     br = basis_library.read_record("full.basis.triplezeta", 35).strip().splitlines()
     notes = []
     S.soc_deck(_deck(_library_block(282) + br), log=notes.append, basis=FAMILY)

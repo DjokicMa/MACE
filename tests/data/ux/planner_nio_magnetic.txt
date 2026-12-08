@@ -1,0 +1,15 @@
+Use default CIF conversion settings? [Y/n]: [i] Using default settings for CIF conversion:
+[i]   Method: DFT/HSE06-D3
+[i]   Basis set: POB-TZVP-REV2 (internal)
+[i]   Calculation: SP (Single point energy)
+[i]   Dimensionality: 3D (bulk) (detected): CRYSTAL
+[i]   Symmetry: Use CIF symmetry information
+1 of 1 files holds elements that can carry a magnetic moment (Ni).
+  1: Not set (spin-polarized, no starting pattern)
+  2: Nonmagnetic (no spin)
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom (not available: one structure at a time)
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).

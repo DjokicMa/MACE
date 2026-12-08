@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "id": "CRY-SET1a-floors",
+  "status": "listed",
+  "phase": "P2-B",
+  "wp": "CRY-SET1a",
+  "title": "An explicit TOLDEE or MAXCYCLE below a module's floor is written as given, with a warning",
+  "what_changes": "ELASTIC/EOS/CPHF decks raise TOLDEE to 8, QHA to 10 and phonopy's displaced supercells to 10; FREQ and the modules raise SCF MAXCYCLE to 200. A value set for this deck is now written as given, with a warning in the shape of the plan's MAXCYCLE warning (\"Warning: SCF TOLDEE 6 as set, below the 8 an ELASTIC deck otherwise gets ...\"): a typed TOLDEE (the SCF tolerance's Custom route) or MAXCYCLE that differs from the one offered, a step's tolerance_modifications TOLDEE or scf_modifications TOLDEE. With no explicit value (the parent's tolerances) the floor applies as before.",
+  "upgrading": "An explicit TOLDEE or SCF MAXCYCLE below an ELASTIC, EOS, QHA, CPHF, PHONOPY or FREQ deck's floor (a typed answer, a step's `tolerance_modifications` or `scf_modifications`) is written as given, with a warning; the parent's own values are still raised to the floor.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it",
+    "answered_at": "2026-10-30T00:00:00Z",
+    "source": "decision 58 / C12, Marcus, 2026-10-30 (third round of rulings, item C12): \"Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it\" (the reply's time of day is not recorded: answered_at is its date)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "elastic-explicit",
+      "kind": "constructed",
+      "call": "listed_cry_set1a:toldee",
+      "text": "{\"TOLINTEG\": \"7 7 7 7 14\", \"TOLDEE\": 6}",
+      "text_file": null,
+      "args": [
+        "ELASTIC",
+        true
+      ],
+      "kwargs": {},
+      "note": "TOLDEE 6 set for an ELASTIC deck",
+      "before": {
+        "TOLDEE": 8,
+        "warning": false
+      },
+      "expect": {
+        "TOLDEE": 6,
+        "warning": true
+      }
+    },
+    {
+      "id": "elastic-parent",
+      "kind": "constructed",
+      "call": "listed_cry_set1a:toldee",
+      "text": "{\"TOLINTEG\": \"7 7 7 7 14\", \"TOLDEE\": 6}",
+      "text_file": null,
+      "args": [
+        "ELASTIC",
+        false
+      ],
+      "kwargs": {},
+      "note": "the parent's TOLDEE 6: raised to 8 as before",
+      "before": {
+        "TOLDEE": 8,
+        "warning": false
+      },
+      "expect": {
+        "TOLDEE": 8,
+        "warning": false
+      }
+    },
+    {
+      "id": "qha-explicit",
+      "kind": "constructed",
+      "call": "listed_cry_set1a:toldee",
+      "text": "{\"TOLDEE\": 8}",
+      "text_file": null,
+      "args": [
+        "QHA",
+        true
+      ],
+      "kwargs": {},
+      "note": "TOLDEE 8 set for a QHA deck (floor 10)",
+      "before": {
+        "TOLDEE": 10,
+        "warning": false
+      },
+      "expect": {
+        "TOLDEE": 8,
+        "warning": true
+      }
+    },
+    {
+      "id": "phonopy-explicit",
+      "kind": "constructed",
+      "call": "listed_cry_set1a:toldee",
+      "text": "{\"TOLDEE\": 7}",
+      "text_file": null,
+      "args": [
+        "PHONOPY",
+        true
+      ],
+      "kwargs": {},
+      "note": "TOLDEE 7 set for phonopy's supercells (floor 10)",
+      "before": {
+        "TOLDEE": 10,
+        "warning": false
+      },
+      "expect": {
+        "TOLDEE": 7,
+        "warning": true
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "TIGHT_SCF_MIN_MAXCYCLE for a parent's value",
+      "why": "still raised: the floor is for values nobody set for this deck"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "manual": "CRYSTAL23 manual p. 291 (the modules set TOLDEE 8), p. 127 (FREQCALC's 10)"
+  }
+}

@@ -1,0 +1,16 @@
+{
+ "recorded": "2026-11-16",
+ "slurm": "26.05.3",
+ "source": "briefs/P456/CRT-PX-ACCT.md section 0, measurements H1-H4 (MSU HPCC, read-only, counts only); the shape is recorded, every account name is a placeholder",
+ "commands": {
+  "assoc": "sacctmgr -nP show assoc user=<user> format=account",
+  "default": "sacctmgr -nP show user <user> format=defaultaccount"
+ },
+ "shape": "(ii) H3: the open default and two other accounts (633 users): the site-wide one and one buy-in",
+ "assoc": [
+  "open_q",
+  "site_q",
+  "lab_q"
+ ],
+ "default_account": "open_q"
+}

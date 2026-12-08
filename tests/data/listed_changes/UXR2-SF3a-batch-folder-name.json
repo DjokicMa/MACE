@@ -1,0 +1,62 @@
+{
+ "schema": 1,
+ "id": "UXR2-SF3a-batch-folder-name",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-SF3a",
+ "title": "Batch Setup's folder name follows the calculation until it is typed",
+ "what_changes": "1.1.6 proposed the batch folder name batch_<calc>_<date> once, at the first Preview, and kept it after the calculation changed (a batch changed to SP still wrote batch_FREQ_...). The proposed name now follows the calculation (and the code) chosen in step 2 until the user types a name; a typed name is kept (U-052).",
+ "upgrading": "Batch Setup's folder name now follows the calculation you pick until you type a name of your own.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w8.md D.4"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "panel-name-follows-the-calculation",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/static/js/batch/panel.js",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "if (!s.nameEdited) s.name = defaultName(s);",
+     "S().nameEdited = true;",
+     "if (!s.name) { const t = new Date()"
+    ]
+   },
+   "before": [
+    false,
+    false,
+    true
+   ],
+   "expect": [
+    true,
+    true,
+    false
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a name the user typed",
+   "why": "kept as typed, as in 1.1.6"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/static/js/batch/panel.js:96 (the name set once, when empty, at the first Preview); the markers measured at b2eb67b9e and at the tip",
+  "commits": "UXR2-SF3a (rows 1 and 4, 6e6f4b392, c6c662658), merged in wave 8",
+  "tests": [
+   "tests/gui/test_uxr2_SF3a_batch_e2e.py"
+  ],
+  "sentence": "SF3a (no S-id)"
+ }
+}

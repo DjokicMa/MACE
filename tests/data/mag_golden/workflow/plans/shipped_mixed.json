@@ -1,0 +1,133 @@
+{
+ "plan": {
+  "cif_conversion_config": {
+   "basis_set": "POB-TZVP-REV2",
+   "basis_set_type": "INTERNAL",
+   "calculation_type": "OPT",
+   "dft_functional": "HSE06",
+   "dft_grid": "XLGRID",
+   "fmixing": 30,
+   "is_spin_polarized": true,
+   "method": "DFT",
+   "optimization_settings": {
+    "MAXCYCLE": 800,
+    "TOLDEE": 7,
+    "TOLDEG": 0.0003,
+    "TOLDEX": 0.0012
+   },
+   "optimization_type": "FULLOPTG",
+   "scf_maxcycle": 800,
+   "scf_method": "DIIS",
+   "symmetry_handling": "CIF",
+   "tolerances": {
+    "TOLDEE": 7,
+    "TOLINTEG": "7 7 7 7 14"
+   },
+   "use_dispersion": true,
+   "use_smearing": false,
+   "write_only_unique": true
+  },
+  "execution_settings": {
+   "auto_progression": true,
+   "enable_material_tracking": true,
+   "max_concurrent_jobs": null
+  },
+  "input_directory": "TMP/suite/2-dense-3d/diamond/OPT",
+  "input_files": {
+   "cif": [
+    "TMP/suite/2-dense-3d/diamond/OPT/diamond_opt.cif"
+   ],
+   "d12": []
+  },
+  "input_type": "cif",
+  "label": "mixed-lammps-qe-crystal",
+  "mode": "quick_start",
+  "plan_version": 2,
+  "spec": {
+   "label": "mixed-lammps-qe-crystal",
+   "source": "TMP/wf/spec.json",
+   "spec_version": 2,
+   "template": null
+  },
+  "step_configurations": {
+   "MD_1": {
+    "calculation_type": "MD",
+    "code": "lammps"
+   },
+   "OPT_2": {
+    "calculation_type": "OPT",
+    "code": "qe",
+    "handoff": {
+     "frame": "last",
+     "md_supercell": "use"
+    }
+   },
+   "SP_3": {
+    "calculation_type": "SP",
+    "inherit_settings": true,
+    "slurm_config": {
+     "modules": {},
+     "resources": {
+      "account": null,
+      "account_source": "none",
+      "memory_per_cpu": "4G",
+      "ntasks": 32,
+      "walltime": "3-00:00:00"
+     },
+     "scripts": {
+      "submitcrystal23.sh": {
+       "calculation_type": "SP",
+       "resources": {
+        "account": null,
+        "account_source": "none",
+        "memory_per_cpu": "4G",
+        "ntasks": 32,
+        "walltime": "3-00:00:00"
+       },
+       "source_script": "submitcrystal23.sh",
+       "step_specific_name": "submitcrystal23_sp_3.sh",
+       "workflow_id": null
+      }
+     }
+    },
+    "source": "CRYSTALOptToD12.py"
+   }
+  },
+  "workflow_id": "WID",
+  "workflow_sequence": [
+   "MD",
+   "OPT",
+   "SP"
+  ]
+ },
+ "spec": {
+  "execution": {
+   "auto_progression": true
+  },
+  "inputs": {
+   "files": [
+    "TMP/suite/2-dense-3d/diamond/OPT/diamond_opt.cif"
+   ],
+   "type": "cif"
+  },
+  "label": "mixed-lammps-qe-crystal",
+  "sequence": [
+   "MD",
+   "OPT",
+   "SP"
+  ],
+  "steps": {
+   "MD_1": {
+    "code": "lammps"
+   },
+   "OPT_2": {
+    "code": "qe",
+    "handoff": {
+     "frame": "last",
+     "md_supercell": "use"
+    }
+   }
+  },
+  "version": 2
+ }
+}

@@ -80,4 +80,6 @@ def test_slab_in_a_box_shows_the_hint(app):
     U.open_doc(drv, "dim/layer.cif")
     hint = H.wait(drv, "const e = document.getElementById('s-dim-hint'); return e && e.textContent", 10)
     assert hint.startswith("Looks like a slab (vacuum ") and "along c" in hint, hint
+    title = drv.execute_script("return document.getElementById('s-dim-hint').title")
+    assert "between atom surfaces" in title and "along c" in title, title
     U.no_errors(drv)

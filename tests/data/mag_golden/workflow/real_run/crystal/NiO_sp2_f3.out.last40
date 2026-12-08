@@ -1,0 +1,40 @@
+   4 NI  28 -1.690 -0.000  0.000 -0.004 -0.005  0.029  0.000 -0.007 -1.521
+                   -0.210  0.027  0.000
+
+ OVERLAP POPULATION CONDENSED TO ATOMS FOR FIRST   6 NEIGHBORS
+
+ ATOM A   1 O    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  3 NI   (  0  0  0)     3.940     2.085    -0.015
+                  2 O    (  0  0  0)     5.572     2.949    -0.000
+                  4 NI   ( -1 -1  0)     6.824     3.611     0.000
+                  2 O    (  1  0 -1)     7.880     4.170     0.000
+                  4 NI   ( -1  0 -1)     8.810     4.662     0.000
+                  1 O    ( -1  0  0)     9.651     5.107    -0.000
+
+ ATOM A   3 NI   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 O    (  0  0  0)     3.940     2.085    -0.015
+                  4 NI   ( -1  0  0)     5.572     2.949    -0.000
+                  1 O    (  0  0 -1)     6.824     3.611    -0.000
+                  4 NI   ( -1 -1  1)     7.880     4.170     0.000
+                  1 O    ( -1  0  0)     8.810     4.662    -0.000
+                  3 NI   ( -1  0  0)     9.651     5.107    -0.000
+
+ ATOM A   4 NI   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 O    (  1  0  0)     3.940     2.085     0.015
+                  3 NI   (  1  0  0)     5.572     2.949    -0.000
+                  1 O    (  1  1  0)     6.824     3.611     0.000
+                  3 NI   (  1  1 -1)     7.880     4.170     0.000
+                  1 O    (  1  0  1)     8.810     4.662     0.000
+                  4 NI   ( -1  0  0)     9.651     5.107     0.000
+ EIGENVECTORS IN FORTRAN UNIT  8
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      401.04 TCPU      400.03
+ EEEEEEEEEE TERMINATION  DATE 05 12 2026 TIME 01:47:57.7
+NODE    0 CPU TIME =       400.029
+NODE    1 CPU TIME =       400.346
+NODE    2 CPU TIME =       400.364
+NODE    3 CPU TIME =       400.361
+NODE    4 CPU TIME =       400.156
+NODE    5 CPU TIME =       400.372
+NODE    6 CPU TIME =       400.391
+NODE    7 CPU TIME =       400.366
+    TOTAL CPU TIME =      3202.385

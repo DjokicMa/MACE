@@ -79,13 +79,31 @@ def world(tmp_path):
             pass
 
 
-class Connect:
-    """A `mace gui connect` subprocess; its output collected in a thread."""
+# The seam for connect.random_port (FIX-P3R EFG-9a): mace_cli runs as __main__ under runpy, after random_port is set to
+# answer the given ports first (then its own); argv: -c SEAM <mace_cli> <port,port,...> <mace_cli's arguments>
+RANDOM_PORT_SEAM = """
+import runpy, sys
+cli, picks = sys.argv[1], [int(x) for x in sys.argv[2].split(",")]
+sys.argv = [cli] + sys.argv[3:]
+sys.path.insert(0, str(__import__("pathlib").Path(cli).resolve().parent))
+from mace.gui import connect as C
+own = C.random_port
+C.random_port = lambda rng=None: picks.pop(0) if picks else own(rng)
+runpy.run_path(cli, run_name="__main__")
+"""
 
-    def __init__(self, w, *extra, hop="jump", tty=False, script=False):
+
+class Connect:
+    """A `mace gui connect` subprocess; its output collected in a thread. ports: the first answers of
+    connect.random_port (RANDOM_PORT_SEAM), two per try: the node's port, then the gateway's."""
+
+    def __init__(self, w, *extra, hop="jump", tty=False, script=False, ports=()):
         lp = H.free_port()
         if script:
             argv = ["bash", str(REPO / "scripts" / "mace-gui-connect.sh")]
+        elif ports:
+            argv = [sys.executable, "-c", RANDOM_PORT_SEAM, str(REPO / "mace_cli"), ",".join(map(str, ports)),
+                    "--no-banner", "gui", "connect"]
         else:
             argv = [sys.executable, str(REPO / "mace_cli"), "--no-banner", "gui", "connect"]
         argv += ["--gateway", "fakegw", "--node", "n1", "--dir", str(w["data"]), "--no-open", "--hop", hop,
@@ -292,3 +310,68 @@ def test_bash_script_through_the_fake_ssh(world):
     left = [p for p in Path(os.environ.get("TMPDIR", "/tmp")).glob("mace-gui-connect.*")
             if p.stat().st_mtime > time.time() - 120]
     assert not left
+
+
+# ssh's own lines when the nested hop's port on the gateway is taken (the gateway here is this computer, so any
+# other test's server can hold it): recorded from the case above on dev-intel18, the port number as it was
+GATEWAY_PORT_BUSY = ["bind [127.0.0.1]:33600: Address already in use",
+                     "channel_setup_fwd_listener_tcpip: cannot listen to port: 33600",
+                     "Could not request local forwarding."]
+
+
+def test_a_busy_gateway_port_of_the_nested_hop_is_tried_again():
+    """`mace gui connect` picks the gateway's port itself (connect.random_port): one that is taken there is a busy
+    port, which connect answers with another port (as for the node's), not "ssh could not connect"."""
+    from mace.gui import connect as C
+    kind, msg = C.classify_failure(255, GATEWAY_PORT_BUSY, "n1", "fakegw", [], hop="nested", gateway_port=33600)
+    assert kind == "port-busy" and msg == "Port 33600 is busy on fakegw; trying another.", (kind, msg)
+    # this computer's own port (--local-port) is not the gateway's: the answer stays ssh's
+    kind, msg = C.classify_failure(255, GATEWAY_PORT_BUSY, "n1", "fakegw", [], hop="nested", gateway_port=41000)
+    assert kind != "port-busy", (kind, msg)
+
+
+def _held_port():
+    """A port this test holds open on 127.0.0.1, the fake gateway's own address: its ssh cannot forward on it."""
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+    return s
+
+
+def test_a_busy_gateway_port_is_tried_again_through_the_real_loop(world):
+    """EFG-9a: connect's own loop answers a busy port on the gateway with new ports (not only the classification
+    above). The first try's gateway port is one this test holds; the second try's are connect's own."""
+    held = _held_port()
+    try:
+        busy = held.getsockname()[1]
+        c = Connect(world, hop="nested", ports=(H.free_port(), busy))
+        url = c.url()
+        assert url.startswith(f"http://127.0.0.1:{c.lp}/s/")
+        text = c.text()
+        assert f"cannot listen to port: {busy}" in text, text
+        assert text.count("Connecting to n1 through fakegw...") == 2, text
+        assert "mace gui connect: " not in text.split("MACE GUI on n1:")[0], text     # no failure line before it
+        c.sigint()
+        c.wait_for(r"Stopped the server on n1\.", 15)
+        assert c.p.wait(10) == 0
+    finally:
+        held.close()
+
+
+def test_the_last_try_on_a_busy_gateway_port_says_it_stops(world):
+    """EFG-9b: when the fourth try's gateway port is busy too, connect ends (rc 1) and its last line says so; it
+    no longer says "trying another" there. Each retry first says why it connects again."""
+    held = _held_port()
+    try:
+        busy = held.getsockname()[1]
+        c = Connect(world, hop="nested", ports=(H.free_port(), busy) * 4)
+        c.wait_for(r"mace gui connect: [^\n]*\n", 120)          # its last line (the retries' lines have no prefix)
+        assert c.p.wait(10) == 1, c.text()
+        lines = [ln for ln in c.text().splitlines() if ln.strip()]
+        assert lines[-1] == (f"mace gui connect: Port {busy} is busy on fakegw; no free port after 4 tries. "
+                             "Run mace gui connect again."), lines
+        assert c.text().count("Connecting to n1 through fakegw...") == 4, lines
+        # the three retries: the busy port named before each next try
+        assert c.text().count(f"Port {busy} is busy on fakegw; trying another.") == 3, lines
+    finally:
+        held.close()

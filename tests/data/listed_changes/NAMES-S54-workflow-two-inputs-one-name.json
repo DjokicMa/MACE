@@ -1,0 +1,184 @@
+{
+ "schema": 1,
+ "id": "NAMES-S54-workflow-two-inputs-one-name",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-b1",
+ "title": "A workflow file's two structure files of one name both run, each under its name with its folder added",
+ "what_changes": "1.1.6 staged both as NiO.cif: the second replaced the first, one structure never ran and nothing was said. mace workflow --spec now settles each CIF's run name (mace.core.names.plan) before anything is written: two CIFs of one name run as <name>_<folder> (NiO_rocksalt, NiO_highP), shown first as a table when the rule acted; a {file, name} entry names a file; a name read as another material is refused (exit status 2). NAMES-b2: mace workflow --interactive and --quick-start settle the run names the same way (two structure files of one name in one folder run as NiO-bulk, NiO-slab, where 1.1.6 ran them as NiO and NiO_2) and keep them in the plan (input_names).",
+ "upgrading": "A workflow file that lists two structure files of one name (`rocksalt/NiO.cif`, `highP/NiO.cif`) now runs both, each under its name with its folder added (`NiO_rocksalt`, `NiO_highP`), and shows the names before it writes anything; 1.1.6 ran one of them and said nothing. A `name` on an input sets the name yourself.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answers 1 and 2, with round 242 item 3; the wording delegated by round 238 (S-54)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "workflow-two-cifs-of-one-name",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:workflow",
+   "text": "seed",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "make": [
+     [
+      "rocksalt/NiO.cif",
+      "rocksalt"
+     ],
+     [
+      "highP/NiO.cif",
+      "highP"
+     ],
+     [
+      "MgO.cif",
+      "MgO"
+     ]
+    ],
+    "files": [
+     "rocksalt/NiO.cif",
+     "highP/NiO.cif",
+     "MgO.cif"
+    ]
+   },
+   "before": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "MgO",
+     "NiO"
+    ],
+    "jobs": 2
+   },
+   "expect": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "MgO",
+     "NiO_highP",
+     "NiO_rocksalt"
+    ],
+    "jobs": 3
+   }
+  },
+  {
+   "id": "workflow-a-name-given",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:workflow",
+   "text": "given",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "make": [
+     [
+      "rocksalt/NiO.cif",
+      "rocksalt"
+     ],
+     [
+      "highP/NiO.cif",
+      "highP"
+     ]
+    ],
+    "files": [
+     "rocksalt/NiO.cif",
+     {
+      "file": "highP/NiO.cif",
+      "name": "NiO_hp"
+     }
+    ]
+   },
+   "before": {
+    "exit": [
+     2
+    ],
+    "runs": [],
+    "jobs": 0
+   },
+   "expect": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "NiO",
+     "NiO_hp"
+    ],
+    "jobs": 2
+   }
+  },
+  {
+   "id": "planner-two-structure-files-of-one-name",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:structures",
+   "text": "planner",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "runs": [
+     "NiO",
+     "NiO_2"
+    ],
+    "jobs": 2
+   },
+   "expect": {
+    "exit": 0,
+    "runs": [
+     "NiO-bulk",
+     "NiO-slab"
+    ],
+    "jobs": 2
+   }
+  },
+  {
+   "id": "quick-start-two-structure-files-of-one-name",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:structures",
+   "text": "quick-start",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "runs": [
+     "NiO",
+     "NiO_2"
+    ],
+    "jobs": 2
+   },
+   "expect": {
+    "exit": 0,
+    "runs": [
+     "NiO-bulk",
+     "NiO-slab"
+    ],
+    "jobs": 2
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "A workflow file without repeated names",
+   "why": "the plan, the copy, --write-plan and --json as before; the check's first line Inputs: N files. only when the rule acted"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-b1 step 0 (a): 1.1.6 (b2eb67b9e) ran 2 of 3 structures, exit 0 (2026-11-28 15:15Z)",
+  "commits": "test 90f362212, fixes 1012698a3, e7d6b2c80 (NAMES-b1 row 1), merged in e53e0d78f",
+  "tests": [
+   "tests/test_names_workflow_cif.py"
+  ],
+  "sentence": "S-54"
+ }
+}

@@ -124,7 +124,7 @@ def test_every_header_folds_and_the_fold_survives_a_reload(drv):
     # folded Files: the other sections keep their place at the top, the footer at the bottom
     drv.execute_script("return window.__mace.profile.flush()")
     drv.refresh()
-    H.wait(drv, "return document.documentElement.dataset.appReady === '1'")
+    H.wait(drv, "return !!document.documentElement && document.documentElement.dataset.appReady === '1'")
     H.wait(drv, "return document.getElementById('files-toggle').getAttribute('aria-expanded') === 'false'", 15)
     assert drv.execute_script("return document.getElementById('file-list').hidden")
     drv.execute_async_script(

@@ -7,6 +7,8 @@ from array_helpers import SP_D12
 from fake_slurm import FakeSlurm
 from test_array_default_path_golden import _env, _mace
 
+from mace.database.materials import MaterialDatabase
+
 
 def _ok(p):
     assert p.returncode == 0, p.stdout[-4000:] + p.stderr[-2000:]
@@ -50,5 +52,6 @@ def test_manager_status_counts_every_task(tmp_path):
         {"id": "4242_4", "array": "4242", "task": 4, "state": "PENDING"},
         {"id": "777", "state": "RUNNING"}]})
     env = _env(tmp_path, fake)
+    MaterialDatabase(str(tmp_path / "materials.db"))     # S-21: --status reads an existing database only
     out = _ok(_mace(tmp_path, env, "manager", "--status")).stdout
     assert "Running Jobs: 2" in out and "Pending Jobs: 3" in out

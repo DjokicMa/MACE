@@ -252,3 +252,25 @@ def test_quota_warning_counts_the_folder(tmp_path, monkeypatch):
         (folder / f"old_{i}.cube").write_text("x")
     r = O.save_job(path=str(d / "h2o_c.molden"), k=1, mos=[5], part="re", cells=[1, 1, 1], quality="preview")
     assert r["folder_files"] == api.WARN_CUBE_FILES + 1 and "1M-file quota" in r["warning"]
+
+
+def test_a_detached_index_is_published(served):
+    """An index that outlasts the route's wait (here wait=0) is a 202 the page follows by the task's
+    events: the task is broadcast and listed (api/tasks, what the page reconciles on a reconnect)."""
+    root, base, _ = served
+    dst = root / "orb" / "h2o_published"
+    if not dst.exists():
+        shutil.copytree(root / "orb" / "h2o", dst)
+    sse = H.sse_events(base)
+    try:
+        sse.wait(lambda e: e[0] == "hello", 10)
+        st, _, r = U.req(base, "api/orbitals?path=orb/h2o_published/h2o_c.molden&wait=0")
+        assert st == 202, (st, r)
+        tid = r["task"]["id"]
+        sse.wait(lambda e: e[0] == "task" and e[1]["id"] == tid and e[1]["state"] == "done", 60)
+        st, _, ts = U.req(base, "api/tasks")
+        assert st == 200 and tid in [t["id"] for t in ts["tasks"]], ts
+        st, _, ix = U.req(base, f"api/tasks/{tid}/result")
+        assert st == 200 and ix["path"] == "orb/h2o_published/h2o_c.molden", (st, ix)
+    finally:
+        sse.close()

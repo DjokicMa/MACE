@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "id": "CODE-FOLLOW-parent-record",
+ "status": "listed",
+ "phase": "P2",
+ "wp": "CODE-FOLLOW",
+ "title": "A follow-up's run record names its parent run",
+ "what_changes": "mace convert --code <code> <finished run> passes the run to write_input (it passed none), and the QE and LAMMPS writers record it in the child's <job>.mace.json: run.parent = {\"path\": the parent's output relative to the child's folder, \"sha256\": that output's hash as read, \"calc_id\": the calc id the queue's materials.db records for it, else null}, and run.geometry_source_calc_id = that calc id. A child of a CIF records nothing new (no run.parent key; its sidecar is byte-equal).",
+ "upgrading": "A follow-up's .mace.json run record gains run.parent (the parent run's path, sha256 and calc id) and sets run.geometry_source_calc_id when the queue knows the parent.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-02",
+  "quote": "the general idea is if you are setting up followup calculations, the subsequent should preserve it unless the user manually wants to make changes",
+  "answered_at": "2026-10-02T19:18:43Z",
+  "source": "Marcus, 2026-10-02: \"the general idea is if you are setting up followup calculations, the subsequent should preserve it unless the user manually wants to make changes\"; the repository's follow-up rule (follow-up decks default to the parent's values) and its rule that the database is the complete record (store enough to analyze without the outputs)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "lammps-child-names-its-parent",
+   "kind": "repo",
+   "call": "listed_code_follow:parent_record",
+   "text": "h3-diamond-opt",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "PL-HP1's h3-diamond-opt run (tests/data/lammps), the child in a sibling folder, no materials.db",
+   "before": {
+    "path": null,
+    "sha256_is_the_output": false,
+    "calc_id": null,
+    "geometry_source_calc_id": null
+   },
+   "expect": {
+    "path": "../parent/job.log",
+    "sha256_is_the_output": true,
+    "calc_id": null,
+    "geometry_source_calc_id": null
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the 27 QE and 17 LAMMPS golden-input folders",
+   "why": "single setups (a CIF source): byte-equal, sidecars included"
+  },
+  {
+   "site": "the workflow engine's follow-up rows",
+   "why": "it sets geometry_source_calc_id on its own route; the writers record run.parent from the same RunHandle"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "probe": "QE F04 child: run.parent {path ../qe3/F04_diamond_relax.pwo, sha256 288fdab1..., calc_id null}",
+  "golden_class": "none"
+ }
+}

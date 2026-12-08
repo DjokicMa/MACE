@@ -35,6 +35,12 @@ def capture_sbatch(tmp_path, monkeypatch):
         f"cp \"$1\" '{captured}'/\n"
         "echo 'Submitted batch job 4242'\n")
     sbatch.chmod(0o755)
+    # the rest of a SLURM MACE knows (scheduler/slurm.py TOOLS: sbatch, squeue, scontrol): squeue lists no job and
+    # scontrol cannot reach the controller (common §5.3 b: with sbatch alone `auto` takes MACE's local queue)
+    for tool, body in (("squeue", "exit 0"),
+                       ("scontrol", "echo 'scontrol: error: Unable to contact slurm controller' >&2; exit 1")):
+        (bindir / tool).write_text(f"#!/bin/bash\n{body}\n")
+        (bindir / tool).chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
     for var in ("MACE_CONTEXT_DIR", "MACE_WORKFLOW_ID", "MACE_ISOLATION_MODE"):
         monkeypatch.delenv(var, raising=False)

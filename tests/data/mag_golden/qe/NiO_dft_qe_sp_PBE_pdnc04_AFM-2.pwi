@@ -1,0 +1,42 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 4
+  ntyp = 3
+  ecutwfc = 98
+  ecutrho = 392
+  nspin = 2
+  starting_magnetization(1) = 0
+  starting_magnetization(2) = 0.1111111111
+  starting_magnetization(3) = -0.1111111111
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 300
+/
+ATOMIC_SPECIES
+  O 15.999000 O_std.upf
+  Ni1 58.693400 Ni_std.upf
+  Ni2 58.693400 Ni_std.upf
+CELL_PARAMETERS angstrom
+  1.47431763875 0.851197685603326 4.8151012450449
+  -1.47431763875 0.851197685603326 4.8151012450449
+  0 -1.70239537120665 4.8151012450449
+ATOMIC_POSITIONS crystal
+  O 0.75 0.75 0.75
+  O 0.25 0.25 0.25
+  Ni1 0 0 0
+  Ni2 0.5 0.5 0.5
+K_POINTS automatic
+  12 12 12 0 0 0

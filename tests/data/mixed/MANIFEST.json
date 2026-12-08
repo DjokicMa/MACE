@@ -1,0 +1,159 @@
+{
+ "gui_builder": {
+  "files": {
+   "gui_check_refused.json": {
+    "bytes": 1468,
+    "sha256": "47c47533a62142e487817c313ec1851bfc4f0e1ba6e506ee7f7852b87628abed"
+   },
+   "gui_spec_v2.json": {
+    "bytes": 211,
+    "sha256": "3705596825a2cca36968ce5eedfaafae536da9f4cc86675c9e25722b240d3143"
+   }
+  }
+ },
+ "smoke_water": {
+  "files": {
+   "stored.json": {
+    "bytes": 2102,
+    "sha256": "c2a787d3b43e495d9672ba6cda7d4fecf8f5d42eaaa05d830394b0839e82b5da",
+    "trim": null,
+    "untrimmed_bytes": 2102,
+    "untrimmed_sha256": "c2a787d3b43e495d9672ba6cda7d4fecf8f5d42eaaa05d830394b0839e82b5da"
+   },
+   "water.cif": {
+    "bytes": 763,
+    "sha256": "49dc9164be583f4ca8516c230ae39f161f66b4b469fc6eec856aafba49e67b88",
+    "trim": null,
+    "untrimmed_bytes": 763,
+    "untrimmed_sha256": "49dc9164be583f4ca8516c230ae39f161f66b4b469fc6eec856aafba49e67b88"
+   },
+   "water_dft_qe_opt_PBE-D3_pdnc04.mace.json": {
+    "bytes": 6655,
+    "sha256": "1d9901f99bba582549e1fccc8af6f3ec3eaa28f42d49539a3a9dc3c36a628629",
+    "trim": "the scratch prefix reads <scratch>",
+    "untrimmed_bytes": 6682,
+    "untrimmed_sha256": "afcee1b3f5b8657e861b84b7e2324475b0e2b352bfb833e24fdaa16954300849"
+   },
+   "water_dft_qe_opt_PBE-D3_pdnc04.pseudo.sha256": {
+    "bytes": 152,
+    "sha256": "24f915904969b9e27447d9c25bcb9436f116054273e6ebc777b3d73db22154eb",
+    "trim": null,
+    "untrimmed_bytes": 152,
+    "untrimmed_sha256": "24f915904969b9e27447d9c25bcb9436f116054273e6ebc777b3d73db22154eb"
+   },
+   "water_dft_qe_opt_PBE-D3_pdnc04.pwi": {
+    "bytes": 1002,
+    "sha256": "29976fa7392dcad1ca18851ce5911d730466ffb7afd65971db8c1c29960ad200",
+    "trim": null,
+    "untrimmed_bytes": 1002,
+    "untrimmed_sha256": "29976fa7392dcad1ca18851ce5911d730466ffb7afd65971db8c1c29960ad200"
+   },
+   "water_dft_qe_opt_PBE-D3_pdnc04.pwo": {
+    "bytes": 47273,
+    "sha256": "d339970771f2befdc8cbfedbea3750565824d5646ffb86cefbb22909b2caee32",
+    "trim": "the scratch prefix reads <scratch>",
+    "untrimmed_bytes": 47327,
+    "untrimmed_sha256": "0be74749c2094c193c34ac54d92cd0f4fda143045fd3868cc09929b292ddd492"
+   },
+   "water_dft_qe_opt_PBE-D3_pdnc04.xml.gz": {
+    "bytes": 7180,
+    "sha256": "e3fc762255ff296bd4b04744ee9bb598c30c1e0580f017ca315ef6390ebf3a15",
+    "trim": null,
+    "untrimmed_bytes": 33178,
+    "untrimmed_sha256": "5e158bb8497294eb85d241a315c34c6ae6adbcccfaaaf9584d7a6b1faf27d437"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF.data": {
+    "bytes": 424,
+    "sha256": "624a92117c019f0ee027bd9ae54ab8d08dde2d455d5cfe8805f5663152af2810",
+    "trim": null,
+    "untrimmed_bytes": 424,
+    "untrimmed_sha256": "624a92117c019f0ee027bd9ae54ab8d08dde2d455d5cfe8805f5663152af2810"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF.lammpstrj": {
+    "bytes": 17993,
+    "sha256": "e2e7e324410e072a3a806d7af45bedf5387b71932386e31a95805d48c2f828e0",
+    "trim": null,
+    "untrimmed_bytes": 17993,
+    "untrimmed_sha256": "e2e7e324410e072a3a806d7af45bedf5387b71932386e31a95805d48c2f828e0"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF.lmp": {
+    "bytes": 2273,
+    "sha256": "ac261d1d5e9bb95b49bcf1d92becf14b7c619ccdf858b036a45a7357de19afe5",
+    "trim": null,
+    "untrimmed_bytes": 2273,
+    "untrimmed_sha256": "ac261d1d5e9bb95b49bcf1d92becf14b7c619ccdf858b036a45a7357de19afe5"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF.log": {
+    "bytes": 15175,
+    "sha256": "b8ab0138378c7e824a412493b4d2d4dcb5b41090a86e2c33eac210855e1fae4a",
+    "trim": "the scratch prefix reads <scratch>",
+    "untrimmed_bytes": 15229,
+    "untrimmed_sha256": "51151e189a8c661d3a0166a127fbec29cd171cc2a845dcdca95481ead69bbf52"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF.mace.json": {
+    "bytes": 3719,
+    "sha256": "f576fc586a8045a26ea0541938e99e96b5719c90260bf8066869657c0428a267",
+    "trim": null,
+    "untrimmed_bytes": 3719,
+    "untrimmed_sha256": "f576fc586a8045a26ea0541938e99e96b5719c90260bf8066869657c0428a267"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF_final.data": {
+    "bytes": 709,
+    "sha256": "78b6de1a12c60f5b24d0525bcd8d2b99c566ca9608f27f93327ad20b8f72f754",
+    "trim": null,
+    "untrimmed_bytes": 709,
+    "untrimmed_sha256": "78b6de1a12c60f5b24d0525bcd8d2b99c566ca9608f27f93327ad20b8f72f754"
+   },
+   "water_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj": {
+    "bytes": 616,
+    "sha256": "4b3ca914fd5123470cad543a4162085a021c1fa364ce0bc2ffdc2ab784336645",
+    "trim": null,
+    "untrimmed_bytes": 616,
+    "untrimmed_sha256": "4b3ca914fd5123470cad543a4162085a021c1fa364ce0bc2ffdc2ab784336645"
+   },
+   "water_sp.d12": {
+    "bytes": 344,
+    "sha256": "587a4c003fe9bc14390ce072f8a4ff6109ee062079ad08f7c9173d22ceacc5dd",
+    "trim": null,
+    "untrimmed_bytes": 344,
+    "untrimmed_sha256": "587a4c003fe9bc14390ce072f8a4ff6109ee062079ad08f7c9173d22ceacc5dd"
+   },
+   "water_sp.handoff/cif2d12.log": {
+    "bytes": 1014,
+    "sha256": "c47e1993cd46e857e46e7539da96950f049bba6b8164093f5a0e65faf2dda4b9",
+    "trim": "the scratch prefix reads <scratch>",
+    "untrimmed_bytes": 1078,
+    "untrimmed_sha256": "7f77d2d19bbfca8b86fa4930087f54495c20ec4a934694e04299f4193e5074e3"
+   },
+   "water_sp.handoff/cif2d12_options.json": {
+    "bytes": 842,
+    "sha256": "52ca64793a2df15dfafa3ad817d31604ed07f6fc2dcd10d445a6bbe51849209d",
+    "trim": null,
+    "untrimmed_bytes": 842,
+    "untrimmed_sha256": "52ca64793a2df15dfafa3ad817d31604ed07f6fc2dcd10d445a6bbe51849209d"
+   },
+   "water_sp.handoff/handoff.json": {
+    "bytes": 399,
+    "sha256": "78675a6036bb23234ff6242d0b34400478ccf9c552224c830a3029afc609ecbc",
+    "trim": null,
+    "untrimmed_bytes": 399,
+    "untrimmed_sha256": "78675a6036bb23234ff6242d0b34400478ccf9c552224c830a3029afc609ecbc"
+   },
+   "water_sp.handoff/structure.cif": {
+    "bytes": 687,
+    "sha256": "e4c2451110b59121fe0b0699821c66db6842a87458000120780ecccf159b7560",
+    "trim": null,
+    "untrimmed_bytes": 687,
+    "untrimmed_sha256": "e4c2451110b59121fe0b0699821c66db6842a87458000120780ecccf159b7560"
+   },
+   "water_sp.out.xz": {
+    "bytes": 6044,
+    "sha256": "3358c98f5d23a0b68ddcf82c210ad56ad0e15c1e0f8eb57cfc8deee0b9b8be99",
+    "trim": "the scratch prefix reads <scratch>",
+    "untrimmed_bytes": 33052,
+    "untrimmed_sha256": "a73c059c2f2a15a1e87dd070f3ee8a4f3a8ca96df638cd32fe9fde7a7a402756"
+   }
+  },
+  "folder": "smoke-water"
+ }
+}

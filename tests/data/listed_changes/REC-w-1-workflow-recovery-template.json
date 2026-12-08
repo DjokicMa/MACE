@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "REC-w-1-workflow-recovery-template",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "REC-w",
+ "title": "a recovered workflow row is resubmitted with its own step's job-script template",
+ "what_changes": "A failed row of a workflow whose recovery writes only a new deck (convergence_error and the other deck fixes) was resubmitted with the template a fixed table of the queue manager names (submitcrystal23_opt_1.sh, submitcrystal23_sp_2.sh, submit_prop_band_3.sh, submit_prop_doss_4.sh, submitcrystal23_freq_5.sh: the default plan's step numbers). The workflow executor names a step's template submitcrystal23_<type>_<step>.sh, so in any other plan the template was not there: \"Submit script not found\", the row stayed failed and a pending row with no settings was left; a numbered type (SP2, OPT2) was never resubmitted (\"Unknown calculation type\"). The template is now the one of the row's own step (its workflow_step), from the workflow's own copy of its templates, else workflow_scripts/; mace recover --dry-run names the same one. When that file is not there the lookup is as before; in the default plan the step's own template is the one the table named.",
+ "upgrading": "A recovered workflow step is now resubmitted with the job-script template of its own step; before, a workflow whose steps were not in the default order could not resubmit it.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2 of round 292: who approves an Upgrading sentence he never ruled on",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the fix of a 1.1.6 defect accepted 2026-12-05; the sentence to be checked true against the behavior that ships at integration"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "first-step-sp",
+   "kind": "constructed",
+   "call": "listed_rec_w:recovered_template",
+   "text": "{\"workflow_id\": \"workflow_x\", \"workflow_step\": 1, \"workflow_calc_type\": \"SP\"}",
+   "text_file": null,
+   "args": [
+    "SP",
+    [
+     "submitcrystal23_sp_1.sh",
+     "submitcrystal23_opt_2.sh"
+    ]
+   ],
+   "kwargs": {},
+   "note": "a workflow whose first step is the SP",
+   "before": [
+    "submitcrystal23_sp_2.sh",
+    false
+   ],
+   "expect": [
+    "submitcrystal23_sp_1.sh",
+    true
+   ]
+  },
+  {
+   "id": "numbered-type",
+   "kind": "constructed",
+   "call": "listed_rec_w:recovered_template",
+   "text": "{\"workflow_id\": \"workflow_x\", \"workflow_step\": 3, \"workflow_calc_type\": \"SP2\"}",
+   "text_file": null,
+   "args": [
+    "SP2",
+    [
+     "submitcrystal23_sp_1.sh",
+     "submitcrystal23_sp_3.sh"
+    ]
+   ],
+   "kwargs": {},
+   "note": "1.1.6: Unknown calculation type: SP2",
+   "before": [
+    null,
+    false
+   ],
+   "expect": [
+    "submitcrystal23_sp_3.sh",
+    true
+   ]
+  },
+  {
+   "id": "default-plan-unchanged",
+   "kind": "constructed",
+   "call": "listed_rec_w:recovered_template",
+   "text": "{\"workflow_id\": \"workflow_x\", \"workflow_step\": 2, \"workflow_calc_type\": \"SP\"}",
+   "text_file": null,
+   "args": [
+    "SP",
+    [
+     "submitcrystal23_opt_1.sh",
+     "submitcrystal23_sp_2.sh"
+    ]
+   ],
+   "kwargs": {},
+   "note": "OPT then SP: the same template as 1.1.6",
+   "before": [
+    "submitcrystal23_sp_2.sh",
+    true
+   ],
+   "expect": [
+    "submitcrystal23_sp_2.sh",
+    true
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a recovery that writes its own job script (timeout_error, memory_error)",
+   "why": "that script is submitted as before (submit_script_override); the step's template is not looked for"
+  },
+  {
+   "site": "mace submit, mace manager and the workflow engine's own submissions",
+   "why": "only resubmit_fixed_calculation and mace recover's preview pass the step's template"
+  },
+  {
+   "site": "a row with no workflow_step, or a step whose template file is not there",
+   "why": "the calculation type's template from the table, as in 1.1.6"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "cause": "mace/queue/manager.py _setup_script_paths (the fixed names, 1.1.6 :296-297, 535a16ef2 :434-438) and _get_submit_script_for_calc_type (returns the name whether the file exists or not; None for SP2)",
+  "seen": "MAG-n1a probe b2-crystal-scf-plain (briefs/MAG/MAG-n1.handoff.md, 'Seen, not mine')",
+  "test": "tests/test_recovery_workflow_rows.py: 5 failed at 1.1.6 b2eb67b9e, at F(11) 9a08a160d and at 535a16ef2; 5 passed at the fix (py312, ci311)",
+  "golden": "golden {}: no golden case submits a recovered workflow row"
+ }
+}

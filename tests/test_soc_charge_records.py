@@ -9,7 +9,7 @@ Before, these records reached a TWOCOMPON deck unchecked.
 """
 import pytest
 
-import soc_ecp as E
+from mace.codes.crystal.d12 import soc_ecp as E
 from test_soc_decks import opt2d12  # noqa: F401  (the fixture)
 
 SOC = """t
@@ -85,7 +85,7 @@ def test_convert_refuses_charged_in_a_soc_deck_and_keeps_it_without_soc(tmp_path
     pytest.importorskip("ase")
     import test_ion_charges_cli as T
     from conftest import REPO_ROOT
-    basis = str(REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta") + "/"
+    basis = str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta") + "/"
     # Li+(EC)2 with an I2 molecule beside it: an ECP atom for SOC, CHEMOD + CHARGED for the Li+
     cif = T.molecule_cif(T.li_ec2() + [("I", (20.0, 0.0, 0.0)), ("I", (22.67, 0.0, 0.0))], name="li_ec2")
     opts = dict(T.MOLECULE, dft_functional="PBE0", basis_set=basis, basis_set_path=basis, basis_set_type="EXTERNAL")

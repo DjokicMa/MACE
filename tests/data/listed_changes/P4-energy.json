@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "id": "P4-energy",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "the stored energies keep their meaning; the labels say which has the corrections",
+  "what_changes": "No energy key changes meaning: total_energy_au/_ev stays the energy without D3, gCP and SRB, and total_energy_corrected_au/_ev the final energy with whichever of them the method has (written whenever any correction exists; SRB is VER-srb). The Properties tab's labels now say so: total_energy reads \"E<sub>total</sub> without D3/gCP/SRB\" and total_energy_corrected \"E<sub>total</sub> (final, corrections included)\".",
+  "upgrading": "The stored energies keep their meaning: `total_energy_au`/`total_energy_ev` is the energy without D3, gCP and SRB, and `total_energy_corrected_au`/`total_energy_corrected_ev` the final energy with whichever of them the method has; the GUI's labels now say so (\"E_total without D3/gCP/SRB\", \"E_total (final, corrections included)\").",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "A1 a is ok, but please make sure its clear which one has the corrections and that the one with corrections should be the definitive final one reported",
+    "question": "A1. Stored energy with D3/gCP. This re-asks ruling 2, because my premise was false.",
+    "option": "(a) keep the keys, add HF-3c's missing SRB term to the corrected value, and show both energies on the run card",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A1; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "eos-total",
+      "kind": "suite",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  8) -7.6194117800537E+01 DE 5.6E-10 tester 1.4E-11\n D3 DISPERSION ENERGY (AU)       -2.3069946486478E-02\n TOTAL ENERGY + DISP (AU)        -7.6217187747024E+01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -76.194117800537,
+      "expect": -76.194117800537,
+      "note": "examples/suite/2-dense-3d/diamond/EOS/diamond_eos.out.xz:678,706,707 (the reference cell's SCF)"
+    },
+    {
+      "id": "eos-corrected",
+      "kind": "suite",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  8) -7.6194117800537E+01 DE 5.6E-10 tester 1.4E-11\n D3 DISPERSION ENERGY (AU)       -2.3069946486478E-02\n TOTAL ENERGY + DISP (AU)        -7.6217187747024E+01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": -76.21718774702347,
+      "expect": -76.21718774702347
+    },
+    {
+      "id": "opt3c-total",
+      "kind": "corpus",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  8) -3.6446776286252E+03     DE (AU)   -5.645E-05\n * OPT END - CONVERGED * E(AU):  -3.644677628625E+03  POINTS   20 *\n  D3 DISPERSION ENERGY (AU)      -2.077808904511E-01\n  GCP ENERGY (AU)                 1.134282559455E-01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -3644.5832759904947,
+      "expect": -3644.5832759904947,
+      "note": "test/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out:14390,14533,14537,14538 (the 3c OPT of tests/test_opt_final_energy.py)"
+    },
+    {
+      "id": "opt3c-corrected",
+      "kind": "corpus",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  8) -3.6446776286252E+03     DE (AU)   -5.645E-05\n * OPT END - CONVERGED * E(AU):  -3.644677628625E+03  POINTS   20 *\n  D3 DISPERSION ENERGY (AU)      -2.077808904511E-01\n  GCP ENERGY (AU)                 1.134282559455E-01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": -3644.677628625,
+      "expect": -3644.677628625
+    },
+    {
+      "id": "sp-d3-total",
+      "kind": "suite",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  6) -7.6194117794548E+01 DE 1.2E-08 tester 2.1E-09\n D3 DISPERSION ENERGY (AU)       -2.3069946486478E-02\n TOTAL ENERGY + DISP (AU)        -7.6217187741035E+01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -76.194117794548,
+      "expect": -76.194117794548,
+      "note": "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz: its TOTAL ENERGY(DFT), D3 and TOTAL ENERGY + DISP lines"
+    },
+    {
+      "id": "sp-d3-corrected",
+      "kind": "suite",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  6) -7.6194117794548E+01 DE 1.2E-08 tester 2.1E-09\n D3 DISPERSION ENERGY (AU)       -2.3069946486478E-02\n TOTAL ENERGY + DISP (AU)        -7.6217187741035E+01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": -76.21718774103448,
+      "expect": -76.21718774103448
+    },
+    {
+      "id": "label-total",
+      "kind": "constructed",
+      "call": "listed_p4_god:label_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": "E<sub>total</sub>",
+      "expect": "E<sub>total</sub> without D3/gCP/SRB"
+    },
+    {
+      "id": "label-corrected",
+      "kind": "constructed",
+      "call": "listed_p4_god:label_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": "E<sub>total</sub> + D3 + gCP",
+      "expect": "E<sub>total</sub> (final, corrections included)"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "energy_per_atom_ev",
+      "why": "stays the plain energy per atom (Marcus 2026-10-23 \"Keep, label clearly\")"
+    },
+    {
+      "site": "the run card, facts(), the CLI and the plots",
+      "why": "P4-C5's P4-energy-display (the headline)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {}
+}

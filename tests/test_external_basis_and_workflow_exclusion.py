@@ -13,9 +13,8 @@ import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from d12_parsers import CrystalInputParser  # noqa: E402
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser  # noqa: E402
 
 
 # ============================================================
@@ -130,7 +129,7 @@ def _regenerate(script_config, tmp_path):
 
 
 _RESOURCES = {"ntasks": 32, "nodes": 1, "walltime": "7-00:00:00",
-              "account": "mendoza_q", "memory_per_cpu": "5G"}
+              "account": "lab_q", "memory_per_cpu": "5G"}
 
 
 def test_configured_exclusion_reaches_the_generated_script(tmp_path):

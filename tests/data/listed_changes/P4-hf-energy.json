@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "id": "P4-hf-energy",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "the energy of a Hartree-Fock optimization is the final geometry's",
+  "what_changes": "The extractor reads the per-point TOTAL ENERGY(HF)(AU) lines of a Hartree-Fock run (RHF, UHF, HF-3c, HFsol-3c) as it reads TOTAL ENERGY(DFT): the last one is the last optimization point's, and the OPT END and unfinished-OPT rules then apply (from point 2 on, CRYSTAL's line already holds D3, gCP and SRB, so total_energy_au is OPT END's energy minus the final corrections and total_energy_corrected_au OPT END's energy). Before, an HF output fell back to the first '== SCF ENDED' line, which an OPT prints only for its first point: the stored energy was the starting geometry's, and the corrected total mixed it with the last point's corrections. A single point and every DFT output are unchanged; no suite or corpus output prints a TOTAL ENERGY(HF) line.",
+  "upgrading": "The stored energy of a Hartree-Fock optimization (including HF-3c) is now the final geometry's; it was the first SCF's.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "4. a",
+    "question": "M-6: HF energy from the wrong point. For HF outputs, including HF-3c, the extractor reads the total energy from the first \"SCF ENDED\" line … A tiny HF-3c optimization on the HPCC will confirm it before anything changes.",
+    "option": "(a) fix it to use the final point, if the run confirms it",
+    "answered_at": "2026-10-30T16:22:02Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row M-6; .planning/1.1.7/MARCUS_RULINGS.md fifth round"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "hf3c-opt-total",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04\n D3 DISPERSION ENERGY (AU)      -5.4531795377734E-02\n GCP ENERGY (AU)                 1.1426263679387E-02\n SRB ENERGY (AU)                -4.8023231478872E-03\n TOTAL ENERGY HF-3c (AU)        -2.7311428911078E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03\n CELL OPTIMIZATION - POINT    3\n TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03\n * OPT END - FAILED    * E(AU):  -2.731264588196E+02  POINTS    3 *\n ENERGY CONTRIBUTIONS OF SEMICLASSICAL CORRECTIONS\n  D3 DISPERSION ENERGY (AU)      -6.415587498393E-02\n  GCP ENERGY (AU)                 1.582994477355E-02\n  SRB ENERGY (AU)                -8.658634330755E-03\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -273.06638125594,
+      "expect": -273.0694742550588,
+      "note": "VER-FIX's capture vf_mgo_HF3C_opt2.out:444,607,609,620,621,622,623,693,722,743,772,794,797,798,799,800; the final point's plain HF energy = OPT END E(AU) minus the last D3, gCP and SRB"
+    },
+    {
+      "id": "hf3c-opt-corrected",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04\n D3 DISPERSION ENERGY (AU)      -5.4531795377734E-02\n GCP ENERGY (AU)                 1.1426263679387E-02\n SRB ENERGY (AU)                -4.8023231478872E-03\n TOTAL ENERGY HF-3c (AU)        -2.7311428911078E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03\n CELL OPTIMIZATION - POINT    3\n TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03\n * OPT END - FAILED    * E(AU):  -2.731264588196E+02  POINTS    3 *\n ENERGY CONTRIBUTIONS OF SEMICLASSICAL CORRECTIONS\n  D3 DISPERSION ENERGY (AU)      -6.415587498393E-02\n  GCP ENERGY (AU)                 1.582994477355E-02\n  SRB ENERGY (AU)                -8.658634330755E-03\n",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": -273.1147071861504,
+      "expect": -273.1264588196,
+      "note": "= OPT END E(AU) = the last TOTAL ENERGY(HF) line (corrected from point 2 on)"
+    },
+    {
+      "id": "hf3c-opt-unfinished-total",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04\n D3 DISPERSION ENERGY (AU)      -5.4531795377734E-02\n GCP ENERGY (AU)                 1.1426263679387E-02\n SRB ENERGY (AU)                -4.8023231478872E-03\n TOTAL ENERGY HF-3c (AU)        -2.7311428911078E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03\n CELL OPTIMIZATION - POINT    3\n TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -273.06638125594,
+      "expect": -273.07855096480375,
+      "note": "the same lines cut before OPT END (a run stopped after point 3): the last HF line minus the corrections printed (point 1's)"
+    },
+    {
+      "id": "rhf-opt-c6",
+      "kind": "repo",
+      "call": "listed_p4_god:energy_of",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c6_slabcut_fullopt.out",
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -813.52269319874,
+      "expect": -813.67991253663,
+      "note": "a plain RHF OPT (P4-C0's SLABCUT run, 10 points): the last TOTAL ENERGY(HF) line, L1108"
+    },
+    {
+      "id": "rhf-opt-c5",
+      "kind": "repo",
+      "call": "listed_p4_god:energy_of",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c5_slabcut_opt.out",
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -813.52269319874,
+      "expect": -813.64531236496,
+      "note": "2 points, OPT END - FAILED: the last TOTAL ENERGY(HF) line, L776"
+    },
+    {
+      "id": "hf3c-sp",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306907267868E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306907267868E+02 DE 4.2E-09 tst 1.3E-09 PX 1.6E-04\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -273.06907267868,
+      "expect": -273.06907267868,
+      "note": "a single point: the same value either way (verw10_a_mgo_HF3C.out:568,570)"
+    },
+    {
+      "id": "dft-opt-unchanged",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " TOTAL ENERGY(DFT)(AU)(  8) -3.6446776286252E+03     DE (AU)   -5.645E-05\n * OPT END - CONVERGED * E(AU):  -3.644677628625E+03  POINTS   20 *\n  D3 DISPERSION ENERGY (AU)      -2.077808904511E-01\n  GCP ENERGY (AU)                 1.134282559455E-01\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -3644.5832759904947,
+      "expect": -3644.5832759904947,
+      "note": "a DFT 3c OPT (test/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out:14390,14533,14537,14538): unchanged"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/defects/outputs.py scf_energy",
+      "why": "reads '== SCF ENDED' by design (FIX-W10 owns that file)"
+    },
+    {
+      "site": "facts().energy_ev",
+      "why": "P4-C5's file (mace/codes/crystal/facts.py)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "condition": {
+      "capture": "VER-FIX HPCC capture vf_mgo_HF3C_opt2.out (CRYSTAL/23-intel-2023a, dev-amd20; MgO HF-3c MINIX, a = 4.25 A, OPTGEOM FULLOPTG MAXCYCLE 3)",
+      "sha256": "c1112afecfdad655240de80b8417d872986bb3ce4406e5f89952b5dbe57d1d27",
+      "lines": {
+        "607": "== SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7",
+        "609": "TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04",
+        "620-623": "D3 -5.4531795377734E-02, GCP 1.1426263679387E-02, SRB -4.8023231478872E-03, TOTAL ENERGY HF-3c (AU) -2.7311428911078E+02 (point 1)",
+        "722": "TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03 (point 2; DE against point 1's corrected total)",
+        "772": "TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03 (point 3)",
+        "794": "* OPT END - FAILED    * E(AU):  -2.731264588196E+02  POINTS    3 *",
+        "797-800": "ENERGY CONTRIBUTIONS OF SEMICLASSICAL CORRECTIONS: D3 -6.415587498393E-02, GCP 1.582994477355E-02, SRB -8.658634330755E-03"
+      },
+      "base_value": "c2060029's extractor: total_energy_au -273.06638125594 (point 1, L607), total_energy_corrected_au -273.1147071861504",
+      "final_point_value": "total_energy_au -273.0694742550588 (OPT END minus the final D3, gCP, SRB), total_energy_corrected_au -273.1264588196",
+      "confirmed": true
+    },
+    "suite_corpus_hf_lines": "0 of 846 outputs of examples/, tests/ and test/ outside tests/data/crystal_dimensionality print TOTAL ENERGY(HF); there c1-c6 do (P4-C0's HF runs), and only the OPTs c5 and c6 move"
+  }
+}

@@ -4,11 +4,8 @@ mapping with C-centered ('C'). The fix removes the stray duplicate."""
 import sys
 from pathlib import Path
 
-_D3 = str(Path(__file__).resolve().parent.parent / "Crystal_d3")
-if _D3 not in sys.path:
-    sys.path.insert(0, _D3)
 
-from d3_kpoints import normalize_lattice_type
+from mace.codes.crystal.d3.d3_kpoints import normalize_lattice_type
 
 
 def test_body_centered_orthorhombic_maps_to_I():

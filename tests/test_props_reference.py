@@ -168,7 +168,8 @@ def test_cohesive_energy_against_isolated_atoms(tmp_path, fake):
 
 def test_surface_energy_of_a_slab(tmp_path, fake):
     conn = fake.conn()
-    vals, e = run(tmp_path, {"total_energy_corrected_au": -2203.9}, {"Mg": 8, "O": 8}, 2, "surface_energy", conn=conn)
+    vals, e = run(tmp_path, {"total_energy_corrected_au": -2203.9}, {"Mg": 8, "O": 8}, 2, "surface_energy", conn=conn,
+                  refs={"bulk": fake.bulk})
     assert e["status"] == "stored", e
     d = -2203.9 - 2 * -1102.0
     assert vals["surface_energy_ev_ang2"] == pytest.approx(d * EV / (2 * AREA), rel=1e-12)
@@ -176,6 +177,10 @@ def test_surface_energy_of_a_slab(tmp_path, fake):
     assert vals["surface_energy_j_m2"] == pytest.approx(1.08994, rel=1e-5)          # by hand: 0.1 Ha / 40 Å²
     assert vals["surface_energy"]["n_bulk_cells"] == 2 and vals["surface_energy"]["area_ang2"] == AREA
     assert e["references"]["bulk"][0]["calc_id"] == fake.bulk
+    # not named and no build record of the slab names a bulk it was cut from: nothing, and why
+    vals, e = run(tmp_path, {"total_energy_corrected_au": -2203.9}, {"Mg": 8, "O": 8}, 2, "surface_energy", conn=conn)
+    assert e["status"] == "skipped" and e["reason"] == ("no bulk this slab was cut from is in the database "
+                                                        "(--reference bulk=FILE|CALC_ID)")
     # not commensurate (a non-stoichiometric slab): refused
     vals, e = run(tmp_path, {"total_energy_corrected_au": -2100.0}, {"Mg": 8, "O": 7}, 2, "surface_energy", conn=conn,
                   refs={"bulk": fake.bulk})

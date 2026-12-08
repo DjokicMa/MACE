@@ -9,13 +9,13 @@ import re
 
 import pytest
 
-import d12_constants
-import d12_interactive
+from mace.codes.crystal.d12 import d12_constants
+from mace.codes.crystal.d12 import d12_interactive
 
 
 def _menu(monkeypatch, capsys, ask):
     monkeypatch.setattr(builtins, "input", lambda prompt="": "")
-    import menu_nav
+    from mace.codes.crystal.d12 import menu_nav
     monkeypatch.setattr(menu_nav, "_REAL_INPUT", lambda prompt="": "")
     grid = ask()
     out = capsys.readouterr().out

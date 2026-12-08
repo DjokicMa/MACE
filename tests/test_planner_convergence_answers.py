@@ -17,7 +17,7 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT
-from d12_constants import opt_convergence, scf_tolerances
+from mace.codes.crystal.d12.d12_constants import opt_convergence, scf_tolerances
 
 SCRIPT = r"""
 import json, sys, tempfile
@@ -66,7 +66,7 @@ def test_sp_no_keeps_the_previous_tolerances(answer):
 def test_sp_other_answer_is_asked_again():
     cfg, out = _run("sp", "tight\n5\n2\n")
     assert cfg["tolerance_modifications"] == {"custom_tolerances": scf_tolerances("2")}
-    assert out.count("Choose convergence level (0-3) [0]:") == 3
+    assert out.count("Choose convergence level (0-4) [0]:") == 3
 
 
 def test_sp_blank_still_keeps_the_previous_tolerances():
@@ -93,7 +93,7 @@ def test_opt_no_is_the_old_not_tighter_convergence(answer):
 def test_opt_other_answer_is_asked_again():
     cfg, out = _run("opt", "1\nsure\n3\n")
     assert cfg["optimization_settings"] == opt_convergence("3", upper=True)
-    assert out.count("Choose convergence level (0-3, default 0):") == 2
+    assert out.count("Choose convergence level (0-4, default 0):") == 2
 
 
 def test_opt_blank_still_keeps_the_previous_opt():

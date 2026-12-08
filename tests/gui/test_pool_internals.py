@@ -150,7 +150,7 @@ def test_one_worker_still_writes_a_deck(tmp_path):
     write(str(root / "structures" / "MgO_p1.cif"), read(str(root / "structures" / "MgO.cif")))   # every atom, P 1
     proc, base, _ = H.start_server(root, xdg, MACE_GUI_MAX_WORKERS="1", MACE_GUI_NO_WARMUP="1")
     try:
-        cfg = json.loads((H.REPO_ROOT / "Crystal_d12" / "example_configs" / "high_accuracy_sp.json").read_text())
+        cfg = json.loads((H.REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "high_accuracy_sp.json").read_text())
         st, _, r = U.post(base, "api/deck/preview", {"mode": "cif2d12", "json": cfg, "structure": "structures/MgO_p1.cif"},
                           timeout=90)
         assert st == 200 and "CRYSTAL" in r["deck"], r
@@ -169,3 +169,69 @@ def test_nothing_is_submitted_once_the_pool_was_killed():
     with pytest.raises(RuntimeError, match="stopping"):
         p.submit("sleep", {}, 0)
     assert p.ex is None and p.started == 0
+
+
+def _pool_server(tmp_path):
+    root, xdg = tmp_path / "served", tmp_path / "xdg"
+    root.mkdir()
+    return H.start_server(root, xdg, MACE_GUI_MAX_WORKERS="1", MACE_GUI_NO_WARMUP="1", MACE_GUI_TEST_HOOKS="1")
+
+
+def _task(base, job, **body):
+    return U.post(base, "api/test/task", {"job": job, "wait": 60, **body}, timeout=120)
+
+
+@pytest.mark.parametrize("job,status,text", [
+    # a refusal comes back as one (400 with its list, as the in-process route answers it)
+    ("test.refuse", 400, "the test job is refused on purpose"),
+    # an exception that cannot be rebuilt from its args (e.g. an error class with two required arguments)
+    ("test.unpicklable", 500, "the test job's two-argument error"),
+    # the worker process itself exits: reported, and the next task runs on a fresh pool
+    ("test.exit", 500, "The worker process stopped"),
+])
+def test_a_failed_pool_task_leaves_the_pool_usable(tmp_path, job, status, text):
+    """BUILDER_UX_AUDIT.md §2 issue 1 (S1): a refusal in a pool worker broke the GUI's process pool for the
+    session (RefusedError did not unpickle: BrokenProcessPool, and every later pool task failed at once, the
+    pool never recovering); Marcus saw it in the HPCC preview ("A child process terminated abruptly, the process
+    pool is not usable anymore"). One worker, so the next task needs the pool the failure left behind."""
+    proc, base, _ = _pool_server(tmp_path)
+    try:
+        st, _, r = _task(base, job)
+        assert st == status and text in r["error"], (st, r)
+        if job == "test.refuse":
+            assert [x["reason"] for x in r["refusals"]] == ["the test job is refused on purpose"]
+        if job == "test.exit":
+            assert "try again" in r["error"], r
+        for _ in range(3):
+            st, _, ok = _task(base, "sleep", seconds=0.2, steps=2)
+            assert st == 200 and ok.get("pid"), (st, ok)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=15)
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGKILL"), reason="POSIX signals")
+def test_a_worker_that_dies_between_tasks_is_replaced(tmp_path):
+    """S1's second cause (Marcus, HPCC preview: a valid SMILES built once, the next build of it failed with "A
+    child process terminated abruptly, the process pool is not usable anymore", and so did every pool task after
+    it): a worker that dies while idle breaks its executor with no task running, so nothing replaced it and every
+    later submit failed at once. The next task now gets a fresh pool."""
+    proc, base, _ = _pool_server(tmp_path)
+    try:
+        st, _, first = _task(base, "sleep", seconds=0.2, steps=2)
+        assert st == 200, first
+        os.kill(first["pid"], signal.SIGKILL)
+
+        def reaped():                           # the executor's manager thread saw the dead worker and joined it
+            try:
+                os.kill(first["pid"], 0)
+            except ProcessLookupError:
+                return True
+            return False
+        assert H._poll(reaped, 15)
+        for _ in range(3):
+            st, _, ok = _task(base, "sleep", seconds=0.2, steps=2)
+            assert st == 200 and ok.get("pid") and ok["pid"] != first["pid"], (st, ok)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=15)

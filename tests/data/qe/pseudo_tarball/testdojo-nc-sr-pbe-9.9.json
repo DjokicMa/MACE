@@ -1,0 +1,42 @@
+{
+ "citation": [],
+ "elements": {
+  "C": {
+   "file": "C_test.upf",
+   "hints": {
+    "high": 14.0,
+    "low": 10.0,
+    "normal": 12.0
+   },
+   "sha256": "54069b6fac9c6555fc28026093d97b12785a7194f0c15b917f7298abcb4a423a",
+   "z_valence": 4.0
+  },
+  "Si": {
+   "file": "Si_test.upf",
+   "hints": {
+    "high": 14.0,
+    "low": 10.0,
+    "normal": 12.0
+   },
+   "sha256": "3d717687407afd562bd3ed526aa4dc556bd086db5b24669e52d72fc459c942c3",
+   "z_valence": 4.0
+  }
+ },
+ "family": "testdojo-nc-sr-pbe-9.9",
+ "label": "synthetic test family v9.9",
+ "license": "CC-BY-4.0",
+ "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+ "notice": "pseudo/NOTICE.txt",
+ "retrieved": "2026-11-05",
+ "source": {
+  "note": "synthetic test data written for tests/test_codes_qe_pseudo.py"
+ },
+ "tar_sha256": "6f6f168d29287c4f00026db976a53a15f246491ae603f4fb80aa85085f5b702c",
+ "tarball": {
+  "file": "testdojo-nc-sr-pbe-9.9.tar.gz",
+  "sha256": "4b0cde7bd1cb10a5778430ed460126db0f06c799c2376f426a840541507ef755",
+  "size": 280
+ },
+ "version": "9.9",
+ "xc": "PBE"
+}

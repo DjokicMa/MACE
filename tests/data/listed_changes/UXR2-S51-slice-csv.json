@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "id": "UXR2-S51-slice-csv",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ad",
+ "title": "mace slice names the CSV's value column by its quantity and unit",
+ "what_changes": "mace slice X.CUBE -o m.csv wrote the header `# x_A,y_A,value` (1.1.6, slice_cli.py:99); the third column is now named by the cube's quantity and unit, as the GUI's map CSV names it: `potential_Ha_per_e` for a potential, `density_e_per_bohr3` for a density, `spin_density_e_per_bohr3` for a spin density. The first header line and the values are unchanged.",
+ "upgrading": "`mace slice` names the CSV's third column by its quantity and unit (for a potential map `# x_A,y_A,potential_Ha_per_e`); 1.1.6 wrote `value`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the wording of such sentences delegated (S-51, not held; the column names follow the rule round 239 accepted for the GUI twin, S-46)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "slice-potential-csv",
+   "kind": "suite",
+   "call": "listed_uxr2_w5:slice_header",
+   "text": "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential_POT.CUBE.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "cube": "diamond_charge+potential_POT.CUBE"
+   },
+   "before": {
+    "exit": 0,
+    "header": "# x_A,y_A,value"
+   },
+   "expect": {
+    "exit": 0,
+    "header": "# x_A,y_A,potential_Ha_per_e"
+   }
+  },
+  {
+   "id": "slice-density-csv",
+   "kind": "suite",
+   "call": "listed_uxr2_w5:slice_header",
+   "text": "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential_DENS.CUBE.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "cube": "diamond_charge+potential_DENS.CUBE"
+   },
+   "before": {
+    "exit": 0,
+    "header": "# x_A,y_A,value"
+   },
+   "expect": {
+    "exit": 0,
+    "header": "# x_A,y_A,density_e_per_bohr3"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the CSV's first header line and its values",
+   "why": "unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/slice_cli.py:99 wrote `# x_A,y_A,value`",
+  "commits": "fix c71f8efa5 (UXR2-ad row 14), merged in 8873b560d (UXR2-ad)",
+  "tests": [
+   "tests/test_uxr2_ad_slice_csv.py"
+  ],
+  "sentence": "S-51"
+ }
+}

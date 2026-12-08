@@ -1,0 +1,9 @@
+Magnetic order for 6 structures: Antiferromagnetic, cells up to 2x, first 2 for each, with the ferromagnetic state.
+  File             Magnetic  Writes                              Symmetry left
+  Fe3O4.cif        Fe        FM, AFM-1, AFM-2                    Fd-3m (227), R-3m (166), Imm2 (44)
+  NiO.cif          Ni        FM, AFM-1, AFM-2                    Fm-3m (225), P4/mmm (123), R-3m (166)
+  NiO_afm.mcif     Ni        the file's own moments              R-3m (166)
+  NiO_prim.cif     Ni        FM, AFM-1, AFM-2                    Fm-3m (225), P4/mmm (123), R-3m (166)
+  big.cif          Mn        FM; nothing antiferromagnetic: 20 magnetic sites, the limit is 16
+  diamond.cif      none      as usual (no magnetic element)
+This writes 12 inputs for 6 structures: 4 with orderings (10 inputs), 1 from its own moments, 1 as usual.

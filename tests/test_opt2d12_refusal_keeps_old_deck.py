@@ -65,4 +65,4 @@ def test_successful_rerun_replaces_the_old_deck_and_leaves_no_backup(parent):
     assert result.returncode == 0, (result.stdout + result.stderr)[-1500:]
     assert (parent / DECK).read_text() != OLD
     assert sorted(p.name for p in parent.iterdir()) == sorted(
-        [f"{PARENT}.out", f"{PARENT}.d12", DECK])
+        [f"{PARENT}.out", f"{PARENT}.d12", DECK, DECK[:-len(".d12")] + ".handoff"])

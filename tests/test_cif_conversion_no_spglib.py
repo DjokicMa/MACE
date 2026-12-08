@@ -20,10 +20,9 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
 pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
-import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 DIA3_CIF = DATA / "3_dia3_opt_BULK_OPTGEOM_symm.cif"
@@ -82,8 +81,7 @@ def test_planner_band_config_with_first_last_band_validates():
     resolved per material) and has no literal 'bands' key — the validator
     rejected it and CRYSTALOptToD3 exited 0 with no D3 file, so the plan's
     1000-pt seekpath BAND silently never generated."""
-    sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-    from d3_config import validate_d3_config
+    from mace.codes.crystal.d3.d3_config import validate_d3_config
 
     planner_cfg = {"calculation_type": "BAND", "n_points": 1000,
                    "first_band": 1, "last_band": None,
@@ -102,8 +100,7 @@ def test_transport_d3_starts_with_newk(tmp_path):
     had no NEWK block and CRYSTAL aborted with "NEWK MUST BE CALLED BEFORE
     BOLTZTRA". The transport writer must emit NEWK + shrink + IFE first,
     like the DOSS writer does."""
-    sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-    import CRYSTALOptToD3 as mod
+    from mace.codes.crystal.d3 import CRYSTALOptToD3 as mod
 
     gen = mod.D3Generator.__new__(mod.D3Generator)
     gen.input_file = tmp_path / "mat_sp.out"

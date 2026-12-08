@@ -24,8 +24,8 @@ import sys
 
 import pytest
 
-import CRYSTALOptToD12 as M
-from d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
 PARENT_DECK = """mgo_freq
 CRYSTAL

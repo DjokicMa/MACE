@@ -20,11 +20,8 @@ from pathlib import Path
 
 import pytest
 
-_D3 = str(Path(__file__).resolve().parent.parent / "Crystal_d3")
-if _D3 not in sys.path:
-    sys.path.insert(0, _D3)
 
-from d3_kpoints import detect_inversion_from_crystal_output  # noqa: E402
+from mace.codes.crystal.d3.d3_kpoints import detect_inversion_from_crystal_output  # noqa: E402
 
 SYMMOPS_HEAD = """\
  T = ATOM BELONGING TO THE ASYMMETRIC UNIT

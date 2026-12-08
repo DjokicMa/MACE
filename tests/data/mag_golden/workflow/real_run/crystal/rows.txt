@@ -1,0 +1,6 @@
+calc_id  step  branch  status  job  submitted_at  completed_at  parent  magnetic_choice
+NiO_SP_20261205_012343925 SP 1 completed 1 2026-12-05T01:23:44.016404 2026-12-05T01:25:40.092276 None {"chosen": ["AFM-2"], "decided": "2026-12-05T01:41:12", "this": "not chosen"}
+NiO_SP_20261205_012344967 SP 2 completed 2 2026-12-05T01:23:45.007910 2026-12-05T01:32:17.438543 None {"chosen": ["AFM-2"], "decided": "2026-12-05T01:41:12", "this": "not chosen"}
+NiO_SP_20261205_012345981 SP 3 completed 3 2026-12-05T01:23:46.048752 2026-12-05T01:39:16.271039 None {"chosen": ["AFM-2"], "decided": "2026-12-05T01:41:12", "this": "chosen"}
+NiO_SP_20261205_012347010 SP 4 completed 4 2026-12-05T01:23:47.055445 2026-12-05T01:41:11.217865 None {"chosen": ["AFM-2"], "decided": "2026-12-05T01:41:12", "this": "not chosen"}
+NiO_SP2_20261205_014113386 SP2 3 completed 5 2026-12-05T01:41:13.509246 2026-12-05T01:48:00.904795 NiO_SP_20261205_012345981 null

@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 np = pytest.importorskip("numpy")
-d3_kpoints = pytest.importorskip("d3_kpoints")
+d3_kpoints = pytest.importorskip("mace.codes.crystal.d3.d3_kpoints")
 
 import crystal_out_text as cot  # noqa: E402
 from test_kpath_computed_geometry import (  # noqa: E402
@@ -164,7 +164,7 @@ DIAMOND = (np.array([[0, .5, .5], [.5, 0, .5], [.5, .5, 0]]) * 3.54481,
 def test_static_supercell_path_equals_the_library_route(tmp_path, monkeypatch, e):
     pytest.importorskip("seekpath")
     spglib = pytest.importorskip("spglib")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     out = tmp_path / "super.out"
     out.write_text(_supercell_text(e))
     with contextlib.redirect_stdout(io.StringIO()):
@@ -208,7 +208,7 @@ def test_primitive_basis_library_route_is_exact(tmp_path):
 def test_corpus_supercel222_static_equals_library(monkeypatch):
     pytest.importorskip("seekpath")
     spglib = pytest.importorskip("spglib")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     with contextlib.redirect_stdout(io.StringIO()):
         library, _ = d3_kpoints.get_seekpath_full_kpath(227, "F", str(DIA_SUPER))
         st = si.parse_crystal_structure(str(DIA_SUPER))
@@ -259,7 +259,7 @@ def test_hexagonal_axes_conversion(alpha):
 def test_opt2d12_dispersion_path_stays_primitive(monkeypatch):
     """opt2d12 writes a SUPERCEL parent's child in the input space group's
     cell, so its phonon-dispersion path stays in the primitive basis."""
-    d12_calc_freq = pytest.importorskip("d12_calc_freq")
+    d12_calc_freq = pytest.importorskip("mace.codes.crystal.d12.d12_calc_freq")
     monkeypatch.setattr(d3_kpoints, "SEEKPATH_LIBRARY_AVAILABLE", False)
     monkeypatch.setenv("MACE_STATIC_KPATH", "1")  # the static route, asked for
     with contextlib.redirect_stdout(io.StringIO()):

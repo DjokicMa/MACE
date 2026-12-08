@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "id": "VER-hf3c-parser",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C4",
+  "title": "CrystalOutputParser recognizes HF-3c and HFsol-3c outputs (A4 fix 4)",
+  "what_changes": "VER-W10 bug (d): CrystalOutputParser._extract_functional looked for 'HF-3c' on the TYPE OF CALCULATION line, where CRYSTAL prints RESTRICTED CLOSED SHELL, so HF-3c and HFsol-3c outputs read functional 'RHF', is_3c_method False. It now reads the lines CRYSTAL names the method on, ' INFORMATION **** HFC_INPUT **** PERFORM HF-3c CALCULATION' (or 'PERFORM HFsol-3c CALCULATION') and ' HF-3C(V) METHOD' / ' HFsol-3C METHOD', before the TYPE OF CALCULATION test: HF3C / HFSOL3C with is_3c_method True. opt2d12 read the right method only when the .d12 sat beside the .out (CRYSTALOptToD12.py:2018-2026); a deckless follow-up read RHF. RHF, UHF and ROHF outputs read as before.",
+  "upgrading": "`opt2d12` and the other scripts that read a CRYSTAL output now recognize HF-3c and HFsol-3c runs; without the `.d12` beside the output they read them as RHF.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "fix all 4",
+    "question": "A4. Four HF-3c bugs (found by testing; your item-13 answer only covered menu placement)",
+    "option": "(a) fix all four, each recorded as a listed change. Fix 3 changes stored corrected energies for HF-3c, HFsol-3c and B97-3c runs.",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A4; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "hf3c-parser",
+      "kind": "constructed",
+      "call": "listed_p4_standalone:parser_functional",
+      "text": " INFORMATION **** HFC_INPUT **** PERFORM HF-3c CALCULATION\n TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n HF-3C(V) METHOD\n TOTAL ENERGY + HF-3c(v) (AU)   -2.7311843608255E+02\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "deciding lines of a real CRYSTAL23 HF-3c output (VER-W10, MgO, BASISSET MINIX / HF3C, HPCC: verw10_a_mgo_HF3C.out lines 260, 300, 410, 622, 627)",
+      "before": [
+        "RHF",
+        false
+      ],
+      "expect": [
+        "HF3C",
+        true
+      ]
+    },
+    {
+      "id": "hfsol3c-parser",
+      "kind": "constructed",
+      "call": "listed_p4_standalone:parser_functional",
+      "text": " INFORMATION **** HFC_INPUT **** PERFORM HFsol-3c CALCULATION\n TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n HFsol-3C METHOD\n TOTAL ENERGY + HFsol-3c (AU)   -2.7316879788152E+02\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the HFsol-3c run of the same check (verw10_a_mgo_HFSOL3C.out lines 261, 281, 391, 603, 608)",
+      "before": [
+        "RHF",
+        false
+      ],
+      "expect": [
+        "HFSOL3C",
+        true
+      ]
+    },
+    {
+      "id": "rhf-unchanged",
+      "kind": "constructed",
+      "call": "listed_p4_standalone:parser_functional",
+      "text": " CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        "RHF",
+        false
+      ],
+      "expect": [
+        "RHF",
+        false
+      ]
+    },
+    {
+      "id": "uhf-unchanged",
+      "kind": "constructed",
+      "call": "listed_p4_standalone:parser_functional",
+      "text": " CRYSTAL - SCF - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        "UHF",
+        false
+      ],
+      "expect": [
+        "UHF",
+        false
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d12/d12_parsers.py _extract_functional, the 'HF-3c' / 'HFSOL-3c' tests on the TYPE OF CALCULATION line",
+      "why": "never true on a real output; left in place (minimal diff); the new test runs first"
+    },
+    {
+      "site": "mace/workflow/dummy_file_creator.py:470-476",
+      "why": "writes KOHN-SHAM HAMILTONIAN into HF-3c stand-ins (W10 README §12: logged, P4-C2's file)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "source": "real CRYSTAL23 outputs from VER-W10 (MSU HPCC, MgO, BASISSET MINIX + HF3C / HFSOL3C): verw10_a_mgo_HF3C.out, verw10_a_mgo_HFSOL3C.out",
+    "corpus": "no output in test/ or examples/suite prints PERFORM HF-3c / HFsol-3c CALCULATION; golden item 2 unchanged by this fix (its 7 changed ids are P4-fortran-exponent's)"
+  }
+}

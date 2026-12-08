@@ -1,0 +1,52 @@
+&CONTROL
+  calculation = 'relax'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+  etot_conv_thr = 0.0001
+  forc_conv_thr = 0.001
+  nstep = 400
+/
+&SYSTEM
+  ibrav = 0
+  nat = 8
+  ntyp = 2
+  ecutwfc = 60
+  ecutrho = 240
+  vdw_corr = 'dft-d3'
+  dftd3_version = 4
+  dftd3_threebody = .false.
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  starting_magnetization(2) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+/
+&ELECTRONS
+  conv_thr = 1e-06
+  electron_maxstep = 300
+/
+&IONS
+/
+ATOMIC_SPECIES
+  C2 12.011000 C_std.upf
+  C1 12.011000 C_std.upf
+CELL_PARAMETERS angstrom
+  3.5668 0 0
+  0 3.5668 0
+  0 0 3.5668
+ATOMIC_POSITIONS crystal
+  C2 0 0 0 0 0 0
+  C2 0.25 0.25 0.25 0 0 0
+  C1 0.0140181675451385 0.5 0.5 1 1 1
+  C1 0.5 0 0.5 1 1 1
+  C1 0.5 0.5 0 1 1 1
+  C1 0.25 0.75 0.75 1 1 1
+  C1 0.75 0.25 0.75 1 1 1
+  C1 0.75 0.75 0.25 1 1 1
+K_POINTS automatic
+  4 4 4 0 0 0

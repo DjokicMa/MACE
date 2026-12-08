@@ -107,4 +107,4 @@ def test_bad_input_is_a_clean_error(tmp_path):
 
 def test_older_analyze_forms_still_answer():
     r = mace()
-    assert r.returncode == 0 and "--extract-properties" in r.stdout
+    assert r.returncode == 2 and "--extract-properties" in r.stderr

@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "id": "U-369-polymer-no-space-group",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-aa",
+ "title": "A polymer stores no space group number",
+ "what_changes": "A 1D run stored space_group_number 1 (CRYSTAL's \"CORRESPONDING SPACE GROUP : P 1\") beside its rod group. A polymer now stores no space group number; its rod group is stored as before.",
+ "upgrading": "A slab, chain or molecule no longer stores space group 1, in the materials table and, for a polymer, as its `space_group_number` property; its layer, rod or point group is stored as before.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-13)"
+ },
+ "golden": {
+  "item_06": [
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__4-polymer-1d__polyacetylene__CPHF__polyacetylene_cphf.out@json",
+   "suite__4-polymer-1d__polyacetylene__ELASTIC__polyacetylene_elastic.out@json",
+   "suite__4-polymer-1d__polyacetylene__FREQ__polyacetylene_freq.out@json",
+   "suite__4-polymer-1d__polyacetylene__OPT__polyacetylene_opt.out@json",
+   "suite__4-polymer-1d__polyacetylene__PHONON_BAND__polyacetylene_phonon_band.out@json",
+   "suite__4-polymer-1d__polyacetylene__PHONON_DOS__polyacetylene_phonon_dos.out@json",
+   "suite__4-polymer-1d__polyacetylene__QHA__polyacetylene_qha.out@json",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_disp_sp.out@json",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_ref_sp.out@json",
+   "suite__4-polymer-1d__polyacetylene__SP__polyacetylene_sp.out@json"
+  ],
+  "item_18": [
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "polyacetylene-sp",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "4-polymer-1d/polyacetylene/SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "polyacetylene_sp.out",
+    "keys": [
+     "space_group_number"
+    ]
+   },
+   "before": {
+    "props": {
+     "space_group_number": 1.0
+    }
+   },
+   "expect": {
+    "props": {
+     "space_group_number": null
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the rod group of a polymer",
+   "why": "stored as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base stores 1 for polyacetylene SP (measured at 7bd38de21), as 1.1.6",
+  "commits": "test ac741fa2b, fix 3069ad647 (UXR2-aa), merged in 98c04156c",
+  "tests": [
+   "tests/test_uxr2_aa_polymer_group.py"
+  ],
+  "output_lines": "polyacetylene_sp.out: POLYMER; CORRESPONDING SPACE GROUP : P 1",
+  "golden_note": "aa's golden lists (gdiff-r13, gdiff-r14 of its run), split by the keys this change moves",
+  "sentence": "S-13"
+ }
+}

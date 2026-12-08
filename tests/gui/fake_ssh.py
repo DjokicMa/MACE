@@ -122,7 +122,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     node_env = {"HOME": os.environ.get("FAKE_SSH_HOME", "/nonexistent"), "USER": os.environ.get("USER", "user"),
                 "PATH": os.pathsep.join([os.environ.get("FAKE_SSH_BIN", here), "/usr/bin", "/bin"])}
-    for k in ("FAKE_SSH_HOME", "FAKE_SSH_ENV", "FAKE_SSH_LOG", "FAKE_SSH_BIN", "FAKE_SSH_REFUSE"):
+    for k in ("FAKE_SSH_HOME", "FAKE_SSH_ENV", "FAKE_SSH_LOG", "FAKE_SSH_BIN", "FAKE_SSH_REFUSE", "MACE_LOCAL_QUEUE_DIR"):
         if os.environ.get(k):
             node_env[k] = os.environ[k]
     node_env.update(json.loads(os.environ.get("FAKE_SSH_ENV") or "{}"))

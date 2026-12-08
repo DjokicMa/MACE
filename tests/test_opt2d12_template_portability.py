@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"

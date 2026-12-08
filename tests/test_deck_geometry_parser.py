@@ -31,9 +31,9 @@ import textwrap
 
 import pytest
 
-import CRYSTALOptToD12 as opt2d12
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as opt2d12
 from conftest import REPO_ROOT, TEST_DATA
-from d12_parsers import CrystalInputParser, CrystalOutputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser, CrystalOutputParser
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 

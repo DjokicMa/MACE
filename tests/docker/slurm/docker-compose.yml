@@ -1,0 +1,30 @@
+# The MACE SLURM test cluster (Docker): `head` (MariaDB, munged, slurmdbd, slurmctld) and `compute` (munged,
+# slurmd), a shared volume at /shared (the job folders, the scratch folder, the cluster state) and the MACE
+# checkout read-only at /opt/mace. Started and removed by tests/test_docker_clusters.py (tests/docker/README.md).
+# Both services build the same Dockerfile (the second build is the first's cache); no image name is set, so
+# `docker compose down -v --rmi local` removes the images with the containers and the volume.
+services:
+  head:
+    build:
+      context: ../../..
+      dockerfile: tests/docker/slurm/Dockerfile
+    hostname: head
+    command: ["head"]
+    volumes:
+      - shared:/shared
+      - ../../..:/opt/mace:ro
+  compute:
+    build:
+      context: ../../..
+      dockerfile: tests/docker/slurm/Dockerfile
+    hostname: compute
+    command: ["compute"]
+    # slurmd starts jobs as the job user; the containers' cgroups are not used (proctrack/linuxproc)
+    privileged: true
+    volumes:
+      - shared:/shared
+      - ../../..:/opt/mace:ro
+    depends_on:
+      - head
+volumes:
+  shared: {}

@@ -214,9 +214,9 @@ Derived from the files the GUI's plots and viewers read, by the same readers
   reader, projection labels from the deck): Sommerfeld γ from N(E_F), the
   d-band center (two conventions, below), filling and width of transition-metal
   d projections, the orbital/atom character of the band edges (of E_F in a
-  metal), carrier concentrations against the Fermi level at 300 K with the
-  intrinsic level and n_i, and rough density-of-states effective masses
-  (`mace.transport.mass.dos_mass`).
+  metal), carrier concentrations against the Fermi level at 298.15 K and
+  300 K with the intrinsic level and n_i, and rough density-of-states
+  effective masses (`mace.transport.mass.dos_mass`).
 - **ORBITALS** (the Molden files through `mace/orbitals`, the orbital
   viewer's reader): the Mulliken composition of the HOMO and LUMO by atom
   shell and element, per k point and spin channel.
@@ -459,45 +459,54 @@ Properties a derived property could be expected to give but does not, each with 
 
 <!-- BEGIN GENERATED: mace analyze --list-properties --update-doc docs/properties.md -->
 
-The database stores **336 keys** from the extractor's own parsing and **232 keys** of **31 derived properties** (19 of these keys belong to interactive properties, saved from the GUI). Of the 37 things the GUI computes or shows from a run, 27 are in the database and **9 are gaps** (marked **gap** below).
+The database stores **360 keys** from the extractor's own parsing and **315 keys** of **40 derived properties** (19 of these keys belong to interactive properties, saved from the GUI). Of the 40 things the GUI computes or shows from a run, 30 are in the database and **9 are gaps** (marked **gap** below).
 
 SCF in the calculation-type column means OPT, SP, FREQ, ELASTIC, EOS, QHA and CPHF (an ELASTIC, EOS or QHA run's structure and energies are its reference cell's).
 
 ### Derived properties
 
-| Property | Keys | Unit | Calculation types | Needs | Version | Source |
-|---|---|---|---|---|---|---|
-| adsorption_energy | 7 keys: `adsorption_energy_ev`, `adsorption_energy_kj_mol`, `adsorption_enthalpy_ev`, ... | JSON, eV, kJ/mol | OPT, SP, FREQ, CPHF | reference run surface, reference run adsorbate | 1 | the complex's energy and composition, a clean-surface run and an adsorbate run |
-| bader_charges | 7 keys: `bader_charge_min`, `bader_charge_max`, `bader_spin_total`, ... | JSON, dimensionless, e, electrons, μB | CHARGE+POTENTIAL | DENS, SPIN (optional) | 1 | <stem>_DENS.CUBE (+ _SPIN.CUBE): MACE's grid Bader partition (on-grid ascent with near-grid refinement), mace.properties.volumetric.bader |
-| band_edge_character | 7 keys: `vbm_character`, `vbm_character_fraction`, `cbm_character`, ... | JSON, category, dimensionless | DOSS | DOSS | 1 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3); the edges of dos_structure |
-| band_gap_character | 9 keys: `band_path_gap_type`, `band_path_vbm_k`, `band_path_cbm_k`, ... | JSON, category, eV, states/(eV·atom) | BAND | BAND, DOSS (optional) | 2 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses; N(E_F) of the DOSS.DAT via advanced_electronic_analyzer.fermi_dos_per_atom |
-| band_spin_splitting | `vbm_spin_splitting_mev`, `cbm_spin_splitting_mev`, `band_max_spin_splitting_mev` | meV | BAND | BAND | 1 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses |
-| band_widths | `valence_band_width_ev`, `vbm_band_dispersion_ev`, `cbm_band_dispersion_ev` | eV | BAND | BAND | 1 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses |
-| carrier_concentration | `intrinsic_fermi_level_300k_ev`, `intrinsic_carrier_concentration_300k_cm3`, `intrinsic_carrier_concentration_300k_cm2`, `intrinsic_carrier_concentration_300k_cm1`, `carrier_concentration_300k` | JSON, cm⁻², cm⁻³, cm⁻¹, eV | DOSS | DOSS | 1 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3); the gap of dos_structure; the cell of the .out |
-| cell_dipole | `cell_dipole_debye`, `cell_dipole_x_debye`, `cell_dipole_y_debye`, `cell_dipole_z_debye`, `cell_dipole_correction_ev`, `cell_dipole` | D, JSON, eV | CHARGE+POTENTIAL | POT (optional), DENS (optional), SCF (optional) | 1 | a slab: <stem>_POT.CUBE's vacuum step; a molecule or polymer: the parent SCF's DIPOLE MOMENT line, else <stem>_DENS.CUBE and the cube's nuclei on a fine grid (mace.properties.volumetric) |
-| cohesive_energy | `cohesive_energy_ev_per_atom`, `cohesive_enthalpy_ev_per_atom`, `cohesive_gibbs_energy_ev_per_atom`, `cohesive_energy` | JSON, eV/atom | OPT, SP, FREQ, CPHF | reference run atoms | 1 | the run's energy and composition, and isolated-atom runs |
-| d_band_center | `d_band_center_ev`, `d_band_center_occupied_ev`, `d_band_filling`, `d_band_width_ev`, `d_band_element`, `d_band` | JSON, category, dimensionless, eV | DOSS | DOSS | 2 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3) |
-| dipole_moment | `dipole_moment_debye`, `dipole_moment_x_debye`, `dipole_moment_y_debye`, `dipole_moment_z_debye`, `dipole_potential_step_ev` | D, eV | SP, OPT, FREQ, CPHF | - | 1 | .out: DIPOLE MOMENT ALONG NON PERIODIC DIRECTIONS (the last SCF; the Debye line) and, for a slab, primitive_cell_area |
-| dos_effective_mass | `dos_effective_mass_electron`, `dos_effective_mass_hole`, `dos_effective_masses` | JSON, m_e | DOSS | DOSS | 1 | DOSS.DAT via mace.transport.mass.dos_mass (mace tau's DOS fit, the integrated DOS near the edge) |
-| effective_masses | `effective_mass_electron_mc`, `effective_mass_electron_md`, `effective_mass_hole_mc`, `effective_mass_hole_md`, `effective_masses` | JSON, m_e | BAND | BAND, DOSS (optional) | 1 | BAND.DAT (+ DOSS.DAT) via mace.transport.mass.auto_masses (mace tau --m-star auto) |
-| energy_per_atom | `energy_per_atom_ev` | eV | every run | total_energy_au, atoms_in_unit_cell | 1 | total_energy_au and atoms_in_unit_cell of the .out |
-| fermi_velocity | `fermi_velocity_mean_m_s`, `fermi_velocity_min_m_s`, `fermi_velocity_max_m_s`, `fermi_level_crossings`, `fermi_velocity_crossings` | JSON, dimensionless, m/s | BAND | BAND | 1 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses |
-| formation_energy | `formation_energy_ev_per_atom`, `formation_enthalpy_ev_per_atom`, `formation_gibbs_energy_ev_per_atom`, `formation_energy` | JSON, eV/atom | OPT, SP, FREQ, CPHF | reference run elements | 1 | the run's energy and composition, and its elemental reference runs |
-| mean_square_displacement | `msd_mean_300k_ang2`, `msd_max_300k_ang2`, `msd_mean_0k_ang2`, `mean_square_displacements` | JSON, Å² | FREQ | - | 1 | .out: NORMAL MODES NORMALIZED TO CLASSICAL AMPLITUDES and the isotopic masses (the GUI's mode viewer's parser) |
-| mechanics_derived | 79 keys: `youngs_modulus_min`, `youngs_modulus_min_2d`, `youngs_modulus_max`, ... | C/m², GPa, J/(mol·K), JSON, N/m, TPa⁻¹, W/(m·K), boolean, cm⁻¹, degrees, dimensionless, e, km/s, m/N, meV/cell, pC/N, pm/V | ELASTIC, EOS, QHA, CPHF, FREQ | - | 1 | mace.elastic.properties.all_properties(mace.elastic.analysis.analyze(.out)): the Mechanical Properties Results' numbers |
-| mulliken_summary | `mulliken_charge_min`, `mulliken_charge_max`, `mulliken_spin_total`, `mulliken_spin_abs_total`, `mulliken_spin_max_abs`, `mulliken_by_element` | JSON, e, μB | SP, OPT, FREQ, CPHF | processed_atomic_charges | 1 | processed_atomic_charges (the .out's Mulliken tables, population_analysis_processor) |
-| orbital_composition | `homo_character`, `homo_character_fraction`, `lumo_character`, `lumo_character_fraction`, `orbital_composition` | JSON, category, dimensionless | ORBITALS | orbitals_homo_band | 1 | the .molden files via mace/orbitals (OrbitalRun: coefficients and the overlap S(k) of its self-check) |
-| packing_fraction | `packing_fraction_vdw`, `packing_fraction_covalent` | dimensionless | SP, OPT, FREQ, CPHF | - | 1 | the final geometry of the .out; mace.analysis.porosity's distance field on a grid of 0.15 Å (at most 10⁶ points) |
-| phonon_debye_temperature | `debye_temperature_phonon_k`, `debye_temperature_phonon_log_k`, `phonon_debye_moments` | JSON, K | FREQ | f25 | 1 | the PDOS blocks of the run's fort.25 (FREQCALC PDOS), via mace.plotting.f25 |
-| phonon_sound_velocities | `sound_velocity_phonon_ta_min_km_s`, `sound_velocity_phonon_la_max_km_s`, `sound_velocity_phonon_mean_km_s`, `debye_temperature_sound_k`, `phonon_sound_velocities` | JSON, K, km/s | FREQ | f25 | 1 | the BAND blocks of the run's fort.25 (FREQCALC DISPERSI + BANDS), via mace.plotting.f25; the atom count and volume of the computed cell (a SCELPHONO run's supercell) the .out prints |
-| potential_profile | 7 keys: `potential_planar_average`, `vacuum_level_top_ev`, `vacuum_level_bottom_ev`, ... | JSON, eV | CHARGE+POTENTIAL | POT | 1 | <stem>_POT.CUBE (POT3) and the .out's FERMI ENERGY, via mace.properties.volumetric |
-| reaction_energy | 7 keys: `reaction_energy_ev`, `reaction_energy_kj_mol`, `reaction_enthalpy_ev`, ... | JSON, eV, kJ/mol | OPT, SP, FREQ, CPHF | reference run reactants, reference run products | 1 | the run (a product) and the reactant and product runs the user gives |
-| reference_runs (interactive) | `reference_runs` | JSON | OPT, SP, FREQ, CPHF | - | 1 | --reference ROLE=FILE\|CALC_ID, or Add Reference… in the Properties tab |
-| relaxation_time_dpt (interactive) | 18 keys: `relaxation_time_dpt_electron_x_fs`, `mobility_dpt_electron_x_cm2_vs`, `relaxation_time_dpt_electron_x`, ... | JSON, cm²/(V·s), fs | SP | reference run strained_runs | 1 | mace tau fit on a strain series (GUI: Relaxation Time > Fit > Save to Database) |
-| run_info | `dft_functional`, `basis_set`, `crystal_version`, `mpi_processes` | category, dimensionless | every run | d12 (optional) | 1 | the .out banner and the .d12 beside it (the GUI's run card) |
-| sommerfeld_coefficient | `sommerfeld_gamma_mj_mol_k2`, `sommerfeld_gamma_per_atom_mj_mol_k2` | mJ/(mol·K²) | DOSS | dos_at_fermi_total | 1 | dos_at_fermi_total (N(E_F), both spins, states/eV/cell) of the extractor |
-| surface_energy | 7 keys: `surface_energy_j_m2`, `surface_energy_ev_ang2`, `surface_enthalpy_j_m2`, ... | J/m², JSON, eV/Å² | OPT, SP, FREQ, CPHF | reference run bulk | 1 | the slab's energy, composition and area, and a bulk run |
-| thermodynamics_vs_temperature | `thermodynamics_vs_temperature`, `thermodynamic_n_points` | JSON, dimensionless | FREQ | - | 1 | the .out's THERMODYNAMIC FUNCTIONS ... AT (T = .., P = ..) blocks |
+| Property | Code | Keys | Unit | Calculation types | Needs | Version | Source |
+|---|---|---|---|---|---|---|---|
+| adsorption_energy | CRYSTAL23 | 7 keys: `adsorption_energy_ev`, `adsorption_energy_kj_mol`, `adsorption_enthalpy_ev`, ... | JSON, eV, kJ/mol | OPT, SP, FREQ, CPHF | reference run surface, reference run adsorbate | 1 | the complex's energy and composition, a clean-surface run and an adsorbate run |
+| bader_charges | CRYSTAL23 | 7 keys: `bader_charge_min`, `bader_charge_max`, `bader_spin_total`, ... | JSON, dimensionless, e, electrons, μB | CHARGE+POTENTIAL | DENS, SPIN (optional) | 1 | <stem>_DENS.CUBE (+ _SPIN.CUBE): MACE's grid Bader partition (on-grid ascent with near-grid refinement), mace.properties.volumetric.bader |
+| band_edge_character | CRYSTAL23 | 7 keys: `vbm_character`, `vbm_character_fraction`, `cbm_character`, ... | JSON, category, dimensionless | DOSS | DOSS | 2 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3); the edges of dos_structure |
+| band_gap_character | CRYSTAL23 | 9 keys: `band_path_gap_type`, `band_path_vbm_k`, `band_path_cbm_k`, ... | JSON, category, eV, states/(eV·atom) | BAND | BAND, DOSS (optional) | 2 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses; N(E_F) of the DOSS.DAT via advanced_electronic_analyzer.fermi_dos_per_atom |
+| band_spin_splitting | CRYSTAL23 | `vbm_spin_splitting_mev`, `cbm_spin_splitting_mev`, `band_max_spin_splitting_mev` | meV | BAND | BAND | 1 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses |
+| band_widths | CRYSTAL23 | `valence_band_width_ev`, `vbm_band_dispersion_ev`, `cbm_band_dispersion_ev` | eV | BAND | BAND | 1 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses |
+| bond_integrals | CRYSTAL23 | `icoop_max`, `icoop_max_interaction`, `icohp_min_ev`, `icohp_min_interaction`, `bond_integrals` | JSON, category, dimensionless, eV | COOP | bonding_populations | 2 | the run's .out, "BAND INTEGRATED DOSS PER PROJECTION AND TOTAL" (band_sums), with E_F in a gap; else the run's fort.25 (<job>.f25) via mace.plotting.f25.read_coop, integrated to E_F (interaction_integrals) |
+| carrier_concentration | CRYSTAL23 | 10 keys: `intrinsic_fermi_level_298k_ev`, `intrinsic_carrier_concentration_298k_cm3`, `intrinsic_carrier_concentration_298k_cm2`, ... | JSON, cm⁻², cm⁻³, cm⁻¹, eV | DOSS | DOSS | 2 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3); the gap of dos_structure; the cell of the .out |
+| carrier_concentration_custom | CRYSTAL23 | `intrinsic_fermi_level_custom_ev`, `intrinsic_carrier_concentration_custom_cm3`, `intrinsic_carrier_concentration_custom_cm2`, `intrinsic_carrier_concentration_custom_cm1`, `carrier_concentration_custom`, `carrier_temperature_k` | JSON, K, cm⁻², cm⁻³, cm⁻¹, eV | DOSS | DOSS | 1 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3); the gap of dos_structure; the cell of the .out; the DOS carrier temperature (MACE_DOS_TEMPERATURE_K, the site file's [properties] dos_temperature_k) |
+| cell_dipole | CRYSTAL23 | `cell_dipole_debye`, `cell_dipole_x_debye`, `cell_dipole_y_debye`, `cell_dipole_z_debye`, `cell_dipole_correction_ev`, `cell_dipole` | D, JSON, eV | CHARGE+POTENTIAL | POT (optional), DENS (optional), SCF (optional) | 1 | a slab: <stem>_POT.CUBE's vacuum step; a molecule or polymer: the parent SCF's DIPOLE MOMENT line, else <stem>_DENS.CUBE and the cube's nuclei on a fine grid (mace.properties.volumetric) |
+| cohesive_energy | CRYSTAL23 | `cohesive_energy_ev_per_atom`, `cohesive_enthalpy_ev_per_atom`, `cohesive_gibbs_energy_ev_per_atom`, `cohesive_energy` | JSON, eV/atom | OPT, SP, FREQ, CPHF | reference run atoms | 1 | the run's energy and composition, and isolated-atom runs |
+| d_band_center | CRYSTAL23 | `d_band_center_ev`, `d_band_center_occupied_ev`, `d_band_filling`, `d_band_width_ev`, `d_band_element`, `d_band` | JSON, category, dimensionless, eV | DOSS | DOSS | 2 | DOSS.DAT via mace/gui/results.dos_data (the GUI's DOS plot reader, projection labels from the .d3) |
+| difference_density | CRYSTAL23 | `deformation_density_min`, `deformation_density_max`, `deformation_electrons_moved`, `deformation_density_integral` | e/Bohr³, electrons | CHARGE+POTENTIAL | DENS, SCF_DENS, chargepot_density_matrix | 1 | the run's <stem>_DENS.CUBE (PATO) and the SCF density's cube beside it (mace.gui.related.pato_pair), on one grid (difference_density) |
+| diffraction | CRYSTAL23 | `xfac_f000`, `xfac_strongest_hkl`, `xfac_strongest_f`, `xfac_strongest_two_theta` | category, degrees, electrons | XFAC | structure_factors | 1 | the XFAC run's structure factors (structure_factors: the .out's table); 2θ by Bragg's law at Cu Kα1 |
+| dipole_moment | CRYSTAL23 | `dipole_moment_debye`, `dipole_moment_x_debye`, `dipole_moment_y_debye`, `dipole_moment_z_debye`, `dipole_potential_step_ev` | D, eV | SP, OPT, FREQ, CPHF | - | 1 | .out: DIPOLE MOMENT ALONG NON PERIODIC DIRECTIONS (the last SCF; the Debye line) and, for a slab, primitive_cell_area |
+| dos_effective_mass | CRYSTAL23 | `dos_effective_mass_electron`, `dos_effective_mass_hole`, `dos_effective_masses` | JSON, m_e | DOSS | DOSS | 1 | DOSS.DAT via mace.transport.mass.dos_mass (mace tau's DOS fit, the integrated DOS near the edge) |
+| effective_masses | CRYSTAL23 | `effective_mass_electron_mc`, `effective_mass_electron_md`, `effective_mass_hole_mc`, `effective_mass_hole_md`, `effective_masses` | JSON, m_e | BAND | BAND, DOSS (optional) | 1 | BAND.DAT (+ DOSS.DAT) via mace.transport.mass.auto_masses (mace tau --m-star auto) |
+| energy_per_atom | CRYSTAL23 | `energy_per_atom_ev` | eV | every run | total_energy_au, atoms_in_unit_cell | 1 | total_energy_au and atoms_in_unit_cell of the .out |
+| fermi_velocity | CRYSTAL23 | `fermi_velocity_mean_m_s`, `fermi_velocity_min_m_s`, `fermi_velocity_max_m_s`, `fermi_level_crossings`, `fermi_velocity_crossings` | JSON, dimensionless, m/s | BAND | BAND | 1 | BAND.DAT (or BAND fort.25) via mace.transport.mass.read_band, the reader of mace tau's masses |
+| formation_energy | CRYSTAL23 | `formation_energy_ev_per_atom`, `formation_enthalpy_ev_per_atom`, `formation_gibbs_energy_ev_per_atom`, `formation_energy` | JSON, eV/atom | OPT, SP, FREQ, CPHF | reference run elements | 1 | the run's energy and composition, and its elemental reference runs |
+| magnetic_energy_vs_fm | CRYSTAL23, Quantum ESPRESSO | `magnetic_energy_vs_fm_mev` | meV | SP, OPT | input (optional), reference run ferromagnetic | 1 | total_energy_corrected_ev (else total_energy_ev) of the run and of its study's FM run, per formula unit; mace.properties.reference.check |
+| magnetic_order | CRYSTAL23, Quantum ESPRESSO | 12 keys: `magnetic_total_moment_mub`, `magnetic_absolute_moment_mub`, `magnetic_site_moments`, ... | JSON, boolean, category, code, number, μB | SP, OPT | input (optional) | 1 | mulliken_alpha_minus_beta (CRYSTAL), qe_site_magnetic_moments with the total and absolute magnetization (Quantum ESPRESSO); the input beside the run; mace.magnetic.study.find |
+| map_extrema | CRYSTAL23 | `map_potential_min`, `map_potential_max`, `map_potential_max_note`, `map_density_min`, `map_density_max`, `map_extrema` | JSON, V, category, e/Bohr³ | CHARGE+POTENTIAL | F25 | 2 | the run's <stem>.f25 MAPN blocks (ECHG, POTM) through mace.gui.maps.map_payload, the reader of the GUI's map plot and mace plotting --map; the atoms the run's .out prints |
+| mean_square_displacement | CRYSTAL23 | `msd_mean_298k_ang2`, `msd_max_298k_ang2`, `msd_mean_300k_ang2`, `msd_max_300k_ang2`, `msd_mean_0k_ang2`, `mean_square_displacements` | JSON, Å² | FREQ | - | 2 | .out: NORMAL MODES NORMALIZED TO CLASSICAL AMPLITUDES and the isotopic masses (the GUI's mode viewer's parser) |
+| mechanics_derived | CRYSTAL23 | 97 keys: `youngs_modulus_min`, `youngs_modulus_min_2d`, `youngs_modulus_max`, ... | 1/K, Bohr³, C/m², GPa, GPa·Å, GPa·Å², J/(mol·K), JSON, N/m, TPa⁻¹, W/(m·K), boolean, cm⁻¹, degrees, dimensionless, e, km/s, m/N, meV/cell, pC/N, pm/V, Å, Å² | ELASTIC, EOS, QHA, CPHF, FREQ | - | 2 | mace.elastic.properties.all_properties(mace.elastic.analysis.analyze(.out)): the Analysis › Results' numbers |
+| mulliken_summary | CRYSTAL23 | `mulliken_charge_min`, `mulliken_charge_max`, `mulliken_spin_total`, `mulliken_spin_abs_total`, `mulliken_spin_max_abs`, `mulliken_by_element` | JSON, e, μB | SP, OPT, FREQ, CPHF | processed_atomic_charges | 1 | processed_atomic_charges (the .out's Mulliken tables, population_analysis_processor) |
+| orbital_composition | CRYSTAL23 | `homo_character`, `homo_character_fraction`, `lumo_character`, `lumo_character_fraction`, `orbital_composition` | JSON, category, dimensionless | ORBITALS | orbitals_homo_band | 1 | the .molden files via mace/orbitals (OrbitalRun: coefficients and the overlap S(k) of its self-check) |
+| packing_fraction | CRYSTAL23 | `packing_fraction_vdw`, `packing_fraction_covalent` | dimensionless | SP, OPT, FREQ, CPHF | - | 1 | the final geometry of the .out; mace.analysis.porosity's distance field on a grid of 0.15 Å (at most 10⁶ points) |
+| phonon_debye_temperature | CRYSTAL23 | `debye_temperature_phonon_k`, `debye_temperature_phonon_log_k`, `phonon_debye_moments` | JSON, K | FREQ | f25 | 1 | the PDOS blocks of the run's fort.25 (FREQCALC PDOS), via mace.plotting.f25 |
+| phonon_sound_velocities | CRYSTAL23 | `sound_velocity_phonon_ta_min_km_s`, `sound_velocity_phonon_la_max_km_s`, `sound_velocity_phonon_mean_km_s`, `debye_temperature_sound_k`, `phonon_sound_velocities` | JSON, K, km/s | FREQ | f25 | 1 | the BAND blocks of the run's fort.25 (FREQCALC DISPERSI + BANDS), via mace.plotting.f25; the atom count and volume of the computed cell (a SCELPHONO run's supercell) the .out prints |
+| polarization | CRYSTAL23 | 8 keys: `polarization_x_c_m2`, `polarization_y_c_m2`, `polarization_z_c_m2`, ... | C/m², category | SPOLBP | spontaneous_polarization | 1 | the SPOLBP run's .out, "POLARIZATION, P, PROJECTED ALONG THE CARTESIAN AXES (C/m**2)": P and QUANTUM as printed |
+| potential_profile | CRYSTAL23 | 7 keys: `potential_planar_average`, `vacuum_level_top_ev`, `vacuum_level_bottom_ev`, ... | JSON, eV | CHARGE+POTENTIAL | POT | 1 | <stem>_POT.CUBE (POT3) and the .out's FERMI ENERGY, via mace.properties.volumetric |
+| reaction_energy | CRYSTAL23 | 7 keys: `reaction_energy_ev`, `reaction_energy_kj_mol`, `reaction_enthalpy_ev`, ... | JSON, eV, kJ/mol | OPT, SP, FREQ, CPHF | reference run reactants, reference run products | 1 | the run (a product) and the reactant and product runs the user gives |
+| reference_runs (interactive) | CRYSTAL23 | `reference_runs` | JSON | OPT, SP, FREQ, CPHF | - | 1 | --reference ROLE=FILE\|CALC_ID, or Add Reference… in the Properties tab |
+| relaxation_time_dpt (interactive) | CRYSTAL23 | 18 keys: `relaxation_time_dpt_electron_x_fs`, `mobility_dpt_electron_x_cm2_vs`, `relaxation_time_dpt_electron_x`, ... | JSON, cm²/(V·s), fs | SP | reference run strained_runs | 1 | mace tau fit on a strain series (GUI: Relaxation Time > Fit > Save to Database) |
+| run_info | CRYSTAL23 | `dft_functional`, `basis_set`, `crystal_version`, `mpi_processes` | category, dimensionless | every run | d12 (optional) | 1 | the .out banner and the .d12 beside it (the GUI's run card) |
+| sommerfeld_coefficient | CRYSTAL23 | `sommerfeld_gamma_mj_mol_k2`, `sommerfeld_gamma_per_atom_mj_mol_k2` | mJ/(mol·K²) | DOSS | dos_at_fermi_total | 1 | dos_at_fermi_total (N(E_F), both spins, states/eV/cell) of the extractor |
+| surface_energy | CRYSTAL23 | 7 keys: `surface_energy_j_m2`, `surface_energy_ev_ang2`, `surface_enthalpy_j_m2`, ... | J/m², JSON, eV/Å² | OPT, SP, FREQ, CPHF | reference run bulk | 1 | the slab's energy, composition and area, and a bulk run |
+| thermo | LAMMPS | 12 keys: `md_mean_temperature_k`, `md_std_temperature_k`, `md_mean_potential_energy_ev_per_atom`, ... | GPa, K, boolean, category, dimensionless, eV/atom, g/cm³, ps, Å³ | MD | _md_cell_copies, _md_input_atoms, _md_mser_batch, _md_mser_min_batches | 1 | the code's dynamics facet (thermo_series) and the run record's md.analysis options |
+| thermodynamics_vs_temperature | CRYSTAL23 | `thermodynamics_vs_temperature`, `thermodynamic_n_points` | JSON, dimensionless | FREQ | - | 1 | the .out's THERMODYNAMIC FUNCTIONS ... AT (T = .., P = ..) blocks |
 
 ### Display units
 
@@ -528,12 +537,13 @@ The units the Properties tab can show a value in (display only: the database kee
 | Power factor | W/(m·K²), mW/(m·K²), μW/(cm·K²) | as stored | as stored | as stored |
 | Seebeck coefficient | μV/K, mV/K, V/K | as stored | as stored | as stored |
 | Mobility | cm²/(V·s), m²/(V·s) | as stored | as stored | as stored |
+| Polarization | C/m², μC/cm², e/bohr² | as stored | as stored | as stored |
 
-**One row for one quantity**: 30 quantities are stored under several keys that differ only by unit; the tab shows each once, under its first key below (the most precise), and converts it to the unit picked:
+**One row for one quantity**: 31 quantities are stored under several keys that differ only by unit; the tab shows each once, under its first key below (the most precise), and converts it to the unit picked:
 
-`total_energy_au` (`total_energy_ev`), `total_energy_plus_d3_au` (`total_energy_plus_d3_ev`), `total_energy_corrected_au` (`total_energy_corrected_ev`), `d3_dispersion_energy_au` (`d3_dispersion_energy_ev`), `gcp_energy_au` (`gcp_energy_ev`), `kinetic_energy_au` (`kinetic_energy_ev`), `electron_electron_energy_au` (`electron_electron_energy_ev`), `electron_nuclear_energy_au` (`electron_nuclear_energy_ev`), `nuclear_nuclear_energy_au` (`nuclear_nuclear_energy_ev`), `exchange_energy_au` (`exchange_energy_ev`), `correlation_energy_au` (`correlation_energy_ev`), `electronic_energy_au` (`electronic_energy_ev`, `electronic_energy_kj_mol`), `zero_point_energy_au` (`zero_point_energy_ev`, `zero_point_energy_kj_mol`), `thermal_energy_au` (`thermal_energy_ev`, `thermal_energy_kj_mol`), `pv_term_au` (`pv_term_ev`, `pv_term_kj_mol`), `entropy_term_au` (`entropy_term_ev`, `entropy_term_kj_mol`), `free_energy_correction_au` (`free_energy_correction_ev`, `free_energy_correction_kj_mol`), `gibbs_free_energy_au` (`gibbs_free_energy_ev`, `gibbs_free_energy_kj_mol`), `enthalpy_au` (`enthalpy_ev`, `enthalpy_kj_mol`), `entropy_mhartree_cell_k` (`entropy_mev_cell_k`, `entropy_j_mol_k`), `heat_capacity_mhartree_cell_k` (`heat_capacity_mev_cell_k`, `heat_capacity_j_mol_k`), `surface_energy_j_m2` (`surface_energy_ev_ang2`), `surface_enthalpy_j_m2` (`surface_enthalpy_ev_ang2`), `surface_gibbs_energy_j_m2` (`surface_gibbs_energy_ev_ang2`), `adsorption_energy_ev` (`adsorption_energy_kj_mol`), `adsorption_enthalpy_ev` (`adsorption_enthalpy_kj_mol`), `adsorption_gibbs_energy_ev` (`adsorption_gibbs_energy_kj_mol`), `reaction_energy_ev` (`reaction_energy_kj_mol`), `reaction_enthalpy_ev` (`reaction_enthalpy_kj_mol`), `reaction_gibbs_energy_ev` (`reaction_gibbs_energy_kj_mol`).
+`total_energy_au` (`total_energy_ev`), `total_energy_plus_d3_au` (`total_energy_plus_d3_ev`), `total_energy_corrected_au` (`total_energy_corrected_ev`), `d3_dispersion_energy_au` (`d3_dispersion_energy_ev`), `gcp_energy_au` (`gcp_energy_ev`), `srb_energy_au` (`srb_energy_ev`), `kinetic_energy_au` (`kinetic_energy_ev`), `electron_electron_energy_au` (`electron_electron_energy_ev`), `electron_nuclear_energy_au` (`electron_nuclear_energy_ev`), `nuclear_nuclear_energy_au` (`nuclear_nuclear_energy_ev`), `exchange_energy_au` (`exchange_energy_ev`), `correlation_energy_au` (`correlation_energy_ev`), `electronic_energy_au` (`electronic_energy_ev`, `electronic_energy_kj_mol`), `zero_point_energy_au` (`zero_point_energy_ev`, `zero_point_energy_kj_mol`), `thermal_energy_au` (`thermal_energy_ev`, `thermal_energy_kj_mol`), `pv_term_au` (`pv_term_ev`, `pv_term_kj_mol`), `entropy_term_au` (`entropy_term_ev`, `entropy_term_kj_mol`), `free_energy_correction_au` (`free_energy_correction_ev`, `free_energy_correction_kj_mol`), `gibbs_free_energy_au` (`gibbs_free_energy_ev`, `gibbs_free_energy_kj_mol`), `enthalpy_au` (`enthalpy_ev`, `enthalpy_kj_mol`), `entropy_mhartree_cell_k` (`entropy_mev_cell_k`, `entropy_j_mol_k`), `heat_capacity_mhartree_cell_k` (`heat_capacity_mev_cell_k`, `heat_capacity_j_mol_k`), `surface_energy_j_m2` (`surface_energy_ev_ang2`), `surface_enthalpy_j_m2` (`surface_enthalpy_ev_ang2`), `surface_gibbs_energy_j_m2` (`surface_gibbs_energy_ev_ang2`), `adsorption_energy_ev` (`adsorption_energy_kj_mol`), `adsorption_enthalpy_ev` (`adsorption_enthalpy_kj_mol`), `adsorption_gibbs_energy_ev` (`adsorption_gibbs_energy_kj_mol`), `reaction_energy_ev` (`reaction_energy_kj_mol`), `reaction_enthalpy_ev` (`reaction_enthalpy_kj_mol`), `reaction_gibbs_energy_ev` (`reaction_gibbs_energy_kj_mol`).
 
-**Per cell (extensive)**, also shown per atom and per formula unit (with the keys of the same quantity in other units): `bader_spin_total`, `chargepot_scf_total_energy_au`, `correlation_energy_au`, `d3_dispersion_energy_au`, `dos_at_fermi_alpha`, `dos_at_fermi_beta`, `dos_at_fermi_total`, `electron_electron_energy_au`, `electron_nuclear_energy_au`, `electronic_energy_au`, `enthalpy_au`, `entropy_mhartree_cell_k`, `entropy_term_au`, `exchange_energy_au`, `free_energy_correction_au`, `gcp_energy_au`, `gibbs_free_energy_au`, `heat_capacity_mhartree_cell_k`, `kinetic_energy_au`, `mulliken_spin_abs_total`, `mulliken_spin_total`, `nuclear_nuclear_energy_au`, `primitive_cell_volume`, `pv_term_au`, `thermal_energy_au`, `total_energy_au`, `total_energy_corrected_au`, `total_energy_plus_d3_au`, `two_component_magnetization_norm`, `zero_point_energy_au`.
+**Per cell (extensive)**, also shown per atom and per formula unit (with the keys of the same quantity in other units): `bader_spin_total`, `chargepot_scf_total_energy_au`, `correlation_energy_au`, `d3_dispersion_energy_au`, `deformation_electrons_moved`, `dos_at_fermi_alpha`, `dos_at_fermi_beta`, `dos_at_fermi_total`, `electron_electron_energy_au`, `electron_nuclear_energy_au`, `electronic_energy_au`, `enthalpy_au`, `entropy_mhartree_cell_k`, `entropy_term_au`, `exchange_energy_au`, `free_energy_correction_au`, `gcp_energy_au`, `gibbs_free_energy_au`, `heat_capacity_mhartree_cell_k`, `kinetic_energy_au`, `magnetic_absolute_moment_mub`, `magnetic_total_moment_mub`, `mulliken_spin_abs_total`, `mulliken_spin_total`, `nuclear_nuclear_energy_au`, `primitive_cell_volume`, `pv_term_au`, `srb_energy_au`, `thermal_energy_au`, `total_energy_au`, `total_energy_corrected_au`, `total_energy_plus_d3_au`, `two_component_magnetization_norm`, `zero_point_energy_au`.
 
 ### What the GUI computes or shows
 
@@ -548,11 +558,11 @@ The units the Properties tab can show a value in (display only: the database kee
 | Transport peaks: \|S\|max, PF max and ZTe max (average and per axis), carrier type | Transport plot | TRANSPORT | transport_* | stored | - |
 | Transport curves S, σ, κ, PF, ZTe, κe, L vs μ and T | Transport plot (results.transport_data) | TRANSPORT | - | **gap** | curves; the peaks are stored |
 | Total ZT with a lattice κL (and τ) | Transport plot › ZT with κL | TRANSPORT | transport_zt_total* | **gap** | stored by the CLI (--kappa-lattice); the GUI's value is not saved |
-| Elastic: Voigt/Reuss/Hill moduli, Young's modulus, Poisson's ratio, A^U, Debye T, Born stability | Mechanical Properties Results | ELASTIC | bulk_modulus_*, shear_modulus_*, ... | stored | - |
-| Elastic: directional extremes of E, G, ν and the linear compressibility, sound and group velocity extremes, anisotropy indices, Pugh, Cauchy, Chen/Tian hardness, Clarke/Cahill κmin, piezoelectric extremes, the 2D anisotropy | Mechanical Properties Results (elastic/views.py) | ELASTIC | youngs_modulus_{min,max}, shear_modulus_*, poisson_ratio_*, sound_velocity_q*_*, pugh_ratio, cauchy_*, vickers_hardness_*, min_thermal_conductivity_*, piezo_*, mechanics_derived | derived | mechanics_derived: mace.elastic.properties.all_properties, the document's numbers |
-| Elastic: the directions of the extremes; each Born criterion | Mechanical Properties Results › surfaces (elastic/views.py) | ELASTIC | - | **gap** | the extremes are stored, not their directions; elastic_born_stable is |
-| EOS fit residuals; QHA S, Cv, Cp, γ near 300 K; CPHF principal n, birefringence, 2V, SHG d_eff; Born charges, ε0, LO-TO of FREQ with INTCPHF | Mechanical Properties Results | EOS, QHA, CPHF, FREQ | eos_*_residual_*, formula_units, qha_*_300k, refractive_index_principal_*, birefringence*, optic_axial_angle_deg, shg_d_*, born_charge_*, dielectric_constant_static, lo_to_splitting_max | derived | mechanics_derived |
-| QHA harmonic heat capacity per volume; CPHF dielectric spectrum | Mechanical Properties Results | QHA, CPHF | - | **gap** | curves (qha_thermal_properties and dielectric_cphf are stored) |
+| Elastic: Voigt/Reuss/Hill moduli, Young's modulus, Poisson's ratio, A^U, Debye T, Born stability | Analysis › Results | ELASTIC | bulk_modulus_*, shear_modulus_*, ... | stored | - |
+| Elastic: directional extremes of E, G, ν and the linear compressibility, sound and group velocity extremes, anisotropy indices, Pugh, Cauchy, Chen/Tian hardness, Clarke/Cahill κmin, piezoelectric extremes, the 2D anisotropy | Analysis › Results (elastic/views.py) | ELASTIC | youngs_modulus_{min,max}, shear_modulus_*, poisson_ratio_*, sound_velocity_q*_*, pugh_ratio, cauchy_*, vickers_hardness_*, min_thermal_conductivity_*, piezo_*, mechanics_derived | derived | mechanics_derived: mace.elastic.properties.all_properties, the document's numbers |
+| Elastic: the directions of the extremes; each Born criterion | Analysis › Results › surfaces (elastic/views.py) | ELASTIC | - | **gap** | the extremes are stored, not their directions; elastic_born_stable is |
+| EOS fit residuals; QHA S, Cv, Cp, γ near 300 K; a slab's or chain's QHA area or length, modulus and expansion at 298.15 K; CPHF principal n, birefringence, 2V, SHG d_eff; the CPHF polarizability of a slab, chain or molecule; Born charges, ε0, LO-TO of FREQ with INTCPHF | Analysis › Results | EOS, QHA, CPHF, FREQ | eos_*_residual_*, formula_units, qha_*_300k, qha_area_298k_ang2, qha_length_298k_ang, qha_bulk_modulus_298k_gpa_ang*, qha_*_expansion_298k_per_k, refractive_index_principal_*, birefringence*, optic_axial_angle_deg, shg_d_*, cphf_polarizability_*, born_charge_*, dielectric_constant_static, lo_to_splitting_max | derived | mechanics_derived |
+| QHA harmonic heat capacity per volume; CPHF dielectric spectrum | Analysis › Results | QHA, CPHF | - | **gap** | curves (qha_thermal_properties and dielectric_cphf are stored) |
 | Planar and macroscopic average of the potential; vacuum levels, potential step and work functions of a slab | Properties tab | CHARGE+POTENTIAL | potential_planar_average, vacuum_level_{top,bottom}_ev, potential_vacuum_step_ev, work_function*_ev | derived | potential_profile (POT cube) |
 | Cell dipole (slab: from the vacuum step, with its dipole correction; molecule, polymer: from the density) | Properties tab | CHARGE+POTENTIAL | cell_dipole_*_debye, cell_dipole_correction_ev, cell_dipole | derived | cell_dipole |
 | Bader charges, basin volumes and spin moments | Properties tab | CHARGE+POTENTIAL | bader_charge_{min,max}, bader_spin_*, bader_charges | derived | bader_charges: MACE's own grid algorithm (DENS + SPIN cubes) |
@@ -567,9 +577,12 @@ The units the Properties tab can show a value in (display only: the database kee
 | Sommerfeld coefficient γ from N(E_F) | Properties tab | DOSS | sommerfeld_gamma_mj_mol_k2, sommerfeld_gamma_per_atom_mj_mol_k2 | derived | N(E_F) itself is the extractor's dos_at_fermi_total |
 | d-band center (to E_F + 10 eV, and occupied only), filling and width of transition-metal d projections | Properties tab | DOSS | d_band_center_ev, d_band_center_occupied_ev, d_band_filling, d_band_width_ev, d_band_element, d_band | derived | the projections as the DOS plot reads and labels them (results.dos_data) |
 | Orbital and atom character of the band edges (of E_F in a metal) from the projected DOS | Properties tab | DOSS | {vbm,cbm,fermi_level}_character(_fraction), band_edge_composition | derived | - |
-| Carrier concentrations against the Fermi level at 300 K; intrinsic level and n_i | Properties tab | DOSS | carrier_concentration_300k, intrinsic_fermi_level_300k_ev, intrinsic_carrier_concentration_300k_cm{3,2,1} | derived | - |
+| Carrier concentrations against the Fermi level at 298.15 K and 300 K; intrinsic level and n_i | Properties tab | DOSS | carrier_concentration_{298k,300k}, intrinsic_fermi_level_{298k,300k}_ev, intrinsic_carrier_concentration_{298k,300k}_cm{3,2,1} | derived | - |
 | Density-of-states effective masses from the DOS (rough) | Properties tab | DOSS | dos_effective_mass_{electron,hole}, dos_effective_masses | derived | mace.transport.mass.dos_mass, the DOS fit of mace tau, on CRYSTAL's smoothed DOS (NPOL, grid); the BAND run's effective_mass_*_md is the accurate m_d |
 | Mulliken composition of the HOMO and LUMO (per k point and spin) | Properties tab | ORBITALS | {homo,lumo}_character(_fraction), orbital_composition | derived | the coefficients and overlap of the orbital viewer (mace/orbitals) |
+| Difference density of a PATO run and the SCF density beside it (minimum, maximum, electrons moved) | Properties tab | CHARGE+POTENTIAL | deformation_density_{min,max}, deformation_electrons_moved, deformation_density_integral | derived | the pair the Volume document's Difference… and mace plotting --cube draw (mace.gui.related.pato_pair); stored with the PATO run |
+| Bond integrals of a COOP/COHP run (ICOOP, ICOHP and the antibonding onset per interaction) | Properties tab | COOP | icoop_max(_interaction), icohp_min_ev, icohp_min_interaction, bond_integrals | derived | the curves mace plotting --coop and the GUI draw (mace.plotting.f25.read_coop), integrated to E_F |
+| 2D maps of a run's fort.25 (ECHG density, POTM potential): each map's minimum and maximum and where | Properties tab | CHARGE+POTENTIAL | map_potential_min, map_potential_max, map_density_min, map_density_max, map_extrema | derived | the maps the GUI's map plot and mace plotting --map draw (mace.gui.maps.map_payload); the potential in V |
 | Volume statistics (min, max, integral of a cube) | Volume view (volume.stats) | CHARGE+POTENTIAL | - | **gap** | - |
 | Convergence: SCF cycles per point, gradients and displacements vs thresholds | Run Analysis › Convergence | OPT | scf_cycles, optimization_* | **gap** | per-point curves; the final values are stored |
 | Problems (imaginary modes, warnings, tolerances) | Problems tab | every .out | num_imaginary_frequencies | not a property | - |
@@ -585,10 +598,11 @@ Each key once, under the first calculation type it applies to; the last column l
 
 | Key | Unit | Source | Calculation types | Meaning |
 |---|---|---|---|---|
-| `calculation_type` | category | .out: timings and the run's type | every run | the run's type, as calculations.calc_type names it: OPT, SP, FREQ, BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL or ORBITALS |
+| `calculation_type` | category | .out: timings and the run's type | every run | the run's type, as calculations.calc_type names it: OPT, SP, FREQ, BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS or COOP |
 | `cpu_time_total_s` | seconds | .out: timings and the run's type | every run | TOTAL CPU TIME: the CPU time of all processes |
 | `extraction_provenance` | JSON | the registry: which derived properties ran, their versions and files | every run | MACE version, registry version and, per derived property, its version, status (stored or skipped, and why) and the files it read |
 | `scf_cycles` | cycles | .out: timings and the run's type | every run | cycles of the last SCF |
+| `scf_cycles_overflow` | boolean | .out: timings and the run's type | every run | the last SCF ran more than 999 cycles (CRYSTAL prints CYCLES ***): its count is unknown |
 | `spin_polarized` | boolean | .out: UNRESTRICTED OPEN SHELL, alpha/beta tables, SPIN cube | every run | an unrestricted (spin-polarized) run, whatever its net spin |
 | `wall_time_s` | seconds | .out: timings and the run's type | every run | wall time: the last TELAPSE of the output |
 
@@ -596,11 +610,11 @@ Each key once, under the first calculation type it applies to; the last column l
 
 | Key | Unit | Source | Calculation types | Meaning |
 |---|---|---|---|---|
-| `alpha_band_gap` | eV | .out: the last SCF | SCF | alpha-channel gap of CRYSTAL's summary |
+| `alpha_band_gap` | eV | .out: the last SCF | SCF | alpha-channel gap of the run's summary |
 | `atomic_position_axes` | category | .out: geometry and NEIGHBORS tables | SCF | the axes of atomic_positions when they are not all fractional, as CRYSTAL prints them (e.g. "X/A Y/B Z(ANGSTROM)") |
 | `atomic_positions` | coordinates | .out: geometry and NEIGHBORS tables | SCF | atoms of the final geometry (see atomic_position_axes for the axes) |
 | `atoms_in_unit_cell` | dimensionless | .out: geometry and NEIGHBORS tables | SCF | atoms in the primitive cell |
-| `beta_band_gap` | eV | .out: the last SCF | SCF | beta-channel gap of CRYSTAL's summary |
+| `beta_band_gap` | eV | .out: the last SCF | SCF | beta-channel gap of the run's summary |
 | `centering_code` | code | .out: SPACE GROUP / layer group lines | SCF | centering code (CENTRING CODE) |
 | `correlation_energy_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | correlation energy of the last SCF ("ENERGIES IN A.U.") |
 | `correlation_energy_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | correlation energy of the last SCF ("ENERGIES IN A.U.") |
@@ -665,6 +679,8 @@ Each key once, under the first calculation type it applies to; the last column l
 | `overlap_population` | JSON | .out: Mulliken population tables (PPAN) | SCF | overlap populations of a closed-shell run |
 | `overlap_population_alpha_minus_beta` | JSON | .out: Mulliken population tables (PPAN) | SCF | Mulliken alpha-beta (spin) overlap populations |
 | `overlap_population_alpha_plus_beta` | JSON | .out: Mulliken population tables (PPAN) | SCF | Mulliken alpha+beta (charge) overlap populations |
+| `point_group_number` | number | .out: SPACE GROUP / layer group lines | SCF | point group of a molecule in CRYSTAL's numbering, 1 to 47 ("POINT GROUP N." of the output; for another code: found from the final geometry) |
+| `point_group_symbol` | category | .out: SPACE GROUP / layer group lines | SCF | Schoenflies symbol of a molecule's point group (T_d); CRYSTAL prints it after the Hermann-Mauguin symbol ("-43M OR TD") |
 | `primitive_a` | Å | .out: the final geometry (an OPT's last point; the input geometry otherwise) | SCF | primitive cell a of the final geometry (the input geometry when the run does not optimize); none along a non-periodic direction |
 | `primitive_alpha` | degrees | .out: the final geometry (an OPT's last point; the input geometry otherwise) | SCF | primitive cell alpha of the final geometry (the input geometry when the run does not optimize); none along a non-periodic direction |
 | `primitive_b` | Å | .out: the final geometry (an OPT's last point; the input geometry otherwise) | SCF | primitive cell b of the final geometry (the input geometry when the run does not optimize); none along a non-periodic direction |
@@ -679,6 +695,8 @@ Each key once, under the first calculation type it applies to; the last column l
 | `processed_chemical_summary` | JSON | computed: population_analysis_processor on the Mulliken tables | SCF | charge and bond summary (population analysis) |
 | `processed_coordination_environments` | JSON | computed: population_analysis_processor on the Mulliken tables | SCF | coordination of each atom (population analysis) |
 | `processed_magnetic_info` | JSON | computed: population_analysis_processor on the Mulliken tables | SCF | spin moments (population analysis) |
+| `rod_group_number` | number | .out: SPACE GROUP / layer group lines | SCF | rod group of a chain in CRYSTAL's numbering, 1 to 99 ("POLYMER GROUP N." of the output; for another code: found from the final geometry) |
+| `rod_group_symbol` | category | .out: SPACE GROUP / layer group lines | SCF | symbol of a chain's rod group, the chain along x (P 1 2/m 1); CRYSTAL prints it in capitals ("P 1 2/M 1") |
 | `scf_anderson_enabled` | boolean | .out: the SCF and DFT settings echoed | SCF | Anderson mixing |
 | `scf_anderson_factor` | dimensionless | .out: the SCF and DFT settings echoed | SCF | Anderson mixing factor |
 | `scf_bipolarization` | boolean | .out: the SCF and DFT settings echoed | SCF | BIPOLARIZ |
@@ -709,13 +727,15 @@ Each key once, under the first calculation type it applies to; the last column l
 | `scf_tolinteg` | code | .out: the SCF and DFT settings echoed | SCF | TOLINTEG T1-T5 exponents when the deck sets TOLINTEG |
 | `scf_two_component` | boolean | .out: the SCF and DFT settings echoed | SCF | a two-component (TWOCOMPON) SCF |
 | `space_group_number` | number | .out: SPACE GROUP / layer group lines | SCF | space group (for a slab: the corresponding space group CRYSTAL prints); none for a molecule |
+| `srb_energy_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | SRB correction (HF-3c, HFsol-3c) |
+| `srb_energy_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | SRB correction (HF-3c, HFsol-3c) |
 | `total_coordination_shells` | dimensionless | .out: geometry and NEIGHBORS tables | SCF | neighbor shells listed (the first table) |
-| `total_energy_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | TOTAL ENERGY(DFT): the SCF energy without D3 and gCP |
-| `total_energy_corrected_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | total energy + D3 + gCP: the energy to compare |
-| `total_energy_corrected_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | total energy + D3 + gCP: the energy to compare |
-| `total_energy_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | TOTAL ENERGY(DFT): the SCF energy without D3 and gCP |
-| `total_energy_plus_d3_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | total energy + D3 (without gCP) |
-| `total_energy_plus_d3_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | total energy + D3 (without gCP) |
+| `total_energy_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | TOTAL ENERGY(DFT): the SCF energy without D3, gCP and SRB |
+| `total_energy_corrected_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | the final energy, with whichever of D3, gCP and SRB the method has: the energy to compare |
+| `total_energy_corrected_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | the final energy, with whichever of D3, gCP and SRB the method has: the energy to compare |
+| `total_energy_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | TOTAL ENERGY(DFT): the SCF energy without D3, gCP and SRB |
+| `total_energy_plus_d3_au` | Hartree | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | total energy + D3 (without gCP and SRB) |
+| `total_energy_plus_d3_ev` | eV | .out: the last SCF (TOTAL ENERGY, D3, gCP, ENERGIES IN A.U.) | SCF | total energy + D3 (without gCP and SRB) |
 | `two_component_atomic_magnetization` | μB | .out: TWOCOMPON SCF magnetization | SCF | final (Mx, My, Mz) of each atom |
 | `two_component_magnetization` | μB | .out: TWOCOMPON SCF magnetization | SCF | final total magnetization vector (Mx, My, Mz) |
 | `two_component_magnetization_norm` | μB | .out: TWOCOMPON SCF magnetization | SCF | \|M\| of the final total magnetization |
@@ -729,7 +749,7 @@ Each key once, under the first calculation type it applies to; the last column l
 | `classification_gap_source` | category | .out: the last SCF | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL | the gap electronic_classification is from: scf (band_gap) or band_structure (band_fundamental_gap_ev) |
 | `direct_band_gap` | eV | .out: the last SCF | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, DOSS, TRANSPORT | band_gap, when it is direct |
 | `electronic_classification` | category | computed: metal / semiconductor / insulator from the gap (property_keys.classify_gap); a gapless BAND run with a DOSS run beside it: metal or semimetal by N(E_F) per atom (property_keys.classify_gapless) | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT | metal (gap < 0.01 eV), semiconductor (up to 4 eV) or insulator (above 4 eV), from band_gap, else from the band structure; a gapless band structure with a DOS beside it is a semimetal when N(E_F) < 0.05 states/eV/atom (band_path_gap_type's rule) |
-| `fermi_energy_au` | Hartree | .out: the last SCF's EFERMI, else the FERMI ENERGY a BAND or DOSS run prints | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT | Fermi energy: the last SCF's, else the one a BAND or DOSS output prints; never CRYSTAL's -1.0 placeholder of a spin-locked SCF (fermi_energy_note) |
+| `fermi_energy_au` | Hartree | .out (fermi_level.output_fermi): the final geometry's EFERMI(AU), else its valence-band maximum, else the EFERMI or FERMI ENERGY a BAND or DOSS run prints | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL | Fermi energy: the most precise one the output prints for its final geometry (EFERMI(AU), else an insulator's valence-band maximum, else the EFERMI or FERMI ENERGY a BAND or DOSS output prints); a molecule's is its HOMO; never CRYSTAL's -1.0 placeholder of a spin-locked SCF (fermi_energy_note) |
 | `final_gradient_norm` | Hartree/Bohr | .out: OPTGEOM convergence | OPT | last gradient norm |
 | `indirect_band_gap` | eV | .out: the last SCF | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, DOSS, TRANSPORT | band_gap, when it is indirect |
 | `magnetic_classification` | category | .out: the last SCF | OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL | spin_polarized (an unrestricted run with a net or atomic spin) or non_magnetic |
@@ -773,8 +793,10 @@ Each key once, under the first calculation type it applies to; the last column l
 | `highest_frequency_cm` | cm⁻¹ | .out: FREQCALC mode table | FREQ | highest vibration |
 | `hyperpolarizability_beta` | JSON | .out: CPHF2 tensors | CPHF, FREQ | first hyperpolarizability β and χ(2) components |
 | `lowest_frequency_cm` | cm⁻¹ | .out: FREQCALC mode table | FREQ | lowest vibration, the 3 (molecule: 6, linear: 5) rigid-body modes closest to zero left out; negative for an imaginary mode |
+| `missing_vibrations_note` | category | .out: FREQCALC mode table | FREQ | what is missing from the mode list and how to rerun the deck |
 | `num_displaced_calculations` | dimensionless | .out: FREQCALC mode table | FREQ | displaced geometries |
 | `num_imaginary_frequencies` | dimensionless | .out: FREQCALC mode table | FREQ | imaginary modes beyond 20 cm⁻¹, rigid-body modes left out |
+| `num_missing_vibrations` | dimensionless | .out: FREQCALC mode table | FREQ | vibrations missing from a molecule's mode list (fewer than 3N − 6; 3N − 5 for a linear one) or a chain's at Γ (other than 3N − 4: a vibration missing, or a rigid-body motion given a frequency); stored only then |
 | `num_raman_modes` | dimensionless | .out: FREQCALC mode table | FREQ | modes in the Raman table |
 | `num_vibrational_modes` | dimensionless | .out: FREQCALC mode table | FREQ | printed mode rows |
 | `num_vibrational_modes_total` | dimensionless | .out: FREQCALC mode table | FREQ | modes, degenerate ones counted |
@@ -827,7 +849,7 @@ Each key once, under the first calculation type it applies to; the last column l
 | `dos_threshold` | states/(Hartree·cell) | <run>.DOSS.DAT (+ the .out: projections, Fermi level) | BAND, DOSS | the DOS at E_F above which the band analysis calls a gapless system a metal (0.05 states/eV/atom, per cell) |
 | `doss_file_analyzed` | category | <run>.DOSS.DAT (+ the .out: projections, Fermi level) | BAND, DOSS | the DOSS.DAT the band analysis read |
 | `effective_mass_calculation_method` | category | <run>.BAND.DAT (+ the .out and .d3: k path, Fermi level) | BAND | how the effective masses were found |
-| `fermi_energy_note` | category | mace.utils.fermi_level, when the .out prints CRYSTAL's -1.0 placeholder: the band data's derived E_F, else the DOSS.DAT's | BAND, DOSS | where fermi_energy_au is from when the .out prints CRYSTAL's -1.0 placeholder (an SCF that ended with its spins locked, SPINLOCK): derived from the bands (the top of the occupied ones), the DOSS.DAT's, or why there is none |
+| `fermi_energy_note` | category | mace.codes.crystal.properties.fermi_level, when the .out prints CRYSTAL's -1.0 placeholder: the band data's derived E_F, else the DOSS.DAT's | BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL | where fermi_energy_au is from when the .out prints CRYSTAL's -1.0 placeholder (an SCF that ended with its spins locked, SPINLOCK): derived from the bands (the top of the occupied ones), the DOSS.DAT's, or why there is none |
 | `has_band_structure` | boolean | <run>.BAND.DAT (+ the .out and .d3: k path, Fermi level) | BAND | a BAND output |
 | `real_average_effective_mass` | m_e | <run>.BAND.DAT (+ the .out and .d3: k path, Fermi level) | BAND | quick estimate of the average effective mass: the curvature of one band along the k-path direction at the band edge (geometric mean of electron and hole). Use effective_mass_*_mc / _md (accurate: every degenerate band and valley, several directions, R² checked) |
 | `real_electron_effective_mass` | m_e | <run>.BAND.DAT (+ the .out and .d3: k path, Fermi level) | BAND | quick estimate of the electron effective mass: the curvature of one band along the k-path direction at the band edge. Use effective_mass_*_mc / _md (accurate: every degenerate band and valley, several directions, R² checked) |
@@ -839,6 +861,7 @@ Each key once, under the first calculation type it applies to; the last column l
 
 | Key | Unit | Source | Calculation types | Meaning |
 |---|---|---|---|---|
+| `band_gap_mesh_note` | category | .out: the SHRINK FACTORS of a properties run's NEWK block, when its gap lines follow it | DOSS, TRANSPORT, ORBITALS, COOP | the k mesh band_gap is from when a properties run restarts on its own (NEWK): "from this run's 2 × 2 k mesh"; absent for an SCF's gap |
 | `dos_at_fermi_alpha` | states/eV | <run>.DOSS.DAT (+ the .out: projections, Fermi level) | DOSS | DOS at E_F, alpha channel |
 | `dos_at_fermi_beta` | states/eV | <run>.DOSS.DAT (+ the .out: projections, Fermi level) | DOSS | DOS at E_F, beta channel |
 | `dos_at_fermi_total` | states/eV | <run>.DOSS.DAT (+ the .out: projections, Fermi level) | DOSS | DOS at E_F, both spins (per cell) |
@@ -902,6 +925,7 @@ Each key once, under the first calculation type it applies to; the last column l
 |---|---|---|---|---|
 | `charge_potential` | JSON | .out and the ECH3/POT3 .CUBE files | CHARGE+POTENTIAL | ECH3/POT3 grid metadata and files |
 | `chargepot_computed_properties` | category | .out and the ECH3/POT3 .CUBE files | CHARGE+POTENTIAL | what the grids hold |
+| `chargepot_density_matrix` | category | .out and the ECH3/POT3 .CUBE files | CHARGE+POTENTIAL | atomic_superposition for a PATO run (the density of the non-interacting atoms on the same grid); absent for the SCF density |
 | `chargepot_grid_dims` | category | .out and the ECH3/POT3 .CUBE files | CHARGE+POTENTIAL | grid points along each axis |
 | `chargepot_grid_files` | category | .out and the ECH3/POT3 .CUBE files | CHARGE+POTENTIAL | the .CUBE files |
 | `chargepot_grid_points` | dimensionless | .out and the ECH3/POT3 .CUBE files | CHARGE+POTENTIAL | grid points |
@@ -930,6 +954,31 @@ Each key once, under the first calculation type it applies to; the last column l
 | `orbitals_spin_polarized` | boolean | the ORBITALS .molden files (+ the .out) | ORBITALS | the Molden files hold alpha and beta orbitals |
 | `orbitals_total_bytes` | bytes | the ORBITALS .molden files (+ the .out) | ORBITALS | size of the Molden files |
 | `orbitals_usable_kpoints` | dimensionless | the ORBITALS .molden files (+ the .out) | ORBITALS | k points MACE can draw |
+
+#### COOP
+
+| Key | Unit | Source | Calculation types | Meaning |
+|---|---|---|---|---|
+| `bonding_populations` | JSON | the COOP/COHP run's fort.25, <run>.f25 (mace.plotting.f25.read_coop; the interactions' names from the .d3) | COOP | a COOP/COHP run: the interactions, the quantities, the energy range and each interaction's integrals to E_F |
+| `bonding_populations_note` | category | the COOP/COHP run's fort.25, <run>.f25 (mace.plotting.f25.read_coop; the interactions' names from the .d3) | COOP | why a COOP/COHP run's curves were not read |
+| `coop_num_interactions` | dimensionless | the COOP/COHP run's fort.25, <run>.f25 (mace.plotting.f25.read_coop; the interactions' names from the .d3) | COOP | COOP/COHP interactions |
+
+#### XFAC
+
+| Key | Unit | Source | Calculation types | Meaning |
+|---|---|---|---|---|
+| `structure_factors` | JSON | the XFAC run's .out, "X-RAY STATIC STRUCTURE FACTORS" (mace.codes.crystal.properties.xfac.read_xfac) | XFAC | an XFAC run: the Miller indices' cell, each reflection's structure factor (real and imaginary part, \|F\|, the reciprocal vector) and F(000) |
+| `structure_factors_note` | category | the XFAC run's .out, "X-RAY STATIC STRUCTURE FACTORS" (mace.codes.crystal.properties.xfac.read_xfac) | XFAC | why an XFAC run's structure factors were not read |
+| `xfac_density_matrix` | category | the XFAC run's .out, "X-RAY STATIC STRUCTURE FACTORS" (mace.codes.crystal.properties.xfac.read_xfac) | XFAC | atomic_superposition for a PATO run (the factors of the non-interacting atoms' density); absent for the SCF density |
+| `xfac_num_reflections` | dimensionless | the XFAC run's .out, "X-RAY STATIC STRUCTURE FACTORS" (mace.codes.crystal.properties.xfac.read_xfac) | XFAC | X-ray structure factors computed |
+
+#### SPOLBP
+
+| Key | Unit | Source | Calculation types | Meaning |
+|---|---|---|---|---|
+| `spolbp_part` | category | the .out's banner: POLARI's "DATA HAVE BEEN STORED IN FORTRAN UNIT 27", SPOLBP's "EVALUATED THROUGH THE BERRY PHASE" (mace.codes.crystal.detect) | SPOLBP | which run of the spontaneous polarization: POLARI (one of the two preliminary runs) or SPOLBP (the third, the polarization) |
+| `spontaneous_polarization` | JSON | the SPOLBP run's .out, "POLARIZATION, P, PROJECTED ALONG THE CARTESIAN AXES (C/m**2)" (mace.codes.crystal.properties.spolbp.read_spolbp) | SPOLBP | a SPOLBP run: the polarization and its quantum along x, y, z (C/m²), the cell and both structures' fractional coordinates |
+| `spontaneous_polarization_note` | category | the SPOLBP run's .out, "POLARIZATION, P, PROJECTED ALONG THE CARTESIAN AXES (C/m**2)" (mace.codes.crystal.properties.spolbp.read_spolbp) | SPOLBP | why a SPOLBP run's polarization was not read |
 
 #### ELASTIC
 
@@ -971,9 +1020,12 @@ Each key once, under the first calculation type it applies to; the last column l
 
 | Key | Unit | Source | Calculation types | Meaning |
 |---|---|---|---|---|
+| `qha_bulk_modulus_298k_gpa` | GPa | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA isothermal bulk modulus at 298.15 K (interpolated) |
 | `qha_bulk_modulus_300k_gpa` | GPa | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA isothermal bulk modulus near 300 K |
+| `qha_thermal_expansion_298k_per_k` | 1/K | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA volumetric thermal expansion at 298.15 K (interpolated) |
 | `qha_thermal_expansion_300k_per_k` | 1/K | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA volumetric thermal expansion near 300 K |
 | `qha_thermal_properties` | JSON | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA V(T), K_T(T), α_V(T), Cp−Cv, K_S and lattice expansion |
+| `qha_volume_298k_ang3` | Å³ | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA cell volume at 298.15 K (interpolated) |
 | `qha_volume_300k_ang3` | Å³ | .out (+ ELASINFO/EOSINFO.DAT) via mace.elastic.analysis | QHA | QHA cell volume at the temperature nearest 300 K |
 
 #### CPHF
@@ -981,5 +1033,60 @@ Each key once, under the first calculation type it applies to; the last column l
 | Key | Unit | Source | Calculation types | Meaning |
 |---|---|---|---|---|
 | `hyperpolarizability_gamma` | JSON | .out: CPHF2/CPHF4 tensors | CPHF | second hyperpolarizability γ and χ(3) components |
+
+### Keys of the other codes' readers
+
+The keys Quantum ESPRESSO's and LAMMPS's readers store beside the extractor's shared keys (energies, the structure, timings: the tables above), by code.
+
+#### Quantum ESPRESSO
+
+| Key | Unit | Calculation types | Meaning |
+|---|---|---|---|
+| `alpha_band_gap_note` | category | SP, OPT | why the alpha band gap is stored as 0: below 0.1 meV (Quantum ESPRESSO) |
+| `band_gap_note` | category | SP, OPT | why the band gap is stored as 0: below 0.1 meV, a numerical zero (Quantum ESPRESSO) |
+| `beta_band_gap_note` | category | SP, OPT | why the beta band gap is stored as 0: below 0.1 meV (Quantum ESPRESSO) |
+| `qe_absolute_magnetization_mub` | μB | SP, OPT | absolute magnetization of the cell (pw.x XML) |
+| `qe_basis_drift_mev_per_atom` | meV/atom | SP, OPT | energy of the final SCF of a vc-relax minus its last BFGS energy, per atom |
+| `qe_ecutrho_ry` | Ry | SP, OPT | charge-density cutoff (input ecutrho; 4 × ecutwfc when not given) |
+| `qe_ecutwfc_ry` | Ry | SP, OPT | wavefunction cutoff (input ecutwfc) |
+| `qe_exx_converged` | boolean | SP, OPT | pw.x printed "EXX self-consistency reached" (a hybrid run) |
+| `qe_exx_dexx` | Ry | SP, OPT | the "est. exchange err (dexx)" of each outer EXX iteration of a hybrid run |
+| `qe_exx_est_exchange_err` | Ry | SP, OPT | the "est. exchange err (dexx)" of the last outer EXX iteration of a hybrid run |
+| `qe_exx_outer_iterations` | cycles | SP, OPT | outer EXX iterations of a hybrid run (pw.x "est. exchange err (dexx)" lines) |
+| `qe_final_max_force_ev_per_a` | eV/Å | SP, OPT | largest atomic force on the final structure (pw.x XML forces) |
+| `qe_final_pressure_gpa` | GPa | SP, OPT | final pressure (pw.x XML stress; 2D: in-plane, 1D: along the chain, per the cell's length, which includes vacuum; none for 0D) |
+| `qe_final_stress_gpa` | GPa | SP, OPT | final stress tensor, 3×3 (pw.x XML; 2D: in-plane components only, 1D: σxx only; none for 0D) |
+| `qe_kpoint_grid` | category | SP, OPT | the input k points: the automatic grid and shift (six numbers), "gamma", or the kind and number of listed points |
+| `qe_kpoints_irreducible` | dimensionless | SP, OPT | irreducible k points of the run (pw.x "number of k points") |
+| `qe_notes` | JSON | SP, OPT | the Quantum ESPRESSO reader's notes on the run |
+| `qe_scf_inner_cycles` | cycles | SP, OPT | SCF cycles of the last inner loop of a hybrid run (its SCF cycles count the outer EXX iterations) |
+| `qe_site_magnetic_moments` | μB | SP, OPT | magnetic moment of each atom, in atom order (pw.x XML site magnetization) |
+| `qe_sym_ops` | dimensionless | SP, OPT | symmetry operations pw.x found and used |
+| `qe_total_magnetization_mub` | μB | SP, OPT | total magnetization of the cell (pw.x XML) |
+| `qe_unvalidated_features` | JSON | SP, OPT | input features MACE reads but has not validated for Quantum ESPRESSO |
+
+#### LAMMPS
+
+| Key | Unit | Calculation types | Meaning |
+|---|---|---|---|
+| `ff_angle_energy_ev` | eV | SP, OPT, MD | force-field angle energy per input cell (LAMMPS eangle) |
+| `ff_atom_types` | JSON | SP, OPT, MD | UFF atom types and their count per input cell |
+| `ff_bond_energy_ev` | eV | SP, OPT, MD | force-field bond energy per input cell (LAMMPS ebond) |
+| `ff_box_relax_max_dev_bar` | bar | SP, OPT, MD | largest stress deviation from the target at the end of a box relaxation |
+| `ff_copy_force_spread_ev_per_a` | eV/Å | SP, OPT, MD | largest distance of a copy force from the mean force of its input atom |
+| `ff_energy_per_atom_ev` | eV/atom | SP, OPT, MD | force-field potential energy per atom (LAMMPS pe) |
+| `ff_fold_deviation_a` | Å | SP, OPT, MD | largest distance of a copy from its input atom when the final supercell is folded |
+| `ff_forces_ev_per_a` | eV/Å | SP, OPT, MD | final force on each input atom (the mean over its copies), MACE frame |
+| `ff_inversion_energy_ev` | eV | SP, OPT, MD | force-field inversion energy per input cell (LAMMPS eimp) |
+| `ff_max_force_ev_per_a` | eV/Å | SP, OPT, MD | largest atomic force of the final structure, over every simulated atom |
+| `ff_pressure_gpa` | GPa | SP, OPT, MD | pressure of the final structure (3D; LAMMPS press) |
+| `ff_stress_2d_gpa_a` | GPa·Å | SP, OPT, MD | in-plane stress per area of the final structure, 2×2 (xx xy / xy yy), MACE frame (2D) |
+| `ff_stress_gpa` | GPa | SP, OPT, MD | stress tensor of the final structure, 3×3, pressure sign, MACE frame (3D) |
+| `ff_supercell` | category | SP, OPT, MD | the simulated supercell "n1 n2 n3" |
+| `ff_torsion_energy_ev` | eV | SP, OPT, MD | force-field torsion energy per input cell (LAMMPS edihed) |
+| `ff_total_energy_ev` | eV | SP, OPT, MD | force-field potential energy per input cell (LAMMPS pe) |
+| `ff_vdw_energy_ev` | eV | SP, OPT, MD | force-field van der Waals energy per input cell (LAMMPS evdwl) |
+| `lammps_stop_criterion` | category | SP, OPT, MD | why the LAMMPS minimization stopped |
+| `md_thermo_series` | JSON | SP, OPT, MD | per-frame thermo series of an MD run, the simulated system (time_ps and series) |
 
 <!-- END GENERATED -->

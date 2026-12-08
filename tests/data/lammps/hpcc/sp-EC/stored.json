@@ -1,0 +1,41 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type SP --method-forcefield UFF4MOF --dimensionality 0 EC_opt.cif",
+"mace run --track -n 4 --scratch <base>/sp-EC/scr EC_ff_lmp_sp_UFF4MOF.lmp"
+],
+"gui": {
+"equal_to_db": 19,
+"rows": 19,
+"state": "db"
+},
+"mace_run_rc": 0,
+"mace_run_wall_s": 12.5,
+"node": "dev-amd24",
+"row": {
+"calc_type": "SP",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": null,
+"flags_json": "{\"lammps_warnings\":[\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\"]}",
+"status": "completed"
+},
+"run": "EC_ff_lmp_sp_UFF4MOF",
+"test": "sp-EC",
+"utc": "2026-11-13T22:12:11Z",
+"values": {
+"atoms_in_unit_cell": 10,
+"ff_angle_energy_ev": 0.875163685107142,
+"ff_bond_energy_ev": 0.224699437834579,
+"ff_copy_force_spread_ev_per_a": 0.0,
+"ff_energy_per_atom_ev": 0.131018881534069,
+"ff_fold_deviation_a": 0.0,
+"ff_inversion_energy_ev": 3.62782712921996e-09,
+"ff_max_force_ev_per_a": 4.437133517413945,
+"ff_supercell": "1 1 1",
+"ff_torsion_energy_ev": 0.217781220968892,
+"ff_total_energy_ev": 1.31018881534069,
+"ff_vdw_energy_ev": -0.00745553219775184,
+"initial_atoms_count": 10,
+"wall_time_s": 0.0
+}
+}

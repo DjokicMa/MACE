@@ -18,17 +18,16 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import CRYSTALOptToD12 as M  # noqa: E402
-import soc_ecp as S  # noqa: E402
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp as S  # noqa: E402
 
-TZ = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+TZ = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 
 
 def _family_block(family, key):
     """The non-blank lines of one record of a bundled basis family."""
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     return [ln for ln in basis_library.load_family(family).record(str(key)).splitlines()
             if ln.strip()]
 
@@ -256,7 +255,9 @@ def _parent_deck(records):
     return {"functional": "PBE0", "dispersion": False, "dft_grid": "XLGRID",
             "calculation_type": "SP", "k_points": "8 16",
             "tolerances": {"TOLINTEG": "7 7 7 7 14", "TOLDEE": 7},
-            "basis_set_type": "EXTERNAL", "external_basis_data": records}
+            "basis_set_type": "EXTERNAL", "external_basis_data": records,
+            # the parser's PPAN (main's decks end with it); a parent deck without it gives no PPAN
+            "mulliken_analysis": True}
 
 
 PARENTS = {
@@ -399,7 +400,7 @@ def _basis(deck):
 
 
 def test_the_parser_reads_a_soc_deck_and_keeps_its_inpsoc_basis(tmp_path):
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
     path = tmp_path / "pbte.d12"
     path.write_text(SOC_PARENT)
     data = CrystalInputParser(str(path)).parse()
@@ -415,7 +416,7 @@ def test_the_parser_reads_a_soc_deck_and_keeps_its_inpsoc_basis(tmp_path):
 
 
 def test_the_output_parser_marks_a_two_component_run(tmp_path, monkeypatch):
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
     monkeypatch.setattr(CrystalOutputParser, "_extract_geometry", lambda self, c: None)
     out = tmp_path / "x.out"
     # lines of a real fcc Au 2c-SCF (HPCC)
@@ -578,8 +579,8 @@ MAIN_SHA_CIF = {"internal": "93f9103bc90650c1c627fe11a467837c2807154318325e2bef3
 @pytest.fixture
 def cif2d12(tmp_path):
     pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
-    import NewCifToD12
-    from d12_constants import DEFAULT_TOLERANCES
+    from mace.codes.crystal.d12 import NewCifToD12
+    from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES
     (tmp_path / "Au.cif").write_text(AU_CIF)
     cif = NewCifToD12.parse_cif(str(tmp_path / "Au.cif"))
 
@@ -618,8 +619,8 @@ def test_cif2d12_soc_true_writes_the_2c_deck(cif2d12):
 def test_cif2d12_soc_deck_name_is_apart_from_the_scalar_one(tmp_path):
     """cif2d12's batch name carries "_SOC" for a SOC deck (E-H3)."""
     pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
-    import NewCifToD12
-    from d12_constants import DEFAULT_TOLERANCES
+    from mace.codes.crystal.d12 import NewCifToD12
+    from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES
     src = tmp_path / "src"
     src.mkdir()
     (src / "Au.cif").write_text(AU_CIF)

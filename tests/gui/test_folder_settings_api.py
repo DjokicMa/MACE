@@ -1,6 +1,6 @@
 """The served folder's mace-folder.toml through the real `mace gui` (MACE
-1.1.6): /api/boot's folder layer, /api/folder-settings (Save to this folder,
-Reset to my default), the checks (keys a folder cannot hold, bad values), a
+1.1.6): /api/boot's folder layer, /api/folder-settings (Save to This Folder,
+Reset to My Default), the checks (keys a folder cannot hold, bad values), a
 file above the served folder or one MACE refuses (read, never written), and
 nothing written into the folder without a save."""
 import json
@@ -74,7 +74,7 @@ def test_save_to_folder_and_reset(served):
     # the user's own file is untouched by a folder save
     st, _, body = req(base, "api/settings")
     assert json.loads(body)["settings"] == {}
-    # Reset to my default: out of the file, the rest kept (and the file's comments)
+    # Reset to My Default: out of the file, the rest kept (and the file's comments)
     st, v = save(base, {"unset": ["atomScale"]})
     assert st == 200 and "atomScale" not in v["gui"] and v["gui"]["energyUnit"] == "meV"
     assert "atom_scale = " not in f.read_text().replace("# atom_scale", "") and "# color_scheme" in f.read_text()

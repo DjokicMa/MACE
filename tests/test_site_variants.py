@@ -4,12 +4,13 @@ the real mace_cli with the fake SLURM: [slurm] qos/constraint/extra,
 `mace run` time cap."""
 import json
 import subprocess
+import sys
 
 import pytest
 
 from test_array_default_path_golden import BAND_D3, SP_D12
 from test_site_generic_cluster import ASSOC_MGR, _cluster
-from test_site_jobscript import _deck, _env, _mace, _toml
+from test_site_jobscript import MACE_CLI, _deck, _env, _mace, _toml
 
 from mace.submission import local_run, site
 
@@ -226,18 +227,70 @@ def _run_env(tmp, host, **extra):
                 MACE_HOSTNAME=host, **extra)
 
 
+#: `mace run`'s cap reads its own CPU-time limit (local_run._cpu_limit: getrlimit), so each case sets the limit its
+#: node has (common §5.3 b): none (a CI runner) or 2 h (an MSU HPCC dev node: soft = hard = 7200 s, which no child
+#: there can raise). "None" is given as the CLI reads it, getrlimit answering RLIM_INFINITY in the child, as
+#: test_timeout_cap_rules does in this process; 2 h is a real setrlimit of the child.
+NO_CPU_LIMIT = ("import os, resource, runpy, sys\n"
+                "_get = resource.getrlimit\n"
+                "resource.getrlimit = lambda what: (resource.RLIM_INFINITY, resource.RLIM_INFINITY) "
+                "if what == resource.RLIMIT_CPU else _get(what)\n"
+                "sys.argv = sys.argv[1:]\n"
+                "sys.path[0] = os.path.dirname(os.path.abspath(sys.argv[0]))      # as for `python mace_cli`\n"
+                "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+NODE_CPU_LIMIT_S = 7200
+
+
+def _mace_at(cwd, env, cpu_limit, *args):
+    """mace_cli under a CPU-time limit of `cpu_limit` seconds, None for none."""
+    import resource
+    if cpu_limit is None:
+        cmd, pre = [sys.executable, "-c", NO_CPU_LIMIT, str(MACE_CLI), "--no-banner", *args], None
+    else:
+        cmd = [sys.executable, str(MACE_CLI), "--no-banner", *args]
+
+        def pre():
+            resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, resource.getrlimit(resource.RLIMIT_CPU)[1]))
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=300, preexec_fn=pre)
+
+
 def test_mace_run_three_hours(tmp_path):
     d = tmp_path / "decks"
     _deck(d, "m.d12")
-    other = _mace(d, _run_env(tmp_path, "login1.cluster.example.edu"), "run", "--dry-run", "--timeout", "3h", "m.d12")
+    other = _mace_at(d, _run_env(tmp_path, "login1.cluster.example.edu"), None, "run", "--dry-run", "--timeout", "3h",
+                     "m.d12")
     assert other.returncode == 0, other.stdout + other.stderr
-    msu = _mace(d, _run_env(tmp_path, "dev-amd20.hpcc.msu.edu"), "run", "--dry-run", "--timeout", "3h", "m.d12")
+    msu = _mace_at(d, _run_env(tmp_path, "dev-amd20.hpcc.msu.edu"), None, "run", "--dry-run", "--timeout", "3h",
+                   "m.d12")
     assert msu.returncode == 2 and "1h55m" in msu.stdout + msu.stderr
     _toml(tmp_path, '[local_run]\nmax_time = "4h"\n')
-    ok = _mace(d, _run_env(tmp_path, "dev-amd20.hpcc.msu.edu"), "run", "--dry-run", "--timeout", "3h", "m.d12")
+    ok = _mace_at(d, _run_env(tmp_path, "dev-amd20.hpcc.msu.edu"), None, "run", "--dry-run", "--timeout", "3h",
+                  "m.d12")
     assert ok.returncode == 0, ok.stdout + ok.stderr
-    no = _mace(d, _run_env(tmp_path, "login1.cluster.example.edu"), "run", "--dry-run", "--timeout", "5h", "m.d12")
+    no = _mace_at(d, _run_env(tmp_path, "login1.cluster.example.edu"), None, "run", "--dry-run", "--timeout", "5h",
+                  "m.d12")
     assert no.returncode == 2 and "[local_run] max_time allows at most 4h00m00s" in no.stdout + no.stderr
+
+
+#: the product's sentence on a node with a 2 h CPU-time limit (as dev-amd20 printed it in the CI mirror, rr-ci3nb)
+TWO_HOURS = ("mace run: --timeout 3h00m00s: this node stops any process after 2h00m00s of CPU time (ulimit -t), so at "
+             "most 1h55m00s; use mace submit for longer runs")
+
+
+def test_mace_run_three_hours_under_a_2h_cpu_limit(tmp_path):
+    """The node's own limit wins on any host, and over [local_run] max_time (min'ed with it)."""
+    d = tmp_path / "decks"
+    _deck(d, "m.d12")
+    for host in ("login1.cluster.example.edu", "dev-amd20.hpcc.msu.edu"):
+        r = _mace_at(d, _run_env(tmp_path, host), NODE_CPU_LIMIT_S, "run", "--dry-run", "--timeout", "3h", "m.d12")
+        assert r.returncode == 2 and TWO_HOURS in r.stdout + r.stderr, (host, r.stdout + r.stderr)
+    _toml(tmp_path, '[local_run]\nmax_time = "4h"\n')
+    r = _mace_at(d, _run_env(tmp_path, "dev-amd20.hpcc.msu.edu"), NODE_CPU_LIMIT_S, "run", "--dry-run", "--timeout",
+                 "3h", "m.d12")
+    assert r.returncode == 2 and TWO_HOURS in r.stdout + r.stderr, r.stdout + r.stderr
+    r = _mace_at(d, _run_env(tmp_path, "dev-amd20.hpcc.msu.edu"), NODE_CPU_LIMIT_S, "run", "--dry-run", "--timeout",
+                 "1h", "m.d12")
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_timeout_help_text(tmp_path):

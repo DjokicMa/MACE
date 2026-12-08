@@ -12,13 +12,13 @@ import pytest
 
 from conftest import REPO_ROOT
 
-BASIS_SETS = REPO_ROOT / "Crystal_d12" / "basis_sets"
+BASIS_SETS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
 
 
 def _custom(monkeypatch, typed):
-    import d12_constants
+    from mace.codes.crystal.d12 import d12_constants
 
-    def fake(prompt, options, default=None):
+    def fake(prompt, options, default=None, **kw):
         if "Select basis set type" in prompt:
             return "1"
         if "Select external basis set" in prompt:
@@ -41,7 +41,7 @@ def _custom(monkeypatch, typed):
 @pytest.mark.parametrize("family", ["full.basis.triplezeta", "full.basis.doublezeta"])
 @pytest.mark.parametrize("slash", ["/", ""])
 def test_the_old_bundled_folder_path_is_accepted(monkeypatch, capsys, family, slash):
-    from d12_constants import read_basis_file
+    from mace.codes.crystal.d12.d12_constants import read_basis_file
 
     typed = str(BASIS_SETS / family) + slash
     config = _custom(monkeypatch, [typed])

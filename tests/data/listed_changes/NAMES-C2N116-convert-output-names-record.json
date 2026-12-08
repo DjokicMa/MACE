@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "id": "NAMES-C2N116-convert-output-names-record",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-d2",
+ "title": "mace convert --output-dir keeps the names record in the output folder",
+ "what_changes": "1.1.6's mace convert --cif-dir <folder> --output-dir <out> wrote only the decks into <out>. It now also writes .mace_names.json (which CIF wrote each deck, with the deck's sha256) and its lock file .mace_names.json.lock into <out>, so that a later conversion into the same folder does not replace another input's deck (NAMES-d2 row 1). Decks written beside the CIFs (no --output-dir) get no record.",
+ "upgrading": "`mace convert` now writes `.mace_names.json` (and a `.lock` file) into the output folder; MACE uses it to keep output names apart.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "A b\nB idk mace should be smart enough to see if the material was the same material but diff calc types, whether its 1 word calc type difference, or if its the name with a long string as a manual made followup\nC a",
+  "answered_at": "2026-11-26T04:35:00Z",
+  "question": "Q-A of CRT2-NAMES 8: the first time a 1.2.0 command writes into an output folder that an earlier MACE filled",
+  "option": "(b) Replace as 1.1.6 did when the request has only one input of that name and the folder has no record; keep apart only when the request itself has two of that name, or a record says another input wrote the file.",
+  "source": "Marcus Djokic, 2026-11-26 04:35Z, round 252 (MARCUS_RULINGS.md), A: (b), the record in an output folder of which input wrote which file; with round 286 (2026-11-29 07:57Z): \"a behavior changed from 1.1.6 needs a listed-change record and an Upgrading sentence.\"; the wording delegated by round 238"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "convert-output-dir-keeps-the-names-record",
+   "kind": "suite",
+   "call": "listed_uxr2_w8:convert_record",
+   "text": "output-dir",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "decks": 1,
+    "record": []
+   },
+   "expect": {
+    "exit": 0,
+    "decks": 1,
+    "record": [
+     ".mace_names.json",
+     ".mace_names.json.lock"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace convert --cif-dir <folder> without --output-dir (decks beside the CIFs)",
+   "why": "no record: measured the same at b2eb67b9e and at the tip: {\"exit\": 0, \"decks\": 1, \"record\": []}"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured at b2eb67b9e (1.1.6) with the tip's tests/listed_uxr2_w8.py: {\"exit\": 0, \"decks\": 1, \"record\": []} for both cases",
+  "commits": "NAMES-d2 row 1 (Crystal_d12/NewCifToD12.py process_cifs: the names record when output_directory is given), merged in wave 8",
+  "tests": [
+   "tests/test_names_convert_crystal.py",
+   "tests/test_basis_library_pins.py"
+  ],
+  "sentence": "C2N-116"
+ }
+}

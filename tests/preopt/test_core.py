@@ -314,7 +314,7 @@ def test_spring_fallback_never_relaxes_a_cell_with_vacuum():
     slab = surface(bulk("MgO", "rocksalt", a=4.21, cubic=True), (0, 0, 1), 4, vacuum=7.5)
     # 1.1.6: a slab that says so (pbc T T F, as ase builds it) relaxes its periodic directions only; c stays
     for method in ("gfnff", "springs"):
-        r = core.preoptimize(slab, method, relax_cell=True, resolve=stub_resolver(Stub), time_limit=3)
+        r = core.preoptimize(slab, method, relax_cell=True, resolve=stub_resolver(Stub), steps=50, time_limit=60)
         assert np.allclose(r.atoms.cell.array[2], slab.cell.array[2]), method
         assert [bool(x) for x in r.atoms.pbc] == [True, True, False]
     slab.pbc = True                     # the same slab as a 3D cell with vacuum: the cell is not relaxed
@@ -323,7 +323,8 @@ def test_spring_fallback_never_relaxes_a_cell_with_vacuum():
         assert r.method_ran == "springs" and r.fell_back, method
         assert np.allclose(r.atoms.cell.array, slab.cell.array), method
         assert any("keeps the cell fixed" in n for n in r.notes)
-    r = core.preoptimize(slab, "springs", relax_cell=True, time_limit=3)      # springs as before, with a warning
+    # springs as before, with a warning; 50 steps shrink c by about 3 A, the time limit only guards a loaded machine
+    r = core.preoptimize(slab, "springs", relax_cell=True, steps=50, time_limit=60)
     assert r.atoms.cell.lengths()[2] < slab.cell.lengths()[2] - 1.0
     assert any("shrinks the vacuum" in w for w in r.warnings)
 

@@ -15,10 +15,10 @@ final structure:
   (see [Space groups](#space-groups)).
 
 Inputs: CIF, .d12, XYZ/extended XYZ, POSCAR and a CRYSTAL .out (its last
-geometry, read as the GUI reads it). A SLAB, POLYMER or MOLECULE deck is read
-in group 1, where it lists every atom; one in another layer, rod or point group
-needs CRYSTAL's group tables, so MACE refuses it and names the .out of its run
-to use instead. A slab, polymer or molecule keeps its pbc: nothing wraps along
+geometry, read as the GUI reads it). A POLYMER or MOLECULE deck is read in
+group 1, where it lists every atom, and in a rod or point group, which MACE
+expands to every atom. A SLAB deck is read in group 1; one in another layer
+group is refused, and MACE names the .out of its run to use instead. A slab, polymer or molecule keeps its pbc: nothing wraps along
 a non-periodic axis and `--relax-cell` moves only the periodic directions.
 
 ```
@@ -27,7 +27,7 @@ mace preopt LiFSI_box.cif --method gfnff --charge 0
 mace preopt MgO.cif --method mlip:acesuit-mace-mpa-0-medium --relax-cell
 mace preopt rattled.cif --method auto --symmetrize 0.1 -o preopt/
 mace preopt graphene_opt.out --method mlip:acesuit-mace-mpa-0-medium --relax-cell   # a slab run's last geometry
-mace convert --cif_dir preopt/ --batch --options_file my_opt_options.json   # an OPT
+mace convert --cif-dir preopt/ --batch --options-file my_opt_options.json   # an OPT
 ```
 
 ## The methods
@@ -155,7 +155,7 @@ the group (pulled a tilted or Jahn-Teller-distorted structure into a higher
 symmetry) would therefore remove the distortion from the final CRYSTAL result
 for good. So:
 
-- with **keep the space group** (the default), any change is rejected;
+- with **Keep the space group** (the default), any change is rejected;
 - without it, a gain is still rejected, and a loss is reported;
 - **symmetrize first** (`--symmetrize TOL`, the GUI checkbox; off by default)
   is the only allowed change. It runs before anything else, the raised group
@@ -218,7 +218,7 @@ host, not on the structure CRYSTAL builds.
 `mace convert` prints a warning (and changes nothing else) when a CIF carrying
 the marker of a GFN-FF or ML run is turned into a deck that is not an OPT. The
 GUI's Setup panel does the same for a document accepted from such a Clean, and
-Save CIF of that document writes the marker line. Accepting a GFN-FF/ML Clean
+Save CIF of that document writes the marker line. Applying a GFN-FF/ML Clean
 records the method, model, license, training data, charge and citation in the
 document's provenance (never in a deck title).
 
@@ -370,8 +370,8 @@ mace mlip install --backend orb-models --fetch orbmol-v2 \
 
 (`( module purge; module load Python/3.12.3-GCCcore-13.3.0; command -v
 python3.12 )` prints that path.) MACE itself keeps running on the 3.11
-module, and `mace calc -m orbmol-v2` then runs with the 3.11 module loaded,
-with no module loaded, and in jobs.
+module, and a `mace calc` run with `-m orbmol-v2` then works with the 3.11
+module loaded, with no module loaded, and in jobs.
 
 **xtb on a cluster (MSU HPCC as an example).** MACE loads the newest suitable
 xtb module by itself (see above), also when that module cannot be loaded beside
@@ -414,7 +414,7 @@ GFN-FF runs xtb once per force call, so a run would mostly wait for Lmod. Then
 
 ## Citations
 
-Cite the method you used (the CLI prints it, the GUI's **Copy citation** copies
+Cite the method you used (the CLI prints it, the GUI's **Copy Citation** copies
 it, and the provenance JSON records it):
 
 - GFN-FF: S. Spicher and S. Grimme, Robust atomistic modeling of materials,

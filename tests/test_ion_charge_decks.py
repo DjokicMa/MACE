@@ -10,10 +10,10 @@ from decimal import Decimal
 
 import pytest
 
-from basis_library import read_record
+from mace.codes.crystal.d12.basis_library import read_record
 from conftest import REPO_ROOT
-from d12_constants import read_basis_file
-from ion_charges import (BasisInfo, IonChargeError, MethodInfo, SHELL_TABLE, apply_charge_setup,
+from mace.codes.crystal.d12.d12_constants import read_basis_file
+from mace.codes.crystal.d12.ion_charges import (BasisInfo, IonChargeError, MethodInfo, SHELL_TABLE, apply_charge_setup,
                          fmt_charge, parse_basis_blocks, plan_charge_setup, strip_charge_records)
 from ion_fixtures import (Z, acetate, carbonate, ec, fsi, hydroxide, li_near, molecule_deck, no3, shuffled,
                           sulfate)
@@ -21,7 +21,7 @@ from mace.utils.ion_fragments import cell_matrix
 
 LI_PLUS = "2.0 0.0 0.0 0.0 0.0"
 FSI_O = "2.0 2.0 0.0 0.0 4.25 0.0 0.0"
-TZ = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+TZ = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 INTERNAL = BasisInfo(internal="SOLDEF2MSVP")
 
 
@@ -312,7 +312,7 @@ def test_odd_count_with_spinlock_writes_spin_and_spinlock():
 def test_odd_count_asks_when_interactive():
     answers = iter(["", ""])
     setup = _plan(ODD, net_charge=0, interactive=True, ask=lambda prompt: next(answers))
-    from d12_writer import DEFAULT_SPINLOCK_CYCLES
+    from mace.codes.crystal.d12.d12_writer import DEFAULT_SPINLOCK_CYCLES
     assert setup.spinlock == (1, DEFAULT_SPINLOCK_CYCLES)
 
 
@@ -330,6 +330,29 @@ def test_even_spinlock_for_an_odd_count_is_refused():
 def test_closed_shell_hf_cannot_hold_an_odd_count(hf):
     with pytest.raises(IonChargeError, match="closed shell"):
         _plan(ODD, net_charge=0, spinlock=1, method=MethodInfo(method="HF", hf_method=hf))
+
+
+@pytest.mark.parametrize("hf", ["HF3C", "HFSOL3C"])
+def test_spin_polarized_hf3c_holds_an_odd_count(hf):
+    # spin on: the deck is written UHF before the 3c block (FIX10-planner-spin), so the
+    # odd count is open shell; listed in FIX10b-hf3c-odd-electron
+    setup = _plan(ODD, net_charge=0, spinlock=1, method=MethodInfo(method="HF", hf_method=hf, spin=True))
+    assert setup.spinlock == (1, 50) and not setup.spin
+
+
+def test_rhf_with_spin_on_is_still_closed_shell():
+    # the planner writes plain HF with spin on as UHF; an RHF deck stays closed shell
+    with pytest.raises(IonChargeError, match="closed shell"):
+        _plan(ODD, net_charge=0, spinlock=1, method=MethodInfo(method="HF", hf_method="RHF", spin=True))
+
+
+@pytest.mark.parametrize("block,spin", [("UHF\nHF3C\nEND\n", True), ("HF3C\nEND\n", False),
+                                        ("UHF\nHFSOL3C\nEND\n", True), ("HFSOL3C\nEND\n", False),
+                                        ("UHF\n", True), ("", False)])
+def test_deck_method_reads_uhf_before_a_3c_block_as_open_shell(block, spin):
+    from mace.codes.crystal.d12.ion_charges import deck_method
+    deck = f"t\nMOLECULE\n1\n1\n3 0.0 0.0 0.0\nBASISSET\nMINIX\n{block}TOLDEE\n9\nEND\n"
+    assert deck_method(deck).spin is spin
 
 
 def test_uhf_takes_spinlock_without_spin():
@@ -377,7 +400,7 @@ def test_odd_molecule_with_a_screened_hybrid_is_written_with_a_warning():
 
 
 def test_deck_method_reads_the_functional():
-    from ion_charges import deck_method
+    from mace.codes.crystal.d12.ion_charges import deck_method
     assert deck_method(molecule_deck(ODD)).functional == "HSESOL3C"
     assert deck_method(molecule_deck(ODD, spin=True, dft="PBE0\nXLGRID\n")).functional == "PBE0"
 
@@ -412,7 +435,7 @@ def test_table_agrees_with_a_real_pob_tzvp_rev2_listing():
     """MgO (POB-TZVP-REV2, CRYSTAL23 on HPCC): the listing matches the table."""
     import gzip
     from conftest import REPO_ROOT
-    from ion_charges import SHELL_TABLE, basis_shells_from_output
+    from mace.codes.crystal.d12.ion_charges import SHELL_TABLE, basis_shells_from_output
     text = gzip.open(REPO_ROOT / "tests/data/supercell_parents/rg_q0.out.gz", "rt").read()
     listed = basis_shells_from_output(text)
     for element in ("O", "Mg"):

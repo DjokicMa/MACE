@@ -371,9 +371,8 @@ def test_bad_file_values_do_not_break_boot(tmp_path):
 def test_boot_names_the_cli_defaults(served):
     """Settings › MACE defaults shows what the CLI does, read from its own modules."""
     import sys
-    sys.path.insert(0, str(H.REPO_ROOT / "Crystal_d12"))
-    import d12_config
-    import d12_constants
+    from mace.codes.crystal.d12 import d12_config
+    from mace.codes.crystal.d12 import d12_constants
     d = json.loads(req(served[0], "api/boot")[2])["mace_defaults"]
     assert d["functional"] == d12_constants.UNRECOGNISED_FUNCTIONAL_FALLBACK == "HSE06"
     std = d12_config.get_default_d12_configs()["standard_dft_opt"]

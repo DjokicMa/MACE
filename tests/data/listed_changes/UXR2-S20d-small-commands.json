@@ -1,0 +1,278 @@
+{
+ "schema": 1,
+ "id": "UXR2-S20d-small-commands",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ad",
+ "title": "The small commands: a missing input is named in one line and ends with 2",
+ "what_changes": "A missing input file of mace tau strain, mace tau fit, mace animate --list-modes and mace defects build is named in one line (`mace <command>: <path as typed>: no such file`) instead of a Python traceback, and mace completion -d names a missing folder (`mace completion: <dir>: no such folder`, on stderr; 1.1.6 printed the resolved path on stdout); each ends with 2 (1 in 1.1.6), as mace slice now does for a cube that is neither there nor in the database. mace defects without an action prints its help on stderr with one line and ends with 2 (0 in 1.1.6).",
+ "upgrading": "A missing input file: 2 and one line in `mace completion -d`, `mace slice`, `mace tau`, `mace animate --list-modes` and `mace defects build`. `mace defects` without an action: 2.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the six groups of exit-status changes accepted, the wording delegated (S-20d)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "tau-strain-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "tau strain nosuch.d12 --axis x",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback",
+     "no such file"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "tau-fit-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "tau fit nosuch.out --carrier electron",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback",
+     "no such file"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "completion-missing-folder",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "completion -d nosuchdir",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback",
+     "nosuchdir: no such folder"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "animate-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "animate nosuch.out --list-modes",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback",
+     "no such file"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "slice-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "slice nosuch.cube",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback",
+     "no such file"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false,
+     true
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "id": "defects-no-action",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "defects",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "defects-build-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "defects build nosuch.d12 --vacancy O",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback",
+     "no such file"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace completion DIR (the positional form) on a missing folder",
+   "why": "2 in 1.1.6 already"
+  },
+  {
+   "site": "mace tau fit --band, --dos, --c-from files",
+   "why": "not checked for existence"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 39 to 44 (measured)",
+  "commits": "fix b3561d267 (UXR2-ad rows 1, 2), merged in 8873b560d (UXR2-ad)",
+  "tests": [
+   "tests/test_uxr2_ad_refusals.py"
+  ],
+  "sentence": "S-20d",
+  "exit_status": [
+   {
+    "command": "mace tau strain nosuch.d12 --axis x",
+    "case": "missing input",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace tau fit nosuch.out --carrier electron",
+    "case": "missing input",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace completion -d nosuchdir",
+    "case": "missing folder",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace animate nosuch.out --list-modes",
+    "case": "missing input",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace slice nosuch.cube",
+    "case": "neither there nor in the database",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace defects",
+    "case": "no action",
+    "1.1.6": 0,
+    "after": 2
+   },
+   {
+    "command": "mace defects build nosuch.d12 --vacancy O",
+    "case": "missing input",
+    "1.1.6": 1,
+    "after": 2
+   }
+  ]
+ }
+}

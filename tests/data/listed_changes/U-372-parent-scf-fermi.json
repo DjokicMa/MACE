@@ -1,0 +1,217 @@
+{
+ "schema": 1,
+ "id": "U-372-parent-scf-fermi",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ab",
+ "title": "A properties run whose header prints E_F to three digits takes its SP's value",
+ "what_changes": "A CHARGE+POTENTIAL, XFAC or SPOLBP run stores the FERMI ENERGY of its header, which CRYSTAL prints to three digits (hBN: -0.240 Ha). When the SCF output beside it (same title, the same 14-digit wavefunction energy) prints a value within that rounding, the run now stores the SP's value and notes \"E_F from the parent SCF\" (fermi_energy_note); its work functions move with it (hBN 6.5311 to 6.5212 eV; up to about 14 meV in the suite). Without such an SP the header's value stays; a BAND run's five-digit EFERMI and the -1.0 placeholder are unchanged.",
+ "upgrading": "A properties run whose output prints the Fermi energy to three digits now takes the parent SCF's value; stored work functions change by up to about 14 meV.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-09)"
+ },
+ "golden": {
+  "item_06": [
+   "ECH3POT3@db",
+   "ECH3POT3__1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1DEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1DEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1DEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1DEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-1Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-2EC-2DEC-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-2EC-2DEC-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-2EC-2DEC-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-2EC-2DEC-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-2EC-2DEC-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-3EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-3EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-3EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-3EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-3EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-4Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-6EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-6EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-6EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-6EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-6EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__1LiFSI-8Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__4LG_FSI_TopMiddleBottom_2x2_ABAB_charge+potential.out@json",
+   "ECH3POT3__4LG_FSI_TopMiddle_2x2_ABAB_charge+potential.out@json",
+   "ECH3POT3__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__LiFSI_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "ECH3POT3__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized_charge+potential.out@json",
+   "suite__1-porous__SOD@db",
+   "suite__1-porous__SOD__CHARGE+POTENTIAL__SOD_charge+potential.out@json",
+   "suite__2-dense-3d__KNbO3@db",
+   "suite__2-dense-3d__KNbO3__SPOLBP__KNbO3_l1_spolbp.out@json",
+   "suite__2-dense-3d__KNbO3__SPOLBP__KNbO3_l1_spolbp_pol.out@json",
+   "suite__2-dense-3d__diamond@db",
+   "suite__2-dense-3d__diamond__SPOLBP__diamond_disp_spolbp.out@json",
+   "suite__2-dense-3d__diamond__SPOLBP__diamond_disp_spolbp_pol.out@json",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__graphene__CHARGE+POTENTIAL__graphene_charge+potential.out@json",
+   "suite__3-slab-2d__hBN@db",
+   "suite__3-slab-2d__hBN__CHARGE+POTENTIAL__hBN_charge+potential.out@json",
+   "suite__3-slab-2d__hBN__CHARGE+POTENTIAL__hBN_charge_pato.out@json",
+   "suite__3-slab-2d__hBN__CHARGE+POTENTIAL__hBN_potential.out@json",
+   "suite__3-slab-2d__hBN__SPOLBP__hBN_disp_spolbp.out@json",
+   "suite__3-slab-2d__hBN__SPOLBP__hBN_disp_spolbp_pol.out@json",
+   "suite__3-slab-2d__hBN__XFAC__hBN_xfac.out@json",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__4-polymer-1d__polyacetylene__CHARGE+POTENTIAL__polyacetylene_charge+potential.out@json",
+   "suite__4-polymer-1d__polyacetylene__CHARGE+POTENTIAL__polyacetylene_charge_pato.out@json",
+   "suite__4-polymer-1d__polyacetylene__CHARGE+POTENTIAL__polyacetylene_potential.out@json",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_disp_spolbp.out@json",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_disp_spolbp_pol.out@json",
+   "suite__4-polymer-1d__polyacetylene__XFAC__polyacetylene_xfac.out@json",
+   "suite__5-molecule-0d__EC@db",
+   "suite__5-molecule-0d__EC__CHARGE+POTENTIAL__EC_charge+potential.out@json",
+   "suite__5-molecule-0d__EC__CHARGE+POTENTIAL__EC_charge_pato.out@json",
+   "suite__5-molecule-0d__EC__CHARGE+POTENTIAL__EC_potential.out@json",
+   "suite__5-molecule-0d__EC__SPOLBP__EC_disp_spolbp.out@json",
+   "suite__5-molecule-0d__EC__SPOLBP__EC_disp_spolbp_pol.out@json"
+  ],
+  "item_18": [
+   "ECH3POT3@sweep",
+   "suite__1-porous__SOD@job",
+   "suite__1-porous__SOD@sweep",
+   "suite__2-dense-3d__KNbO3@job",
+   "suite__2-dense-3d__KNbO3@sweep",
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep",
+   "suite__5-molecule-0d__EC@job",
+   "suite__5-molecule-0d__EC@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "hbn-charge-potential-with-its-sp",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/hBN/SP,3-slab-2d/hBN/CHARGE+POTENTIAL",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "hBN_charge+potential.out",
+    "keys": [
+     "fermi_energy_au",
+     "work_function_top_ev"
+    ],
+    "digits": 6
+   },
+   "before": {
+    "props": {
+     "fermi_energy_au": -0.24,
+     "work_function_top_ev": 6.531139
+    }
+   },
+   "expect": {
+    "props": {
+     "fermi_energy_au": -0.239633,
+     "work_function_top_ev": 6.521157
+    }
+   }
+  },
+  {
+   "id": "hbn-charge-potential-alone",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/hBN/CHARGE+POTENTIAL",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "hBN_charge+potential.out",
+    "keys": [
+     "fermi_energy_au",
+     "work_function_top_ev"
+    ],
+    "digits": 6
+   },
+   "before": {
+    "props": {
+     "fermi_energy_au": -0.24,
+     "work_function_top_ev": 6.531139
+    }
+   },
+   "expect": {
+    "props": {
+     "fermi_energy_au": -0.24,
+     "work_function_top_ev": 6.531139
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "BAND, DOSS and TRANSPORT runs",
+   "why": "their stored E_F comes from a more precise row"
+  },
+  {
+   "site": "a run with no matching SP beside it",
+   "why": "it keeps the header's value (case 2)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base store -0.24 and 6.5311 eV for hBN (case before, a9e0e6654)",
+  "commits": "test dfc56552e, fix b05921186; the stored note: test ad84e2aea, fix 21732662d (UXR2-ab), merged in dbbe9c053",
+  "tests": [
+   "tests/test_uxr2_ab_parent_fermi.py"
+  ],
+  "output_lines": "hBN_charge+potential.out:103 TOTAL ENERGY -7.9410403022667E+01, :105 FERMI ENERGY -0.240E+00; hBN_sp.out:691 the same total energy, :598 TOP OF VALENCE BANDS EIG -2.3963315E-01 AU",
+  "sentence": "S-09"
+ }
+}

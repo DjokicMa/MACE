@@ -155,8 +155,8 @@ def test_cli_phonon_band_dos_from_two_folders(runs):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "2×2×2 supercell" in r.stdout and "Warning" not in r.stdout, r.stdout
     figs = sorted(p.name for p in (cwd / "out").iterdir())
-    assert figs == ["diamond.PHONON_BAND_DOS.html"], figs
-    data, lay = layout_of(cwd / "out" / figs[0])
+    assert figs == [".mace_names.json", ".mace_names.json.lock", "diamond.PHONON_BAND_DOS.html"], figs
+    data, lay = layout_of(cwd / "out" / figs[-1])
     assert lay["yaxis"]["title"]["text"] == "Frequency (THz)" and "xaxis2" in lay and "yaxis2" not in lay
     assert "states/THz" in lay["xaxis2"]["title"]["text"]
     # the reverse: a phonon DOS with the dispersion from another folder (a 2D slab)
@@ -176,7 +176,7 @@ def test_cli_refuses_a_mismatched_pair(runs, args, why):
     pytest.importorskip("plotly")
     cwd = runs / "diamond" / "PHONON_BAND"
     r = mace(cwd, "--phonon-band-dos", *args, "--format", "html", "-o", "out")
-    assert r.returncode != 0 and why in r.stdout, r.stdout[-800:]
+    assert r.returncode != 0 and why in r.stdout + r.stderr, r.stdout[-800:] + r.stderr[-800:]
     assert not (cwd / "out").exists() or not list((cwd / "out").iterdir())
 
 
@@ -184,7 +184,7 @@ def test_cli_phonon_band_dos_is_plotly_only(runs):
     cwd = runs / "diamond" / "PHONON_BAND"
     r = mace(cwd, "--phonon-band-dos", "diamond_phonon_band.f25", "--partner", "../PHONON_DOS/diamond_phonon_dos.f25",
              "--backend", "matplotlib", "--format", "png", "-o", "out")
-    assert r.returncode != 0 and "drawn by the plotly backend" in r.stdout, r.stdout[-600:]
+    assert r.returncode != 0 and "drawn by the plotly backend" in r.stderr, r.stdout[-600:] + r.stderr[-600:]
 
 
 def test_gui_command_is_the_cli_flag():

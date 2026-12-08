@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-import CRYSTALOptToD3 as d3gen
+from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
 
 DATA = Path(__file__).parent / "data" / "low_dim_groups"
 
@@ -94,7 +94,7 @@ def test_bulk_path_keeps_its_kz_segments(tmp_path, monkeypatch):
 
 
 def test_in_plane_path_cuts_labels_with_segments():
-    from d3_kpoints import in_plane_path
+    from mace.codes.crystal.d3.d3_kpoints import in_plane_path
     segs = [[0, 0, 0, .5, 0, 0], [.5, 0, 0, 0, 0, .5], [0, 0, .5, 0, 0, 0], [0, 0, 0, 0, .5, 0]]
     labels = ["GAMMA", "X", "Z", "GAMMA", "Y"]
     kept, cut = in_plane_path(segs, labels)

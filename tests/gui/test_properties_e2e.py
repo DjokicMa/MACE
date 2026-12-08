@@ -124,7 +124,7 @@ def test_a_run_in_the_database_lists_every_row(app):
     row = drv.execute_script("""const r = document.querySelector('.bottom-pane.properties tr[data-name=effective_mass_hole_mc]');
         return {sub: !!r.querySelector('.prp-label sub'), label: r.querySelector('.prp-label').textContent,
                 unit: r.querySelector('.prp-unit').textContent, src: r.querySelector('.prp-src').textContent}""")
-    assert row["sub"] and row["label"] == "Effective mass mc, holes (accurate)" and row["unit"] == "m_e"
+    assert row["sub"] and row["label"] == "Effective mass mc, holes (accurate)" and row["unit"] == "mₑ"
     assert row["src"] == "diamond_band.out · extractor · effective_masses v1"
     assert "effective_masses stored" in t
     U.shot(drv, "properties_tab_band")
@@ -172,10 +172,10 @@ def test_a_derived_fermi_level_is_said_on_the_plot_and_in_the_tab(app):
     so, and the run's Properties tab holds it with the same note."""
     drv, root = app[0], app[2]
     U.open_doc(drv, _rel(root, "diamond_band.BAND.DAT"), wait_atoms=False)
-    H.wait(drv, "return /E_F derived/.test(document.querySelector('.pv-note .pv-fermi')?.textContent || '')", 60)
+    H.wait(drv, "const e = document.querySelector('.pv-note .pv-fermi'); return /EF is derived: CRYSTAL wrote none/.test(e?.textContent || '') && /E_F derived/.test(e.title)", 60)
     _tab(drv)
     H.wait(drv, "return !!document.querySelector('.bottom-pane.properties tr[data-name=fermi_energy_note]')", 30)
-    assert "E_F derived" in drv.execute_script(
+    assert "Fermi energy derived" in drv.execute_script(
         "return document.querySelector('.bottom-pane.properties tr[data-name=fermi_energy_note]').textContent")
     U.no_errors(drv)
 
@@ -341,7 +341,7 @@ def test_units_one_row_preset_cell_per_atom_export_and_reload(app):
     rows = {r["name"]: r for r in csv.DictReader(io.StringIO(_download(downloads, "diamond_sp_properties.csv")))}
     d3 = rows["d3_dispersion_energy_au"]
     assert d3["unit"] == "kJ/mol per atom" and d3["normalization"] == "per atom"
-    assert d3["also"] == "d3_dispersion_energy_ev" and d3["stored_unit"] == "Hartree"
+    assert d3["also"] == "d3_dispersion_energy_ev" and d3["stored_unit"] == "Ha"
     assert float(d3["value"]) == pytest.approx(db["d3_dispersion_energy_au"] * HA_EV * EV_KJ / 2, rel=1e-12)
     assert float(d3["stored_value"]) == db["d3_dispersion_energy_au"]
     assert rows["primitive_cell_volume"]["unit"] == "Å³/atom" and rows["primitive_cell_volume"]["normalization"] == "per atom"

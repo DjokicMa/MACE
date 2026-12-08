@@ -148,6 +148,9 @@ def test_band_dat_written_in_two_halves(tmp_path):
     a = U.start_app(tmp_path, root=root)
     try:
         drv = a[0]
+        # the job writes it now: "still being written" holds while its last change is under 10 s old
+        # (mace/gui/server.py _young_s), not counted from before the server and the browser started (F456-109)
+        target.write_bytes(data[: len(data) // 2])
         file_row(drv, "half.BAND.DAT").click()
         H.wait(drv, "return /still being written/.test((document.querySelector('.pv-note') || {}).textContent || '')", 30)
         assert not drv.execute_script("return [...document.querySelectorAll('#toasts .toast2.error')].length")

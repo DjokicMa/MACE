@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "id": "LMP-SET1-opt-convergence",
+ "status": "listed",
+ "phase": "P1",
+ "wp": "LMP-SET1",
+ "title": "A LAMMPS optimization asks its force tolerance as a Convergence list (Loose, Standard, Tight, Very tight, Custom…)",
+ "what_changes": "mace/codes/lammps/prompts.py: an OPT asks the merged question \"Convergence\" (0 Loose · 1 Standard · 2 Tight · 3 Very tight · 4 Custom…) in the Force tolerance row's place, as QE and CRYSTAL ask theirs; a tier sets min.force_tol to its value (0.06, 0.02, 0.006, 0.002 eV/Å; CODE_DEVIATIONS[\"lammps\"] in mace/calculations/deviations.py, DEFAULTS_DEVIATIONS.md §10) and Custom… asks min.force_tol and min.energy_tol as before. The free Force tolerance and Energy tolerance questions and banner lines give way to the list and one \"Convergence: 1 - Standard (forces 0.02 eV/Å) · MACE\" line. Standard is the 0.02 eV/Å used before, so Enter writes the same minimize line, data file and run record; an answer that typed a force tolerance at that question now answers the list (4, then the value, keeps a free value).",
+ "upgrading": "LAMMPS optimizations ask the force tolerance as a Convergence list: a script or answers file that typed a value at \"Force tolerance\" now picks a tier (0-3) or 4 (Custom…) and then the force and energy tolerances; --min-force-tol and --min-energy-tol are unchanged.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-07",
+  "answered_at": "2026-11-07T02:25:00Z",
+  "quote": "6a",
+  "question": "Q6 of the 2026-11-06 audit questions, LAMMPS optimization tolerances: CRYSTAL and QE OPT offer a Convergence list, LAMMPS OPT asks a free force tolerance and energy tolerance",
+  "option": "(a) the same tier list on the force tolerance (Custom… keeps free values), default = today's values",
+  "source": "Marcus, 2026-11-07 (seventieth round of rulings): \"6a\""
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "enter-keeps-standard",
+   "kind": "constructed",
+   "call": "listed_lmp_set1:opt_flow",
+   "text": "",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "Enter at the first tolerance question: the generic min.force_tol row 0.02 eV/Å and min.energy_tol 0.0, as before",
+   "before": {
+    "prompt": "LAMMPS Force tolerance (eV/Å) [0.02]: ",
+    "min.force_tol": 0.02,
+    "min.energy_tol": 0.0
+   },
+   "expect": {
+    "prompt": "Select LAMMPS convergence (0-4) [Standard (forces 0.02 eV/Å)]: ",
+    "min.force_tol": 0.02,
+    "min.energy_tol": 0.0
+   }
+  },
+  {
+   "id": "two-is-tight",
+   "kind": "constructed",
+   "call": "listed_lmp_set1:opt_flow",
+   "text": "2",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "\"2\" picks Tight: 0.02 / 3 = 0.00667, rounded to the tighter round value 0.006 eV/Å (decision 33; round 52 Q4 (a)); before, 2 was a force tolerance of 2 eV/Å",
+   "before": {
+    "prompt": "LAMMPS Force tolerance (eV/Å) [0.02]: ",
+    "min.force_tol": 2.0,
+    "min.energy_tol": 0.0
+   },
+   "expect": {
+    "prompt": "Select LAMMPS convergence (0-4) [Standard (forces 0.02 eV/Å)]: ",
+    "min.force_tol": 0.006,
+    "min.energy_tol": 0.0
+   }
+  },
+  {
+   "id": "custom-keeps-free-values",
+   "kind": "constructed",
+   "call": "listed_lmp_set1:opt_flow",
+   "text": "4",
+   "text_file": null,
+   "args": [
+    "0.013",
+    "1e-8"
+   ],
+   "kwargs": {},
+   "note": "4 (Custom…) then the force and energy tolerances typed: free values, as the two rows took them before (where 4 itself was the force tolerance and 0.013 the energy tolerance)",
+   "before": {
+    "prompt": "LAMMPS Force tolerance (eV/Å) [0.02]: ",
+    "min.force_tol": 4.0,
+    "min.energy_tol": 0.013
+   },
+   "expect": {
+    "prompt": "Select LAMMPS convergence (0-4) [Standard (forces 0.02 eV/Å)]: ",
+    "min.force_tol": 0.013,
+    "min.energy_tol": 1e-08
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/codes/lammps/write.py and the 17 folders of tests/data/lammps/golden_inputs",
+   "why": "the writer is unchanged and Standard is the generic 0.02 eV/Å row: every folder is byte-equal (tests/test_codes_lammps_write.py, tests/test_lmp_set1.py)"
+  },
+  {
+   "site": "mace/calculations/opt.py min.* specs and their flags --min-force-tol, --min-energy-tol",
+   "why": "the keys, flags and recorded values stay; a tier pick records min.force_tol with origin user (decision 58: every value adjustable)"
+  },
+  {
+   "site": "the ASE/MLIP minimizers (CalcSpec.fmax, mace/calculators/base.py:81)",
+   "why": "they read no tier: min.force_tol becomes tiered, but with no tier group for min every resolution without a tier is the generic row, value, origin and note unchanged (tests/data/ux/resolved_base.json)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "golden_class": "none: no corpus golden item reads LAMMPS prompts; test data moved: L-W tests/data/ux/lammps_diamond_opt.txt, L-D new tests/data/ux/dom_lammps_diamond_opt.json, L-R tests/data/defaults_deviations.md §10 rows and the min.force_tol tiered flag"
+ }
+}

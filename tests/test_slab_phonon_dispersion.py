@@ -115,7 +115,7 @@ def test_polymer_phonon_bands_deck_is_one_dimensional(tmp_path):
 
 
 def test_refusal_reasons():
-    from d12_calc_freq import phonon_dispersion_refusal
+    from mace.codes.crystal.d12.d12_calc_freq import phonon_dispersion_refusal
     disp = {"dispersion": True, "scelphono": [2, 2, 2]}
     slab_out = (DATA / "low_dim_groups" / "graphene_lg80.out").read_text()
     assert phonon_dispersion_refusal("CRYSTAL", disp) is None
@@ -155,7 +155,7 @@ def test_molecule_phonon_dos_is_the_gamma_only_one(tmp_path):
 
 
 def test_gamma_only_phonon_dos_leaves_everything_else_alone():
-    from d12_calc_freq import gamma_only_phonon_dos
+    from mace.codes.crystal.d12.d12_calc_freq import gamma_only_phonon_dos
     dos = {"mode": "DISPERSION", "dispersion": True, "scelphono": [2, 2, 2], "pdos": {"max_freq": 2000}}
     assert gamma_only_phonon_dos("MOLECULE", dos) == {"mode": "GAMMA", "pdos": {"max_freq": 2000}}
     for dim in ("CRYSTAL", "SLAB", "POLYMER"):

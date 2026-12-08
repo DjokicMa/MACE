@@ -44,6 +44,7 @@ const ths = [...table.tHead.rows[0].cells];
 const out = {scrolled: sc.scrollTop, cells: []};
 for (const th of ths) {
   const r = th.getBoundingClientRect(), cs = getComputedStyle(th);
+  if (!r.width) continue;               // a column a narrow panel leaves out (Input, CPUs, Reason or Node)
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
   const hit = document.elementFromPoint(x, y);
   // the scroller's top edge (inside its border): no strip above the header where rows show

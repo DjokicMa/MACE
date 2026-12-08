@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "id": "U-379-qha-gruneisen",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-aa",
+ "title": "The QHA thermal expansion is read from CRYSTAL's Gr\u00fcneisen table",
+ "what_changes": "qha_thermal_expansion_300k_per_k and qha_thermal_expansion_298k_per_k of a 3D QHA run were read from the Helmholtz table's last rows, a numerical end effect (diamond -8.9198E-22 and 1.5713E-08 1/K). They are now read from the Gr\u00fcneisen table (4.3112E-07 and 4.1907E-07 1/K).",
+ "upgrading": "The QHA thermal expansion at 298.15 K and 300 K is read from CRYSTAL's Gr\u00fcneisen table; 1.1.6 read the Helmholtz table's last rows, a numerical end effect (diamond: 1.6e-08 K\u207b\u00b9 instead of 4.2e-07 K\u207b\u00b9). Extract QHA runs again.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-11)"
+ },
+ "golden": {
+  "item_06": [
+   "suite__2-dense-3d__diamond@db",
+   "suite__2-dense-3d__diamond__QHA__diamond_qha.out@json"
+  ],
+  "item_18": [
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "diamond-qha",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/QHA",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "diamond_qha.out",
+    "keys": [
+     "qha_thermal_expansion_300k_per_k",
+     "qha_thermal_expansion_298k_per_k"
+    ]
+   },
+   "before": {
+    "props": {
+     "qha_thermal_expansion_300k_per_k": -8.9198e-22,
+     "qha_thermal_expansion_298k_per_k": 1.5712812499999535e-08
+    }
+   },
+   "expect": {
+    "props": {
+     "qha_thermal_expansion_300k_per_k": 4.3112e-07,
+     "qha_thermal_expansion_298k_per_k": 4.190731249999999e-07
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the 2D and 1D 298.15 K expansion keys",
+   "why": "made from the elastic QHA table, not here"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base stores the Helmholtz rows (measured at 7bd38de21), as 1.1.6",
+  "commits": "test a6daf32c2, fix 7ed8f4a90 (UXR2-aa), merged in 98c04156c",
+  "tests": [
+   "tests/test_uxr2_aa_qha_expansion.py"
+  ],
+  "output_lines": "diamond_qha.out: the Gr\u00fcneisen and Helmholtz rows at 294.08 and 300.00 K",
+  "golden_note": "aa's golden lists (gdiff-r13, gdiff-r14 of its run), split by the keys this change moves",
+  "sentence": "S-11",
+  "pair_corrected": "wave 4 (U3-T-1, V-TAIL.w3.md): at 298.15 K the pair is 1.6e-08 to 4.2e-07 per K (4.3e-07 is the 300 K value); the CHANGELOG line the same"
+ }
+}

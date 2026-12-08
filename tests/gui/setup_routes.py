@@ -30,11 +30,13 @@ YES = [("Use these exact settings for the new calculation", "y")]      # opt2d12
 # --- the manual answers, question by question (spike S6 transcripts) --------------
 _N_HEAD = [("use these default settings? [Y/n]", "n"), ("default symmetry settings? [Y/n]", ""),
            ("Select system dimensionality", "")]
+# CRY-KW1's questions, Enter each (the deck written before them): the target pressure and fixed atoms after
+# MAXTRADIUS, the k-point mesh after the tolerances
 _N_OPT = [("Select calculation type", ""), ("Enter your choice", ""), ("Select convergence level", ""),
-          ("MAXTRADIUS", "")]
+          ("MAXTRADIUS", ""), ("Target pressure", ""), ("Keep some atoms fixed", "")]
 _N_DFT = [("Select method type", ""), ("Select functional category", ""), ("Select Hybrid functional", ""),
           ("Add D3 dispersion correction", ""), ("Enter your choice", ""), ("Enter your choice", ""),
-          ("Enter your choice", ""), ("Select tolerance level", "")]
+          ("Enter your choice", ""), ("Select tolerance level", ""), ("k-point mesh (SHRINK)", "")]
 _N_ADV_TAIL = [("Use level shifting", ""), ("MAXCYCLE [", ""), ("FMIXING [", ""), ("Select method (1-2)", ""),
                ("Enable PPAN", ""), ("Modify memory settings", ""), ("Use HISTDIIS", ""), ("HISTDIIS size", "")]
 
@@ -53,7 +55,7 @@ def _with(pairs, prompt, answer):
 
 
 MANUAL = {
-    "pbe0": _N_HEAD + _N_OPT + _with(_with(_N_DFT, "Select functional category", "3"), "Select Hybrid functional", "4")
+    "pbe0": _N_HEAD + _N_OPT + _with(_with(_N_DFT, "Select functional category", "4"), "Select Hybrid functional", "4")
     + [("default advanced settings", "")],
     "sp": _N_HEAD + [("Select calculation type", "1")] + _N_DFT + [("default advanced settings", "")],
     "freq": _N_HEAD + [("Select calculation type", "3"), ("Select type (1-2)", ""), ("Select template", ""),
@@ -67,8 +69,9 @@ MANUAL = {
                                           ("Enter smearing width in Hartree", "0.005"), ("Use level shifting", ""),
                                           ("MAXCYCLE [", ""), ("FMIXING [", "30")] + _N_ADV_TAIL[3:],
     "hse06_follow": [("Use these exact settings for the new calculation", "n"), ("Enter your choice", ""),
-                     ("Select convergence level", ""), ("MAXTRADIUS", ""), ("Select method type", ""),
-                     ("Select functional category", "3"), ("Select Hybrid functional", "7"),
+                     ("Select convergence level", ""), ("MAXTRADIUS", ""), ("Target pressure", ""),
+                     ("Keep some atoms fixed", ""), ("Select method type", ""),
+                     ("Select functional category", "4"), ("Select Hybrid functional", "7"),
                      ("Add D3 dispersion correction", ""), ("Keep the basis set from the original D12", "")],
     "fmix40": [("Use these exact settings for the new calculation", "n"), ("Select method type", ""),
                ("Select functional category", ""), ("Select Hybrid functional", ""), ("Add D3 dispersion correction", ""),

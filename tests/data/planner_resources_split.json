@@ -1,0 +1,81 @@
+{
+  "base": "81e78b0bf538b7bb63d9246dd5bb62cff8fd2c39",
+  "source": "mace/workflow/planner.py",
+  "definitions": {
+    "_site_plan_resources": {
+      "kind": "function",
+      "sha256": "a6ea9a6deb84cfa20758b87301049da2a41fe7a39faff795825dd95e4ff230ce",
+      "lines": 8
+    },
+    "_site_account": {
+      "kind": "function",
+      "sha256": "4559c97fc74ff05106e0d02a9bffbec045774d2302b87054bf60c14bbc900af3",
+      "lines": 3
+    },
+    "_site_overlay": {
+      "kind": "function",
+      "sha256": "2ceec0d07eb317c0107faf8856e91b00cf7572b618dd50bdd60c2cf7fe2618b3",
+      "lines": 9
+    },
+    "_folder_walltime": {
+      "kind": "function",
+      "sha256": "5e8f4d3a1722cc4e1b402c76708b40c9c7f68451fdedf3b63f0242878b7462e5",
+      "lines": 7
+    },
+    "_fallback_account": {
+      "kind": "function",
+      "sha256": "481e254bad18c706ee557cb019204ac07848c4caa79d2152cce25f3001539ef6",
+      "lines": 5
+    },
+    "_account_label": {
+      "kind": "function",
+      "sha256": "2304acfa7cab47b832f7e66d6c547767e95d9804369c78915f7e793fa7d620ab",
+      "lines": 8
+    },
+    "configure_slurm_scripts": {
+      "kind": "method",
+      "sha256": "5978642d572b4d0022f28318a46ae5002a6f891fcfc54c02ad31b453e6ea39c2",
+      "lines": 15
+    },
+    "get_required_scripts": {
+      "kind": "method",
+      "sha256": "437cfc173f45e1aaeaaa07a08157bce70547b123d8905038f49f647cadcfc260",
+      "lines": 11
+    },
+    "setup_slurm_script": {
+      "kind": "method",
+      "sha256": "8e6eb28e686d1bd2048669cbd9180d218d49f57f9154718c8cacc4dc72b9687b",
+      "lines": 106
+    },
+    "get_default_resources": {
+      "kind": "method",
+      "sha256": "89f3b3d5482c185ed9ed1ef55c750089a3e0f19d900fca37d7af9438847a5258",
+      "lines": 60
+    },
+    "_auto_suggestion": {
+      "kind": "method",
+      "sha256": "81fe2b2bb90e0a36415b4603db45ec93fe0aba2fd23309730d74fe0179f10801",
+      "lines": 14
+    },
+    "apply_calc_type_scaling": {
+      "kind": "method",
+      "sha256": "b535a37c5518f9373d6107a718c62dc948f6676574b730f01db126070b69f5f4",
+      "lines": 87
+    },
+    "get_custom_resources": {
+      "kind": "method",
+      "sha256": "4bd41ec35956fc0d89e48435de57de1121b04279c069af13194a2b6528efb654",
+      "lines": 50
+    },
+    "get_additional_customizations": {
+      "kind": "method",
+      "sha256": "306c68596d3aaad6c8866d4eeca253f06b942dff93b1009720e7a99b7e05c9ab",
+      "lines": 82
+    },
+    "yes_no_prompt": {
+      "kind": "function",
+      "sha256": "58873fe3d83013326b41e93be1cf8981f281e01fff51a5774ad5032b884e92d1",
+      "lines": 20
+    }
+  }
+}

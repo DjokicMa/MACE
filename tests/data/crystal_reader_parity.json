@@ -1,0 +1,323 @@
+{
+ "corpus": {
+  "energy": {
+   "agree": 704,
+   "differ": {
+    "FAILED_QA/1_dia_b3lyp_fermi_not_in_interval.out": [
+     null,
+     -276176.827945783
+    ],
+    "FAILED_QA/3_dia3_opt_killed_signal9_oom.out": [
+     null,
+     -2347381.796011112
+    ],
+    "FAILED_QA/T7_sp_killed_signal9_scf_converged.out": [
+     null,
+     -2485508.200663622
+    ]
+   }
+  },
+  "opt_converged": {
+   "agree": 122,
+   "differ": {}
+  },
+  "opt_cycles": {
+   "agree": 122,
+   "differ": {}
+  },
+  "scf_cycles_defects": {
+   "agree": 655,
+   "differ": {
+    "OPT/1_dia_opt_BULK_OPTGEOM.out": [
+     3,
+     6
+    ],
+    "OPT/1_dia_opt_rev1.out": [
+     3,
+     6
+    ],
+    "OPT/2_dia2_opt_rev1.out": [
+     5,
+     7
+    ],
+    "OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.out": [
+     3,
+     8
+    ],
+    "OPT/3.4^2T137_BULK_OPTGEOM_TZ.out": [
+     3,
+     8
+    ],
+    "OPT/3.4^2T137_rev1.out": [
+     8,
+     10
+    ],
+    "OPT/3.4^9T2_BULK_OPTGEOM_TZ.out": [
+     3,
+     9
+    ],
+    "OPT/3.4^9T2_BULK_OPTGEOM_TZ_opt_B3LYP-D3-D3_optimized_rev1.out": [
+     8,
+     10
+    ],
+    "OPT/3_dia3_opt_BULK_OPTGEOM.out": [
+     3,
+     8
+    ],
+    "OPT/3_dia3_opt_rev1.out": [
+     3,
+     8
+    ],
+    "OPT/4LG_2x2_AA_opt_HSESOL3C_optimized.out": [
+     8,
+     140
+    ],
+    "OPT/4LG_2x2_ABAB_opt_HSESOL3C_optimized.out": [
+     3,
+     null
+    ],
+    "OPT/4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.out": [
+     11,
+     35
+    ],
+    "OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out": [
+     15,
+     36
+    ],
+    "OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out": [
+     11,
+     37
+    ],
+    "OPT/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out": [
+     20,
+     31
+    ],
+    "OPT/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.out": [
+     19,
+     40
+    ],
+    "OPT/4LG_FSI_TopMiddle_2x2_ABAB_opt.out": [
+     30,
+     59
+    ],
+    "OPT/Ag1Br1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     5,
+     10
+    ],
+    "OPT/Ag1Cl1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     5,
+     9
+    ],
+    "OPT/Ag1Cl2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     17
+    ],
+    "OPT/Ag1Cl3_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out": [
+     10,
+     15
+    ],
+    "OPT/Ag1Cl5_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     14,
+     27
+    ],
+    "OPT/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out": [
+     5,
+     8
+    ],
+    "OPT/Ag2Br2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     5,
+     10
+    ],
+    "OPT/Ag2Br3_mp-862982_sg167_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     4,
+     14
+    ],
+    "OPT/Ag2Br4_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     14
+    ],
+    "OPT/Ag2Cl1Se1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     12,
+     15
+    ],
+    "OPT/Ag2Cl1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     6,
+     12
+    ],
+    "OPT/Ag2Cl3_mp-864635_sg167_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     4,
+     10
+    ],
+    "OPT/Ag2Cl3_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     10,
+     16
+    ],
+    "OPT/Ti10O13_mp-753593_sg12_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     18
+    ],
+    "OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     8,
+     30
+    ],
+    "OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     10,
+     34
+    ],
+    "OPT/Ti13O22_mp-656852_sg64_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     5,
+     22
+    ],
+    "OPT/Ti13Pb3_mp-1217515_sg25_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     8,
+     27
+    ],
+    "OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     14,
+     47
+    ],
+    "OPT/Ti24Pb19_mp-1217869_sg10_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     13,
+     29
+    ],
+    "OPT/Ti6O11_mp-559964_sg12_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     11,
+     96
+    ],
+    "OPT/Ti6O_mp-554098_sg163_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     13
+    ],
+    "OPT/Ti7O13_mp-556724_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     33
+    ],
+    "OPT/Ti8O13_mp-752989_sg148_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     3,
+     14
+    ],
+    "OPT/Ti8O15_mp-565700_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     3,
+     28
+    ],
+    "OPT/Ti9O17_mp-27273_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     23
+    ],
+    "OPT/Ti9Se2_mp-619905_sg55_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     21
+    ],
+    "OPT/TiO_mp-1071163_sg189_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     5,
+     11
+    ],
+    "OPT/TiPbO3_mp-1106215_sg87_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     7,
+     16
+    ],
+    "OPT/TiPbO3_mp-19845_sg221_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     3,
+     11
+    ],
+    "OPT/TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     3,
+     12
+    ],
+    "OPT/TiSe2O6_mp-29260_sg14_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     4,
+     13
+    ],
+    "OPT/TiSe_mp-571651_sg62_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out": [
+     6,
+     15
+    ],
+    "SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out": [
+     8,
+     140
+    ]
+   }
+  },
+  "scf_cycles_facts": {
+   "agree": 704,
+   "differ": {
+    "FAILED_QA/1_dia_b3lyp_fermi_not_in_interval.out": [
+     null,
+     206
+    ],
+    "FAILED_QA/3_dia3_opt_killed_signal9_oom.out": [
+     null,
+     112
+    ],
+    "FAILED_QA/T7_sp_killed_signal9_scf_converged.out": [
+     null,
+     27
+    ]
+   }
+  }
+ },
+ "suite": {
+  "energy": {
+   "agree": 63,
+   "differ": {}
+  },
+  "opt_converged": {
+   "agree": 7,
+   "differ": {}
+  },
+  "opt_cycles": {
+   "agree": 7,
+   "differ": {}
+  },
+  "scf_cycles_defects": {
+   "agree": 57,
+   "differ": {
+    "1-porous/SOD/OPT/SOD_opt.out": [
+     3,
+     9
+    ],
+    "2-dense-3d/diamond/OPT/diamond_opt.out": [
+     3,
+     6
+    ],
+    "3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out": [
+     8,
+     140
+    ],
+    "3-slab-2d/graphene/OPT/graphene_opt.out": [
+     3,
+     12
+    ],
+    "3-slab-2d/hBN/OPT/hBN_opt.out": [
+     3,
+     7
+    ],
+    "4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out": [
+     3,
+     7
+    ]
+   }
+  },
+  "scf_cycles_facts": {
+   "agree": 59,
+   "differ": {
+    "2-dense-3d/diamond/EOS/diamond_eos.out": [
+     2,
+     5
+    ],
+    "2-dense-3d/diamond/QHA/diamond_qha.out": [
+     2,
+     7
+    ],
+    "3-slab-2d/hBN/QHA/hBN_qha.out": [
+     2,
+     7
+    ],
+    "4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.out": [
+     2,
+     8
+    ]
+   }
+  }
+ }
+}

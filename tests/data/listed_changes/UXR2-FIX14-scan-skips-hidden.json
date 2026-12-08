@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "id": "UXR2-FIX14-scan-skips-hidden",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-FIX14",
+ "title": "The finders of outputs skip hidden folders and hidden file names unless --include-hidden",
+ "what_changes": "mace/codes/outputs.py: walk_visible, the one walk of every finder of outputs (the database build of mace analyze --extract-properties and its dry run, mace completion --recursive through classify.py, the queue manager's registration in mace manager, the MCP outputs_scan tool), enters no folder and matches no file whose name starts with a dot; --include-hidden on the command lines, include_hidden on the MCP tool and the GUI build dialog's \"Include hidden folders\" read them. A linked folder is not entered either way. 1.1.6 read outputs in hidden folders and with hidden names.",
+ "upgrading": "Building a database, `mace completion --recursive`, the queue manager (`mace manager`) and the MCP `outputs_scan` tool no longer read outputs inside hidden folders or with hidden names (names that start with a dot); `--include-hidden` (MCP `include_hidden`, the GUI build dialog's \"Include hidden folders\") reads them as before.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-12-02",
+  "quote": "for the question you had, the only thing is we should make sure that mace hidden files stay accessible like the workflow context folder and stuff, but otherwise hidden files should remain hidden",
+  "answered_at": "2026-12-02T23:39:13Z",
+  "question": "Hidden files and folders in what MACE GUI serves and in the finders of outputs",
+  "source": "Marcus Djokic, 2026-12-02 23:39Z, round 322 (marcus_answers.jsonl), with the option to read them as every default stays adjustable; the sentence as found true against the behavior that ships: V1-UXR2.w1213.EH.md, V1-W1213-EH-4 (round 292, item 2, for the wording)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "hidden-skipped",
+   "kind": "constructed",
+   "call": "listed_w1213:scanned_outputs",
+   "text": "a/run.out\n.old/run.out\na/.x.out\n.mace_context_w/calculation_storage/run.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    ".mace_context_w/calculation_storage/run.out",
+    ".old/run.out",
+    "a/.x.out",
+    "a/run.out"
+   ],
+   "expect": [
+    "a/run.out"
+   ]
+  },
+  {
+   "id": "include-hidden-reads-them",
+   "kind": "constructed",
+   "call": "listed_w1213:scanned_outputs",
+   "text": "a/run.out\n.old/run.out\na/.x.out\n.mace_context_w/calculation_storage/run.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "include_hidden": true
+   },
+   "before": [
+    ".mace_context_w/calculation_storage/run.out",
+    ".old/run.out",
+    "a/.x.out",
+    "a/run.out"
+   ],
+   "expect": [
+    ".mace_context_w/calculation_storage/run.out",
+    ".old/run.out",
+    "a/.x.out",
+    "a/run.out"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a run opened or analyzed by its own path",
+   "why": "only the walks below a scan root skip hidden names; a named file is read as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {}
+}

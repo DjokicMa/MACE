@@ -19,12 +19,12 @@ import sys
 
 import pytest
 
-import d12_interactive
-import menu_nav
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT, TEST_DATA
-from d12_constants import CUSTOM_FUNCTIONAL
-from d12_parsers import CrystalInputParser
-from d12_writer import write_dft_section
+from mace.codes.crystal.d12.d12_constants import CUSTOM_FUNCTIONAL
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_writer import write_dft_section
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 PBE0_RECORDS = ["EXCHANGE", "PBE", "CORRELAT", "PBE", "HYBRID", "25"]
@@ -109,7 +109,7 @@ def test_grimme_records_are_kept(tmp_path):
 
 
 def test_dftd3_block_goes_only_with_the_parents_functional():
-    from CRYSTALOptToD12 import parent_dispersion_input
+    from mace.codes.crystal.d12.CRYSTALOptToD12 import parent_dispersion_input
     settings = {"custom_dftd3": D3_BLOCK, "custom_dftd3_functional": "PBE0",
                 "dispersion": True}
     assert parent_dispersion_input({**settings, "functional": "PBE0"}) == D3_BLOCK
@@ -156,7 +156,7 @@ def test_replacement_mpw1pw91_d3_is_accepted(monkeypatch):
 
 def test_menu_mpw1pw91_with_d3_is_written_pw1pw_d3(monkeypatch):
     # Hybrid category, mPW1PW91 (9th), D3 yes
-    _answer(monkeypatch, [("Select functional category", "3"),
+    _answer(monkeypatch, [("Select functional category", "4"),
                           ("Select Hybrid functional", "9"), ("Add D3", "y")])
     opts = d12_interactive.configure_method({"functional": "PBE0", "method": "DFT",
                                              "dispersion": False})

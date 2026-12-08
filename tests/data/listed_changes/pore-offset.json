@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "id": "pore-offset",
+  "status": "listed",
+  "phase": "P0",
+  "wp": "FIX-A11",
+  "title": "the pore wireframe's coarsening grid sits a thousandth of a step off 0, so the seams at cell faces join",
+  "what_changes": "pores.js coarsen bins the wireframe's vertices with Math.floor(x / h + GRID_OFF), GRID_OFF = 1e-3 steps (18fde31c). A vertex on a cell face comes at 0 or +-1e-17, depending on the BLAS that rounds porosity.py's matrix product; with the grid line at 0 those fell in two bins, so the copies of a channel in neighboring cells did not join and the seams split. Now they fall in one bin and the seams join: more accurate at the cell faces, as A11 asked. Elsewhere a vertex within 1e-3 of a step of a grid line may merge into the neighboring bin, which does not change the pore surface or anything measured (C1-05).",
+  "upgrading": "The pore wireframe in Structure Analysis no longer splits where a channel crosses a cell face, whatever math library numpy uses; elsewhere a wireframe vertex may merge with its neighbor differently than before (a shift of a thousandth of a grid step), and the pore surfaces and every pore number are unchanged.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+    "question": "A11. Merged changes you never approved. Now: four changes merged in waves 1–7 without your approval and without a listed-change record: padded calc-type labels are read differently (467 of 1,014 inputs); the broken-ASE-database warning moved from import time to first use; a pore-overlay grid offset slightly shifts every pore wireframe; `monitor_workflow.py` was removed (a working, documented script; `mace monitor` covers its job). Options: (a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`; (b) approve all four as they are; (c) revert all four. Recommendation: (a).",
+    "option": "(a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "answered_at_note": "asked 2026-10-30T14:29:50.183Z (the third-round list); answered 15:03:05.660Z; the orchestrator's follow-up of 15:08:06.888Z explained the pore offset, and Marcus answered \"A11 ok\" at 15:22:37.622Z (the workstation's session record, to-windows/2026-11-01/A11-A12-RECORD.md)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A11 (applied as: approve the merged changes as listed changes; restore monitor_workflow.py as a thin wrapper; the pore offset explained (it fixes broken seams))"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "grid-offset",
+      "kind": "repo",
+      "call": "listed_fix_a11:pore_grid_offset",
+      "text": null,
+      "text_file": "mace/gui/static/js/viewport/pores.js",
+      "args": [],
+      "kwargs": {},
+      "note": "before: 18fde31c^",
+      "before": {
+        "GRID_OFF": null,
+        "offset_floors": 0
+      },
+      "expect": {
+        "GRID_OFF": 0.001,
+        "offset_floors": 3
+      }
+    },
+    {
+      "id": "face-vertex-bins",
+      "kind": "constructed",
+      "call": "listed_fix_a11:pore_face_bins",
+      "text": "{\"h\": 0.25, \"x\": [0.0, 1e-17, -1e-17]}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a Python mirror of the key expression of pores.js coarsen (coarsen is not exported); before: GRID_OFF read from 18fde31c^'s pores.js (none, so 0): -1e-17 falls in bin -1",
+      "before": 2,
+      "expect": 1
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/gui/static/js/viewport/pores.js FACE (1e-4)",
+      "why": "the cell-face test that picks a face vertex's side is unchanged"
+    },
+    {
+      "site": "mace/analysis/porosity.py (pore surfaces and every pore number)",
+      "why": "computed in Python before the wireframe; the offset is only in the GUI's coarsened wireframe"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "a11_fourth_round": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "A11 ok",
+      "answered_at": "2026-10-30T15:22:37Z",
+      "question": "the orchestrator's follow-up of 2026-10-30T15:08:06.888Z: \"A11, the pore offset. It fixes a real bug, and the result is more accurate. Where a pore wireframe touches a cell face, rounding sometimes turned 0 into ±10⁻¹⁷. That split the face's vertices, so neighboring cells' wireframes didn't join [pores.js:79-82]. The offset only changes which nearby vertices get merged when the mesh is simplified. Pores don't move, and the tiling test checks that the seams now join.\"",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round row A11"
+    },
+    "commits": {
+      "merge": "f50496cb",
+      "change": "18fde31c"
+    },
+    "audit": [
+      "C1-04",
+      "C1-05",
+      "RW6-04"
+    ],
+    "behavior_test": "tests/test_overlay_tiling.py::test_channels_join_across_the_cell_faces (the real JS through node; includes the +-1e-17 for 0 case 18fde31c added)",
+    "bugs": "no: it fixes split seams; more accurate at the cell faces, neutral elsewhere",
+    "golden": "golden {}: no INT changed or regenerated a golden case for this change; the goldens were first recorded on bbf7f2de, after the CI fixes (phases/PS.md:5)"
+  }
+}

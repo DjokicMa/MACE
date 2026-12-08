@@ -10,6 +10,8 @@ Scope is deliberately the TRACKED working tree. Commit messages on main were
 cleaned separately and are checked by eye at review time; unpublished local
 branches are out of scope.
 """
+import json
+import os
 import re
 import subprocess
 
@@ -37,8 +39,9 @@ FORBIDDEN = [
     "open-code",
 ]
 
-# Files that legitimately discuss the rule itself.
-ALLOWED = {"tests/test_no_ai_attribution.py"}
+# Files that legitimately discuss the rule itself (and the ratchet's baseline, which names files and classes).
+BASELINE = "tests/data/attribution_baseline.json"
+ALLOWED = {"tests/test_no_ai_attribution.py", BASELINE}
 
 # Third-party code shipped byte-for-byte as upstream released it (each folder
 # carries its own LICENSE). Its comments are other projects' words, not
@@ -48,8 +51,8 @@ ALLOWED = {"tests/test_no_ai_attribution.py"}
 VENDORED_PREFIXES = ("mace/gui/static/vendor/",)
 
 
-def _tracked_files():
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=REPO_ROOT,
+def _tracked_files(root=REPO_ROOT):
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=root,
                          capture_output=True, text=True, timeout=120)
     if out.returncode != 0:
         pytest.skip("not a git checkout")
@@ -90,6 +93,99 @@ def test_no_assistant_tool_files_tracked():
 
 def test_cif_converter_banner_credits_the_author_only():
     """The specific line that drifted, pinned."""
-    src = (REPO_ROOT / "Crystal_d12" / "NewCifToD12.py").read_text()
+    src = (REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "NewCifToD12.py").read_text()
     assert "Enhanced by Marcus Djokic" in src
     assert not re.search(r"with AI assistance", src, re.I)
+
+
+# ------------------------------------------------------------------ process references: a ratchet
+# Lines that cite how a release was made rather than what it does: the assistant's folder, a scratch path, a
+# memory file name, the word for whoever schedules the work packages, an agent's name, a planning-tree path.
+# Shipped files are to lose them (each count may only fall, against the committed baseline), and no file may
+# gain one. The class names do not match their own patterns. MACE_UPDATE_ATTRIBUTION_BASELINE=1 rewrites the
+# baseline from the tree (a maintainer's step after counts fell, never in CI).
+PROCESS_CLASSES = {
+    "claude_dir": r"\.claude/",
+    "scratch_path": r"mace-claude-scratch",
+    "memory_file": r"\b(feedback|project|user|reference)_[a-z0-9_]+\.md\b",
+    "process_word": r"\borchestrator\b",
+    "agent_name": r"\b(part [a-z] )?agent [0-9]+\b",
+    "planning_path": r"\.planning/",
+}
+_PROCESS_RE = {name: re.compile(rx, re.IGNORECASE) for name, rx in PROCESS_CLASSES.items()}
+
+
+def process_lines(root, files):
+    """{path: {class: [(line number, text), ...]}} for every tracked file outside ALLOWED and the vendored code."""
+    out = {}
+    for rel in files:
+        if rel in ALLOWED or rel.startswith(VENDORED_PREFIXES):
+            continue
+        path = root / rel
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            continue
+        found = {}
+        for i, line in enumerate(text.split("\n"), 1):
+            for name, rx in _PROCESS_RE.items():
+                if rx.search(line):
+                    found.setdefault(name, []).append((i, line.strip()[:90]))
+        if found:
+            out[rel] = found
+    return out
+
+
+def process_counts(lines):
+    return {rel: {name: len(hits) for name, hits in sorted(found.items())} for rel, found in sorted(lines.items())}
+
+
+def ratchet_offenders(lines, baseline):
+    """``<file>:<line>: <class>: <text>`` for each class of a file whose count rose above its baseline (a file
+    the baseline does not list has a baseline of 0)."""
+    offenders = []
+    for rel, found in sorted(lines.items()):
+        for name, hits in sorted(found.items()):
+            if len(hits) > int((baseline.get(rel) or {}).get(name, 0)):
+                offenders += [f"{rel}:{i}: {name}: {text}" for i, text in hits]
+    return offenders
+
+
+def test_process_references_do_not_grow():
+    lines = process_lines(REPO_ROOT, _tracked_files())
+    path = REPO_ROOT / BASELINE
+    if os.environ.get("MACE_UPDATE_ATTRIBUTION_BASELINE") == "1":
+        path.write_text(json.dumps(process_counts(lines), indent=1, sort_keys=True) + "\n")
+    baseline = json.loads(path.read_text())
+    offenders = ratchet_offenders(lines, baseline)
+    assert offenders == [], (
+        "new process references in tracked files (cite a ruling by its words and date, a manual by section, a "
+        "contract by name; never these paths or names):\n  " + "\n  ".join(offenders))
+
+
+def test_the_ratchet_fails_on_a_new_reference_and_passes_on_a_removed_one(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    if subprocess.run(["git", "init", "-q"], cwd=repo, capture_output=True, timeout=60).returncode != 0:
+        pytest.skip("git is not available")
+    (repo / "code.py").write_text("x = 1\n# see " + "mace-claude-" + "scratch/notes\n")
+    (repo / "data.json").write_text("{}\n")
+    subprocess.run(["git", "add", "code.py", "data.json"], cwd=repo, check=True, timeout=60)
+    baseline = process_counts(process_lines(repo, _tracked_files(repo)))
+    assert baseline == {"code.py": {"scratch_path": 1}}
+    assert ratchet_offenders(process_lines(repo, _tracked_files(repo)), baseline) == []
+    # a new line of a class: the file, the line and the class are named
+    (repo / "code.py").write_text("x = 1\n# see " + "mace-claude-" + "scratch/notes\n# asked the " + "orches"
+                                  + "trator\n")
+    assert ratchet_offenders(process_lines(repo, _tracked_files(repo)), baseline) == [
+        "code.py:3: process_word: # asked the " + "orches" + "trator"]
+    # a tracked file the baseline does not list gains one
+    (repo / "data.json").write_text('{"source": "' + ".plan" + 'ning/1.1.7/notes"}\n')
+    assert [o.split(": ")[:2] for o in ratchet_offenders(process_lines(repo, _tracked_files(repo)), baseline)] == [
+        ["code.py:3", "process_word"], ["data.json:1", "planning_path"]]
+    # a removed one passes (counts may only fall)
+    (repo / "code.py").write_text("x = 1\n")
+    (repo / "data.json").write_text("{}\n")
+    assert ratchet_offenders(process_lines(repo, _tracked_files(repo)), baseline) == []

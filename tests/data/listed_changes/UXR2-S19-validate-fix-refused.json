@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "id": "UXR2-S19-validate-fix-refused",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-t1",
+ "title": "mace database --action validate --fix is refused",
+ "what_changes": "1.1.6 printed \"Fixes Applied\", changed nothing and ended with 0; now one line says validate does not change the database and --fix is not available, exit status 2.",
+ "upgrading": "`mace database --action validate --fix` is refused: validate never changed a database; 1.1.6 printed \"Fixes Applied\" and changed nothing.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-19)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "validate-fix",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action validate --fix",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "validate does not change the database; --fix is not available.",
+     "Fixes Applied"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace database --action validate",
+   "why": "as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "UXR2-t1 step 0: 1.1.6 ran it, rc 0",
+  "commits": "fix 543f00fd9 (UXR2-t1 row 4), merged in ca25c0c1e",
+  "tests": [
+   "tests/test_uxr2_t1_cli.py"
+  ],
+  "sentence": "S-19"
+ }
+}

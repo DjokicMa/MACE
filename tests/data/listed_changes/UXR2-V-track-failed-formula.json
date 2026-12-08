@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "UXR2-V-track-failed-formula",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-v",
+ "title": "A failed tracked CRYSTAL run stores the formula and dimensionality a folder build stores",
+ "what_changes": "A CRYSTAL run that failed under mace run --track or mace submit --track registered its material from the deck's atom lines with the CRYSTAL default (SOD SiO, polyacetylene C2H2, hBN BN, all CRYSTAL), and a failed run is never rewritten from its output. Registration now reads the deck as a folder build reads it (mace/codes/crystal/formula_extractor.py: the expanded cell's reduced formula and the deck's dimensionality), so the row is SiO2 CRYSTAL, CH POLYMER and BN SLAB, as the build stores them; a deck that gives no formula is registered as Unknown. Rows already stored are not rewritten.",
+ "upgrading": "A CRYSTAL run that failed under `--track` now stores the same formula and dimensionality as a folder build of its output; 1.1.6 kept the deck's formula for it.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1 clearly what you are describing is a bug right, if someone specifies fulloptg it should stay fulloptg. i dont understand what you are even trying to ask me? whether i should keep a bug, obviously no. Think deeply and fix this \n2 a\n3 a",
+  "answered_at": "2026-11-26T19:35:00Z",
+  "question": "Item 2: what a failed CRYSTAL run started with --track stores (a: what a folder build of its output stores; b: keep the deck's values; c: a, and rewrite the rows already stored)",
+  "source": "Marcus Djokic, 2026-11-26 about 19:35Z, round 259 (MARCUS_RULINGS.md), item 2: (a); rows already stored are not rewritten; the wording delegated in round 238 item 2 (S-30)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "sod",
+   "kind": "suite",
+   "call": "listed_uxr2_w3:track_failed",
+   "text": "1-porous/SOD/SP/SOD_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "SiO",
+    "CRYSTAL"
+   ],
+   "expect": [
+    "SiO2",
+    "CRYSTAL"
+   ]
+  },
+  {
+   "id": "hbn",
+   "kind": "suite",
+   "call": "listed_uxr2_w3:track_failed",
+   "text": "3-slab-2d/hBN/SP/hBN_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "BN",
+    "CRYSTAL"
+   ],
+   "expect": [
+    "BN",
+    "SLAB"
+   ]
+  },
+  {
+   "id": "polyacetylene",
+   "kind": "suite",
+   "call": "listed_uxr2_w3:track_failed",
+   "text": "4-polymer-1d/polyacetylene/SP/polyacetylene_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "C2H2",
+    "CRYSTAL"
+   ],
+   "expect": [
+    "CH",
+    "POLYMER"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a tracked run that finishes",
+   "why": "its material row is rewritten from its output as before (golden items 06 and 18: no id moves)"
+  },
+  {
+   "site": "Quantum ESPRESSO and LAMMPS registrations",
+   "why": "they follow their own route (code_material), changed earlier in this step"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base store SiO / C2H2 / BN, each CRYSTAL, for a failed tracked run (the cases' before, measured at 7bd38de21; UXR2-v's 1.1.6 run p4-116 the same)",
+  "commits": "test 1ecae7195, fix be8cee638, test-side 3b4c12067, fix 2ec0e6011 (UXR2-v, held until approved), merged in 1bf25f2d5; the reader for symmetric slab decks reads these decks as a folder build does: 5bc180db8, 810f653bf (UXR2-LG), merged in 7177e7d1b",
+  "tests": [
+   "tests/test_uxr2_v_registration_crystal.py"
+  ],
+  "sentence": "S-30"
+ }
+}

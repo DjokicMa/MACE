@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "id": "UXR2-S28-queue-count-all",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-u1",
+ "title": "The queue manager counts every queued job of the user, as mace queue status does",
+ "what_changes": "check_queue read `squeue -u <user> -o %i,%T,%S`, which lists no job on a partition hidden from a plain squeue, so mace manager's throttle and --status, mace monitor --action stats, mace cluster and the GUI's Cluster view could count fewer of the user's jobs than were queued (a fake with 6 visible and 337 hidden jobs: 3 running, 3 pending). They now take the queue budget's snapshot, `squeue -a -u <user> -h -r` (the cluster views a cached read of it): 21 running, 322 pending. Stored values and exit statuses do not change.",
+ "upgrading": "`mace manager` counts your queued jobs as `mace queue status` does, jobs on partitions a plain `squeue` hides included; 1.1.6 could show more free slots than you had, and a `--max-jobs` below your queue budget could be exceeded.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-28)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "manager-status",
+   "kind": "constructed",
+   "call": "listed_uxr2_w3:manager_status",
+   "text": "manager --status",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    3,
+    3
+   ],
+   "expect": [
+    21,
+    322
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace queue status",
+   "why": "it already read the snapshot"
+  },
+  {
+   "site": "the job scripts and their squeue calls",
+   "why": "no job script changes"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/queue/manager.py:1360-1393 (squeue -u <user> -o %i,%T,%S), as at the wave base (the case's before, measured at 7bd38de21)",
+  "commits": "test 26590c200, fix 9c95c2503 (UXR2-u1), merged in 257d4cac0",
+  "tests": [
+   "tests/test_uxr2_u1_count_all.py"
+  ],
+  "sentence": "S-28"
+ }
+}

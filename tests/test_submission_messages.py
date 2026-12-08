@@ -75,6 +75,8 @@ def test_execution_does_not_claim_the_workflow_completed(tmp_path, capsys, monke
 
 
 def test_stats_hint_names_the_export_options(tmp_path):
+    from mace.database.materials import MaterialDatabase
+    MaterialDatabase(str(tmp_path / "materials.db"))        # S-21: an empty folder is refused (no materials.db here)
     rc, out = _cli(tmp_path, "database", "--action", "stats")
     assert rc == 0, out
     assert "--export-csv" not in out

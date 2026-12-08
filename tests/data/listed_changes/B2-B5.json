@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "id": "B2-B5",
+  "status": "recorded",
+  "phase": "P6",
+  "wp": "P6-D",
+  "title": "decks with an origin shift (IFSO > 1) are read and kept; opt2d12 refuses a basis that lacks an element",
+  "what_changes": "Records today's behavior; nothing changes in 1.1.7. B2/B3 (shipped in 1.1.5): a deck whose IFLAG IFHR IFSO line has IFSO > 1 carries an IX IY IZ origin-shift record after the space group (CRYSTAL23 manual p.19); `mace ions` (charge_records._geometry_atom_count, ion_charges.read_deck_geometry) reads past it as for the IFSO = 0 control, and opt2d12's child keeps the parent's flags and shift record (CRYSTALOptToD12.py, has_origin_shift and origin_shift_record after the space group). B5 (shipped in 1.1.6): when the deck's basis set has no record for one of its elements, opt2d12 writes no deck and fails with \"basis set '<label>' has no basis for <El> (Z=<n>)\" (exit 1), at a terminal as without one; v1.1.5 asked \"Do you want to continue anyway?\" at a terminal, and Yes wrote a deck CRYSTAL rejects.",
+  "upgrading": null,
+  "needs_approval": false,
+  "approval": null,
+  "golden": {},
+  "cases": [
+    {
+      "id": "b2-ifso0-control",
+      "kind": "constructed",
+      "call": "listed_p6d:deck_geometry",
+      "text": "NaCl\nCRYSTAL\n0 0 0\n225\n5.64\n2\n11 0.0 0.0 0.0\n17 0.5 0.5 0.5\nEND\nBASISSET\nPOB-TZVP-REV2\nDFT\nPBE\nEND\nSHRINK\n8 8\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the IFSO = 0 control (tests/test_ifso_origin_shift.py's NaCl deck)",
+      "before": {
+        "atoms": 2,
+        "symbols": [
+          "Na",
+          "Cl"
+        ],
+        "xyz": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ]
+      },
+      "expect": {
+        "atoms": 2,
+        "symbols": [
+          "Na",
+          "Cl"
+        ],
+        "xyz": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "b2-ifso2-shift-000",
+      "kind": "constructed",
+      "call": "listed_p6d:deck_geometry",
+      "text": "NaCl\nCRYSTAL\n0 0 2\n225\n0 0 0\n5.64\n2\n11 0.0 0.0 0.0\n17 0.5 0.5 0.5\nEND\nBASISSET\nPOB-TZVP-REV2\nDFT\nPBE\nEND\nSHRINK\n8 8\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "IFSO = 2 with its IX IY IZ record after the space group: read as the control (v1.1.4 read the shift record as the cell, and `mace ions` refused the deck)",
+      "before": {
+        "atoms": 2,
+        "symbols": [
+          "Na",
+          "Cl"
+        ],
+        "xyz": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ]
+      },
+      "expect": {
+        "atoms": 2,
+        "symbols": [
+          "Na",
+          "Cl"
+        ],
+        "xyz": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "b2-ifso2-shift-666",
+      "kind": "constructed",
+      "call": "listed_p6d:deck_geometry",
+      "text": "NaCl\nCRYSTAL\n0 0 2\n225\n6 6 6\n5.64\n2\n11 0.0 0.0 0.0\n17 0.5 0.5 0.5\nEND\nBASISSET\nPOB-TZVP-REV2\nDFT\nPBE\nEND\nSHRINK\n8 8\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a non-zero shift",
+      "before": {
+        "atoms": 2,
+        "symbols": [
+          "Na",
+          "Cl"
+        ],
+        "xyz": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ]
+      },
+      "expect": {
+        "atoms": 2,
+        "symbols": [
+          "Na",
+          "Cl"
+        ],
+        "xyz": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "b3-origin-control",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_origin",
+      "text": "0 0 0\n227",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "diamond's own records: the child keeps them",
+      "before": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 0",
+          "227"
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 0",
+          "227"
+        ]
+      }
+    },
+    {
+      "id": "b3-origin-ifso2-000",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_origin",
+      "text": "0 0 2\n227\n0 0 0",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the child keeps `0 0 2` and its shift record (v1.1.4 wrote `0 0 2` without it, a deck CRYSTAL misreads)",
+      "before": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 2",
+          "227",
+          "0 0 0"
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 2",
+          "227",
+          "0 0 0"
+        ]
+      }
+    },
+    {
+      "id": "b3-origin-ifso2-666",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_origin",
+      "text": "0 0 2\n227\n6 6 6",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 2",
+          "227",
+          "6 6 6"
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 2",
+          "227",
+          "6 6 6"
+        ]
+      }
+    },
+    {
+      "id": "b3-origin-ifso1",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_origin",
+      "text": "0 0 1\n227",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "IFSO = 1 (origin choice 1) has no shift record",
+      "before": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 1",
+          "227"
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "records": [
+          "CRYSTAL",
+          "0 0 1",
+          "227"
+        ]
+      }
+    },
+    {
+      "id": "b5-directory-without-c",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_basis",
+      "text": "1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "diamond's SP deck from a user's EXTERNAL directory that holds only H: refused, no deck, no question",
+      "before": {
+        "exit": 1,
+        "decks": 0,
+        "reason": "the basis set 'mybasis' has no basis for C (Z=6) (no record 6 in <dir>)"
+      },
+      "expect": {
+        "exit": 1,
+        "decks": 0,
+        "reason": "the basis set 'mybasis' has no basis for C (Z=6) (no record 6 in <dir>)"
+      }
+    },
+    {
+      "id": "b5-directory-with-c",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_basis",
+      "text": "6",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the same directory with C: the deck is written",
+      "before": {
+        "exit": 0,
+        "decks": 1,
+        "reason": null
+      },
+      "expect": {
+        "exit": 0,
+        "decks": 1,
+        "reason": null
+      }
+    },
+    {
+      "id": "b5-corpus-tipbo3-hsesol3c",
+      "kind": "corpus",
+      "call": "listed_p6d:basis_coverage",
+      "text": "22 -5.000000000000E-01 -5.000000000000E-01 -5.000000000000E-01 Biso 1.000000 Ti\n282 0.000000000000E+00 0.000000000000E+00 0.000000000000E+00 Biso 1.000000 X\n8 0.000000000000E+00 -5.000000000000E-01 -5.000000000000E-01 Biso 1.000000 O\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the atom records of test/OPT/TiPbO3_mp-19845_sg221_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12 (282 = Pb with an ECP): SOLDEF2MSVP, HSEsol-3c's basis, has no Pb, so opt2d12 refuses the HSEsol-3c deck: \"Not writing parent_sp_HSESOL3C_optimized.d12: basis set 'SOLDEF2MSVP' has no basis for Pb (Z=82).\" (exit 1, no deck)",
+      "before": {
+        "compatible": false,
+        "missing": [
+          82
+        ]
+      },
+      "expect": {
+        "compatible": false,
+        "missing": [
+          82
+        ]
+      }
+    },
+    {
+      "id": "b5-corpus-ti13pb3-hsesol3c",
+      "kind": "corpus",
+      "call": "listed_p6d:basis_coverage",
+      "text": "22 0.000000000000E+00 2.631924210815E-01 -8.255543154798E-02 Biso 1.000000 Ti\n22 0.000000000000E+00 2.510849764529E-01 3.962971176482E-01 Biso 1.000000 Ti\n22 -5.000000000000E-01 2.783092969197E-01 9.996027654912E-02 Biso 1.000000 Ti\n22 -5.000000000000E-01 2.402631005264E-01 -4.118132493375E-01 Biso 1.000000 Ti\n22 0.000000000000E+00 0.000000000000E+00 1.217318814150E-01 Biso 1.000000 Ti\n22 0.000000000000E+00 -5.000000000000E-01 1.700475997441E-01 Biso 1.000000 Ti\n22 0.000000000000E+00 -5.000000000000E-01 -3.813861492298E-01 Biso 1.000000 Ti\n22 -5.000000000000E-01 0.000000000000E+00 -1.142907935214E-01 Biso 1.000000 Ti\n22 -5.000000000000E-01 -5.000000000000E-01 3.704150420988E-01 Biso 1.000000 Ti\n282 0.000000000000E+00 0.000000000000E+00 -3.289162702842E-01 Biso 1.000000 X\n282 -5.000000000000E-01 0.000000000000E+00 3.277204505174E-01 Biso 1.000000 X\n282 -5.000000000000E-01 -5.000000000000E-01 -1.691693373634E-01 Biso 1.000000 X\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the atom records of test/OPT/Ti13Pb3_mp-1217515_sg25_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12: the same refusal",
+      "before": {
+        "compatible": false,
+        "missing": [
+          82
+        ]
+      },
+      "expect": {
+        "compatible": false,
+        "missing": [
+          82
+        ]
+      }
+    },
+    {
+      "id": "b5-corpus-tipbo3-pob-tzvp-rev2",
+      "kind": "corpus",
+      "call": "listed_p6d:basis_coverage",
+      "text": "22 -5.000000000000E-01 -5.000000000000E-01 -5.000000000000E-01 Biso 1.000000 Ti\n282 0.000000000000E+00 0.000000000000E+00 0.000000000000E+00 Biso 1.000000 X\n8 0.000000000000E+00 -5.000000000000E-01 -5.000000000000E-01 Biso 1.000000 O\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "basis": "POB-TZVP-REV2"
+      },
+      "note": "the control: POB-TZVP-REV2 has Pb",
+      "before": {
+        "compatible": true,
+        "missing": []
+      },
+      "expect": {
+        "compatible": true,
+        "missing": []
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace preflight's CRYSTAL choice when [crystal] bin_dir is unset",
+      "why": "the third change of the same approval (B14 'a'); pinned by tests/data/listed_changes/P5-preflight.json (P5-A), not here"
+    },
+    {
+      "site": "Crystal_d12/d12_input_parser.py (the IFSO reader, origin_shift)",
+      "why": "P6-A's validated parser; this pin reads it through opt2d12 and changes nothing"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "approval": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "a",
+      "question": "1.1.6 deck and preflight changes you never approved: valid `0 0 2` decks are no longer refused (B2/B3); opt2d12 aborts when a basis is missing (B5); preflight's CRYSTAL choice when `bin_dir` is unset.",
+      "option": "(a) approve each, shown with its corpus cases",
+      "answered_at": "2026-10-30T15:03:05.660Z",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row B14 (\"approve B2/B3, B5 and the preflight change (each with its corpus cases)\"); the list answered is the orchestrator's message of 2026-10-30T14:29:50.183Z (from-workstation/2026-10-31b/ANSWERS-2.md A2); thirteenth-round record check: \"idk and idc, just go with what you think is best\""
+    },
+    "approval_note": "kept here, not in `approval`: a recorded pin carries no approval (tests/test_listed_changes.py), and B2/B3 and B5 shipped before 1.1.7, so they have no Upgrading line in this release",
+    "shipped": {
+      "B2/B3": {
+        "version": "1.1.5",
+        "commit": "ec87a662",
+        "changelog": "CHANGELOG.md [1.1.5] Fixed: \"Decks with a non-standard origin (IFSO > 1) work in `mace ions` and opt2d12.\"",
+        "defect": "the origin-shift record was read as the cell, so `mace ions` refused valid decks and the opt2d12 child of a CHEMOD parent lost its CHEMOD; the child kept `0 0 2` without the shift record",
+        "before_text": "v1.1.4: charge_records read the record after the space group as the cell; opt2d12 wrote the parent's flags and no shift record",
+        "test": "tests/test_ifso_origin_shift.py"
+      },
+      "B5": {
+        "version": "1.1.6",
+        "commit": "0cb25890",
+        "changelog": "CHANGELOG.md [1.1.6] Fixed: \"No \\\"Continue anyway?\\\" for a basis set that lacks an element.\"",
+        "defect": "at a terminal opt2d12 (and cif2d12) asked \"Do you want to continue anyway?\" and Yes wrote a deck CRYSTAL always rejects",
+        "before_text": "v1.1.5 (Crystal_d12/CRYSTALOptToD12.py:1108): without a terminal, --yes, --non-interactive or a --config-file batch failed with the reason (1.1.2); at a terminal it asked \"Do you want to continue anyway?\" and Yes wrote the deck",
+        "site_at_base": "Crystal_d12/CRYSTALOptToD12.py:1532-1544 (refusal, f.discard(), return False)"
+      }
+    },
+    "corpus": {
+      "measured": "the W13 base 6c580b92 on dev-amd20 and dev-intel18, 2026-11-02; test/ = hpcc:~/mace117/corpus (401 .d12, 707 .out)",
+      "B2/B3": "none in test/: of the 401 .d12, the 110 with a CRYSTAL geometry all have `0 0 0` (no IFSO > 1), and no .out echoes a CRYSTAL deck with IFSO > 1 in its first 400 lines; the constructed cases are those of tests/test_ifso_origin_shift.py",
+      "B5_own_settings": "opt2d12 --calc-type SP --non-interactive on every corpus parent (401 .out with their .d12): 401 decks written, none refused",
+      "B5_hsesol3c": "opt2d12 --config-file {calculation_type SP, method DFT, functional HSESOL3C} on the same 401: 388 written, 13 refused, every one \"basis set 'SOLDEF2MSVP' has no basis for Pb (Z=82)\" with exit 1 and no deck",
+      "B5_hsesol3c_refused": [
+        "FREQ/TiPbO3_mp-1106215_sg87_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out",
+        "FREQ/TiPbO3_mp-19845_sg221_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out",
+        "FREQ/TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out",
+        "OPT/Ti13Pb3_mp-1217515_sg25_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "OPT/Ti24Pb19_mp-1217869_sg10_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "OPT/TiPbO3_mp-1106215_sg87_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "OPT/TiPbO3_mp-19845_sg221_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "OPT/TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "SP/Ti13Pb3_mp-1217515_sg25_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "SP/Ti24Pb19_mp-1217869_sg10_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "SP/TiPbO3_mp-1106215_sg87_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "SP/TiPbO3_mp-19845_sg221_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "SP/TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out"
+      ],
+      "B5_full_basis_triplezeta": "opt2d12 --config-file {B3LYP-D3, EXTERNAL full.basis.triplezeta} on the same 401: 401 written, none refused",
+      "none_where_1_1_6_wrote_a_deck": "every refusal is a deck CRYSTAL cannot run (no basis for an element); 1.1.6 refuses the same decks"
+    }
+  }
+}

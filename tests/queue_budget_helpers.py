@@ -27,7 +27,7 @@ def setup(tmp_path, max_submit=None, others=0, site_text=None, assoc=None, state
     if max_submit:
         st["max_submit"] = max_submit
     if assoc:
-        st["assoc_mgr"] = (f"ClusterName=c Account=mendoza_q UserName=tester(1000) Partition= "
+        st["assoc_mgr"] = (f"ClusterName=c Account=lab_q UserName=tester(1000) Partition= "
                            f"DefAssoc=Yes MaxSubmitJobs={assoc}({others})")
     fake = FakeSlurm(tmp_path, st)
     for i in range(others):

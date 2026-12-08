@@ -25,6 +25,7 @@ import p4util as U
 pytestmark = pytest.mark.gui
 pytest.importorskip("selenium.webdriver")
 pytest.importorskip("scipy")
+pytest.importorskip("ase")
 
 SOD_CIF = Path(__file__).resolve().parents[2] / "examples" / "suite" / "1-porous" / "SOD" / "structure" / "SOD.cif"
 

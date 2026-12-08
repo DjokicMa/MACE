@@ -110,7 +110,7 @@ def test_compare_with_input_and_export_table(fresh):
     # rows sorted by |Δr|, largest first, as shown
     vals = [float(r[1]) for r in rows[1:]]
     assert vals == sorted(vals, reverse=True)
-    # Copy TSV gives the same table
+    # Copy as TSV gives the same table
     drv.execute_script("document.querySelector('.cmp-copy').click()")
     tsv = drv.execute_script("return window.__maceLastCopy")
     assert tsv.split("\n")[0] == "atom\t|Δr| Å\tΔx\tΔy\tΔz" and len(tsv.split("\n")) == n + 1
@@ -184,10 +184,9 @@ def test_dark_ghost_contrast(fresh):
 
 @pytest.mark.parametrize("scale", [100, 110])
 def test_opt_tab_fits_a_1280x800_window(fresh, scale):
-    """At 1280x800 (bottom panel open) the Compare tab keeps a 3D view of at least 150 px
-    in every look, at 100 % and 110 % UI scale. At 100 % the toolbar (Frame slider, Edit
-    This Step) and legend fit without scrolling; at 110 % the tab may scroll a little,
-    and both controls are reached by scrolling it."""
+    """At 1280x800 (bottom panel open) the Compare tab keeps a 3D view of at least 280 px
+    in every look, at 100 % and 110 % UI scale (U-196); the toolbar (Step slider, Edit
+    This Step) and the legend are reached by scrolling the tab."""
     drv = fresh[0]
     H.set_viewport(drv, 1280, 800)
     drv.execute_script("window.__mace.settings.set('uiScale', arguments[0])", scale)
@@ -205,15 +204,13 @@ def test_opt_tab_fits_a_1280x800_window(fresh, scale):
                           hidden: e.classList.contains('hidden') || e.hidden}; };
                 const reach = (sel) => { const e = document.querySelector(sel); if (e) e.scrollIntoView({block: 'nearest'}); return vis(sel); };
                 const out = {over: tab.scrollHeight - tab.clientHeight, view: document.getElementById('opt-viewers').offsetHeight,
-                             legend: vis('#o-legend'), frame: reach('#o-frame-wrap'), edit: reach('#o-edit-step')};
+                             legend: reach('#o-legend'), frame: reach('#o-frame-wrap'), edit: reach('#o-edit-step')};
                 tab.scrollTop = 0;
                 return out;""")
-            if scale == 100:
-                assert m["over"] <= 1, (scale, look, m)
-                assert m["legend"] and not m["legend"]["hidden"] and m["legend"]["inside"], (scale, look, m)
+            assert m["legend"] and not m["legend"]["hidden"] and m["legend"]["inside"], (scale, look, m)
             for k in ("frame", "edit"):
                 assert m[k] and not m[k]["hidden"] and m[k]["w"] > 0 and m[k]["inside"], (scale, look, k, m)
-            assert m["view"] >= 150, (scale, look, m)
+            assert m["view"] >= 280, (scale, look, m)
     finally:
         drv.execute_script("window.__mace.settings.set('uiScale', 100)")
     U.no_errors(drv)

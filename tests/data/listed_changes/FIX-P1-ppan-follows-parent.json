@@ -1,0 +1,149 @@
+{
+ "schema": 1,
+ "id": "FIX-P1-ppan-follows-parent",
+ "status": "listed",
+ "phase": "P1",
+ "wp": "FIX-P1d",
+ "title": "mace opt2d12 follow-ups of a parent deck without PPAN default to no PPAN, as the parent",
+ "what_changes": "mace opt2d12 wrote PPAN (Mulliken population analysis) in every follow-up that nothing answered, also when the parent deck had none: the parser reads PPAN as mulliken_analysis only when the record is there, and the PPAN answer defaulted to yes whatever the parent had. A parsed parent deck without PPAN is now recorded as mulliken_analysis = false (CRYSTALOptToD12.keep_parent_ppan, in the single-file and the shared-settings routes), the default every PPAN reader takes when scf_settings names no ppan, so the deck has no PPAN with nothing asked (--non-interactive), the \"Enable PPAN\" question defaults to no, the advanced-settings summary says \"PPAN: No\", and a --config-file whose scf_settings name no ppan keeps the parent's (the writer reads the same default). A parent deck with PPAN (all 401 corpus decks), an output without its deck and a fresh mace convert deck still default to yes. The workflow route already gave a later step its parent step's PPAN (planner propagate_step_ppan).",
+ "upgrading": "`mace opt2d12` from a parent deck without PPAN now defaults to no PPAN, as the parent; a parent with PPAN, a fresh deck and an output-only parent still default to yes.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-02",
+  "quote": "the general idea is if you are setting up followup calculations, the subsequent should preserve it unless the user manually wants to make changes",
+  "answered_at": "2026-10-02T19:18:43Z",
+  "source": "the repository's follow-up rule (follow-up decks default to the parent's values), from Marcus's reply of 2026-10-02 quoted here, the approval CRY-KW1-followups-keep carries; Marcus, 2026-11-01, \"PPAN a\" (the PPAN answer is honored, defaulting to yes) names no parent and stays true for a fresh deck and every parent with PPAN"
+ },
+ "golden": {
+  "item_09": [
+   "batch@out",
+   "builder__charge_analysis__d12",
+   "builder__combined_analysis__d12",
+   "builder__complete__d12",
+   "builder-custom__OPT-CPHF__d12",
+   "builder-custom__OPT-ELASTIC__d12",
+   "builder-custom__OPT-EOS__d12",
+   "builder-custom__OPT-QHA__d12",
+   "builder-custom__OPT-SP-TAU-TRANSPORT__d12",
+   "builder__double_opt__d12",
+   "builder__full_electronic__d12",
+   "builder__opt_sp__d12",
+   "builder__opt_sp_freq__d12",
+   "builder__transport_analysis__d12",
+   "opt2d12-FREQ@a-freq_template=Custom_settings",
+   "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Calculate_thermodynamic_properties_=y-q_Configure_restart_capability_=y",
+   "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Customize_spectral_range_=y-q_Select_broadening__1-2_=2-q_Use_RAMANEXP_for_experimental_conditions_=y",
+   "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Select_method__1-3___3_=2",
+   "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_High-symmetry_points_only__quick_check_=2",
+   "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_Select_supercell_method__1-3_=2-q_Select_path_method__1-4_=2-q_Calculate_INS__Inelastic_Neutron_Scattering__spectrum_=y",
+   "opt2d12-FREQ@a-numderiv=Two_displacements_per_atom",
+   "opt2d12-FREQ@defaults",
+   "opt2d12-FREQ@survey",
+   "opt2d12-OPT@a-functional=HSE06",
+   "opt2d12-OPT@a-target_pressure=2",
+   "opt2d12-OPT@defaults",
+   "opt2d12-OPT@survey",
+   "opt2d12-SP@a-basis_keep=False",
+   "opt2d12-SP@a-fmixing=40",
+   "opt2d12-SP@a-functional=HF3C",
+   "opt2d12-SP@a-functional=VBH",
+   "opt2d12-SP@a-spin=False",
+   "opt2d12-SP@defaults",
+   "opt2d12-SP@survey",
+   "special__b2plyp-parent@ask",
+   "special__charge-opt2d12@ask",
+   "special__deck-parent@defaults",
+   "special__deck-parent@survey",
+   "special__gui-defaults-opt2d12@ask"
+  ]
+ },
+ "cases": [
+  {
+   "id": "parent-without-ppan",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:sp_scf_records",
+   "text": "SCFDIR\nMAXCYCLE\n1600\nFMIXING\n50\nDIIS\nHISTDIIS\n100\nEND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the corpus probe (test/OPT/1_dia_opt_rev1.d12 with its PPAN line removed) on the committed copy of that deck: the follow-up has no PPAN",
+   "before": [
+    "SCFDIR",
+    "MAXCYCLE",
+    "1600",
+    "FMIXING",
+    "50",
+    "DIIS",
+    "HISTDIIS",
+    "100",
+    "PPAN",
+    "END"
+   ],
+   "expect": [
+    "SCFDIR",
+    "MAXCYCLE",
+    "1600",
+    "FMIXING",
+    "50",
+    "DIIS",
+    "HISTDIIS",
+    "100",
+    "END"
+   ]
+  },
+  {
+   "id": "parent-with-ppan",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:sp_scf_records",
+   "text": "SCFDIR\nMAXCYCLE\n1600\nFMIXING\n50\nDIIS\nHISTDIIS\n100\nPPAN\nEND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a parent with PPAN keeps it (the deck written before)",
+   "before": [
+    "SCFDIR",
+    "MAXCYCLE",
+    "1600",
+    "FMIXING",
+    "50",
+    "DIIS",
+    "HISTDIIS",
+    "100",
+    "PPAN",
+    "END"
+   ],
+   "expect": [
+    "SCFDIR",
+    "MAXCYCLE",
+    "1600",
+    "FMIXING",
+    "50",
+    "DIIS",
+    "HISTDIIS",
+    "100",
+    "PPAN",
+    "END"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace convert (NewCifToD12, d12_interactive.get_calculation_options_new)",
+   "why": "a fresh deck has no parent: PPAN still defaults to yes (Marcus, 2026-11-01, \"PPAN a\")"
+  },
+  {
+   "site": "opt2d12 from an output alone (no .d12 beside it)",
+   "why": "the output does not say whether the deck had PPAN: yes, as before"
+  },
+  {
+   "site": "mace/workflow/planner.py propagate_step_ppan",
+   "why": "the workflow route already followed the parent step's PPAN"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "probe": "mace_cli opt2d12 --calc-type SP --non-interactive on a copy of test/OPT/1_dia_opt_rev1.{out,d12} without its PPAN line wrote a deck ending HISTDIIS / 100 / PPAN / END at P1's merge; it now ends HISTDIIS / 100 / END",
+  "corpus": "every corpus .d12 (401) carries PPAN, so no corpus deck changes; committed decks without PPAN: examples/gui/outputs/Si_sp.d12, tests/fixtures/gui_parity/{mgo_sp,water_freq,water_opt}.d12, tests/fixtures/phonopy_crystal/{NaCl/crystal,NaCl/parent,Si/parent}.d12"
+ }
+}

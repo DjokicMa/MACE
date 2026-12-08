@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "id": "P4-doss-scan",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "the DOSS run beside a BAND run is found beside any number of folders",
+  "what_changes": "CrystalPropertyExtractor._parent_dos_file scans every folder beside the BAND run's folder for the DOSS run's DOSS.DAT; before, it scanned none when there were more than 2000 such folders. Exactly one match is still required (two or more: none).",
+  "upgrading": "A BAND run in a folder with more than 2,000 sibling folders again finds the DOS run beside it (exactly one match is still required).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "a",
+    "question": "A12. Folders with more than 2,000 siblings.",
+    "option": "(a) scan all folders, still requiring exactly one match",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A12; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "doss-2001-one-match",
+      "kind": "constructed",
+      "call": "listed_p4_god:doss_beside_of",
+      "text": " CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [
+        2001,
+        1
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": "d02000/run_doss.DOSS.DAT"
+    },
+    {
+      "id": "doss-2001-two-matches",
+      "kind": "constructed",
+      "call": "listed_p4_god:doss_beside_of",
+      "text": " CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [
+        2001,
+        2
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": null
+    },
+    {
+      "id": "doss-3-one-match",
+      "kind": "constructed",
+      "call": "listed_p4_god:doss_beside_of",
+      "text": " CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [
+        3,
+        1
+      ],
+      "kwargs": {},
+      "before": "d00002/run_doss.DOSS.DAT",
+      "expect": "d00002/run_doss.DOSS.DAT"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "CrystalPropertyExtractor._dat_file_for",
+      "why": "the run's own folder: unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {}
+}

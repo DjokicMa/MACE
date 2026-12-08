@@ -717,11 +717,14 @@ def test_orbit_drag_reads_out_its_turn_in_the_chip(drv):
         t.move(el, *H._offset(drv, el, c[0] / 2 + 10 * k, c[1] / 2), ms=16)
     t.perform()
     time.sleep(0.3)
-    chip = drv.execute_script("return document.querySelector('.vp-chip').textContent")
-    assert chip.startswith("Orbit · Horizontal +45.0° / −315.0° · Vertical 0.0° / 0.0° · snap 15°"), chip
-    t = H._Ticks(drv)
-    t.up(0)
-    t.perform()
+    try:
+        chip = drv.execute_script("return document.querySelector('.vp-chip').textContent")
+        assert chip.startswith("Orbit · Horizontal +45.0° · Vertical 0.0° · snap 15°"), chip
+    finally:
+        # the button is released whatever the chip says, so a later case's pick does not run with it held
+        t = H._Ticks(drv)
+        t.up(0)
+        t.perform()
     time.sleep(0.4)
     chip = drv.execute_script("return document.querySelector('.vp-chip').textContent")
     assert "Horizontal" not in chip, chip

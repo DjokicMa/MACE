@@ -10,8 +10,8 @@ import io
 
 import pytest
 
-from d12_calc_basic import write_optimization_section
-from d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_calc_basic import write_optimization_section
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
 
 def _parse(tmp_path, dft_lines, title="t", after=(), opt=(), basis=("BASISSET", "POB-TZVP")):

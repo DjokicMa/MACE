@@ -87,6 +87,18 @@ def test_fixture_a_discovers_the_best_23(tmp_path):
     assert r.stdout.splitlines() == [str(("module", root)), root]
 
 
+def test_the_notice_names_the_mace_hostname_host(tmp_path):
+    # 2026-11-04 (FIX-W16b): MACE_HOSTNAME replaces this host's name (site.host_names) in the notice too, so a
+    # job script written under it does not depend on the machine that wrote it
+    fm = FakeModules(tmp_path / "fm", FIXTURE_A)
+    env = fm.env(_base_env(tmp_path))
+    env["MACE_HOSTNAME"] = "login1.cluster.example.edu"
+    p, sh = _submit(tmp_path, env)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert _module_lines(sh)[0].startswith("# MACE: CRYSTAL/23-intel-2023a does not load on login1; using ")
+    assert "does not load on login1; using " in p.stdout
+
+
 def test_fixture_b_never_switches_major(tmp_path):
     fm = FakeModules(tmp_path / "fm", {"CRYSTAL/24-intel-x": {"root": True}, "CRYSTAL/17-x": {"root": True}})
     env = fm.env(_base_env(tmp_path))

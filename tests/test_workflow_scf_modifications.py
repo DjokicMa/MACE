@@ -21,8 +21,7 @@ from mace.workflow.spec import SpecError, build_plan, load_spec, resolve_default
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 PARENT = REPO_ROOT / "tests" / "data" / "opt_restart" / "tqc_agbr"
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
-import d12_constants as C  # noqa: E402
+from mace.codes.crystal.d12 import d12_constants as C  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

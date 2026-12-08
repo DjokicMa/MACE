@@ -1,0 +1,29 @@
+data_pnma_std_ops
+_cell_length_a 5.4405
+_cell_length_b 7.6436
+_cell_length_c 5.3812
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_symmetry_space_group_name_H-M 'P n m a'
+_symmetry_Int_Tables_number 62
+loop_
+_symmetry_equiv_pos_as_xyz
+'x,y,z'
+'-x,-y,-z'
+'-x+1/2,-y,z+1/2'
+'x+1/2,y,-z+1/2'
+'x+1/2,-y+1/2,-z+1/2'
+'-x+1/2,y+1/2,z+1/2'
+'-x,y+1/2,-z'
+'x,-y+1/2,z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Ca1 Ca 0.03490 0.25000 0.99380
+Ti2 Ti 0.00000 0.00000 0.50000
+O3 O 0.48410 0.25000 0.07140
+O4 O 0.28940 0.03690 0.71030

@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "id": "PB-SYM-group1",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "PB-SYM-a2",
+  "title": "CRYSTAL MOLECULE decks, and SLAB or POLYMER decks written without symmetry, of a CIF that has symmetry list every atom",
+  "what_changes": "NewCifToD12 reduced a CIF with a space group above 1 to one atom per symmetry orbit before it wrote the deck, also for a deck that declares no symmetry: a MOLECULE deck (always point group 1) and a SLAB or POLYMER deck with layer_group or rod_group 1 named. CRYSTAL generates no atom in group 1, so the deck described a fragment (a molecule on the mirror planes of P m m m: 2 atoms for 3; three atoms on general positions: 3 for 24, measured with TESTGEOM). Such a deck now holds every atom of the cell, the atoms the P1 route writes, and the conversion prints 'MOLECULE deck: every atom of the cell is written (point group 1)' (SLAB: layer group 1; POLYMER: rod group 1). A CIF without symmetry gets the deck it always got.",
+  "upgrading": "MOLECULE decks, and SLAB or POLYMER decks written without symmetry (group 1), of a CIF that has symmetry now list every atom; 1.1.6 listed only the symmetry-unique atoms, so atoms were missing from the deck. Convert such CIFs again.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-18",
+    "quote": "I approve the sentences",
+    "answered_at": "2026-11-18T19:07:53.844Z",
+    "question": "May these four fixes ship as listed changes, each with its Upgrading sentence? They change what 1.1.6 writes for CRYSTAL: (1) a CIF in a non-standard setting is written in the standard setting; (2) a CIF whose cell is larger than its group's conventional cell is written whole; (3) molecule decks and symmetry-free slab or chain decks of a symmetric CIF list every atom; (4) a slab deck in a layer group is refused when the structure is turned or shifted against the group, and a chain deck in a named rod group measures from the origin",
+    "option": "(a) approve all four (recommended); this record is sentence 3",
+    "source": "MARCUS_RULINGS.md round 164 (the four Upgrading sentences as sent to him)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "molecule-on-mirror-planes",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/mol_oh2.cif",
+      "args": [
+        "MOLECULE"
+      ],
+      "kwargs": {},
+      "note": "O at the center of a 15 A P m m m cell (a one-fold site) and H at (0.56, 1/2, 1/2) (a two-fold one): 3 atoms",
+      "before": [
+        "MOLECULE",
+        1,
+        [
+          [
+            8,
+            7.5,
+            7.5,
+            7.5
+          ],
+          [
+            1,
+            8.4,
+            7.5,
+            7.5
+          ]
+        ]
+      ],
+      "expect": [
+        "MOLECULE",
+        1,
+        [
+          [
+            8,
+            7.5,
+            7.5,
+            7.5
+          ],
+          [
+            1,
+            8.4,
+            7.5,
+            7.5
+          ],
+          [
+            1,
+            6.6,
+            7.5,
+            7.5
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "slab-layer-group-1-named",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/l11_ok.cif",
+      "args": [
+        "SLAB",
+        1
+      ],
+      "kwargs": {},
+      "note": "three atoms and the mirror perpendicular to a (x,y,z; -x,y,z): 6 atoms",
+      "before": [
+        "SLAB",
+        1,
+        [
+          [
+            6,
+            0.171,
+            0.293,
+            11.0
+          ],
+          [
+            7,
+            0.412,
+            0.067,
+            9.4
+          ],
+          [
+            8,
+            0.733,
+            0.871,
+            10.35
+          ]
+        ]
+      ],
+      "expect": [
+        "SLAB",
+        1,
+        [
+          [
+            6,
+            0.171,
+            0.293,
+            11.0
+          ],
+          [
+            6,
+            0.829,
+            0.293,
+            11.0
+          ],
+          [
+            7,
+            0.412,
+            0.067,
+            9.4
+          ],
+          [
+            7,
+            0.588,
+            0.067,
+            9.4
+          ],
+          [
+            8,
+            0.733,
+            0.871,
+            10.35
+          ],
+          [
+            8,
+            0.267,
+            0.871,
+            10.35
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "chain-rod-group-1-named",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/rod3.cif",
+      "args": [
+        "POLYMER",
+        1
+      ],
+      "kwargs": {},
+      "note": "three atoms and the twofold axis along the chain (x,y,z; x,-y,-z): 6 atoms, written whole about the cell corner at y = z = 15 A",
+      "before": [
+        "POLYMER",
+        1,
+        [
+          [
+            6,
+            0.1,
+            -0.45,
+            0.3
+          ],
+          [
+            7,
+            0.3,
+            1.2,
+            0.75
+          ],
+          [
+            8,
+            0.62,
+            0.6,
+            -1.05
+          ]
+        ]
+      ],
+      "expect": [
+        "POLYMER",
+        1,
+        [
+          [
+            6,
+            0.1,
+            14.55,
+            15.3
+          ],
+          [
+            6,
+            0.1,
+            15.45,
+            14.7
+          ],
+          [
+            7,
+            0.3,
+            16.2,
+            15.75
+          ],
+          [
+            7,
+            0.3,
+            13.8,
+            14.25
+          ],
+          [
+            8,
+            0.62,
+            15.6,
+            13.95
+          ],
+          [
+            8,
+            0.62,
+            14.4,
+            16.05
+          ]
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "tests/data/sym_settings/lowdim/mol_p1.cif (the same molecule with every atom listed and no symmetry) as a MOLECULE deck",
+      "why": "nothing was reduced: the deck is byte-equal to the one written before (tests/data/sym_settings/lowdim/base/mol_p1.d12) and no line is printed"
+    },
+    {
+      "site": "decks written with symmetry_handling P1 (the shipped ion_cluster_molecule configuration)",
+      "why": "every atom, as before"
+    },
+    {
+      "site": "SLAB decks in a layer group above 1 and POLYMER decks in a rod group above 1",
+      "why": "they list the symmetry-unique atoms and CRYSTAL generates the rest (their checks are PB-SYM-lowdim)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "the cases' before values are the decks written before this change (tests/data/sym_settings/lowdim/crystal/mol_oh2_116.deck, slab1_116.deck, rod1_116.deck)",
+    "crystal": "tests/data/sym_settings/lowdim/crystal/: mol_oh2_116 2 atoms and mol_cno_116 3 atoms from the decks written before, mol_oh2_fix 3 and mol_cno_fix 24 from the decks written now; slab1_116 / slab1_fix 3 / 6; rod1_116 / rod1_fix 3 / 6",
+    "golden": "none of the 131 corpus CIFs named _MOLECULE_ and the 10 named _SLAB_ lists more than one operator or a group above 1 (scanned on HPCC): no corpus id is expected to move",
+    "tests": "tests/test_low_dim_symmetry.py (case 10 and the recorded runs), tests/test_sym_roundtrip.py::test_crystal_low_dimension",
+    "ruling": "Marcus, round 164 (2026-11-18), verbatim: \"I approve the sentences\""
+  }
+}

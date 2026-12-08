@@ -1,0 +1,5522 @@
+{
+ "header": {
+  "tag": "v1.1.6",
+  "tag_sha": "b2eb67b9e62809e7cb96f08c38ab2163db9156da",
+  "generator": "python tests/test_workflow_116_resume.py --regen --mace-116 <worktree at v1.1.6> --work <folder>",
+  "python": "3.12.2",
+  "sqlite": "3.46.0",
+  "date": "2026-10-29",
+  "tokens": [
+   "@ROOT@",
+   "@HOME@",
+   "@MACE_HOME@",
+   "@PY@"
+  ]
+ },
+ "fixtures": [
+  {
+   "name": "basic_opt-cif-launched",
+   "template": "basic_opt",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140010_2e17",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140010_2e17",
+    ".mace_context_workflow_20261029_140010_2e17/.queue_locks",
+    ".mace_context_workflow_20261029_140010_2e17/calculation_storage",
+    ".mace_context_workflow_20261029_140010_2e17/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140010_2e17",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140010_2e17",
+    "workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140010_2e17/context_config.json",
+     "sha256": "f8c8eb390287cb0bfbf11603e18ab0c55b0879a2734068d6732696c28ba07206",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140010_2e17/materials.db",
+     "sha256": "3d37f1e0ff00457a19eee8669811558ed819a63713cfd7f8a9216a59496823c1",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140010_2e17/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "e793626707358c4bc479c59352db8ef5468953f461cf3ea0505945e94b1720e7",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "806e7a1a52f8f41d0e355bb5ffd96f96b621334f4fdd7f0e8dac4faf60821c25",
+     "size": 99,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140010_2e17",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140010_5f97",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140010_2e17/spec.json",
+     "sha256": "f3cf19865358d78c5a0342b156b5cdc8af988d2ba245d3736be3879af4ba5e76",
+     "size": 344,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140010_2e17_step_001_OPT_config.json",
+     "sha256": "722ad187eac7509e096390795ab6731dca03c2276e81c716ab07963a5dae00d0",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140010_2e17.json",
+     "sha256": "ee86895454ab372cecbde835a857f950e2b225685f5801d191898b63f68f7879",
+     "size": 2337,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140010_2e17_updated.json",
+     "sha256": "eb77ddd840dd21b332fe67275a776ced62eb8b95f35f81356c774b81ea7f04fb",
+     "size": 2520,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "f319344693efc7802e921bfa71d77ff9f1ae3e55e87d4c189c5e8967864e4be3",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond/diamond.sh",
+     "sha256": "ecda942a03a626c64cf551a002ff381e452ec7a206bdab984f6a78506c340644",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "e793626707358c4bc479c59352db8ef5468953f461cf3ea0505945e94b1720e7",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140010_2e17_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "basic_opt-d12-launched",
+   "template": "basic_opt",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140008_a349",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140008_a349",
+    "in/.mace_context_workflow_20261029_140008_a349/.queue_locks",
+    "in/.mace_context_workflow_20261029_140008_a349/calculation_storage",
+    "in/.mace_context_workflow_20261029_140008_a349/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140008_a349",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140008_a349",
+    "in/workflow_outputs/workflow_20261029_140008_a349/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140008_a349/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140008_a349/calculation_storage/crystal_job_status.json",
+     "sha256": "6d8c9f903fb6494a4b309d6a7bc53127d04fc6399a8f4e0a82078dde08b648e4",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140008_a349/context_config.json",
+     "sha256": "bba908ba8071184efbc855d1121153ae2534c8ddab6fe76fd2627f2cfe7c9350",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140008_a349/materials.db",
+     "sha256": "a20482a0b6f531a09b3559bd6b2074b5068978485e2134555af070e83f01c8df",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140008_a349/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "c91dab497eb5174d353ffaed6e953f9f54b06d9cb786ab5daeb15c16ee5de813",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140008_8f24",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140008_a349",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140008_a349/spec.json",
+     "sha256": "cf25544faef2a94ee3e5178f089ccb1ba67814da4e30f157426940a0be0a6d04",
+     "size": 344,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140008_a349.json",
+     "sha256": "2eac779220155fabd3662bd69f0db76530a7f76ce07ffbca11e7c467bc84f0f1",
+     "size": 1950,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140008_a349/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140008_a349/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "324c1edabc858631ada35505a3025ba7b1a4e35660317777bdfd445751f97061",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "c91dab497eb5174d353ffaed6e953f9f54b06d9cb786ab5daeb15c16ee5de813",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "b497fa2813564561e8d02229eeebc087837e8438d8b2f59e3399a464fc0e257d",
+     "size": 99,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "charge_analysis-cif-launched",
+   "template": "charge_analysis",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140013_2121",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP",
+    "CHARGE+POTENTIAL"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140013_2121",
+    ".mace_context_workflow_20261029_140013_2121/.queue_locks",
+    ".mace_context_workflow_20261029_140013_2121/calculation_storage",
+    ".mace_context_workflow_20261029_140013_2121/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140013_2121",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140013_2121",
+    "workflow_outputs/workflow_20261029_140013_2121/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140013_2121/context_config.json",
+     "sha256": "00539dbb5c5687bc31b7d0641eb5cca379c7a55f0703d8d2d28cf24cb4e7a2b4",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140013_2121/materials.db",
+     "sha256": "2f8853ca9d9ebbb6a008e588d13045cc620d8d319e6487cd49740aee46edcd5d",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140013_2121/workflow_scripts/submit_prop_charge+potential_3.sh",
+     "sha256": "fae4b3064638fc992145b08a1c8c656efc4bd91cb40ea5a414c6866f3b3f7241",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140013_2121/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "98c9fce55dc48b6fbe141afdff07f6b75efa96f4e599eb0364e8323f94f34cb5",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140013_2121/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "dcc3d0437256cc346d743349452657c155f44de5856e30705ef2e749c27d3267",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "205a990ea70727fb44434692e1d919dee3b02efa34521cafee0f9e626520fdb7",
+     "size": 105,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140013_2121",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140013_cf91",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140013_2121/spec.json",
+     "sha256": "835fc25662f291e79d94392c050019acffea6910692bc49a5e039f7165a294e9",
+     "size": 384,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140013_2121_step_001_OPT_config.json",
+     "sha256": "c219f9e1096abe461d6b39c61ba338b16d4b614719c75f545be1fdce04c8bd8c",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140013_2121_step_002_SP_config.json",
+     "sha256": "f9c3426da44369ba7d07639105f848d0ec09e66764ae3d73a2f0b43874bb3711",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140013_2121_step_003_CHARGE+POTENTIAL_config.json",
+     "sha256": "e61450d01ffba58340704727e3e2f6266b3f08a7c5b300731526d05288663bb9",
+     "size": 1456,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140013_2121.json",
+     "sha256": "d56b26b93dba14374f30fff9a724e14c2ff0d805e270268f236f9d0a04f8c7d9",
+     "size": 5050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140013_2121_updated.json",
+     "sha256": "4f09b3cbf00e30e8fb9d288f18f49fdaff30431f50c9723921ada27ba5a7b0fd",
+     "size": 5287,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "58737b2335dde85f9d0ac6e3d48dd75dfeca251602cf60b24b4a8c11084569bc",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond/diamond.sh",
+     "sha256": "95a4ee2d028167068f8aecc43d3685150d86c910ed0bd573b0b6baedfbff6a66",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_charge+potential_3.sh",
+     "sha256": "fae4b3064638fc992145b08a1c8c656efc4bd91cb40ea5a414c6866f3b3f7241",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "98c9fce55dc48b6fbe141afdff07f6b75efa96f4e599eb0364e8323f94f34cb5",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "dcc3d0437256cc346d743349452657c155f44de5856e30705ef2e749c27d3267",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140013_2121_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "charge_analysis-d12-advanced",
+   "template": "charge_analysis",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140039_4bb4",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "CHARGE+POTENTIAL"
+   ],
+   "slurm_next_id": 5002,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140039_4bb4",
+    "in/.mace_context_workflow_20261029_140039_4bb4/.queue_locks",
+    "in/.mace_context_workflow_20261029_140039_4bb4/calculation_storage",
+    "in/.mace_context_workflow_20261029_140039_4bb4/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140039_4bb4",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140039_4bb4",
+    "in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140039_4bb4/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140039_4bb4/step_002_SP/diamond_sp",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/calculation_storage/crystal_job_status.json",
+     "sha256": "31f3eac222dcc724a893dd97572be2d6b32a60f749fe650b9753ceec2365a55f",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/context_config.json",
+     "sha256": "0d4740f68779ed7e7bb0cf48962e64e7d4a7dc885b9c76db42cd29cdce365331",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/materials.db",
+     "sha256": "f8d39dcdc68187a962b68aed7af590d6e172e365a9ff4f53ed1835a70b816cac",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/workflow_scripts/submit_prop_charge+potential_3.sh",
+     "sha256": "97d3cb69f4f9fa6a7d7007ffe5a85db2e21c27cfa355015587a32f192cd0f1d4",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "755b491de2af6b695409ff61755c9f8f58d9aa365a9f05a9514678b19e2b04d8",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140039_4bb4/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "83206db9a950690bba118e2cba32d98761250cef2ec07c3bcfaab209703c5ecd",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140039_4bb4",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140039_7c18",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140039_4bb4/spec.json",
+     "sha256": "e1c273d12ebee9411d04fd9c0d9f4cb2f08409997cca2317f4b9b1bfc5f41051",
+     "size": 384,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140039_4bb4.json",
+     "sha256": "f61778874bf124a0e3a7b8803247c9799f48ae20091b9276e82af6e5346aab02",
+     "size": 4717,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "226d3569fbd620740d3d59c91cc13ffb4cb22fbf04317d14ce2f242b598111a2",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "282a2707e85bd3d322be55624ec503063afcc0b34a100a2b540aba1e709e8c43",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140039_4bb4/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "79d278f88c76084852fae1835528576694968180f77faab9774d42d215e5779a",
+     "size": 31706,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_charge+potential_3.sh",
+     "sha256": "97d3cb69f4f9fa6a7d7007ffe5a85db2e21c27cfa355015587a32f192cd0f1d4",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "755b491de2af6b695409ff61755c9f8f58d9aa365a9f05a9514678b19e2b04d8",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "83206db9a950690bba118e2cba32d98761250cef2ec07c3bcfaab209703c5ecd",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "269f78c29f2e1e4d1c443b7868bc634f8a09561483865975801aca07a9fedb7d",
+     "size": 105,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "charge_analysis-d12-launched",
+   "template": "charge_analysis",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140011_7277",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "CHARGE+POTENTIAL"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140011_7277",
+    "in/.mace_context_workflow_20261029_140011_7277/.queue_locks",
+    "in/.mace_context_workflow_20261029_140011_7277/calculation_storage",
+    "in/.mace_context_workflow_20261029_140011_7277/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140011_7277",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140011_7277",
+    "in/workflow_outputs/workflow_20261029_140011_7277/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140011_7277/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140011_7277/calculation_storage/crystal_job_status.json",
+     "sha256": "104a35a768bfd5b408850d451de8c3ab6b0d2050046e874f118a838bc0f0bb44",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140011_7277/context_config.json",
+     "sha256": "71cf1d0c203cecfb25a8c608485e4013b87612dbe1965d9c948dd7d7c8f54db1",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140011_7277/materials.db",
+     "sha256": "252804b4872d845ba14cac175971b196ee0d337691988ab5e45f43d35e634c35",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140011_7277/workflow_scripts/submit_prop_charge+potential_3.sh",
+     "sha256": "58a12d216b7f6b4016769e9a2eccc86b015bade1bdc5adf8872c560be81d486a",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140011_7277/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "4ee074fcb50ba79e4667086cdc1dea1af0503263cba28576f468fd625ab9daf7",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140011_7277/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "9eebb26eccfe1b27ce0aa3b2d5bf5bc512657289f16e81793b177e894fd92605",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140011_7277",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140012_b50a",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140011_7277/spec.json",
+     "sha256": "e1c273d12ebee9411d04fd9c0d9f4cb2f08409997cca2317f4b9b1bfc5f41051",
+     "size": 384,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140011_7277.json",
+     "sha256": "0b604f7dcb26c0110ce91ba68660ed8de48c0cde4e206b79dc9904a4b5a91eb1",
+     "size": 4717,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140011_7277/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140011_7277/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "879072870a4878b249bd00541ab5cf0c504c6efcf047707cc9159d08b2049967",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_charge+potential_3.sh",
+     "sha256": "58a12d216b7f6b4016769e9a2eccc86b015bade1bdc5adf8872c560be81d486a",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "4ee074fcb50ba79e4667086cdc1dea1af0503263cba28576f468fd625ab9daf7",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "9eebb26eccfe1b27ce0aa3b2d5bf5bc512657289f16e81793b177e894fd92605",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "269f78c29f2e1e4d1c443b7868bc634f8a09561483865975801aca07a9fedb7d",
+     "size": 105,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "combined_analysis-cif-launched",
+   "template": "combined_analysis",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140017_a329",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS",
+    "TRANSPORT"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140017_a329",
+    ".mace_context_workflow_20261029_140017_a329/.queue_locks",
+    ".mace_context_workflow_20261029_140017_a329/calculation_storage",
+    ".mace_context_workflow_20261029_140017_a329/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140017_a329",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140017_a329",
+    "workflow_outputs/workflow_20261029_140017_a329/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/context_config.json",
+     "sha256": "889ad5c26b34f3aade24f0f3edb439a91ef6529c15fd1a3206a28f229b9a0cbe",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/materials.db",
+     "sha256": "ff54c7a6a115ce5c29054a5c751d05da3f851e4ef4e03186d9fe761917a95029",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "29d38c41a347fc18ba5dd7dfffa6a0b3e00e965c69e64f8eba569fcc35b29a9c",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "29d38c41a347fc18ba5dd7dfffa6a0b3e00e965c69e64f8eba569fcc35b29a9c",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/workflow_scripts/submit_prop_transport_5.sh",
+     "sha256": "29d38c41a347fc18ba5dd7dfffa6a0b3e00e965c69e64f8eba569fcc35b29a9c",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "21fc66d29f6cdbedcbbc789be2ad536ee53938ac1705dcaf24f6135a65c3a59b",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140017_a329/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "257eaae3628506dd20a93ebd73dce8aad6e3d57bf327355f710612b8f2c11403",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "382194cd8f11205ce16bb3c93d10d9020aa95714b7318976db043d0ff55d6b93",
+     "size": 107,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140017_2b42",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140017_a329",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140017_a329/spec.json",
+     "sha256": "6822f2f053b6c2b5d8a05a5f89de851cb48f129f99ece9d2adf6746bad15bb16",
+     "size": 403,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140017_a329_step_001_OPT_config.json",
+     "sha256": "60ff2521d6361fb34f131ca080f1feb8e2a698a52b3ef11d432969cb9e57b5d6",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140017_a329_step_002_SP_config.json",
+     "sha256": "b5bb3056de789ace7061b7f03b177fd78425e81ca40910e62f10c13a640500a9",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140017_a329_step_003_BAND_config.json",
+     "sha256": "69572bd03eae1b9d8a274cd9c800541ebc245e2f7a81c9c9f54a98abc01e373b",
+     "size": 1499,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140017_a329_step_004_DOSS_config.json",
+     "sha256": "296f9babc4d315a2601af622d501967cf2e1f9f48edd66cb0b9dd5d525481d87",
+     "size": 1419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140017_a329_step_005_TRANSPORT_config.json",
+     "sha256": "b24f1a0fd0eeb059bced6d1b673d2101f5dac0cae9864d4e7682a4aaef928b84",
+     "size": 1496,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140017_a329.json",
+     "sha256": "b457b80b142aa37df42821afdf28fa7952d59c2a7c7a3386e01ddcfd60fb44cf",
+     "size": 8240,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140017_a329_updated.json",
+     "sha256": "3cf21a3d24f67f05bc546a8cbf11f4ded0b558a15f1d53240483ae1a4cf7711a",
+     "size": 8531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "103c72c54a644ce2c0c2d9c44a774ff8c2e62b4b7a9787fcbb088a9062d235cb",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond/diamond.sh",
+     "sha256": "699d83b16a18c9044750d04219c4d776ef81c008755c3fbb69bc925148c12d38",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "29d38c41a347fc18ba5dd7dfffa6a0b3e00e965c69e64f8eba569fcc35b29a9c",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "29d38c41a347fc18ba5dd7dfffa6a0b3e00e965c69e64f8eba569fcc35b29a9c",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_transport_5.sh",
+     "sha256": "29d38c41a347fc18ba5dd7dfffa6a0b3e00e965c69e64f8eba569fcc35b29a9c",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "21fc66d29f6cdbedcbbc789be2ad536ee53938ac1705dcaf24f6135a65c3a59b",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "257eaae3628506dd20a93ebd73dce8aad6e3d57bf327355f710612b8f2c11403",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140017_a329_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "combined_analysis-d12-advanced",
+   "template": "combined_analysis",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140043_2951",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS",
+    "TRANSPORT"
+   ],
+   "slurm_next_id": 5002,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140043_2951",
+    "in/.mace_context_workflow_20261029_140043_2951/.queue_locks",
+    "in/.mace_context_workflow_20261029_140043_2951/calculation_storage",
+    "in/.mace_context_workflow_20261029_140043_2951/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140043_2951",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140043_2951",
+    "in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140043_2951/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140043_2951/step_002_SP/diamond_sp",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/calculation_storage/crystal_job_status.json",
+     "sha256": "33e5c77c242365d3d21c028852f9e6adef6fd238a1cace524deae15804a7b987",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/context_config.json",
+     "sha256": "57ba6ed990b1a846b99df3d04ebebff7f786621b3f013e6106881ea987d50442",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/materials.db",
+     "sha256": "50ec38dd40726cbdb1f43e7d7ff1bdbe9814a893d7cfdb17df008b8478e579ee",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "0917e0a08ad453d45952d7c16931a1aa9e90539b670c06b987d5a0a2124febb2",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "0917e0a08ad453d45952d7c16931a1aa9e90539b670c06b987d5a0a2124febb2",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/workflow_scripts/submit_prop_transport_5.sh",
+     "sha256": "0917e0a08ad453d45952d7c16931a1aa9e90539b670c06b987d5a0a2124febb2",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "edc1e4c9f3830b9023cd94e446132df374bc529674a36536519486ad8dd77461",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140043_2951/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "69a56a6e2fceae9aea2d3f00c0fff651da6e8e757cc66b667c2fc0380df1b423",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140043_2951",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140043_5e1f",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140043_2951/spec.json",
+     "sha256": "544a77c4d9d10a04a5fc2b903aef106b1aa333f53c1c7b0a15d8060601feccf3",
+     "size": 403,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140043_2951.json",
+     "sha256": "7fbe84f9e5b1a11bbff3f3b104de5211d9c354f626493b3f4c41e5d076806396",
+     "size": 7961,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "fbea5dcf98d5fc60c0051e2a0e655bc8505bdc3442768c894749413e705960be",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "62f88eb07656e6b95a3b99a93f717f847ab29908b08f74bb8cab69d2a26b3094",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140043_2951/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "d8eaca49b4b345ee901dbd850a094c7bc4832e41d4b517c85b506f65fefb3ab9",
+     "size": 31706,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "0917e0a08ad453d45952d7c16931a1aa9e90539b670c06b987d5a0a2124febb2",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "0917e0a08ad453d45952d7c16931a1aa9e90539b670c06b987d5a0a2124febb2",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_transport_5.sh",
+     "sha256": "0917e0a08ad453d45952d7c16931a1aa9e90539b670c06b987d5a0a2124febb2",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "edc1e4c9f3830b9023cd94e446132df374bc529674a36536519486ad8dd77461",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "69a56a6e2fceae9aea2d3f00c0fff651da6e8e757cc66b667c2fc0380df1b423",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "db1e58863d0685fb5a6a2b25241dad81c318dd8af73453d2ef4634813472745f",
+     "size": 107,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "combined_analysis-d12-launched",
+   "template": "combined_analysis",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140015_e412",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS",
+    "TRANSPORT"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140015_e412",
+    "in/.mace_context_workflow_20261029_140015_e412/.queue_locks",
+    "in/.mace_context_workflow_20261029_140015_e412/calculation_storage",
+    "in/.mace_context_workflow_20261029_140015_e412/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140015_e412",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140015_e412",
+    "in/workflow_outputs/workflow_20261029_140015_e412/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140015_e412/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/calculation_storage/crystal_job_status.json",
+     "sha256": "259eccda82b462c187ea372c7def2b01d2c9aa555a733558fe1acfb8bbaf872a",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/context_config.json",
+     "sha256": "60d47cc04996c141be37d6dcfa4a395fcbc27f6c044a8700d70f0da52fe5f122",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/materials.db",
+     "sha256": "08b966b12580a15f5d8425757e2257a598dc4713256347e1b89fbd12515c3a29",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "9942ce06f1f9f6ae37dffc01fe8e57267558ab3f42d1ee157e540e4c2d8838a6",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "9942ce06f1f9f6ae37dffc01fe8e57267558ab3f42d1ee157e540e4c2d8838a6",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/workflow_scripts/submit_prop_transport_5.sh",
+     "sha256": "9942ce06f1f9f6ae37dffc01fe8e57267558ab3f42d1ee157e540e4c2d8838a6",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "fc6ce00dd1c6074489dbba630029188e17b9190504f56567c1cc1206d36e7d06",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140015_e412/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "ed58ec68947ed8f05d4605c3f63d8c774f53eb7f30ad620edfee7c8dce0973de",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140015_e412",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140015_ff1d",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140015_e412/spec.json",
+     "sha256": "544a77c4d9d10a04a5fc2b903aef106b1aa333f53c1c7b0a15d8060601feccf3",
+     "size": 403,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140015_e412.json",
+     "sha256": "73f94685d8463c42ad2f30de08275f6553824440dae3da8b079abe535246a40e",
+     "size": 7961,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140015_e412/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140015_e412/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "f3a87e5d80f6c40bdad1ba6093e31f0c48f2e9bb4b1adf4462af7f9922cfddd7",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "9942ce06f1f9f6ae37dffc01fe8e57267558ab3f42d1ee157e540e4c2d8838a6",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "9942ce06f1f9f6ae37dffc01fe8e57267558ab3f42d1ee157e540e4c2d8838a6",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_transport_5.sh",
+     "sha256": "9942ce06f1f9f6ae37dffc01fe8e57267558ab3f42d1ee157e540e4c2d8838a6",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "fc6ce00dd1c6074489dbba630029188e17b9190504f56567c1cc1206d36e7d06",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "ed58ec68947ed8f05d4605c3f63d8c774f53eb7f30ad620edfee7c8dce0973de",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "db1e58863d0685fb5a6a2b25241dad81c318dd8af73453d2ef4634813472745f",
+     "size": 107,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "complete-cif-launched",
+   "template": "complete",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140020_1bc8",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS",
+    "FREQ"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140020_1bc8",
+    ".mace_context_workflow_20261029_140020_1bc8/.queue_locks",
+    ".mace_context_workflow_20261029_140020_1bc8/calculation_storage",
+    ".mace_context_workflow_20261029_140020_1bc8/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140020_1bc8",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140020_1bc8",
+    "workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/context_config.json",
+     "sha256": "cf87967ae8dfb96e209a24176a41d5aef913e56274da4dd9fbe6a45fd874ff22",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/materials.db",
+     "sha256": "fd76f443eadc4d6988e436aac41d9f4e44f4555e1bd10338c4627d0c97afd7a5",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "e53c4457a329e4402e4c76d1ce344dd3c35d602d0cd8b5a05ad19aa42c67b522",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "e53c4457a329e4402e4c76d1ce344dd3c35d602d0cd8b5a05ad19aa42c67b522",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/workflow_scripts/submitcrystal23_freq_5.sh",
+     "sha256": "6b195b85282120bdcb55e67f93c6216b42e993292276120e55055839d2251c16",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "6b195b85282120bdcb55e67f93c6216b42e993292276120e55055839d2251c16",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140020_1bc8/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "58282a4d1bf0bcf13367fcb0b249802d944f89b5497022441ff2a4d20d8042f0",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "c29038e9b7f42a4fa65ba95e202aefd55eff49d24c35865cc470a51c68e04bd3",
+     "size": 98,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140020_1bc8",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140020_e59e",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140020_1bc8/spec.json",
+     "sha256": "742d36b2646cb163e0d3b261bf3bd789dba86045ce37b4eb6c60f072dd9eb38d",
+     "size": 389,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140020_1bc8_step_001_OPT_config.json",
+     "sha256": "e1987db2e9ea456ed185a861a7a519ec51dbcb7182619c5d29323269ec96ed0f",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140020_1bc8_step_002_SP_config.json",
+     "sha256": "c83955abe532fccafa36e25847193c9a41d25da4ebd45c24baec2d274f81fc39",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140020_1bc8_step_003_BAND_config.json",
+     "sha256": "6d02f95ebb4fa71f72731a233228c30906792e49b9798d3232acc7c3f6e61994",
+     "size": 1499,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140020_1bc8_step_004_DOSS_config.json",
+     "sha256": "3b90e379fec203c5aaccb10ed9ec503993c43d5710bd40f883ff80ff548647e2",
+     "size": 1419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140020_1bc8_step_005_FREQ_config.json",
+     "sha256": "0ff4cb3b7e3cf3557180dfa88724e5138df815d44e284a927c98ff88b0bedb28",
+     "size": 1183,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140020_1bc8.json",
+     "sha256": "8d795efe9deeda7c97263aec08919df236a2bdb237dbdbabcbea62649d3abf28",
+     "size": 7836,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140020_1bc8_updated.json",
+     "sha256": "40685181732b943c94aabe0dc735bf6862be7e7cb0aa022261152d7deedd682c",
+     "size": 8127,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "a8d652fb296a91bc238df739a24f1afff4bc6f2eab7ab7a6f051e33e97f3f64f",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond/diamond.sh",
+     "sha256": "32ce4966c48d374876500bf3eaf97da37525400eff2c191c1090543f3e680548",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "e53c4457a329e4402e4c76d1ce344dd3c35d602d0cd8b5a05ad19aa42c67b522",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "e53c4457a329e4402e4c76d1ce344dd3c35d602d0cd8b5a05ad19aa42c67b522",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_freq_5.sh",
+     "sha256": "6b195b85282120bdcb55e67f93c6216b42e993292276120e55055839d2251c16",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "6b195b85282120bdcb55e67f93c6216b42e993292276120e55055839d2251c16",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "58282a4d1bf0bcf13367fcb0b249802d944f89b5497022441ff2a4d20d8042f0",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140020_1bc8_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "complete-d12-advanced",
+   "template": "complete",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140048_f0eb",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS",
+    "FREQ"
+   ],
+   "slurm_next_id": 5003,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "FREQ",
+     "submitted"
+    ],
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140048_f0eb",
+    "in/.mace_context_workflow_20261029_140048_f0eb/.queue_locks",
+    "in/.mace_context_workflow_20261029_140048_f0eb/calculation_storage",
+    "in/.mace_context_workflow_20261029_140048_f0eb/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140048_f0eb",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb/step_002_SP/diamond_sp",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb/step_005_FREQ",
+    "in/workflow_outputs/workflow_20261029_140048_f0eb/step_005_FREQ/diamond_freq",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/calculation_storage/crystal_job_status.json",
+     "sha256": "a223f163e078a3a8c6bdc0eb4570b3c8300a2e9052fa13f400bfe80efab5f8a6",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/context_config.json",
+     "sha256": "32bdf11d8ec37821fbce5f8619b8322b18851321362acd3b80a8e1bb4a79b0b8",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/materials.db",
+     "sha256": "753924d448ca60bfd15424c56e1d0fb037460f6bbc693c5c041d1785ec28b66b",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "73298753749c30da9812a21b640745187b7bf2f48c8405d91885d134881be18b",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "73298753749c30da9812a21b640745187b7bf2f48c8405d91885d134881be18b",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/workflow_scripts/submitcrystal23_freq_5.sh",
+     "sha256": "6998f65c72ee2f19964aed807419ea6e308958064677bd41519556fee76f0b81",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "6998f65c72ee2f19964aed807419ea6e308958064677bd41519556fee76f0b81",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140048_f0eb/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "2f27137d5de407102901ba61be0f347ac61857e852598b22bae69336773b37a9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140048_5bcd",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140048_f0eb",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140048_f0eb/spec.json",
+     "sha256": "d72c47bf10467935c669ce40f2a17bbb0edcf646269e11c96f8e93b144659634",
+     "size": 389,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140048_f0eb.json",
+     "sha256": "0ef384da243ceccedfa02e7ab42d25bbc2f7bb0b2f48fd66ce62b08c01030118",
+     "size": 7557,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "b4e176be7a96475167bb831b336a3bc6af9f92f419d4f680be7eb9b156dc3572",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "509c1151296496f4238642ccba9fc04045e569641cf1f512a1bdd29d9bdaf750",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "17af08b3f1252f283bfe5d650729ed3d95226c4c32e8bc7b9fba11957f2e780a",
+     "size": 31706,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_005_FREQ/diamond_freq/.workflow_metadata.json",
+     "sha256": "0cf5f50a0a024fa9a72e71ef533949c91339cfdd02d3737cff31fb09d988fbf9",
+     "size": 222,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_005_FREQ/diamond_freq/diamond_freq.d12",
+     "sha256": "56241d99f485d8ddac2c64e915f0f037d3e8031f689c4e04147f0a62295d9138",
+     "size": 956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140048_f0eb/step_005_FREQ/diamond_freq/diamond_freq.sh",
+     "sha256": "ed467fd23c5a9a48c2e75201eb98c481a9e823f48f94bdf7bba400ad79c17950",
+     "size": 31716,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "73298753749c30da9812a21b640745187b7bf2f48c8405d91885d134881be18b",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "73298753749c30da9812a21b640745187b7bf2f48c8405d91885d134881be18b",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_freq_5.sh",
+     "sha256": "6998f65c72ee2f19964aed807419ea6e308958064677bd41519556fee76f0b81",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "6998f65c72ee2f19964aed807419ea6e308958064677bd41519556fee76f0b81",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "2f27137d5de407102901ba61be0f347ac61857e852598b22bae69336773b37a9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "c2f47a02bc3fde37997d0dfe321e9988937fb0bfeb14e5768d6156ea964cc165",
+     "size": 98,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "complete-d12-launched",
+   "template": "complete",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140018_66bc",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS",
+    "FREQ"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140018_66bc",
+    "in/.mace_context_workflow_20261029_140018_66bc/.queue_locks",
+    "in/.mace_context_workflow_20261029_140018_66bc/calculation_storage",
+    "in/.mace_context_workflow_20261029_140018_66bc/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140018_66bc",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140018_66bc",
+    "in/workflow_outputs/workflow_20261029_140018_66bc/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140018_66bc/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/calculation_storage/crystal_job_status.json",
+     "sha256": "4478ce548c09ea779d9bd10dae9af0b82b484a052b3b25412647ab4fc24278a5",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/context_config.json",
+     "sha256": "62ec63f12323a49d1ca7a74a7b032e78ce445ae2479167504705eb1089028111",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/materials.db",
+     "sha256": "737f0e44af05393cf82b33b05ef70715e1307863faf9a8c117f943a3208c114d",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "77923fbd77194e7dfde2c2ffbf70504c809669ce39d311633f58253f67e8ecda",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "77923fbd77194e7dfde2c2ffbf70504c809669ce39d311633f58253f67e8ecda",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/workflow_scripts/submitcrystal23_freq_5.sh",
+     "sha256": "b43de0e8b0d6f96aa4a9b1446e44a8f52c12f4a247ec4e0055d6590f0e0318b9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "b43de0e8b0d6f96aa4a9b1446e44a8f52c12f4a247ec4e0055d6590f0e0318b9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140018_66bc/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "486dc1958299e893ccd38c341747d5d45498f2bba11b8cb401976e02b947893b",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140018_66bc",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140019_da5e",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140018_66bc/spec.json",
+     "sha256": "d72c47bf10467935c669ce40f2a17bbb0edcf646269e11c96f8e93b144659634",
+     "size": 389,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140018_66bc.json",
+     "sha256": "d646658be80bdbb1569436631dfb786a1482eefbc6fc34faa8b5116c76af77ba",
+     "size": 7557,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140018_66bc/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140018_66bc/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "e626977e84b35a27c33230021e5ead6da313e503bcd4451c7fc42bdbd96e7d9b",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "77923fbd77194e7dfde2c2ffbf70504c809669ce39d311633f58253f67e8ecda",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "77923fbd77194e7dfde2c2ffbf70504c809669ce39d311633f58253f67e8ecda",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_freq_5.sh",
+     "sha256": "b43de0e8b0d6f96aa4a9b1446e44a8f52c12f4a247ec4e0055d6590f0e0318b9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "b43de0e8b0d6f96aa4a9b1446e44a8f52c12f4a247ec4e0055d6590f0e0318b9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "486dc1958299e893ccd38c341747d5d45498f2bba11b8cb401976e02b947893b",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "c2f47a02bc3fde37997d0dfe321e9988937fb0bfeb14e5768d6156ea964cc165",
+     "size": 98,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "double_opt-cif-launched",
+   "template": "double_opt",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140023_43bb",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "OPT2",
+    "SP"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140023_43bb",
+    ".mace_context_workflow_20261029_140023_43bb/.queue_locks",
+    ".mace_context_workflow_20261029_140023_43bb/calculation_storage",
+    ".mace_context_workflow_20261029_140023_43bb/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140023_43bb",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140023_43bb",
+    "workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140023_43bb/context_config.json",
+     "sha256": "d7125c10399405655e9ef1a4f9d406b067d56430c39a7bbcde35bf694b565e48",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140023_43bb/materials.db",
+     "sha256": "927fb2ad68065ffc7e1e4f911f0cf183b585905bfb66ae4d5cf96bf9afa6be88",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140023_43bb/workflow_scripts/submitcrystal23_opt2_2.sh",
+     "sha256": "fe647b67925dfd44827a4265bf59888de6861019c770e80b5b3b52f461ee10ae",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140023_43bb/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "fe647b67925dfd44827a4265bf59888de6861019c770e80b5b3b52f461ee10ae",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140023_43bb/workflow_scripts/submitcrystal23_sp_3.sh",
+     "sha256": "626af6565d2c09b99fd319d8b578961ea0835c1630a20976d80be11a3ba1acb9",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "7198c9a35a6a10fafcc8347729064f6be5967947c6884101c0370275faeec22c",
+     "size": 100,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140023_43bb",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140023_aa87",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140023_43bb/spec.json",
+     "sha256": "9a944975b258f4544b3fc1f47f147581b158de4b668624d26ee89b0889768061",
+     "size": 367,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140023_43bb_step_001_OPT_config.json",
+     "sha256": "77683788fbe35b1325f455fe16a6006414db83e9dd5378fe4cd1f8d71bae22d2",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140023_43bb_step_002_OPT2_config.json",
+     "sha256": "075c626b4d0741c6768ea52fa40f35047f648bda5a02b4c3f65cc87674ade2f9",
+     "size": 1085,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140023_43bb_step_003_SP_config.json",
+     "sha256": "9351db92f83f72f8eca0f25020d7f02c1d016b39ab569e952044301ff0263e70",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140023_43bb.json",
+     "sha256": "d70cbaad64594468f37e0c304c87ac55e1b12c77197381ae97b79d6f007eadb8",
+     "size": 4581,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140023_43bb_updated.json",
+     "sha256": "46c2e0503b3a3598bea6da7b40d283b8fac0f4f7266fca6b81c90697bb26843e",
+     "size": 4818,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "ce96628682ac73f2e16c8ce0f91754f684920dec682c83a3d1e0f5bfb85c2327",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond/diamond.sh",
+     "sha256": "8506655958b51740bca25f11ad964bfea61bf6b4ecd60e41ac1aeb8bcb2485a8",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt2_2.sh",
+     "sha256": "fe647b67925dfd44827a4265bf59888de6861019c770e80b5b3b52f461ee10ae",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "fe647b67925dfd44827a4265bf59888de6861019c770e80b5b3b52f461ee10ae",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_3.sh",
+     "sha256": "626af6565d2c09b99fd319d8b578961ea0835c1630a20976d80be11a3ba1acb9",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140023_43bb_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "double_opt-d12-advanced",
+   "template": "double_opt",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140052_21d9",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "OPT2",
+    "SP"
+   ],
+   "slurm_next_id": 5002,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT2",
+     "submitted"
+    ],
+    [
+     "OPT",
+     "completed"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140052_21d9",
+    "in/.mace_context_workflow_20261029_140052_21d9/.queue_locks",
+    "in/.mace_context_workflow_20261029_140052_21d9/calculation_storage",
+    "in/.mace_context_workflow_20261029_140052_21d9/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140052_21d9",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140052_21d9",
+    "in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140052_21d9/step_002_OPT2",
+    "in/workflow_outputs/workflow_20261029_140052_21d9/step_002_OPT2/diamond_opt2",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/calculation_storage/crystal_job_status.json",
+     "sha256": "0c13d922acace2d7e735ab2447e0e0e71ff48179b0c453380dedb43e17e2f7cc",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/context_config.json",
+     "sha256": "ab7c2cfa91a50f27f4d29dc4e323c4a5cdfab8e510e89ee7e140754e95172082",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/materials.db",
+     "sha256": "65052f759f496ec00a369a4af6b76e7ca36bc11d9938a62f1f0344818f7ed54d",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/workflow_scripts/submitcrystal23_opt2_2.sh",
+     "sha256": "70f1821a19cca404b69d06fc340b1172003542a936a25cca6da3b4291bbe06cd",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "70f1821a19cca404b69d06fc340b1172003542a936a25cca6da3b4291bbe06cd",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140052_21d9/workflow_scripts/submitcrystal23_sp_3.sh",
+     "sha256": "8dde7d6ca972d423865f1220bd1da83660b4406fcd45f2362a4725e074473dd9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140052_21d9",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140053_7306",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140052_21d9/spec.json",
+     "sha256": "942fa83671e99a050cca0009046ed189d14544faa6bc6ebbd20fd7e010db5e82",
+     "size": 367,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140052_21d9.json",
+     "sha256": "7b716fcaef2c7ce4fc95699fb7e5f9654bcdd768f1b86bf9a88ae26d51da4d69",
+     "size": 4248,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "4d2cb1b968ea413d51244b572661c79629732e3b884f7f1ebf414b2201236edd",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_002_OPT2/diamond_opt2/.workflow_metadata.json",
+     "sha256": "4f2918ff2f27d5b9f24470206de40c28455df1e88dd8cfe65c51adb071e96f90",
+     "size": 222,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_002_OPT2/diamond_opt2/diamond_opt2.d12",
+     "sha256": "7d7b2781e7f325c3327aa3f74fc938512b6966da8fdfdf686bcdc19cef860ce2",
+     "size": 1017,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140052_21d9/step_002_OPT2/diamond_opt2/diamond_opt2.sh",
+     "sha256": "672957fec1b0dc628f9ebcb631604d0ea318909da7e10d15af1587e6f4304936",
+     "size": 31716,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt2_2.sh",
+     "sha256": "70f1821a19cca404b69d06fc340b1172003542a936a25cca6da3b4291bbe06cd",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "70f1821a19cca404b69d06fc340b1172003542a936a25cca6da3b4291bbe06cd",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_3.sh",
+     "sha256": "8dde7d6ca972d423865f1220bd1da83660b4406fcd45f2362a4725e074473dd9",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "ffd53b440e6410b327db36a4827da742fa73c4464fbde4cf7e950f31cfe4ddb0",
+     "size": 100,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "double_opt-d12-launched",
+   "template": "double_opt",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140022_045f",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "OPT2",
+    "SP"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140022_045f",
+    "in/.mace_context_workflow_20261029_140022_045f/.queue_locks",
+    "in/.mace_context_workflow_20261029_140022_045f/calculation_storage",
+    "in/.mace_context_workflow_20261029_140022_045f/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140022_045f",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140022_045f",
+    "in/workflow_outputs/workflow_20261029_140022_045f/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140022_045f/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140022_045f/calculation_storage/crystal_job_status.json",
+     "sha256": "46a0be4387d4bed66dfd5a5aa6fa188490bcb2f61b5bca751b044c2935f26c7a",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140022_045f/context_config.json",
+     "sha256": "e7630ab4d4a653863233fa1ce4a153f30bf9962b1e741358bbfea73ec467502f",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140022_045f/materials.db",
+     "sha256": "45f79c99ec5cec2792f27896f962e4b880f66d98909bc2647adf9c164af8ff9b",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140022_045f/workflow_scripts/submitcrystal23_opt2_2.sh",
+     "sha256": "202bc120ac86418fc28fb2dc9533cfdcd3ff43105c1341cf96bf9dc7bc6f437e",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140022_045f/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "202bc120ac86418fc28fb2dc9533cfdcd3ff43105c1341cf96bf9dc7bc6f437e",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140022_045f/workflow_scripts/submitcrystal23_sp_3.sh",
+     "sha256": "a464e7726e4292e08f7750edec5a4ebf1d3293bc6dacce58ed3160693543cacc",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140022_045f",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140022_d749",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140022_045f/spec.json",
+     "sha256": "942fa83671e99a050cca0009046ed189d14544faa6bc6ebbd20fd7e010db5e82",
+     "size": 367,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140022_045f.json",
+     "sha256": "5b470f5b381e1607d630436ba07fa84e2d5cb521af59fd6fc91e8f488cdb9697",
+     "size": 4248,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140022_045f/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140022_045f/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "a95ac87ffca446fc0cb423d83e7af33de39bf5b62fd43b671c146816262c759a",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt2_2.sh",
+     "sha256": "202bc120ac86418fc28fb2dc9533cfdcd3ff43105c1341cf96bf9dc7bc6f437e",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "202bc120ac86418fc28fb2dc9533cfdcd3ff43105c1341cf96bf9dc7bc6f437e",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_3.sh",
+     "sha256": "a464e7726e4292e08f7750edec5a4ebf1d3293bc6dacce58ed3160693543cacc",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "ffd53b440e6410b327db36a4827da742fa73c4464fbde4cf7e950f31cfe4ddb0",
+     "size": 100,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "full_electronic-cif-launched",
+   "template": "full_electronic",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140027_8ecf",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140027_8ecf",
+    ".mace_context_workflow_20261029_140027_8ecf/.queue_locks",
+    ".mace_context_workflow_20261029_140027_8ecf/calculation_storage",
+    ".mace_context_workflow_20261029_140027_8ecf/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140027_8ecf",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140027_8ecf",
+    "workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140027_8ecf/context_config.json",
+     "sha256": "859f385e063f14caf0d155d2f4af98dfba6052517eea720e17f6d350d2d0644a",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140027_8ecf/materials.db",
+     "sha256": "eda35a85a7ce1a3b7320d4e04ae3a199c2de5147ea5c15d084a28a8751af8e85",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140027_8ecf/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "cc416084f3189922dfc4663e985cbc5077d250c27e263cfb7ae1fc154a3556d7",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140027_8ecf/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "cc416084f3189922dfc4663e985cbc5077d250c27e263cfb7ae1fc154a3556d7",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140027_8ecf/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "0beb78d9e7d6d47827919a3584a3862796d9c499c88abc5b52b85092d575446e",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140027_8ecf/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "b79707a5187336f84ff97c8b8193156f435ca3c0f8b9327afe1713bde510a5b6",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "bdc41665a6c9fb21f392dbf71e8a8b8449c7bf35bd82af0327635c00ba1f31fe",
+     "size": 105,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140027_8ecf",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140027_d155",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140027_8ecf/spec.json",
+     "sha256": "d462991a2934e2a5e19a6cb2b13d50d55b7903b041b4a71a0310e3c4f59c5e66",
+     "size": 384,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140027_8ecf_step_001_OPT_config.json",
+     "sha256": "41fac1d36970f363847120bbf7a88b3c35078e3db3b5ab2aba93645b98459cf2",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140027_8ecf_step_002_SP_config.json",
+     "sha256": "d6a6664af7047a30d489fc4c718fecfaa13494d5bba759091e849f5e2747eb7b",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140027_8ecf_step_003_BAND_config.json",
+     "sha256": "b45f6f7fb2fabf40ba64df3394e0c60bbdaef62da890de44135ca38080627e01",
+     "size": 1499,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140027_8ecf_step_004_DOSS_config.json",
+     "sha256": "02481977dc3b9ee1af9eb051f7a092503fe21a404bc9698156429ccd825edc11",
+     "size": 1419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140027_8ecf.json",
+     "sha256": "6259584bb3461b4e1449fcffe8bbd2785a2dbdb86eea271eca57912371d33393",
+     "size": 6594,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140027_8ecf_updated.json",
+     "sha256": "156f6607fcd3c5d797d2d5c5ed9a5bef36a3b4cd6a056e1823146e08eb6ed3c7",
+     "size": 6858,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "191cb02a742908b4c652bc73e7b3a31e8db5b8a84fdd267331f00e62f469da24",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond/diamond.sh",
+     "sha256": "aa1d50a87c3f8db6491c06ba71a96a3539faf29a8623558f8c18ac1734693a09",
+     "size": 31864,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "cc416084f3189922dfc4663e985cbc5077d250c27e263cfb7ae1fc154a3556d7",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "cc416084f3189922dfc4663e985cbc5077d250c27e263cfb7ae1fc154a3556d7",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "0beb78d9e7d6d47827919a3584a3862796d9c499c88abc5b52b85092d575446e",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "b79707a5187336f84ff97c8b8193156f435ca3c0f8b9327afe1713bde510a5b6",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140027_8ecf_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "full_electronic-d12-advanced",
+   "template": "full_electronic",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140056_8b92",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS"
+   ],
+   "slurm_next_id": 5002,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140056_8b92",
+    "in/.mace_context_workflow_20261029_140056_8b92/.queue_locks",
+    "in/.mace_context_workflow_20261029_140056_8b92/calculation_storage",
+    "in/.mace_context_workflow_20261029_140056_8b92/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140056_8b92",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140056_8b92",
+    "in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140056_8b92/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140056_8b92/step_002_SP/diamond_sp",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/calculation_storage/crystal_job_status.json",
+     "sha256": "bcf82f4ac6a1ff109056c8c050049ae382c7f14f049d90c3bb52e4f1e0337baf",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/context_config.json",
+     "sha256": "96dad73c6468043ecf1a933bc3796dfc26455b872753bce1fbbb9eb26451e04a",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/materials.db",
+     "sha256": "b5c117a162bbf0609753db92f5b234e3476c312633f048fc6eab03570884ee00",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "c303813304a459dd3491b294c42caef1a42342c4b2edd84ed57ca37cb0628400",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "c303813304a459dd3491b294c42caef1a42342c4b2edd84ed57ca37cb0628400",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "0a64899b4ce83ecb561469940bb9972d23d14bfa4a234e2424791e9b1be83dfb",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140056_8b92/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "dbc65522d1244f9173c512229eb9b14d2ca6373081f7b80526f46dbf42100955",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140056_8b92",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140057_1b09",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140056_8b92/spec.json",
+     "sha256": "9aca9b20b0518c774b8549b33d1b424ba90a114687047bfc1601b20d6dc03fbf",
+     "size": 384,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140056_8b92.json",
+     "sha256": "dfd12b30a4ceba779ae83f25c81f1d13fb7c151bcd1fc3228a45a8f33a04b65d",
+     "size": 6288,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "e160eb424e6c69fac1f5ffbdada586c0063ad8a2b912a6250ebfa8919ce47fed",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "63b682d9f209faf0f12f75f3f5a81b5f04a757e78679db93e4060de5a83e6ff2",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140056_8b92/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "84aefbb628ede9eda58a6139a71158b6a39ec9d78e3cc5c8146606c7105582a7",
+     "size": 31706,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "c303813304a459dd3491b294c42caef1a42342c4b2edd84ed57ca37cb0628400",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "c303813304a459dd3491b294c42caef1a42342c4b2edd84ed57ca37cb0628400",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "0a64899b4ce83ecb561469940bb9972d23d14bfa4a234e2424791e9b1be83dfb",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "dbc65522d1244f9173c512229eb9b14d2ca6373081f7b80526f46dbf42100955",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "8b6cbf580f83d1eb34c93419885ca1bfd4fa7abc061b18e90568ce19bff450e7",
+     "size": 105,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "full_electronic-d12-launched",
+   "template": "full_electronic",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140025_3936",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "BAND",
+    "DOSS"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140025_3936",
+    "in/.mace_context_workflow_20261029_140025_3936/.queue_locks",
+    "in/.mace_context_workflow_20261029_140025_3936/calculation_storage",
+    "in/.mace_context_workflow_20261029_140025_3936/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140025_3936",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140025_3936",
+    "in/workflow_outputs/workflow_20261029_140025_3936/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140025_3936/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/calculation_storage/crystal_job_status.json",
+     "sha256": "6c6713d2a8532120db4e2fc7f53ad224fafd66c256129e424529c948dc8edf6f",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/context_config.json",
+     "sha256": "b5cf687f4d81d7d13aad0434d213352548b3cfbf3d7c435c82ce9718bdbe7b64",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/materials.db",
+     "sha256": "bbef1d8d49b6be3aee8a241cc7a98baee3b4dac498be610b6693fc277dd22300",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "efcc4cb53a68f91bb003a9dc4dada75529cafd9128ec719e0f4655ffb422dd9a",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "efcc4cb53a68f91bb003a9dc4dada75529cafd9128ec719e0f4655ffb422dd9a",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "4627484edb502d2b607fd5a875da07c5bf2df2e170997dcb54edeb04a3cab76e",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140025_3936/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "3e7a0c0149bccb0de0040ce8c9a3dd6f4700300a970fc7701dc2f70f4dce18aa",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140025_3936",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140025_f40e",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140025_3936/spec.json",
+     "sha256": "9aca9b20b0518c774b8549b33d1b424ba90a114687047bfc1601b20d6dc03fbf",
+     "size": 384,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140025_3936.json",
+     "sha256": "55973f3435de615094dbd1464ca65de93bdba2bfac1c1ec00c0c69ba1c55b862",
+     "size": 6288,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140025_3936/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140025_3936/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "c322e824e46f9124f9a524939c97a614d69bb9d8c282d0ad0e3e45d0a9141417",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_band_3.sh",
+     "sha256": "efcc4cb53a68f91bb003a9dc4dada75529cafd9128ec719e0f4655ffb422dd9a",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_doss_4.sh",
+     "sha256": "efcc4cb53a68f91bb003a9dc4dada75529cafd9128ec719e0f4655ffb422dd9a",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "4627484edb502d2b607fd5a875da07c5bf2df2e170997dcb54edeb04a3cab76e",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "3e7a0c0149bccb0de0040ce8c9a3dd6f4700300a970fc7701dc2f70f4dce18aa",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "8b6cbf580f83d1eb34c93419885ca1bfd4fa7abc061b18e90568ce19bff450e7",
+     "size": 105,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "opt_sp-cif-launched",
+   "template": "opt_sp",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140030_035e",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140030_035e",
+    ".mace_context_workflow_20261029_140030_035e/.queue_locks",
+    ".mace_context_workflow_20261029_140030_035e/calculation_storage",
+    ".mace_context_workflow_20261029_140030_035e/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140030_035e",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140030_035e",
+    "workflow_outputs/workflow_20261029_140030_035e/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140030_035e/context_config.json",
+     "sha256": "c6349e86b095221c52b41a99f744ddf0838c75ace815a244778a42d8ab583d7a",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140030_035e/materials.db",
+     "sha256": "e440b09675ae320d51aa3d58632438f7eea910758bfc9aef1f7569f40ea0f85f",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140030_035e/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "eb1df10997e70fe397c3b8ce9b0c6332a4f28b1a8c5734361240a008a640fcac",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140030_035e/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "8a8fc642597289ba2f1b679ea971e92426348d8089034f87b596677f8b69a5f3",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "58e7de553fbe2a09ed817cce05cca0d2fe8ff79943733300f65bde2eff2b27d3",
+     "size": 96,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140030_035e",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140030_8d09",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140030_035e/spec.json",
+     "sha256": "ef35e353a975397ae29cd063343078a62ceafdc7291b0f043cd7fa7db7a5f7de",
+     "size": 351,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140030_035e_step_001_OPT_config.json",
+     "sha256": "148cf92e2123d7e2c799197ae1412bd24d796cb6001db747f06ed29c65b1d959",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140030_035e_step_002_SP_config.json",
+     "sha256": "5d13bfc0759c57c53e6d2b57fbd55589fadc12744686dceea80b482fd2fa46b6",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140030_035e.json",
+     "sha256": "4c53082b236c357983a1bf08998bcbbb92686a41295751ce36b2e72d54c617af",
+     "size": 3451,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140030_035e_updated.json",
+     "sha256": "1000bc74af2fe0341eb4c4c77dd4d797429f555c9c98a6099f8096f1cd03d0dc",
+     "size": 3661,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "5c0b13f5fa2490d4f89a89e47f08e1c964a2c8a3f242cf400c93b35a2c254dcd",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond/diamond.sh",
+     "sha256": "0da0036f26ebc75810bdcef1a526e37407a4af59e34a89bf4d7d5c15ceb3e736",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "eb1df10997e70fe397c3b8ce9b0c6332a4f28b1a8c5734361240a008a640fcac",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "8a8fc642597289ba2f1b679ea971e92426348d8089034f87b596677f8b69a5f3",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140030_035e_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "opt_sp-d12-advanced",
+   "template": "opt_sp",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140100_393d",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP"
+   ],
+   "slurm_next_id": 5002,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140100_393d",
+    "in/.mace_context_workflow_20261029_140100_393d/.queue_locks",
+    "in/.mace_context_workflow_20261029_140100_393d/calculation_storage",
+    "in/.mace_context_workflow_20261029_140100_393d/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140100_393d",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140100_393d",
+    "in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140100_393d/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140100_393d/step_002_SP/diamond_sp",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140100_393d/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140100_393d/calculation_storage/crystal_job_status.json",
+     "sha256": "d14e8f005a8d68e74e72036e68fd3bce571507ffaa4b21f955d3cef5ea9ffc1e",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140100_393d/context_config.json",
+     "sha256": "95e7df9ae660a1ad756b0f12fb97a15029bbc91e4f574216fb027095ce65d400",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140100_393d/materials.db",
+     "sha256": "a7d9152eb8a0b99af4684cd93f43a6af916243f4c31c8e93ccb5a329696dab22",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140100_393d/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "0dbcf841c4baacf55e9c07a37644245a9f5d10ba3adac92f78e95a0d586ce073",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140100_393d/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "e52823fb4c0b47e74533df746780ae9be0ef5e92b1f228d0c67377083ab12f15",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140100_393d",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140100_7a68",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140100_393d/spec.json",
+     "sha256": "2e689577df111eb2fd6ce406c15f273b7a24b1d7911f8a096ca261c11b29cff4",
+     "size": 351,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140100_393d.json",
+     "sha256": "d582c8a7e117f1ee4c5170e485b5866fa35385350424ef92516ad8fb6d25ebb9",
+     "size": 3091,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "b65b6f719bb2ba8d338ff3a228988784a067bdfae3ca39f9e6b689f21b80b60a",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "6a871422e00565dda9043db3499395332c09f30fd333c79f4cad9a63605f90d8",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140100_393d/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "b2f95d8f296cb482a4c4c99ff84438cb130c6b2fc4accaf7d17c4843417cc078",
+     "size": 31705,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "0dbcf841c4baacf55e9c07a37644245a9f5d10ba3adac92f78e95a0d586ce073",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "e52823fb4c0b47e74533df746780ae9be0ef5e92b1f228d0c67377083ab12f15",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "73345fd697150bb7190c29d71c16a5d5a3aa8c8774c629f8e7c732802309a87a",
+     "size": 96,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "opt_sp-d12-launched",
+   "template": "opt_sp",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140029_b3e7",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140029_b3e7",
+    "in/.mace_context_workflow_20261029_140029_b3e7/.queue_locks",
+    "in/.mace_context_workflow_20261029_140029_b3e7/calculation_storage",
+    "in/.mace_context_workflow_20261029_140029_b3e7/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140029_b3e7",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140029_b3e7",
+    "in/workflow_outputs/workflow_20261029_140029_b3e7/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140029_b3e7/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140029_b3e7/calculation_storage/crystal_job_status.json",
+     "sha256": "53d7fc6c8b8016e60970ecda4dae82f154d9e04e6479a6ad6eb40544d6ec3b68",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140029_b3e7/context_config.json",
+     "sha256": "10bdc16ac95157f2a0bbe000034a9a008c7fbe11db070aa002948a02bb460bb8",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140029_b3e7/materials.db",
+     "sha256": "7654ee1136832b8a5f91a85b8045300d42bbc91245dc08f1474818b929da9830",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140029_b3e7/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "1bd21aab34c2c0e0a750fe11668851a6fa590607db9e4bf9e19ae6b114648fcf",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140029_b3e7/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "a168a5fe7207373b41dd0724ed5eec8bf804b6ead88137eb0aa2df89b1d8af04",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140029_013f",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140029_b3e7",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140029_b3e7/spec.json",
+     "sha256": "2e689577df111eb2fd6ce406c15f273b7a24b1d7911f8a096ca261c11b29cff4",
+     "size": 351,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140029_b3e7.json",
+     "sha256": "0211cb99baec55defa58f60afc0980ab49376ae8ef499d734294312386b2e54a",
+     "size": 3091,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140029_b3e7/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140029_b3e7/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "2283e6efd83c9c84ba50a2f3bc7ce0665dbf5060be866f522e11ded5cac5df45",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "1bd21aab34c2c0e0a750fe11668851a6fa590607db9e4bf9e19ae6b114648fcf",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "a168a5fe7207373b41dd0724ed5eec8bf804b6ead88137eb0aa2df89b1d8af04",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "73345fd697150bb7190c29d71c16a5d5a3aa8c8774c629f8e7c732802309a87a",
+     "size": 96,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "opt_sp_freq-cif-launched",
+   "template": "opt_sp_freq",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140034_1f7c",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP",
+    "FREQ"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140034_1f7c",
+    ".mace_context_workflow_20261029_140034_1f7c/.queue_locks",
+    ".mace_context_workflow_20261029_140034_1f7c/calculation_storage",
+    ".mace_context_workflow_20261029_140034_1f7c/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140034_1f7c",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140034_1f7c",
+    "workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140034_1f7c/context_config.json",
+     "sha256": "025a959e3d5f880d3bd20da0bc70e33f0f25e60f52ddab61092d813c4773064a",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140034_1f7c/materials.db",
+     "sha256": "210edd8d397e3d4167570db43a5d4090f3073e89be55b320e24debd9ddfc82f4",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140034_1f7c/workflow_scripts/submitcrystal23_freq_3.sh",
+     "sha256": "d928800674c3b4a8e8926f11dbb893cb3943ddfb9acf76c92a0a4acaeb37c9c5",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140034_1f7c/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "d928800674c3b4a8e8926f11dbb893cb3943ddfb9acf76c92a0a4acaeb37c9c5",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140034_1f7c/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "36b83f77dfb609bac54c4e8aefe2ef40472895ab17c811f41b403e1e1e0fcace",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "dc43dad43be38f38ac2bbc71c650706e820be0e32bdd80068b8ad6148fb10ebb",
+     "size": 101,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140034_1f7c",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140034_b76a",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140034_1f7c/spec.json",
+     "sha256": "2959064c807cee6576cccddb66e283f1bc699958bf6c97b97035d0c80b999e6a",
+     "size": 368,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140034_1f7c_step_001_OPT_config.json",
+     "sha256": "7338996bdf923fc9a1bf1ffc63fd587f019ce3ad68d3ea2e10441381d8c1166a",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140034_1f7c_step_002_SP_config.json",
+     "sha256": "20245d2cf2ba49295c78098d66adc8ee90ddc52857c1596c01752b512c0063cb",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140034_1f7c_step_003_FREQ_config.json",
+     "sha256": "d4eb2cbce5c901699503535b6c5eb014939d139c6cfd47a1558495bd72791d80",
+     "size": 1183,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140034_1f7c.json",
+     "sha256": "2aac5dcf0ba8f0b852d78d564be5ddd167f57a71ba6181af0a780677b9005cdc",
+     "size": 4705,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140034_1f7c_updated.json",
+     "sha256": "cefa572be9f0e3bb3a6e6d01ca255916cd2a60d98644bfbcb8bbc18152851abc",
+     "size": 4942,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "1558847ad49f7fda051c8e37252c02d348c58a54aba7f853fa74d120a6a6837b",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond/diamond.sh",
+     "sha256": "5ae47e61e7bbaf6be1ee6ce049653ce2c9d5d624f70682847fbf50a16cb63ce3",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_freq_3.sh",
+     "sha256": "d928800674c3b4a8e8926f11dbb893cb3943ddfb9acf76c92a0a4acaeb37c9c5",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "d928800674c3b4a8e8926f11dbb893cb3943ddfb9acf76c92a0a4acaeb37c9c5",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "36b83f77dfb609bac54c4e8aefe2ef40472895ab17c811f41b403e1e1e0fcace",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140034_1f7c_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "opt_sp_freq-d12-advanced",
+   "template": "opt_sp_freq",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140103_3b85",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "FREQ"
+   ],
+   "slurm_next_id": 5003,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "FREQ",
+     "submitted"
+    ],
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140103_3b85",
+    "in/.mace_context_workflow_20261029_140103_3b85/.queue_locks",
+    "in/.mace_context_workflow_20261029_140103_3b85/calculation_storage",
+    "in/.mace_context_workflow_20261029_140103_3b85/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140103_3b85",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140103_3b85",
+    "in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140103_3b85/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140103_3b85/step_002_SP/diamond_sp",
+    "in/workflow_outputs/workflow_20261029_140103_3b85/step_003_FREQ",
+    "in/workflow_outputs/workflow_20261029_140103_3b85/step_003_FREQ/diamond_freq",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/calculation_storage/crystal_job_status.json",
+     "sha256": "015970595dfb6753628a6338931783b9d95453f6ef59f955e6cefa35716ce73e",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/context_config.json",
+     "sha256": "cc46773c890efe99407b778abb75d68f726515398d9bdc72ca8045e51286a099",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/materials.db",
+     "sha256": "3c5a1ce8f775da435f0afa38cc5089fc9b61c8e5ce6ea7da6f1c7a90b23dc26b",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/workflow_scripts/submitcrystal23_freq_3.sh",
+     "sha256": "f8314c8004945209a5fba3a1e3a61abfd4360e903ebfe427e0af579ae6808431",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "f8314c8004945209a5fba3a1e3a61abfd4360e903ebfe427e0af579ae6808431",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140103_3b85/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "98f5c16e059dd297892ea07172e2a888783e747a30a4ef9e935b9ff5ec8cb946",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140103_3b85",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140103_63c8",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140103_3b85/spec.json",
+     "sha256": "0af9e2b7176aa34b491a21442c201c6104d4cae9961b2700bc4a462858ea8fa7",
+     "size": 368,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140103_3b85.json",
+     "sha256": "f4498b5b960108e11d9bb710583673c134ae94f657ca0a2b4543f39263eb19f8",
+     "size": 4372,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "21d9e5fd8f06558f5cb767cd8a0fdbf66a742a3009efa7d887a786123fb9ecef",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "ea876c5c95280b6ebcd3caba271949e8e3a3155abd054e0b29073e721b3b6c10",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "8496afd0a6ed9266b1ac34139cfe75555e775da5957bb9a57e4ccaf3b097d835",
+     "size": 31706,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_003_FREQ/diamond_freq/.workflow_metadata.json",
+     "sha256": "bcbe5d7509d4f470b8193ab30b70fefdbd802ae8254ee99788fedd90d249ae57",
+     "size": 222,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_003_FREQ/diamond_freq/diamond_freq.d12",
+     "sha256": "56241d99f485d8ddac2c64e915f0f037d3e8031f689c4e04147f0a62295d9138",
+     "size": 956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140103_3b85/step_003_FREQ/diamond_freq/diamond_freq.sh",
+     "sha256": "ed35c78167baede06c60c2b50580bf3f30f00d9ff446ecfb714b3ed3559a97cc",
+     "size": 31716,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_freq_3.sh",
+     "sha256": "f8314c8004945209a5fba3a1e3a61abfd4360e903ebfe427e0af579ae6808431",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "f8314c8004945209a5fba3a1e3a61abfd4360e903ebfe427e0af579ae6808431",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "98f5c16e059dd297892ea07172e2a888783e747a30a4ef9e935b9ff5ec8cb946",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "2db040bb3bb665cb271f7ba8ab2a6a92d8646760cf687d1be299f454a7ff1af4",
+     "size": 101,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "opt_sp_freq-d12-launched",
+   "template": "opt_sp_freq",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140032_8f39",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "FREQ"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140032_8f39",
+    "in/.mace_context_workflow_20261029_140032_8f39/.queue_locks",
+    "in/.mace_context_workflow_20261029_140032_8f39/calculation_storage",
+    "in/.mace_context_workflow_20261029_140032_8f39/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140032_8f39",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140032_8f39",
+    "in/workflow_outputs/workflow_20261029_140032_8f39/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140032_8f39/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140032_8f39/calculation_storage/crystal_job_status.json",
+     "sha256": "947083775d71563e4fe4023f774f3a9857176297e99be23fc5d6197e90d06fae",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140032_8f39/context_config.json",
+     "sha256": "17b4fe81999b6987039111037c6e577631ae54701188fc9981b5e9823a95fbdd",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140032_8f39/materials.db",
+     "sha256": "950d1bd3ddbbbed3d3d1f86eec1709affd2042d48d04694ee7d54724f24bcff6",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140032_8f39/workflow_scripts/submitcrystal23_freq_3.sh",
+     "sha256": "3e82f437b5cc2d630a30c3643e6a5bdd3eda2d8bd90abce406a3d7593b9869a7",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140032_8f39/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "3e82f437b5cc2d630a30c3643e6a5bdd3eda2d8bd90abce406a3d7593b9869a7",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140032_8f39/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "0079b7d87930ce560ef1bc2b4880b568301af04551a6efe9f28a85762798514a",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140032_8f39",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140032_f0e3",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140032_8f39/spec.json",
+     "sha256": "0af9e2b7176aa34b491a21442c201c6104d4cae9961b2700bc4a462858ea8fa7",
+     "size": 368,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140032_8f39.json",
+     "sha256": "249fac5168455d5fe4b9f7855120d7307e4602df84636f88e86ce9e443d6aa9f",
+     "size": 4372,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140032_8f39/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140032_8f39/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "a2f42111f59b95e7aa47ef6ae8effae8a11a080c3e9774d8837fda11ebaf7861",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_freq_3.sh",
+     "sha256": "3e82f437b5cc2d630a30c3643e6a5bdd3eda2d8bd90abce406a3d7593b9869a7",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "3e82f437b5cc2d630a30c3643e6a5bdd3eda2d8bd90abce406a3d7593b9869a7",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "0079b7d87930ce560ef1bc2b4880b568301af04551a6efe9f28a85762798514a",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "2db040bb3bb665cb271f7ba8ab2a6a92d8646760cf687d1be299f454a7ff1af4",
+     "size": 101,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "transport_analysis-cif-launched",
+   "template": "transport_analysis",
+   "start": "cif",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140037_d0f8",
+   "plan_dir": ".",
+   "sequence": [
+    "OPT",
+    "SP",
+    "TRANSPORT"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    ".mace_context_workflow_20261029_140037_d0f8",
+    ".mace_context_workflow_20261029_140037_d0f8/.queue_locks",
+    ".mace_context_workflow_20261029_140037_d0f8/calculation_storage",
+    ".mace_context_workflow_20261029_140037_d0f8/workflow_scripts",
+    "in",
+    "workflow_configs",
+    "workflow_configs/.workflow_ids",
+    "workflow_configs/spec_20261029_140037_d0f8",
+    "workflow_configs/step_configs",
+    "workflow_outputs",
+    "workflow_outputs/workflow_20261029_140037_d0f8",
+    "workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT",
+    "workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond",
+    "workflow_scripts",
+    "workflow_temp"
+   ],
+   "members": [
+    {
+     "path": ".mace_context_workflow_20261029_140037_d0f8/context_config.json",
+     "sha256": "4f9c4a58eb839cbd5a8658efa5ea08476602553a41d54ca4bc26891ffa059597",
+     "size": 516,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140037_d0f8/materials.db",
+     "sha256": "f387bee05f8e750d5af304bc47f0acbfc321c4372b34a576163a5ee2f8ba9e8e",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140037_d0f8/workflow_scripts/submit_prop_transport_3.sh",
+     "sha256": "ca784ced8edc67db47bc715f222ef7221c1e9f0d691c4a0a34d306665db2d8a0",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140037_d0f8/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "d688793eda11ad1234ef7e33caef2b8ace4da6947f56d1d5e9296824bb16cab3",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": ".mace_context_workflow_20261029_140037_d0f8/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "6f627f356693324438f85db56167d20fcc149b4377666cca39229598df7df6dd",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "WORKFLOW_MONITORING.md",
+     "sha256": "4faa728375ec2a62429060a675e49a221694ee3cda28f10e22d910273ca6202a",
+     "size": 1795,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.cif",
+     "sha256": "a32902b01404d4c5b2b4b30548e2919ff54874be438b1a71b826ca71d2f6021e",
+     "size": 421,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "1984c39c59efa35dfbe1c3a588a9c18670df14945ba7fbffd42e3a5de0892660",
+     "size": 108,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140037_19cd",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/.workflow_ids/workflow_20261029_140037_d0f8",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/cif_conversion_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/spec_20261029_140037_d0f8/spec.json",
+     "sha256": "39701951cdd7463e9e243a769c3b903b748afe60bf77533b87a858cab70c4030",
+     "size": 380,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140037_d0f8_step_001_OPT_config.json",
+     "sha256": "2bc0afcb7397d4f9395d6766fb1ef9dbb2068b8ca895021b283e75f188d0c19f",
+     "size": 1050,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140037_d0f8_step_002_SP_config.json",
+     "sha256": "1fefa1113ae3ed0716cc58e134d365e311020d4af26ef0a94d5b04d5476faf06",
+     "size": 1079,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/step_configs/workflow_20261029_140037_d0f8_step_003_TRANSPORT_config.json",
+     "sha256": "7b4380ff9df872353a27a8f9f4c8564c0eae57325e2950496f09cd2e4aafdf76",
+     "size": 1496,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_20261029_140037_d0f8.json",
+     "sha256": "7805da42dc0f91b6d1f30c5679c6b6719086bb776e0ab15415925e713620f498",
+     "size": 5107,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_configs/workflow_plan_workflow_20261029_140037_d0f8_updated.json",
+     "sha256": "2635db1576c17b534f48b884c200b9f7e7dc63cf3ea820dcef41528b782fd1ad",
+     "size": 5344,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond/.workflow_metadata.json",
+     "sha256": "1b6cf4f147fae037942672239b843e07a0dcaa4feac7d62f19a2393cbbabff21",
+     "size": 166,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond/diamond.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond/diamond.sh",
+     "sha256": "0af028389d7ffbf67522c9fcf6db0e05638d851c16c24f578fddcfdd389f0f72",
+     "size": 31865,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond_opt_CRYSTAL_OPT_symm_B3LYP-D3_POB-TZVP-REV2.d12",
+     "sha256": "06e8f80d35292959a2f4560cf64b544073d90d9e9a5a91b3664a09c43bde2896",
+     "size": 369,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submit_prop_transport_3.sh",
+     "sha256": "ca784ced8edc67db47bc715f222ef7221c1e9f0d691c4a0a34d306665db2d8a0",
+     "size": 21549,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "d688793eda11ad1234ef7e33caef2b8ace4da6947f56d1d5e9296824bb16cab3",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "6f627f356693324438f85db56167d20fcc149b4377666cca39229598df7df6dd",
+     "size": 33962,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "workflow_temp/workflow_20261029_140037_d0f8_cif_config.json",
+     "sha256": "f870b6e24b3b6c77fd1c428680ddae2160a09b4ff3ca5c2600389949dcf3e80f",
+     "size": 620,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "transport_analysis-d12-advanced",
+   "template": "transport_analysis",
+   "start": "d12",
+   "state": "advanced",
+   "workflow_id": "workflow_20261029_140107_1f70",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "TRANSPORT"
+   ],
+   "slurm_next_id": 5002,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "completed"
+    ],
+    [
+     "SP",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140107_1f70",
+    "in/.mace_context_workflow_20261029_140107_1f70/.queue_locks",
+    "in/.mace_context_workflow_20261029_140107_1f70/calculation_storage",
+    "in/.mace_context_workflow_20261029_140107_1f70/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140107_1f70",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140107_1f70",
+    "in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond",
+    "in/workflow_outputs/workflow_20261029_140107_1f70/step_002_SP",
+    "in/workflow_outputs/workflow_20261029_140107_1f70/step_002_SP/diamond_sp",
+    "in/workflow_scripts",
+    "in/workflow_staging",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/.queue_locks/queue_state.lock",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/calculation_storage/crystal_job_status.json",
+     "sha256": "879bd0d3b7052fd98e6d037e24e475202da5876ef2f9289a76287f9d9acd6862",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/context_config.json",
+     "sha256": "c85909a86c2578dbe5925f12e23cc7090217339d36950a529359e48902bb711a",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/materials.db",
+     "sha256": "be7b71e9b47bdccc4a0e10b1f4bff15991494c22a5de20fb37a8fdee47f721eb",
+     "size": 180224,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/workflow_scripts/submit_prop_transport_3.sh",
+     "sha256": "07ba81d9fa66ba49faa26c18b5ae10351316d0a5b82d601a728f7fdd08bf3712",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "8bbed9b4272714487c7e9f8ff1ee772ce7a1063151f21e86997d635d6d4c49a8",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140107_1f70/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "b6f34ba4f275722cb1046789ac06fcf74288c49d2641a6c07456cd94e1ed9ef5",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140107_1f70",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140107_b5a8",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140107_1f70/spec.json",
+     "sha256": "0cf0dbfb732aec87e49a236dca3ed0733dca90fbf4b02a78e9b74e27204dc1c4",
+     "size": 380,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140107_1f70.json",
+     "sha256": "b322032f56a8f01a17ff596f8529faa957d0c3b17b8f0a85dbc77c52e2c87ab7",
+     "size": 4774,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond/diamond_opt.f9",
+     "sha256": "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
+     "size": 34,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond/diamond_opt.out",
+     "sha256": "e3da436c613d48f56ae16d06f31fc8131e7eba0351bfe7c1944fdfbe9cb4dd5d",
+     "size": 61419,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "2f308b77797e451b0369356313461833ad497a11b5c53066385f5a66eb71e5cf",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_002_SP/diamond_sp/.workflow_metadata.json",
+     "sha256": "20b91acbaea3c52e4f23f00e0db08ebaf5ee5d623d1e0a6a4591b75f92720ea5",
+     "size": 218,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_002_SP/diamond_sp/diamond_sp.d12",
+     "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+     "size": 926,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140107_1f70/step_002_SP/diamond_sp/diamond_sp.sh",
+     "sha256": "aeaa58e4a79cfba2e777fd446fea9b6a98443e0eb56fbcb2cb691aa9797653f1",
+     "size": 31706,
+     "text": true,
+     "cksum_ok": true
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_transport_3.sh",
+     "sha256": "07ba81d9fa66ba49faa26c18b5ae10351316d0a5b82d601a728f7fdd08bf3712",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "8bbed9b4272714487c7e9f8ff1ee772ce7a1063151f21e86997d635d6d4c49a8",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "b6f34ba4f275722cb1046789ac06fcf74288c49d2641a6c07456cd94e1ed9ef5",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "66fef75e0383cbfc8ce0a31a12c0aee0261dedf8436c0c368042932ab5b6a9dc",
+     "size": 108,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  },
+  {
+   "name": "transport_analysis-d12-launched",
+   "template": "transport_analysis",
+   "start": "d12",
+   "state": "launched",
+   "workflow_id": "workflow_20261029_140035_decd",
+   "plan_dir": "in",
+   "sequence": [
+    "OPT",
+    "SP",
+    "TRANSPORT"
+   ],
+   "slurm_next_id": 5001,
+   "user_version": 1,
+   "tables": [
+    "calculations",
+    "files",
+    "materials",
+    "properties",
+    "property_blobs",
+    "sqlite_sequence",
+    "workflow_instances",
+    "workflow_states",
+    "workflow_templates"
+   ],
+   "rows": [
+    [
+     "OPT",
+     "submitted"
+    ]
+   ],
+   "dirs": [
+    "in",
+    "in/.mace_context_workflow_20261029_140035_decd",
+    "in/.mace_context_workflow_20261029_140035_decd/.queue_locks",
+    "in/.mace_context_workflow_20261029_140035_decd/calculation_storage",
+    "in/.mace_context_workflow_20261029_140035_decd/workflow_scripts",
+    "in/workflow_configs",
+    "in/workflow_configs/.workflow_ids",
+    "in/workflow_configs/spec_20261029_140035_decd",
+    "in/workflow_inputs",
+    "in/workflow_outputs",
+    "in/workflow_outputs/workflow_20261029_140035_decd",
+    "in/workflow_outputs/workflow_20261029_140035_decd/step_001_OPT",
+    "in/workflow_outputs/workflow_20261029_140035_decd/step_001_OPT/diamond",
+    "in/workflow_scripts",
+    "in/workflow_temp"
+   ],
+   "members": [
+    {
+     "path": "in/.mace_context_workflow_20261029_140035_decd/calculation_storage/crystal_job_status.json",
+     "sha256": "3bca0217c5d3cc3dc464d83673b94b45ee7934d3b6503dc5aff3a77e21d3ebcc",
+     "size": 353,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140035_decd/context_config.json",
+     "sha256": "8688f613f4138695c33d7fdeb77302a2b2bf17ca26601dc7bf51798fdd1455ea",
+     "size": 531,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140035_decd/materials.db",
+     "sha256": "935b1655502413af29f2948d4f5a498f108d0e285cb42f911c8219403e05627b",
+     "size": 139264,
+     "text": false,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140035_decd/workflow_scripts/submit_prop_transport_3.sh",
+     "sha256": "28283a8102f18f3927d5ae566e2a30456ad911f32c2f642c2f695413528ad581",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140035_decd/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "9fc22be429fe2e6054d0f020f0a5da8622c3286b4ab1ac2ad1d0935a4a31a615",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/.mace_context_workflow_20261029_140035_decd/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "581dc6bbd43b93ab7e569f70e168519b60109fe6664d5681a1f4bb351e9607c2",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140035_decd",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/.workflow_ids/workflow_20261029_140036_0555",
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/spec_20261029_140035_decd/spec.json",
+     "sha256": "0cf0dbfb732aec87e49a236dca3ed0733dca90fbf4b02a78e9b74e27204dc1c4",
+     "size": 380,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_configs/workflow_plan_20261029_140035_decd.json",
+     "sha256": "c05108a3ae0c519846534f25719c693b45bcdb5d40b116f8a85d1b5156875bd4",
+     "size": 4774,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140035_decd/step_001_OPT/diamond/diamond_opt.d12",
+     "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+     "size": 1033,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_outputs/workflow_20261029_140035_decd/step_001_OPT/diamond/diamond_opt.sh",
+     "sha256": "930247bb0f288598a39785aa58abf2c55d2539fbbb7d68a7fabf6d9d729daad3",
+     "size": 31629,
+     "text": true,
+     "cksum_ok": false
+    },
+    {
+     "path": "in/workflow_scripts/submit_prop_transport_3.sh",
+     "sha256": "28283a8102f18f3927d5ae566e2a30456ad911f32c2f642c2f695413528ad581",
+     "size": 21543,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_opt_1.sh",
+     "sha256": "9fc22be429fe2e6054d0f020f0a5da8622c3286b4ab1ac2ad1d0935a4a31a615",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "in/workflow_scripts/submitcrystal23_sp_2.sh",
+     "sha256": "581dc6bbd43b93ab7e569f70e168519b60109fe6664d5681a1f4bb351e9607c2",
+     "size": 33956,
+     "text": true,
+     "cksum_ok": null
+    },
+    {
+     "path": "spec.json",
+     "sha256": "66fef75e0383cbfc8ce0a31a12c0aee0261dedf8436c0c368042932ab5b6a9dc",
+     "size": 108,
+     "text": true,
+     "cksum_ok": null
+    }
+   ]
+  }
+ ]
+}

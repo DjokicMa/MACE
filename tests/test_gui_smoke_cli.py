@@ -205,7 +205,7 @@ def test_post_needs_the_gui_header(server):
 
 
 TEST_ROUTES_GET = ["test/gate", "test/log", "test/dblog", "test/sessions", "test/parse_tmp", "test/held",
-                   "test/mlip", "test/pool"]
+                   "test/mlip", "test/pool", "test/imported"]
 TEST_ROUTES_POST = ["test/evict", "test/gate/reset", "test/parse_cache/clear", "test/task", "test/pool/config",
                     "test/held/config", "test/held/put", "test/cli", "test/sse/drop", "test/profile/fail", "test/root_gen"]
 

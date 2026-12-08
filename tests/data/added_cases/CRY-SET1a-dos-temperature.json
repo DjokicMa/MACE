@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "CRY-SET1a-dos-temperature",
+  "status": "listed",
+  "phase": "P2-B",
+  "wp": "CRY-SET1a",
+  "title": "The DOS carrier temperature is adjustable (MACE_DOS_TEMPERATURE_K, default 298.15 K)",
+  "what_changes": "The DOS analysis's carrier keys stay as ruled: _298k at 298.15 K and _300k at 300 K, both always computed. A setting, the DOS carrier temperature, read in one place (dos_analysis.dos_temperature_k: MACE_DOS_TEMPERATURE_K, then the site file's [properties] dos_temperature_k, then 298.15 K), adds the carrier_concentration_custom property at another temperature: intrinsic_fermi_level_custom_ev, intrinsic_carrier_concentration_custom_cm3/2/1 and carrier_concentration_custom, with carrier_temperature_k beside them. At 298.15 K or 300 K nothing new is written. A value that is not a positive number is refused with \"MACE_DOS_TEMPERATURE_K must be a positive number of kelvin, not <value>\" (the custom property only).",
+  "upgrading": "The DOS carrier temperature is adjustable (`MACE_DOS_TEMPERATURE_K`, default 298.15 K): another temperature adds `*_custom` carrier values at it beside the 298.15 K and 300 K ones.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it",
+    "answered_at": "2026-10-30T00:00:00Z",
+    "source": "decision 58 / C12, Marcus, 2026-10-30 (third round of rulings, item C12): \"Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it\"; B1, Marcus, 2026-10-30: \"all should have 298.15 as default\" (the reply's time of day is not recorded: answered_at is its date)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "diamond-350k",
+      "kind": "suite",
+      "call": "listed_cry_set1a:dos_custom",
+      "text": "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.out.xz",
+      "text_file": null,
+      "args": [
+        350
+      ],
+      "kwargs": {},
+      "note": "the example suite's diamond DOSS at 350 K",
+      "before": {
+        "custom_curve_temperature_k": null
+      },
+      "expect": {
+        "carrier_temperature_k": 350.0,
+        "intrinsic_carrier_concentration_custom_cm3": 2.95115e-24,
+        "intrinsic_fermi_level_custom_ev": 2.96859,
+        "custom_curve_temperature_k": 350.0
+      }
+    },
+    {
+      "id": "diamond-default",
+      "kind": "suite",
+      "call": "listed_cry_set1a:dos_custom",
+      "text": "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.out.xz",
+      "text_file": null,
+      "args": [
+        298.15
+      ],
+      "kwargs": {},
+      "note": "at 298.15 K: nothing new",
+      "before": {
+        "custom_curve_temperature_k": null
+      },
+      "expect": {
+        "custom_curve_temperature_k": null
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace plotting",
+      "why": "plots the stored values; the temperature is chosen at extraction"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "route": "the extraction in process (tests/listed_fix_w12_dos.extract) and mace analyze --extract-properties (tests/test_cry_set1a.py)"
+  }
+}

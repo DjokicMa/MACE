@@ -10,9 +10,9 @@ The snippet is copied verbatim from tests/data/opt_restart/tqb_pto.out
 """
 import io
 
-import d12_calc_freq
-from d12_calc_freq import write_frequency_section
-from d3_kpoints import get_seekpath_full_kpath, scale_kpoint_segments
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d12.d12_calc_freq import write_frequency_section
+from mace.codes.crystal.d3.d3_kpoints import get_seekpath_full_kpath, scale_kpoint_segments
 
 PTO_OUTPUT = """\
  CRYSTAL CALCULATION

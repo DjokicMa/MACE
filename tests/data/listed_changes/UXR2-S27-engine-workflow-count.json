@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "id": "UXR2-S27-engine-workflow-count",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-u2",
+ "title": "mace engine --action workflow counts against each material's own workflow",
+ "what_changes": "mace engine --action workflow (and mace engine alone) printed \"<material>: N/4 steps completed\", the finished types of a fixed list of ten against a constant 4 (so \"9/4\" was possible). It now prints \"<material>: N of M calculation types of its workflow finished\", M the length of the plan's workflow_sequence for the material's newest row with a workflow id and N the steps of it with a completed row, or \"<material>: N calculation types finished (no workflow plan)\". Text only; exit status 0 both.",
+ "upgrading": "`mace engine --action workflow` counts a material's finished calculation types against the types its own workflow plans; 1.1.6 printed them against a fixed 4 (for example \"7/4 steps\").",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-27)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "two-of-four",
+   "kind": "constructed",
+   "call": "listed_uxr2_w3:engine_line",
+   "text": "A",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "sequence": [
+     "OPT",
+     "SP",
+     "BAND",
+     "DOSS"
+    ],
+    "done": [
+     "OPT",
+     "SP"
+    ]
+   },
+   "before": [
+    "A: 2/4 steps completed"
+   ],
+   "expect": [
+    "A: 2 of 4 calculation types of its workflow finished"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the failed-count line of the summary",
+   "why": "unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base prints \"A: 2/4 steps completed\" for the case (measured at 7bd38de21), as 1.1.6 does",
+  "commits": "test 4f782c877, fix d3a6cb43b (UXR2-u2), merged in 75ee933a5",
+  "tests": [
+   "tests/test_uxr2_u2_engine.py"
+  ],
+  "sentence": "S-27"
+ }
+}

@@ -30,6 +30,10 @@ def env(tmp_path):
         f"#!/bin/bash\necho \"$PWD $*\" >> {log}\necho 'Submitted batch job 999002'\n")
     for name in ("squeue", "sacct", "scancel"):
         (bindir / name).write_text("#!/bin/bash\nexit 0\n")
+    # SLURM's third tool, by which MACE knows SLURM is here (scheduler/slurm.py TOOLS): it answers as a controller
+    # that cannot be reached (common §5.3 b: without it `auto` takes MACE's local queue)
+    (bindir / "scontrol").write_text("#!/bin/bash\necho 'scontrol: error: Unable to contact slurm controller' >&2\n"
+                                     "exit 1\n")
     for f in bindir.iterdir():
         f.chmod(0o755)
     e = dict(os.environ)

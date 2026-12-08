@@ -185,7 +185,10 @@ def test_process_leaves_a_row_unprocessed_when_the_plan_is_gone(tmp_path):
 # ---------------------------------------------------------------- W5
 def test_cancel_without_squeue_cancels_nothing_and_says_so(tmp_path):
     fake, env, root, wid = _submitted_opt_sp(tmp_path)
-    blind = dict(env, PATH="/usr/bin:/bin")
+    # the backend this test means: the workflow's SLURM jobs with SLURM's tools gone and no local queue (its
+    # folder below os.devnull, as the suite default), so it holds with the default off too; the local queue's
+    # own cancel is test_fix_p1c_queue's
+    blind = dict(env, PATH="/usr/bin:/bin", MACE_LOCAL_QUEUE_DIR="/dev/null/mace-local-queue")
     c = _mace(root, blind, "workflow", "--cancel", wid, "--yes", "--json")
     r = _json(c)
     assert c.returncode != 0 and r["ok"] is False and r["unverified"], c.stdout + c.stderr

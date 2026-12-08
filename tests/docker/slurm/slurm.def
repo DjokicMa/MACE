@@ -1,0 +1,44 @@
+Bootstrap: docker
+From: ubuntu:24.04
+
+# The MACE SLURM test cluster for Singularity (SingularityCE 4 or Apptainer), user space: no root at run time,
+# every daemon (MariaDB, munged, slurmdbd, slurmctld, slurmd) runs as the user who starts the two instances, `head`
+# and `compute`, which share the host's network. Build it from the repository root (the %files sources are
+# relative to it), without root:
+#   singularity build --fakeroot <image>.sif tests/docker/slurm/slurm.def
+# Fetched at build time, never committed: Ubuntu 24.04's slurm-wlm, slurmdbd, munge and MariaDB packages and MACE's
+# Python requirements from PyPI. tests/docker/README.md (Run) starts it.
+
+%files
+    requirements.txt /opt/mace-build/requirements.txt
+    tests/docker/stub_install.sh /opt/mace-build/stub_install.sh
+    tests/docker/slurm/slurm.conf /etc/mace-cluster/slurm.conf
+    tests/docker/slurm/entrypoint.sh /usr/local/bin/mace-cluster-entrypoint
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends slurm-wlm slurmdbd munge mariadb-server mariadb-client \
+        python3 python3-venv ca-certificates procps util-linux
+    rm -rf /var/lib/apt/lists/*
+    python3 -m venv /opt/venv
+    /opt/venv/bin/pip install --no-cache-dir -r /opt/mace-build/requirements.txt
+    sh /opt/mace-build/stub_install.sh
+    chmod 0755 /usr/local/bin/mace-cluster-entrypoint
+    # %files keeps the checkout's modes (0640 under umask 027); the daemons' user reads the template at run time
+    chmod 0644 /etc/mace-cluster/slurm.conf
+    # no munge key in the image: the head instance makes one in the run folder at its first start
+
+%environment
+    export PATH=/opt/venv/bin:$PATH
+    export MACE_CLUSTER_MODE=userspace
+    export SLURM_CONF=/shared/state/etc/slurm.conf
+    export EBROOTCRYSTAL=/opt/crystal-stub
+    export SCRATCH=/shared/scratch
+    export PYTHONDONTWRITEBYTECODE=1
+
+%startscript
+    exec /usr/local/bin/mace-cluster-entrypoint "$@"
+
+%labels
+    Description MACE SLURM test cluster (user space)

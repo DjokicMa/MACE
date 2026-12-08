@@ -1,0 +1,148 @@
+CIF to D12 Converter for CRYSTAL23
+============================================================
+Enhanced by Marcus Djokic
+
+
+============================================================
+DEFAULT RECOMMENDED SETTINGS FOR CRYSTAL23
+============================================================
+
+### SYMMETRY SETTINGS ###
+Symmetry handling: CIF (Use symmetry as defined in the CIF file)
+Trigonal axes: AUTO (Use setting as detected in CIF)
+High symmetry space groups: AUTO (Use origin as detected in CIF)
+Atom writing: Unique atoms only (use symmetry operations)
+
+### CALCULATION SETTINGS ###
+Dimensionality: 3D (bulk) (detected): CRYSTAL
+Calculation type: OPT (Geometry optimization)
+Optimization type: FULLOPTG - cell and atoms
+Optimization parameters:
+  - TOLDEG: 0.0003 (RMS of gradient)
+  - TOLDEX: 0.0012 (RMS of displacement)
+  - TOLDEE: 7 (Energy convergence)
+  - MAXCYCLE: 800 (Max optimization steps)
+  - MAXTRADIUS: Not set (default)
+
+### BASIS SET AND DFT SETTINGS ###
+Method: DFT
+Basis set type: INTERNAL
+Basis set: POB-TZVP-REV2 (Triple-ζ + polarization, revised)
+DFT functional: HSE06-D3 (Screened hybrid with D3 dispersion)
+DFT grid: XLGRID (Extra large grid, most accurate)
+Spin polarized: Yes
+Fermi smearing: No
+
+### SCF SETTINGS ###
+Tolerances: TOLINTEG=7 7 7 7 14, TOLDEE=7
+SCF method: DIIS
+SCF max cycles: 800
+FMIXING: 30%
+
+Do you want to use these default settings? [Y/n] NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set (spin-polarized, no starting pattern)
+  2: Nonmagnetic (no spin)
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select Magnetic order (1-6) [1]: 
+============================================================
+BASIS SET SELECTION
+============================================================
+Even with default settings, you can choose your preferred basis set type.
+
+=== BASIS SET SELECTION ===
+
+Basis set type:
+1: EXTERNAL - Full-core and ECP basis sets (recommended)
+   - DZVP-REV2 / TZVP-REV2
+   - Consistent quality across periodic table
+   - ECPs for elements 37-99
+2: INTERNAL - CRYSTAL built-in basis sets
+   - Various options with different coverage
+   - Some limitations for heavy elements
+
+Select basis set type (default: 2):
+Enter your choice: 
+Available internal basis sets:
+
+--- STANDARD BASIS SETS ---
+1: STO-3G - Pople's standard minimal basis set (3 Gaussian function contractions)
+   Elements: H-I | Core: All-electron
+2: STO-6G - Pople's standard minimal basis set (6 Gaussian function contractions)
+   Elements: H-Kr | Core: All-electron
+3: POB-DZVP - POB Double-ζ + polarization basis set
+   Elements: H-Br, In, W | Core: All-electron (H-Ar), ECP (K-Br, In, W)
+4: POB-DZVPP - POB Double-ζ + double set of polarization functions
+   Elements: H-Br, In, Bi | Core: All-electron (H-Ar), ECP (K-Br, In, Bi)
+5: POB-TZVP - POB Triple-ζ + polarization basis set
+   Elements: H-Br, In, Bi | Core: All-electron (H-Ar), ECP (K-Br, In, Bi)
+6: POB-DZVP-REV2 - POB-REV2 Double-ζ + polarization basis set
+   Elements: H-Br | Core: All-electron (H-Ar), ECP (K-Br)
+7: POB-TZVP-REV2 - POB-REV2 Triple-ζ + polarization basis set
+   Elements: H-Br, Rb-I, Cs-Ba, Hf-Po | Core: All-electron (H-Ar), ECP (K-Br, Rb-I, Cs-Ba, Hf-Po)
+
+--- ADDITIONAL BASIS SETS ---
+8: MINIS - Minimal basis set; primarily for testing and preliminary calculations
+   Elements: H-Kr | Core: All-electron
+9: 6-31G* - Split-valence double-zeta with polarization
+   Elements: H-Zn | Core: All-electron
+10: def2-SV(P) - Split-valence with polarization on heavy atoms
+   Elements: H-Rn | Core: All-electron (H-Kr), ECP (Rb-Rn)
+11: def2-SVP - Split-valence with polarization; widely used
+   Elements: H-Rn | Core: All-electron (H-Kr), ECP (Rb-Rn)
+12: def-TZVP - Triple-zeta valence with polarization
+   Elements: H-Rn | Core: All-electron (H-Kr), ECP (Rb-Rn)
+13: def2-TZVP - Enhanced triple-zeta valence with polarization
+   Elements: H-Rn | Core: All-electron (H-Kr), ECP (Rb-Rn)
+
+Select internal basis set (default: 7):
+Enter your choice: 
+--- Selected Options Summary ---
+Method: DFT
+Functional: HSE06-D3
+Dimensionality: 3D (bulk) (detected): CRYSTAL
+Calculation type: OPT
+Optimization type: FULLOPTG - cell and atoms
+Symmetry handling: CIF
+Basis set type: INTERNAL
+Basis set: POB-TZVP-REV2
+DFT grid: XLGRID
+Spin polarized: Yes
+Tolerances:
+  - TOLINTEG: 7 7 7 7 14
+  - TOLDEE: 7
+SCF method: DIIS
+SCF maxcycle: 800
+FMIXING: 30%
+-------------------------------
+
+Save these options to cif2d12_options.json? Later --batch runs in this folder use them. [Y/n] [OK] Saved options to cif2d12_options.json
+Found 1 CIF file to process
+Processing ./NiO.cif...
+
+Using CIF symmetry - verifying with spglib and reducing to asymmetric unit...
+
+Symmetry Analysis Results:
+  CIF space group: 225
+  spglib detected: 225 (Fm-3m (225))
+[OK] Space group verification successful!
+
+Asymmetric Unit Analysis:
+  Original atoms: 8
+  Unique atoms: 2
+  Symmetry operations: 192
+  Expected multiplicity: 4.0
+
+Asymmetric unit atoms (with original indices):
+  1: Ni at (0.000000, 0.000000, 0.000000) [orig #1, 4 equivalent]
+  2: O at (0.500000, 0.500000, 0.500000) [orig #5, 4 equivalent]
+
+Performing symmetry validation...
+[OK] Symmetry validation: Generated 384 positions from 2 asymmetric atoms
+  Original structure had 8 atoms
+[OK] Successfully reduced structure to asymmetric unit.
+[OK] Created ./NiO_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12

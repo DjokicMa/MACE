@@ -1,0 +1,470 @@
+[
+ {
+  "model": 0,
+  "case": "no_flag",
+  "accept_academic": false,
+  "yes": false,
+  "tty": true,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 0,
+  "case": "no_flag_yes",
+  "accept_academic": false,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 0,
+  "case": "tty_typed",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "ACADEMIC",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 0,
+  "case": "tty_typed_padded",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "  ACADEMIC \n",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 0,
+  "case": "tty_wrong_word",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "academic",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 0,
+  "case": "tty_empty",
+  "accept_academic": true,
+  "yes": true,
+  "tty": true,
+  "answer": "",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 0,
+  "case": "nontty_no_yes",
+  "accept_academic": true,
+  "yes": false,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "stdin is not a terminal: pass --yes with --accept-academic-license.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 0,
+  "case": "nontty_yes",
+  "accept_academic": true,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake Academic Model is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://example.org/ASL.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "flag"
+ },
+ {
+  "model": 1,
+  "case": "no_flag",
+  "accept_academic": false,
+  "yes": false,
+  "tty": true,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 1,
+  "case": "no_flag_yes",
+  "accept_academic": false,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 1,
+  "case": "tty_typed",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "ACADEMIC",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (CC-BY-NC-4.0 – custom); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 1,
+  "case": "tty_typed_padded",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "  ACADEMIC \n",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (CC-BY-NC-4.0 – custom); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 1,
+  "case": "tty_wrong_word",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "academic",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (CC-BY-NC-4.0 – custom); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 1,
+  "case": "tty_empty",
+  "accept_academic": true,
+  "yes": true,
+  "tty": true,
+  "answer": "",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (CC-BY-NC-4.0 – custom); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 1,
+  "case": "nontty_no_yes",
+  "accept_academic": true,
+  "yes": false,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "stdin is not a terminal: pass --yes with --accept-academic-license.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 1,
+  "case": "nontty_yes",
+  "accept_academic": true,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nFake No URL é is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the CC-BY-NC-4.0 – custom (). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "flag"
+ },
+ {
+  "model": 2,
+  "case": "no_flag",
+  "accept_academic": false,
+  "yes": false,
+  "tty": true,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 2,
+  "case": "no_flag_yes",
+  "accept_academic": false,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 2,
+  "case": "tty_typed",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "ACADEMIC",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 2,
+  "case": "tty_typed_padded",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "  ACADEMIC \n",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 2,
+  "case": "tty_wrong_word",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "academic",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 2,
+  "case": "tty_empty",
+  "accept_academic": true,
+  "yes": true,
+  "tty": true,
+  "answer": "",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 2,
+  "case": "nontty_no_yes",
+  "accept_academic": true,
+  "yes": false,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "stdin is not a terminal: pass --yes with --accept-academic-license.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 2,
+  "case": "nontty_yes",
+  "accept_academic": true,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF24 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "flag"
+ },
+ {
+  "model": 3,
+  "case": "no_flag",
+  "accept_academic": false,
+  "yes": false,
+  "tty": true,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 3,
+  "case": "no_flag_yes",
+  "accept_academic": false,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use (in the GUI: tick the acknowledgment under the license text).\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 3,
+  "case": "tty_typed",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "ACADEMIC",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 3,
+  "case": "tty_typed_padded",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "  ACADEMIC \n",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "typed"
+ },
+ {
+  "model": 3,
+  "case": "tty_wrong_word",
+  "accept_academic": true,
+  "yes": false,
+  "tty": true,
+  "answer": "academic",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 3,
+  "case": "tty_empty",
+  "accept_academic": true,
+  "yes": true,
+  "tty": true,
+  "answer": "",
+  "asked": [
+   "Type ACADEMIC to confirm: I will use this model for academic, non-commercial work only, under its license (ASL); MACE tags every result made with it \"(academic license)\".\n> "
+  ],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "Not confirmed: nothing was downloaded.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 3,
+  "case": "nontty_no_yes",
+  "accept_academic": true,
+  "yes": false,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n",
+   "stdin is not a terminal: pass --yes with --accept-academic-license.\n"
+  ],
+  "returns": null
+ },
+ {
+  "model": 3,
+  "case": "nontty_yes",
+  "accept_academic": true,
+  "yes": true,
+  "tty": false,
+  "answer": null,
+  "asked": [],
+  "out": [
+   "\nMACE-OFF23 medium (ACEsuit mace-torch) is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the ASL (https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md). It is never a default, never chosen by auto, and every result made with it is tagged \"(academic license)\".\n"
+  ],
+  "returns": "flag"
+ }
+]

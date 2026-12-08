@@ -1,0 +1,1116 @@
+{
+ "grid": [
+  "Regular Calculations",
+  [
+   "1",
+   "SP",
+   false
+  ],
+  [
+   "2",
+   "OPT",
+   false
+  ],
+  [
+   "3",
+   "FREQ",
+   true
+  ],
+  "Properties Calculations",
+  [
+   "1",
+   "BAND",
+   true
+  ],
+  [
+   "2",
+   "DOSS",
+   true
+  ]
+ ],
+ "sections": [
+  {
+   "id": "structure",
+   "label": "Structure",
+   "rows": [
+    {
+     "label": "Atoms across a cell boundary",
+     "line": "Default 1 - touching · MACE",
+     "options": [
+      [
+       null,
+       "1 - touching",
+       false
+      ],
+      [
+       null,
+       "2 - nearest",
+       false
+      ],
+      [
+       null,
+       "3 - off",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Vacuum",
+     "line": "Default 20 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Contact margin",
+     "line": "Default 2.5 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Periodic directions written",
+     "line": "Default 2 - 2D · your dimensionality answer",
+     "options": [
+      [
+       null,
+       "1 - 3D",
+       false
+      ],
+      [
+       null,
+       "2 - 2D",
+       false
+      ],
+      [
+       null,
+       "3 - 1D",
+       false
+      ],
+      [
+       null,
+       "4 - 0D",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Isolated-system treatment",
+     "line": "Default 5 - 2D (slab Coulomb cutoff) · from the structure",
+     "options": [
+      [
+       null,
+       "1 - None",
+       false
+      ],
+      [
+       null,
+       "2 - Makov-Payne (not available)",
+       true
+      ],
+      [
+       null,
+       "3 - Martyna-Tuckerman",
+       false
+      ],
+      [
+       null,
+       "4 - ESM (effective screening medium)",
+       false
+      ],
+      [
+       null,
+       "5 - 2D (slab Coulomb cutoff)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Symmetry",
+     "line": "Not set: MACE uses symmetry",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Use symmetry",
+       false
+      ],
+      [
+       null,
+       "2 - Off (nosym)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Written cell",
+     "line": "Not set: MACE writes the 2D, 1D or 0D box it builds",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Primitive",
+       false
+      ],
+      [
+       null,
+       "2 - Conventional",
+       false
+      ],
+      [
+       null,
+       "3 - As given",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Symmetry tolerance",
+     "line": "Not set: MACE uses 1e-5 Å",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "No time-reversal k reduction",
+     "line": "Not set: pw.x uses No",
+     "options": null,
+     "switch": false,
+     "tier": "advanced"
+    },
+    {
+     "label": "FFT grid ignores fractional translations",
+     "line": "Not set: pw.x uses No",
+     "options": null,
+     "switch": false,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "method",
+   "label": "Method",
+   "rows": [
+    {
+     "label": "Method type",
+     "line": "Default 2 - Density Functional Theory (DFT) · MACE",
+     "options": [
+      [
+       null,
+       "1 - Hartree-Fock (HF) (not available)",
+       true
+      ],
+      [
+       null,
+       "2 - Density Functional Theory (DFT)",
+       false
+      ],
+      [
+       null,
+       "3 - Post-HF (not available)",
+       true
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Functional",
+     "line": "Default Hybrid 4 - HSE06 · MACE (pw.x: from the pseudopotentials)",
+     "options": [
+      [
+       "1 - LDA/LSD Functionals",
+       "1 - SVWN",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "1 - BLYP",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "2 - PBE",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "3 - PBESOL",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "4 - PWGGA",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "5 - SOGGA",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "6 - WCGGA",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "7 - vdW-DF (nonlocal vdW)",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "8 - vdW-DF2 (nonlocal vdW)",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "9 - vdW-DF-cx (nonlocal vdW)",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "10 - optB88-vdW (nonlocal vdW)",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "11 - rVV10 (nonlocal vdW)",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "1 - SCAN",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "2 - r2SCAN",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "3 - SCAN0",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "1 - B3LYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "2 - PBE0",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "3 - PBESOL0",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "4 - HSE06",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "5 - HSEsol",
+       false
+      ],
+      [
+       "5 - Composite (3c)",
+       "none in Quantum ESPRESSO",
+       true
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Dispersion correction",
+     "line": "Default 2 - D3(BJ) · MACE (pw.x: None)",
+     "options": [
+      [
+       null,
+       "1 - None",
+       false
+      ],
+      [
+       null,
+       "2 - D3(BJ)",
+       false
+      ],
+      [
+       null,
+       "3 - D3(BJ) + three-body",
+       false
+      ],
+      [
+       null,
+       "4 - D3(zero)",
+       false
+      ],
+      [
+       null,
+       "5 - D3(zero) + three-body",
+       false
+      ],
+      [
+       null,
+       "6 - D2",
+       false
+      ],
+      [
+       null,
+       "7 - TS (Tkatchenko-Scheffler) (not available)",
+       true
+      ],
+      [
+       null,
+       "8 - MBD (many-body)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Pseudopotentials",
+     "line": "Default PseudoDojo 2 - PBE v0.4.1 · MACE's default for the functional",
+     "options": [
+      [
+       "1 - PseudoDojo (norm-conserving)",
+       "1 - PBE v0.5",
+       false
+      ],
+      [
+       "1 - PseudoDojo (norm-conserving)",
+       "2 - PBE v0.4.1",
+       false
+      ],
+      [
+       "1 - PseudoDojo (norm-conserving)",
+       "3 - PBEsol v0.4.1",
+       false
+      ],
+      [
+       "2 - Your own",
+       "1 - Folder (pseudo_dir)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Wavefunction cutoff",
+     "line": "Default 2 - Family hint: normal · MACE",
+     "options": [
+      [
+       null,
+       "1 - Family hint: low",
+       false
+      ],
+      [
+       null,
+       "2 - Family hint: normal",
+       false
+      ],
+      [
+       null,
+       "3 - Family hint: high",
+       false
+      ],
+      [
+       null,
+       "4 - Custom…",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Charge-density cutoff",
+     "line": "Not set: 4 × wavefunction cutoff",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Spin polarized",
+     "line": "Default Yes · MACE (pw.x: No)",
+     "options": null,
+     "switch": true,
+     "tier": "basic"
+    },
+    {
+     "label": "Magnetic order",
+     "line": "Not set: pw.x decides",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Nonmagnetic",
+       false
+      ],
+      [
+       null,
+       "2 - Ferromagnetic",
+       false
+      ],
+      [
+       null,
+       "3 - Antiferromagnetic",
+       false
+      ],
+      [
+       null,
+       "4 - Ferrimagnetic",
+       false
+      ],
+      [
+       null,
+       "5 - Custom",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Search in",
+     "line": "Not set: pw.x decides",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - This cell",
+       false
+      ],
+      [
+       null,
+       "2 - Cells up to 2× the primitive cell",
+       false
+      ],
+      [
+       null,
+       "3 - Cells up to 4× the primitive cell",
+       false
+      ],
+      [
+       null,
+       "4 - A supercell…",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Supercell",
+     "line": "Not set: pw.x decides",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Orderings",
+     "line": "Not set: pw.x decides",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Also write the ferromagnetic state",
+     "line": "Not set: pw.x decides",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Also write the nonmagnetic calculation",
+     "line": "Not set: pw.x decides",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Starting moments",
+     "line": "Not set: pw.x decides",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Symmetry tolerance",
+     "line": "Not set: pw.x decides",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Starting magnetization per element or site",
+     "line": "Not set: from the file's moments, else Starting magnetization",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Starting magnetization",
+     "line": "Default 0.1 · MACE (pw.x: 0)",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Locked spin difference (nα − nβ)",
+     "line": "Not set: the moment floats",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Smearing for a floating moment",
+     "line": "Default 0.005 Ry · MACE (pw.x: 0 Ry)",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Number of bands",
+     "line": "Not set: pw.x chooses",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Screening parameter",
+     "line": "Not set: pw.x uses 0.106 bohr⁻¹",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Exact-exchange fraction",
+     "line": "Not set: pw.x uses the functional's own",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Divergence treatment",
+     "line": "Not set: pw.x uses Gygi-Baldereschi",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Gygi-Baldereschi",
+       false
+      ],
+      [
+       null,
+       "2 - Spherical cutoff",
+       false
+      ],
+      [
+       null,
+       "3 - Wigner-Seitz cutoff",
+       false
+      ],
+      [
+       null,
+       "4 - None",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "G = 0 extrapolation",
+     "line": "Not set: pw.x uses Yes",
+     "options": null,
+     "switch": true,
+     "tier": "advanced"
+    },
+    {
+     "label": "Exact-exchange q mesh",
+     "line": "Not set: pw.x uses the k-point mesh",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Coulomb correction cutoff",
+     "line": "Not set: pw.x uses 0 Ry",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Exact-exchange cutoff",
+     "line": "Not set: pw.x uses the charge-density cutoff",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "kpoints_scf",
+   "label": "k-points and SCF",
+   "rows": [
+    {
+     "label": "k-point mesh",
+     "line": "Default 1 - Automatic from the cell · from the structure",
+     "options": [
+      [
+       null,
+       "1 - Automatic from the cell",
+       false
+      ],
+      [
+       null,
+       "2 - From a k spacing…",
+       false
+      ],
+      [
+       null,
+       "3 - Custom mesh…",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "SCF tolerances",
+     "line": "Default 1 - Standard (1e-7 Ry) · MACE",
+     "options": [
+      [
+       null,
+       "0 - Loose (1e-6 Ry)",
+       false
+      ],
+      [
+       null,
+       "1 - Standard (1e-7 Ry)",
+       false
+      ],
+      [
+       null,
+       "2 - Tight (1e-9 Ry)",
+       false
+      ],
+      [
+       null,
+       "3 - Very tight (1e-11 Ry)",
+       false
+      ],
+      [
+       null,
+       "4 - Custom…",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "SCF max cycles",
+     "line": "Default 300 · MACE (pw.x: 100)",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Smearing",
+     "line": "Default No · pw.x default",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Smearing width",
+     "line": "Default 0.02 Ry · MACE (pw.x: 0 Ry)",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Smearing type",
+     "line": "Not set: MACE writes Fermi-Dirac",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Gaussian",
+       false
+      ],
+      [
+       null,
+       "2 - Methfessel-Paxton",
+       false
+      ],
+      [
+       null,
+       "3 - Marzari-Vanderbilt (cold)",
+       false
+      ],
+      [
+       null,
+       "4 - Fermi-Dirac",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Smearing temperature",
+     "line": "Not set: from the smearing width",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Mixing factor",
+     "line": "Not set: pw.x uses 0.7",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Mixing mode",
+     "line": "Not set: pw.x uses Plain",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Plain",
+       false
+      ],
+      [
+       null,
+       "2 - Thomas-Fermi (TF)",
+       false
+      ],
+      [
+       null,
+       "3 - Local Thomas-Fermi",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Mixing history",
+     "line": "Not set: pw.x uses 8",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Eigensolver",
+     "line": "Not set: pw.x uses Davidson",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Davidson",
+       false
+      ],
+      [
+       null,
+       "2 - Conjugate gradient",
+       false
+      ],
+      [
+       null,
+       "3 - PPCG",
+       false
+      ],
+      [
+       null,
+       "4 - ParO",
+       false
+      ],
+      [
+       null,
+       "5 - RMM-DIIS + Davidson",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Starting wavefunctions",
+     "line": "Not set: pw.x uses Atomic + random",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Atomic",
+       false
+      ],
+      [
+       null,
+       "2 - Atomic + random",
+       false
+      ],
+      [
+       null,
+       "3 - Random",
+       false
+      ],
+      [
+       null,
+       "4 - From file",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Starting potential",
+     "line": "Not set: pw.x uses Atomic",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - Atomic",
+       false
+      ],
+      [
+       null,
+       "2 - From file",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Stop when the SCF fails",
+     "line": "Not set: pw.x uses Yes",
+     "options": null,
+     "switch": true,
+     "tier": "advanced"
+    },
+    {
+     "label": "Outer exact-exchange cycles",
+     "line": "Not set: pw.x uses 100",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Disk I/O",
+     "line": "Not set: MACE writes Low",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "1 - High",
+       false
+      ],
+      [
+       null,
+       "2 - Medium",
+       false
+      ],
+      [
+       null,
+       "3 - Low",
+       false
+      ],
+      [
+       null,
+       "4 - No wavefunctions",
+       false
+      ],
+      [
+       null,
+       "5 - Minimal",
+       false
+      ],
+      [
+       null,
+       "6 - None",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Time limit",
+     "line": "Not set: pw.x uses 1e7 s",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Dense FFT grid",
+     "line": "Not set: pw.x chooses",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Smooth FFT grid",
+     "line": "Not set: pw.x chooses",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "charge",
+   "label": "Charged system",
+   "rows": [
+    {
+     "label": "Net charge",
+     "line": "Not set: pw.x uses 0 (neutral)",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    }
+   ],
+   "switch": null
+  },
+  {
+   "id": "soc",
+   "label": "Spin-orbit coupling",
+   "rows": [],
+   "switch": null
+  },
+  {
+   "id": "pw_keys",
+   "label": "Other pw.x keys",
+   "rows": [],
+   "switch": "basic"
+  },
+  {
+   "id": "Options file (JSON)",
+   "label": null,
+   "rows": [],
+   "switch": null
+  }
+ ],
+ "steps": [
+  "1Structure",
+  "2Settings",
+  "3Save"
+ ],
+ "top": [
+  {
+   "label": "Code",
+   "options": [
+    [
+     "Gaussian-type orbitals (DFT/HF)",
+     "CRYSTAL23",
+     false
+    ],
+    [
+     "Plane waves (DFT)",
+     "Quantum ESPRESSO",
+     false
+    ],
+    [
+     "Classical force fields (MD)",
+     "LAMMPS",
+     false
+    ]
+   ]
+  },
+  {
+   "label": "Dimensionality",
+   "options": [
+    [
+     null,
+     "1 - 3D (bulk)",
+     false
+    ],
+    [
+     null,
+     "2 - 2D (slab) (detected)",
+     false
+    ],
+    [
+     null,
+     "3 - 1D (polymer)",
+     false
+    ],
+    [
+     null,
+     "4 - 0D (molecule)",
+     false
+    ]
+   ]
+  }
+ ]
+}

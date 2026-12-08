@@ -41,7 +41,7 @@ def test_cube_engine_does_not_import_plotly_express():
     )
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert "BAD=" in r.stdout and r.stdout.strip() == "BAD="
+    assert r.stdout.strip().splitlines()[-1] == "BAD="
 
 
 def test_cube_entry_registered():
@@ -79,6 +79,7 @@ def test_engine_args_screen_rejects_output_flags():
 
 def test_plot_cube_writes_html_for_real_cube(tmp_path):
     pytest.importorskip("plotly", reason="cube/FREQ rendering needs the optional plotly package")
+    pytest.importorskip("skimage", reason="the isosurface view needs scikit-image (requirements-optional.txt)")
     cube = find_data("ECH3POT3/*.CUBE")
     cfg = cube_h.configure_cube_plot(interactive=False)
     cfg["view"] = "iso"

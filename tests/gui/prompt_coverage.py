@@ -51,10 +51,16 @@ UNANSWERED = {
     ("d12_interactive.py", "Select system dimensionality (default"): (NOT_REACHABLE, "opt2d12: cif2d12's questions (a field there)"),
     ("d12_interactive.py", "Use these default symmetry settings?"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: a gate)"),
     ("d12_interactive.py", "Select symmetry handling (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: a field)"),
-    ("d12_interactive.py", "Atom writing options (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: known)"),
-    ("d12_interactive.py", "Validate symmetry operations?"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: known)"),
-    ("d12_interactive.py", "Trigonal axes preference (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: known)"),
-    ("d12_interactive.py", "Select origin choice (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: known)"),
+    ("d12_interactive.py", "Atom writing options (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: a row)"),
+    ("d12_interactive.py", "Validate symmetry operations?"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: a row)"),
+    ("d12_interactive.py", "Trigonal axes preference (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: a row)"),
+    ("d12_interactive.py", "Select origin choice (default"): (NOT_REACHABLE, "opt2d12: shared mode only (cif2d12: a row)"),
+    ("d12_interactive.py", "Non-standard setting (default"): (NOT_REACHABLE, "opt2d12: asked for a CIF only (cif2d12: a row; mace convert's REFUSE answer: test_fix_p456k_symmetry.py)"),
+    ("d12_interactive.py", "Setting the CIF's coordinates are in [as the file says]"): (NOT_REACHABLE, "opt2d12: asked for a CIF only (cif2d12: a row)"),
+    ("d12_interactive.py", "Symmetry of the molecule (default"): (NOT_REACHABLE, "opt2d12: asked for a structure file only (cif2d12: a row)"),
+    ("d12_interactive.py", "Point group number (1-47)"): (NOT_REACHABLE, "opt2d12: asked for a structure file only (cif2d12: a row)"),
+    ("d12_interactive.py", "Symmetry of the chain (default"): (NOT_REACHABLE, "opt2d12: asked for a structure file only (cif2d12: a row)"),
+    ("d12_interactive.py", "Rod group number (1-99)"): (NOT_REACHABLE, "opt2d12: asked for a structure file only (cif2d12: a row)"),
     # interactive_d12_configuration() and what only it calls: not called by either CLI
     ("d12_interactive.py", "Configure print options?"): (NOT_REACHABLE, "interactive_d12_configuration(): not called"),
     ("d12_interactive.py", "Enter choices (e.g., 1 3 5)"): (NOT_REACHABLE, "configure_print_options(): only from interactive_d12_configuration()"),
@@ -67,6 +73,9 @@ UNANSWERED = {
     ("d12_interactive.py", "Position (x y z)"): (NOT_REACHABLE, "configure_ghost_atoms(): only from interactive_d12_configuration()"),
     ("d12_interactive.py", "Atom numbers to convert"): (NOT_REACHABLE, "configure_ghost_atoms(): only from interactive_d12_configuration()"),
     ("d12_interactive.py", "Pressure in GPa"): (NOT_REACHABLE, "configure_external_pressure(): only from interactive_d12_configuration()"),
+    # CRY-KW1: each question is a row on its own route; the other route shares the file but never asks it
+    ("d12_interactive.py", "Restart from parent density (GUESSP)?"): (NOT_REACHABLE, "cif2d12: get_calculation_options_from_current() is opt2d12's (its guessp_restart row answers it there)"),
+    ("d12_constants.py", "k-point mesh (SHRINK): auto"): (NOT_REACHABLE, "opt2d12: ask_k_mesh() is called by convert's get_calculation_options_new() only (its k_mesh row answers it there)"),
     # d12_calc_basic.py
     ("d12_calc_basic.py", "Use tight convergence for SP calculation?"): (NOT_REACHABLE, "configure_single_point(): imported, not called"),
     ("d12_calc_basic.py", "Continue with geometry optimization?"): (NOT_REACHABLE, "is_already_optimized=True: no caller passes it"),
@@ -80,7 +89,7 @@ UNANSWERED = {
     ("d12_constants.py", "Enable Fermi smearing?"): (NOT_REACHABLE, "configure_smearing(): not called"),
     ("d12_constants.py", "Smearing width [0.005]"): (NOT_REACHABLE, "configure_smearing(): not called"),
     # opt2d3 (CRYSTALOptToD3.py): Setup passes -i (one .out), -t and --save-config
-    ("CRYSTALOptToD3.py", "Select type (1-7)"): (NOT_REACHABLE, "no -t only (Setup passes it)"),
+    ("CRYSTALOptToD3.py", "Select type (1-10)"): (NOT_REACHABLE, "no -t only (Setup passes it)"),
     ("CRYSTALOptToD3.py", "Use same configuration for all files?"): (NOT_REACHABLE, "a directory of outputs only"),
     ("CRYSTALOptToD3.py", "Save this configuration for future use?"): (NOT_REACHABLE, "--save-config answers it / directory only"),
     ("CRYSTALOptToD3.py", "Enter CRYSTAL output file path"): (NOT_REACHABLE, "no -i only (Setup passes it)"),
@@ -103,10 +112,8 @@ UNANSWERED = {
     ("d3_interactive.py", "Enter atom numbers (e.g., 1 3 5)"): (NO_DEFAULT, "DOSS atom selection 2 (Enter falls back to atom 1)"),
     ("d3_interactive.py", "Enter projection specification"): (NO_DEFAULT, "DOSS manual projections"),
     ("d3_interactive.py", "Enter atom numbers: "): (NO_DEFAULT, "POTC at chosen atoms (Calculate at all atoms? No)"),
-    ("d3_interactive.py", "Minimum μ (eV, absolute)"): (NO_DEFAULT, "TRANSPORT from an output with no trustworthy E_F "
-                                                               "(a spin-locked SCF with no BAND or DOSS run beside it): "
-                                                               "absolute chemical potentials, never a guessed -2..+2 eV"),
-    ("d3_interactive.py", "Maximum μ (eV, absolute)"): (AFTER_A_STOP, "after Minimum μ (eV, absolute)"),
+    # TRANSPORT's "Minimum/Maximum μ (eV, absolute)" (no trustworthy E_F) are Setup rows with no default
+    # (setup.AbsoluteMuField): their rules match them, and unanswered the run stops for both energies
 
     # ---------------------------------------------------------------- reachable only past a stop
     ("d12_constants.py", "Try again? [Y/n]"): (AFTER_A_STOP, "after the custom basis directory path"),
@@ -129,4 +136,57 @@ UNANSWERED = {
     ("d3_interactive.py", "Segment X (e.g., 'G X')"): (AFTER_A_STOP, "after Number of path segments"),
     ("d3_interactive.py", "Shrink factor for k-points [X]"): (AFTER_A_STOP, "after Number of path segments"),
     ("d3_interactive.py", "fractional coordinates (will be scaled by shrink factor)"): (AFTER_A_STOP, "after Number of path segments"),
+}
+
+# The questions Setup still answers with Enter on purpose (setup.KNOWN_QUESTIONS), each with its reason and the decision
+# 58 coverage row it belongs to (P2-2: GUI Setup leaves TUI-only settings at their default). Every other question the
+# CLIs ask on Setup's routes is a form row (setup.FIELDS, setup.CLI_ROWS); tests/test_d58_crystal_map.py checks that
+# KNOWN_QUESTIONS holds these patterns and no other.
+ENTER_ONLY = {
+    "cif2d12": {
+        r"Select functional category": ("the Functional row's first menu (the row answers both menus)", "P2-2"),
+        r"Select Hartree-Fock category": ("the Functional row's first menu for a Hartree-Fock method", "P2-2"),
+        r"Select Hartree-Fock method": ("the Functional row's second menu for a Hartree-Fock method", "P2-2"),
+        r"Save these options to .+\? Later --batch runs .+ use them\.": (
+            "Setup writes its own settings file", "P2-2"),
+        r"Write it in layer group 1 \(every atom\)\?": ("a slab off its layer group's origin: Enter writes layer group 1",
+                                                     "P2-2"),
+        r"Use original CIF space group.*Select option \(default": ("the CIF's own group, the batch default", "P2-2"),
+        r"Use the 'reduced' structure anyway\?": ("no smaller asymmetric unit: the full set either way", "P2-2"),
+        r"Match found with tolerance.*Use tolerance \S+\?": ("after a non-default space-group answer", "P2-2"),
+        r"Final choice \(default": ("after a non-default space-group answer", "P2-2"),
+    },
+    "opt2d12": {
+        r"Select functional category": ("the Functional row's first menu (the row answers both menus)", "P2-2"),
+        r"Select Hartree-Fock category": ("the Functional row's first menu for a Hartree-Fock method", "P2-2"),
+        r"Select Hartree-Fock method": ("the Functional row's second menu for a Hartree-Fock method", "P2-2"),
+        r"Select basis set type": ("the Basis set row answers it (the type follows from the set)", "P2-2"),
+        r"Select (internal|external) basis set": ("the Basis set row answers it", "P2-2"),
+        r"Enter another functional, 'm' to choose from the menu, or press Enter to use":
+            ("a parent functional MACE cannot identify: Enter uses HSE06, as the CLI says", "P2-2"),
+    },
+    "opt2d3": {
+        r"Select crystal system:": ("BAND's template route: the Band path row and the k-path editor", "P2-2"),
+        r"Available templates:.*Select template \(": ("BAND's template route: the Band path row", "P2-2"),
+        r"Use mixed label/coordinate segments\?": ("BAND's template route: the k-path editor", "P2-2"),
+        r"Segment format:.*Select format \(1-2\)": ("BAND's template route: the k-path editor", "P2-2"),
+        r"Number of bands (below|above) Fermi": ("the Bands row's window choice", "P2-2"),
+        r"First band \[": ("the Bands row's index choice", "P2-2"),
+        r"Last band \[": ("the Bands row's index choice", "P2-2"),
+        r"Print eigenvalues to output\?": ("output only: no stored result reads it", "P2-2"),
+        r"Atom selection:.*Select \(1-2\)": ("the Projections row's atom choice", "P2-2"),
+        r"(Lower|Upper) energy limit \(eV (below|above) Fermi\)": ("the Energy range row", "P2-2"),
+        r"Output format:.*Select format \(1-2\)": ("output only: Setup reads DOSS.DAT", "P2-2"),
+        r"Print integrated DOS to output\?": ("output only: no stored result reads it", "P2-2"),
+        r"Coordinate type \(F\)ractional or \(C\)artesian": ("a 2D charge map's points: per-map geometry", "P2-2"),
+        r"Number of points along the B-A segment": ("a 2D charge map's points: per-map geometry", "P2-2"),
+        r"Define points:.*Select option \(1-3\)": ("POTC's points: per-run geometry", "P2-2"),
+        r"Calculate at all atoms\?": ("POTC's points: per-run geometry", "P2-2"),
+        r"Z (minimum|maximum) \(bohr\)": ("POTC's planes: per-run geometry", "P2-2"),
+        r"Number of planes \[": ("POTC's planes: per-run geometry", "P2-2"),
+        r"Half thickness of the volume": ("POTC's volume: per-run geometry", "P2-2"),
+        r"(^|\n)Number of points( in file)?: ": ("POTC's custom points: the points have no default", "P2-2"),
+        r"will fail without the wavefunction file.*Continue anyway\?": ("No, the CLI's default; its refusal shows", "P2-2"),
+        r"Edit the band k-path \(reorder, reverse, remove or add points\)\?": ("the k-path editor answers it", "P2-2"),
+    },
 }

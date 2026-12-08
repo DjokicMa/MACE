@@ -101,7 +101,7 @@ def test_usage_does_not_repeat_the_command_list():
     rc, out, err = _mace("--no-banner", "--help")
     assert "{workflow," not in out and "[COMMAND]" in out and "Command to run" in out
     rc, out, err = _mace("--no-banner", "nosuch")
-    assert rc == 2 and "invalid choice: 'nosuch'" in err
+    assert rc == 2 and "mace: unknown command 'nosuch'." in err
 
 
 def test_quick_start_order():

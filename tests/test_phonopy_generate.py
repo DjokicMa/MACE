@@ -228,7 +228,7 @@ def test_the_decks_inherit_the_parents_settings(tmp_path, kind):
     edits only: EXTERNAL for the geometry, SHRINK divided by the supercell, TOLDEE at least
     10, MAXCYCLE at least 200, the buffers of a supercell of more than 5 atoms and GRADCAL
     before the final END."""
-    import CRYSTALOptToD12 as O
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as O
     out = _generate(tmp_path, kind=kind)
     man = json.loads((out / "mace_phonopy.json").read_text())
     ours = (out / f"{man['jobs'][0]}.d12").read_text()

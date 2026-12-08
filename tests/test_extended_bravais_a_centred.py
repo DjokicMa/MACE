@@ -10,8 +10,8 @@ import itertools
 
 import pytest
 
-import d3_kpoints
-from d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
+from mace.codes.crystal.d3 import d3_kpoints
+from mace.codes.crystal.d3.d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
 
 A_GROUPS = [38, 39, 40, 41]
 CELLS = [(5.1, 6.3, 7.4), (5.1, 7.4, 6.3), (7.4, 3.0, 6.3), (3.0, 12.0, 5.1)]

@@ -45,8 +45,8 @@ def test_parser_and_opt2d12_writer_keep_the_record_in_24ths(tmp_path):
     """The parser keeps IX IY IZ as written (24ths) and opt2d12's writer
     writes them back unchanged, so a derived deck keeps the parent's origin;
     only the GUI reader divides by 24."""
-    from d12_parsers import CrystalInputParser
-    from charge_records import origin_shift_record
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.charge_records import origin_shift_record
     deck = _deck(tmp_path, "t\nCRYSTAL\n0 0 2\n2\n0 3 6\n" + IFSO_CELL + BASIS, "p1bar.d12")
     parsed = CrystalInputParser(str(deck)).parse()
     assert parsed["origin_setting"] == "0 0 2"

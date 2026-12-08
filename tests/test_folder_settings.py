@@ -437,7 +437,7 @@ def test_workflow_plans_take_the_folder_walltime(tmp_path, monkeypatch):
 
 
 def test_an_unusable_parent_functional_falls_back_to_the_folders(monkeypatch):
-    import d12_interactive as DI
+    from mace.codes.crystal.d12 import d12_interactive as DI
     monkeypatch.setattr(DI, "_SCRATCH_CACHE", {})
     monkeypatch.setenv("MACE_SETUP_FUNCTIONAL", "PBE0")
     opts = DI.ensure_known_functional({"method_type": "DFT", "functional": None, "dispersion": True,
@@ -483,6 +483,6 @@ def test_site_folders_max_walltime_uses_the_same_rules(tmp_path):
 
 
 def test_color_scheme_takes_every_palette_preset():
-    """1.1.6 review: Save to this folder must work for every preset the GUI offers (cvd, legacy too)."""
+    """1.1.6 review: Save to This Folder must work for every preset the GUI offers (cvd, legacy too)."""
     from mace.utils import element_palettes as EP
     assert set(F.KEYS["viewer.color_scheme"]["choices"]) == set(EP.preset_ids())

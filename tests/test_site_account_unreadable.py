@@ -1,26 +1,17 @@
-"""The built-in account where SLURM accounting cannot be read (1.1.5).
+"""The account line where SLURM accounting cannot be read, and everywhere else nothing is set (PX-ACCT).
 
-`resolve_account` used to keep MSU HPCC's built-in `mendoza_q` whenever
-membership could not be checked. On another cluster that has SLURM but no
-readable accounting (no sacctmgr, or one that lists nothing for the user)
-every job script then carried `#SBATCH -A mendoza_q # or general`, which
-that cluster may reject. Now, when membership cannot be checked:
+1.1.5 kept MSU HPCC's built-in account wherever membership could not be checked (on MSU HPCC, and on a host with
+no SLURM). 1.2.0 builds no account in: with nothing set a job script has no #SBATCH -A line (SLURM charges the
+user's default account), on every host. Where SLURM accounting cannot be read MACE says so once; with several
+accounts and none chosen it names them once (tests/test_px_acct_detect.py). A user's own account (site.toml,
+MACE_SLURM_ACCOUNT) is always written.
 
-* on MSU HPCC the built-in account is kept (byte-identical scripts);
-* on a host with no SLURM at all (a workstation, CI: the scripts are written
-  for MSU HPCC) it is kept, as before;
-* on any other host with SLURM there is no account line (SLURM's default
-  account), and `mace site`, the warning and the GUI's Submit preview say so.
+Behavior table (host x accounting -> the -A line, the status), nothing set:
 
-A user's own account (site.toml, MACE_SLURM_ACCOUNT) is always written, and
-a member of mendoza_q always gets it.
-
-Behavior table (host x membership -> the -A line):
-
-    host        member  not member  unreadable (no sacctmgr / lists nothing)
-    MSU HPCC    -A mq   none        -A mendoza_q
-    other SLURM -A mq   none        none
-    no SLURM    -       -           -A mendoza_q
+    host        several accounts  one account   unreadable (no sacctmgr / lists nothing)
+    MSU HPCC    none, several     none, default none, unreadable (the note)
+    other SLURM none, several     none, default none, unreadable (the note)
+    no SLURM    none, no slurm (no note)
     any, user's own account set: -A <theirs>
 """
 import json
@@ -28,6 +19,7 @@ import os
 
 import pytest
 
+from _private_tokens import ACCOUNT_ONLY, contains_private
 from fake_slurm import FakeSlurm
 from test_array_default_path_golden import BAND_D3, SP_D12
 from test_site_generic_cluster import MSU_HOST, OTHER_HOST, SCRIPT_PATTERN
@@ -36,7 +28,8 @@ from test_site_jobscript import PROP, SCF, _deck, _env, _mace, _template_output
 from mace.submission import site
 
 NO_ACCOUNT = "no account line (SLURM's default account); set yours with MACE_SLURM_ACCOUNT or site.toml"
-SCF_LINE = "#SBATCH -A mendoza_q # or general"
+# the module reads accounting (MACE_ACCOUNT_DETECT is left unset: tests/conftest.py)
+pytestmark = pytest.mark.account_detect
 
 
 @pytest.fixture(autouse=True)
@@ -53,7 +46,7 @@ def _host_env(tmp, host, membership):
     membership state: member, not_member, no_sacctmgr, empty."""
     if host == "workstation":
         return _env(tmp, PATH="/usr/bin:/bin", MACE_HOSTNAME="laptop"), None
-    state = {"member": {"assoc": ["mendoza_q", "general"], "default_account": "general"},
+    state = {"member": {"assoc": ["lab_q", "open_q"], "default_account": "open_q"},
              "not_member": {"assoc": ["grp_x"], "default_account": "grp_x"},
              "no_sacctmgr": {}, "empty": {}}[membership]
     fake = FakeSlurm(tmp / "fs", state)
@@ -66,26 +59,26 @@ def _host_env(tmp, host, membership):
 
 
 # ------------------------------------------------------------- the table
-@pytest.mark.parametrize("host,membership,expected", [
-    ("msu", "member", "mendoza_q"),
-    ("msu", "not_member", None),
-    ("msu", "no_sacctmgr", "mendoza_q"),
-    ("msu", "empty", "mendoza_q"),
-    ("other", "member", "mendoza_q"),
-    ("other", "not_member", None),
-    ("other", "no_sacctmgr", None),
-    ("other", "empty", None),
-    ("workstation", None, "mendoza_q"),
+@pytest.mark.parametrize("host,membership,status", [
+    ("msu", "member", "several"),
+    ("msu", "not_member", "default"),
+    ("msu", "no_sacctmgr", "unreadable"),
+    ("msu", "empty", "unreadable"),
+    ("other", "member", "several"),
+    ("other", "not_member", "default"),
+    ("other", "no_sacctmgr", "unreadable"),
+    ("other", "empty", "unreadable"),
+    ("workstation", None, "no slurm"),
 ])
-def test_resolve_account_table(tmp_path, host, membership, expected):
+def test_resolve_account_table(tmp_path, host, membership, status):
     env, _ = _host_env(tmp_path, host, membership)
-    acct, status, note = site.resolve_account(site.load(env), env)
-    assert acct == expected
-    if host == "other" and membership in ("no_sacctmgr", "empty"):
-        assert status == "unreadable" and NO_ACCOUNT in note
-        assert "mendoza" not in note.lower() and "MSU" not in note
-    elif expected == "mendoza_q" and membership != "member":
-        assert status == "not checked" and note == ""
+    acct, got, note = site.resolve_account(site.load(env), env)
+    assert (acct, got) == (None, status)
+    if status == "unreadable":
+        assert NO_ACCOUNT in note and "MSU" not in note
+    elif status != "several":
+        assert note == ""
+    assert not contains_private(note, ACCOUNT_ONLY)
 
 
 @pytest.mark.parametrize("host", ["msu", "other", "workstation"])
@@ -101,17 +94,17 @@ def test_users_own_account_is_always_written(tmp_path, host, how):
     assert site.resolve_account(site.load(env), env)[:2] == ("physics", "set")
 
 
-def test_builtin_fallbacks_follow_the_same_rule(tmp_path):
-    """account_usable (the planner's MSU "general" fallback, the Mendoza
-    menu choice) answers as resolve_account does."""
-    env, _ = _host_env(tmp_path, "other", "no_sacctmgr")
-    assert not site.account_usable("general", env) and not site.account_usable("mendoza_q", env)
+def test_membership_is_told_only_where_accounting_answers(tmp_path):
+    """is_member (a 1.1.4-1.1.6 plan's account, brief section 8.4): True / False where accounting answers, None
+    where it cannot be told (no sacctmgr, a workstation)."""
+    env, _ = _host_env(tmp_path, "other", "member")
+    assert site.is_member("lab_q", env) is True and site.is_member("lab_q_long", env) is False
     site._SLURM_MEMO.clear()
     env, _ = _host_env(tmp_path / "m", "msu", "no_sacctmgr")
-    assert site.account_usable("general", env) and site.account_usable("mendoza_q", env)
+    assert site.is_member("lab_q", env) is None
     site._SLURM_MEMO.clear()
     env, _ = _host_env(tmp_path / "w", "workstation", None)
-    assert site.account_usable("mendoza_q", env)
+    assert site.is_member("lab_q", env) is None
 
 
 # ------------------------------------------------------------- the real CLI
@@ -135,7 +128,7 @@ def test_other_cluster_unreadable_mace_site_says_so(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Account:     (your SLURM default account)" in r.stdout
     assert NO_ACCOUNT in r.stdout
-    assert "mendoza_q" not in r.stdout and "account not checked" not in r.stdout
+    assert not contains_private(r.stdout, ACCOUNT_ONLY) and "account not checked" not in r.stdout
     d = json.loads(_mace(tmp_path, env, "site", "--json").stdout)
     assert d["account"]["value"] is None and d["account"]["check"] == "unreadable"
     assert d["account_check"]["status"] == "unreadable"
@@ -170,7 +163,7 @@ def test_other_cluster_unreadable_workflow_scripts(tmp_path):
     p = _mace(tmp_path, env, "submit", "--progress", "opt_sp", "decks")
     assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
     (plan,) = sorted((d / "workflow_configs").glob("workflow_plan_*.json"))
-    assert "mendoza" not in plan.read_text()
+    assert not contains_private(plan.read_text(), ACCOUNT_ONLY)
     scripts = [c["script_text"] for c in fake.calls("sbatch")]
     assert scripts
     for s in scripts:
@@ -179,10 +172,10 @@ def test_other_cluster_unreadable_workflow_scripts(tmp_path):
         assert "#SBATCH -A" not in c.read_text(), c.name
 
 
-# ------------------------------------------------------------- MSU: every byte
+# ------------------------------------------------------------- MSU: the template's bytes, no account line
 @pytest.mark.parametrize("membership", ["no_sacctmgr", "empty"])
 @pytest.mark.parametrize("kind", ["d12", "d3"])
-def test_msu_unreadable_keeps_every_byte(tmp_path, kind, membership):
+def test_msu_unreadable_writes_no_account_line(tmp_path, kind, membership):
     env, fake = _host_env(tmp_path, "msu", membership)
     d = tmp_path / "decks"
     name, text, tmpl = ("m.d12", SP_D12, SCF) if kind == "d12" else ("m_band.d3", BAND_D3, PROP)
@@ -192,10 +185,11 @@ def test_msu_unreadable_keeps_every_byte(tmp_path, kind, membership):
     stem = os.path.splitext(name)[0]
     got = (d / f"{stem}.sh").read_bytes()
     assert got == _template_output(tmp_path, tmpl, stem)
-    assert (SCF_LINE if kind == "d12" else "#SBATCH -A mendoza_q").encode() in got
-    assert NO_ACCOUNT not in p.stdout + p.stderr
+    assert b"#SBATCH -A" not in got
+    assert (p.stdout + p.stderr).count(NO_ACCOUNT) == 1
     r = _mace(tmp_path, env, "site")
-    assert "Account:     mendoza_q  (built-in)" in r.stdout and "account not checked" in r.stdout
+    assert "Account:     (your SLURM default account)  (no account set; SLURM accounting cannot be read here)" \
+        in r.stdout, r.stdout
 
 
 def test_workstation_unchanged(tmp_path):

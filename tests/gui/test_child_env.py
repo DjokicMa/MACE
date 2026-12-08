@@ -9,6 +9,7 @@ working directory and the checkout on PYTHONPATH starts it.
 import os
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -58,9 +59,33 @@ def test_a_cli_child_from_inside_the_checkout_imports_the_stdlib_queue(monkeypat
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(REPO), ""]))
     r = clirun.run(clirun.mace_argv("--no-banner", "version"), REPO / "mace", timeout=120)
     assert r.returncode == 0, r.log
-    probe = [sys.executable, "-c", "import queue, sys; print(queue.__file__)"]
-    r = clirun.run(probe, Path(childenv.neutral_cwd()), timeout=60)
-    assert r.returncode == 0 and "mace" not in r.stdout and r.stdout.strip().endswith("queue.py"), r.log
+    r = clirun.run(QUEUE_PROBE, Path(childenv.neutral_cwd()), timeout=60)
+    assert r.returncode == 0 and _is_stdlib_queue(r.stdout), (STDLIB_QUEUE, r.log)
+
+
+#: the standard library's queue.py of this interpreter (a venv's is its base's), and the probe that prints which file a
+#: child's `import queue` loaded. The check reads the file, not the word "mace" in its path: an interpreter installed
+#: under a folder such as mace117-envs is not the checkout (common §5.3 b)
+STDLIB_QUEUE = Path(sysconfig.get_paths()["stdlib"], "queue.py").resolve()
+QUEUE_PROBE = [sys.executable, "-c", "import queue; print(queue.__file__)"]
+
+
+def _is_stdlib_queue(stdout):
+    got = Path(stdout.strip()).resolve()
+    return got == STDLIB_QUEUE and REPO.resolve() not in got.parents
+
+
+def test_the_queue_check_tells_mace_queue_from_the_stdlib():
+    """The check above fails for a child that imports mace/queue (mace/ first on its path, as before childenv) and
+    holds for a plain child of this interpreter."""
+    env = dict(os.environ, PYTHONPATH=str(REPO / "mace"))
+    shadowed = subprocess.run(QUEUE_PROBE, cwd=str(REPO / "mace"), env=env, capture_output=True, text=True, timeout=60)
+    assert shadowed.returncode == 0, shadowed.stderr
+    assert Path(shadowed.stdout.strip()).resolve() == REPO.resolve() / "mace" / "queue" / "__init__.py", shadowed.stdout
+    assert not _is_stdlib_queue(shadowed.stdout)
+    clean = subprocess.run(QUEUE_PROBE, cwd=childenv.neutral_cwd(), capture_output=True, text=True, timeout=60,
+                           env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+    assert _is_stdlib_queue(clean.stdout), (STDLIB_QUEUE, clean.stdout)
 
 
 # --- the real server, started from inside the checkout --------------------------------

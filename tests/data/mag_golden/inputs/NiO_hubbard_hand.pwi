@@ -1,0 +1,24 @@
+&CONTROL
+  calculation = 'scf'
+  pseudo_dir = './pseudo'
+/
+&SYSTEM
+  ibrav = 2
+  celldm(1) = 7.88
+  nat = 2
+  ntyp = 2
+  ecutwfc = 70
+  input_dft = 'PBE'
+  lda_plus_u = .true.
+  Hubbard_U(1) = 5.0
+/
+&ELECTRONS
+/
+ATOMIC_SPECIES
+  Ni 58.6934 Ni_std.upf
+  O 15.999 O_std.upf
+ATOMIC_POSITIONS crystal
+  Ni 0.0 0.0 0.0
+  O 0.5 0.5 0.5
+K_POINTS automatic
+  4 4 4 0 0 0

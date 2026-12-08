@@ -1,0 +1,61 @@
+# NiO in its antiferromagnetic AFM-II order (Roth, Phys. Rev. 110, 1333 (1958)): the rhombohedral R-3m cell
+# (hexagonal setting) of the doubled rock-salt cell along [111], a = 4.17/sqrt(2), c = 4.17 * 2 * sqrt(3) (A).
+# The two Ni sublattices are the CIF sites Ni1 (3a) and Ni2 (3b); this file carries no moments.
+# Made by MACE for its tests (no database file).
+data_NiO_afm
+_cell_length_a    2.948635278
+_cell_length_b    2.948635278
+_cell_length_c    14.445303735
+_cell_angle_alpha 90
+_cell_angle_beta  90
+_cell_angle_gamma 120
+_space_group_name_H-M_alt 'R -3 m'
+_space_group_IT_number 166
+loop_
+_space_group_symop_operation_xyz
+'x,y,z'
+'-y,x-y,z'
+'-x+y,-x,z'
+'y,x,-z'
+'x-y,-y,-z'
+'-x,-x+y,-z'
+'-x,-y,-z'
+'y,-x+y,-z'
+'x-y,x,-z'
+'-y,-x,z'
+'-x+y,y,z'
+'x,x-y,z'
+'x+2/3,y+1/3,z+1/3'
+'-y+2/3,x-y+1/3,z+1/3'
+'-x+y+2/3,-x+1/3,z+1/3'
+'y+2/3,x+1/3,-z+1/3'
+'x-y+2/3,-y+1/3,-z+1/3'
+'-x+2/3,-x+y+1/3,-z+1/3'
+'-x+2/3,-y+1/3,-z+1/3'
+'y+2/3,-x+y+1/3,-z+1/3'
+'x-y+2/3,x+1/3,-z+1/3'
+'-y+2/3,-x+1/3,z+1/3'
+'-x+y+2/3,y+1/3,z+1/3'
+'x+2/3,x-y+1/3,z+1/3'
+'x+1/3,y+2/3,z+2/3'
+'-y+1/3,x-y+2/3,z+2/3'
+'-x+y+1/3,-x+2/3,z+2/3'
+'y+1/3,x+2/3,-z+2/3'
+'x-y+1/3,-y+2/3,-z+2/3'
+'-x+1/3,-x+y+2/3,-z+2/3'
+'-x+1/3,-y+2/3,-z+2/3'
+'y+1/3,-x+y+2/3,-z+2/3'
+'x-y+1/3,x+2/3,-z+2/3'
+'-y+1/3,-x+2/3,z+2/3'
+'-x+y+1/3,y+2/3,z+2/3'
+'x+1/3,x-y+2/3,z+2/3'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+Ni1 Ni 0 0 0 1
+Ni2 Ni 0 0 0.5 1
+O1 O 0 0 0.25 1

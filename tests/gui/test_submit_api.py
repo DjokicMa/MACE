@@ -34,9 +34,10 @@ def _sbatch_and_control(calls):
 # ---------------------------------------------------------------- D1
 @pytest.mark.parametrize("case,options", [
     ("untracked", {}),
-    ("track", {"track": True}),
+    ("track", {"managed": True}),
     ("array", {"array": True, "max_running": 2}),
     ("progress", {"progress": "opt_sp"}),
+    ("scratch", {"scratch": ".mace_scratch"}),      # the dialog's Scratch directory field (REV-W15 finding 3)
 ])
 def test_preview_equals_real(srv, tmp_path, case, options):
     folder = f"d1_{case}"
@@ -50,7 +51,7 @@ def test_preview_equals_real(srv, tmp_path, case, options):
                 or (c["tool"] == "scontrol" and c["argv"][1:2] != ["show"])]
     assert prev["n_jobs"] == 3
     flags = {"untracked": "", "track": "--track ", "array": "--array --max-running 2 ",
-             "progress": "--progress opt_sp "}[case]
+             "progress": "--progress opt_sp ", "scratch": "--scratch .mace_scratch "}[case]
     assert prev["command"] == f"cd {folder} && mace submit {flags}decks"
     srv.clear_calls()
     st, res = srv.run(prev["preview_id"])
@@ -67,6 +68,9 @@ def test_preview_equals_real(srv, tmp_path, case, options):
         assert norm(text, srv.root) == norm(real.read_text(), srv.root), rel
     if case == "progress":
         assert all("/workflow_outputs/" in rel for rel in prev["scripts"]) and not list(d.glob("*.sh"))
+    if case == "scratch":           # the job scripts put the deck folder's .mace_scratch first (local_run.scratch_line)
+        from mace.submission.local_run import scratch_line
+        assert prev["scripts"] and all(scratch_line(".mace_scratch") in t.splitlines() for t in prev["scripts"].values())
     # ... and a shell user's `mace submit` in a twin folder writes the same scripts and calls
     twin = tmp_path / "twin"
     shutil.copytree(srv.root / folder, twin / folder)
@@ -143,8 +147,8 @@ def test_preview_reads_live_state_split(srv):
 def test_preview_reads_live_state_limit(srv):
     from mace.submission import site
     # the user's default association (the job script has no -A line on this
-    # test cluster, whose accounting lists nothing) under the built-in account
-    acct = site.DEFAULTS["account"]
+    # test cluster, whose accounting lists nothing)
+    acct = "lab_q"
     srv.fake.update(assoc_mgr=f"ClusterName=c Account={acct} UserName=tester(1000) Partition= ID=1 "
                               "DefAssoc=Yes MaxSubmitJobs=2(2)")
     try:
@@ -283,7 +287,7 @@ def test_rows_sbatch_refused_are_not_queued(tmp_path):
 # ---------------------------------------------------------------- D15 tracked rows beside the parents
 def test_tracked_rows_land_in_the_folders_db(srv):
     d = srv.decks("d15/batch_SP/decks", ["a", "b", "c"])
-    st, prev = srv.preview(["d15/batch_SP/decks"], options={"array": True, "max_running": 1, "track": True})
+    st, prev = srv.preview(["d15/batch_SP/decks"], options={"array": True, "max_running": 1, "managed": True})
     assert prev["command"] == "cd d15 && mace submit --array --max-running 1 --track batch_SP/decks"
     st, res = srv.run(prev["preview_id"])
     assert res["code"] == 0

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 import guiharness as H
+import setup_dom as D
 import submit_util as SU
 
 pytestmark = pytest.mark.gui
@@ -77,6 +78,20 @@ def _click(drv, css, timeout=30):
     raise AssertionError(f"{css} kept being replaced")
 
 
+def _open_builder(drv, args):
+    """New Workflow… with ``args``, waiting for its dialog. MACE_WF_TIMING=<file> records how long the dialog took
+    to open (its module, four stylesheets and workflow/templates first) and the node load, one JSON line per open:
+    the evidence for a wait that timed out once under load (425 s run, against 192 s otherwise)."""
+    t0 = time.time()
+    drv.execute_script("window.__mace.run('explorer.workflow', arguments[0])", args)
+    H.wait(drv, "return document.querySelector('#wfb-dialog[open]')", 120)
+    out = os.environ.get("MACE_WF_TIMING")
+    if out:
+        import json
+        with open(out, "a") as fh:
+            fh.write(json.dumps({"open_s": round(time.time() - t0, 3), "load": os.getloadavg()[0]}) + "\n")
+
+
 def _st(drv, expr):
     return drv.execute_script(f"const s = window.__maceWfBuilder && window.__maceWfBuilder.state(); return s ? ({expr}) : null")
 
@@ -88,8 +103,7 @@ def _no_sideways(drv):
 def test_build_preview_submit_full_electronic(app):
     drv, fake = app["drv"], app["fake"]
     # 1. structures: the Explorer's folder
-    drv.execute_script("window.__mace.run('explorer.workflow', {dir: 'cifs'})")
-    H.wait(drv, "return document.querySelector('#wfb-dialog[open]')")
+    _open_builder(drv, {"dir": "cifs"})
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return s.inputs && s.inputs.files.length === 2", 60)
     text = drv.execute_script("return document.querySelector('.wfb-sec').innerText")
     assert "named A in MACE" in text and "named B in MACE" in text and "2 CIF files picked" in text
@@ -108,20 +122,19 @@ def test_build_preview_submit_full_electronic(app):
     # 3. settings: SP inherits OPT's settings; its functional becomes PBE0
     _click(drv, "[data-act='next']")
     _click(drv, "[data-form='SP_2']")
-    sel = H.wait(drv, "return document.querySelector(\".wfb-form[data-step='SP_2'] select[data-field='functional']\")", 120)
+    H.wait(drv, f"return document.querySelector({D.wfb_control('SP_2', 'functional')!r})", 120)
     form = drv.execute_script("return document.querySelector('.wfb-form').innerText")
     assert "inherited from OPT (step 1)" in form
-    locked = drv.execute_script("return [...document.querySelectorAll('.wfb-form .su-row.locked')].map((r) => r.dataset.row)")
-    # nothing an SP step has is locked: the DFT grid, the SCF rows, spin polarization and the k-point mesh
-    # (the last row that stayed locked) are each inherited and can be overridden
+    locked = drv.execute_script("return [...document.querySelectorAll('.wfb-form .sf-field.sf-off')].filter((r) => "
+                                "(r.querySelector('.sf-grayed') || {}).textContent.startsWith('inherited from')).map((r) => r.dataset.key)")
+    # nothing an SP step has is locked: the DFT grid, the SCF rows (the SCF history and integral buffers too), spin
+    # polarization and the k-point mesh are each inherited and can be overridden
     assert locked == [], locked
-    assert drv.execute_script("return document.querySelector(\".wfb-form .su-row[data-row='k_points_for_all_files'] input\").value") \
-        == "12 24"
-    from selenium.webdriver.support.ui import Select
-    Select(sel).select_by_value("PBE0")
+    assert drv.execute_script(D.WFB_VALUE, "SP_2", "k_points_for_all_files") == "12 24"
+    drv.execute_script(D.WFB_SET, "SP_2", "functional", "PBE0")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const f = s.forms.SP_2; return f && !s.formBusy.SP_2 && "
                 "s.draft.steps.SP_2.method && s.draft.steps.SP_2.method.functional === 'PBE0'", 120)
-    H.wait(drv, "return document.querySelector(\".wfb-form .su-row[data-row='functional'] .su-badge.changed\")", 30)
+    H.wait(drv, f"return document.querySelector({D.wfb_field('SP_2', 'functional') + '.changed'!r})", 30)
     _shot(app, "3-settings")
 
     # 4. resources: BAND's memory 48G, set here
@@ -181,9 +194,12 @@ def _set(drv, find, value):
                               "e.dispatchEvent(new Event('change', {bubbles: true})); return true", value)
 
 
-def _field(step, prefix):
-    return (f"[...document.querySelectorAll(\".wfb-form[data-step='{step}'] [data-field]\")]"
-            f".find((e) => e.dataset.field.startsWith({prefix!r}))")
+def _put_first(drv, step, prefix, value):
+    """Set the first row of ``step``'s Settings whose key starts with ``prefix`` (setup_dom.WFB_SET)."""
+    key = H.wait(drv, f"const r = window.__maceWfBuilder.state().forms[{step!r}]; "
+                      f"const f = r && r.optionform && r.optionform.fields.find((x) => x.key.startsWith({prefix!r})); "
+                      "return f && document.querySelector(`#wfb-dialog .wfb-form [data-key=\"${CSS.escape(f.key)}\"] [data-part]`) ? f.key : null", 300)
+    drv.execute_script(D.WFB_SET, step, key, value)
 
 
 def test_transport_and_charge_potential_forms(app):
@@ -191,8 +207,7 @@ def test_transport_and_charge_potential_forms(app):
     and DOSS: the temperature range and the potential's kind (at the atoms,
     POTC) changed here reach the projected decks and the submitted spec."""
     drv, fake, root = app["drv"], app["fake"], app["root"]
-    drv.execute_script("window.__mace.run('explorer.workflow', {dir: 'cifs'})")
-    H.wait(drv, "return document.querySelector('#wfb-dialog[open]')")
+    _open_builder(drv, {"dir": "cifs"})
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return s.inputs && s.inputs.files.length === 2", 60)
     _click(drv, "[data-act='next']")
     _click(drv, "[data-template='transport_analysis']")
@@ -203,8 +218,8 @@ def test_transport_and_charge_potential_forms(app):
     # TRANSPORT: 200 K to 600 K
     _click(drv, "[data-act='next']")
     _click(drv, "[data-form='TRANSPORT_3']")
-    for prefix, value in (("q:Minimum temperature", "200"), ("q:Maximum temperature", "600")):
-        _set(drv, _field("TRANSPORT_3", prefix), value)
+    for prefix, value in (("transport_t_min", "200"), ("transport_t_max", "600")):
+        _put_first(drv, "TRANSPORT_3", prefix, value)
         H.wait(drv, "const s = window.__maceWfBuilder.state(); return !s.formBusy.TRANSPORT_3 && s.forms.TRANSPORT_3 && "
                     "s.draft.steps.TRANSPORT_3.settings_text && "
                     f"Object.keys(s.draft.steps.TRANSPORT_3.answers).some((k) => k.startsWith({prefix!r}))", 300)
@@ -221,7 +236,7 @@ def test_transport_and_charge_potential_forms(app):
     rows = H.wait(drv, "const r = window.__maceWfBuilder.state().forms['CHARGE+POTENTIAL_4']; "
                        "return r && r.form.filter((f) => f.id.startsWith('q:Select type')).map((f) => f.label)", 300)
     assert len(rows) == 2 and "potential" in rows[1].lower(), rows
-    _set(drv, _field("CHARGE+POTENTIAL_4", "q:Select type (1-2) [1]:#2"), "POTC")
+    _put_first(drv, "CHARGE+POTENTIAL_4", "q:Select type (1-3) [1]:", "POTC")
     H.wait(drv, "const s = window.__maceWfBuilder.state(), d = s.draft.steps['CHARGE+POTENTIAL_4']; "
                 "return !s.formBusy['CHARGE+POTENTIAL_4'] && d.settings_text && d.settings_text.includes('POTC')", 300)
     _shot(app, "tc-3-charge")

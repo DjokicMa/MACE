@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "sequence": [
+    "OPT",
+    "SP",
+    "TAU",
+    "TRANSPORT"
+  ],
+  "steps": {
+    "TAU_3": {
+      "overrides": {
+        "carrier": "electron",
+        "strict": true,
+        "fallback_fs": 12.0
+      }
+    },
+    "TRANSPORT_4": {
+      "overrides": {
+        "relaxation_time": "auto"
+      }
+    }
+  }
+}

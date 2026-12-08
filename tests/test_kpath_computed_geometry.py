@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 np = pytest.importorskip("numpy")
-si = pytest.importorskip("seekpath_interface")
+si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
 
 import crystal_out_text as cot  # noqa: E402
 

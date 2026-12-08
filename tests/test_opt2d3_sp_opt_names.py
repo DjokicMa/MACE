@@ -13,7 +13,7 @@ import sys
 from conftest import REPO_ROOT
 
 SRC = REPO_ROOT / "tests" / "data" / "opt_restart" / "tqc_agbr.out"
-CONFIG = REPO_ROOT / "Crystal_d3" / "example_configs" / "doss_total_only.json"
+CONFIG = REPO_ROOT / "mace" / "codes" / "crystal" / "d3" / "example_configs" / "doss_total_only.json"
 
 
 def _doss(cwd, name):

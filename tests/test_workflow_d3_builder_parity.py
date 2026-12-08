@@ -35,13 +35,15 @@ PARENTS = {
     # silver, a metal
     "ag": "Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized",
 }
-# the rows each run changes, by the question's label (a repeated question: and its block)
+# the rows each run changes: TRANSPORT's named rows by their ids, the other questions by their labels (a repeated
+# question: and its block)
 CHANGES = {
-    "TRANSPORT": {"Minimum temperature (K) [100]": "200", "Maximum temperature (K) [800]": "600",
-                  "Temperature step (K) [50]": "100", "Relaxation time (fs) [10]": "20"},
+    "TRANSPORT": {"transport_t_min": "200", "transport_t_max": "600", "transport_t_step": "100",
+                  "transport_tau": "20"},
     # the potential at the atoms (POTC) instead of its 3D grid, and a finer charge density grid
-    "CHARGE+POTENTIAL": {"Potential calculation type": "POTC",
-                         "Number of grid points per direction [100] (charge density)": "150"},
+    "CHARGE+POTENTIAL": {"Potential type": "POTC",
+                         # the charge density's grid by its id: both blocks' rows read "Grid points"
+                         "q:Number of grid points per direction [100]:#1": "150"},
 }
 EXPECT = {"TRANSPORT": ["TRANGE", "200.0 600.0 100.0"], "CHARGE+POTENTIAL": ["ECH3", "150", "POTC"]}
 
@@ -70,7 +72,9 @@ def _form_settings(tmp_path, parent, calc):
                            tmp_path / f"setup{len(answers)}", parent, parent.name, ("t", calc),
                            lambda k: cache.get(pickle.dumps(k)),
                            lambda k, v, n: cache.__setitem__(pickle.dumps(k), v))
-    ids = {f["label"]: f["id"] for f in run({})["form"]}
+    form = run({})["form"]
+    ids = {f["label"]: f["id"] for f in form}
+    ids.update({f["id"]: f["id"] for f in form})            # a row by its id (two rows may share a label)
     r = run({ids[label]: value for label, value in CHANGES[calc].items()})
     assert {f["id"] for f in r["form"] if f["changed"]} == {ids[x] for x in CHANGES[calc]}
     return r["json_text"]

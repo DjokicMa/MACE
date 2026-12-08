@@ -59,6 +59,8 @@ def test_history_before_write(srv):
 
 
 def test_history_refusal(tmp_path):
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file permissions; run as a normal user")
     hist = tmp_path / "ro"
     hist.mkdir()
     s = SU.Served(tmp_path, MACE_GUI_HISTORY_DIR=str(hist))
@@ -78,7 +80,7 @@ def test_history_refusal(tmp_path):
 def test_db_backup_every_tracked_submit(srv):
     d = srv.decks("bk/decks", ["a", "b"])
     for k in range(5):
-        st, prev = srv.preview([f"bk/decks/{'ab'[k % 2]}.d12"], options={"track": True})
+        st, prev = srv.preview([f"bk/decks/{'ab'[k % 2]}.d12"], options={"managed": True})
         st, res = srv.run(prev["preview_id"], confirm_duplicate=True, confirm_overwrite=True)
         assert res["code"] == 0, res
         if k:
@@ -115,9 +117,9 @@ def test_db_writer_lock(tmp_path):
     s = SU.Served(tmp_path, {"sbatch_delay": 4})
     try:
         d = s.decks("wl/decks", ["a", "b"])
-        st, prev = s.preview(["wl/decks/a.d12"], options={"track": True})
+        st, prev = s.preview(["wl/decks/a.d12"], options={"managed": True})
         st, res = s.run(prev["preview_id"])                  # creates wl/decks/materials.db
-        st, prev = s.preview(["wl/decks/b.d12"], options={"track": True})
+        st, prev = s.preview(["wl/decks/b.d12"], options={"managed": True})
         r = s.req("api/submit/run", {"preview_id": prev["preview_id"]})
         assert r[0] in (200, 202)
         time.sleep(1.5)
@@ -126,8 +128,8 @@ def test_db_writer_lock(tmp_path):
                                                "root_gen": info.get("root_gen")})
         assert code == 409 and "Submit (mace submit --track) is writing this database" in body["error"], body
         s.task_result(r)
-        # an untracked submit takes no lock
-        st, prev = s.preview(["wl/decks/a.d12"])
+        # an unrecorded submit takes no lock
+        st, prev = s.preview(["wl/decks/a.d12"], options={"record": False})
         r = s.req("api/submit/run", {"preview_id": prev["preview_id"], "confirm_duplicate": True})
         time.sleep(1.0)
         from mace.gui import dbwriters  # noqa: F401

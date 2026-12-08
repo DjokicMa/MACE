@@ -19,7 +19,7 @@ import os
 import subprocess
 import sys
 
-import menu_nav
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT
 from ion_fixtures import cluster, ec, fsi, li_near, molecule_deck, mulliken_block, shuffled, synth_out
 
@@ -54,7 +54,7 @@ def _child(tmp_path):
 # ---------------------------------------------------------------------- E4a
 
 def test_records_are_carried_when_the_parent_deck_fails_to_parse(tmp_path, monkeypatch):
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 
     (tmp_path / "parent.d12").write_text(CHARGED_PARENT)
     (tmp_path / "parent.out").write_text(synth_out(LI_WATER, title="parent"))
@@ -167,7 +167,7 @@ def test_ion_charge_config_keys_work_like_the_flags(tmp_path):
 
 
 def test_a_changed_fragment_composition_is_reported():
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
     atoms = li_fsi_ec()
     parent = molecule_deck(atoms, title="parent")
     moved = [(s, (p[0] + 20.0, p[1], p[2])) if s == "H" and k == next(

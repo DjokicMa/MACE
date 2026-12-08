@@ -227,7 +227,7 @@ def test_recovery_looks_where_the_job_ran(tmp_path, submit, monkeypatch):
 def test_recovery_rebuilds_an_empty_scratch_like_the_job(tmp_path, monkeypatch):
     root = tmp_path / "mnt_scratch"
     (root / "someone").mkdir(parents=True)
-    monkeypatch.setattr(opt_restart, "HPCC_SCRATCH_ROOT", root)
+    monkeypatch.setenv("MACE_SCRATCH_FALLBACK", str(root) + "/$USER")
     monkeypatch.setenv("USER", "someone")
     monkeypatch.setenv("SCRATCH", "")
     script = "export JOB=mat_opt\nexport scratch=$SCRATCH/crys23\n"

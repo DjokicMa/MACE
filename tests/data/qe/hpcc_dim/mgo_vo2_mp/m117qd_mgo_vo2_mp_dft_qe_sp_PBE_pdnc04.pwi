@@ -1,0 +1,101 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 63
+  ntyp = 2
+  ecutwfc = 84
+  ecutrho = 336
+  tot_charge = 2.0
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  starting_magnetization(2) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+  assume_isolated = 'makov-payne'
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 300
+/
+ATOMIC_SPECIES
+  Mg 24.305000 Mg_std.upf
+  O 15.999000 O_std.upf
+CELL_PARAMETERS angstrom
+  8.424 0 0
+  0 8.424 0
+  0 0 8.424
+ATOMIC_POSITIONS crystal
+  Mg 0.25 0.5 0.5
+  Mg 0.25 0.75 0.75
+  O 0.5 0.75 0.75
+  Mg 0.5 0.5 0.75
+  O 0.25 0.5 0.75
+  Mg 0.5 0.75 0.5
+  O 0.25 0.75 0.5
+  Mg 0.25 0.5 0
+  O 0.5 0.5 0
+  Mg 0.25 0.75 0.25
+  O 0.5 0.75 0.25
+  Mg 0.5 0.5 0.25
+  O 0.25 0.5 0.25
+  Mg 0.5 0.75 0
+  O 0.25 0.75 0
+  Mg 0.25 0 0.5
+  O 0.5 0 0.5
+  Mg 0.25 0.25 0.75
+  O 0.5 0.25 0.75
+  Mg 0.5 0 0.75
+  O 0.25 0 0.75
+  Mg 0.5 0.25 0.5
+  O 0.25 0.25 0.5
+  Mg 0.25 0 0
+  O 0.5 0 0
+  Mg 0.25 0.25 0.25
+  O 0.5 0.25 0.25
+  Mg 0.5 0 0.25
+  O 0.25 0 0.25
+  Mg 0.5 0.25 0
+  O 0.25 0.25 0
+  Mg 0.75 0.5 0.5
+  O 0 0.5 0.5
+  Mg 0.75 0.75 0.75
+  O 0 0.75 0.75
+  Mg 0 0.5 0.75
+  O 0.75 0.5 0.75
+  Mg 0 0.75 0.5
+  O 0.75 0.75 0.5
+  Mg 0.75 0.5 0
+  O 0 0.5 0
+  Mg 0.75 0.75 0.25
+  O 0 0.75 0.25
+  Mg 0 0.5 0.25
+  O 0.75 0.5 0.25
+  Mg 0 0.75 0
+  O 0.75 0.75 0
+  Mg 0.75 0 0.5
+  O 0 0 0.5
+  Mg 0.75 0.25 0.75
+  O 0 0.25 0.75
+  Mg 0 0 0.75
+  O 0.75 0 0.75
+  Mg 0 0.25 0.5
+  O 0.75 0.25 0.5
+  Mg 0.75 0 0
+  O 0 0 0
+  Mg 0.75 0.25 0.25
+  O 0 0.25 0.25
+  Mg 0 0 0.25
+  O 0.75 0 0.25
+  Mg 0 0.25 0
+  O 0.75 0.25 0
+K_POINTS automatic
+  5 5 5 0 0 0

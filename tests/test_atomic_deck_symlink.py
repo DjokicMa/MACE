@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from conftest import REPO_ROOT
-from d12_writer import atomic_deck
+from mace.codes.crystal.d12.d12_writer import atomic_deck
 from ion_fixtures import ec, li_near, molecule_deck, shuffled
 
 MACE_CLI = REPO_ROOT / "mace_cli"

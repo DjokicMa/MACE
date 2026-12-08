@@ -9,10 +9,10 @@ also Very Tight while its default settings were Standard).
 """
 import io
 
-import d12_calc_basic
-import d12_constants
-import d12_interactive
-from d12_constants import (OPT_CONVERGENCE_PRESETS, SCF_TOLERANCE_PRESETS,
+from mace.codes.crystal.d12 import d12_calc_basic
+from mace.codes.crystal.d12 import d12_constants
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12.d12_constants import (OPT_CONVERGENCE_PRESETS, SCF_TOLERANCE_PRESETS,
                            opt_convergence, scf_tolerances)
 
 
@@ -25,8 +25,8 @@ def test_preset_values():
     assert scf_tolerances("1") == {"TOLINTEG": "7 7 7 7 14", "TOLDEE": 7}
     assert scf_tolerances("2") == {"TOLINTEG": "8 8 8 9 24", "TOLDEE": 9}
     assert scf_tolerances("3") == {"TOLINTEG": "9 9 9 11 38", "TOLDEE": 11}
-    assert [p["name"] for p in OPT_CONVERGENCE_PRESETS.values()] == ["Standard", "Tight", "Very Tight"]
-    assert [p["name"] for p in SCF_TOLERANCE_PRESETS.values()] == ["Standard", "Tight", "Very tight"]
+    assert [p["name"] for p in OPT_CONVERGENCE_PRESETS.values()] == ["Loose", "Standard", "Tight", "Very Tight"]
+    assert [p["name"] for p in SCF_TOLERANCE_PRESETS.values()] == ["Loose", "Standard", "Tight", "Very tight"]
 
 
 def test_defaults_are_the_standard_presets():
@@ -67,7 +67,7 @@ def test_custom_convergence_defaults_are_standard(monkeypatch):
     monkeypatch.setattr(d12_calc_basic, "_nav_float", lambda prompt="", default=None: float(default))
     monkeypatch.setattr(d12_calc_basic, "_nav_int", lambda prompt="", default=None, choices=None: int(default))
     monkeypatch.setattr("builtins.input", lambda prompt="": "")
-    monkeypatch.setattr(d12_constants, "get_user_input", lambda prompt, options, default=None: "1")
+    monkeypatch.setattr(d12_constants, "get_user_input", lambda prompt, options, default=None, **kw: "1")
     monkeypatch.setattr(d12_constants, "yes_no_prompt", lambda prompt, default="yes": False)
     cfg = d12_calc_basic._configure_optimization_impl({})
     assert {k: cfg[k] for k in ("toldeg", "toldex", "toldee", "maxcycle")} == opt_convergence("1")
@@ -78,8 +78,10 @@ def test_choosing_a_level_writes_its_values(monkeypatch):
         answers = iter([level])
         monkeypatch.setattr(d12_calc_basic, "_nav_read", lambda prompt="", valid_set=None: next(answers, ""))
         monkeypatch.setattr("builtins.input", lambda prompt="": "")
-        monkeypatch.setattr(d12_constants, "get_user_input", lambda prompt, options, default=None: "1")
+        monkeypatch.setattr(d12_constants, "get_user_input", lambda prompt, options, default=None, **kw: "1")
         monkeypatch.setattr(d12_constants, "yes_no_prompt", lambda prompt, default="yes": False)
+        # FULLOPTG also asks the target pressure (CRY-KW1, one number through _nav_float): Enter, its default
+        monkeypatch.setattr(d12_calc_basic, "_nav_float", lambda prompt="", default=None: float(default))
         cfg = d12_calc_basic._configure_optimization_impl({})
         assert {k: cfg[k] for k in ("toldeg", "toldex", "toldee", "maxcycle")} == opt_convergence(level)
         assert cfg["convergence"] == OPT_CONVERGENCE_PRESETS[level]["name"]

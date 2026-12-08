@@ -15,8 +15,8 @@ import sys
 from guiharness import REPO_ROOT
 
 MODULES_JS = REPO_ROOT / "mace" / "gui" / "static" / "js" / "setup" / "modules.js"
-INTERACTIVE = REPO_ROOT / "Crystal_d12" / "d12_interactive.py"
-OPT2D3 = REPO_ROOT / "Crystal_d3" / "CRYSTALOptToD3.py"
+INTERACTIVE = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "d12_interactive.py"
+OPT2D3 = REPO_ROOT / "mace" / "codes" / "crystal" / "d3" / "CRYSTALOptToD3.py"
 
 
 def _cli_numbers():
@@ -30,8 +30,8 @@ def _cli_numbers():
 def _opt2d3_menu():
     """{type: (number, words)} of opt2d3's "Select calculation type" lines ("1: BAND - Electronic band structure")."""
     src = OPT2D3.read_text()
-    body = src[src.index('ui.info("Select calculation type:")'):]
-    return {m.group(2): (int(m.group(1)), m.group(3)) for m in re.finditer(r'ui\.info\("(\d): ([A-Z+]+) - ([^"]+)"\)', body[:2000])}
+    body = src[src.index('print("Select calculation type:")'):]
+    return {m.group(2): (int(m.group(1)), m.group(3)) for m in re.finditer(r'print\("(\d+): ([A-Z+]+) - ([^"]+)"\)', body[:2000])}
 
 
 def _groups():
@@ -74,8 +74,7 @@ def test_what_each_type_needs_is_the_workflow_s_prerequisites():
 
 
 def test_the_elastic_modules_keep_the_cli_menu_order():
-    sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
-    import d12_calc_elastic as E
+    from mace.codes.crystal.d12 import d12_calc_elastic as E
     from mace.gui import mechanics_routes as MR
     modes = [m["mode"] for m in MR.modes()["modes"]]
     assert [m for m in modes if m not in E.OWN_TYPES] == list(E.ELASTIC_MODES)

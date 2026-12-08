@@ -1,0 +1,1060 @@
+{
+ "schema": 1,
+ "id": "UXR2-S20a-database-status",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-t1",
+ "title": "mace database's exit statuses follow the rule",
+ "what_changes": "mace database ended an unknown material, export format, history without an id, an unknown --logic, an unknown option, a value that is not a number and an unknown action's --help with 0, a missing --db-path with 1, history --operation rollback with 0; now each is 2 (S20-TABLE rows 9, 9b, 12 to 14, 18, 19b); validate finding errors and an export that cannot be written are 1. Beyond S20-TABLE, t1's other refusals of the command also went from 0 to 2: an unknown --workflow, --detail-level, --group-by, --aggregation or --status value, an option without its value, the four --units refusals, compare with one material, an unknown material or an unknown --output-format, and calculations --tree without --material-id.",
+ "upgrading": "`mace database`: 2 for a wrong use or a refusal (an unknown material, action, option or value, an option without its value, a database path that does not exist, a request it cannot answer, `history --operation rollback`); 1 when `validate` finds errors or an export cannot be written.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the wording of such sentences delegated (S-20a; the rollback clause by round 247 item 4)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "query-unknown-material",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action query --material-id nope",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "export-unknown-format",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action export --format yaml",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "history-without-id",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action history",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "logic-xor",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action query --filter formula=C --logic XOR",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "unknown-option",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action stats --bogus-flag",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "not-a-number",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action stats --top-n x",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "unknown-action-help",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action bogus --help",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "db-path-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action stats --db-path nosuch.db",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "glob": "*"
+   },
+   "before": {
+    "exit": [
+     1
+    ],
+    "seen": [
+     false
+    ],
+    "files": []
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ],
+    "files": []
+   }
+  },
+  {
+   "id": "history-rollback",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action history --operation rollback --material-id x",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "workflow-unknown",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action workflow --workflow nosuch",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown workflow 'nosuch' (",
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "detail-level-unknown",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action missing --detail-level nosuch",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown detail level 'nosuch' (summary, detailed or full)",
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "group-by-unknown",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action aggregate --group-by nosuch --properties band_gap",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown grouping 'nosuch' (",
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "aggregation-unknown",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action aggregate --group-by space_group --properties band_gap --aggregation nosuch",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown aggregation 'nosuch' (",
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "status-unknown",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action calculations --status nosuch",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown status 'nosuch' (",
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "value-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action query --filter",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: --filter takes a value",
+     "Traceback"
+    ],
+    "database": true
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "units-no-stored-property",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action properties --material-id diamond --units no_such_key:eV",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: no stored property 'no_such_key' (--all-units lists the names)",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "units-stored-unit-only",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action properties --material-id diamond --units atoms_in_unit_cell:eV",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: atoms_in_unit_cell is shown in its stored unit only",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "units-unknown-unit",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action properties --material-id diamond --units crystallographic_a:furlong",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown unit 'furlong' for crystallographic_a (",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "units-without-colon",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action properties --material-id diamond --units crystallographic_a",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: --units takes NAME:UNIT pairs, comma-separated (total_energy_au:eV)",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "compare-one-material",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action compare --materials diamond",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: compare takes two or more materials (--materials diamond,hBN)",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "compare-unknown-material",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action compare --materials diamond,nope",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: no material 'nope'",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "compare-unknown-output-format",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action compare --materials diamond,hBN --output-format xml",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: unknown output format 'xml' (table, json or dict)",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "id": "tree-without-material",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action calculations --tree",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: --tree needs --material-id (the lineage of one material's runs)",
+     "Traceback"
+    ],
+    "rows": [
+     [
+      "diamond",
+      "C2",
+      "crystallographic_a",
+      3.5448,
+      "Å"
+     ],
+     [
+      "diamond",
+      "C2",
+      "atoms_in_unit_cell",
+      2,
+      null
+     ],
+     [
+      "diamond",
+      "C2",
+      "band_gap",
+      5.4,
+      "eV"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "crystallographic_a",
+      2.504,
+      "Å"
+     ],
+     [
+      "hBN",
+      "B1N1",
+      "band_gap",
+      6.1,
+      "eV"
+     ]
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true,
+     false
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace database --version",
+   "why": "prints the version as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 9 to 19b (measured)",
+  "commits": "fix 4f43f4f9c (UXR2-t1 rows 1, 5, 6, 8) and a262dfbdd (rows 3, 7: --units, compare, --tree), merged in ca25c0c1e",
+  "tests": [
+   "tests/test_uxr2_t1_cli.py",
+   "tests/test_uxr2_t1_listings.py"
+  ],
+  "sentence": "S-20a (the text widened to finding U6-EH-14's, V1-UXR2 wave 6 section F, which covers every case of this record)"
+ }
+}

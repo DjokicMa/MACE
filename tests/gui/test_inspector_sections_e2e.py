@@ -25,8 +25,9 @@ from selenium.webdriver.common.keys import Keys  # noqa: E402
 
 SECTIONS = """return [...document.querySelectorAll('#inspector .insp-section')].map((s) =>
   [s.dataset.key, s.classList.contains('collapsed'), s.querySelector('.insp-head').getAttribute('aria-expanded')])"""
-SETUP_SECTIONS = """return [...document.querySelectorAll('#inspector .su-sec')].filter((s) => s.dataset.sec !== 'Advanced').map((s) =>
-  [s.dataset.sec, s.classList.contains('collapsed'), s.querySelector('.su-sec-h').getAttribute('aria-expanded')])"""
+SETUP_SECTIONS = """return [...document.querySelectorAll('#inspector .su-sec, #inspector .sf-sec')].filter((s) => s.dataset.sec !== 'Advanced'
+  && (s.matches('.su-sec') || !!s.querySelector(':scope > .sf-sec-h .su-fold'))).map((s) => [s.dataset.sec,
+  s.classList.contains('collapsed') || s.classList.contains('su-folded'), s.querySelector('.su-sec-h, .su-fold').getAttribute('aria-expanded')])"""
 
 
 @pytest.fixture(scope="module", params=["chromium", "firefox"])
@@ -103,10 +104,10 @@ def test_inspector_expand_and_collapse_all(app, drv):
     H.wait(drv, "return document.querySelectorAll('#inspector .insp-section').length >= 4", 10)
     labels = drv.execute_script("return [...document.querySelectorAll('#inspector .insp-bar button')].map((b) => b.getAttribute('aria-label'))")
     assert labels == ["Expand All Sections", "Collapse All Sections", "Hide Inspector (Ctrl+Alt+B)"]   # the × last, in the bar
-    # the commands: in the registry with their keys, and in View › Inspector Sections
+    # the commands: in the registry with their keys, and in Window › Inspector Sections
     cmds = {c["id"]: c["keys"] for c in drv.execute_script("return window.__mace.commands")}
     assert cmds["view.expandSections"] == ["Mod+Alt+]"] and cmds["view.collapseSections"] == ["Mod+Alt+["]
-    view = next(m for m in drv.execute_script("return window.__mace.menus()") if m["label"] == "View")
+    view = next(m for m in drv.execute_script("return window.__mace.menus()") if m["label"] == "Window")
     assert {"label": "Inspector Sections"} in view["items"]
 
     click(drv, "#inspector .insp-bar [data-all='shut']")
@@ -125,6 +126,7 @@ def test_inspector_expand_and_collapse_all(app, drv):
     click(drv, "#inspector .insp-section[data-key='cell'] .insp-head")
     rows = drv.execute_script(SECTIONS)
     assert all_state(rows) is None and dict((r[0], r[1]) for r in rows)["cell"] is True
+    drv.execute_script("document.querySelector(\"#inspector .insp-section[data-key='symmetry'] .insp-head\").scrollIntoView({block: 'center'})")
     click(drv, "#inspector .insp-section[data-key='symmetry'] .insp-head", Keys.SHIFT)
     assert all_state(drv.execute_script(SECTIONS)) is False
 
@@ -153,7 +155,7 @@ def test_one_section_has_a_bar_without_the_section_buttons(drv):
 def test_setup_expand_and_collapse_all(drv):
     assert open_doc(drv, "structures/Si.cif") == "structure"
     drv.execute_script("window.__mace.run('calc.setup')")
-    H.wait(drv, "return document.querySelectorAll('#inspector .su-sec').length >= 3", 30)
+    H.wait(drv, "return document.querySelectorAll('#inspector .su-sec, #inspector .sf-sec').length >= 3", 30)
     H.wait(drv, "return !!document.querySelector('#inspector .su-head [data-act=collapseAll]')", 10)
     click(drv, "#inspector .su-head [data-act='collapseAll']")
     assert all_state(drv.execute_script(SETUP_SECTIONS)) is False
@@ -163,7 +165,9 @@ def test_setup_expand_and_collapse_all(drv):
     drv.find_element("css selector", "#viewer-main").click()
     keys(drv, Keys.CONTROL, Keys.ALT, "[")
     assert all_state(drv.execute_script(SETUP_SECTIONS)) is False
-    # Shift-click on one section head opens them all
-    click(drv, "#inspector .su-sec:not([data-sec='Advanced']) .su-sec-h", Keys.SHIFT)
+    # Shift-click on one section head opens them all. The head is scrolled into sight first: with every
+    # section shut, the first head can sit under the sticky footer (the pointer then lands on its buttons)
+    drv.execute_script("document.querySelector('#inspector .sf-sec .su-fold').scrollIntoView({block: 'center'})")
+    click(drv, "#inspector .sf-sec .su-fold", Keys.SHIFT)
     assert all_state(drv.execute_script(SETUP_SECTIONS)) is True
     assert not H.errors(drv), H.errors(drv)

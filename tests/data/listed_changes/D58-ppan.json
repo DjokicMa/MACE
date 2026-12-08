@@ -1,0 +1,320 @@
+{
+  "schema": 1,
+  "id": "D58-ppan",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "P6-D",
+  "title": "opt2d12 and cif2d12 honor the PPAN answer",
+  "what_changes": "opt2d12 and cif2d12 ask \"Enable PPAN (Mulliken population analysis)?\" (d12_interactive.py configure_scf_settings_with_defaults, default yes) and store the answer as scf_settings[\"ppan\"], but the deck writer (d12_writer.write_scf_section) wrote PPAN whatever the answer. The writer now takes ppan (default True, so every other caller is unchanged) and writes PPAN only when it is true; opt2d12 (CRYSTALOptToD12.py) and cif2d12 (NewCifToD12.py) pass the answer, read from scf_settings[\"ppan\"], which is also where a configuration or options file gives it. With no answer (Enter, --non-interactive, a follow-up deck, a configuration without ppan) PPAN is written as before. A workflow step's plan takes it as scf_modifications PPAN (true or false; d12_constants.check_scf_modifications, which refused the key before): the GUI builder's later OPT, SP and FREQ steps have a PPAN row (it was locked, REV-W14 finding 1) and the CLI planner asks it beside the step's spin question; a later step that sets none gets its structure parent step's false through the plan (the follow-up rule). A plan without the key is unchanged.",
+  "upgrading": "opt2d12 and cif2d12 now honor the \"Enable PPAN (Mulliken population analysis)?\" answer and a configuration's `ppan` setting; PPAN stays on by default.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-01",
+    "quote": "PPAN a",
+    "question": "PPAN question in opt2d12/cif2d12. When you make a deck, opt2d12 and cif2d12 ask \"Enable PPAN (Mulliken population analysis)?\", but they always write PPAN whatever you answer.",
+    "option": "(a) honor the answer, still defaulting to yes (recommended)",
+    "answered_at": "2026-11-01T19:40:19.284Z",
+    "source": "MARCUS_RULINGS.md twentieth round, uuid 157c07d2-fdaa-4a9b-91ab-ba2a33431aeb, machine W session 19e80dac; question and option as in QUESTIONS_FOR_MARCUS.md when he answered (last read in that session at 2026-11-01T16:45:34Z)"
+  },
+  "golden": {
+    "item_09": [
+      "builder__basic_opt__cif",
+      "builder__charge_analysis__cif",
+      "builder__charge_analysis__d12",
+      "builder__combined_analysis__cif",
+      "builder__combined_analysis__d12",
+      "builder__complete__cif",
+      "builder__complete__d12",
+      "builder-custom__OPT-SP-TAU-TRANSPORT__d12",
+      "builder__double_opt__cif",
+      "builder__double_opt__d12",
+      "builder__full_electronic__cif",
+      "builder__full_electronic__d12",
+      "builder__opt_sp__cif",
+      "builder__opt_sp__d12",
+      "builder__opt_sp_freq__cif",
+      "builder__opt_sp_freq__d12",
+      "builder__transport_analysis__cif",
+      "builder__transport_analysis__d12",
+      "known__cif2d12@exclusive",
+      "known__opt2d12@exclusive"
+    ],
+    "item_10": [
+      "schema@json",
+      "setup_tables@json"
+    ]
+  },
+  "cases": [
+    {
+      "id": "writer-default",
+      "kind": "constructed",
+      "call": "listed_p6d:scf_ppan",
+      "text": "default",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "write_scf_section with no ppan argument (every caller but opt2d12 and cif2d12): unchanged",
+      "before": [
+        "TOLINTEG",
+        "7 7 7 7 14",
+        "TOLDEE",
+        "7",
+        "SHRINK",
+        "8 16",
+        "SCFDIR",
+        "MAXCYCLE",
+        "800",
+        "FMIXING",
+        "30",
+        "DIIS",
+        "HISTDIIS",
+        "100",
+        "PPAN",
+        "END"
+      ],
+      "expect": [
+        "TOLINTEG",
+        "7 7 7 7 14",
+        "TOLDEE",
+        "7",
+        "SHRINK",
+        "8 16",
+        "SCFDIR",
+        "MAXCYCLE",
+        "800",
+        "FMIXING",
+        "30",
+        "DIIS",
+        "HISTDIIS",
+        "100",
+        "PPAN",
+        "END"
+      ]
+    },
+    {
+      "id": "writer-ppan-false",
+      "kind": "constructed",
+      "call": "listed_p6d:scf_ppan",
+      "text": "off",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "ppan": false
+      },
+      "note": "ppan=False drops the PPAN line only (before: the writer had no ppan argument and always wrote it)",
+      "before": [
+        "TOLINTEG",
+        "7 7 7 7 14",
+        "TOLDEE",
+        "7",
+        "SHRINK",
+        "8 16",
+        "SCFDIR",
+        "MAXCYCLE",
+        "800",
+        "FMIXING",
+        "30",
+        "DIIS",
+        "HISTDIIS",
+        "100",
+        "PPAN",
+        "END"
+      ],
+      "expect": [
+        "TOLINTEG",
+        "7 7 7 7 14",
+        "TOLDEE",
+        "7",
+        "SHRINK",
+        "8 16",
+        "SCFDIR",
+        "MAXCYCLE",
+        "800",
+        "FMIXING",
+        "30",
+        "DIIS",
+        "HISTDIIS",
+        "100",
+        "END"
+      ]
+    },
+    {
+      "id": "opt2d12-enter",
+      "kind": "suite",
+      "call": "listed_p6d:ppan_written",
+      "text": "opt2d12-enter",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "diamond's suite OPT run, \"Use these exact settings?\" n, Enter for the rest: \"Enable PPAN?\" defaults to yes",
+      "before": {
+        "deck": true,
+        "ppan": true
+      },
+      "expect": {
+        "deck": true,
+        "ppan": true
+      }
+    },
+    {
+      "id": "opt2d12-answer-no",
+      "kind": "suite",
+      "call": "listed_p6d:ppan_written",
+      "text": "opt2d12-answer-no",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "\"Enable PPAN (Mulliken population analysis)?\" n",
+      "before": {
+        "deck": true,
+        "ppan": true
+      },
+      "expect": {
+        "deck": true,
+        "ppan": false
+      }
+    },
+    {
+      "id": "opt2d12-config-ppan-false",
+      "kind": "suite",
+      "call": "listed_p6d:ppan_written",
+      "text": "opt2d12-config-ppan-false",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "--config-file {\"calculation_type\": \"SP\", \"scf_settings\": {\"ppan\": false}}",
+      "before": {
+        "deck": true,
+        "ppan": true
+      },
+      "expect": {
+        "deck": true,
+        "ppan": false
+      }
+    },
+    {
+      "id": "opt2d12-follow-up",
+      "kind": "suite",
+      "call": "listed_p6d:ppan_written",
+      "text": "opt2d12-follow-up",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "--calc-type SP --non-interactive from a parent deck with PPAN: the default, yes",
+      "before": {
+        "deck": true,
+        "ppan": true
+      },
+      "expect": {
+        "deck": true,
+        "ppan": true
+      }
+    },
+    {
+      "id": "setup-opt2d12-default",
+      "kind": "suite",
+      "call": "listed_p6d:setup_ppan",
+      "text": "setup-enter",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "Calculation Setup in opt2d12 mode (SP from diamond's suite OPT run), the PPAN row left at its default: Yes, the CLI's Enter",
+      "before": {
+        "deck": true,
+        "ppan": true
+      },
+      "expect": {
+        "deck": true,
+        "ppan": true
+      }
+    },
+    {
+      "id": "setup-opt2d12-no",
+      "kind": "suite",
+      "call": "listed_p6d:setup_ppan",
+      "text": "setup-no",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "Calculation Setup's PPAN row answered No (it answers the CLI's own \"Enable PPAN\" question): no PPAN line, as the CLI piped n (D58-UI1; before, Setup had no PPAN row and answered Enter, so its deck always had PPAN)",
+      "before": {
+        "deck": true,
+        "ppan": true
+      },
+      "expect": {
+        "deck": true,
+        "ppan": false
+      }
+    },
+    {
+      "id": "plan-step-ppan-false",
+      "kind": "suite",
+      "call": "listed_p6d:ppan_written",
+      "text": "plan-step-ppan-false",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a workflow step's plan, --config-file {\"calculation_type\": \"SP\", \"scf_modifications\": {\"PPAN\": false}} as the engine hands it to opt2d12 (before: \"scf_modifications: PPAN not known\", nothing written; measured at f37cd233)",
+      "before": {
+        "deck": false,
+        "ppan": false
+      },
+      "expect": {
+        "deck": true,
+        "ppan": false
+      }
+    },
+    {
+      "id": "builder-parent-no",
+      "kind": "constructed",
+      "call": "listed_p6d:builder_step_ppan",
+      "text": "No",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a CIF start's OPT -> SP builder draft whose OPT answered PPAN No: the SP's answers to the CLI (and so its spec scf_modifications PPAN false) carry the parent's No (before: the SP had no PPAN row, its answers were empty and its deck had PPAN; measured at f37cd233)",
+      "before": {},
+      "expect": {
+        "ppan": "No"
+      }
+    },
+    {
+      "id": "builder-parent-default",
+      "kind": "constructed",
+      "call": "listed_p6d:builder_step_ppan",
+      "text": "-",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the same draft with the OPT's PPAN row left at its default: unchanged, nothing added",
+      "before": {},
+      "expect": {}
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d12/d12_writer.py write_properties_block (its PPAN line)",
+      "why": "a second PPAN writer, imported by CRYSTALOptToD12.py and NewCifToD12.py and never called; PPAN is not routed through it"
+    },
+    {
+      "site": "follow-up decks of a parent deck (opt2d12 by hand, the engine's steps without a plan PPAN, a deck start's later steps)",
+      "why": "follow-up decks follow the parent's PPAN since FIX-P1-ppan-follows-parent: a parsed parent deck without PPAN (the parser reports PPAN as mulliken_analysis = True only when it is there) is recorded as mulliken_analysis = false and its follow-up defaults to no PPAN, with no parser edit; workflow steps follow their parent step through the plan (scf_modifications PPAN); an output without its deck still defaults to yes"
+    },
+    {
+      "site": "cif2d12's other SCF answers (LEVSHIFT, HISTDIIS, BIPOSIZE/EXCHSIZE; NewCifToD12.py's write_scf_section call)",
+      "why": "only ppan is wired here; the rest is D58-S1 (FIX reserve, RM-10)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "options_key": {
+      "question": "d12_interactive.configure_scf_settings_with_defaults asks it and returns scf_settings[\"ppan\"]; configure_advanced_electronic_settings puts that dict in advanced_config[\"scf_settings\"], which the option builders merge into the options (get_calculation_options_new for cif2d12, get_calculation_options_from_current for opt2d12)",
+      "opt2d12": "settings[\"scf_settings\"][\"ppan\"] (CRYSTALOptToD12.py, `scf` before the write_scf_section call); a --config-file's scf_settings is merged into it",
+      "cif2d12": "options[\"scf_settings\"][\"ppan\"] (NewCifToD12.py create_d12_file); an options file keeps scf_settings as written (d12_config.config_to_cif_options)"
+    },
+    "cif2d12_routes": "pinned by tests/test_p6d_listed_decks.py (test_ppan_cif2d12_answer_no_drops_it, test_ppan_cif2d12_config_false_writes_none), not as cases here: cif2d12 needs ase, which the CI-exact py311 environment lacks, and a pin case cannot skip",
+    "golden": "P6-D moved no golden id (every corpus .d12, 401, has PPAN and the default stays on; items 1, 2, 3, 5, 9, 10, 16 same at the W13 head, P6-D hand-off). FIX-W13's Setup row (REV-W13 finding 9) moved one V1 class, PPAN, 22 ids: item_09 20 (18 workflow-builder step forms, known__cif2d12@exclusive, known__opt2d12@exclusive) and item_10 schema@json and setup_tables@json; every changed line is the new ppan row or the move of the \"Enable PPAN\" pattern from the Enter list to the field patterns. Accepted (V1) by machine W 2026-11-02 and regenerated by INT-W14. FIX-W14's plan key (REV-W14 finding 1: later SCF steps set PPAN) moved one V1 class, PPAN editable, 17 item_09 ids (every workflow-builder id with a later d12 step; builder__basic_opt__cif has none): each later step form's editable list gains \"ppan\", nothing else. Accepted (V1) by the orchestrator 2026-11-02 and regenerated by INT-FIX-W14",
+    "setup": "Calculation Setup's PPAN row (mace/gui/setup.py FIELDS \"ppan\", FIX-W13, REV-W13 finding 9) answers the CLI's own question in cif2d12 and opt2d12 modes, default Yes; tests/gui/test_setup_prompts.py checks its No deck against the CLI piped n and its default against the CLI's Enter. Golden item 10 (the FIELDS listing) moves as one V1 class (FIX-W13 hand-off)"
+  }
+}

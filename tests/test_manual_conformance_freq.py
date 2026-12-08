@@ -30,8 +30,8 @@ import json
 
 import pytest
 
-import d12_calc_freq
-from d12_calc_freq import FREQ_TEMPLATES, write_frequency_section
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d12.d12_calc_freq import FREQ_TEMPLATES, write_frequency_section
 
 from conftest import REPO_ROOT, find_data
 
@@ -291,7 +291,7 @@ def test_3c_composite_config_uses_pbeh3c_basis():
     MINIX, so every deck generated from it used the wrong orbital basis and
     the reported energies were not PBEh-3c energies.
     """
-    cfg_path = REPO_ROOT / "Crystal_d12" / "example_configs" / "3c_composite.json"
+    cfg_path = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "3c_composite.json"
     cfg = json.loads(cfg_path.read_text())["configuration"]
 
     assert cfg["functional"] == "PBEH3C"
@@ -300,9 +300,9 @@ def test_3c_composite_config_uses_pbeh3c_basis():
 
 def test_3c_composite_config_agrees_with_constants_table():
     """The example config must match the in-tree functional->basis mapping."""
-    from d12_constants import FUNCTIONAL_CATEGORIES
+    from mace.codes.crystal.d12.d12_constants import FUNCTIONAL_CATEGORIES
 
-    cfg_path = REPO_ROOT / "Crystal_d12" / "example_configs" / "3c_composite.json"
+    cfg_path = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "3c_composite.json"
     cfg = json.loads(cfg_path.read_text())["configuration"]
 
     required = FUNCTIONAL_CATEGORIES["3C"]["basis_requirements"]

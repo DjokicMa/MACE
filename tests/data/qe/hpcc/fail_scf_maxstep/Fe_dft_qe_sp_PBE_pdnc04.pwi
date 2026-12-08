@@ -1,0 +1,36 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 1
+  ntyp = 1
+  ecutwfc = 90
+  ecutrho = 360
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 4
+  mixing_beta = 0.3
+/
+ATOMIC_SPECIES
+  Fe 55.845000 Fe_std.upf
+CELL_PARAMETERS angstrom
+  -1.43325 1.43325 1.43325
+  1.43325 -1.43325 1.43325
+  1.43325 1.43325 -1.43325
+ATOMIC_POSITIONS crystal
+  Fe 0 0 0
+K_POINTS automatic
+  15 15 15 0 0 0

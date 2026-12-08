@@ -25,7 +25,7 @@ import pytest
 from conftest import REPO_ROOT, find_data
 
 MACE_CLI = REPO_ROOT / "mace_cli"
-TZ = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+TZ = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 
 KRF = """KrF
 CRYSTAL
@@ -73,8 +73,8 @@ def test_opt2d12_refuses_an_external_family_without_the_element(tmp_path, key):
 
 def test_opt2d12_writer_refuses_a_missing_record_even_past_the_check(tmp_path, monkeypatch):
     """The writer itself refuses a record it cannot find (no '99 0 / END' without it)."""
-    import CRYSTALOptToD12 as M
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
     geo = CrystalOutputParser(str(find_data("OPT/1_dia_opt_rev1.out"))).parse()
     monkeypatch.setattr(M, "check_basis_set_compatibility", lambda *a, **k: (True, []))
@@ -98,8 +98,8 @@ def test_opt2d12_writer_refuses_a_missing_record_even_past_the_check(tmp_path, m
 
 def test_opt2d12_never_asks_to_continue_without_a_basis(tmp_path, monkeypatch):
     """At a terminal too: no 'continue anyway?', the deck is refused."""
-    import CRYSTALOptToD12 as M
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
     geo = CrystalOutputParser(str(find_data("OPT/1_dia_opt_rev1.out"))).parse()
     settings = dict(geo)
@@ -113,8 +113,8 @@ def test_opt2d12_never_asks_to_continue_without_a_basis(tmp_path, monkeypatch):
 
 
 def test_read_basis_file_raises_for_a_missing_record(tmp_path):
-    from basis_file_check import BasisFileError
-    from d12_constants import read_basis_file
+    from mace.codes.crystal.d12.basis_file_check import BasisFileError
+    from mace.codes.crystal.d12.d12_constants import read_basis_file
 
     (tmp_path / "6").write_text("6 1\n0 0 1 2.0 1.0\n 1.0 1.0\n")
     assert read_basis_file(str(tmp_path), 6).startswith("6 1")
@@ -125,8 +125,8 @@ def test_read_basis_file_raises_for_a_missing_record(tmp_path):
 
 
 def test_a_missing_external_directory_is_refused_by_the_coverage_check(tmp_path):
-    from basis_file_check import BasisFileError
-    from d12_constants import check_basis_set_compatibility
+    from mace.codes.crystal.d12.basis_file_check import BasisFileError
+    from mace.codes.crystal.d12.d12_constants import check_basis_set_compatibility
 
     missing = str(tmp_path / "nonexistent" / "full.basis.triplezeta") + "/"
     with pytest.raises(BasisFileError, match="does not exist"):
@@ -153,8 +153,8 @@ def test_cif2d12_refuses_a_missing_external_directory(tmp_path):
 
 def test_cif2d12_never_asks_to_continue_without_a_basis(tmp_path, monkeypatch):
     pytest.importorskip("ase", reason="NewCifToD12 imports ase.io")
-    import NewCifToD12
-    from d12_constants import DEFAULT_TOLERANCES
+    from mace.codes.crystal.d12 import NewCifToD12
+    from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES
 
     cif = NewCifToD12.parse_cif(str(find_data("CIFs/1_dia_opt_rev1.cif")))
     monkeypatch.setattr(NewCifToD12, "check_basis_set_compatibility", lambda *a, **k: (False, [6]))

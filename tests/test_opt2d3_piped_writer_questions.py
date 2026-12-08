@@ -83,9 +83,9 @@ def test_a_115_era_enter_for_the_plane_question_is_refused_cleanly(tmp_path, uni
 
 def test_potential_type_takes_only_1_or_2(monkeypatch):
     """CHARGE+POTENTIAL: a 1.1.5-era "y" for the removed plane question landed
-    on "Select type (1-2)" and chose POTC; it is refused."""
+    on "Select type (1-3)" and chose POTC; it is refused."""
     monkeypatch.syspath_prepend(str(REPO_ROOT / "Crystal_d3"))
-    import d3_interactive as D
+    from mace.codes.crystal.d3 import d3_interactive as D
     monkeypatch.setattr(D, "_nav_read", lambda *a, **k: "y")
     with pytest.raises(SystemExit):
         D.configure_potential_calculation()

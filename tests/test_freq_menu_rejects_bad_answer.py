@@ -7,8 +7,8 @@ band path fell back to their first entry without saying so.
 """
 import pytest
 
-import menu_nav
-import d12_calc_freq
+from mace.codes.crystal.d12 import menu_nav
+from mace.codes.crystal.d12 import d12_calc_freq
 
 
 class Answers:

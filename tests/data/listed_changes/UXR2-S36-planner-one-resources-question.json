@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "id": "UXR2-S36-planner-one-resources-question",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-z",
+ "title": "The planner and mace submit --progress interactive ask one resources question for all steps",
+ "what_changes": "mace workflow --interactive asked, for every step, whether to customize its resources, exclude nodes and add SLURM directives, then three blocks of settings (isolation mode, clean-up action, queue management); mace submit --progress interactive asked the same per-step questions before its queue block. Now each asks one question for all steps (\"Change resources or SLURM options for any step? [y/N]:\"), and the planner one for the advanced options (\"Advanced workflow options (isolation, clean-up, queue)? [y/N]:\"); Enter at both keeps the defaults and writes the same plan, and y asks today's questions in today's order. With the default template a piped script needs 11 lines where 1.1.6 needed 24 (mace submit --progress interactive: 7 where it needed 18).",
+ "upgrading": "The workflow planner and `mace submit --progress interactive` ask one question about resources for all steps, and the planner one about advanced options; 1.1.6 asked up to three per step and the planner three blocks of settings. A piped script that answered each with a blank line needs fewer lines there.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-36; the second command named by round 247 item 3 (a); the sentence's wording delegated by round 238)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "planner-defaults",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "workflow --interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/1_dia_opt_BULK_OPTGEOM_symm.cif",
+      "1_dia_opt_BULK_OPTGEOM_symm.cif"
+     ]
+    ],
+    "stdin": "\n\n\n\n\n\n\n\n\n\nn\n",
+    "look": [
+     "Change resources or SLURM options for any step? [y/N]:",
+     "Advanced workflow options (isolation, clean-up, queue)? [y/N]:",
+     "Customize resources for",
+     "Select isolation mode [1]:"
+    ]
+   },
+   "before": {
+    "exit": 2,
+    "seen": [
+     false,
+     false,
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     true,
+     true,
+     false,
+     false
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the plan's values",
+   "why": "Enter at both questions writes the plan the per-step defaults wrote"
+  },
+  {
+   "site": "y at either question",
+   "why": "asks today's per-step questions and blocks in today's order"
+  },
+  {
+   "site": "workflow specs and the GUI's workflow builder",
+   "why": "they ask no such question"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "z step 0 and s116.sh at b2eb67b9e: 12 per-step questions and 3 blocks for the default template; mace submit --progress interactive: 12 per-step questions and its queue block",
+  "commits": "test 0707f1303, fix f6c8df52c (UXR2-z row 12), merged in 8585999dd (UXR2-z)",
+  "tests": [
+   "tests/test_uxr2_z_gates.py"
+  ],
+  "sentence": "S-36",
+  "before_at": "the cases' before is the wave base V1(4) 9025bc8f5, where a piped blank at the level question stops the plan with 2 (Rule B) after the per-step resources question"
+ }
+}

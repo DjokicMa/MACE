@@ -1,5 +1,5 @@
 """The Database document in headless Firefox (plan T7): sort, filter, the
-material's detail, Open output, Export Table, and the grid's keyboard model on
+material's detail, Open Output, Export Table, and the grid's keyboard model on
 a 10k-material database (one Tab stop, arrows, PageDown, End reaches the last
 row of the whole result, Enter opens the drawer, aria-rowcount/rowindex)."""
 import csv
@@ -112,7 +112,7 @@ def test_grid_keyboard_model_on_10k_rows(fresh):
     U.keys(drv, Keys.END)
     H.wait(drv, "return document.activeElement.getAttribute('aria-rowindex') === '10001'", 10)
     H.wait(drv, "return document.activeElement.dataset.id === 'mat009999'", 10)
-    U.keys(drv, Keys.ENTER)
+    U.keys(drv, Keys.SPACE)
     H.wait(drv, "const t = document.querySelector('#inspector .dbd-title'); return t && t.textContent === 'mat009999'", 10)
     U.keys(drv, Keys.HOME)
     H.wait(drv, "return document.activeElement.getAttribute('aria-rowindex') === '2'", 10)
@@ -173,7 +173,7 @@ def test_detail_names_a_material_once(fresh):
     drv.execute_script("document.querySelector('#tab-db .dbv-tr[data-id=Ag2Br3]').click()")
     H.wait(drv, "return !!document.querySelector('.dbd .formula')", 10)
     assert drv.execute_script("return document.querySelectorAll('.dbd .dbd-title').length") == 0
-    # its only run failed, but the output is in the folder (as Open output shows): Open Structure is offered
+    # its only run failed, but the output is in the folder (as Open Output shows): Open Structure is offered
     assert drv.execute_script("const b = document.querySelector('.dbd [data-act=structure]'); return !b.disabled && b.title") == \
         "outputs/Ag2Br3_opt_unfinished.out"
     open_db(drv, "big10k.db")

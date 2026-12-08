@@ -120,7 +120,7 @@ def test_workflows_view(app):
         assert aria.startswith("A, OPT (step 1): Running")
         _shot(app, "2-step")
         _click(drv, ".wfv-node-detail [data-open][data-kind='out']")
-        H.wait(drv, "return window.__mace.docs().find(d => d.kind === 'text' && d.title === 'A.out') || null")
+        H.wait(drv, "return window.__mace.docs().some(d => d.kind !== 'text' && d.title === 'A.out')")
 
         # the legend
         drv.execute_script("window.__mace.run('view.workflows')")

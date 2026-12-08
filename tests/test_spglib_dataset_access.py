@@ -17,9 +17,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from spglib_compat import attribute_dataset  # noqa: E402
+from mace.codes.crystal.d12.spglib_compat import attribute_dataset  # noqa: E402
 
 
 def test_old_spglib_dict_gets_attribute_access():
@@ -88,7 +87,7 @@ CASES = {
 def new_cif():
     pytest.importorskip("ase", reason="NewCifToD12 needs ase (absent in CI)")
     pytest.importorskip("spglib", reason="symmetry reduction needs spglib (absent in CI)")
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     return NewCifToD12
 
 

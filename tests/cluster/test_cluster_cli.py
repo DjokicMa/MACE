@@ -1,6 +1,7 @@
 """F11 (and the subprocess halves of F2-F10): the real `mace_cli cluster`
 under FakeSlurm, human and --json, its exit codes, and the standard-library-
 only run of every subcommand with numpy/yaml/rich/... blocked."""
+import argparse
 import json
 import os
 import re
@@ -75,17 +76,34 @@ def test_fit_predict(fs):
 
 
 def test_fit_refused_and_reservation(fs):
-    now = time.time()
-    fmt = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))
+    # SLURM prints times without a zone: the child reads them in UTC, so no
+    # daylight-saving night of the local zone moves the reservation
+    utc = {"TZ": "UTC"}
+    now = time.time() // 60 * 60
+    fmt = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t))
     fs.update(test_only={"refuse": "allocation failure: Requested time limit is invalid (missing or exceeds some "
                                    "limit)"},
               res_text=res_text(fmt(now + 2 * 86400), fmt(now + 2 * 86400 + 3600)))
-    rc, out, err = mace(fs, "cluster", "fit", "--cpus", "4", "--time", "3-00:00:00", "--predict")
+    rc, out, err = mace(fs, "cluster", "fit", "--cpus", "4", "--time", "3-00:00:00", "--predict", env_extra=utc)
     assert rc == 0
     assert "SLURM would refuse this request: Requested time limit is invalid" in out
     assert "Warning: Maintenance maint1 starts in 1 d 23 h" in out or "Warning: Maintenance maint1 starts in 2 d" in out
-    rc, out, err = mace(fs, "cluster", "reservations")
+    rc, out, err = mace(fs, "cluster", "reservations", env_extra=utc)
     assert "maint1" in out and "maintenance" in out
+
+
+def test_reservation_time_in_the_repeated_hour_reads_the_first():
+    """Today's behavior, pinned: a SLURM time in the hour the fall-back night
+    repeats (America/New_York, 2026-11-01 01:00-02:00) reads as the first,
+    daylight-saving one (fold=0), an hour before the second (1793515080)."""
+    code = ("import sys; sys.path.insert(0, %r); from mace.cluster import reservations; "
+            "print(repr(reservations._ts('2026-11-01T01:38:00')))" % str(REPO_ROOT))
+    env = {k: v for k, v in os.environ.items() if k not in ("TZ", "PYTHONPATH")}
+    env["TZ"] = "America/New_York"
+    r = subprocess.run([sys.executable, "-c", code], env=env, cwd=str(REPO_ROOT), stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "1793511480.0"
 
 
 def _site_tool(tmp_path, home):
@@ -104,6 +122,8 @@ def test_quota_from_site_alias(fs, tmp_path):
     """F4-d: the site tool (an alias in the login profile) gives the 87.1 %
     home row as a warning and the 91 % files row as critical; --json round-
     trips; warn_percent from a temp site.toml."""
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file permissions; run as a normal user")
     home = tmp_path / "home"
     d = _site_tool(tmp_path, home)
     try:
@@ -335,11 +355,11 @@ def test_help_flags_match_argparse():
     ap = build_parser()
     flags = set()
     for a in ap._actions:
-        flags.update(o for o in a.option_strings if o.startswith("--"))
+        flags.update(o for o in a.option_strings if o.startswith("--") and a.help is not argparse.SUPPRESS)
     sub = [a for a in ap._actions if a.__class__.__name__ == "_SubParsersAction"][0]
     for p in sub.choices.values():
         for a in p._actions:
-            flags.update(o for o in a.option_strings if o.startswith("--"))
+            flags.update(o for o in a.option_strings if o.startswith("--") and a.help is not argparse.SUPPRESS)
     r = subprocess.run([sys.executable, str(MACE_CLI), "cluster", "--help"], capture_output=True, text=True,
                        env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "MACE_HOME")})
     assert r.returncode == 0
@@ -361,7 +381,7 @@ def test_docs_name_every_flag():
             assert f"mace cluster {name}" in sec, name
         for a in p._actions:
             for o in a.option_strings:
-                if o.startswith("--") and o != "--help":
+                if o.startswith("--") and o != "--help" and a.help is not argparse.SUPPRESS:
                     assert o in sec, (name, o)
 
 
@@ -585,10 +605,13 @@ def test_stopped_progress_marks_stages_not_reached():
 
 # ------------------------------------------------------------------ 1.1.6: totals beyond the job
 def test_job_text_queue_and_array_totals(fs, tmp_path):
-    from datetime import datetime
     d = tmp_path / "arr2"
     d.mkdir()
-    soon = datetime.fromtimestamp(time.time() + 7200).strftime("%Y-%m-%dT%H:%M:%S")
+    # SLURM prints times without a zone: written and read in UTC (the child's TZ below), because in local
+    # time the hour before the fall-back night's repeated hour gives a start that reads back an hour early
+    # ("about 59 min"; FIX-W12's recheck with a fake now in America/Detroit)
+    utc = {"TZ": "UTC"}
+    soon = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() + 7200))
     fs.add_record(id="6000_1", array="6000", task=1, state="RUNNING", name="a", workdir=str(d), cpus=4, elapsed="0:30:00")
     fs.add_record(id="6000_2", array="6000", task=2, state="PENDING", name="a", workdir=str(d), cpus=4, start=soon,
                   reason="Priority")
@@ -597,10 +620,10 @@ def test_job_text_queue_and_array_totals(fs, tmp_path):
               job_text={"6000_2": f"JobId=6002 ArrayJobId=6000 ArrayTaskId=2 JobName=a UserId=user1(1001) JobState=PENDING "
                                   f"Reason=Priority RunTime=00:00:00 TimeLimit=02:00:00 WorkDir={d} NumNodes=1 NumCPUs=4 "
                                   f"Partition=general-short Account=acct1"})
-    rc, out, err = mace(fs, "cluster", "job", "6000_2")
+    rc, out, err = mace(fs, "cluster", "job", "6000_2", env_extra=utc)
     assert rc == 0, err
     assert re.search(r"Queue wait: about [12] h \d+ min \(starts around .*, queue wait estimate from SLURM\)", out), out
     assert "Array 6000: 1 running, 1 pending, 2 finished; about " in out and "until the last task ends (rough)" in out
-    rc, out, err = mace(fs, "cluster", "job", "6000_2", "--json")
+    rc, out, err = mace(fs, "cluster", "job", "6000_2", "--json", env_extra=utc)
     ids = [t["id"] for t in json.loads(out)["totals"]]
     assert ids == ["queue", "array"]

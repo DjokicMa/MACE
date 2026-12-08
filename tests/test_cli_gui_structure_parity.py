@@ -34,9 +34,9 @@ import pytest
 pytest.importorskip("ase", reason="CIF parsing needs ase")
 pytest.importorskip("spglib", reason="the CIF-symmetry deck path needs spglib")
 
-import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
 from conftest import TEST_DATA  # noqa: E402
-from d12_constants import DEFAULT_TOLERANCES  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES  # noqa: E402
 
 from mace.gui import structures  # noqa: E402
 

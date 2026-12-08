@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -210,10 +211,10 @@ def test_connect_and_bash_script_fail_fast_on_a_gateway_that_does_not_answer(tmp
 
 def test_unknown_timeout_names_the_node_behind_the_gateway():
     """Marcus's real case: dev-amd20-v100 was down (dev-amd20-h200 worked); a slow passphrase reads the same."""
-    kind, msg = C.classify_failure(255, UNKNOWN, "dev-amd20-v100", "djokicma@hpcc.msu.edu", hop="jump",
-                                   via=["djokicma@hpcc.msu.edu"], wait_s=120, add_key="~/.ssh/id_ed25519_hpcc")
+    kind, msg = C.classify_failure(255, UNKNOWN, "dev-amd20-v100", "user@login.example.org", hop="jump",
+                                   via=["user@login.example.org"], wait_s=120, add_key="~/.ssh/id_ed25519_hpcc")
     assert kind == "unreachable"
-    assert msg.startswith("the node dev-amd20-v100 did not answer through the gateway djokicma@hpcc.msu.edu: it may "
+    assert msg.startswith("the node dev-amd20-v100 did not answer through the gateway user@login.example.org: it may "
                           "be down or not accept logins (try another node, or mace gui connect --check). Or the "
                           "login took too long: ssh waited 120 s")
     assert "UNKNOWN port 65535" in msg and "passphrase or approving 2FA took longer" in msg
@@ -311,15 +312,31 @@ def test_unloaded_key_finds_a_passphrase_key_no_agent_holds(keyhome):
 def test_unloaded_key_is_none_when_the_agent_holds_it(keyhome, tmp_path):
     if shutil.which("ssh-agent") is None or shutil.which("ssh-add") is None:
         pytest.skip("needs ssh-agent")
+    # A Unix socket path has at most 103 bytes on macOS (107 on Linux): under
+    # pytest-xdist, tmp_path gains popen-gwN/, and with a long TMPDIR the path
+    # reaches that, so ssh-agent refuses it ("too long for Unix domain socket")
+    # and exits. Such a socket goes to a short folder of its own instead.
+    short = None
     sock = tmp_path / "a.sock"
+    if len(os.fsencode(str(sock))) > 100:
+        short = Path(tempfile.mkdtemp(prefix="mace-sa-", dir="/tmp" if os.path.isdir("/tmp") else None))
+        sock = short / "a.sock"
     agent = subprocess.Popen(["ssh-agent", "-D", "-a", str(sock)], stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+                             stderr=subprocess.PIPE)
     try:
-        for _ in range(50):
-            if sock.exists():
-                break
-            time.sleep(0.1)
         env = dict(os.environ, SSH_AUTH_SOCK=str(sock))
+        # ready once ssh-add reaches it: rc 0 or 1 (no identities), not 2 (no
+        # agent); the socket file appears before the agent listens
+        deadline = time.monotonic() + 30
+        while True:
+            if agent.poll() is not None:
+                pytest.fail("ssh-agent exited (rc %s): %s"
+                            % (agent.returncode, agent.stderr.read().decode(errors="replace").strip()))
+            rc = subprocess.run(["ssh-add", "-l"], env=env, stdin=subprocess.DEVNULL, capture_output=True).returncode
+            if rc in (0, 1):
+                break
+            assert time.monotonic() < deadline, "ssh-agent at %s did not answer in 30 s (ssh-add -l rc %d)" % (sock, rc)
+            time.sleep(0.1)
         g = "identityfile ~/.ssh/id_locked\n"
         assert K.unloaded_key(PROF, runner=_runner(g), home=keyhome, env=env) == ("~/.ssh/id_locked", True)
         # load it (the private half without its passphrase stands in for typing it once)
@@ -334,6 +351,9 @@ def test_unloaded_key_is_none_when_the_agent_holds_it(keyhome, tmp_path):
     finally:
         agent.terminate()
         agent.wait(10)
+        agent.stderr.close()
+        if short is not None:
+            shutil.rmtree(short, ignore_errors=True)
 
 
 def test_passphrase_hint_text():

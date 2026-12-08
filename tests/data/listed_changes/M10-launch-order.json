@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "M10-launch-order",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "FIX-M10a",
+ "title": "mace submit and a workflow's first step take a folder's decks in sorted name order",
+ "what_changes": "mace/submission/crystal.py main and mace/submission/properties.py main: the deck list is sorted by name (plain text: m10 before m2), as the tracked path already is (mace_cli, sorted(os.listdir)); the array (task index = list position) and the one-job-per-deck loop both follow it. mace/workflow/executor.py execute_workflow_steps sorts the first step's decks (key=str) after its four collection branches; convert_cifs_with_config records generated_d12s sorted.",
+ "upgrading": "`mace submit` (with or without `--array`) and a workflow's first step take a folder's decks in sorted name order (`m10` before `m2`), so array task numbers and submission order are the same on every file system. Arrays already submitted keep their task numbers.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-01",
+  "answered_at": "2026-11-01T05:04:15Z",
+  "question": "Q3, three small fixes found in an audit (M10): the chemical-potential prompt, and the order in which materials are registered and launched (today it follows whatever order the file system returns, so it can differ between machines). Should they go in, and how should the order be sorted?",
+  "option": "Approve, plain sort (Recommended): Sort names as plain text (m10 before m2). The stored reference results for golden items 6 and 18 stay unchanged.",
+  "quote": "Approve, plain sort (Recommended)",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md fifteenth round Q3"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "m10-array-d12",
+   "kind": "constructed",
+   "call": "listed_m10a:array_tasks",
+   "text": "m2\nm10\nY\nX",
+   "text_file": null,
+   "args": [
+    "d12"
+   ],
+   "kwargs": {},
+   "note": "the folder lists the decks in this order",
+   "before": [
+    "m2",
+    "m10",
+    "Y",
+    "X"
+   ],
+   "expect": [
+    "X",
+    "Y",
+    "m10",
+    "m2"
+   ]
+  },
+  {
+   "id": "m10-array-d3",
+   "kind": "constructed",
+   "call": "listed_m10a:array_tasks",
+   "text": "m2\nm10\nY\nX",
+   "text_file": null,
+   "args": [
+    "d3"
+   ],
+   "kwargs": {},
+   "note": "properties decks (submit_prop)",
+   "before": [
+    "m2",
+    "m10",
+    "Y",
+    "X"
+   ],
+   "expect": [
+    "X",
+    "Y",
+    "m10",
+    "m2"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace_cli submit --track (sorted(os.listdir(target)))",
+   "why": "already sorted"
+  },
+  {
+   "site": "mace/workflow/planner.py:465, :468 (the plan's input_files)",
+   "why": "P6-E's file this wave: the executor sorts the list it assembles"
+  },
+  {
+   "site": "mace/submission/job_array.py",
+   "why": "keeps the order it is given"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "6b6a1453",
+  "explicit_list": "an explicit plan input_files.d12 list is re-sorted too; it is sorted only because the planner fills it from an unsorted glob",
+  "task_numbers": "scripts that map $SLURM_ARRAY_TASK_ID to a deck see new numbers only on new submissions; submitted arrays keep their manifest.tsv and submitted.json",
+  "sort_keys": "registration and the executor sort by the full path (key=str), the submit modules by name: they agree inside one folder"
+ }
+}

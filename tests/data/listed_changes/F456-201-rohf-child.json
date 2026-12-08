@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "id": "F456-201-rohf-child",
+ "status": "listed",
+ "phase": "FIX2-P456",
+ "wp": "FIX2-P456b",
+ "title": "mace opt2d12 keeps a restricted open-shell (ROHF) parent's Hamiltonian and its locked spin",
+ "what_changes": "1.1.6 read an ROHF parent deck's ROHF keyword as CRYSTAL's default closed-shell RHF and wrote the follow-up (`o2_sp_RHF_optimized.d12`) with no ROHF and no spin; 1.2.0 writes ROHF and the parent's nalpha-nbeta record (`o2_sp_ROHF_optimized.d12`), read from the parent deck or, without it, from the output's 'ALPHA-BETA ELECTRONS LOCKED TO n' line. RHF and UHF parents' decks are unchanged.",
+ "upgrading": "A follow-up deck of a restricted open-shell (ROHF) run now keeps ROHF and the parent's spin; 1.1.6 wrote a closed-shell RHF deck for it without a word.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-23",
+  "quote": "for 2 why the fuck are you worrying about this before fixing the cpu independent stuff? / the other ones can go with recc",
+  "answered_at": "2026-11-23T00:50:00Z",
+  "question": "3. F456-201: a follow-up of a restricted open-shell (ROHF) run: keep ROHF and the parent's spin, with which Upgrading sentence?",
+  "option": "(a) (recommended): approve the sentence \"A follow-up deck of a restricted open-shell (ROHF) run now keeps ROHF and the parent's spin; 1.1.6 wrote a closed-shell RHF deck for it without a word.\"",
+  "source": "Marcus Djokic, 2026-11-23 (about 00:50Z), round 212 (MARCUS_RULINGS.md), item 3: \"the other ones can go with recc\""
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "rohf-parent-with-its-deck",
+   "kind": "repo",
+   "call": "listed_fix2_p456b:rohf_child",
+   "text": "deck",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the O2 triplet CRYSTAL23 v1.0.1 ran restricted open shell (tests/data/fix2_p456b/rohf_o2.*), mace opt2d12 --non-interactive --calc-type SP with the parent deck: [exit code, Hamiltonian after the basis set, its record, the method in the file name]",
+   "before": [
+    0,
+    "RHF",
+    null,
+    "RHF"
+   ],
+   "expect": [
+    0,
+    "ROHF",
+    "2",
+    "ROHF"
+   ]
+  },
+  {
+   "id": "rohf-parent-with-atomspin",
+   "kind": "repo",
+   "call": "listed_fix2_p456b:rohf_child",
+   "text": "atomspin",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the same parent with ATOMSPIN in its deck (rohf_o2_atomspin.*)",
+   "before": [
+    0,
+    "RHF",
+    null,
+    "RHF"
+   ],
+   "expect": [
+    0,
+    "ROHF",
+    "2",
+    "ROHF"
+   ]
+  },
+  {
+   "id": "rohf-output-alone",
+   "kind": "repo",
+   "call": "listed_fix2_p456b:rohf_child",
+   "text": "output",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the output without its deck: the record from 'ALPHA-BETA ELECTRONS LOCKED TO   2'; before, a DFT deck named RHF",
+   "before": [
+    0,
+    "DFT",
+    null,
+    "ROHF"
+   ],
+   "expect": [
+    0,
+    "ROHF",
+    "2",
+    "ROHF"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "RHF and UHF parents' follow-up decks",
+   "why": "unchanged (the ROHF branch reads only the ROHF keyword and its record)"
+  },
+  {
+   "site": "the ATOMSPIN record of an ROHF parent",
+   "why": "the child has no ATOMSPIN, as for every child of an ATOMSPIN parent"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "v1.1.6 (b2eb67b9e) and a75ee6471 both write o2_sp_RHF_optimized.d12 with no ROHF and no spin for both ROHF parents (FIX2-P456b step 0); cause: d12_input_parser.py knew UHF/RHF only",
+  "crystal23": "CRYSTAL23 v1.0.1 ran the child deck (FIX2-P456b, dev-intel18): 'TYPE OF CALCULATION :  RESTRICTED OPEN SHELL', 'ALPHA-BETA ELECTRONS LOCKED TO   2', converged in 10 cycles to the parent's energy, -147.63216216904 Ha",
+  "commit": "81920aa93 (b's held commit, picked by INT-FIX2-P456 part 2 after round 212)",
+  "golden": "no ROHF output in the corpus or the suite: items 01, 02 and 09 the same at the change"
+ }
+}

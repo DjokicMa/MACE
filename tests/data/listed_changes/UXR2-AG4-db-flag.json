@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "id": "UXR2-AG4-db-flag",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ag4",
+ "title": "--db names the database on mace database and mace analyze",
+ "what_changes": "1.1.6 ignored --db on two commands: mace database --db X read materials.db in the folder, and mace analyze --extract-properties DIR --db X in a folder with one workflow read and wrote the workflow's database (printing 'Using workflow context database: <path>'). Both now read X, as --db-path X did and still does. Only the --db spelling changed; with no flag both read what they read in 1.1.6.",
+ "upgrading": "`mace database --db PATH` and, in a folder with one workflow, `mace analyze --extract-properties --db PATH` now use PATH; 1.1.6 ignored `--db` there (it read `materials.db` in the folder, or the workflow's database). `--db-path PATH` works as before.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w1011.md D.3 (ag4 (1) and (2)), V1-UXR2.w1011.EH.md F"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "database-db-reads-the-named-database",
+   "kind": "constructed",
+   "call": "listed_uxr2_w1011:named_database",
+   "text": "database",
+   "text_file": null,
+   "args": [
+    "--db"
+   ],
+   "kwargs": {},
+   "note": "a folder whose own materials.db holds 2 materials, X 1: the SQLite files the process opens",
+   "before": [
+    "folder"
+   ],
+   "expect": [
+    "named"
+   ]
+  },
+  {
+   "id": "analyze-db-in-a-workflow-folder-reads-the-named-database",
+   "kind": "constructed",
+   "call": "listed_uxr2_w1011:named_database",
+   "text": "analyze",
+   "text_file": null,
+   "args": [
+    "--db"
+   ],
+   "kwargs": {},
+   "note": "a folder with one workflow (.mace_context_wf_1/materials.db): the SQLite files the process opens",
+   "before": [
+    "workflow"
+   ],
+   "expect": [
+    "named"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "--db-path PATH",
+   "why": "reads PATH on every command, as in 1.1.6"
+  },
+  {
+   "site": "no database flag",
+   "why": "the folder's materials.db, or the one workflow's database, as in 1.1.6"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: mace database --db X opened ./materials.db only ('Total Materials: 2'); mace analyze --extract-properties outs --db X in a workflow folder opened .mace_context_wf_1/materials.db only (runs/ag4-116/out.txt of the pair's review)",
+  "commits": "UXR2-ag4 (row 4, U-248), merged in the pair of waves 10 and 11",
+  "tests": [
+   "tests/test_uxr2_ag4_db_flag.py"
+  ],
+  "sentence": "V1-UXR2.w1011.md D.3"
+ }
+}

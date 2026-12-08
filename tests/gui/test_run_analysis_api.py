@@ -119,7 +119,10 @@ def test_meta_card_equals_the_extractor_and_creates_no_db(served):
     from mace.utils.property_extractor import CrystalPropertyExtractor
     x = CrystalPropertyExtractor(db_path=None, enable_tracking=False)
     text = (root / "runs" / "1_dia_opt_rev1.out").read_text()
-    assert m["energy_au"] == x._extract_energy_properties(text)["total_energy_au"]
+    en = x._extract_energy_properties(text)
+    # ruling A1: the card's energy is the corrected total (the run has D3); the plain total is beside it
+    assert m["energy_au"] == en["total_energy_corrected_au"] and m["energy_source"] == "total_energy_corrected"
+    assert m["energy_plain_au"] == en["total_energy_au"]
     assert m["cpu_s"] == x._extract_computational_properties(text)["cpu_time_total_s"]
     assert m["calc_type"] == "OPT" and m["atoms"] == 2 and m["scf_cycles"] == {"min": 3, "median": 5.0, "max": 6}
     assert sorted(p.name for p in (root / "runs").iterdir()) == before

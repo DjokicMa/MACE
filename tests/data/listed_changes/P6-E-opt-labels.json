@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "id": "P6-E-opt-labels",
+ "status": "listed",
+ "phase": "P6",
+ "wp": "P6-E",
+ "title": "every CRYSTAL optimization menu, summary and plan says what is optimized",
+ "what_changes": "Crystal_d12/d12_constants.py gains OPT_TARGET (FULLOPTG cell and atoms, ATOMONLY atoms only, CELLONLY cell only, ITATOCEL cell and atoms alternating, CVOLOPT cell and atoms at constant volume, INTREDUN cell and atoms in redundant internal coordinates; manual sec. 7.3.1 p. 191, p. 202), opt_target(opt_type) (a bare OPTGEOM: 'cell and atoms (CRYSTAL's default)', manual pp. 188, 191) and describe_opt_type ('FULLOPTG - cell and atoms'). The keyword stays in every text, with what it optimizes next to it: opt2d12's and cif2d12's optimization type menu (d12_calc_basic), d12_interactive's default-settings summary, its expert summary, its 'Change optimization settings? (Current: ...)' question and its final summary, opt2d12's non-interactive settings line, cif2d12's summary, and the workflow planner's advanced first step (menu and summary), its OPT customization levels, its basic OPT type menu and its OPT step summary ('inherited from the previous OPT' when the step names no type). Prompt and summary text only: no deck, plan or stored value changes.",
+ "upgrading": "Every CRYSTAL optimization menu, summary and plan now says what is optimized: cell and atoms (FULLOPTG), atoms only (ATOMONLY) or cell only (CELLONLY).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "Sure though in the prompts and such it should be clear what exactly is getting optimized, cell vs atoms vs cell and atoms",
+  "answered_at": "2026-10-30T12:58:23Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md row 9 (:16)"
+ },
+ "golden": {"item_09": ["batch@cif", "builder__basic_opt__cif", "builder__charge_analysis__cif", "builder__combined_analysis__cif", "builder__complete__cif", "builder__double_opt__cif", "builder__double_opt__d12", "builder__full_electronic__cif", "builder__opt_sp__cif", "builder__opt_sp_freq__cif", "builder__transport_analysis__cif", "cif2d12-FREQ@defaults", "cif2d12-FREQ@survey", "cif2d12-OPT@a-basis_set=POB-DZVP-REV2", "cif2d12-OPT@a-basis_type=EXTERNAL", "cif2d12-OPT@a-dimensionality=MOLECULE", "cif2d12-OPT@a-dimensionality=SLAB", "cif2d12-OPT@a-functional=HSE3C", "cif2d12-OPT@a-functional=PBE", "cif2d12-OPT@a-functional=PBE0", "cif2d12-OPT@a-functional=VBH", "cif2d12-OPT@a-method=HF", "cif2d12-OPT@a-opt_convergence=Custom", "cif2d12-OPT@a-smearing=True-smear_width=0.005-fmixing=30", "cif2d12-OPT@a-spin=False", "cif2d12-OPT@a-tolerance=Custom", "cif2d12-OPT@defaults", "cif2d12-OPT@survey", "cif2d12-SP@defaults", "cif2d12-SP@survey", "known__cif2d12@exclusive", "known__opt2d12@exclusive", "opt2d12-OPT@a-functional=HSE06", "opt2d12-OPT@survey", "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-OPT@survey", "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-OPT@survey", "other__graphene_slab_sp.out__opt2d12-OPT@survey", "other__molecule.cif__cif2d12-FREQ@defaults", "other__molecule.cif__cif2d12-FREQ@survey", "other__molecule.cif__cif2d12-OPT@defaults", "other__molecule.cif__cif2d12-OPT@survey", "other__molecule.cif__cif2d12-SP@defaults", "other__molecule.cif__cif2d12-SP@survey", "other__p1.cif__cif2d12-FREQ@defaults", "other__p1.cif__cif2d12-FREQ@survey", "other__p1.cif__cif2d12-OPT@defaults", "other__p1.cif__cif2d12-OPT@survey", "other__p1.cif__cif2d12-SP@defaults", "other__p1.cif__cif2d12-SP@survey", "other__slab.cif__cif2d12-FREQ@defaults", "other__slab.cif__cif2d12-FREQ@survey", "other__slab.cif__cif2d12-OPT@defaults", "other__slab.cif__cif2d12-OPT@survey", "other__slab.cif__cif2d12-SP@defaults", "other__slab.cif__cif2d12-SP@survey", "special__charge-cif2d12@ask", "special__gui-defaults-cif2d12@ask", "special__la-refusal@ask"]},
+ "cases": [
+  {"id": "opt2d12-type-menu", "kind": "constructed", "call": "listed_p6e:opt2d12_type_menu", "text": "", "text_file": null, "args": [], "kwargs": {},
+   "note": "d12_calc_basic's optimization type menu (opt2d12 and cif2d12)",
+   "before": ["1. FULLOPTG - Full optimization (cell + coordinates)", "2. CELLONLY - Optimize only unit cell",
+              "3. ATOMONLY - Optimize only atomic coordinates (fixed cell)", "4. ITATOCEL - Iterative optimization (atoms-cell-atoms-cell)",
+              "5. CVOLOPT - Constant volume optimization", "6. INTREDUN - Full optimization in redundant internal coordinates"],
+   "expect": ["1. FULLOPTG - cell and atoms", "2. CELLONLY - cell only (fixed atoms)", "3. ATOMONLY - atoms only (fixed cell)",
+              "4. ITATOCEL - cell and atoms, alternating (atoms-cell-atoms-cell)", "5. CVOLOPT - cell and atoms at constant volume",
+              "6. INTREDUN - cell and atoms, in redundant internal coordinates"]},
+  {"id": "planner-type-menus", "kind": "constructed", "call": "listed_p6e:planner_opt_type_menus", "text": "", "text_file": null, "args": [], "kwargs": {},
+   "note": "the planner's basic OPT step and its advanced first step",
+   "before": {"basic": ["1: FULLOPTG (optimize atoms and cell)", "2: ATOMONLY (optimize atoms only)", "3: CELLONLY (optimize cell only)"],
+              "first_step": ["1: FULLOPTG (full optimization)", "2: CELLONLY (cell only)", "3: ATOMONLY (atomic positions only)"]},
+   "expect": {"basic": ["1: FULLOPTG - cell and atoms", "2: ATOMONLY - atoms only (fixed cell)", "3: CELLONLY - cell only (fixed atoms)"],
+              "first_step": ["1: FULLOPTG - cell and atoms", "2: CELLONLY - cell only (fixed atoms)", "3: ATOMONLY - atoms only (fixed cell)"]}},
+  {"id": "planner-first-step-summary", "kind": "constructed", "call": "listed_p6e:planner_first_step", "text": "2\n4\n7\nyes\n1\nyes\n3", "text_file": null, "args": [],
+   "kwargs": {"what": "summary"}, "note": "HSE06-D3, ATOMONLY; re-answered for WF-METHOD (tests/data/listed_changes/WF-METHOD-planner-method-menus.json): the planner asks mace convert's method menus (2 DFT, 4 Hybrid, 7 HSE06, D3 yes, basis 1, spin yes, 3 ATOMONLY); the expectation is unchanged", "before": "Optimization: ATOMONLY", "expect": "Optimization: ATOMONLY - atoms only"},
+  {"id": "target-fulloptg", "kind": "constructed", "call": "listed_p6e:opt_target", "text": "FULLOPTG", "text_file": null, "args": [], "kwargs": {},
+   "note": "the table FIX-M10b's run-card row reads (new)", "before": null, "expect": "cell and atoms"},
+  {"id": "target-bare-optgeom", "kind": "constructed", "call": "listed_p6e:opt_target", "text": "", "text_file": null, "args": [], "kwargs": {},
+   "note": "a bare OPTGEOM (no type record): CRYSTAL's default since CRYSTAL14, manual pp. 188, 191", "before": null, "expect": "cell and atoms (CRYSTAL's default)"}
+ ],
+ "not_changed": [
+  {"site": "mace/gui/runinfo.py, mace/gui/static/js/shell.js (the run card)", "why": "FIX-M10b (W11c) adds the run card's 'Optimizes' row with opt_target"},
+  {"site": "mace/gui/static/js/lazy/calc_panel.js:48 ('Relax the cell', the ASE path)", "why": "no owner this wave; logged for D58-MAP"},
+  {"site": "Crystal_d12/CRYSTALOptToD12.py:1747 (a bare-OPTGEOM parent becomes an explicit FULLOPTG child)", "why": "CRYSTAL's bare-OPTGEOM default is the full optimization (manual pp. 188, 191), so the child optimizes the same"}
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "manual": "p. 188 'By default a full geometry optimization (atomic positions and cell) is performed'; p. 191 the type list (ATOMONLY, FULLOPTG, CELLONLY, ITATOCEL, INTREDUN 'full optimization of atomic positions and cell parameters in redundant internal coordinates')",
+  "setup": "Calculation Setup's Optimization type control shows the CLI's menu lines, so it follows (mace/gui/setup.py FIELDS opt_type)"
+ }
+}

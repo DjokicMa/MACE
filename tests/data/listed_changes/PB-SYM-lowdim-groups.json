@@ -1,0 +1,288 @@
+{
+  "schema": 1,
+  "id": "PB-SYM-lowdim-groups",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "PB-SYM-c1, PB-SYM-c2",
+  "title": "CRYSTAL MOLECULE decks of a closed-shell molecule with exact symmetry are written in the point group MACE finds",
+  "what_changes": "NewCifToD12 wrote every MOLECULE deck in point group 1 with every atom where the structure file had it. It now finds the molecule's own symmetry operations (mace.utils.lowdim_groups, exact within min(symmetry_tolerance, 7.5e-5 A)) and the point group they are in CRYSTAL's table of 47 (manual Appendix A.4; each group's operations compared with a CRYSTAL23 1.0.1 run), and by default (low_dim_symmetry AUTO for MOLECULE) writes a closed-shell molecule in that group: one atom per symmetry orbit with ten decimals, on CRYSTAL's axes for the group, so the molecule is moved rigidly with its center at the origin; the log names the group and the move in a line that starts with 'Point group'. A follow-up deck (mace opt2d12) of a MOLECULE parent keeps the parent's point group (it wrote point group 1 before). This narrows two earlier records for a closed-shell molecule with symmetry: the case water-across-the-origin of FP3-whole-structure and the case molecule-on-mirror-planes of PB-SYM-group1 describe the every-atom deck, which is now what low_dim_symmetry NONE writes (their adapters name it); by default those molecules are whole and complete in their point group (tests/test_molecule_point_groups.py, the default-route twins). Chains are not changed by default (low_dim_symmetry NONE for POLYMER, PB-SYM-c2: two chains failed the frequency comparison in CRYSTAL23); with low_dim_symmetry AUTO a chain is written in its rod group, an Added line.",
+  "upgrading": "A MOLECULE deck of a closed-shell molecule with exact symmetry is now written in the point group MACE finds (the symmetry-unique atoms only, in CRYSTAL's axes for that group, so coordinates and atom numbering follow those axes), where 1.1.6 wrote every atom; `low_dim_symmetry: NONE` restores the earlier deck.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-19",
+    "quote": "Ideally the changelog stuff doesnt get too too verbose, so yes you can essentially say that, but no need to write a novel",
+    "answered_at": "2026-11-19T03:12:15.222Z",
+    "question": "Sentence 5 was approved in round 171 (\"2a\"); its energy clause, \"to the SCF accuracy\", does not hold for DFT (benzene: 5.6e-6 Ha between the run in the group and the run without symmetry on the same axes, the size of the integration grid's accuracy). May the clause say that energies agree to the accuracy of the calculation, for DFT that of the integration grid?",
+    "option": "yes, kept short: the final text of sentence 5 in the brief's section \"Ruling of round 178\"",
+    "source": "MARCUS_RULINGS.md round 178 (2026-11-19T03:12:15.222Z: the energy clause; the sentence shortened after his answer); round 171 (2026-11-18T21:27:34Z, \"2a\": the listed change); round 167 \"1a\" and round 171 \"1b\" (the default)",
+    "changelog": {
+      "quote": "16a",
+      "option": "(a) the molecule Upgrading sentence and the chains' Added line, both as written (the Added line's last clause follows question 17)",
+      "source": "MARCUS_RULINGS.md round 206 (2026-11-20, ~14:40Z, machine W session f2f88604; questions file QUESTIONS_FOR_MARCUS_20261120.md), question 16"
+    }
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "methane-turned-in-a-box",
+      "kind": "repo",
+      "call": "listed_pb_sym_groups:molecule_deck",
+      "text": null,
+      "text_file": "tests/data/lowdim_groups/molecules/methane.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "the CRYSTAL23 manual's methane (C-H 0.629 x sqrt(3) A), turned and moved to (7.3, 7.6, 7.1) A of a 15 A P1 box: T_d, point group 44, C and one H",
+      "before": [
+        "MOLECULE",
+        1,
+        [
+          [
+            6,
+            7.3,
+            7.6,
+            7.1
+          ],
+          [
+            1,
+            7.747721,
+            8.589964,
+            7.019755
+          ],
+          [
+            1,
+            7.51087,
+            7.031607,
+            6.194801
+          ],
+          [
+            1,
+            6.222115,
+            7.697923,
+            7.224491
+          ],
+          [
+            1,
+            7.719294,
+            7.080506,
+            7.960954
+          ]
+        ]
+      ],
+      "expect": [
+        "MOLECULE",
+        44,
+        [
+          [
+            6,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1,
+            0.629,
+            0.629,
+            -0.629
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "benzene-turned-in-a-box",
+      "kind": "repo",
+      "call": "listed_pb_sym_groups:molecule_deck",
+      "text": null,
+      "text_file": "tests/data/lowdim_groups/molecules/benzene_x.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "benzene (C at 1.397 A, H at 2.481 A from the center), turned and moved: D_6h, point group 40, one C and one H on the twofold axis along x",
+      "before": [
+        "MOLECULE",
+        1,
+        [
+          [
+            6,
+            8.407581,
+            7.150422,
+            6.376983
+          ],
+          [
+            6,
+            8.011354,
+            8.487126,
+            6.288464
+          ],
+          [
+            6,
+            6.903773,
+            8.936704,
+            7.011481
+          ],
+          [
+            6,
+            6.192419,
+            8.049578,
+            7.823017
+          ],
+          [
+            6,
+            6.588646,
+            6.712874,
+            7.911536
+          ],
+          [
+            6,
+            7.696227,
+            6.263296,
+            7.188519
+          ],
+          [
+            1,
+            9.267007,
+            6.801573,
+            5.815959
+          ],
+          [
+            1,
+            8.563328,
+            9.175491,
+            5.658753
+          ],
+          [
+            1,
+            6.596321,
+            9.973917,
+            6.942794
+          ],
+          [
+            1,
+            5.332993,
+            8.398427,
+            8.384041
+          ],
+          [
+            1,
+            6.036672,
+            6.024509,
+            8.541247
+          ],
+          [
+            1,
+            8.003679,
+            5.226083,
+            7.257206
+          ]
+        ]
+      ],
+      "expect": [
+        "MOLECULE",
+        40,
+        [
+          [
+            6,
+            1.397,
+            0.0,
+            0.0
+          ],
+          [
+            1,
+            2.481,
+            0.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "water-across-the-origin",
+      "kind": "repo",
+      "call": "listed_pb_sym_groups:molecule_deck",
+      "text": null,
+      "text_file": "tests/data/whole/water_neg.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "the water of FP3-whole-structure (its 'expect' is this case's 'before'): made whole first, then C_2v, point group 15, O and one H; it already lies on CRYSTAL's axes for the group, so it is not moved",
+      "before": [
+        "MOLECULE",
+        1,
+        [
+          [
+            8,
+            0.0,
+            0.0,
+            15.1173
+          ],
+          [
+            1,
+            0.0,
+            0.7572,
+            14.5308
+          ],
+          [
+            1,
+            0.0,
+            -0.7572,
+            14.5308
+          ]
+        ]
+      ],
+      "expect": [
+        "MOLECULE",
+        15,
+        [
+          [
+            8,
+            0.0,
+            0.0,
+            15.1173
+          ],
+          [
+            1,
+            0.0,
+            0.7572,
+            14.5308
+          ]
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "every MOLECULE deck with low_dim_symmetry NONE (also --low-dim-symmetry none) or point_group 1",
+      "why": "byte-equal to the deck written before (21 molecules: tests/data/lowdim_groups/molecules/base/)"
+    },
+    {
+      "site": "open-shell molecules (an odd number of electrons, or spinlock set), e.g. tests/data/lowdim_groups/molecules/ch3.cif",
+      "why": "written in point group 1 so the state may lower the symmetry; one line says so; a named point_group is honored"
+    },
+    {
+      "site": "a single atom; a molecule that is only nearly symmetric; a group with no row in CRYSTAL's table (an axis of order 5 or above 6); the icosahedral groups unless named",
+      "why": "point group 1 as before, each with one line"
+    },
+    {
+      "site": "decks with fixed atoms, site states, starting spins or charge options, and decks with symmetry handling P1",
+      "why": "those settings are numbered on every atom: point group 1 as before, with one line"
+    },
+    {
+      "site": "a molecule without symmetry (the suite's EC at 1e-5 A)",
+      "why": "same deck; the log is the same unless a group lies within 1e-3 A, which one line names"
+    },
+    {
+      "site": "Quantum ESPRESSO and LAMMPS inputs; every 3D and SLAB deck; POLYMER decks by default",
+      "why": "not written by this path (a chain's default is low_dim_symmetry NONE: the deck written before, byte for byte, tests/data/lowdim_groups/chains/base/)"
+    },
+    {
+      "site": "a follow-up of a parent in point group 1",
+      "why": "byte-equal (tests/test_lowdim_followups.py)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "the cases' before values are the decks written before this change (tests/data/lowdim_groups/molecules/base/; FP3-whole-structure's expect)",
+    "crystal": "CRYSTAL23 1.0.1 runs of the decks mace convert writes for 14 molecules (water, ammonia, methane, urea, ethylene, allene, ethane, BF3, benzene, SF6, trans-dichloroethylene, H2O2, CO2, CO; point groups 15, 29, 44, 15, 16, 22, 31, 38, 40, 45, 11, 5, 16, 15), each as A (point group 1, the file's frame), B (point group 1, CRYSTAL's axes) and C (the group). RHF/STO-3G, all 14: |E(C) - E(B)| <= 5e-11 Ha; optimizations end within 8.3e-8 Ha and 5.0e-4 A of each other; frequencies with central differences agree within 0.13 cm-1 and 0.11 km/mol. HSE06-D3/POB-TZVP-REV2, 8 molecules: E(C) - E(B) is 5.5e-11 ... 6.8e-10 Ha for water, methane, ethylene and CO2, and 1.3e-7 (ammonia), 1.4e-7 (BF3), 1.3e-6 (ethane), 5.6e-6 Ha (benzene) for the groups with a threefold or sixfold axis, where the integrated density differs too (benzene: 20.9999900637 against 20.9999877124 electrons per spin) and turning the molecule without symmetry changes the energy by the same size (benzene 2.2e-6 Ha). With CRYSTAL's default one-sided frequency derivative the runs with and without symmetry differ by 3 to 31 cm-1 at RHF/STO-3G (each is 0.02 to 52 cm-1 from the central-difference result). One run was wrong: ammonia in point group 29 with NUMDERIV 2, INTENS and the unique H listed off the coordinate planes lost a vibration (tests/data/lowdim_groups/freq/README.md); the decks list the atom on a coordinate plane since.",
+    "tests": "tests/test_molecule_point_groups.py, tests/test_lowdim_followups.py, tests/test_lowdim_group_keys.py, tests/test_sym_roundtrip.py::test_crystal_low_dimension",
+    "narrows": "FP3-whole-structure case water-across-the-origin; PB-SYM-group1 case molecule-on-mirror-planes (both files unchanged; their adapters ask for low_dim_symmetry NONE)",
+    "ruling": "Marcus, round 164 (2026-11-18), verbatim: \"The rod and point groups 1.2.0 preview\"; round 167: \"1a\"; round 171: Q-c1b \"1b\", Q-c2 \"2a\"; round 178 (2026-11-19): \"Ideally the changelog stuff doesnt get too too verbose, so yes you can essentially say that, but no need to write a novel\""
+  }
+}

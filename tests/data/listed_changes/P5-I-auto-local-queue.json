@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "id": "P5-I-auto-local-queue",
+  "status": "listed",
+  "phase": "P1-B",
+  "wp": "P5-I",
+  "title": "On a machine without SLURM that is not a login node, auto submits to MACE's local queue",
+  "what_changes": "[scheduler] backend = \"auto\" (the default) took SLURM everywhere: on a machine without SLURM's sbatch, squeue and scontrol, mace submit failed with \"sbatch could not be run\" and mace site check's SLURM item failed. Now auto takes SLURM wherever its three tools are on PATH, as before, and otherwise MACE's local queue (scheduler backend none), which runs the jobs on this machine under [scheduler.none] cores (default half the machine's cores, never all) and runs each job's completion step, so mace submit and mace workflow advance workflows on a laptop or workstation; mace site check's SLURM item is then ok and names the core limit. On a login or gateway node (local_run.gateway_reason, another scheduler's tools on PATH, a login* host name, or a SLURM configuration without loaded tools) auto stays SLURM and every message is today's; an explicit none is refused there.",
+  "upgrading": "On a machine without SLURM that is not a login node, `[scheduler] backend = \"auto\"` now runs submitted jobs on that machine through MACE's local queue (at most `[scheduler.none] cores` at once, default half the machine's cores); `mace site set scheduler.backend slurm` keeps submitting to SLURM only.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-10",
+    "quote": "sure, go with your recc",
+    "answered_at": "2026-11-10T05:18:20Z",
+    "question": "Q-I1: should `backend = \"auto\"` fall back to the local queue? I recommend falling back except on login and gateway nodes.",
+    "source": "Marcus, 2026-11-10 (seventy-third round, Q-I1): \"Q-I1: should `backend = \"auto\"` fall back to the local queue? I recommend falling back except on login and gateway nodes.\" answered \"sure, go with your recc\""
+  },
+  "golden": {
+    "item_10": ["site_known@json"]
+  },
+  "cases": [
+    {
+      "id": "workstation-auto-queues",
+      "kind": "constructed",
+      "call": "listed_p5_i:auto_submit",
+      "text": "ws1.example.org",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "no SLURM tools, no other scheduler's, no slurm.conf, a workstation host name; the job script exits at once",
+      "before": {"backend": "slurm", "submit": "sbatch could not be run: [Errno 2] No such file or directory: 'sbatch'"},
+      "expect": {"backend": "none", "submit": "Submitted batch job 1"}
+    },
+    {
+      "id": "workstation-site-check",
+      "kind": "constructed",
+      "call": "listed_p5_i:site_check_slurm",
+      "text": "ws1.example.org",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "fail",
+      "expect": "ok"
+    },
+    {
+      "id": "gateway-keeps-slurm",
+      "kind": "constructed",
+      "call": "listed_p5_i:auto_submit",
+      "text": "gateway-01.example.org",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a login or gateway node keeps SLURM and today's messages (nothing is submitted here)",
+      "before": {"backend": "slurm", "submit": null},
+      "expect": {"backend": "slurm", "submit": null}
+    }
+  ],
+  "not_changed": [
+    {"site": "every machine with sbatch, squeue and scontrol on PATH", "why": "auto takes SLURM there first; every SLURM script, argv and stored value is byte-identical (K1)"},
+    {"site": "mace run", "why": "the run-now command, unchanged (decision 52)"},
+    {"site": "the MCP submit tool and the GUI submit hint", "why": "they still read SLURM's tools (mace/mcp_server/tools/jobs.py:105-119, mace/gui/submit.py:1319-1328): a route-parity gap handed to MCP-CODES and UX-POLISH (P2-B)"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "29249609: mace submit graphene_sp.d12 with no SLURM tools prints '    sbatch could not be run: [Errno 2] No such file or directory: 'sbatch'' and exits 1 on a workstation and on every login-node case alike (P5-I step 0 capture)",
+    "tests": "tests/test_scheduler_local.py (test_auto_backend_q_i1_c, test_site_check_slurm_item)"
+  }
+}

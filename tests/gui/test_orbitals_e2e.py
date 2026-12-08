@@ -359,3 +359,38 @@ def test_the_shown_level_is_in_view_on_a_laptop_screen(fresh):
         no_errors(drv)
     finally:
         U.reset(drv)
+
+
+DETACH_INDEX = """
+const real = window.fetch;
+window.__maceDetach = real;
+window.fetch = function (url, init) {
+  const u = String(url);
+  // the orbitals index (not a grid): answered with a 202 at once, so the page follows the task
+  return real.call(window, u.startsWith("api/orbitals?") ? u + "&wait=0" : url, init);
+};
+"""
+
+
+def test_an_index_that_detaches_still_opens(fresh):
+    """An orbitals index that outlasts the route's wait (under load) is a 202: the page follows the
+    task's events to the view. A quiet index task sent no event and the page stayed on "Reading the
+    orbitals..." (and the task list did not hold it, so a reconnect called it lost)."""
+    drv, root = fresh[0], fresh[2]
+    for n in (1, 2):
+        dst = root / "orb" / f"h2o_detached{n}"
+        if not dst.exists():
+            shutil.copytree(root / "orb" / "h2o", dst)
+    drv.execute_async_script("window.MACE.loadFiles().then(() => arguments[0](1), () => arguments[0](0))")
+    H.wait(drv, "return !!window.MACE.fileByPath('orb/h2o_detached1/h2o_c.molden') && !!window.MACE.fileByPath('orb/h2o_detached2/h2o_c.molden')", 30)
+    drv.execute_script(DETACH_INDEX)
+    try:
+        for n in (1, 2):
+            path = f"orb/h2o_detached{n}/h2o_c.molden"
+            kind = drv.execute_async_script("const d = arguments[1]; window.__mace.open(arguments[0]).then((x) => d(x && x.kind), (e) => d('error: ' + e.message))", path)
+            assert kind == "volume", kind
+            st = wait_orbital(drv, path, timeout=30)
+            assert st["orbital"]["mos"] == [5], st
+    finally:
+        drv.execute_script("if (window.__maceDetach) { window.fetch = window.__maceDetach; delete window.__maceDetach; }")
+    no_errors(drv)

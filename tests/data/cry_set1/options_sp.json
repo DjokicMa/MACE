@@ -1,0 +1,29 @@
+{
+  "dimensionality": "CRYSTAL",
+  "k_points": 8,
+  "method": "DFT",
+  "method_type": "DFT",
+  "dft_functional": "HSE06",
+  "functional": "HSE06",
+  "basis_set": "POB-TZVP-REV2",
+  "basis_set_type": "INTERNAL",
+  "dft_grid": "XLGRID",
+  "use_dispersion": true,
+  "dispersion": true,
+  "is_spin_polarized": true,
+  "spin_polarized": true,
+  "shrink": [
+    8,
+    8
+  ],
+  "scf_maxcycle": 800,
+  "maxcycle": 800,
+  "fmixing": 30,
+  "tolerances": {
+    "TOLINTEG": "7 7 7 7 14",
+    "TOLDEE": 7
+  },
+  "calculation_type": "SP",
+  "scf_method": "DIIS",
+  "symmetry_handling": "CIF"
+}

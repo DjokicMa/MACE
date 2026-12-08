@@ -42,6 +42,10 @@ def app(request, tmp_path_factory):
         raise
     try:
         H.load(drv, base)
+        # the page itself 1280 x 800 in both browsers (section 5.3 b): at this window size Chromium's frame left a
+        # 608 px tall page and Firefox's 714, and in Chromium's the bottom panel covered the part of the run view's
+        # canvas where the zoom case's atom lay, so the wheel went to the panel's tab (F2-ROTATION-CR)
+        H.set_viewport(drv, 1280, 800)
         yield drv, base
     finally:
         drv.quit()

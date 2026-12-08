@@ -186,7 +186,7 @@ def test_publication_figure_is_explicit_with_a_folder_file():
                  "--spin-colors=auto", "--units=eV"):
         assert flag in cmd.split(), cmd
     assert plots.command(Path("x.BAND.DAT"), "band", "", None, (-1, 1), explicit=False) == \
-        "mace plotting --band x.BAND.DAT --e-lower=-1 --e-upper=1"
+        "mace plotting --band x.BAND.DAT --no-band-dos --e-lower=-1 --e-upper=1"
 
 
 def test_publication_figure_route_is_explicit_only_with_a_folder_file(tmp_path, monkeypatch):

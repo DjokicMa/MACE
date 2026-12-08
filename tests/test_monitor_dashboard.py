@@ -47,10 +47,10 @@ def _full_status():
 def test_dashboard_rows_full_status_happy_path():
     rows, overall, subtitle = _monitor()._dashboard_rows(_full_status())
     assert [r.subsystem for r in rows] == [
-        "DATABASE", "QUEUE", "FILES", "ERRORS", "PERFORMANCE"]
+        "Runs", "Queue", "Files", "Last 24 h", "Performance"]
     assert overall == "WARNING"                 # files is 'warning'
-    assert "2026-06-21T12:00:00" in subtitle
-    assert any("7 materials" in r.detail for r in rows)   # data preserved
+    assert "12:00:00" in subtitle
+    assert any("5 completed" in r.detail for r in rows)   # data preserved
 
 
 @pytest.mark.parametrize("status", [
@@ -65,7 +65,7 @@ def test_dashboard_rows_sparse_status_does_not_keyerror(status):
     rows, overall, subtitle = _monitor()._dashboard_rows(status)
     assert len(rows) == 5                       # always five subsystem rows
     assert overall in ("HEALTHY", "WARNING", "CRITICAL")
-    assert "Last Updated:" in subtitle
+    assert "Updated " in subtitle
 
 
 def test_dashboard_rows_error_status_is_critical():

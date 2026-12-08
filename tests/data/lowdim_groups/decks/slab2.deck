@@ -1,0 +1,13 @@
+a slab in layer group 2
+SLAB
+2
+3.0 4.0 80.0
+1
+6 0.13 0.27 1.1
+BASISSET
+STO-3G
+SHRINK
+8 8
+TOLDEE
+7
+END

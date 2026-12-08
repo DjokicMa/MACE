@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "id": "F456-223-phonopy-gamma",
+ "status": "listed",
+ "phase": "FIX2-P456",
+ "wp": "FIX2-P456k",
+ "title": "mace analyze phonopy leaves the three acoustic modes at Gamma out of the thermal properties",
+ "what_changes": "The three acoustic frequencies at Gamma are zero by the acoustic sum rule; computed, they are rounding noise of about 1e-7 THz whose sign follows the CPU. phonopy sums every mode above its cutoff (none: above 0) into Cv, F, S and E, so in 1.1.6 each positive one added R/N_q to the heat capacity (and kT ln(h nu/kT)/N_q to the free energy) on one CPU and not on another. 1.2.0 passes phonopy's exclude_gamma_acoustic (phonopy 4.8.6 and later), or on an older phonopy a cutoff at the largest |f| of Gamma's three smallest, so the three are never summed (mace/phonopy_bridge/collect.py gamma_acoustic_excluded, 43bb8cc3e).",
+ "upgrading": "`mace analyze phonopy` now leaves the three acoustic modes at Gamma out of the thermal properties; in 1.1.6 the rounding noise of those modes could add a small term to the heat capacity that depended on the CPU.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-23",
+  "quote": "ok to go with 6a",
+  "answered_at": "2026-11-23T18:10:00Z",
+  "question": "6. F456-223: mace analyze phonopy leaves the three acoustic modes at Gamma out of the thermal properties: with which Upgrading sentence?",
+  "option": "(a) (recommended): approve \"`mace analyze phonopy` now leaves the three acoustic modes at Gamma out of the thermal properties; in 1.1.6 the rounding noise of those modes could add a small term to the heat capacity that depended on the CPU.\"",
+  "source": "Marcus Djokic, 2026-11-23 18:10Z, round 213 (MARCUS_RULINGS.md), question 6: \"ok to go with 6a\""
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "positive-noise",
+   "kind": "constructed",
+   "call": "listed_fix2_p456k:gamma_modes_summed",
+   "text": "plus",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the three acoustic modes at Gamma with positive noise (dev-intel18's magnitudes), a phonopy without exclude_gamma_acoustic: [acoustic modes at Gamma summed, modes at Gamma summed, the argument passed]; 1.1.6 passed none and summed all three",
+   "before": [
+    3,
+    6,
+    []
+   ],
+   "expect": [
+    0,
+    3,
+    [
+     "cutoff_frequency"
+    ]
+   ]
+  },
+  {
+   "id": "negative-noise",
+   "kind": "constructed",
+   "call": "listed_fix2_p456k:gamma_modes_summed",
+   "text": "minus",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the same noise negative (dev-amd20's and dev-amd24's sign): 1.1.6 summed none of the three either",
+   "before": [
+    0,
+    3,
+    []
+   ],
+   "expect": [
+    0,
+    3,
+    [
+     "cutoff_frequency"
+    ]
+   ]
+  },
+  {
+   "id": "positive-noise-phonopy-4.8.6",
+   "kind": "constructed",
+   "call": "listed_fix2_p456k:gamma_modes_summed",
+   "text": "plus-new",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "positive noise with phonopy's exclude_gamma_acoustic (phonopy 4.8.6, the installed one)",
+   "before": [
+    3,
+    6,
+    []
+   ],
+   "expect": [
+    0,
+    3,
+    [
+     "exclude_gamma_acoustic"
+    ]
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "every other mode, the band structure, the DOS, mesh.yaml and band.yaml",
+   "why": "only run_thermal_properties' arguments change"
+  },
+  {
+   "site": "an input whose Gamma noise is negative on the CPU it runs on (phonopy's NaCl-CRYSTAL example on dev-amd20, dev-amd24 and dev-intel18 through the product)",
+   "why": "nothing was summed before either: thermal_properties.yaml the same at 1.1.6, 311f68afa and the tip but the header line exclude_gamma_acoustic (V1-FIX2b-P456 check 3)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "cause": "FIX2-P456k pgam.py, NaCl-CRYSTAL mesh 31^3: Gamma's acoustic frequencies -2.474e-07, -2.380e-07, -2.205e-07 THz on dev-amd20 and dev-amd24, -5.141e-08, +5.380e-08, +8.478e-08 THz on dev-intel18; each positive mode adds R/29791 = 2.791e-4 J/K/mol to Cv (the API oracle's red 0.000558)",
+  "v1.1.6": "V1-FIX2b-P456 check 3: Si spring model 3x3x3, mesh 32^3, phonopy's default sums (= 1.1.6) Cv(300 K) 35.004398527 on dev-amd20 and dev-amd24, 35.004144790 on dev-intel18 (R/32^3 apart); the 1.2.0 rule 35.004144790 on all three",
+  "tests": "tests/test_fix2_p456k_phonopy_gamma.py (noise forced + and -, both phonopy APIs, the CLI); tests/test_phonopy_collect.py's oracle with cutoff_frequency=1e-3",
+  "golden": "no golden item runs phonopy's thermal properties"
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "id": "NAMES-S69-setup-own-folder-per-source",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-e2",
+ "title": "A second structure of one name gets its own Setup folder",
+ "what_changes": "1.1.6 wrote Setup's 'Own folder' as setup/<stem>/ for every CIF of that file name: a different B/NiO.cif after A/NiO.cif was refused ('setup/NiO/NiO.cif already exists (tick overwrite to replace it)') and with the tick replaced A's files. The own folder now holds a record of names, .mace_names.json, and its .lock file (1.1.6 wrote neither there), saying which source wrote it; a write from another source goes to setup/NiO_B/ (the CIF copy, the settings file and the decks on that name) with the line 'setup/NiO/ was written from A/NiO.cif; B/NiO.cif is written as setup/NiO_B/', and the 'Own folder' choice names that folder before anything is written. The same source, edited, keeps the refusal and the tick; a setup/<stem>/ without a record and one source keeps the rule of 1.1.6 and is recorded from then on. Quantum ESPRESSO's and LAMMPS's own folder (new since 1.1.6) follows the same record.",
+ "upgrading": "In Setup, writing a second, different structure of the same name from another folder into its own folder goes to a folder of its own (`setup/NiO_B/`); 1.1.6 asked to overwrite `setup/NiO/`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answer 1; the wording delegated by round 238 (S-69)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "setup-own-folder-per-source",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/server.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "def own_folder(st, src: Path) -> Tuple[Path, str, Optional[str]]:",
+     "rec = names.record.read(folder) if folder.is_dir() else {}"
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ],
+   "note": "the folder's record says which source wrote it: tests/gui/test_names_setup_api.py, tests/gui/test_names_setup_e2e.py::test_the_own_folder_names_the_folder_it_will_write"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the same source, edited",
+   "why": "the refusal and the overwrite tick, as in 1.1.6"
+  },
+  {
+   "site": "a setup/<stem>/ without a record and one source",
+   "why": "the rule of 1.1.6, recorded from then on"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: the own-folder layout existed and refused the second structure (NAMES-e2's run at the tag, 'setup/NiO/NiO.cif already exists (tick overwrite to replace it)')",
+  "commits": "NAMES-e2 (row 2), merged in the pair of waves 10 and 11",
+  "tests": [
+   "tests/gui/test_names_setup_api.py",
+   "tests/gui/test_names_setup_e2e.py"
+  ],
+  "sentence": "S-69"
+ }
+}

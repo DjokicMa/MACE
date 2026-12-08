@@ -1,0 +1,40 @@
+{
+  "dimensionality": "MOLECULE",
+  "k_points": 8,
+  "basis_set": "POB-TZVP-REV2",
+  "basis_set_type": "INTERNAL",
+  "is_spin_polarized": true,
+  "spin_polarized": true,
+  "shrink": [
+    8,
+    8
+  ],
+  "scf_maxcycle": 800,
+  "maxcycle": 800,
+  "fmixing": 30,
+  "optimization_settings": {
+    "type": "FULLOPTG",
+    "convergence": "Standard",
+    "toldeg": 0.0003,
+    "toldex": 0.0012,
+    "toldee": 7,
+    "maxcycle": 800
+  },
+  "tolerances": {
+    "TOLINTEG": "7 7 7 7 14",
+    "TOLDEE": 7
+  },
+  "calculation_type": "SP",
+  "optimization_type": "FULLOPTG",
+  "scf_method": "DIIS",
+  "symmetry_handling": "CIF",
+  "method": "DFT",
+  "method_type": "DFT",
+  "dft_functional": "PBE",
+  "functional": "PBE",
+  "dft_grid": "XLGRID",
+  "use_dispersion": true,
+  "dispersion": true,
+  "write_only_unique": true,
+  "symmetry_tolerance": 1e-05
+}

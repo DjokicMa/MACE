@@ -3,9 +3,10 @@
 The copies are not all alike, and each caller's behavior is what these tests
 fix in place, so any later consolidation has to keep every one of them exactly:
 
-* The rich-less ``ui`` fallback. Six sub-tools carry the same small shim
-  (CRYSTALOptToD12, NewCifToD12, CRYSTALOptToD3, the workflow planner and
-  executor, the database explorer); mace_cli carries a larger one with a
+* The rich-less ``ui`` fallback. Three sub-tools carry the same small shim
+  (the workflow planner and executor, the database explorer; the copies in
+  CRYSTALOptToD12, NewCifToD12 and CRYSTALOptToD3 are gone: they import ui plainly,
+  decision 24); mace_cli carries a larger one with a
   different ``print``/``rule``/``table`` and extra ``banner``/``credits``.
   The shim is taken from each file's own fallback branch, so the test runs the
   code a user gets when ``from mace.utils import ui`` fails.
@@ -25,9 +26,6 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 
 SUBTOOL_SHIM_FILES = [
-    "Crystal_d12/CRYSTALOptToD12.py",
-    "Crystal_d12/NewCifToD12.py",
-    "Crystal_d3/CRYSTALOptToD3.py",
     "mace/workflow/planner.py",
     "mace/workflow/executor.py",
     "mace/database/interactive/interactive.py",
@@ -177,7 +175,7 @@ D12_CASES = [
 
 @pytest.mark.parametrize("default,answers,expected", D12_CASES)
 def test_yes_no_prompt_d12_constants(default, answers, expected, monkeypatch, capsys):
-    import d12_constants
+    from mace.codes.crystal.d12 import d12_constants
     capsys.readouterr()  # drop anything printed on first import
     calls = _nav_script(monkeypatch, d12_constants, answers)
     assert d12_constants.yes_no_prompt("Go?", default) is expected
@@ -189,7 +187,7 @@ def test_yes_no_prompt_d12_constants(default, answers, expected, monkeypatch, ca
 
 
 def test_yes_no_prompt_d12_constants_default_and_eof(monkeypatch):
-    import d12_constants
+    from mace.codes.crystal.d12 import d12_constants
     with pytest.raises(ValueError, match="Invalid default value: Yes"):
         d12_constants.yes_no_prompt("Go?", "Yes")
     _nav_script(monkeypatch, d12_constants, [EOFError()])
@@ -212,7 +210,7 @@ D3_CASES = [
 
 @pytest.mark.parametrize("default,answers,expected", D3_CASES)
 def test_yes_no_prompt_d3_interactive(default, answers, expected, monkeypatch, capsys):
-    import d3_interactive
+    from mace.codes.crystal.d3 import d3_interactive
     capsys.readouterr()  # drop anything printed on first import
     calls = _nav_script(monkeypatch, d3_interactive, answers)
     assert d3_interactive.yes_no_prompt("Go?", default) is expected
@@ -234,7 +232,7 @@ D3_VALID = [("", None), ("y", True), ("Y", True), ("yes", True), ("Yes", True),
 @pytest.mark.parametrize("answer,expected", D3_VALID)
 def test_yes_no_prompt_d3_interactive_valid_answers(default, answer, expected,
                                                     monkeypatch, capsys):
-    import d3_interactive
+    from mace.codes.crystal.d3 import d3_interactive
     capsys.readouterr()  # drop anything printed on first import
     calls = _nav_script(monkeypatch, d3_interactive, [answer])
     if expected is None:
@@ -246,7 +244,7 @@ def test_yes_no_prompt_d3_interactive_valid_answers(default, answer, expected,
 
 
 def test_yes_no_prompt_d3_interactive_eof(monkeypatch):
-    import d3_interactive
+    from mace.codes.crystal.d3 import d3_interactive
     _nav_script(monkeypatch, d3_interactive, [EOFError()])
     with pytest.raises(EOFError):
         d3_interactive.yes_no_prompt("Go?")
@@ -294,16 +292,16 @@ def test_yes_no_prompt_plotting(default, answers, expected, monkeypatch, capsys)
 
 @pytest.mark.parametrize("default,answers,expected", INPUT_CASES)
 def test_yes_no_prompt_planner(default, answers, expected, monkeypatch, capsys):
-    from mace.workflow import planner
+    from mace.workflow import planner, planner_resources
     capsys.readouterr()  # drop anything printed on first import
     warned = []
-    monkeypatch.setattr(planner.ui, "warn", lambda m: warned.append(m))
+    monkeypatch.setattr(planner_resources.ui, "warn", lambda m: warned.append(m))
     prompts = _input_script(monkeypatch, answers)
     assert planner.yes_no_prompt("Go?", default) is expected
     suffix = " [Y/n]: " if default.lower() == "yes" else " [y/N]: "
     assert prompts == ["Go?" + suffix] * len(answers)
     bad = [a.strip().lower() for a in answers[:-1]]
-    assert warned == [f"⚠️  Invalid response '{b}'. Please enter yes/no (y/n)."
+    assert warned == [f"Invalid response '{b}'. Please enter yes/no (y/n)."
                       for b in bad]
     assert capsys.readouterr() == ("", "")
 

@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "id": "F456-202-preserve-symmetry-read-back",
+ "status": "listed",
+ "phase": "FIX2-P456",
+ "wp": "FIX2-P456b",
+ "title": "mace opt2cif --preserve-symmetry writes no CIF, saying why, when the space group's operators do not rebuild the output's atoms",
+ "what_changes": "mace opt2cif --preserve-symmetry (CrystalOutToCif.py) wrote the unique atoms with the space group CRYSTAL's header names, and for an output whose atoms that group's operators in its standard setting do not rebuild (a supercell CRYSTAL still heads with the parent's group, or another setting) the CIF held another crystal. The tool now reads its own CIF back and compares it with the output's last primitive cell; when they differ it writes no CIF and says why (\"Error: ... the operators of space group N in its standard setting do not rebuild the output's atoms ... no CIF written: convert it without --preserve-symmetry\"). The file is counted as failed in the summary, and the exit status is 1, as for every file of opt2cif that fails to convert. Outputs whose CIF reads back (Ti6O11 C2/m, NiO R-3m, Ag2S) are written as before.",
+ "upgrading": "`mace opt2cif --preserve-symmetry` now reads its CIF back and writes none, saying why, when the space group's operators do not rebuild the output's atoms (a supercell or another setting); 1.1.6 wrote a wrong file for such an output.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-23",
+  "quote": "for 2 why the fuck are you worrying about this before fixing the cpu independent stuff? / the other ones can go with recc",
+  "answered_at": "2026-11-23T00:50:00Z",
+  "question": "5. F456-202: mace opt2cif --preserve-symmetry refuses (exit status 0, as for every failed file) an output whose CIF would not read back to its atoms: keep the refusal with which sentence?",
+  "option": "(a) (recommended): keep the refusal with the sentence \"`mace opt2cif --preserve-symmetry` now reads its CIF back and writes none, saying why, when the space group's operators do not rebuild the output's atoms (a supercell or another setting); 1.1.6 wrote a wrong file for such an output.\"",
+  "source": "Marcus Djokic, 2026-11-23 (about 00:50Z), round 212 (MARCUS_RULINGS.md), item 5: \"the other ones can go with recc\""
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "diamond-2x2x2-supercell",
+   "kind": "repo",
+   "call": "test_fix2_p456b_symop:listed_preserve_symmetry",
+   "text": "dia_supercell222_freq",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a 2x2x2 diamond supercell CRYSTAL heads F D 3 M (16 atoms in 89.086 A^3): [exit status, CIFs written, the CIF reads back to the output's atoms (null: none written), the refusal said]; v1.1.6 wrote a CIF ASE reads as C32 in 89.086 A^3, twice the output's density (V1-FIX2-P456 check 3)",
+   "before": [
+    0,
+    1,
+    false,
+    false
+   ],
+   "expect": [
+    1,
+    0,
+    null,
+    true
+   ]
+  },
+  {
+   "id": "pm-3",
+   "kind": "repo",
+   "call": "test_fix2_p456b_symop:listed_preserve_symmetry",
+   "text": "T7_Pm-3_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "P M 3, 12 atoms in 233.882 A^3; v1.1.6 wrote C30 in that cell (2.5 times the density)",
+   "before": [
+    0,
+    1,
+    false,
+    false
+   ],
+   "expect": [
+    1,
+    0,
+    null,
+    true
+   ]
+  },
+  {
+   "id": "fm-3",
+   "kind": "repo",
+   "call": "test_fix2_p456b_symop:listed_preserve_symmetry",
+   "text": "T137_Fm-3_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "F M 3, 22 atoms in 162.523 A^3; v1.1.6 wrote C40 in 650.094 A^3 (0.45 times the density)",
+   "before": [
+    0,
+    1,
+    false,
+    false
+   ],
+   "expect": [
+    1,
+    0,
+    null,
+    true
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "outputs whose --preserve-symmetry CIF reads back (Ti6O11 C2/m, NiO R-3m, Ag2S)",
+   "why": "written as before (Ag2S, which 1.1.6 could not write, is now written)"
+  },
+  {
+   "site": "mace opt2cif without --preserve-symmetry",
+   "why": "the P1 file is not read back"
+  },
+  {
+   "site": "the exit status",
+   "why": "0, as for every failed file of opt2cif (the summary counts it under Failed)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "V1-FIX2-P456 check 3 (b2eb67b9e, archive): the three outputs gave CIFs that ASE reads as C32 in 89.086 A^3, C30 in 233.882 A^3 and C40 in 650.094 A^3, and pymatgen's StructureMatcher does not match to the output; rc 0",
+  "tip": "the three refused with 'no CIF written: convert it without --preserve-symmetry', rc 0; Ti6O11, NiO and Ag2S written, the same crystal (StructureMatcher True)",
+  "tests": "tests/test_fix2_p456b_symop.py (FIX2-P456b: 3d06b11d6, 36d196b9b, a7d540d34, c7129588f, 8685b9580)",
+  "golden": "no golden item exports with --preserve-symmetry: items 01, 02, 03, 09, 10 and 16 the same at the change"
+ }
+}

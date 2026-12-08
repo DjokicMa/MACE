@@ -63,6 +63,8 @@ def tool(tmp_path):
 
 def test_alias_safety(tool, tmp_path):
     """F4-c."""
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file permissions; run as a normal user")
     home = tmp_path / "home"
     home.mkdir()
     ok = quotas.check_alias(f"NO_COLOR=1 {tool}", home=str(home))
@@ -100,6 +102,8 @@ def _fake_bash(tmp_path, log):
 
 def test_discovery_once_a_day(tool, tmp_path, monkeypatch):
     """F4-e: discovery runs bash -lc once; later reads use the cached argv."""
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file permissions; run as a normal user")
     fs = fake(tmp_path)
     use_env(monkeypatch, fs)
     home = tmp_path / "home"

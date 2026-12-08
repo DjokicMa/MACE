@@ -13,7 +13,7 @@ from conftest import REPO_ROOT
 PROBE = """
 import sys
 
-BLOCKED = {"d12_constants", "mace.workflow.dummy_file_creator"}
+BLOCKED = {"mace.codes.crystal.d12.d12_constants", "mace.workflow.dummy_file_creator"}
 
 class _Block:
     def find_spec(self, name, path=None, target=None):

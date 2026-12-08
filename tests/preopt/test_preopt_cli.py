@@ -279,7 +279,7 @@ def test_fake_ml_run_marks_the_cif_and_records_provenance(work, fake_ml):
 
 
 def _options(tmp_path, calc):
-    src = json.loads((F.REPO / "Crystal_d12" / "example_configs" / "standard_dft_opt.json").read_text())
+    src = json.loads((F.REPO / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "standard_dft_opt.json").read_text())
     src["configuration"]["calculation_type"] = calc
     if calc != "OPT":
         src["configuration"].pop("optimization_type", None)

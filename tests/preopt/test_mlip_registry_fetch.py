@@ -310,7 +310,7 @@ def test_mlip_list_statuses(tmp_path, monkeypatch):
     monkeypatch.delenv("FAKE_PROBE")
     rc, out = mlip("list", env={"MACE_MLIP_PYTHON": str(fake)})
     assert rc == 0 and out.startswith("ML potentials are third-party models, unrelated to this MACE tool.")
-    assert "mlip:acesuit-mace-mpa-0-medium (default)" in out and "status: needs_fetch" in out
+    assert "mlip:acesuit-mace-mpa-0-medium (default)" in out and "status: weights not fetched" in out
     assert "mlip:chgnet-0.3.0 (fallback)" in out and "status: ready" in out
     rc, out = mlip("list", "--json", env={"MACE_MLIP_PYTHON": str(fake)})
     data = json.loads(out)

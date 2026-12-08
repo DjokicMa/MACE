@@ -63,7 +63,7 @@ def test_palette_enabled_first_within_tier(fresh, where):
     if where == "MgO":
         first = rows(drv, "sup")[0]
         assert first["id"] == "build.supercell" and first["cls"] == 0, first
-        assert any(x["label"] == "Calculation: Set Up Calculation…" or "Set Up" in x["label"] for x in rows(drv, "sup")[1:])
+        assert any(x["label"] == "Calculation: Calculation Setup…" or "Set Up" in x["label"] for x in rows(drv, "sup")[1:])
 
 
 def test_palette_clean_on_welcome_not_clear_recent(fresh):

@@ -42,8 +42,12 @@ def _calc(calc_type, status="completed", cid=None):
 
 
 @pytest.fixture
-def engine():
+def engine(tmp_path, monkeypatch):
     eng = WorkflowEngine.__new__(WorkflowEngine)
+    # __init__'s folder, which the plan lookup reads first (_load_workflow_plan), and a working folder
+    # without workflow_configs/: no plan is found, so every row and step is CRYSTAL
+    eng.base_work_dir = tmp_path
+    monkeypatch.chdir(tmp_path)
     eng.triggered = []
     eng._use_new_d3_generation = lambda: True
     eng.generate_freq_from_opt = lambda src, t: eng.triggered.append((t, src)) or f"id_{t}"

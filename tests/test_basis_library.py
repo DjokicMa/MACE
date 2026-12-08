@@ -12,15 +12,15 @@ import sys
 
 import pytest
 
-import basis_library as BL
+from mace.codes.crystal.d12 import basis_library as BL
 from conftest import REPO_ROOT
 
-BASIS_SETS = REPO_ROOT / "Crystal_d12" / "basis_sets"
+BASIS_SETS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
 
 
 def test_the_old_per_element_directories_are_gone_but_the_paths_still_work():
     import mace_config
-    from d12_constants import read_basis_file
+    from mace.codes.crystal.d12.d12_constants import read_basis_file
 
     for family in BL.FAMILIES:
         assert not (BASIS_SETS / family).exists()
@@ -45,9 +45,12 @@ def test_every_record_says_where_it_came_from(family):
 def test_doi_only_where_copied_from_a_page():
     """Every DOI in the library was printed on crystal.unito.it: either in the
     fetched record's own reference text, or - for the legacy families, whose
-    records were matched against the site - one of the three set families'
-    papers (pob-TZVP-rev2 2019, pob-TZVP 2018, sixth-period rev2 2021)."""
-    legacy = {"10.1002/jcc.26013", "10.1002/jcc.25195", "10.1002/jcc.26521"}
+    records were matched against the site - one of the four set families'
+    papers (pob-TZVP-rev2 2019, pob-TZVP 2018, sixth-period rev2 2021, and
+    pob-TZVP 2012 (Peintinger et al. 2013), whose DOI 10.1002/jcc.23153 the
+    site prints under each X_pob_TZVP_2012 record, e.g. hydrogen.html, read
+    2026-11-14 for all 28 stuttgart records that carry it)."""
+    legacy = {"10.1002/jcc.26013", "10.1002/jcc.25195", "10.1002/jcc.26521", "10.1002/jcc.23153"}
     for family in BL.FAMILIES:
         lib = BL.load_family(family)
         for key in lib.keys():
@@ -66,17 +69,32 @@ def test_copies_of_triplezeta_records_inherit_its_label():
         assert dz.field(k, "source") == tz.field(k, "source")
         assert "byte-identical to full.basis.triplezeta" in dz.field(k, "provenance")[0]
     assert st.field("250", "source") == tz.field("250", "source")
-    assert st.field("231", "provenance") == ["unverified (legacy MACE file)"]
+    # Ga (231): its INPUT pseudopotential is the Cologne ECP10MDF for Ga (Q=21) term by term (tc.uni-koeln.de,
+    # read 2026-11-14), one of the ECPs the label names
+    assert st.field("231", "provenance") == [
+        "the ECP part equals the Stuttgart/Cologne a 2- or 10-electron-core ECP (ECP2SDF/ECP2MWB, ECP10SDF, "
+        "ECP10MDF or ECP10MHF) pseudopotential (University of Cologne PP pages, compared 2026-11-11); the valence "
+        "basis was not compared"]
 
 
 def test_doublezeta_provenance_is_an_exact_match_or_unverified():
     """DZ records not copied from TZ were matched exactly (same lines, same
     numbers at printed precision) against X_pob_DZVP_rev2 (H-Br) and
-    X_POB_DZVP_2018 (Rb-I); Si has no such set on the site."""
+    X_POB_DZVP_2018 (Rb-I). Si has no such set on the site (silicon.html lists
+    no Si_pob_DZVP_rev2): it was audited against the Basis Set Exchange's
+    pob-DZVP-rev2, in the form the triplezeta family's Si record uses. BSE's
+    CRYSTAL export of Si (read 2026-11-14) has the record's 8 shells with every
+    exponent and coefficient as the record prints them; the export writes 0
+    for every formal shell charge. A record that matched nothing would say
+    "unverified"; none does."""
     dz = BL.load_family("full.basis.doublezeta")
-    unverified = [k for k in dz.keys()
-                  if dz.field(k, "provenance") == ["unverified (legacy MACE file)"]]
-    assert unverified == ["14"]
+    tz = BL.load_family("full.basis.triplezeta")
+    audit = "audit against basissetexchange.org: "
+    assert not [k for k in dz.keys() if "unverified" in dz.field(k, "provenance")[0]]
+    assert [k for k in dz.keys() if dz.field(k, "provenance")[0].startswith(audit)] == ["14"]
+    assert dz.field("14", "provenance")[0].startswith(audit + "pob-DZVP-rev2")
+    assert dz.field("14", "source") == ["pob-DZVP-rev2"]
+    assert tz.field("14", "provenance")[0].startswith(audit + "pob-TZVP-rev2")
     for key in dz.keys():
         prov = dz.field(key, "provenance")[0]
         if key == "14":
@@ -137,7 +155,7 @@ def test_only_the_exact_bundled_paths_are_served(tmp_path, monkeypatch):
 
 
 def test_a_users_own_directory_is_read_from_disk(tmp_path):
-    from d12_constants import check_basis_set_compatibility, read_basis_file
+    from mace.codes.crystal.d12.d12_constants import check_basis_set_compatibility, read_basis_file
 
     mine = tmp_path / "full.basis.triplezeta"
     mine.mkdir()
@@ -147,7 +165,7 @@ def test_a_users_own_directory_is_read_from_disk(tmp_path):
     assert read_basis_file(str(mine) + "/", 82) == "282 0\nHAYWSC\n"
     assert check_basis_set_compatibility(str(mine), [6, 82, 8], "EXTERNAL") == (False, [8])
     assert BL.record_exists(str(mine), 6) and not BL.record_exists(str(mine), 8)
-    from basis_file_check import BasisFileError
+    from mace.codes.crystal.d12.basis_file_check import BasisFileError
     with pytest.raises(BasisFileError, match=r"has no basis for O \(Z=8\)"):
         read_basis_file(str(mine), 8)
 
@@ -161,8 +179,10 @@ def test_a_copied_loader_still_serves_the_checkouts_paths(tmp_path, monkeypatch)
 
     monkeypatch.delenv("MACE_HOME", raising=False)
     copy = tmp_path / "basis_library.py"
-    copy.write_bytes((REPO_ROOT / "Crystal_d12" / "basis_library.py").read_bytes())
-    spec = importlib.util.spec_from_file_location("copied_basis_library", copy)
+    copy.write_bytes((REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_library.py").read_bytes())
+    # 2026-11-04, P3M-A (orchestrator ruling S3): the moved file reads basis_file_check by a relative import, so
+    # the copy is loaded as a module of the package it came from
+    spec = importlib.util.spec_from_file_location("mace.codes.crystal.d12.copied_basis_library", copy)
     copied = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(copied)
     tz = str(BASIS_SETS / "full.basis.triplezeta") + "/"
@@ -195,7 +215,9 @@ def test_copied_scripts_with_mace_home_set_still_read_the_bundled_basis(tmp_path
         f"sys.path[:0] = [{str(job)!r}]\n"
         f"sys.path.append({str(REPO_ROOT)!r})\n"
         "import basis_library, mace_config\n"
-        f"assert basis_library.__file__.startswith({str(job)!r}), basis_library.__file__\n"
+        # 2026-11-04, P3M-A (orchestrator ruling S3): the flat copy is the stand-in, which hands over the package
+        f"assert basis_library.__file__ == {str(REPO_ROOT / 'mace' / 'codes' / 'crystal' / 'd12' / 'basis_library.py')!r}, "
+        "basis_library.__file__\n"
         "from d12_constants import read_basis_file\n"
         "for path in (mace_config.DEFAULT_TZ_PATH, mace_config.DEFAULT_DZ_PATH,\n"
         "             mace_config.DEFAULT_TZ_REV2022_PATH):\n"
@@ -218,12 +240,12 @@ def test_a_root_match_prefers_the_library_beside_that_root(tmp_path, monkeypatch
     """A path under $MACE_HOME is served from $MACE_HOME's library file, even
     when this module's own basis_sets/ has one too."""
     home = tmp_path / "home"
-    (home / "Crystal_d12" / "basis_sets").mkdir(parents=True)
-    lib = home / "Crystal_d12" / "basis_sets" / "stuttgart.lib"
+    (home / "mace" / "codes" / "crystal" / "d12" / "basis_sets").mkdir(parents=True)
+    lib = home / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "stuttgart.lib"
     lib.write_bytes(b"#%MACE-BASIS-LIBRARY 1\n#%family stuttgart\n"
                     b"#%record 6 bytes=4\n#%  provenance made up\n6 0\n\n")
     monkeypatch.setenv("MACE_HOME", str(home))
-    path = str(home / "Crystal_d12" / "basis_sets" / "stuttgart") + "/"
+    path = str(home / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "stuttgart") + "/"
     assert BL.bundled_family_for(path) == "stuttgart"
     assert BL.read_record(path, 6) == "6 0\n"
     assert not BL.record_exists(path, 8)

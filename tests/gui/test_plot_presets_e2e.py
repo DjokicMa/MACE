@@ -198,7 +198,7 @@ def test_exports_draw_the_preset(drv):
 
 def test_radii_setting_changes_the_spheres(drv):
     """B7: Atomic (VESTA) radii by default, so a transition metal has its own size; van der Waals is the
-    pre-1.1.6 table; Atom scale 0.4 draws 40 % of the atomic radius (T9)."""
+    pre-1.1.6 table; Atom size 0.4 draws 40 % of the atomic radius (T9)."""
     U.open_doc(drv, "structures/NaCl.cif", wait_atoms=True)
     R = "const r = $3Dmol.GLModel.vdwRadii; return [r.Na, r.Ti, r.Fe, window.MACE.sphereScale(true)]"
     na, ti, fe, k = drv.execute_script(R)

@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "FIX-P1-eckart-answer",
+ "status": "listed",
+ "phase": "P1",
+ "wp": "FIX-P1d",
+ "title": "Answering No at \"Apply Eckart conditions\" writes NOECKART, and a NOECKART parent's follow-up defaults to No",
+ "what_changes": "The FREQ advanced settings asked \"Apply Eckart conditions (remove rot/trans)?\" and stored only a Yes, so No wrote the deck Yes writes: CRYSTAL's default Eckart conditions (FREQCALC \"ECKART ... [default]\", CRYSTAL23 manual p. 215). The answer is now stored (freq_settings eckart), so No writes NOECKART inside FREQCALC (\"Eckart conditions not imposed to the Hessian\", p. 217), and the question's default is the parent's: No for a parent deck with NOECKART (the parser reads it as eckart = false), Yes otherwise. Enter on a fresh deck still writes no keyword.",
+ "upgrading": "Answering No at \"Apply Eckart conditions\" now writes NOECKART (it was ignored); the default is still yes, and a follow-up of a deck with NOECKART defaults to no.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it",
+  "answered_at": "2026-10-30T15:03:05Z",
+  "source": "decision 58 (2026-10-29) and C12 (2026-10-30), quoted here: a question's answer is honored, its default kept; the follow-up default from Marcus's reply of 2026-10-02, \"the general idea is if you are setting up followup calculations, the subsequent should preserve it unless the user manually wants to make changes\", the repository's follow-up rule (follow-up decks default to the parent's values)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "no-writes-noeckart",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:eckart_freqcalc",
+   "text": "n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "No at the Eckart question of an opt2d12 FREQ walk on the diamond parent",
+   "before": [
+    "FREQCALC",
+    "NOINTENS",
+    "ENDFREQ"
+   ],
+   "expect": [
+    "FREQCALC",
+    "NOECKART",
+    "NOINTENS",
+    "ENDFREQ"
+   ]
+  },
+  {
+   "id": "enter-keeps-eckart",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:eckart_freqcalc",
+   "text": "",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "Enter: CRYSTAL's default, no keyword (the deck written before)",
+   "before": [
+    "FREQCALC",
+    "NOINTENS",
+    "ENDFREQ"
+   ],
+   "expect": [
+    "FREQCALC",
+    "NOINTENS",
+    "ENDFREQ"
+   ]
+  },
+  {
+   "id": "noeckart-parent-defaults-to-no",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:eckart_follow_up_default",
+   "text": "FREQCALC\nNOECKART\nNOINTENS\nENDFREQ",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a parent deck with NOECKART: the question's default is No",
+   "before": "[Y/n]",
+   "expect": "[y/N]"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the FREQ template \"0: Keep the parent's FREQCALC settings\" (d12_calc_freq.get_advanced_frequency_settings)",
+   "why": "it already kept a parent's eckart = false with the rest of its FREQCALC settings"
+  },
+  {
+   "site": "d12_calc_freq.write_frequency_section",
+   "why": "it already wrote NOECKART when eckart is false"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "manual": "CRYSTAL23 manual, FREQCALC options: ECKART \"Hessian freed by translations and rotations [default]\" p. 215; NOECKART \"Eckart conditions not imposed to the Hessian\" p. 217",
+  "corpus": "no corpus or committed deck has NOECKART (grep), so no deck that was written before changes unless No is typed"
+ }
+}

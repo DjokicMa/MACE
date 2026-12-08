@@ -14,9 +14,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from d12_constants import hf3c_metal_warning  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import hf3c_metal_warning  # noqa: E402
 from test_opt2d12_config_template_logic import batch  # noqa: E402,F401
 from test_opt2d12_hf_config import _run  # noqa: E402
 
@@ -57,8 +56,8 @@ def test_opt2d12_hfsol3c_is_not_flagged(batch, tmp_path, capsys):
 
 def _cif2d12(tmp_path, numbers=None):
     pytest.importorskip("ase", reason="CIF parsing needs ase")
-    import NewCifToD12
-    from d12_constants import DEFAULT_TOLERANCES
+    from mace.codes.crystal.d12 import NewCifToD12
+    from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES
 
     cif_data = NewCifToD12.parse_cif(str(DATA / "1_dia_opt_BULK_OPTGEOM_symm.cif"))
     if numbers:

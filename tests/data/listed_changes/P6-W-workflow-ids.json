@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "id": "P6-W-workflow-ids",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "P6-W",
+  "title": "writing a workflow plan reserves one workflow id",
+  "what_changes": "mace/workflow/planner.py save_workflow_plan: workflow_plan.get('workflow_id') or new_workflow_id(...): the default was evaluated (an id reserved in workflow_configs/.workflow_ids/) on every save.",
+  "upgrading": "Writing a workflow plan reserves one workflow id instead of two (`workflow_configs/.workflow_ids/`).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "16. ok",
+    "answered_at": "2026-10-30T12:58:23Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md row 16 (:23), applied as: stray second .workflow_ids/ file: bug, fix in P6"
+  },
+  "golden": {
+    "item_05": [
+      "basic_opt-cif@launch",
+      "basic_opt-cif@plan",
+      "basic_opt-d12@launch",
+      "basic_opt-d12@plan",
+      "charge_analysis-cif@launch",
+      "charge_analysis-cif@plan",
+      "charge_analysis-d12@launch",
+      "charge_analysis-d12@plan",
+      "combined_analysis-cif@launch",
+      "combined_analysis-cif@plan",
+      "combined_analysis-d12@launch",
+      "combined_analysis-d12@plan",
+      "complete-cif@launch",
+      "complete-cif@plan",
+      "complete-d12@launch",
+      "complete-d12@plan",
+      "double_opt-cif@launch",
+      "double_opt-cif@plan",
+      "double_opt-d12@launch",
+      "double_opt-d12@plan",
+      "full_electronic-cif@launch",
+      "full_electronic-cif@plan",
+      "full_electronic-d12@launch",
+      "full_electronic-d12@plan",
+      "opt_sp-cif@launch",
+      "opt_sp-cif@plan",
+      "opt_sp-d12@launch",
+      "opt_sp-d12@plan",
+      "opt_sp_freq-cif@launch",
+      "opt_sp_freq-cif@plan",
+      "opt_sp_freq-d12@launch",
+      "opt_sp_freq-d12@plan",
+      "transport_analysis-cif@launch",
+      "transport_analysis-cif@plan",
+      "transport_analysis-d12@launch",
+      "transport_analysis-d12@plan"
+    ],
+    "item_16": [
+      "basic_opt-EC@d12",
+      "basic_opt-diamond@d12",
+      "basic_opt-hBN@d12",
+      "basic_opt-polyacetylene@d12",
+      "charge_analysis-EC@cif",
+      "charge_analysis-EC@d12",
+      "charge_analysis-diamond@cif",
+      "charge_analysis-diamond@d12",
+      "charge_analysis-hBN@cif",
+      "charge_analysis-hBN@d12",
+      "charge_analysis-polyacetylene@cif",
+      "charge_analysis-polyacetylene@d12",
+      "combined_analysis-EC@cif",
+      "combined_analysis-EC@d12",
+      "combined_analysis-diamond@cif",
+      "combined_analysis-diamond@d12",
+      "combined_analysis-hBN@cif",
+      "combined_analysis-hBN@d12",
+      "combined_analysis-polyacetylene@cif",
+      "combined_analysis-polyacetylene@d12",
+      "complete-EC@cif",
+      "complete-EC@d12",
+      "complete-diamond@cif",
+      "complete-diamond@d12",
+      "complete-hBN@cif",
+      "complete-hBN@d12",
+      "complete-polyacetylene@cif",
+      "complete-polyacetylene@d12",
+      "custom__after-props-EC@d12",
+      "custom__after-props-diamond@d12",
+      "custom__after-props-hBN@d12",
+      "custom__after-props-polyacetylene@d12",
+      "custom__d3-after-opt-EC@d12",
+      "custom__d3-after-opt-diamond@d12",
+      "custom__d3-after-opt-hBN@d12",
+      "custom__d3-after-opt-polyacetylene@d12",
+      "custom__modules-EC@d12",
+      "custom__modules-diamond@d12",
+      "custom__modules-hBN@d12",
+      "custom__modules-polyacetylene@d12",
+      "custom__numbered-EC@d12",
+      "custom__numbered-diamond@d12",
+      "custom__numbered-hBN@d12",
+      "custom__numbered-polyacetylene@d12",
+      "custom__orbitals-sp-EC@d12",
+      "custom__orbitals-sp-diamond@d12",
+      "custom__orbitals-sp-hBN@d12",
+      "custom__orbitals-sp-polyacetylene@d12",
+      "custom__tau-diamond@d12",
+      "double_opt-EC@cif",
+      "double_opt-EC@d12",
+      "double_opt-diamond@cif",
+      "double_opt-diamond@d12",
+      "double_opt-hBN@cif",
+      "double_opt-hBN@d12",
+      "double_opt-polyacetylene@cif",
+      "double_opt-polyacetylene@d12",
+      "full_electronic-EC@d12",
+      "full_electronic-diamond@d12",
+      "full_electronic-hBN@d12",
+      "full_electronic-polyacetylene@d12",
+      "opt_sp-EC@d12",
+      "opt_sp-diamond@d12",
+      "opt_sp-hBN@d12",
+      "opt_sp-polyacetylene@d12",
+      "opt_sp_freq-EC@d12",
+      "opt_sp_freq-diamond@d12",
+      "opt_sp_freq-hBN@d12",
+      "opt_sp_freq-polyacetylene@d12",
+      "transport_analysis-EC@d12",
+      "transport_analysis-diamond@d12",
+      "transport_analysis-hBN@d12",
+      "transport_analysis-polyacetylene@d12"
+    ]
+  },
+  "cases": [
+    {
+      "id": "cif-start",
+      "kind": "constructed",
+      "call": "listed_p6w:id_files",
+      "text": "cif",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "workflow_ids": 2
+      },
+      "expect": {
+        "workflow_ids": 1
+      }
+    },
+    {
+      "id": "deck-start",
+      "kind": "constructed",
+      "call": "listed_p6w:id_files",
+      "text": "d12",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "workflow_ids": 2
+      },
+      "expect": {
+        "workflow_ids": 1
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/database/materials.py create_material_id_from_file; mace/database/populate_completed_jobs.py distinct_material_id",
+      "why": "not touched: the scan takes the step folder's recorded material before them (B17 (c))"
+    },
+    {
+      "site": "mace/workflow/engine.py extract_core_material_name",
+      "why": "not touched (validated name rule)"
+    },
+    {
+      "site": "the CRYSTAL job-script templates (submitcrystal23.sh, submit_prop.sh)",
+      "why": "not touched"
+    },
+    {
+      "site": "Crystal_d3/CRYSTALOptToD3.py (its trusted_fermi_au calls, transport_fermi_or_refuse)",
+      "why": "not touched: both _generate_d3 routes pick up trusted_fermi_au's new reader unchanged"
+    },
+    {
+      "site": "mace/submission/local_run.py workflow_tree",
+      "why": "kept: `mace run --track` still refuses below a folder with workflow folders (the option as sent)"
+    },
+    {
+      "site": "existing stray .workflow_ids/ files",
+      "why": "left (empty reservations)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "machine W, dev node, wsbox: cases at 680ef743 (before) and the branch (expect)",
+    "golden": "slot 1, dev-amd24, --only 3,4,5,9,10,12,16 at a7eb1afa and 680ef743 on one node: base changed 0; branch changed 455 (item_03 334, item_05 36, item_09 11, item_10 1, item_16 73), items 4 and 12 same"
+  }
+}

@@ -28,8 +28,8 @@ def _help():
 def _examples():
     text = _help()
     assert "Examples:" in text, text
-    return [line.strip() for line in text.split("Examples:", 1)[1].splitlines()
-            if line.strip().startswith("mace ions ")]
+    body = text.split("Examples:", 1)[1].replace("\\\n", " ")     # an example continued with a backslash
+    return [line.strip() for line in body.splitlines() if line.strip().startswith("mace ions ")]
 
 
 @pytest.mark.parametrize("flags", [
@@ -63,11 +63,11 @@ def test_every_example_is_a_valid_command_line(tmp_path):
                            cwd=str(tmp_path), stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, timeout=120)
         assert r.returncode in (0, 1), (ex, r.stdout + r.stderr)
-        assert "usage:" not in r.stderr and "Traceback" not in r.stderr, (ex, r.stderr)
+        assert "usage:" not in r.stderr.lower() and "Traceback" not in r.stderr, (ex, r.stderr)
 
 
 def test_points_at_the_charged_systems_docs():
     text = " ".join(_help().split())
-    assert "Crystal_d12/README.md" in text and "Charged systems and ion clusters" in text, text
-    readme = (REPO_ROOT / "Crystal_d12" / "README.md").read_text()
+    assert "mace/codes/crystal/d12/README.md" in text and "Charged systems and ion clusters" in text, text
+    readme = (REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "README.md").read_text()
     assert "## Charged systems and ion clusters" in readme

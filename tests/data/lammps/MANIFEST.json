@@ -1,0 +1,1586 @@
+{
+ "schema": 1,
+ "source": "PL-HP1 (W18), HPCC dev-node session 2026-11-05, LAMMPS (2 Aug 2023 - Update 2); raw outputs trimmed by trim.py (rules in its docstring)",
+ "gzip_above_bytes": 8192,
+ "runs": [
+  {
+   "id": "h1-EC-sp-kk",
+   "h_item": "H1",
+   "golden": "golden:EC-sp",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -k on t 1 -sf kk -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.650079,
+   "raw_files": 6,
+   "raw_bytes": 22691,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 6396,
+     "sha256": "5de244f07805b9f35e0dab60bfb66c457f073af50c32ebfe667cb23e018b73bc",
+     "content_bytes": 6396,
+     "content_sha256": "5de244f07805b9f35e0dab60bfb66c457f073af50c32ebfe667cb23e018b73bc"
+    }
+   ]
+  },
+  {
+   "id": "h2-EC-sp",
+   "h_item": "H2",
+   "golden": "golden:EC-sp",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 1.03566,
+   "raw_files": 6,
+   "raw_bytes": 20939,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 6100,
+     "sha256": "1ffcd2fc68c9e614c3ec8dd4359b4a039286796eeb42a74a0663d0589282715b",
+     "content_bytes": 6100,
+     "content_sha256": "1ffcd2fc68c9e614c3ec8dd4359b4a039286796eeb42a74a0663d0589282715b"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 3697,
+     "sha256": "b9fd92d097886c391007df1fd422948b3aaf762e75aceb141ae6555b9b1a848e",
+     "content_bytes": 3697,
+     "content_sha256": "b9fd92d097886c391007df1fd422948b3aaf762e75aceb141ae6555b9b1a848e"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1403,
+     "sha256": "fd988ac90ced971d3a0f435dd2669c0994ac17d065b3acd13f7b6ab5173f11cc",
+     "content_bytes": 1403,
+     "content_sha256": "fd988ac90ced971d3a0f435dd2669c0994ac17d065b3acd13f7b6ab5173f11cc"
+    }
+   ]
+  },
+  {
+   "id": "h2-diamond-sp",
+   "h_item": "H2",
+   "golden": "golden:diamond-sp",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.635363,
+   "raw_files": 6,
+   "raw_bytes": 334938,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 4819,
+     "sha256": "84dd9e3b7141127ec3d6da513af0881a4a0167255b9666e2a4d2b175e949efba",
+     "content_bytes": 4819,
+     "content_sha256": "84dd9e3b7141127ec3d6da513af0881a4a0167255b9666e2a4d2b175e949efba"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 10076,
+     "sha256": "7785cf26a23e1f245d6ba809f815e06dd4f319b5fb974565539a6d15d74473ec",
+     "content_bytes": 32408,
+     "content_sha256": "d6857147852bdaa59f0f2ac3b3373abe3074e8f11dc88c46969bdce207dd8412"
+    }
+   ]
+  },
+  {
+   "id": "h2-hBN-sp",
+   "h_item": "H2",
+   "golden": "golden:hBN-sp",
+   "structure": "hBN",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.615126,
+   "raw_files": 6,
+   "raw_bytes": 41947,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 5004,
+     "sha256": "5c7fc18c41a27bb7611ed5ce0c03ffea18476cc3a95494758a99322aa119dba4",
+     "content_bytes": 5004,
+     "content_sha256": "5c7fc18c41a27bb7611ed5ce0c03ffea18476cc3a95494758a99322aa119dba4"
+    }
+   ]
+  },
+  {
+   "id": "h2-polyacetylene-sp",
+   "h_item": "H2",
+   "golden": "golden:polyacetylene-sp",
+   "structure": "polyacetylene",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.656079459,
+   "raw_files": 6,
+   "raw_bytes": 19886,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 5072,
+     "sha256": "33b21962da05b4baf548c5fe430752b902ca762966e61474786b2334fd2547b2",
+     "content_bytes": 5072,
+     "content_sha256": "33b21962da05b4baf548c5fe430752b902ca762966e61474786b2334fd2547b2"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1494,
+     "sha256": "5b530ddb9ec5456da7e2b6aca48f2090a78163cf12252b9e93a47dcc96deb095",
+     "content_bytes": 1494,
+     "content_sha256": "5b530ddb9ec5456da7e2b6aca48f2090a78163cf12252b9e93a47dcc96deb095"
+    }
+   ]
+  },
+  {
+   "id": "h2-SOD-sp",
+   "h_item": "H2",
+   "golden": "golden:SOD-sp",
+   "structure": "SOD",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.601668,
+   "raw_files": 6,
+   "raw_bytes": 162449,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 4914,
+     "sha256": "b711d653d5815a086eddc45762938a9f2bbe56efd23bde1d5b85a1fa90fae0a0",
+     "content_bytes": 4914,
+     "content_sha256": "b711d653d5815a086eddc45762938a9f2bbe56efd23bde1d5b85a1fa90fae0a0"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 6598,
+     "sha256": "d4e140691c4c56fcfac0c76e421cf8850f5a443fe0c614ebd4d03e051aad16e8",
+     "content_bytes": 32233,
+     "content_sha256": "91181075208916c47f5716ff2bd8664ddd9edff307d5e0cb2278dad18f1da944"
+    }
+   ]
+  },
+  {
+   "id": "h2-ph3-85",
+   "h_item": "H2",
+   "golden": "variant:h2-ph3-85",
+   "structure": "PH3",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.629217,
+   "raw_files": 6,
+   "raw_bytes": 15730,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 1297,
+     "sha256": "457b2709c02de4dfa06e65b939893884fec082fd7414ce00cb5e7bce8ae56c17",
+     "content_bytes": 1297,
+     "content_sha256": "457b2709c02de4dfa06e65b939893884fec082fd7414ce00cb5e7bce8ae56c17"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 2738,
+     "sha256": "31afea381236a380dee41fff75f08b1fab0b082438fc75f8aeb69e364013b92b",
+     "content_bytes": 2738,
+     "content_sha256": "31afea381236a380dee41fff75f08b1fab0b082438fc75f8aeb69e364013b92b"
+    },
+    {
+     "name": "job.data",
+     "bytes": 606,
+     "sha256": "a5166de6a0dd8a53a17f0db855bd95fae4fed171b8b6fe45c317301ff01080f9",
+     "content_bytes": 606,
+     "content_sha256": "a5166de6a0dd8a53a17f0db855bd95fae4fed171b8b6fe45c317301ff01080f9"
+    },
+    {
+     "name": "job.log",
+     "bytes": 4774,
+     "sha256": "09b3bb4b9d7c58f8f890b94ac36b50abd704fe8976e07514810cf9aa2cfb69e2",
+     "content_bytes": 4774,
+     "content_sha256": "09b3bb4b9d7c58f8f890b94ac36b50abd704fe8976e07514810cf9aa2cfb69e2"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 695,
+     "sha256": "5ae2a5c1ce4e162092712879bd33ede43a25e22db077f210c6d91a6bccdc55fa",
+     "content_bytes": 695,
+     "content_sha256": "5ae2a5c1ce4e162092712879bd33ede43a25e22db077f210c6d91a6bccdc55fa"
+    }
+   ]
+  },
+  {
+   "id": "h2-ph3-93p5",
+   "h_item": "H2",
+   "golden": "variant:h2-ph3-93p5",
+   "structure": "PH3",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.639965,
+   "raw_files": 6,
+   "raw_bytes": 15644,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 1297,
+     "sha256": "457b2709c02de4dfa06e65b939893884fec082fd7414ce00cb5e7bce8ae56c17",
+     "content_bytes": 1297,
+     "content_sha256": "457b2709c02de4dfa06e65b939893884fec082fd7414ce00cb5e7bce8ae56c17"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 2701,
+     "sha256": "b00457ba52c3476c44e430ad0c278c42fab504f73ba3a0de8847745263cbd517",
+     "content_bytes": 2701,
+     "content_sha256": "b00457ba52c3476c44e430ad0c278c42fab504f73ba3a0de8847745263cbd517"
+    },
+    {
+     "name": "job.data",
+     "bytes": 600,
+     "sha256": "e7ad91a1b34bcf9b429447d5fb02abefd0e636abbd8654944a103d68312f416b",
+     "content_bytes": 600,
+     "content_sha256": "e7ad91a1b34bcf9b429447d5fb02abefd0e636abbd8654944a103d68312f416b"
+    },
+    {
+     "name": "job.log",
+     "bytes": 4758,
+     "sha256": "02eb4ee09a1681646d8619605fd5615b6021510ad63220d37a34f1f69fd141e5",
+     "content_bytes": 4758,
+     "content_sha256": "02eb4ee09a1681646d8619605fd5615b6021510ad63220d37a34f1f69fd141e5"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 653,
+     "sha256": "87f6678bc5fd7c03f2fd2058ebc59dd7e8854c3fd7b96d9852ba58bc12f0759f",
+     "content_bytes": 653,
+     "content_sha256": "87f6678bc5fd7c03f2fd2058ebc59dd7e8854c3fd7b96d9852ba58bc12f0759f"
+    }
+   ]
+  },
+  {
+   "id": "h3-EC-opt",
+   "h_item": "H3",
+   "golden": "golden:EC-opt",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.604208,
+   "raw_files": 7,
+   "raw_bytes": 35560,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 3201,
+     "sha256": "7fc4d0233644158cb42ee99c801a215ee3eeb245a098211d958b244f01553639",
+     "content_bytes": 9613,
+     "content_sha256": "d23d4d41c94002a667a6adbebcf9a7e9ef0c34af297056936a2e7fc5d72f6ff6"
+    },
+    {
+     "name": "job.lammpstrj",
+     "bytes": 7324,
+     "sha256": "17c4e8e7ece5b006ed33fbd7cdd805e04cce9496e252fe86e58cf79a04d14faf",
+     "content_bytes": 7324,
+     "content_sha256": "17c4e8e7ece5b006ed33fbd7cdd805e04cce9496e252fe86e58cf79a04d14faf",
+     "trim": "frames kept [0, 1, 2, 3, 4] of 5 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1505,
+     "sha256": "84cb8391e3745177e32567ef8debcc66817d2495f38f7b14ef5e612eefdb0ff2",
+     "content_bytes": 1505,
+     "content_sha256": "84cb8391e3745177e32567ef8debcc66817d2495f38f7b14ef5e612eefdb0ff2"
+    },
+    {
+     "name": "job_final.data",
+     "bytes": 1740,
+     "sha256": "f274667350c36a41773c0f23432b1638600bcb6bea227099d04acf42b940afe2",
+     "content_bytes": 1740,
+     "content_sha256": "f274667350c36a41773c0f23432b1638600bcb6bea227099d04acf42b940afe2"
+    }
+   ]
+  },
+  {
+   "id": "h3-diamond-opt",
+   "h_item": "H3",
+   "golden": "golden:diamond-opt",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.639942,
+   "raw_files": 7,
+   "raw_bytes": 406808,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 7762,
+     "sha256": "2681ff6cc615c6a60a13cb844611665ec029b8787e3b25add3f43b3022a1dda9",
+     "content_bytes": 7762,
+     "content_sha256": "2681ff6cc615c6a60a13cb844611665ec029b8787e3b25add3f43b3022a1dda9"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 10072,
+     "sha256": "aab9be47a51b8c306f9bdcdced18bbccfbcfa9cf251e179a3f072d9129f7cce7",
+     "content_bytes": 32517,
+     "content_sha256": "365b9add6a46617572d7963cec274c4dade6d978062ef9e573aa62fa35bc45a1"
+    }
+   ]
+  },
+  {
+   "id": "h3-hBN-opt",
+   "h_item": "H3",
+   "golden": "golden:hBN-opt",
+   "structure": "hBN",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.636363,
+   "raw_files": 7,
+   "raw_bytes": 57079,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 7917,
+     "sha256": "13721c4a2109ac535750b47c6be6052462be62600fb423502cfec9f641959d29",
+     "content_bytes": 7917,
+     "content_sha256": "13721c4a2109ac535750b47c6be6052462be62600fb423502cfec9f641959d29"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 2896,
+     "sha256": "f51c8775057fd56ffd1b65bf3ea4bca9ae1a7417b07837bf8a42db88a18d1afb",
+     "content_bytes": 9567,
+     "content_sha256": "3e05fd040fc88bb3d3354ba42436e3a78141b90e479527193539fc60510a83fe",
+     "trim": "frames kept [0, 1] of 2 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 4636,
+     "sha256": "e7981f9b548ad39a59a2c558e2206bbe229be7e9baf3527fc278aaf399c315be",
+     "content_bytes": 4636,
+     "content_sha256": "e7981f9b548ad39a59a2c558e2206bbe229be7e9baf3527fc278aaf399c315be"
+    },
+    {
+     "name": "job_final.data.gz",
+     "bytes": 3540,
+     "sha256": "d920c80a22a2fb051f318c8bf02b1c7d51c46c3671f25dbb55b3c24b4ddf5181",
+     "content_bytes": 11830,
+     "content_sha256": "d72d2043663725ca714465213fcd4eece299b1ed2a5c7036c01cb96b1d13383f"
+    }
+   ]
+  },
+  {
+   "id": "h3-polyacetylene-opt",
+   "h_item": "H3",
+   "golden": "golden:polyacetylene-opt",
+   "structure": "polyacetylene",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.645818179,
+   "raw_files": 7,
+   "raw_bytes": 29460,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 7994,
+     "sha256": "9f7de4dc1d341fb0e8be6d9e298d93129122316aa9e62442d9fc119032949198",
+     "content_bytes": 7994,
+     "content_sha256": "9f7de4dc1d341fb0e8be6d9e298d93129122316aa9e62442d9fc119032949198"
+    },
+    {
+     "name": "job.lammpstrj",
+     "bytes": 3220,
+     "sha256": "f133ff550104d237843805461496da47cc0775de7067228750f5c087e383ff76",
+     "content_bytes": 3220,
+     "content_sha256": "f133ff550104d237843805461496da47cc0775de7067228750f5c087e383ff76",
+     "trim": "frames kept [0, 1] of 2 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1726,
+     "sha256": "cf2e0b1074e555eaebf510b8fd822c2e076d078663494f9c84d2bdb11c2e2e01",
+     "content_bytes": 1726,
+     "content_sha256": "cf2e0b1074e555eaebf510b8fd822c2e076d078663494f9c84d2bdb11c2e2e01"
+    },
+    {
+     "name": "job_final.data",
+     "bytes": 2357,
+     "sha256": "41c3bc64b7396f2ae9dc4978dd5afb40ec79e81ed7b6e73e6bcab37f40ee88e0",
+     "content_bytes": 2357,
+     "content_sha256": "41c3bc64b7396f2ae9dc4978dd5afb40ec79e81ed7b6e73e6bcab37f40ee88e0"
+    }
+   ]
+  },
+  {
+   "id": "h3-SOD-opt",
+   "h_item": "H3",
+   "golden": "golden:SOD-opt",
+   "structure": "SOD",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.60067,
+   "raw_files": 7,
+   "raw_bytes": 247643,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 7853,
+     "sha256": "19f7bbc2fdbe551ff6dfb53162770cd409a196cd747458c3a8e4f7f466aeda1c",
+     "content_bytes": 7853,
+     "content_sha256": "19f7bbc2fdbe551ff6dfb53162770cd409a196cd747458c3a8e4f7f466aeda1c"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 18981,
+     "sha256": "eb2049133c0bf010c75c60dcecc641de9b787d0361a526f0b5aec7aa59d3c6b7",
+     "content_bytes": 69867,
+     "content_sha256": "d7c82f0b7a00d43a1876a0035c62f78d50a6b38f2d49149a5c8cb3ec471d35ed",
+     "trim": "frames kept [0, 1] of 2 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 12091,
+     "sha256": "6e8fbda69cf7414751e4acc48151076ef1ae2b3b62acbfa0a9ef4ecd1a3df645",
+     "content_bytes": 37459,
+     "content_sha256": "7df35e32241a1b5dd5343daf9b16263d9c6d05eb20bae93e46170bae7a5ead3c"
+    },
+    {
+     "name": "job_final.data.gz",
+     "bytes": 18526,
+     "sha256": "7d2b6b03a5e517d06a152c9ffa6a205e43d518b93640f25454489c74d8bb039a",
+     "content_bytes": 64901,
+     "content_sha256": "c03e0fdfa9d1ff0f5a9b2173196da0bd1191f6af71a5b5c84328f6cc0958649c"
+    }
+   ]
+  },
+  {
+   "id": "h4-diamond-rattled-maxiter3",
+   "h_item": "H4",
+   "golden": "variant:h4-diamond-rattled-maxiter3",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.665473,
+   "raw_files": 7,
+   "raw_bytes": 461725,
+   "end_lines": [
+    "  Stopping criterion = max iterations",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_MAXITER",
+   "input_data_not_kept": {
+    "sha256": "a0e0ffb685351e5cb4d58eecaae3bd92ea26d75e2e4fe0cb9a2343684bc35b33",
+    "bytes": 142005,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h4-diamond-rattled-maxiter3"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 1750,
+     "sha256": "f0ba352508920c79d516dc6b630d1c9632f6c6c7586a4d2f5b254faf271628ce",
+     "content_bytes": 1750,
+     "content_sha256": "f0ba352508920c79d516dc6b630d1c9632f6c6c7586a4d2f5b254faf271628ce"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 5719,
+     "sha256": "e0bd266936cd845c35c8b9027d2f82714e8bd21bd87c0377a40a9232f50e90c8",
+     "content_bytes": 5719,
+     "content_sha256": "e0bd266936cd845c35c8b9027d2f82714e8bd21bd87c0377a40a9232f50e90c8"
+    },
+    {
+     "name": "job.log",
+     "bytes": 8135,
+     "sha256": "2fa7fadcf5129a418c44904d0d0f693e06386ca76a826f00eab43ef1afabd938",
+     "content_bytes": 8135,
+     "content_sha256": "2fa7fadcf5129a418c44904d0d0f693e06386ca76a826f00eab43ef1afabd938"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 14316,
+     "sha256": "6aaea559afb297d0130b7d4253c8ab1dad7c5999cb29f35fbee95ba65607acbd",
+     "content_bytes": 30774,
+     "content_sha256": "4367f0f3046e207e6e1f5099457230d323d6e0d1a8bca344a12a657f083bef14"
+    }
+   ]
+  },
+  {
+   "id": "h4b-diamond-rattled-maxeval5",
+   "h_item": "H4b",
+   "golden": "variant:h4b-diamond-rattled-maxeval5",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.669743,
+   "raw_files": 7,
+   "raw_bytes": 431074,
+   "end_lines": [
+    "  Stopping criterion = max force evaluations",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_MAXITER",
+   "input_data_not_kept": {
+    "sha256": "a0e0ffb685351e5cb4d58eecaae3bd92ea26d75e2e4fe0cb9a2343684bc35b33",
+    "bytes": 142005,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h4b-diamond-rattled-maxeval5"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 1751,
+     "sha256": "f4111ba1f90ac0bee59de68331f1d476115ab758f24651c26dc6bf38b41080ba",
+     "content_bytes": 1751,
+     "content_sha256": "f4111ba1f90ac0bee59de68331f1d476115ab758f24651c26dc6bf38b41080ba"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 5698,
+     "sha256": "140ba5e5234b8cf23b43eab6b0d96bddd6524c17f2b4f37b9479e70d8bd111f2",
+     "content_bytes": 5698,
+     "content_sha256": "140ba5e5234b8cf23b43eab6b0d96bddd6524c17f2b4f37b9479e70d8bd111f2"
+    },
+    {
+     "name": "job.log",
+     "bytes": 7977,
+     "sha256": "dcdeb22cce79d55b6b16d405a7d9ec11aa6a20f8ea0d2116c9263fa3f5ff82d2",
+     "content_bytes": 7977,
+     "content_sha256": "dcdeb22cce79d55b6b16d405a7d9ec11aa6a20f8ea0d2116c9263fa3f5ff82d2"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 14316,
+     "sha256": "6aaea559afb297d0130b7d4253c8ab1dad7c5999cb29f35fbee95ba65607acbd",
+     "content_bytes": 30774,
+     "content_sha256": "4367f0f3046e207e6e1f5099457230d323d6e0d1a8bca344a12a657f083bef14"
+    }
+   ]
+  },
+  {
+   "id": "h4-EC-ftol1e-12",
+   "h_item": "H4",
+   "golden": "variant:h4-ec-ftol1e-12",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.626779,
+   "raw_files": 7,
+   "raw_bytes": 31914,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "input_data_not_kept": {
+    "sha256": "aa62c85bd6494b4f4c500b0d6afdc3a8ae1000a286c6c864083df7c3073f4824",
+    "bytes": 1493,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h4-ec-ftol1e-12"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 3129,
+     "sha256": "cdebdecde09102394b64c7b42e1a289fc7aee33203590470571ad2f15e189d6a",
+     "content_bytes": 3129,
+     "content_sha256": "cdebdecde09102394b64c7b42e1a289fc7aee33203590470571ad2f15e189d6a"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 3748,
+     "sha256": "20386aa07107a1cede60c3c430a02588cb059ef3e59907de6235cb9d35aea372",
+     "content_bytes": 3748,
+     "content_sha256": "20386aa07107a1cede60c3c430a02588cb059ef3e59907de6235cb9d35aea372"
+    },
+    {
+     "name": "job.log.gz",
+     "bytes": 2988,
+     "sha256": "8f24a825996015c6d53d13b33565f1d54212208367ce05cf4afba05ece99a1e0",
+     "content_bytes": 9210,
+     "content_sha256": "7675e96677bd418aad941e5031f1e8dc375413306454e64a5a14bd29aaafeb6b"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1530,
+     "sha256": "bee2609a95f432945171ca083ef249659dd858a5dea14b88d3546f9952ffbe71",
+     "content_bytes": 1530,
+     "content_sha256": "bee2609a95f432945171ca083ef249659dd858a5dea14b88d3546f9952ffbe71"
+    }
+   ]
+  },
+  {
+   "id": "h4-EC-ftol0",
+   "h_item": "H4",
+   "golden": "variant:h4-ec-ftol0",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 1.00372,
+   "raw_files": 7,
+   "raw_bytes": 123344,
+   "end_lines": [
+    "  Stopping criterion = max iterations",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_MAXITER",
+   "input_data_not_kept": {
+    "sha256": "aa62c85bd6494b4f4c500b0d6afdc3a8ae1000a286c6c864083df7c3073f4824",
+    "bytes": 1493,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h4-ec-ftol0"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 3125,
+     "sha256": "2e1d1333292b81fd8256f0f98cc3db38ca920a11d3eb89b482148c9fb797e12a",
+     "content_bytes": 3125,
+     "content_sha256": "2e1d1333292b81fd8256f0f98cc3db38ca920a11d3eb89b482148c9fb797e12a"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 3746,
+     "sha256": "27f6db083af691da4123d55a84fad1045d9335e7380130a7dfdea4e4e8c6133f",
+     "content_bytes": 3746,
+     "content_sha256": "27f6db083af691da4123d55a84fad1045d9335e7380130a7dfdea4e4e8c6133f"
+    },
+    {
+     "name": "job.log.gz",
+     "bytes": 3037,
+     "sha256": "a48b890becf1ac25a77db152d3c9314b1169ee91e9e62fb53aeea0dbe5930913",
+     "content_bytes": 10841,
+     "content_sha256": "fc76e2c0d7c19be91b7a7117d5cdc41111e9c5bd98775dec5ba181dbd5ce68c7",
+     "trim": "MACE fixture trim: 40 of 51 thermo rows of the next block removed (kept steps 0 500 1000 1500 2000 2500 3000 3500 4000 4500 5000)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1530,
+     "sha256": "923f18034980548c2fa5a7a799a5c6f6bb0819f9e9cfe2cd83f6f0e73fab3b8d",
+     "content_bytes": 1530,
+     "content_sha256": "923f18034980548c2fa5a7a799a5c6f6bb0819f9e9cfe2cd83f6f0e73fab3b8d"
+    }
+   ]
+  },
+  {
+   "id": "h5-EC-md",
+   "h_item": "H5",
+   "golden": "golden:EC-md",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 900 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.696947,
+   "raw_files": 7,
+   "raw_bytes": 162633,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 4036,
+     "sha256": "dce4107199f92c82a8fead7b4738cbc7142248b39aa8e59b064db230baec95d1",
+     "content_bytes": 11346,
+     "content_sha256": "3343ceb3cc7d96665acbce10a86b1db638bca824d57a9d1fa01578540a2c74a5",
+     "trim": "MACE fixture trim: 90 of 101 thermo rows of the next block removed (kept steps 0 100 200 300 400 500 600 700 800 900 1000)"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 3192,
+     "sha256": "c839fd00f0a65288a802f51c8d777f724aec7f1f64999e8315dceaa24cc3dc28",
+     "content_bytes": 9621,
+     "content_sha256": "a13d6ecdfa9e4008b8cfc4dfa45134277a3f308e7efd63810fe438717c67c0ee",
+     "trim": "frames kept [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] of 101 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1441,
+     "sha256": "314cc946ddd5e10e5bde46f1ae457a9e2eb2f9159a161427775ca3ac02e30833",
+     "content_bytes": 1441,
+     "content_sha256": "314cc946ddd5e10e5bde46f1ae457a9e2eb2f9159a161427775ca3ac02e30833"
+    },
+    {
+     "name": "job_final.data",
+     "bytes": 2250,
+     "sha256": "9738b9ebc696c2f6af346a5cdbb59ec76b54a5c06336293bb260cca4f5312353",
+     "content_bytes": 2250,
+     "content_sha256": "9738b9ebc696c2f6af346a5cdbb59ec76b54a5c06336293bb260cca4f5312353"
+    }
+   ]
+  },
+  {
+   "id": "h5-EC-md-finalsp",
+   "h_item": "H5",
+   "golden": "golden:EC-sp + h5-EC-md/job_final.data",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.658498,
+   "raw_files": 6,
+   "raw_bytes": 22405,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 6140,
+     "sha256": "cc301997da47a7a186fa400d90f449a173fed5f8b4b8dd0b040f2e020a86ccff",
+     "content_bytes": 6140,
+     "content_sha256": "cc301997da47a7a186fa400d90f449a173fed5f8b4b8dd0b040f2e020a86ccff"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1438,
+     "sha256": "da994173678cc442618d9566927ebb62d571d3fcc75eb1304123ba3d6beccc0f",
+     "content_bytes": 1438,
+     "content_sha256": "da994173678cc442618d9566927ebb62d571d3fcc75eb1304123ba3d6beccc0f"
+    }
+   ]
+  },
+  {
+   "id": "h5-diamond-md",
+   "h_item": "H5",
+   "golden": "golden:diamond-md",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 900 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 2.32096,
+   "raw_files": 7,
+   "raw_bytes": 2061084,
+   "end_lines": [
+    "Total wall time: 0:00:01"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 3692,
+     "sha256": "f4c7d9c206545393d0110e2727ab521cdb0aa0029d2e26a28313ade7806ebfdc",
+     "content_bytes": 10047,
+     "content_sha256": "c2fb85aaadb28ee7d6be4c33c54686e35e326724ece1bdf2d4423845eb6e172c",
+     "trim": "MACE fixture trim: 90 of 101 thermo rows of the next block removed (kept steps 0 100 200 300 400 500 600 700 800 900 1000)"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 9513,
+     "sha256": "2eb0649ff485acd47eef8acd113e0588831ef31a3f4f714b8076b1932c8de41b",
+     "content_bytes": 32887,
+     "content_sha256": "9831d009bdf6a608f8be317b9ed5fbaef68baa7771f6939c72b525f346988996",
+     "trim": "frames kept [0, 100] of 101 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 14471,
+     "sha256": "dddaaa22122e7bc257fa1798bbc8deec808fc0840615e43b436d1bc643df39b0",
+     "content_bytes": 29934,
+     "content_sha256": "8a4a3ec57de0c97445102197c47dd5bfb2fafbdb14d1ec2df4e94d54a1e500ce"
+    }
+   ]
+  },
+  {
+   "id": "h5-hBN-md",
+   "h_item": "H5",
+   "golden": "golden:hBN-md",
+   "structure": "hBN",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 900 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.721248,
+   "raw_files": 7,
+   "raw_bytes": 464440,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 3760,
+     "sha256": "a1ba7e242db1f557257d90473d17f9ce258c802599d535202a5a42ac1799c315",
+     "content_bytes": 10260,
+     "content_sha256": "189cde7f0581f93578e4e02975536f4c14ba5356099029c60c22a5e5e17061e2",
+     "trim": "MACE fixture trim: 90 of 101 thermo rows of the next block removed (kept steps 0 100 200 300 400 500 600 700 800 900 1000)"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 14865,
+     "sha256": "d13236b71199840cbc4183a910a1b3a985e4aa2c718dc937b0b7240239135614",
+     "content_bytes": 39133,
+     "content_sha256": "e6bff44c93598e2dab16b5f2e9410b640e6158f3cdd3e62fc6c6131cf90320f7",
+     "trim": "frames kept [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] of 101 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 6354,
+     "sha256": "3bbbabbda6ced8a2b67bb3493087395fbd1c0a3fffa75c4c46c968e167bb0df5",
+     "content_bytes": 6354,
+     "content_sha256": "3bbbabbda6ced8a2b67bb3493087395fbd1c0a3fffa75c4c46c968e167bb0df5"
+    },
+    {
+     "name": "job_final.data.gz",
+     "bytes": 6386,
+     "sha256": "f71efd7704b34d7c70ecdf641e278a2834a30008eb6ca516de6791b650f854d3",
+     "content_bytes": 15394,
+     "content_sha256": "2302e0989d3c9cc287cc2ab8c01fab27e887d8395f09ccd8d3af95b4af8c2d81"
+    }
+   ]
+  },
+  {
+   "id": "h5-hBN-md-finalsp",
+   "h_item": "H5",
+   "golden": "golden:hBN-sp + h5-hBN-md/job_final.data",
+   "structure": "hBN",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.630065,
+   "raw_files": 6,
+   "raw_bytes": 51567,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 6348,
+     "sha256": "25bf462d17f8cfae52d5bf471caaaf6175b6001b43b299be96f42d4aa4889923",
+     "content_bytes": 6348,
+     "content_sha256": "25bf462d17f8cfae52d5bf471caaaf6175b6001b43b299be96f42d4aa4889923"
+    }
+   ]
+  },
+  {
+   "id": "h5-polyacetylene-md",
+   "h_item": "H5",
+   "golden": "golden:polyacetylene-md",
+   "structure": "polyacetylene",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 900 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.654732949,
+   "raw_files": 7,
+   "raw_bytes": 201682,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 3858,
+     "sha256": "e8da4cee2122492798b8b92ae31143f2b9cc87c8e7c7d6c0b9c56092c185ea71",
+     "content_bytes": 10649,
+     "content_sha256": "0281a7a790a4634d2cb3a17eedbc063d40399f811f3151386e98bf4220128e39",
+     "trim": "MACE fixture trim: 90 of 101 thermo rows of the next block removed (kept steps 0 100 200 300 400 500 600 700 800 900 1000)"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 4860,
+     "sha256": "fa724f640d037a421b9a92e805fc8858ddea6efb4fa2b39adc1f3e48a56228e9",
+     "content_bytes": 13525,
+     "content_sha256": "af21f5acd0805114cb78f788c2116502f96ab2f3239b8c45ee8b78f812012ea5",
+     "trim": "frames kept [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] of 101 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 2151,
+     "sha256": "ee7e1056390d82a57d23a1682a143264df93fffe5f4ca9acd96acfc8498297c3",
+     "content_bytes": 2151,
+     "content_sha256": "ee7e1056390d82a57d23a1682a143264df93fffe5f4ca9acd96acfc8498297c3"
+    },
+    {
+     "name": "job_final.data",
+     "bytes": 3432,
+     "sha256": "2e1bc651dd0991bffd510ec310d5d5e2b3a8a6587b87d6affac5850af188b854",
+     "content_bytes": 3432,
+     "content_sha256": "2e1bc651dd0991bffd510ec310d5d5e2b3a8a6587b87d6affac5850af188b854"
+    }
+   ]
+  },
+  {
+   "id": "h5-polyacetylene-md-finalsp",
+   "h_item": "H5",
+   "golden": "golden:polyacetylene-sp + h5-polyacetylene-md/job_final.data",
+   "structure": "polyacetylene",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.671703642,
+   "raw_files": 6,
+   "raw_bytes": 23903,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 2148,
+     "sha256": "f44202bbdb63ef80f9117d1fd733b105fef2f94fb4453d4860ce4e73d6b1fc15",
+     "content_bytes": 2148,
+     "content_sha256": "f44202bbdb63ef80f9117d1fd733b105fef2f94fb4453d4860ce4e73d6b1fc15"
+    }
+   ]
+  },
+  {
+   "id": "h5-SOD-md",
+   "h_item": "H5",
+   "golden": "golden:SOD-md",
+   "structure": "SOD",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 900 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 1.15169,
+   "raw_files": 7,
+   "raw_bytes": 2156368,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 3633,
+     "sha256": "37a030307eb280e9012604a08291b8b70e105c83322cd86e80a178b3d0b9f88c",
+     "content_bytes": 9949,
+     "content_sha256": "82287d9629224eebec6a4ef838577bf088c1d91042749c7748e4b501b5c69ed7",
+     "trim": "MACE fixture trim: 90 of 101 thermo rows of the next block removed (kept steps 0 100 200 300 400 500 600 700 800 900 1000)"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 10557,
+     "sha256": "638464bad4d4536abe45194f31fd06e17591f6ac764a51a63d621b5eed4c03c5",
+     "content_bytes": 34465,
+     "content_sha256": "06443e2a7a4703e1ba24e7abd003ac1d221d8f0c48cedef50d5623d3d76b73ad",
+     "trim": "frames kept [0, 100] of 101 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj.gz",
+     "bytes": 16713,
+     "sha256": "615a34f4b9c63016eb7ccb80f14976d379fe0a41a5e665755bf6819a6ee046ca",
+     "content_bytes": 34676,
+     "content_sha256": "9366f77dd2a0a3d7d04ef6a20ebec87e4bf6b91f30317107e01b96eb7decd6ad"
+    }
+   ]
+  },
+  {
+   "id": "h6-EC-md-nh",
+   "h_item": "H6",
+   "golden": "golden:EC-md-nh",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.771947,
+   "raw_files": 7,
+   "raw_bytes": 162433,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 4002,
+     "sha256": "ea3b2a72c351100e4ea9698db6f0b40331979c93c6061947cca2c70ac9bf86bc",
+     "content_bytes": 11225,
+     "content_sha256": "b2917dafb39c15b3bb1f62b95e0535da8890b19c2ab1337e76224b6555202cca",
+     "trim": "MACE fixture trim: 90 of 101 thermo rows of the next block removed (kept steps 0 100 200 300 400 500 600 700 800 900 1000)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 1427,
+     "sha256": "56cec62561d7479023bd75c9c417dd302e19c37c6d53f057d4c1dc8aaec10205",
+     "content_bytes": 1427,
+     "content_sha256": "56cec62561d7479023bd75c9c417dd302e19c37c6d53f057d4c1dc8aaec10205"
+    }
+   ]
+  },
+  {
+   "id": "h7-diamond-opt-boxrelax-uff",
+   "h_item": "H7",
+   "golden": "golden:diamond-opt-boxrelax-uff",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 1.04061,
+   "raw_files": 7,
+   "raw_bytes": 890460,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 3920,
+     "sha256": "e77f4a4b67fde701b3e33097712f1163d9906ae4ac195b5db5358d3e04b5c78d",
+     "content_bytes": 10427,
+     "content_sha256": "3494ea6fcd5e1a8b36a3815b6297d4ed063b9ead6d17ccd7b56142eac1a4d5b9",
+     "trim": "MACE fixture trim: 5 of 17 thermo rows of the next block removed (kept steps 0 20 30 50 60 80 90 110 120 140 150 152)"
+    },
+    {
+     "name": "job_final.data.gz",
+     "bytes": 36040,
+     "sha256": "d1b5c042f916118e5c1b400e26b2922afeefab317474f1cb6c11125c0e85476d",
+     "content_bytes": 147405,
+     "content_sha256": "1460f47bdc1558892f9de59f3fea973de07448895655b36d3dafd318712b52a2"
+    }
+   ]
+  },
+  {
+   "id": "h7-hBN-opt-boxrelax",
+   "h_item": "H7",
+   "golden": "variant:h7-hbn-opt-boxrelax",
+   "structure": "hBN",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.622269,
+   "raw_files": 7,
+   "raw_bytes": 101953,
+   "end_lines": [
+    "  Stopping criterion = force tolerance",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_CONVERGED",
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 2424,
+     "sha256": "82d018d2ff850d9465f6df65bf4b51057e0a3cf0fa9e4b4f4b7ebc9be5a6df3d",
+     "content_bytes": 2424,
+     "content_sha256": "82d018d2ff850d9465f6df65bf4b51057e0a3cf0fa9e4b4f4b7ebc9be5a6df3d"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 3958,
+     "sha256": "f70e25dcb0ab98ed96426c3c06e07262f0f211df07f44d313ba49744d02a8c0a",
+     "content_bytes": 3958,
+     "content_sha256": "f70e25dcb0ab98ed96426c3c06e07262f0f211df07f44d313ba49744d02a8c0a"
+    },
+    {
+     "name": "job.data.gz",
+     "bytes": 3339,
+     "sha256": "c9db9dc494cbb1016f9484168ed5a505a91df7ecdcfb3e96f1cb01d4d0577343",
+     "content_bytes": 10941,
+     "content_sha256": "9597de23852401b1a5405c9e73a3608028c51b914c6fec61a8bce486b0654b89"
+    },
+    {
+     "name": "job.log.gz",
+     "bytes": 3637,
+     "sha256": "817506d00de975522607816fdb09445ee5f0e443a82392606cc38dde2e9806b0",
+     "content_bytes": 10046,
+     "content_sha256": "e384e1b28b8117de9375fa40d17a56f0359b46a2423f8ef893c13b061d40a484"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 12973,
+     "sha256": "3dd824a322731fe6935b7340ae4528dbb4a1de43344c0828c207172d1d642b55",
+     "content_bytes": 49718,
+     "content_sha256": "35a2a9e4dd591a808b0d0b0aedc8dbe88e77460b69787c3efe28b62ed359b62e",
+     "trim": "frames kept [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] of 10 (dump indices)"
+    },
+    {
+     "name": "job_final.lammpstrj",
+     "bytes": 4972,
+     "sha256": "531c4ef241d3c4cedd8030f6f599494f6b06175bf690669dc52e974225cf0388",
+     "content_bytes": 4972,
+     "content_sha256": "531c4ef241d3c4cedd8030f6f599494f6b06175bf690669dc52e974225cf0388"
+    },
+    {
+     "name": "job_final.data.gz",
+     "bytes": 3835,
+     "sha256": "9852fb159595aee76eea084a5b7af34b165f3ec088082f73d994c10f641a9b9f",
+     "content_bytes": 11958,
+     "content_sha256": "1aca1dcfa17d87fdc5ca25cc79337c479c27fb690cc3552c6bbd33ed13f18a53"
+    }
+   ]
+  },
+  {
+   "id": "h7-diamond-boxrelax-maxiter10",
+   "h_item": "H7",
+   "golden": "variant:h7-diamond-boxrelax-maxiter10",
+   "structure": "diamond",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.72749,
+   "raw_files": 7,
+   "raw_bytes": 1026840,
+   "end_lines": [
+    "  Stopping criterion = max iterations",
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "MIN_MAXITER",
+   "input_data_not_kept": {
+    "sha256": "fb07413cae12cf7b5afe7e56d46b5cfbf27bfb4d42c121b55378f06031654924",
+    "bytes": 142204,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h7-diamond-boxrelax-maxiter10"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 2328,
+     "sha256": "a0c38f948730b1854b22017c81d90b22619a7bf7c66b73a044c32b60048a99a0",
+     "content_bytes": 2328,
+     "content_sha256": "a0c38f948730b1854b22017c81d90b22619a7bf7c66b73a044c32b60048a99a0"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 5778,
+     "sha256": "804e3e757c57bf094c9124c29d9175e85a79c10ea510e3bf649014cfbd9da138",
+     "content_bytes": 5778,
+     "content_sha256": "804e3e757c57bf094c9124c29d9175e85a79c10ea510e3bf649014cfbd9da138"
+    },
+    {
+     "name": "job.log.gz",
+     "bytes": 4904,
+     "sha256": "12ea3d7d2a91a9dd0458a2f453c61fd897e64590b8911fd248e8ade961e45b19",
+     "content_bytes": 14050,
+     "content_sha256": "8749ee9929bd12389f0c2f682cd9546b02aa7d922c0acaaf144fb4497af66da9"
+    }
+   ]
+  },
+  {
+   "id": "h8-unknown-pair",
+   "h_item": "H8",
+   "golden": "golden:EC-sp, pair_style edited",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 120 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 1,
+   "wall_s": 2.61202,
+   "raw_files": 4,
+   "raw_bytes": 11017,
+   "end_lines": [
+    "ERROR: Unrecognized pair style 'lj/charmm/coul/charmmx' (src/force.cpp:271)"
+   ],
+   "observed_class": "INPUT_ERROR",
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 2498,
+     "sha256": "c17ed4d68ce8ba83ead9f9882f21b95fa0e04abc6477c11549c7e11471106019",
+     "content_bytes": 2498,
+     "content_sha256": "c17ed4d68ce8ba83ead9f9882f21b95fa0e04abc6477c11549c7e11471106019",
+     "trim": "golden EC-sp with pair_style edited"
+    },
+    {
+     "name": "job.log",
+     "bytes": 1258,
+     "sha256": "ad7c3fa9abf8473adaab34096bd714ea86b4aee88f11ce35b065f36b44253704",
+     "content_bytes": 1258,
+     "content_sha256": "ad7c3fa9abf8473adaab34096bd714ea86b4aee88f11ce35b065f36b44253704"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 1672,
+     "sha256": "d70fea14ef82a2e36f94aec5b3584ea7245fe67896865475a7cf19e511238b6d",
+     "content_bytes": 1672,
+     "content_sha256": "d70fea14ef82a2e36f94aec5b3584ea7245fe67896865475a7cf19e511238b6d"
+    }
+   ]
+  },
+  {
+   "id": "h8-EC-md-dt20fs",
+   "h_item": "H8",
+   "golden": "variant:h8-ec-md-dt20fs",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 600 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 1,
+   "wall_s": 0.58029,
+   "raw_files": 5,
+   "raw_bytes": 12472,
+   "end_lines": [
+    "ERROR on proc 2: Bond atoms 2 9 missing on proc 2 at step 2 (src/ntopo_bond_all.cpp:59)",
+    "ERROR on proc 3: Bond atoms 1 7 missing on proc 3 at step 2 (src/ntopo_bond_all.cpp:59)"
+   ],
+   "observed_class": "BOND_MISSING",
+   "input_data_not_kept": {
+    "sha256": "aa62c85bd6494b4f4c500b0d6afdc3a8ae1000a286c6c864083df7c3073f4824",
+    "bytes": 1493,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h8-ec-md-dt20fs"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 3427,
+     "sha256": "5f63d2462883a5ed4562048c5ae6805a4b3f73702a17e17f239db33a0d5ef1bd",
+     "content_bytes": 3427,
+     "content_sha256": "5f63d2462883a5ed4562048c5ae6805a4b3f73702a17e17f239db33a0d5ef1bd"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 4121,
+     "sha256": "f29c6de4290e80c0c08606544d9fb4259af488ba9c68176da0f41d61fc4a65af",
+     "content_bytes": 4121,
+     "content_sha256": "f29c6de4290e80c0c08606544d9fb4259af488ba9c68176da0f41d61fc4a65af"
+    },
+    {
+     "name": "job.log",
+     "bytes": 31,
+     "sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57",
+     "content_bytes": 31,
+     "content_sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 2579,
+     "sha256": "ae77f2f59149a0aa5383e0dec46b07146522eb19ab76d97818d714d331bcc9c3",
+     "content_bytes": 2579,
+     "content_sha256": "ae77f2f59149a0aa5383e0dec46b07146522eb19ab76d97818d714d331bcc9c3"
+    }
+   ]
+  },
+  {
+   "id": "h8-EC-md-dt20fs-np2",
+   "h_item": "H8",
+   "golden": "variant:h8-ec-md-dt20fs",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 2,
+   "command": "timeout -k 30 600 mpirun -np 2 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 1,
+   "wall_s": 0.534884,
+   "raw_files": 5,
+   "raw_bytes": 12349,
+   "end_lines": [
+    "ERROR on proc 1: Bond atoms 1 8 missing on proc 1 at step 2 (src/ntopo_bond_all.cpp:59)"
+   ],
+   "observed_class": "BOND_MISSING",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 31,
+     "sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57",
+     "content_bytes": 31,
+     "content_sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 2456,
+     "sha256": "92134c3101fa493778f01fe4687dc94b7721d95defa76401305f9ee63c996b6c",
+     "content_bytes": 2456,
+     "content_sha256": "92134c3101fa493778f01fe4687dc94b7721d95defa76401305f9ee63c996b6c"
+    }
+   ]
+  },
+  {
+   "id": "h8-missing-bond-atom",
+   "h_item": "H8",
+   "golden": "golden:EC-sp, atom 9 removed from job.data",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 2,
+   "command": "timeout -k 30 120 mpirun -np 2 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 139,
+   "wall_s": 1.9825,
+   "raw_files": 4,
+   "raw_bytes": 11741,
+   "end_lines": [
+    "mpirun noticed that process rank 0 with PID 0 on node dev-amd20 exited on signal 11 (Segmentation fault)."
+   ],
+   "observed_class": "CRASHED",
+   "files": [
+    {
+     "name": "job.data",
+     "bytes": 1436,
+     "sha256": "ba2012e30a5a30f9a2b06af9d4fd695c0ea294be1f84559f69df8f09db9cdfa5",
+     "content_bytes": 1436,
+     "content_sha256": "ba2012e30a5a30f9a2b06af9d4fd695c0ea294be1f84559f69df8f09db9cdfa5",
+     "trim": "golden EC-sp job.data, atom 9 removed"
+    },
+    {
+     "name": "job.log",
+     "bytes": 31,
+     "sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57",
+     "content_bytes": 31,
+     "content_sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 3681,
+     "sha256": "a6867f2974b41332ef2916cfad663359cbd392a4c01cb0c9bac5e1064c28af5e",
+     "content_bytes": 3681,
+     "content_sha256": "a6867f2974b41332ef2916cfad663359cbd392a4c01cb0c9bac5e1064c28af5e"
+    }
+   ]
+  },
+  {
+   "id": "h9-SOD-md-200k-kill20",
+   "h_item": "H9",
+   "golden": "variant:h9-sod-md-200k",
+   "structure": "SOD",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 1,
+   "command": "timeout -s KILL 20 mpirun -np 1 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 137,
+   "wall_s": 20.0154,
+   "raw_files": 5,
+   "raw_bytes": 23004785,
+   "end_lines": [
+    "(no end line; last log line: '     11540  11.54 304.418240222643 -11.0177900402455 11.3325540110852 0.314763970839754 -21888.73997')"
+   ],
+   "observed_class": "WALLTIME_HARD",
+   "input_data_not_kept": {
+    "sha256": "f57119cf7dea32c996aaf3416021fe5ba899433be42061f73300b01fe0213f1b",
+    "bytes": 55439,
+    "written_by": "the PL-HP1 variant script through PL-B's writer, variant id h9-sod-md-200k"
+   },
+   "files": [
+    {
+     "name": "job.lmp",
+     "bytes": 2276,
+     "sha256": "048a7919f4502410bba53dca335796bba848765fa469e4063f3af26c17a7d3ff",
+     "content_bytes": 2276,
+     "content_sha256": "048a7919f4502410bba53dca335796bba848765fa469e4063f3af26c17a7d3ff"
+    },
+    {
+     "name": "job.mace.json",
+     "bytes": 6079,
+     "sha256": "bd618e70d1781cf4517a71961e2be3a6e0011b435fb1d550613e08419715e4d8",
+     "content_bytes": 6079,
+     "content_sha256": "bd618e70d1781cf4517a71961e2be3a6e0011b435fb1d550613e08419715e4d8"
+    },
+    {
+     "name": "job.log",
+     "bytes": 6421,
+     "sha256": "fb878ed54c27d94d986bc766f12059c391136f00ed7dfce95438d76c79327069",
+     "content_bytes": 6421,
+     "content_sha256": "fb878ed54c27d94d986bc766f12059c391136f00ed7dfce95438d76c79327069",
+     "trim": "MACE fixture trim: 1142 of 1155 thermo rows of the next block removed (kept steps 0 1150 2310 3460 4620 5770 6920 8080 9230 10390 11540, and the last 3 lines verbatim)"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 4962,
+     "sha256": "6c156fbbf868bf0da309b2a8586ea3c1c38085161d48bdcffeed31ff43041894",
+     "content_bytes": 4962,
+     "content_sha256": "6c156fbbf868bf0da309b2a8586ea3c1c38085161d48bdcffeed31ff43041894",
+     "trim": "MACE fixture trim: 1106 of 1119 thermo rows of the next block removed (kept steps 0 1120 2240 3350 4470 5590 6710 7830 8940 10060 11180, and the last 3 lines verbatim)"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 8697,
+     "sha256": "2cb492f72fe64923c5cf4d4475e3de1f1f29f151e2bbf3c8d3980ba9b1b77aeb",
+     "content_bytes": 19064,
+     "content_sha256": "0466697bc6c255aad3a16cfe31ce618435327044977c5d5fb391c583e901457f",
+     "trim": "frames kept [1177] of 1178 (dump indices)"
+    }
+   ]
+  },
+  {
+   "id": "h10-SOD-sp-gpu",
+   "h_item": "H10",
+   "golden": "golden:SOD-sp",
+   "structure": "SOD",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1",
+   "node": "dev-amd20-v100",
+   "ranks": 1,
+   "command": "timeout -k 30 600 mpirun -np 1 lmp -k on g 1 -sf kk -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "env": "CUDA_VISIBLE_DEVICES = the free V100S index nvidia-smi showed on dev-amd20-v100 (index one of 0-3)",
+   "exit_code": 134,
+   "wall_s": 7.93286,
+   "raw_files": 4,
+   "raw_bytes": 66356,
+   "end_lines": [
+    "Kokkos::Cuda::initialize ERROR: likely mismatch of architecture",
+    "mpirun noticed that process rank 0 with PID 0 on node dev-amd20-v100 exited on signal 6 (Aborted)."
+   ],
+   "observed_class": "CRASHED",
+   "files": [
+    {
+     "name": "job.log",
+     "bytes": 31,
+     "sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57",
+     "content_bytes": 31,
+     "content_sha256": "afeaac1daf66d12f490c9b760db1e608a664b310bac5bca5116d582070616b57"
+    },
+    {
+     "name": "job.screen",
+     "bytes": 5443,
+     "sha256": "98e23dca22e2890e8dead5697c185d9d3b6589ab9a2efb0b9e1208f6098a2696",
+     "content_bytes": 5443,
+     "content_sha256": "98e23dca22e2890e8dead5697c185d9d3b6589ab9a2efb0b9e1208f6098a2696"
+    }
+   ]
+  },
+  {
+   "id": "h5-EC-md-whole",
+   "h_item": "H5",
+   "golden": "golden:EC-md",
+   "structure": "EC",
+   "module": "LAMMPS/2Aug2023_update2-foss-2023a-kokkos",
+   "node": "dev-amd20",
+   "ranks": 4,
+   "command": "timeout -k 30 900 mpirun -np 4 lmp -in job.lmp -log job.log > job.screen 2>&1 < /dev/null",
+   "exit_code": 0,
+   "wall_s": 0.696947,
+   "raw_files": 7,
+   "raw_bytes": 162633,
+   "end_lines": [
+    "Total wall time: 0:00:00"
+   ],
+   "observed_class": "COMPLETED",
+   "files": [
+    {
+     "name": "job.log.gz",
+     "bytes": 13070,
+     "sha256": "a103f9b1c4ac94b7b3858d3af31bd7764293eab44254757dce58f1b8b81d426f",
+     "content_bytes": 32234,
+     "content_sha256": "c3684703e609429e1b6d7b4531098c5faf6f6fb4987e65c5755b8b6e03294921",
+     "trim": "none: the whole raw file of h5-EC-md (outputs/raw.sha256), kept by PL-C (W19) for one whole MD run block and its 101 dump frames"
+    },
+    {
+     "name": "job.lammpstrj.gz",
+     "bytes": 26338,
+     "sha256": "4af3f69fead768fed48fdeef95bc0c59c24158f9a67fecf1f979a4ec0473adaa",
+     "content_bytes": 88694,
+     "content_sha256": "1a120c9c55b5c0f8417dd2b2724ca3bb1cfe04d24c9acf4d52eee4e29fecd6ed",
+     "trim": "none: the whole raw file of h5-EC-md (outputs/raw.sha256), kept by PL-C (W19) for one whole MD run block and its 101 dump frames"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+=== Queue Manager Callback (completion) - 2026-12-05 01:03:17 ===
+  NiO_SP_20261205_005739694_scf: QE run NiO_dft_qe_sp_PBE_pdnc04_f4.pwo completed; stored 52 properties and NiO_dft_qe_sp_PBE_pdnc04_f4.final.extxyz, NiO_dft_qe_sp_PBE_pdnc04_f4.final.cif
+NiO SP_1: continued with AFM-2 (the choice among the orderings)
+  ✓ Submitted successfully (job 5)
+Submitted 1 job(s): 5
+Generated 1 new calculations: ['NiO_OPT_20261205_010319559_vc-relax']

@@ -12,8 +12,8 @@ changes the user's method.
 """
 import pytest
 
-from charge_records import carry_charge_records
-from ion_charges import MethodInfo, apply_charge_setup, plan_charge_setup, screened_hybrid
+from mace.codes.crystal.d12.charge_records import carry_charge_records
+from mace.codes.crystal.d12.ion_charges import MethodInfo, apply_charge_setup, plan_charge_setup, screened_hybrid
 from ion_fixtures import Z, ec, li_near, molecule_deck, shuffled
 from mace.utils.ion_fragments import cell_matrix
 
@@ -33,7 +33,7 @@ def _plan(atoms, functional, periodic=False, **kw):
     if periodic:
         xyz = [(x + 15, y + 15, z + 15) for x, y, z in xyz]
         kw.update(cell=BOX, periodic_dirs=(0, 1, 2))
-    from ion_charges import BasisInfo
+    from mace.codes.crystal.d12.ion_charges import BasisInfo
     return plan_charge_setup(syms, [Z[s] for s in syms], xyz, basis=BasisInfo(internal="SOLDEF2MSVP"),
                              method=MethodInfo(functional=functional), ion_charges="auto", **kw)
 

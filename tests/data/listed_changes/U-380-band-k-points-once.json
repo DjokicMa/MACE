@@ -1,0 +1,167 @@
+{
+ "schema": 1,
+ "id": "U-380-band-k-points-once",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ab",
+ "title": "band_structure_k_points counts each k point once",
+ "what_changes": "A spin-polarized BAND.DAT writes the path once per spin block; band_structure_k_points stored the length of the analyzer's k axis, both blocks (SOD 2002 beside band_dat_num_kpoints 1001). It now stores the path's own count when the file has two blocks of equal length (mace/utils/advanced_electronic_analyzer.py); a closed-shell file keeps its count.",
+ "upgrading": "`band_structure_k_points` counts each k point once; 1.1.6 counted both spin blocks.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-16)"
+ },
+ "golden": {
+  "item_06": [
+   "BAND@db",
+   "BAND__1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1DEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1DEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1DEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1DEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-1Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-3EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-3EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-3EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-3EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-3EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-4Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-6EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-6EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1LiFSI-6EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__2_dia2_opt_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_4_2T1-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_4_2T10-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_4_2T11-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_4_2T13-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_4_2T15-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_4_2T9-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__3_dia3_opt_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__4LG_2x2_AA_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_2x2_ABAB_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_TopMiddleBottom_2x2_ABAB_band.out@json",
+   "BAND__4LG_FSI_TopMiddle_2x2_ABAB_band.out@json",
+   "BAND__Ag4Br2S_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__Ag4Cl2S_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__Ag4Cl2Se_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__LiFSI_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__PbCuSeCl_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.out@json",
+   "BAND__Ti2O4Pb3Se3_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "suite__1-porous__SOD@db",
+   "suite__1-porous__SOD__BAND__SOD_band.out@json",
+   "suite__2-dense-3d__diamond@db",
+   "suite__2-dense-3d__diamond__BAND__diamond_band.out@json",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__graphene__BAND__graphene_band.out@json",
+   "suite__3-slab-2d__hBN@db",
+   "suite__3-slab-2d__hBN__BAND__hBN_band.out@json",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__4-polymer-1d__polyacetylene__BAND__polyacetylene_band.out@json"
+  ],
+  "item_18": [
+   "BAND@sweep",
+   "suite__1-porous__SOD@job",
+   "suite__1-porous__SOD@sweep",
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "sod-band",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "1-porous/SOD/BAND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "SOD_band.out",
+    "keys": [
+     "band_structure_k_points",
+     "band_dat_num_kpoints"
+    ]
+   },
+   "before": {
+    "props": {
+     "band_structure_k_points": 2002.0,
+     "band_dat_num_kpoints": 1001.0
+    }
+   },
+   "expect": {
+    "props": {
+     "band_structure_k_points": 1001.0,
+     "band_dat_num_kpoints": 1001.0
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "band_dat_num_kpoints and every other row of a BAND run",
+   "why": "only the k-point count of a two-block file changed"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base store 2002 for the suite's SOD (case before, a9e0e6654)",
+  "commits": "test fbe329e6e, fix cae8549f0 (UXR2-ab), merged in dbbe9c053",
+  "tests": [
+   "tests/test_uxr2_ab_band_kpoints.py"
+  ],
+  "sentence": "S-16"
+ }
+}

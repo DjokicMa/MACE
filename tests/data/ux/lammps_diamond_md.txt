@@ -1,0 +1,61 @@
+$ mace convert --code lammps --calc-type MD diamond_opt.cif
+Type b to go back
+  1: 3D (bulk) (detected)
+  2: 2D (slab)
+  3: 1D (polymer)
+  4: 0D (molecule)
+Select LAMMPS dimensionality (1-4) [3D (bulk) (detected)]: 
+  1: NVE (microcanonical) (not available: arrives in MACE 1.2.1)
+  2: NVT (canonical)
+  3: NPT (isothermal-isobaric) (not available: arrives in MACE 1.2.1)
+  4: NPH (isoenthalpic-isobaric) (not available: arrives in MACE 1.2.1)
+  5: μVT (grand canonical) (not available: later (GCMC or hybrid GCMC + MD))
+  6: NμPT (osmotic) (not available: later)
+Select LAMMPS ensemble (1-6) [NVT (canonical)]: 
+  Classical force fields:
+  1: UFF4MOF
+  2: UFF
+Select LAMMPS force field (1-2) [UFF4MOF]: 
+LAMMPS structure: diamond_opt.cif, 8 atoms, 3D (detected 3D)
+LAMMPS settings MACE sets or you changed:
+  Method:
+    vdW cutoff: 12.5 Å · MACE
+    vdW switching width: 1.5 Å · MACE
+  Molecular dynamics:
+    Temperature: 298.15 K · MACE
+    Steps: 1000 · MACE
+    Thermostat: Langevin (stochastic) · MACE
+    Damping time: 100 fs · MACE
+    Initial velocities: Maxwell-Boltzmann (gaussian) · MACE (LAMMPS: Uniform)
+    Random seed: a new seed, recorded in the run
+    Save every: 10 steps · MACE
+    MSER batch size: 5 · MACE
+    Fewest batches for equilibration: 4 · MACE
+LAMMPS keep these default settings? [Y/n] n
+LAMMPS Structure advanced settings? [y/N] y
+LAMMPS supercell [Not set: the smallest the force field's bonded terms need]: 
+LAMMPS supercell bond stretch [Not set: 1.1]: 
+LAMMPS Method advanced settings? [y/N] y
+LAMMPS vdW cutoff (Å) [12.5]: 
+LAMMPS vdW switching width (Å) [1.5]: 
+LAMMPS temperature (K) [298.15]: 
+LAMMPS time step (fs) [1]: 
+LAMMPS steps [1000]: 
+  1: Langevin (stochastic)
+  2: Nosé-Hoover
+Select LAMMPS thermostat (1-2) [Langevin (stochastic)]: 
+LAMMPS damping time (fs) [100]: 
+  1: Maxwell-Boltzmann (gaussian)
+  2: Uniform
+Select LAMMPS initial velocities (1-2) [Maxwell-Boltzmann (gaussian)]: 
+LAMMPS random seed [Not set: a new seed, recorded in the run]: 
+LAMMPS save every (steps) [10]: 
+LAMMPS Molecular dynamics advanced settings? [y/N] y
+LAMMPS MSER batch size [5]: 
+LAMMPS fewest batches for equilibration [4]: 
+LAMMPS run: diamond_md_lmp_nvt298p15K_UFF4MOF
+  Later --batch runs in this folder read lammps_options.json.
+LAMMPS save these options to lammps_options.json? [Y/n] n
+Wrote diamond_md_lmp_nvt298p15K_UFF4MOF.lmp
+Wrote diamond_md_lmp_nvt298p15K_UFF4MOF.data
+Wrote diamond_md_lmp_nvt298p15K_UFF4MOF.mace.json

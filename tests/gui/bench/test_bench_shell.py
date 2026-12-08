@@ -177,8 +177,11 @@ def _browser_rows(drv, url, column, server_pid=None):
     row("reload_transfer_kb", 10, round(sent / 1024, 2), sent <= 10 * 1024, column, "KB")
     # what the reloaded page fetched of the lazy modules, before anything opens (a plot document
     # loads js/lazy/lazy_util.js for its stylesheet: that is on demand, not at boot)
+    # builder_manifest.js is not counted: the Builder kind list loads at idle after first paint (BK87 as amended
+    # by FIX-BRF-W19: no dialog or panel module before first use; the manifest is neither)
     drv.execute_script("""window.__bootLazy = performance.getEntriesByType('resource')
-        .filter((r) => ['/js/lazy/', '/js/editor/', '/js/viewport/', '/js/geom/', 'dialogs.css', 'editor.css'].some((p) => r.name.includes(p))).length""")
+        .filter((r) => ['/js/lazy/', '/js/editor/', '/js/viewport/', '/js/geom/', 'dialogs.css', 'editor.css'].some((p) => r.name.includes(p))
+          && !r.name.includes('builder_manifest.js')).length""")
     # the band plot loads plotly (lazily) and still works
     drv.execute_async_script("const d = arguments[0]; window.__mace.run('analysis.band'); setTimeout(d, 50)")
     # (Phase 5: the band plot is a document of its own, js/docs/plot.js)
@@ -209,7 +212,8 @@ def _phase2_rows(drv, column):
     from selenium.webdriver.common.action_chains import ActionChains
     from selenium.webdriver.common.keys import Keys
     lazy = drv.execute_script("""return window.__bootLazy !== undefined ? window.__bootLazy : performance.getEntriesByType('resource')
-        .filter((r) => ['/js/lazy/', '/js/editor/', '/js/viewport/', '/js/geom/', 'dialogs.css', 'editor.css'].some((p) => r.name.includes(p))).length""")
+        .filter((r) => ['/js/lazy/', '/js/editor/', '/js/viewport/', '/js/geom/', 'dialogs.css', 'editor.css'].some((p) => r.name.includes(p))
+          && !r.name.includes('builder_manifest.js')).length""")
     row("lazy_modules_absent_at_boot", True, lazy == 0, lazy == 0, column)
     drv.execute_async_script("const d = arguments[0]; window.__mace.open('structures/MgO.cif').then(() => setTimeout(d, 400))")
     # menus: all nine, 20 opens in turn

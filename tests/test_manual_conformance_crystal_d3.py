@@ -25,13 +25,9 @@ import pytest
 
 from conftest import find_data
 
-_D3 = str(Path(__file__).resolve().parent.parent / "Crystal_d3")
-if _D3 not in sys.path:
-    sys.path.insert(0, _D3)
-
-import CRYSTALOptToD3 as d3gen
-import d3_interactive as d3int
-import d3_kpoints
+from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
+from mace.codes.crystal.d3 import d3_interactive as d3int
+from mace.codes.crystal.d3 import d3_kpoints
 
 
 # ---------------------------------------------------------------- helpers ---

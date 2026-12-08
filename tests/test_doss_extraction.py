@@ -434,7 +434,10 @@ def test_dos_structure_sane_across_all_doss_files():
         total = dos.get("total_dos_at_fermi")
         if total is not None:
             assert props["dos_at_fermi_total"] == pytest.approx(total, abs=1e-12)
-        if legacy_ef is not None and per_chan is not None:
+        if legacy_ef is not None and per_chan is not None and analysis.get("metallic") is False:
+            # a gap at E_F by the analyzer's own rule: the stored DOS at E_F is 0 (UXR2-aa row 12, S-10)
+            assert per_chan == 0.0 and props["dos_at_fermi_total"] == 0.0, out.name
+        elif legacy_ef is not None and per_chan is not None:
             assert per_chan * HARTREE_TO_EV == pytest.approx(legacy_ef, rel=1e-6, abs=1e-9), (
                 f"{out.name}: first-block DOS@Fermi*H disagrees with the DOSS.DAT analyzer"
             )

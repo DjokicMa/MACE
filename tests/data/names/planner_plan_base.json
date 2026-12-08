@@ -1,0 +1,80 @@
+{
+  "created": "2026-11-28T20:13:12.756306",
+  "input_type": "cif",
+  "input_directory": "@ROOT@",
+  "input_files": {
+    "cif": [
+      "@ROOT@/NiO_bulk.cif",
+      "@ROOT@/NiO_slab.cif"
+    ],
+    "d12": []
+  },
+  "workflow_sequence": [
+    "OPT"
+  ],
+  "step_configurations": {
+    "OPT_1": {
+      "source": "cif_conversion",
+      "slurm_config": {
+        "scripts": {
+          "submitcrystal23.sh": {
+            "source_script": "submitcrystal23.sh",
+            "step_specific_name": "submitcrystal23_opt_1.sh",
+            "resources": {
+              "ntasks": 32,
+              "nodes": 1,
+              "walltime": "7-00:00:00",
+              "memory_per_cpu": "5G",
+              "scratch_dir": "$SCRATCH/crys23",
+              "account": null,
+              "account_source": "none",
+              "module": "CRYSTAL/23-intel-2023a"
+            },
+            "customizations": [],
+            "node_exclusion": null,
+            "copy_to_workdir": true,
+            "workflow_id": "workflow_20261128_201312_5e82"
+          }
+        },
+        "resources": {},
+        "modules": {}
+      }
+    }
+  },
+  "cif_conversion_config": {
+    "symmetry_handling": "CIF",
+    "write_only_unique": true,
+    "calculation_type": "OPT",
+    "optimization_type": "FULLOPTG",
+    "method": "DFT",
+    "dft_functional": "HSE06",
+    "use_dispersion": true,
+    "basis_set_type": "INTERNAL",
+    "basis_set": "POB-TZVP-REV2",
+    "dft_grid": "XLGRID",
+    "is_spin_polarized": true,
+    "use_smearing": false,
+    "tolerances": {
+      "TOLINTEG": "7 7 7 7 14",
+      "TOLDEE": 7
+    },
+    "scf_method": "DIIS",
+    "scf_maxcycle": 800,
+    "fmixing": 30
+  },
+  "isolation_mode": "isolated",
+  "post_completion_action": "keep",
+  "queue_management": {
+    "max_jobs": 950,
+    "reserve_slots": 50,
+    "max_submit_batch": 10,
+    "max_recovery_attempts": 3
+  },
+  "execution_settings": {
+    "max_concurrent_jobs": null,
+    "enable_material_tracking": true,
+    "auto_progression": true
+  },
+  "workflow_id": "workflow_20261128_201312_5e82",
+  "scripts_directory": "@ROOT@/workflow_scripts"
+}

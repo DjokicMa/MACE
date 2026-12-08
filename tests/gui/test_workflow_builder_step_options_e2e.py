@@ -7,6 +7,7 @@ import time
 import pytest
 
 import guiharness as H
+import setup_dom as D
 import submit_util as SU
 
 pytestmark = pytest.mark.gui
@@ -59,6 +60,21 @@ def _set(drv, find, value):
                               "e.dispatchEvent(new Event('change', {bubbles: true})); return true", value)
 
 
+def _put(drv, step, key, value):
+    """Set the row ``key`` of ``step``'s Settings as a user does (setup_dom.WFB_SET), once the row is drawn."""
+    H.wait(drv, f"return document.querySelector({D.wfb_control(step, key)!r})", 300)
+    drv.execute_script(D.WFB_SET, step, key, value)
+
+
+def _line(drv, step, key):
+    return drv.execute_script(D.WFB_LINE, step, key)
+
+
+# the keys of the rows of arguments[0]'s Settings that can be changed there
+OPEN_KEYS = """return [...document.querySelectorAll(`#wfb-dialog .wfb-form[data-step="${CSS.escape(arguments[0])}"] .sf-field[data-key]:not(.sf-off)`)]
+  .map((r) => r.dataset.key)"""
+
+
 def test_sp_basis_set_and_convergence(app):
     drv = app["drv"]
     drv.execute_script("window.__mace.run('explorer.workflow', {dir: 'cifs'})")
@@ -68,21 +84,22 @@ def test_sp_basis_set_and_convergence(app):
     H.wait(drv, "return document.querySelectorAll('.wfb-chain .wfb-node').length === 2")
     _click(drv, "[data-act='next']")
     _click(drv, "[data-form='SP_2']")
-    H.wait(drv, "return document.querySelector(\".wfb-form[data-step='SP_2'] select[data-field='tolerance']\")", 120)
-    # the editable rows of a later SCF step (spin polarization too); the rest stay the parent's (locked)
-    rows = drv.execute_script("return [...document.querySelectorAll(\".wfb-form[data-step='SP_2'] .su-row:not(.locked)\")].map((r) => r.dataset.row)")
+    H.wait(drv, f"return document.querySelector({D.wfb_control('SP_2', 'tolerance')!r})", 120)
+    # the editable rows of a later SCF step (spin polarization too); the rest stay the parent's (read-only)
+    rows = drv.execute_script(OPEN_KEYS, "SP_2")
     assert {"functional", "dispersion", "basis_set", "tolerance", "dft_grid", "maxcycle", "spin"} <= set(rows), rows
     # the menus show the CLI's numbers; the value stays the name
-    opts = drv.execute_script("return [...document.querySelector(\".wfb-form[data-step='SP_2'] select[data-field='tolerance']\").options].map((o) => [o.value, o.textContent])")
-    assert opts[0][1].startswith("1 - ") and opts[0][1][4:].startswith(opts[0][0]), opts
+    opts = drv.execute_script(D.WFB_OPTIONS, "SP_2", "tolerance")
+    assert opts[0][1].startswith("0 - ") and opts[0][1][4:].startswith(opts[0][0]), opts
     # each level shows the values it sets (d12_constants' presets)
-    assert opts[1][1] == "2 - Tight (TOLINTEG: 8 8 8 9 24, TOLDEE: 9)", opts
-    # no Method row, no basis-set type row, no functional family: they follow from the functional and the basis set
-    ids = drv.execute_script("return [...document.querySelectorAll(\".wfb-form[data-step='SP_2'] .su-row\")].map((r) => r.dataset.row)")
-    assert not {"method", "basis_type", "basis_keep"} & set(ids) and not any("category" in i for i in ids), ids
-    _set(drv, "document.querySelector(\".wfb-form[data-step='SP_2'] select[data-field='basis_set']\")", "POB-DZVP-REV2")
+    assert opts[2][1] == "2 - Tight (TOLINTEG: 8 8 8 9 24, TOLDEE: 9)", opts
+    # the Method type row (as Calculation Setup's follow-up), no basis-set type row, no functional family: they
+    # follow from the functional and the basis set
+    ids = drv.execute_script(D.WFB_KEYS, "SP_2")
+    assert "method" in ids and not {"basis_type", "basis_keep"} & set(ids) and not any("category" in i for i in ids), ids
+    _put(drv, "SP_2", "basis_set", "POB-DZVP-REV2")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return !s.formBusy.SP_2 && s.draft.steps.SP_2 && s.draft.steps.SP_2.answers.basis_set === 'POB-DZVP-REV2'", 120)
-    _set(drv, "document.querySelector(\".wfb-form[data-step='SP_2'] select[data-field='tolerance']\")", "Tight")
+    _put(drv, "SP_2", "tolerance", "Tight")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return !s.formBusy.SP_2 && s.draft.steps.SP_2.answers.tolerance === 'Tight'", 120)
     sent = drv.execute_script("return window.__maceWfBuilder.draft().steps.SP_2")
     assert sent["answers"] == {"basis_set": "POB-DZVP-REV2", "tolerance": "Tight"} and "method" not in sent, sent

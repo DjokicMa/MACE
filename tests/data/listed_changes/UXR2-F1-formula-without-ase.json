@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "UXR2-F1-formula-without-ase",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "FORMULA-1",
+ "title": "A deck's registered formula without ase",
+ "what_changes": "Without ase, the queue's registration, mace run --track, mace submit --track and a workflow's launch (all through registration_info) and the queue's completion update store a deck that lists every atom (group 1), or holds one element, with its formula (polyacetylene CH, not C2H2; 4LG_AA C, not C96; the diamond phonon-band deck C, not CO3); 1.1.6 stored the atom-line formula. Any other deck keeps 1.1.6's value and a note on stderr says it can be wrong. The fresh-database tool (create_fresh_database.py) stores the deck's formula instead of Material_<n>elements where it is sure of it (every deck with ase). With ase nothing a 1.1.6 user stored changes except through the fresh-database tool.",
+ "upgrading": "Without ase, new registrations can store another formula than older rows of the same compound (CH where an older row has C2H2) until those rows are ingested again with ase installed; a formula filter matches the new spelling only.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w1011.md D.3 (FORMULA-1), V1-UXR2.w1011.EH.md F"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "polyacetylene-lists-every-atom",
+   "kind": "suite",
+   "call": "listed_uxr2_w1011:formula_without_ase",
+   "text": "4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "C2H2",
+   "expect": "CH"
+  },
+  {
+   "id": "diamond-phonon-band-one-element",
+   "kind": "suite",
+   "call": "listed_uxr2_w1011:formula_without_ase",
+   "text": "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "CO3",
+   "expect": "C"
+  },
+  {
+   "id": "hbn-phonon-band-keeps-its-formula",
+   "kind": "suite",
+   "call": "listed_uxr2_w1011:formula_without_ase",
+   "text": "3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "BNF",
+   "expect": "BNF"
+  },
+  {
+   "id": "fresh-database-tool-polyacetylene",
+   "kind": "suite",
+   "call": "listed_uxr2_w1011:fresh_formula_without_ase",
+   "text": "4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "Material_9elements",
+   "expect": "CH"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "extract_formula_from_d12 (the atom-line reader)",
+   "why": "unchanged, with its pins"
+  },
+  {
+   "site": "rows already stored",
+   "why": "not rewritten; the re-ingest repair is unchanged"
+  },
+  {
+   "site": "with ase: the queue, run, submit and the workflow launch",
+   "why": "the formula ase reads, as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: extract_formula_from_d12 gives C2H2, CO3, C96, BNF (probe_f1.py of the pair's review; the deck formula table of tests/test_deck_formula_routes.py)",
+  "commits": "FORMULA-1, merged in the pair of waves 10 and 11",
+  "tests": [
+   "tests/test_deck_formula_routes.py"
+  ],
+  "sentence": "V1-UXR2.w1011.md D.3"
+ }
+}

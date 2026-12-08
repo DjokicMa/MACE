@@ -15,8 +15,10 @@ BLOCK = ("import sys; sys.modules['seekpath'] = None; "
 
 
 def _run(code):
+    # cwd: the stand-ins import `mace`, found from this checkout whatever folder an earlier test left the
+    # worker in
     return subprocess.run([sys.executable, "-c", BLOCK + code],
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, timeout=120, cwd=str(REPO_ROOT))
 
 
 def test_import_without_seekpath_is_silent():

@@ -103,7 +103,7 @@ def test_build_commands_whitelist(tmp_path):
     for n in ("a", "b"):
         (d / f"{n}.d12").write_text(SP_D12)
     sel = sub.selection(root, [d])
-    (c,) = sub.build_commands(root, "slurm", sel, {"array": True, "max_running": 3, "track": True,
+    (c,) = sub.build_commands(root, "slurm", sel, {"array": True, "max_running": 3, "managed": True,
                                                    "walltime": "1-00:00:00", "exclude": {"kind": "nodes", "value": "n[1-3],n9"},
                                                    "overwrite_sh": True})
     assert c.argv == ["submit", "--array", "--max-running", "3", "--track", "--walltime", "1-00:00:00",
@@ -126,9 +126,49 @@ def test_build_commands_whitelist(tmp_path):
     with pytest.raises(sub.SubmitError) as e:
         sub.build_commands(root, "slurm", single, {"array": True})
     assert "Batch Setup" in str(e.value)
-    (c,) = sub.build_commands(root, "local", single, {"cores": 2, "timeout": "10m", "track": True}, dry_run=True)
-    assert c.argv == ["run", "-n", "2", "--timeout", "10m", "--track", "--dry-run", "a.d12"]
+    (c,) = sub.build_commands(root, "local", single, {"cores": 2, "timeout": "10m", "record": False}, dry_run=True)
+    assert c.argv == ["run", "-n", "2", "--timeout", "10m", "--no-track", "--dry-run", "a.d12"]
     assert "--dry-run" not in c.display and "--nosubmit" not in " ".join(c.argv)
+
+
+def test_build_commands_scratch(tmp_path):
+    """The dialog's Scratch directory field is the CLI's --scratch DIR on both routes (REV-W15 finding 3):
+    empty adds nothing, .mace_scratch goes as given, a relative path is made absolute against the decks'
+    folder (so the preview's staged copy writes the real path), bad values and tracked SLURM routes are
+    refused in the CLI's words."""
+    from mace.submission import local_run
+    root = tmp_path
+    d = root / "p" / "decks"
+    d.mkdir(parents=True)
+    (d / "a.d12").write_text(SP_D12)
+    folder, single = sub.selection(root, [d]), sub.selection(root, [d / "a.d12"])
+    (c,) = sub.build_commands(root, "slurm", folder, {"scratch": ""})
+    assert c.argv == ["submit", "decks"]
+    (c,) = sub.build_commands(root, "slurm", folder, {"scratch": ".mace_scratch", "walltime": "30"})
+    assert c.argv == ["submit", "--walltime", "30", "--scratch", ".mace_scratch", "decks"]
+    assert c.display == "cd p && mace submit --walltime 30 --scratch .mace_scratch decks"
+    (c,) = sub.build_commands(root, "slurm", folder, {"scratch": "scr/run1"})
+    assert c.argv[-3:] == ["--scratch", str(root / "p" / "scr" / "run1"), "decks"]
+    (c,) = sub.build_commands(root, "local", single, {"cores": 2, "scratch": ".mace_scratch"}, dry_run=True)
+    assert c.argv == ["run", "-n", "2", "--scratch", ".mace_scratch", "--dry-run", "a.d12"]
+    (c,) = sub.build_commands(root, "local", single, {"cores": 2, "scratch": str(tmp_path / "s")})
+    assert c.argv == ["run", "-n", "2", "--scratch", str(tmp_path / "s"), "a.d12"]   # mace run records and takes it
+    for opts in ({"managed": True}, {"progress": "opt_sp"}):
+        with pytest.raises(sub.SubmitError) as e:
+            sub.build_commands(root, "slurm", folder, {**opts, "scratch": ".mace_scratch"})
+        assert str(e.value) == local_run.SCRATCH_TRACKED_REFUSAL
+    (d / "file").write_text("x")
+    for bad, words in (("/", "the file system root"), ("a b", "only letters, digits"), ("$HOME/x", "only letters"),
+                       (str(d / "file"), "is not a directory")):
+        for where, s in (("slurm", folder), ("local", single)):
+            with pytest.raises(sub.SubmitError) as e:
+                sub.build_commands(root, where, s, {"scratch": bad})
+            assert words in str(e.value)
+    # the CLI's refusal is the same text
+    p = subprocess.run([sys.executable, str(Path(sub.__file__).resolve().parents[2] / "mace_cli"), "submit", "--track",
+                        "--scratch", ".mace_scratch", "decks"], cwd=str(root / "p"), capture_output=True, text=True,
+                       timeout=120, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+    assert p.returncode == 2 and local_run.SCRATCH_TRACKED_REFUSAL in (p.stdout + p.stderr)
 
 
 def test_selection_refuses_odd_names(tmp_path):

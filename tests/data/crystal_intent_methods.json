@@ -1,0 +1,13 @@
+{
+  "about": "P2-D1's method rule in CrystalRead.intent_from_input: the DFT block of a minimal Si deck and the descriptor its method must equal (name and dispersion as mace.methods.descriptor gives them; a -D3 name carries its dispersion in 'dispersion').",
+  "deck": "Si\nCRYSTAL\n0 0 0\n227\n5.43\n1\n14 0.125 0.125 0.125\nEND\nBASISSET\nPOB-TZVP-REV2\nDFT\n{dft}\nEND\nSHRINK\n8 8\nTOLDEE\n7\nEND\n",
+  "cases": [
+    {"id": "b3lyp-dftd3-block", "dft": "B3LYP\nDFTD3\nEND", "descriptor": "B3LYP-D3", "name": "B3LYP", "dispersion": "D3BJ"},
+    {"id": "b3lyp-d3-keyword", "dft": "B3LYP-D3", "descriptor": "B3LYP-D3", "name": "B3LYP", "dispersion": "D3BJ"},
+    {"id": "hse06-d3-keyword", "dft": "HSE06-D3", "descriptor": "HSE06-D3", "name": "HSE06", "dispersion": "D3BJ"},
+    {"id": "hsesol3c", "dft": "HSESOL3C", "descriptor": "HSESOL3C", "name": "HSESOL3C", "dispersion": "D3BJ-3B"},
+    {"id": "hsesol3c-dftd3-block", "dft": "HSESOL3C\nDFTD3\nEND", "descriptor": "HSESOL3C", "name": "HSESOL3C", "dispersion": "D3BJ-3B"},
+    {"id": "pbe0", "dft": "PBE0", "descriptor": "PBE0", "name": "PBE0", "dispersion": null},
+    {"id": "pbe-dftd3-block", "dft": "PBE\nDFTD3\nEND", "descriptor": "PBE-D3", "name": "PBE", "dispersion": "D3BJ"}
+  ]
+}

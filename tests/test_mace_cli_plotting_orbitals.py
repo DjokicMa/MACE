@@ -38,11 +38,11 @@ def test_list_orbitals_prints_levels_and_check(tmp_path):
 def test_molecule_homo_cube_and_html(tmp_path):
     pytest.importorskip("plotly")
     _copy("h2o", tmp_path)
-    proc, out = _run(["--orbitals", "--mo", "HOMO", "-o", "plots"], tmp_path)
+    proc, out = _run(["--orbitals", "--mo", "HOMO", "--view", "slice", "-o", "plots"], tmp_path)
     assert proc.returncode == 0, out[-2000:]
     cube = tmp_path / "h2o_c_orbitals" / "h2o_c_ab_MO5_re.cube"
     assert cube.is_file()
-    assert list((tmp_path / "plots").glob("h2o_c_ab_MO5_re.iso.html"))
+    assert list((tmp_path / "plots").glob("h2o_c_ab_MO5_re*")), sorted(p.name for p in (tmp_path / "plots").iterdir())
     # the Molden file stays exactly as CRYSTAL wrote it
     assert (tmp_path / "h2o_c.molden").read_bytes() == (DATA / "h2o" / "h2o_c.molden").read_bytes()
 
@@ -51,14 +51,14 @@ def test_periodic_degenerate_sum_from_explicit_file(tmp_path):
     pytest.importorskip("plotly")
     _copy("si_g", tmp_path)
     proc, out = _run(["--orbitals", "si_g_00001_K000_real.molden", "--mo", "HOMO", "--degenerate-sum",
-                      "--quality", "preview", "-o", "plots"], tmp_path)
+                      "--quality", "preview", "--view", "slice", "-o", "plots"], tmp_path)
     assert proc.returncode == 0, out[-2000:]
     assert (tmp_path / "si_g_orbitals" / "si_g_k1_ab_MO12-13-14_abs2_preview.cube").is_file()
 
 
 def test_complex_k_in_3d_is_refused(tmp_path):
     _copy("si_f", tmp_path)
-    proc, out = _run(["--orbitals", "--k", "4", "--mo", "HOMO"], tmp_path)
+    proc, out = _run(["--orbitals", "--k", "4", "--mo", "HOMO", "--view", "slice"], tmp_path)
     assert "not available" in out and "complex k point" in out
     assert not list(tmp_path.glob("si_f_orbitals/*.cube"))
 
@@ -67,7 +67,7 @@ def test_polymer_complex_k_im_part(tmp_path):
     pytest.importorskip("plotly")
     _copy("polyyne", tmp_path)
     proc, out = _run(["--orbitals", "--k", "2", "--mo", "HOMO", "--part", "im", "--cells", "4",
-                      "--quality", "preview", "-o", "plots"], tmp_path)
+                      "--quality", "preview", "--view", "slice", "-o", "plots"], tmp_path)
     assert proc.returncode == 0, out[-2000:]
     assert (tmp_path / "py_f_orbitals" / "py_f_k2_ab_MO6_im_4x1x1_preview.cube").is_file()
 
@@ -76,6 +76,6 @@ def test_open_shell_beta_channel(tmp_path):
     pytest.importorskip("plotly")
     _copy("o2", tmp_path)
     proc, out = _run(["--orbitals", "--mo", "HOMO", "--orb-spin", "beta", "--quality", "preview",
-                      "-o", "plots"], tmp_path)
+                      "--view", "slice", "-o", "plots"], tmp_path)
     assert proc.returncode == 0, out[-2000:]
     assert list((tmp_path / "o2_c_orbitals").glob("o2_c_beta_MO*_re_preview.cube"))

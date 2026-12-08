@@ -59,7 +59,7 @@ def test_manager_submits_the_decks_in_d12_dir(tmp_path, env, organize):
             "SELECT status, slurm_job_id FROM calculations").fetchall()
     assert len(rows) == 3, out
     assert all(status == "submitted" and job for status, job in rows), rows
-    assert out.count("Error recovery enabled") == 1, out
+    assert out.count("Error recovery enabled") == 0, out     # a manual cycle: printed by a job's callback only
 
 
 def test_organized_job_callback_uses_the_managers_database(tmp_path, env):

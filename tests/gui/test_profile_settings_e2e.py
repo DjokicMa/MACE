@@ -152,3 +152,77 @@ def test_export_import_reset(served):
     # connect.toml: never exported, imported or reset
     assert toml_state(xdg) == connect0
     assert not H.errors(drv), H.errors(drv)
+
+
+# ------------------------------------------------------------ the sections and their rows (UX-5 brief §1.6)
+# a view of the pane: its headings and its rows' labels, in order (h3 = section, h4 = sub-heading)
+OUTLINE = """const p = document.querySelector('#settings .set-pane');
+    return [...p.querySelectorAll('h3.set-h, h4.set-sub, .set-row > .lbl, .set-row > label, [data-code-none]')]
+      .filter((e) => !e.closest('#cluster-defaults-host')).map((e) => [e.matches('h3') ? 'h3' : e.matches('h4') ? 'h4'
+        : e.matches('[data-code-none]') ? 'none' : 'row', e.textContent.trim()])"""
+
+
+def section(drv, key):
+    click(drv, css(drv, f"#settings .set-nav-item[data-sec={key}]"))
+    H.wait(drv, f"return document.querySelector('#settings .set-nav-item[data-sec={key}]').classList.contains('active')", 5)
+
+
+def test_calculation_defaults_and_cluster_and_scheduler(tmp_path):
+    root, xdg = H.examples_copy(tmp_path), tmp_path / "xdg"
+    (xdg / "mace").mkdir(parents=True)
+    site = tmp_path / "cfg" / "site.toml"
+    site.parent.mkdir()
+    site.write_text('[qe]\npseudo_dir = "/opt/upf-sets/mine"\n')
+    proc, base, _ = H.start_server(root, xdg, MACE_SITE_CONFIG=str(site))
+    drv = H.firefox(1400, 900)
+    try:
+        H.load(drv, base)
+        drv.execute_script("window.__mace.run('file.settings')")
+        H.wait(drv, "return !!document.querySelector('dialog#settings[open]')", 10)
+        nav = drv.execute_script("return [...document.querySelectorAll('#settings .set-nav-item')].map((b) => [b.dataset.sec, b.querySelector('span').textContent])")
+        assert nav == [["appearance", "Appearance"], ["viewport", "Viewport"], ["units", "Units and numbers"], ["plots", "Plots"],
+                       ["editor", "Editor"], ["keyboard", "Keyboard"], ["files", "Files and data"], ["mace", "Calculation defaults"],
+                       ["server", "Server"], ["cluster", "Cluster and scheduler"], ["folder", "This folder"],
+                       ["advanced", "Advanced"], ["mlip", "ML potentials"], ["builder", "Builder tools"],
+                       ["python", "Python packages"], ["programs", "Programs and codes"],
+                       ["access", "Data access and licenses"]], nav
+        # Calculation defaults: the rows for every code, then one sub-heading per code in CATEGORIES order
+        # (CRYSTAL23, Quantum ESPRESSO, LAMMPS); QE's rows are the [qe] keys mace convert --code qe reads
+        section(drv, "mace")
+        H.wait(drv, "return !!document.querySelector('#settings h4[data-code=qe]') && "
+                    "document.querySelector('#settings h4[data-code=qe]').textContent === 'Quantum ESPRESSO' && "
+                    "document.querySelector('#settings #set-site-qe-pseudo_root').textContent !== '…'", 30)
+        assert drv.execute_script(OUTLINE) == [
+            ["h3", "Calculation defaults"],
+            ["row", "Example config"], ["row", "Options file name"], ["row", "Preview the deck while editing"],
+            ["row", "Run preflight with Preview Input"], ["row", "Remember Submit options"],
+            ["row", "Atoms across a cell boundary"], ["row", "Contact margin"],      # FIX-P456g: the rejoin setting
+            ["h4", "CRYSTAL23"], ["row", "Functional"], ["row", "Basis set"],
+            ["h4", "Quantum ESPRESSO"], ["row", "Functional"],                  # CODE-OPTS's method rows (settings_schema.js)
+            ["row", "Pseudopotential folder"], ["row", "Your UPF folder"], ["row", "Default pseudopotential family"],   # U-208
+            ["h4", "LAMMPS"], ["row", "Force field"]]
+        val = lambda k: drv.execute_script(f"return document.querySelector('#settings #set-site-qe-{k}').textContent")
+        # the values as `mace site` prints them: set (with where from) or built-in
+        assert val("pseudo_dir") == f"/opt/upf-sets/mine  (site.toml: {site})"
+        assert val("pseudo_root").endswith("  (built-in)") and val("default_pseudo_family") == "Not set"  # REV-b 14; U-208
+        # the CLI's default, read from the server, is choice 1 of its list (U-205: one numbered form)
+        first = drv.execute_script("return document.querySelector(\"#settings select[data-key='functional']\").options[0].textContent")
+        assert first.startswith("1 - ") and first.endswith(" (default)") and len(first) > len("1 -  (default)"), first
+        # Cluster and scheduler: the Cluster rows, then the cluster defaults (mace site) under Advanced
+        section(drv, "cluster")
+        assert drv.execute_script(OUTLINE) == [
+            ["h3", "Cluster and scheduler"], ["row", "Job poll interval"], ["row", "Cluster view"],
+            ["row", "Notify me when my jobs finish"], ["h4", "Advanced"]]
+        H.wait(drv, "return !!document.querySelector('#settings #cluster-defaults-host .cd-text')", 60)
+        text = drv.execute_script("return document.querySelector('#settings .cd-text').textContent")
+        assert "[qe] pseudo_dir" in text and "/opt/upf-sets/mine" in text, text      # mace site's QE lines (round 67)
+        # Advanced: the GUI's own settings only
+        section(drv, "advanced")
+        assert drv.execute_script(OUTLINE) == [
+            ["h3", "Advanced"], ["row", "Show command ids in the palette"], ["row", "CPU workers"],   # Heartbeat: hidden (U-208)
+            ["row", "Analyze Structures: files at once"], ["row", "Cache limit"], ["row", "GPU"]]
+        assert not H.errors(drv), H.errors(drv)
+    finally:
+        drv.quit()
+        proc.terminate()
+        proc.wait(timeout=15)

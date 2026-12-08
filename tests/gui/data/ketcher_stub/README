@@ -1,0 +1,17 @@
+Ketcher stub (tests/gui/test_bld_sketch_e2e.py, BUILDER §15.2 molecule.sketch, BK86)
+
+A stand-in for the Ketcher bundle that `mace build setup ketcher` fetches; it holds no Ketcher code. It plays
+Ketcher 3.18.0's part for MACE's own host page (mace/builder/ketcher.py HOST_PAGE_TEXT, HOST_SCRIPT_TEXT): after
+its page has loaded it sets window.ketcher to an object with Ketcher's three calls the host script uses
+(getMolfile, setMolecule, editor.subscribe("change", f)) and posts {eventType: "init"} to the parent, as
+Ketcher's own page does.
+
+- asset-manifest.json: the entry points, as in Ketcher's build; the host page loads them.
+- static/js/ketcher_stub.js: the stand-in. It reads and writes localStorage at start (Ketcher does; in the
+  sandboxed frame only the host script's in-memory stand-in answers). Its "Draw benzene" button puts a benzene
+  molfile (6 C, Kekulé bonds, flat) in place of a drawing; window.__stubPost(message) posts any message to the
+  parent from inside the frame (the e2e's messages of the wrong shape).
+- static/css/ketcher_stub.css: one rule, so the host page's stylesheet link is exercised.
+- ketcher_stub_kinds.py: a test kinds module (MACE_GUI_TEST_BUILDER_KINDS=ketcher_stub_kinds with this folder
+  on PYTHONPATH) whose ketcher setup hook installs this stub with mace.builder.ketcher.finish_bundle instead of
+  downloading, so Set Up Ketcher… runs end to end in the GUI.

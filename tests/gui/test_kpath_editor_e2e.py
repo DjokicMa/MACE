@@ -7,7 +7,7 @@ the control, no docs): on graphite's path Γ-M-K-Γ-A-L-H-A|L-M|H-K
   2. reverse Γ→M     the Γ→M arrow ("Reverse Γ → M")
   3. move A|L first  the jump chip ("Jump A|L: drag to move the part after it"); arrow keys
   4. remove H        the H chip's × ("Remove H ...")
-  5. reset           "Reset to computed path"
+  5. reset           "Reset to Computed Path"
 and the plot (ticks, gaps, the band data flipped) follows each step; Mod+Z undoes one."""
 import json
 import shutil
@@ -181,7 +181,7 @@ def test_five_step_usability_script(fresh):
 
     # 5. reset
     b = next(e for e in drv.find_elements("css selector", ".po-kpath [data-kp-act=reset]"))
-    assert b.text == "Reset to computed path"
+    assert b.text == "Reset to Computed Path"
     b.click()
     wait_kpath(drv, "k === null")
     assert fig(drv)["ticks"] == f0["ticks"]
@@ -275,7 +275,7 @@ def open_band_setup(drv):
     drv.execute_script("document.querySelector(`#inspector .su-calc [data-calc='BAND']`).click()")
     H.wait(drv, "const s = window.__mace.setup.state(); return s.calc === 'BAND' && s.result && !s.busy && s.result.kpath", 120)
     # SeeK-path is the default path; these tests edit the high-symmetry label path (path format 1)
-    drv.execute_script("""const sel = document.querySelector('#inspector [data-field=band_format] select, #su-f-band_format');
+    drv.execute_script("""const sel = document.querySelector('#inspector .sf-field[data-key=band_format] .sf-ctl select');
       sel.value = [...sel.options].find((o) => /High-symmetry labels/.test(o.textContent)).value;
       sel.dispatchEvent(new Event('change', {bubbles: true}));""")
     H.wait(drv, "const s = window.__mace.setup.state(); return !s.busy && !s.pendingRun && s.result && s.result.kpath && "

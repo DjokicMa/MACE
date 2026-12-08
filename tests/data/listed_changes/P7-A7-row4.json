@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "id": "P7-A7-row4",
+ "status": "listed",
+ "phase": "P7",
+ "wp": "P7-C",
+ "title": "The mace monitor report runs the job monitor's trust-radius check: a collapsed optimization step is recoverable",
+ "what_changes": "mace/codes/crystal/recovery/detector.py: CrystalErrorDetector.analyze_output_file runs opt_restart.trust_radius_abort after the FINALRUN-loop check and before the screened-hybrid check and the table, the job monitor's order: an optimization whose trust radius fell to zero and then hit MPI_Abort is reported as opt_trust_radius_error, recoverable (the job monitor restarts it from the best geometry with opt_fresh_start_handler), with the job monitor's words as the first hint, instead of an unrecoverable system_error. Report text only: the job monitor is unchanged.",
+ "upgrading": "The `mace monitor` error report now calls an optimization whose step size collapsed (trust radius 0, then MPI_Abort) recoverable, as the job monitor already treats it (a fresh optimization from the best geometry), instead of an unrecoverable runtime error.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-03",
+  "answered_at": "2026-11-03T18:01:35.053Z",
+  "quote": "For 1, see what it should be, idk and cant tell you. Just pick the real best option and make sure its consistent",
+  "option": "Orchestrator's choice, by Marcus's delegation: all seven rows of P7_PARITY.md section 1 as recommended, under one rule: one CRYSTAL output gets one verdict wherever MACE looks at it (end-of-job check, running-job check, mace recover, the mace monitor report, mace completion folders, the GUI failed list), from P7-C's single shared classifier.",
+  "source": "MARCUS_RULINGS.md twenty-eighth round (2026-11-03T18:01:35.053Z, uuid a5819f43-e6a8-4530-b614-57ea790565bf), row 'Gate A7' (item 1 of that message, delegated); round 27 item 10 answered \"fix\" (2026-11-03T17:22:12.810Z, uuid e0101dab-0e51-40fd-80c0-9a0999693b2e)",
+  "question": "Gate A7: may W14 make MACE's error checks agree as below? (added 2026-11-02, P7-A). When a tracked job fails, the job monitor (MACE's own failure handling, which `mace recover` also uses) and the error report in `mace monitor` disagree about 6 kinds of failed CRYSTAL output, and a seventh case cannot be checked on the corpus. The table is one page: `P7_PARITY.md` §1. On all 770 test-suite outputs, 765 finished runs and 2 failed ones get the same answer everywhere; 3 do not. Fixing this changes what happens to two kinds of job. A finished run whose output lacks the \"TOTAL CPU TIME\" line (seen on a real QHA run) is recorded as failed today and would be recorded as finished (row 2). An out-of-memory kill that MACE catches while the job is still in the queue is only canceled today and would get more memory (row 5). The other rows change report and GUI text only, or nothing. Failed SCF runs stay automatically recovered, as now. Recommendation: approve all. Reply \"approve all\", or give the row numbers you want changed. Blocks only P7-C (W14), which waits for your answer; the rest of W14 goes ahead. Amendment (machine W, 2026-11-02, CRT-B C-2): This also applies to the other crash signs the running-job check cancels for: a segmentation fault would get more memory, a full disk would be cleaned up, and the rest are recorded as failed instead of canceled."
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "detector_tqb_pto",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/data/opt_restart/tqb_pto.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Real cluster RESTART run: 'UPDATED TRUST RADIUS 0.000E+00', then Abort(1). The report (mace monitor).",
+   "before": [
+    "system_error",
+    "error",
+    false,
+    "No automatic recovery: the output names no cause; check CRYSTAL's fort.87 or run the deck serially"
+   ],
+   "expect": [
+    "opt_trust_radius_error",
+    "error",
+    true,
+    "optimization step collapsed in a RESTART run (trust radius 0, then MPI_Abort)"
+   ]
+  },
+  {
+   "id": "analyze_tqb_pto",
+   "kind": "repo",
+   "call": "listed_p7c:analyze",
+   "text": null,
+   "text_file": "tests/data/opt_restart/tqb_pto.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Real cluster RESTART run: 'UPDATED TRUST RADIUS 0.000E+00', then Abort(1). The job monitor, unchanged (before == expect).",
+   "before": [
+    "opt_trust_radius_error",
+    "optimization step collapsed in a RESTART run (trust radius 0, then MPI_Abort)"
+   ],
+   "expect": [
+    "opt_trust_radius_error",
+    "optimization step collapsed in a RESTART run (trust radius 0, then MPI_Abort)"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "convergence_error routing (crystal_errors scf class -> convergence_handler)",
+   "why": "SCF FAILED already auto-recovers; no row changes it (phases/P7.md, P7_PARITY.md section 1)"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.RECOVERABLE_ERRORS",
+   "why": "which error types recover automatically is unchanged"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.analyze_calculation_error and opt_restart.trust_radius_abort",
+   "why": "the job monitor's check is reused as it is"
+  },
+  {
+   "site": "categorize_output_file (mace completion, the GUI failed list)",
+   "why": "the bucket stays 'potential' (P7_PARITY.md row 4 changes the report only)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "parity": "P7_PARITY.md section 1 row 4; section 5 per-row note 4; tests/test_p7c_classify.py part 5"
+ }
+}

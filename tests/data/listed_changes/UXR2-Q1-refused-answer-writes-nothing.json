@@ -1,0 +1,190 @@
+{
+ "schema": 1,
+ "id": "UXR2-Q1-refused-answer-writes-nothing",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-Q1",
+ "title": "A piped run with a refused answer writes nothing and ends with exit status 2",
+ "what_changes": "mace convert, mace opt2d12 and mace opt2d3 with piped answers (stdin not a terminal): a question that refused an answer asked again and took the next line for it, so unless three answers in a row were refused the run went on with the later answers on other questions and wrote its deck and its saved answers with exit status 0 (1.1.6 did the same; with this cycle's new questions it met many more scripts, e.g. a 1.1.6 opt2d12 script that answered n first wrote CELLONLY and the Very Tight tolerances where it asked for FULLOPTG and Standard). Now every refused answer is kept, and before the first file the run would write (a deck, a phonopy set, a saved options or configuration file) it prints one line per refused answer, `<command>: answer <n> \"<answer>\" was refused at \"<question>\"`, then `<command>: <N> piped answer(s) was/were refused, so the answers after it/them are out of step with the questions; nothing was written.` (or `; written before that: <file>[ and N more].` when an earlier file of the run was written), and ends with exit status 2. The same holds at the further refusal sites of d3_interactive, d12_calc_basic and d12_calc_freq, and the workflow planner stops its plan when a converter it runs ends so (\"mace workflow: mace opt2d12 stopped on the piped answers, so the plan stops here\"). An Enter that takes a default is not a refusal. The stops of three refused answers in a row and of the end of the input are unchanged; at a terminal a refused answer is asked again as before.",
+ "upgrading": "A piped script whose answer is refused now ends with exit status 2 and writes nothing, in `mace convert`, `mace opt2d12`, `mace opt2d3` and the planner; 1.1.6 asked again, took the next line for it and could write a deck or plan with other settings than asked.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1 clearly what you are describing is a bug right, if someone specifies fulloptg it should stay fulloptg. i dont understand what you are even trying to ask me? whether i should keep a bug, obviously no. Think deeply and fix this",
+  "answered_at": "2026-11-26T19:35:00Z",
+  "question": "Q-1: an old mace opt2d12 script that answers n first writes a CELLONLY, Very Tight deck with exit 0 where it asked for FULLOPTG",
+  "source": "Marcus Djokic, 2026-11-26 about 19:35Z, round 259 (MARCUS_RULINGS.md), item 1: the bug is fixed (design in briefs/UXR2/Q1-FIX.md); the sentence's wording delegated by round 238 (S-71)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "convert-refused",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif",
+      "diamond_opt.cif"
+     ]
+    ],
+    "stdin": "maybe\ny\n",
+    "enters": 30,
+    "look": [
+     "mace convert: answer 1 \"maybe\" was refused at"
+    ],
+    "glob": "*"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "cif2d12_options.json",
+     "diamond_opt.cif",
+     "diamond_opt_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ],
+    "files": [
+     "diamond_opt.cif"
+    ]
+   }
+  },
+  {
+   "id": "opt2d12-refused",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d12 --out-file diamond_opt.out --d12-file diamond_opt.d12 --calc-type SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/crystal17/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "diamond_opt.out"
+     ],
+     [
+      "tests/data/crystal17/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "diamond_opt.d12"
+     ]
+    ],
+    "write": {
+     "diamond_opt.f9": "x"
+    },
+    "stdin": "x\ny\n",
+    "enters": 30,
+    "look": [
+     "mace opt2d12: answer 1 \"x\" was refused at"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_sp_B3LYP-D3_optimized.d12"
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ],
+    "files": [
+     "diamond_opt.d12"
+    ]
+   }
+  },
+  {
+   "id": "opt2d3-refused",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d3 --input diamond_sp.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/crystal17/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "diamond_sp.out"
+     ],
+     [
+      "tests/data/crystal17/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "diamond_sp.d12"
+     ]
+    ],
+    "write": {
+     "diamond_sp.f9": "x"
+    },
+    "stdin": "x\n2\n",
+    "enters": 30,
+    "look": [
+     "mace opt2d3: answer 1 \"x\" was refused at"
+    ],
+    "glob": "*.d3"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "diamond_doss.d3"
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ],
+    "files": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a terminal session",
+   "why": "a refused answer is asked again and the deck is written, as before"
+  },
+  {
+   "site": "Enter for a default",
+   "why": "not a refusal: mace convert with Enter at every question writes the same deck and cif2d12_options.json, exit 0, at F(3) and at the wave 4 tip"
+  },
+  {
+   "site": "three refused answers in a row; the end of the input",
+   "why": "their one line and exit status 2 (S-20f) are unchanged"
+  },
+  {
+   "site": "--batch, --config-file, --options-file runs; --non-interactive with no answers",
+   "why": "no question is asked"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/V1-UXR2.w2.md section 7 (p92.sh: 1.1.6 wrote FULLOPTG with exit 0; the wave 3 tip wrote CELLONLY with exit 0); the cases' before are F(3)'s (349abde2a), where every refused answer was asked again as in 1.1.6",
+  "commits": "UXR2-Q1: Rule A test 6adc048c0, fix 8bde69f89; Rule B tests abd572819, 4bfbe1fe1, fixes 59af90a38, b7f7a2622, 8747cf9d4; the further refusal sites tests 3e8f25996, 16110ba2a, fix e403d4c89; the planner test 12dca383e, fix 1bb636369 (merged in a6762b2de); the planner's Expert-sample route after another code's step: test b1f5a1171, fix 08ed06c48 (UXR2-DIM2, U4-V1-1), merged in 408e007a0",
+  "tests": [
+   "tests/test_uxr2_Q1_refused.py",
+   "tests/test_uxr2_Q1_property.py",
+   "tests/test_uxr2_Q1_old_answers.py",
+   "tests/test_uxr2_Q1_planner.py",
+   "tests/test_uxr2_DIM2_refusal.py"
+  ],
+  "property_test": "every script one line off four valid scripts of the three converters (120 cases): at F(3) 19 wrote a deck after a refused answer or crashed; at the head 0 (same 6, stopped 96, other 17)",
+  "sentence": "S-71",
+  "notes": "The planner's half is not proven at wave 4 (U4-V1-1, V1-UXR2.w4.md): when the planner's own refused answers reach the Expert sample it converts in its own process (mace/codes/crystal/handoff_in.py:1055-1056, called from mace/workflow/planner.py:4446), mace workflow ends with exit status 2 without the refused-answer lines (the output capture swallows them) and a file is written after the refusal; the fix sits in wave 6. The sentence stands as approved."
+ }
+}

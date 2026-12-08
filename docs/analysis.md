@@ -29,6 +29,7 @@ Only numpy, scipy, spglib and ase are needed. Zeo++ is used if it is installed.
 | Crystal morphology (BFDH, Wulff) | `mace analyze morphology FILE` | Morphology |
 | Miller planes, cleavage ranking | `mace analyze planes FILE --hkl h k l` / `--cleavage` | Planes |
 | Is Zeo++ installed? | `mace analyze zeopp` | Porosity › Advanced |
+| Setting, origin and axes of the space group | `mace analyze symmetry FILE` | the Inspector's Symmetry section |
 
 ## Porosity
 
@@ -141,7 +142,7 @@ for screening to Publication for a figure; GUI guide, Mesh quality). The
 surfaces stay through display changes, belong to the document they
 were computed for, and go away with Clear 3D Overlays. The bottom panel's
 Analysis tab lists every channel and pocket with totals and averages (a click
-highlights and frames one), and Inspector › 3D Overlays changes one
+highlights and frames one), and Inspector › 3D overlays changes one
 structure's surfaces (each channel or pocket on its own too).
 
 ## Powder diffraction
@@ -162,6 +163,29 @@ Kα2 line is added for sources that have one (Cu, Mo, Co, Cr, Fe, Ag; or give
 any wavelength in Å). Anomalous dispersion is not included.
 Validation: Si and NaCl peak positions match pymatgen's XRDCalculator to
 0.001°, and relative intensities to about 1%.
+
+**Computed structure factors** (`--factors computed`, the default when FILE is
+a CRYSTAL XFAC run's `.out`; `--factors atomic` for the form-factor model of
+the same structure). The structure factors CRYSTAL computes from the SCF
+density (`mace opt2d3 -t XFAC`) replace the form-factor sum: I(hkl) =
+\|F(hkl)\|<sup>2</sup> × LP(2θ) × exp(−2 B s<sup>2</sup>), the kinematic
+powder intensity (the same Lorentz-polarization factor and B as the atomic
+model). The multiplicity is the powder ring's: every symmetry-equivalent
+(h k l) inside the range is enumerated and takes the \|F\| of the computed
+reflection its point group (or Friedel's law) maps onto it, so diamond's
+(1 1 1) counts 8 times. A reflection the run did not compute is refused,
+with how many are missing. The structure is the run's: its cell from the
+`.out` and the positions of the SCF output beside it (the properties output
+prints 3 decimals), or the run's own. The GUI's PXRD tab has the same
+choice (**Structure factors**: atomic, computed, or both overlaid, with the
+XFAC run's `.out`). From diamond's run the (2 2 2) reflection, exactly zero
+for spherical atoms, has a small factor from the bonding density, 4.9% of
+(1 1 1)'s.
+
+```
+mace analyze pxrd diamond_xfac.out                    # the computed factors
+mace analyze pxrd diamond_xfac.out --factors atomic   # the same structure, atomic form factors
+```
 
 **Measured patterns:** two- or three-column text files (`.xy`, `.xye`, `.dat`,
 `.txt`, `.csv`: 2θ, intensity, optional σ; comment and header lines are
@@ -299,6 +323,12 @@ a slider for its position), and the atoms on it. `--cleavage` ranks the
 low-index families by the fewest bonds broken per nm² at the best cut. This is
 a bond-counting estimate with no relaxation; it puts Si {111} and NaCl {100}
 first.
+
+**Setting, origin and axes** (`mace analyze symmetry FILE`): the setting of
+its space group a cell is in, its origin choice and axes, and what a CRYSTAL
+deck of it declares (a number means the standard setting, so a P b n m cell is
+written moved into P n m a). Build › Transform Cell… › Setting or origin moves
+a structure between them. The GUI shows the same rows in the Inspector.
 
 ## Python
 

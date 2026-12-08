@@ -1,0 +1,9 @@
+mace run: hBN_ff_lmp_opt_UFF4MOF on dev-amd24 (4 ranks, timeout 30m00s), started 2026-11-13T17:13:41
+mace run: job script <scratch>/mace117-pl-hpcc/opt-hBN/run/.mace_local/hBN_ff_lmp_opt_UFF4MOF.sh
+mace run: session 1080102; if mace run itself is killed, stop the job with: pkill -s 1080102
+submit directory: 
+<scratch>/mace117-pl-hpcc/opt-hBN/run
+mace: running the submitting install <scratch>/wt-117-pl-hpcc (the login shell set MACE_HOME=<home>/bin/CRYSTAL/reorganization)
+scratch: removed <scratch>/mace117-pl-hpcc/opt-hBN/scr/lammps/hBN_ff_lmp_opt_UFF4MOF after the run (--scratch)
+mace run: no completion callback (local run on dev-amd24)
+mace run: completed after 0m05s

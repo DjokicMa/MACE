@@ -35,8 +35,9 @@ def test_run_card_time_left(app):
     drv, root = app
     drv.execute_async_script("const d = arguments[1]; window.__mace.open(arguments[0]).then(() => d())", OUT)
     H.wait(drv, "return document.querySelector('#inspector .rc-eta-levels li')", 60)
+    # the stages sit under the card's closed Stages section (U-185): their text, not their rendered text
     items = drv.execute_script("return [...document.querySelectorAll('#inspector .rc-eta-levels li')]"
-                               ".map((li) => [li.className, li.innerText, li.title])")
+                               ".map((li) => [li.className, li.textContent, li.title])")
     from mace.cluster import progress as P
     want = [lv for lv in P.progress(root / OUT)["levels"] if lv["depth"] == 0 or lv["status"] != "done"]
     assert [t for _, t, _ in items][0].startswith(want[0]["text"])

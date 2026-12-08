@@ -1,0 +1,640 @@
+{
+ "basic": [
+  {
+   "heading": "Method",
+   "id": "method",
+   "more": null,
+   "rows": [
+    {
+     "changed": false,
+     "control": "select",
+     "key": "axis:method",
+     "label": "Force field",
+     "line": [
+      "Default 1 - UFF4MOF · MACE"
+     ],
+     "options": [
+      {
+       "group": "Classical force fields",
+       "options": [
+        {
+         "disabled": false,
+         "selected": true,
+         "text": "1 - UFF4MOF",
+         "title": ""
+        },
+        {
+         "disabled": false,
+         "selected": false,
+         "text": "2 - ReaxFF",
+         "title": ""
+        }
+       ]
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "select",
+     "key": "ux.functional",
+     "label": "Functional",
+     "line": [
+      "Default GGA 1 - PBE · MACE"
+     ],
+     "options": [
+      {
+       "group": "1 - LDA/LSD Functionals",
+       "options": [
+        {
+         "disabled": false,
+         "selected": false,
+         "text": "1 - SVWN",
+         "title": ""
+        }
+       ]
+      },
+      {
+       "group": "2 - GGA Functionals",
+       "options": [
+        {
+         "disabled": false,
+         "selected": true,
+         "text": "1 - PBE",
+         "title": ""
+        },
+        {
+         "disabled": true,
+         "selected": false,
+         "text": "2 - PBEsol (not available)",
+         "title": "PBEsol is not offered with this fake pseudopotential family: pick a PBEsol family first"
+        }
+       ]
+      },
+      {
+       "group": "3 - Composite (3c)",
+       "options": [
+        {
+         "disabled": true,
+         "selected": false,
+         "text": "none in Quantum ESPRESSO",
+         "title": "none in Quantum ESPRESSO"
+        }
+       ]
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "select",
+     "key": "ux.dispersion",
+     "label": "Dispersion correction",
+     "line": [
+      "Not set: pw.x decides"
+     ],
+     "options": [
+      {
+       "disabled": true,
+       "selected": true,
+       "text": "Choose dispersion correction…",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "1 - None",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "2 - D3(BJ)",
+       "title": ""
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "span.su-switch",
+     "key": "ux.spin",
+     "label": "Spin polarized",
+     "line": [
+      "Default Yes · MACE (pw.x: No)"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": {
+      "checked": true,
+      "text": "Yes"
+     },
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "select",
+     "key": "ux.ensemble",
+     "label": "Ensemble",
+     "line": [
+      "Default 2 - NμPT (osmotic) · MACE",
+      "NμPT (osmotic): later"
+     ],
+     "options": [
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "1 - NVT (canonical)",
+       "title": ""
+      },
+      {
+       "disabled": true,
+       "selected": true,
+       "text": "2 - NμPT (osmotic) (not available)",
+       "title": "the NμPT (osmotic) ensemble is not available yet in MACE 1.1.7"
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    }
+   ],
+   "switch": [],
+   "switchLabel": null,
+   "tier": null
+  },
+  {
+   "heading": "k-points and SCF",
+   "id": "scf",
+   "more": "2 more in Advanced",
+   "rows": [
+    {
+     "changed": false,
+     "control": "select",
+     "key": "scf.tol",
+     "label": "SCF tolerances",
+     "line": [
+      "Default 1 - Standard (1e-7 Ry) · MACE"
+     ],
+     "options": [
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "0 - Loose (1e-6 Ry)",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": true,
+       "text": "1 - Standard (1e-7 Ry)",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "4 - Custom…",
+       "title": ""
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.ftol",
+     "label": "Force tolerance",
+     "line": [
+      "Default 3e-4 Ry/bohr · MACE"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.width",
+     "label": "Smearing width",
+     "line": [
+      "Default 0.001 Ry · MACE"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.mix",
+     "label": "Mixing factor",
+     "line": [
+      "Default 0.7 · pw.x default"
+     ],
+     "options": null,
+     "shown": false,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.ndim",
+     "label": "Mixing history",
+     "line": [
+      "Default 8 · pw.x default"
+     ],
+     "options": null,
+     "shown": false,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": [
+    [
+     "Basic",
+     "true"
+    ],
+    [
+     "Advanced",
+     "false"
+    ]
+   ],
+   "switchLabel": "k-points and SCF detail",
+   "tier": "basic"
+  },
+  {
+   "heading": "Spin",
+   "id": "spin",
+   "more": "2 more in Advanced",
+   "rows": [
+    {
+     "changed": false,
+     "control": "table.sf-emap",
+     "key": "ux.moment",
+     "label": "Starting magnetization per element",
+     "line": [
+      "Not set: pw.x uses 0"
+     ],
+     "options": null,
+     "shown": false,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.lock",
+     "label": "Locked spin difference",
+     "line": [
+      "Not set: the moment floats"
+     ],
+     "options": null,
+     "shown": false,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": [
+    [
+     "Basic",
+     "true"
+    ],
+    [
+     "Advanced",
+     "false"
+    ]
+   ],
+   "switchLabel": "Spin detail",
+   "tier": "basic"
+  }
+ ],
+ "advanced": [
+  {
+   "heading": "Method",
+   "id": "method",
+   "more": null,
+   "rows": [
+    {
+     "changed": false,
+     "control": "select",
+     "key": "axis:method",
+     "label": "Force field",
+     "line": [
+      "Default 1 - UFF4MOF · MACE"
+     ],
+     "options": [
+      {
+       "group": "Classical force fields",
+       "options": [
+        {
+         "disabled": false,
+         "selected": true,
+         "text": "1 - UFF4MOF",
+         "title": ""
+        },
+        {
+         "disabled": false,
+         "selected": false,
+         "text": "2 - ReaxFF",
+         "title": ""
+        }
+       ]
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "select",
+     "key": "ux.functional",
+     "label": "Functional",
+     "line": [
+      "Default GGA 1 - PBE · MACE"
+     ],
+     "options": [
+      {
+       "group": "1 - LDA/LSD Functionals",
+       "options": [
+        {
+         "disabled": false,
+         "selected": false,
+         "text": "1 - SVWN",
+         "title": ""
+        }
+       ]
+      },
+      {
+       "group": "2 - GGA Functionals",
+       "options": [
+        {
+         "disabled": false,
+         "selected": true,
+         "text": "1 - PBE",
+         "title": ""
+        },
+        {
+         "disabled": true,
+         "selected": false,
+         "text": "2 - PBEsol (not available)",
+         "title": "PBEsol is not offered with this fake pseudopotential family: pick a PBEsol family first"
+        }
+       ]
+      },
+      {
+       "group": "3 - Composite (3c)",
+       "options": [
+        {
+         "disabled": true,
+         "selected": false,
+         "text": "none in Quantum ESPRESSO",
+         "title": "none in Quantum ESPRESSO"
+        }
+       ]
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "select",
+     "key": "ux.dispersion",
+     "label": "Dispersion correction",
+     "line": [
+      "Not set: pw.x decides"
+     ],
+     "options": [
+      {
+       "disabled": true,
+       "selected": true,
+       "text": "Choose dispersion correction…",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "1 - None",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "2 - D3(BJ)",
+       "title": ""
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "span.su-switch",
+     "key": "ux.spin",
+     "label": "Spin polarized",
+     "line": [
+      "Default Yes · MACE (pw.x: No)"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": {
+      "checked": true,
+      "text": "Yes"
+     },
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "select",
+     "key": "ux.ensemble",
+     "label": "Ensemble",
+     "line": [
+      "Default 2 - NμPT (osmotic) · MACE",
+      "NμPT (osmotic): later"
+     ],
+     "options": [
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "1 - NVT (canonical)",
+       "title": ""
+      },
+      {
+       "disabled": true,
+       "selected": true,
+       "text": "2 - NμPT (osmotic) (not available)",
+       "title": "the NμPT (osmotic) ensemble is not available yet in MACE 1.1.7"
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    }
+   ],
+   "switch": [],
+   "switchLabel": null,
+   "tier": null
+  },
+  {
+   "heading": "k-points and SCF",
+   "id": "scf",
+   "more": null,
+   "rows": [
+    {
+     "changed": false,
+     "control": "select",
+     "key": "scf.tol",
+     "label": "SCF tolerances",
+     "line": [
+      "Default 1 - Standard (1e-7 Ry) · MACE"
+     ],
+     "options": [
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "0 - Loose (1e-6 Ry)",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": true,
+       "text": "1 - Standard (1e-7 Ry)",
+       "title": ""
+      },
+      {
+       "disabled": false,
+       "selected": false,
+       "text": "4 - Custom…",
+       "title": ""
+      }
+     ],
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.ftol",
+     "label": "Force tolerance",
+     "line": [
+      "Default 3e-4 Ry/bohr · MACE"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.width",
+     "label": "Smearing width",
+     "line": [
+      "Default 0.001 Ry · MACE"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.mix",
+     "label": "Mixing factor",
+     "line": [
+      "Default 0.7 · pw.x default"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.ndim",
+     "label": "Mixing history",
+     "line": [
+      "Default 8 · pw.x default"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": [
+    [
+     "Basic",
+     "false"
+    ],
+    [
+     "Advanced",
+     "true"
+    ]
+   ],
+   "switchLabel": "k-points and SCF detail",
+   "tier": "advanced"
+  },
+  {
+   "heading": "Spin",
+   "id": "spin",
+   "more": null,
+   "rows": [
+    {
+     "changed": false,
+     "control": "table.sf-emap",
+     "key": "ux.moment",
+     "label": "Starting magnetization per element",
+     "line": [
+      "Not set: pw.x uses 0"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "changed": false,
+     "control": "input",
+     "key": "ux.lock",
+     "label": "Locked spin difference",
+     "line": [
+      "Not set: the moment floats"
+     ],
+     "options": null,
+     "shown": true,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": [
+    [
+     "Basic",
+     "false"
+    ],
+    [
+     "Advanced",
+     "true"
+    ]
+   ],
+   "switchLabel": "Spin detail",
+   "tier": "advanced"
+  }
+ ]
+}

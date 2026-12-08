@@ -28,10 +28,10 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-seekpath_interface = pytest.importorskip("seekpath_interface")
+seekpath_interface = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
 pytest.importorskip("seekpath")
 
-from d3_kpoints import scale_kpoint_segments  # noqa: E402
+from mace.codes.crystal.d3.d3_kpoints import scale_kpoint_segments  # noqa: E402
 
 
 def _written(result):
@@ -140,7 +140,7 @@ def test_phonon_bands_use_the_library_iss():
     shrink instead, rounding the lattice-dependent points again."""
     import io
     from pathlib import Path
-    from d12_calc_freq import write_frequency_section
+    from mace.codes.crystal.d12.d12_calc_freq import write_frequency_section
 
     out = Path(__file__).parent / "data" / "opt_restart" / "tqc_agbr.out"
     settings = {"dispersion": True,

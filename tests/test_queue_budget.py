@@ -43,10 +43,10 @@ def test_budget_resolution(tmp_path, case):
     if case == "site_budget":
         site_text = "[queue]\nbudget = 37\nreserve = 3\n"
     if case in ("assoc_only", "both_min", "reserve_once"):
-        state["assoc_mgr"] = ("ClusterName=c Account=mendoza_q UserName=tester(1000) Partition= DefAssoc=Yes "
+        state["assoc_mgr"] = ("ClusterName=c Account=lab_q UserName=tester(1000) Partition= DefAssoc=Yes "
                               "MaxSubmitJobs=1040(12)")
     if case in ("sacctmgr_qos_only", "both_min"):
-        state["assoc_text"] = "mendoza_q|||||||||\n".replace("|||||||||", "||normal||||||")
+        state["assoc_text"] = "lab_q|||||||||\n".replace("|||||||||", "||normal||||||")
         state["qos_text"] = "normal|800|||\n"
     if case == "legacy_max_jobs":
         site_text = "[queue]\nmax_jobs = 950\nreserve = 50\n"

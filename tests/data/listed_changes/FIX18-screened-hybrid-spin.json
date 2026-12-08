@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "id": "FIX18-screened-hybrid-spin",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-FIX18",
+ "title": "The HSE-type crash of a high-spin, even-electron state gets its own class: not a memory error, not resubmitted",
+ "what_changes": "mace/recovery/screened_hybrid.py: high_spin_crash (HSE-type functional, unrestricted open shell, even electron count, DIIS NaN then a killed or crashed rank, last summed spin before the NaN of magnitude >= 1). mace/codes/crystal/recovery/crystal_errors.py: class screened_hybrid_spin (error type screened_hybrid_spin_error, bucket screened_hybrid_spin, no automatic recovery) right after screened_hybrid_odd, before oom, decided by WHOLE_OUTPUT_CHECKS. classify.py: the bucket and its description; gui/batch.py: ERROR_BUCKETS and the failed-list hint; failure_text.py: the sentence; the job monitor (manager.py) and the report (detector.py) check it right after the odd-electron check. 1.1.6 classed such an output oom (memory_error) and resubmitted it with more memory.",
+ "upgrading": "An HSE-type hybrid run whose SCF blew up (DIIS NaN) on an even-electron high-spin state is reported as `screened_hybrid_spin_error` in its own `mace completion` folder and is no longer resubmitted with more memory.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w1213.B.md, V1-W1213-B-10, on the census of the change (run 10 and c1, the two predicted outputs; the corpus unchanged)"
+ },
+ "golden": {
+  "item_06": [
+   "fresh@schema"
+  ],
+  "item_07": [
+   "tables@static"
+  ]
+ },
+ "cases": [
+  {
+   "id": "cri3_fm_hsesol3c_crash",
+   "kind": "repo",
+   "call": "listed_w1213:crash_class",
+   "text": null,
+   "text_file": "tests/data/magnetic_runs/cri3_fm_hsesol3c_crash.out",
+   "args": [],
+   "kwargs": {},
+   "note": "HSEsol-HJS active, 198 electrons, summed spin density 6.0, DIIS TEST: NaN at cycle 5, one rank signal 11, seven KILLED BY SIGNAL: 9",
+   "before": {
+    "bucket": "memory",
+    "error_type": "memory_error"
+   },
+   "expect": {
+    "bucket": "screened_hybrid_spin",
+    "error_type": "screened_hybrid_spin_error"
+   }
+  },
+  {
+   "id": "cri3_fm_hsesol3c_spinlock_smear_crash",
+   "kind": "repo",
+   "call": "listed_w1213:crash_class",
+   "text": null,
+   "text_file": "tests/data/magnetic_runs/cri3_fm_hsesol3c_spinlock_smear_crash.out",
+   "args": [],
+   "kwargs": {},
+   "note": "SPINLOCK 6 50 and SMEAR; NaN at cycle 5, signal 11, then signals 6 and 9",
+   "before": {
+    "bucket": "memory",
+    "error_type": "memory_error"
+   },
+   "expect": {
+    "bucket": "screened_hybrid_spin",
+    "error_type": "screened_hybrid_spin_error"
+   }
+  },
+  {
+   "id": "cri3_fm_hsesol3c_guessp_crash",
+   "kind": "repo",
+   "call": "listed_w1213:crash_class",
+   "text": null,
+   "text_file": "tests/data/magnetic_runs/cri3_fm_hsesol3c_guessp_crash.out",
+   "args": [],
+   "kwargs": {},
+   "note": "a heap corruption after cycle 0 with no NaN line: it could be a true memory crash, and stays one",
+   "before": {
+    "bucket": "memory",
+    "error_type": "memory_error"
+   },
+   "expect": {
+    "bucket": "memory",
+    "error_type": "memory_error"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace.recovery.screened_hybrid.odd_electron_crash and its class",
+   "why": "layered: the odd-electron check is not edited"
+  },
+  {
+   "site": "the corpus's CRYSTAL outputs",
+   "why": "classified at the change and before it: none changes class"
+  },
+  {
+   "site": "RECOVERABLE_ERRORS, recovery_config.yaml",
+   "why": "the new type is in neither"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "census": "720 outputs (707 of the corpus, 13 of the magnetic study runs): 2 class changes, run 10 and c1, oom/memory -> screened_hybrid_spin; the corpus 0"
+ }
+}

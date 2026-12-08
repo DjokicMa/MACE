@@ -1,6 +1,6 @@
 """The SCF convergence timeline in a real browser (MACE_GUI_BROWSER=firefox, the
 default, or chromium): the run view's SCF card on a spin-locked OPT (log |ΔE|
-against TOLDEE, the mixing and DIIS cycles marked, Copy TSV = `mace analyze
+against TOLDEE, the mixing and DIIS cycles marked, Copy as TSV = `mace analyze
 --convergence FILE --scf`, the options kept, Open as Plot), Run Analysis › SCF
 on a spin-polarized SP and on a FREQ with two SCFs (the step picker), and a
 growing SP output followed while it is written."""
@@ -94,8 +94,16 @@ def same_tsv(gui, cli):
             assert (a[k] == "" and b[k] == "") or abs(float(a[k]) - float(b[k])) <= 1e-9 * max(1.0, abs(float(b[k]))), (a, b)
 
 
-def rp_wait(drv, tab="scf"):
-    H.wait(drv, "const s = window.__mace.runView && window.__mace.runView.state(); return s && s.drawn && s.drawn.endsWith('|' + arguments[0])", 60, tab)
+def rp_token(drv):
+    """The run view's last drawing (``<doc id>|<tab>``), before an action that draws another run."""
+    return drv.execute_script("const s = window.__mace.runView && window.__mace.runView.state(); return s ? s.drawn || null : null")
+
+
+def rp_wait(drv, tab="scf", before=None):
+    """The run view has drawn ``tab`` of a run other than ``before`` (rp_token before the action): the previous
+    test's drawing of another run also ends in ``|scf``, so ending in it alone is not this run's redraw."""
+    H.wait(drv, "const s = window.__mace.runView && window.__mace.runView.state(); "
+                "return s && s.drawn && s.drawn.endsWith('|' + arguments[0]) && s.drawn !== arguments[1]", 60, tab, before)
 
 
 def test_run_view_scf_card(app):
@@ -128,8 +136,9 @@ def test_run_view_scf_card(app):
     # Open as Plot: Run Analysis › SCF on the card's choices
     b = drv.find_element("css selector", "#o-s-plot")
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", b)
+    before = rp_token(drv)
     b.click()
-    rp_wait(drv)
+    rp_wait(drv, before=before)
     st = drv.execute_script("return window.__mace.runView.state().opts.scf")
     assert st["unit"] == "meV" and st["ylog"] is False and st["block"] == "latest"
     tr = {t["meta"]: t for t in drv.execute_script("return window.__mace.runView.figure().traces")}
@@ -143,8 +152,9 @@ def test_run_view_scf_card(app):
 def test_run_analysis_scf_sp_and_freq_steps(app):
     drv, root = app
     open_doc(drv, "runs/" + SP.name)
+    before = rp_token(drv)
     drv.execute_script("window.__maceOpenRunPlot(arguments[0], 'scf')", "runs/" + SP.name)
-    rp_wait(drv)
+    rp_wait(drv, before=before)
     tr = {t["meta"]: t for t in drv.execute_script("return window.__mace.runView.figure().traces")}
     assert len(tr["detail"]["x"]) == 9 and "cycles" not in tr                 # a single point: no cycles per point
     ann = drv.execute_script("return window.__mace.runView.figure().layout.annotations.map((a) => a.text)")
@@ -157,8 +167,9 @@ def test_run_analysis_scf_sp_and_freq_steps(app):
     assert [r[0] for r in rows] == list(range(9)) and rows[1][3] == 0       # the spin density column
     # a FREQ with two SCFs: Latest (the second) by default, then the first from the picker
     tl = oc.scf_timeline(oc.parse(root / "runs" / FREQ.name))
+    before = rp_token(drv)
     drv.execute_script("window.__maceOpenRunPlot(arguments[0], 'scf')", "runs/" + FREQ.name)
-    rp_wait(drv)
+    rp_wait(drv, before=before)
     H.wait(drv, "return !!document.querySelector('#runplot-host [data-scfstep]')", 20)
     n = drv.execute_script("return window.__mace.runView.figure().traces.find((t) => t.meta === 'detail').x.length")
     assert n == len(tl["blocks"][1]["cycles"])
@@ -179,8 +190,9 @@ def test_growing_sp_is_followed(app):
     live.write_bytes(full[:cut])
     drv.execute_script("window.__maceLiveScale = 0.02")
     try:
+        before = rp_token(drv)
         drv.execute_script("window.__mace.closeAll(); window.__maceOpenRunPlot('runs/live_sp.out', 'scf')")
-        rp_wait(drv)
+        rp_wait(drv, before=before)
         H.wait(drv, "const t = window.__mace.runView.figure().traces.find((x) => x.meta === 'detail'); return t && t.x.length === 4", 30)
         assert "running" in drv.execute_script("return document.querySelector('#runplot-host .pv-note').textContent")
         with open(live, "ab") as f:

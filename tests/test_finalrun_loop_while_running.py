@@ -35,6 +35,9 @@ def _box(tmp_path, out_text, calc_type="OPT"):
         "sacct": "echo RUNNING",
         "scancel": f'echo "scancel $*" >> {log}',
         "sbatch": f'echo "sbatch $*" >> {log}; echo "Submitted batch job 999002"',
+        # SLURM's third tool, by which MACE knows SLURM is here (scheduler/slurm.py TOOLS): it answers as a
+        # controller that cannot be reached (common §5.3 b: without it `auto` takes MACE's local queue)
+        "scontrol": "echo 'scontrol: error: Unable to contact slurm controller' >&2; exit 1",
     }
     for name, body in stubs.items():
         (bindir / name).write_text("#!/bin/bash\n" + body + "\n")

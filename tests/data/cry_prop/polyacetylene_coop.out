@@ -1,0 +1,723 @@
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+ PROCESS            1  OF            4  WORKING
+ PROCESS            2  OF            4  WORKING
+ PROCESS            3  OF            4  WORKING
+ PROCESS            0  OF            4  WORKING
+
+         
+ *******************************************************************************
+ *                                                                             *
+ *                               CRYSTAL23                                     *
+ *                      public : 1.0.1 - October 2022                          *
+ *                       HTTP://WWW.CRYSTAL.UNITO.IT                           *
+ *                                                                             *
+ *                              MAIN AUTHORS                                   *
+ *                                                                             *
+ *  R. DOVESI(1,11), V.R. SAUNDERS(2), C. ROETTI(1,11), R. ORLANDO(1,11),      *
+ *  C.M. ZICOVICH-WILSON(1,3), F. PASCALE(4), B. CIVALLERI(1,11),              *
+ *  K. DOLL(5), N.M. HARRISON(6), I.J. BUSH(7), Ph. D'ARCO(8),                 *
+ *  M. LLUNELL(9), M. CAUSA'(10), Y. NOEL(8), L. MASCHIO(1,11), A. ERBA(1,11)  *
+ *  M. RE'RAT(14), S. CASASSA(1,11), B.G. SEARLE(2), J.K. DESMARAIS(1)         *
+ *                                                                             *
+ *        CONTRIBUTIONS TO THE CODE HAVE ALSO BEEN GIVEN BY                    *
+ *                                                                             *
+ *  M. FERRABONE(1,11), M. DE LA PIERRE(1,11), M. FERRERO(1,11),               *
+ *  J. BAIMA(1,11), E. ALBANESE(1,11), M.F. PEINTINGER(12), R. BAST(13),       *
+ *  B. KIRTMAN(15), V. LACIVITA(1,11), R. DEMICHELIS(1,16)                     *
+ *  G. BRANDEBURG(17), S. SALUSTRO(1,11), G. SANSONE(1,11)                     *
+ *  M.T. RUGGIERO(18), L.E. DAGA(1), L. DONA'(1), A. COSSARD(1)                *
+ *                                                                             *
+ * (1) THEORETICAL CHEMISTRY GROUP - UNIVERSITA' DI TORINO - TORINO (ITALY)    *
+ * (2) SCIENTIFIC COMPUTING DEPARTMENT - STFC DARESBURY (UK)                   *
+ * (3) UNIVERSIDAD AUTONOMA DEL ESTADO DE MORELOS - CUERNAVACA (MEXICO)        *
+ * (4) UNIVERSITE' DE LORRAINE - NANCY (FRANCE)                                *
+ * (5) UNIVERSITAET STUTTGART- STUTTGART (GERMANY)                             *
+ * (6) IMPERIAL COLLEGE - LONDON (UK)                                          *
+ * (7) SCIENTIFIC COMPUTING DEPARTMENT - STFC RAL (UK)                         *
+ * (8) UPMC - SORBONNE UNIVERSITES - PARIS (FRANCE)                            *
+ * (9) UNIVERSIDAD DE BARCELONA - BARCELONA (SPAIN)                            *
+ *(10) UNIVERSITA' DI NAPOLI "FEDERICO II" - NAPOLI (ITALY)                    *
+ *(11) NIS - NANOSTRUCTURED INTERFACES AND SURFACES - TORINO (ITALY)           *
+ *(12) MPI FUER CHEMISCHE ENERGIEKONVERSION - MUELHEIM AN DER RUHR (GERMANY)   *
+ *(13) UNIVERSITY OF TROMSO - TROMSO (NORWAY)                                  *
+ *(14) UNIVERSITE' DE PAU ET DES PAYS DE L'ADOUR - PAU (FRANCE)                *
+ *(15) UNIVERSITY OF CALIFORNIA SANTA BARBARA - SANTA BARBARA (USA)            *
+ *(16) CURTIN UNIVERSITY - PERTH (AUSTRALIA)                                   *
+ *(17) UNIVERSITY COLLEGE LONDON - LONDON (UK)                                 *
+ *(18) UNIVERSITY OF VERMONT - BURLINGTON (USA)                                *
+ *                                                                             *
+ *******************************************************************************
+ EEEEEEEEEE STARTING  DATE 16 11 2026 TIME 05:27:02.7
+ INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION
+
+ *******************************************************************************
+ polyacetylene_opt_sp_HSESOL3C_optimized                                         
+ CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL
+ *******************************************************************************
+ SPIN POLARIZED SYSTEM: SUMMED SPIN DENSITY   -0.00000000
+
+ KOHN-SHAM HAMILTONIAN
+
+ (EXCHANGE)[CORRELATION] FUNCTIONAL:(HSEsol GGA)[PBEsol]
+
+ RANGE-SEPARATED HYBRID FUNCTIONAL 
+ OMEGA (SHORT-RANGE)[LONG-RANGE]:(    0.1100)[    0.0000]
+
+ HYBRID EXCHANGE - PERCENTAGE OF FOCK EXCHANGE    25.0000
+
+ SPIN POLARIZED DFT SELECTED
+
+ DIRECT LATTICE VECTOR COMPONENTS (ANGSTROM)
+         2.45932    0.00000    0.00000
+         0.00000  500.00000    0.00000
+         0.00000    0.00000  500.00000
+
+ LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL
+       A          B          C         ALPHA      BETA     GAMMA        VOLUME
+ *******************************************************************************
+ N. OF ATOMS PER CELL         4 COULOMB OVERLAP TOL          (T1) 10**   -8
+ NUMBER OF SHELLS            18 COULOMB PENETRATION TOL      (T2) 10**   -8
+ NUMBER OF AO                34 EXCHANGE OVERLAP TOL         (T3) 10**   -8
+ N. OF ELECTRONS PER CELL    14 EXCHANGE PSEUDO OVP (F(G))   (T4) 10**   -9
+ CORE ELECTRONS PER CELL      4 EXCHANGE PSEUDO OVP (P(G))   (T5) 10**  -24
+ N. OF SYMMETRY OPERATORS     1 POLE ORDER IN MONO ZONE                   4
+ *******************************************************************************
+   ATOM N.AT.  SHELL    X(A)      Y(A)      Z(A)      EXAD       N.ELECT.
+ *******************************************************************************
+    1    6 C     7    -0.007     5.325     5.000   8.880E-01       6.105
+    2    6 C     7     1.191     4.675     5.000   8.880E-01       6.105
+    3    1 H     2    -0.007     6.420     5.000   1.756E-01       0.895
+    4    1 H     2     1.191     3.580     5.000   1.756E-01       0.895
+ *******************************************************************************
+ DE(K)                   0.000E+00  ENERGY LEVEL SHIFTING        0.00000
+ TOTAL ENERGY -7.7064915726853E+01  CONVERGENCE ON ENER       -3.774E-10
+ KIN. ENERGY   7.6474032788256E+01  VIR. COEFF.           1.05595205E+00
+ N. OF SCF CYCLES                7  FERMI ENERGY              -0.143E+00
+ WEIGHT OF F(I) IN F(I+1)      30
+ SHRINK. FACT.(MONKH.)    18  1  1  SHRINKING FACTOR(GILAT NET)       36
+ NUMBER OF K POINTS IN THE IBZ  10  CELL VOLUME (A.U.)          4.647445
+ *******************************************************************************
+
+ GCALCO - MAX INDICES DIRECT LATTICE VECTOR 13998     0     0
+ NO.OF VECTORS CREATED 6999 STARS 3500 RMAX 16261.41058 BOHR
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT gordsh1     TELAPSE        0.54 TCPU        0.13
+
+ MATRIX SIZE: P(G)    7690, F(G)    2350, P(G) IRR    4166, F(G) IRR    2470
+ MAX G-VECTOR INDEX FOR 1- AND 2-ELECTRON INTEGRALS  11
+
+
+ CAPPA:IS1 18;IS2  1;IS3  1; K PTS MONK NET  10; SYMMOPS:K SPACE   2;G SPACE   1
+
+
+ CAPPA:IS1 18;IS2  1;IS3  1; K PTS MONK NET  10; SYMMOPS:K SPACE   2;G SPACE   1
+
+ *******************************************************************************
+ RESTART WITH NEW K POINTS NET
+ *******************************************************************************
+ POINTS IN THE IBZ                  10 POINTS(GILAT NET)                19
+ SHRINK FACTORS(MONK.)        18  1  1 SHRINK FACTOR(GILAT)             36
+ *******************************************************************************
+ *** K POINTS COORDINATES (OBLIQUE COORDINATES IN UNITS OF IS = 18)
+   1-R(  0  0  0)   2-C(  1  0  0)   3-C(  2  0  0)   4-C(  3  0  0)
+   5-C(  4  0  0)   6-C(  5  0  0)   7-C(  6  0  0)   8-C(  7  0  0)
+   9-C(  8  0  0)  10-R(  9  0  0)
+
+ FERMI ENERGY AND DENSITY MATRIX CALCULATION ON COMPUTED EIGENVECTORS
+ DENSITY MATRIX AT SCF CYCLE (  7+1)
+
+
+    ALPHA      ELECTRONS
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      7; K   10; EIG -1.4252096E-01 AU
+ TOP OF VALENCE BANDS -    BAND      7; K    1; EIG -3.3740412E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      8; K   10; EIG -1.0861879E-01 AU
+ DIRECT ENERGY BAND GAP:   0.9225 eV
+ BOTTOM OF VIRTUAL BANDS - BAND      8; K    1; EIG  9.1141200E-02 AU
+
+    BETA       ELECTRONS
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      7; K   10; EIG -1.4252096E-01 AU
+ TOP OF VALENCE BANDS -    BAND      7; K    1; EIG -3.3740412E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      8; K   10; EIG -1.0861879E-01 AU
+ DIRECT ENERGY BAND GAP:   0.9225 eV
+ BOTTOM OF VIRTUAL BANDS - BAND      8; K    1; EIG  9.1141200E-02 AU
+
+ CORE DENSITY MATRIX CALCULATION
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NEWK        TELAPSE        0.87 TCPU        0.39
+ ###############################################################################
+
+ TOTAL AND PROJECTED DENSITY OF STATES - FOURIER LEGENDRE METHOD
+ FROM BAND    3 TO BAND   12 ENERGY RANGE -0.83777E+00  0.48301E+00
+
+ ###############################################################################
+
+ NUMBER OF LEGENDRE POLYNOMIALS              14
+ NUMBER OF SYMMETRIZED PWS FOR EXPANSION     10
+ NUMBER OF K POINTS OF SECONDARY NET        560
+ NUMBER OF PROJECTIONS                        2
+ NUMBER OF ENERGY POINTS                   1853
+
+ *** PROJECTION   1 GROUP 1 ATOMIC ORBITALS     1   2   3   4   5   6   7   8   9  10
+                                               11  12  13  14  15
+
+ *** PROJECTION   1 GROUP 2 ATOMIC ORBITALS    16  17  18  19  20  21  22  23  24  25
+                                               26  27  28  29  30
+
+ *** PROJECTION   2 GROUP 1 ATOMIC ORBITALS     1   2   3   4   5   6   7   8   9  10
+                                               11  12  13  14  15
+
+ *** PROJECTION   2 GROUP 2 ATOMIC ORBITALS    31  32
+
+
+    ALPHA      ELECTRONS
+
+ BAND     INTEGRATED DOSS PER PROJECTION AND TOTAL
+           1         2         T
+   3   0.17843   0.01400   1.00000
+   4   0.04757   0.06764   1.00000
+   5   0.09616   0.03511   1.00000
+   6   0.06912   0.04942   1.00000
+   7   0.10297   0.01051   1.00000
+   8  -0.13096  -0.27670   1.00000
+   9  -1.04205  -0.60940   1.00000
+  10  -0.67789  -1.57090   1.00000
+  11  -8.94129  -0.99874   1.00000
+  12  -8.39041  -0.47718   1.00000
+
+ *** INTEGRATED DENSITIES IN THE ENERGY INTERVAL PER PROJECTION AND TOTAL
+       1         2         T
+  -18.68836   -3.75624   10.00000
+
+ ***  DENSITY OF STATES AND INTEGRATED DENSITY OF STATES
+    ENERGY           1                   2                   T
+    0.34195-1361.78775   -1.94025   26.93658    0.03838   77.44597    0.11034
+
+ *** ENERGY  PROJECTED DENSITY OF STATES - FULL SCALE =     4.73713 AU
+
+  -0.70633  2            1                                                                                                          
+  -0.67214  2                                                                                                                       
+  -0.54675  1                               2                                                                                       
+  -0.53536  1                                   2                                                                                   
+  -0.52396  2                                                                                                                       
+  -0.51256  2                                                                                                                       
+  -0.50116  2                                                                                                                       
+  -0.33019  2                      1                                                                                                
+  -0.31879  2                       1                                                                                               
+  -0.30739  2                 1                                                                                                     
+  -0.29599  2             1                                                                                                         
+  -0.28459  2             1                                                                                                         
+  -0.27320  2            1                                                                                                          
+  -0.26180  2          1                                                                                                            
+  -0.25040  2        1                                                                                                              
+  -0.23900  2       1                                                                                                               
+  -0.22760  2       1                                                                                                               
+  -0.21620  2      1                                                                                                                
+  -0.20481  2      1                                                                                                                
+  -0.19341  2    1                                                                                                                  
+  -0.18201  2   1                                                                                                                   
+  -0.17061  2  1                                                                                                                    
+  -0.15921  2  1                                                                                                                    
+  -0.14782  2  1                                                                                                                    
+  -0.13642  2                                                                                                                       
+  -0.12502  2                                                                                                                       
+  -0.11362  2                                                                                                                       
+  -0.10222  2                                                                                                                       
+  -0.09082  2                                                                                                                       
+  -0.07943  2                                                                                                                       
+  -0.06803  2                                                                                                                       
+  -0.05663  2                                                                                                                       
+  -0.04523  12                                                                                                                      
+  -0.03383  2                                                                                                                       
+  -0.02243  2                                                                                                                       
+  -0.01104  2                                                                                                                       
+   0.00036  2                                                                                                                       
+   0.01176  2                                                                                                                       
+   0.02316  12                                                                                                                      
+   0.03456  1  2                                                                                                                    
+   0.04596  1  2                                                                                                                    
+   0.05735  2                                                                                                                       
+   0.06875  2                                                                                                                       
+   0.08015  2                                                                                                                       
+   0.09155  2                                                                      1                                                
+   0.10295  2                                                                                                                       
+   0.11435  2                                                                                                                       
+   0.12574  2                                                                                                                      1
+   0.13714  2                                                                                      1                                
+   0.14854  2                                                                                                                       
+   0.15994  2                                                                                                                       
+   0.17134  2                                                                                                                       
+   0.18273  2                                                                                                                       
+   0.19413  2                                                                                                                       
+   0.20553  2                                                                                                                       
+   0.21693  2                                                                                                                       
+   0.22833  2   1                                                                                                                   
+   0.23973  2                                                                                                                       
+   0.25112  2                                                                                                                       
+   0.26252  2                                                                                                                       
+   0.27392  2                                                                                                                       
+   0.28532  2                                                                                                                       
+   0.29672  2                                                                                                                       
+   0.30812  2                                                                                                                       
+   0.31951  2                                                                                                                       
+   0.33091  2                                                                                                                       
+   0.34231  1                                                                                                2                      
+   0.35371  2                                                                                                                       
+   0.36511  2                                                                                                                       
+   0.37651  2                                                                                                                       
+   0.38790  2                                                                                                                       
+   0.39930  2                                                                                                                       
+   0.41070  2                                                                                                                       
+   0.42210  2                                                                                                                       
+   0.43350  1        2                                                                                                              
+   0.44490  1                 2                                                                                                     
+   0.45629  1                   2                                                                                                   
+   0.46769  1                    2                                                                                                  
+
+ *** ENERGY      TOTAL DENSITY OF STATES - FULL SCALE =    45.60853 AU
+
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COOP      1   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COOP      2   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COOP      3   15    0    0    0    0
+
+
+    BETA       ELECTRONS
+
+ BAND     INTEGRATED DOSS PER PROJECTION AND TOTAL
+           1         2         T
+   3   0.17843   0.01400   1.00000
+   4   0.04757   0.06764   1.00000
+   5   0.09616   0.03511   1.00000
+   6   0.06912   0.04942   1.00000
+   7   0.10297   0.01051   1.00000
+   8  -0.13096  -0.27670   1.00000
+   9  -1.04205  -0.60940   1.00000
+  10  -0.67789  -1.57090   1.00000
+  11  -8.94129  -0.99874   1.00000
+  12  -8.39041  -0.47718   1.00000
+
+ *** INTEGRATED DENSITIES IN THE ENERGY INTERVAL PER PROJECTION AND TOTAL
+       1         2         T
+  -18.68836   -3.75624   10.00000
+
+ ***  DENSITY OF STATES AND INTEGRATED DENSITY OF STATES
+    ENERGY           1                   2                   T
+    0.34195-1361.78775   -1.94025   26.93658    0.03838   77.44597    0.11034
+
+ *** ENERGY  PROJECTED DENSITY OF STATES - FULL SCALE =     4.73713 AU
+
+  -0.70633  2            1                                                                                                          
+  -0.67214  2                                                                                                                       
+  -0.54675  1                               2                                                                                       
+  -0.53536  1                                   2                                                                                   
+  -0.52396  2                                                                                                                       
+  -0.51256  2                                                                                                                       
+  -0.50116  2                                                                                                                       
+  -0.33019  2                      1                                                                                                
+  -0.31879  2                       1                                                                                               
+  -0.30739  2                 1                                                                                                     
+  -0.29599  2             1                                                                                                         
+  -0.28459  2             1                                                                                                         
+  -0.27320  2            1                                                                                                          
+  -0.26180  2          1                                                                                                            
+  -0.25040  2        1                                                                                                              
+  -0.23900  2       1                                                                                                               
+  -0.22760  2       1                                                                                                               
+  -0.21620  2      1                                                                                                                
+  -0.20481  2      1                                                                                                                
+  -0.19341  2    1                                                                                                                  
+  -0.18201  2   1                                                                                                                   
+  -0.17061  2  1                                                                                                                    
+  -0.15921  2  1                                                                                                                    
+  -0.14782  2  1                                                                                                                    
+  -0.13642  2                                                                                                                       
+  -0.12502  2                                                                                                                       
+  -0.11362  2                                                                                                                       
+  -0.10222  2                                                                                                                       
+  -0.09082  2                                                                                                                       
+  -0.07943  2                                                                                                                       
+  -0.06803  2                                                                                                                       
+  -0.05663  2                                                                                                                       
+  -0.04523  12                                                                                                                      
+  -0.03383  2                                                                                                                       
+  -0.02243  2                                                                                                                       
+  -0.01104  2                                                                                                                       
+   0.00036  2                                                                                                                       
+   0.01176  2                                                                                                                       
+   0.02316  12                                                                                                                      
+   0.03456  1  2                                                                                                                    
+   0.04596  1  2                                                                                                                    
+   0.05735  2                                                                                                                       
+   0.06875  2                                                                                                                       
+   0.08015  2                                                                                                                       
+   0.09155  2                                                                      1                                                
+   0.10295  2                                                                                                                       
+   0.11435  2                                                                                                                       
+   0.12574  2                                                                                                                      1
+   0.13714  2                                                                                      1                                
+   0.14854  2                                                                                                                       
+   0.15994  2                                                                                                                       
+   0.17134  2                                                                                                                       
+   0.18273  2                                                                                                                       
+   0.19413  2                                                                                                                       
+   0.20553  2                                                                                                                       
+   0.21693  2                                                                                                                       
+   0.22833  2   1                                                                                                                   
+   0.23973  2                                                                                                                       
+   0.25112  2                                                                                                                       
+   0.26252  2                                                                                                                       
+   0.27392  2                                                                                                                       
+   0.28532  2                                                                                                                       
+   0.29672  2                                                                                                                       
+   0.30812  2                                                                                                                       
+   0.31951  2                                                                                                                       
+   0.33091  2                                                                                                                       
+   0.34231  1                                                                                                2                      
+   0.35371  2                                                                                                                       
+   0.36511  2                                                                                                                       
+   0.37651  2                                                                                                                       
+   0.38790  2                                                                                                                       
+   0.39930  2                                                                                                                       
+   0.41070  2                                                                                                                       
+   0.42210  2                                                                                                                       
+   0.43350  1        2                                                                                                              
+   0.44490  1                 2                                                                                                     
+   0.45629  1                   2                                                                                                   
+   0.46769  1                    2                                                                                                  
+
+ *** ENERGY      TOTAL DENSITY OF STATES - FULL SCALE =    45.60853 AU
+
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COOP      1   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COOP      2   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COOP      3   15    0    0    0    0
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT COOP        TELAPSE        0.95 TCPU        0.45
+ ###############################################################################
+
+ TOTAL AND PROJECTED DENSITY OF STATES - FOURIER LEGENDRE METHOD
+ FROM BAND    3 TO BAND   12 ENERGY RANGE -0.83777E+00  0.48301E+00
+
+ ###############################################################################
+
+ NUMBER OF LEGENDRE POLYNOMIALS              14
+ NUMBER OF SYMMETRIZED PWS FOR EXPANSION     10
+ NUMBER OF K POINTS OF SECONDARY NET        560
+ NUMBER OF PROJECTIONS                        2
+ NUMBER OF ENERGY POINTS                   1853
+
+ *** PROJECTION   1 GROUP 1 ATOMIC ORBITALS     1   2   3   4   5   6   7   8   9  10
+                                               11  12  13  14  15
+
+ *** PROJECTION   1 GROUP 2 ATOMIC ORBITALS    16  17  18  19  20  21  22  23  24  25
+                                               26  27  28  29  30
+
+ *** PROJECTION   2 GROUP 1 ATOMIC ORBITALS     1   2   3   4   5   6   7   8   9  10
+                                               11  12  13  14  15
+
+ *** PROJECTION   2 GROUP 2 ATOMIC ORBITALS    31  32
+
+
+    ALPHA      ELECTRONS
+
+ BAND     INTEGRATED DOSS PER PROJECTION AND TOTAL
+           1         2         T
+   3  -0.14196  -0.01189   1.00000
+   4  -0.03578  -0.05309   1.00000
+   5  -0.06414  -0.02846   1.00000
+   6  -0.04431  -0.03201   1.00000
+   7  -0.06427  -0.00391   1.00000
+   8   0.02888   0.14893   1.00000
+   9   0.73865   0.42540   1.00000
+  10   0.38725   0.92161   1.00000
+  11   6.06560   0.09226   1.00000
+  12   6.33803  -0.14039   1.00000
+
+ *** INTEGRATED DENSITIES IN THE ENERGY INTERVAL PER PROJECTION AND TOTAL
+       1         2         T
+   13.20796    1.31844   10.00000
+
+ ***  DENSITY OF STATES AND INTEGRATED DENSITY OF STATES
+    ENERGY           1                   2                   T
+
+ *** ENERGY  PROJECTED DENSITY OF STATES - FULL SCALE =   200.99763 AU
+
+  -0.83171  2                                                                                                                       
+  -0.82031  2                                                                                                                       
+  -0.80892  2                                                                                                                       
+  -0.79752  2                                                                                                                       
+  -0.78612  2                                                                                                                       
+  -0.77472  2                                                                                                                       
+  -0.76332  2                                                                                                                       
+  -0.75192  2                                                                                                                       
+  -0.74053  2                                                                                                                       
+  -0.72913  2                                                                                                                       
+  -0.71773  2                                                                                                                       
+  -0.70633  2                                                                                                                       
+  -0.69493  2                                                                                                                       
+  -0.68353  2                                                                                                                       
+  -0.67214  2                                                                                                                       
+  -0.66074  2                                                                                                                       
+  -0.64934  2                                                                                                                       
+  -0.63794  2                                                                                                                       
+  -0.62654  2                                                                                                                       
+  -0.61514  2                                                                                                                       
+  -0.60375  2                                                                                                                       
+  -0.59235  2                                                                                                                       
+  -0.58095  2                                                                                                                       
+  -0.56955  2                                                                                                                       
+  -0.55815  2                                                                                                                       
+  -0.54675  2                                                                                                                       
+  -0.53536  2                                                                                                                       
+  -0.52396  2                                                                                                                       
+  -0.51256  2                                                                                                                       
+  -0.50116  2                                                                                                                       
+  -0.48976  2                                                                                                                       
+  -0.47837  2                                                                                                                       
+  -0.46697  2                                                                                                                       
+  -0.45557  2                                                                                                                       
+  -0.44417  2                                                                                                                       
+  -0.43277  2                                                                                                                       
+  -0.42137  2                                                                                                                       
+  -0.40998  2                                                                                                                       
+  -0.39858  2                                                                                                                       
+  -0.38718  2                                                                                                                       
+  -0.37578  2                                                                                                                       
+  -0.36438  2                                                                                                                       
+  -0.35298  2                                                                                                                       
+  -0.34159  2                                                                                                                       
+  -0.33019  2                                                                                                                       
+  -0.31879  2                                                                                                                       
+  -0.30739  2                                                                                                                       
+  -0.29599  2                                                                                                                       
+  -0.28459  2                                                                                                                       
+  -0.27320  2                                                                                                                       
+  -0.26180  2                                                                                                                       
+  -0.25040  2                                                                                                                       
+  -0.23900  2                                                                                                                       
+  -0.22760  2                                                                                                                       
+  -0.21620  2                                                                                                                       
+  -0.20481  2                                                                                                                       
+  -0.19341  2                                                                                                                       
+  -0.18201  2                                                                                                                       
+  -0.17061  2                                                                                                                       
+  -0.15921  2                                                                                                                       
+  -0.14782  2                                                                                                                       
+  -0.13642  2                                                                                                                       
+  -0.12502  2                                                                                                                       
+  -0.11362  2                                                                                                                       
+  -0.10222  2                                                                                                                       
+  -0.09082  2                                                                                                                       
+  -0.07943  2                                                                                                                       
+  -0.06803  2                                                                                                                       
+  -0.05663  2                                                                                                                       
+  -0.04523  2                                                                                                                       
+  -0.03383  2                                                                                                                       
+  -0.02243  2                                                                                                                       
+  -0.01104  2                                                                                                                       
+   0.00036  2                                                                                                                       
+   0.01176  2                                                                                                                       
+   0.02316  2                                                                                                                       
+   0.03456  2                                                                                                                       
+   0.04596  2                                                                                                                       
+   0.05735  2                                                                                                                       
+   0.06875  2                                                                                                                       
+   0.08015  2                                                                                                                       
+   0.09155  1  2                                                                                                                    
+   0.10295  1  2                                                                                                                    
+   0.12574  1 2                                                                                                                     
+   0.13714  12                                                                                                                      
+   0.14854  1 2                                                                                                                     
+   0.22833  1 2                                                                                                                     
+   0.23973  2                                                                                                                       
+   0.25112  2            1                                                                                                          
+   0.26252  2               1                                                                                                       
+   0.27392  2         1                                                                                                             
+   0.28532  2       1                                                                                                               
+   0.29672  2      1                                                                                                                
+   0.30812  2     1                                                                                                                 
+   0.31951  2     1                                                                                                                 
+   0.33091  2    1                                                                                                                  
+   0.34231  2                                                                                                                      1
+   0.35371  2                                                                     1                                                 
+   0.36511  2                                                  1                                                                    
+   0.37651  2                                                     1                                                                 
+   0.43350  2                  1                                                                                                    
+   0.44490  2               1                                                                                                       
+   0.45629  2              1                                                                                                        
+   0.46769  2              1                                                                                                        
+
+ *** ENERGY      TOTAL DENSITY OF STATES - FULL SCALE =    45.60853 AU
+
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COHP      1   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COHP      2   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COHP      3   15    0    0    0    0
+
+
+    BETA       ELECTRONS
+
+ BAND     INTEGRATED DOSS PER PROJECTION AND TOTAL
+           1         2         T
+   3  -0.14196  -0.01189   1.00000
+   4  -0.03578  -0.05309   1.00000
+   5  -0.06414  -0.02846   1.00000
+   6  -0.04431  -0.03201   1.00000
+   7  -0.06427  -0.00391   1.00000
+   8   0.02888   0.14893   1.00000
+   9   0.73865   0.42540   1.00000
+  10   0.38725   0.92161   1.00000
+  11   6.06560   0.09226   1.00000
+  12   6.33803  -0.14039   1.00000
+
+ *** INTEGRATED DENSITIES IN THE ENERGY INTERVAL PER PROJECTION AND TOTAL
+       1         2         T
+   13.20796    1.31844   10.00000
+
+ ***  DENSITY OF STATES AND INTEGRATED DENSITY OF STATES
+    ENERGY           1                   2                   T
+
+ *** ENERGY  PROJECTED DENSITY OF STATES - FULL SCALE =   200.99763 AU
+
+  -0.83171  2                                                                                                                       
+  -0.82031  2                                                                                                                       
+  -0.80892  2                                                                                                                       
+  -0.79752  2                                                                                                                       
+  -0.78612  2                                                                                                                       
+  -0.77472  2                                                                                                                       
+  -0.76332  2                                                                                                                       
+  -0.75192  2                                                                                                                       
+  -0.74053  2                                                                                                                       
+  -0.72913  2                                                                                                                       
+  -0.71773  2                                                                                                                       
+  -0.70633  2                                                                                                                       
+  -0.69493  2                                                                                                                       
+  -0.68353  2                                                                                                                       
+  -0.67214  2                                                                                                                       
+  -0.66074  2                                                                                                                       
+  -0.64934  2                                                                                                                       
+  -0.63794  2                                                                                                                       
+  -0.62654  2                                                                                                                       
+  -0.61514  2                                                                                                                       
+  -0.60375  2                                                                                                                       
+  -0.59235  2                                                                                                                       
+  -0.58095  2                                                                                                                       
+  -0.56955  2                                                                                                                       
+  -0.55815  2                                                                                                                       
+  -0.54675  2                                                                                                                       
+  -0.53536  2                                                                                                                       
+  -0.52396  2                                                                                                                       
+  -0.51256  2                                                                                                                       
+  -0.50116  2                                                                                                                       
+  -0.48976  2                                                                                                                       
+  -0.47837  2                                                                                                                       
+  -0.46697  2                                                                                                                       
+  -0.45557  2                                                                                                                       
+  -0.44417  2                                                                                                                       
+  -0.43277  2                                                                                                                       
+  -0.42137  2                                                                                                                       
+  -0.40998  2                                                                                                                       
+  -0.39858  2                                                                                                                       
+  -0.38718  2                                                                                                                       
+  -0.37578  2                                                                                                                       
+  -0.36438  2                                                                                                                       
+  -0.35298  2                                                                                                                       
+  -0.34159  2                                                                                                                       
+  -0.33019  2                                                                                                                       
+  -0.31879  2                                                                                                                       
+  -0.30739  2                                                                                                                       
+  -0.29599  2                                                                                                                       
+  -0.28459  2                                                                                                                       
+  -0.27320  2                                                                                                                       
+  -0.26180  2                                                                                                                       
+  -0.25040  2                                                                                                                       
+  -0.23900  2                                                                                                                       
+  -0.22760  2                                                                                                                       
+  -0.21620  2                                                                                                                       
+  -0.20481  2                                                                                                                       
+  -0.19341  2                                                                                                                       
+  -0.18201  2                                                                                                                       
+  -0.17061  2                                                                                                                       
+  -0.15921  2                                                                                                                       
+  -0.14782  2                                                                                                                       
+  -0.13642  2                                                                                                                       
+  -0.12502  2                                                                                                                       
+  -0.11362  2                                                                                                                       
+  -0.10222  2                                                                                                                       
+  -0.09082  2                                                                                                                       
+  -0.07943  2                                                                                                                       
+  -0.06803  2                                                                                                                       
+  -0.05663  2                                                                                                                       
+  -0.04523  2                                                                                                                       
+  -0.03383  2                                                                                                                       
+  -0.02243  2                                                                                                                       
+  -0.01104  2                                                                                                                       
+   0.00036  2                                                                                                                       
+   0.01176  2                                                                                                                       
+   0.02316  2                                                                                                                       
+   0.03456  2                                                                                                                       
+   0.04596  2                                                                                                                       
+   0.05735  2                                                                                                                       
+   0.06875  2                                                                                                                       
+   0.08015  2                                                                                                                       
+   0.09155  1  2                                                                                                                    
+   0.10295  1  2                                                                                                                    
+   0.12574  1 2                                                                                                                     
+   0.13714  12                                                                                                                      
+   0.14854  1 2                                                                                                                     
+   0.22833  1 2                                                                                                                     
+   0.23973  2                                                                                                                       
+   0.25112  2            1                                                                                                          
+   0.26252  2               1                                                                                                       
+   0.27392  2         1                                                                                                             
+   0.28532  2       1                                                                                                               
+   0.29672  2      1                                                                                                                
+   0.30812  2     1                                                                                                                 
+   0.31951  2     1                                                                                                                 
+   0.33091  2    1                                                                                                                  
+   0.34231  2                                                                                                                     1 
+   0.35371  2                                                                     1                                                 
+   0.36511  2                                                  1                                                                    
+   0.37651  2                                                     1                                                                 
+   0.43350  2                  1                                                                                                    
+   0.44490  2               1                                                                                                       
+   0.45629  2              1                                                                                                        
+   0.46769  2              1                                                                                                        
+
+ *** ENERGY      TOTAL DENSITY OF STATES - FULL SCALE =    45.60853 AU
+
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COHP      1   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COHP      2   15    0    0    0    0
+
+ 1857 DATA WRITTEN ON UNIT 25 WITH THE FOLLOWING HEADER :
+ -%-1COHP      3   15    0    0    0    0
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT COHP        TELAPSE        1.00 TCPU        0.49
+ ENDPROP   
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE        1.00 TCPU        0.49
+ EEEEEEEEEE TERMINATION  DATE 16 11 2026 TIME 05:27:03.1
+NODE    0 CPU TIME =         0.488
+NODE    1 CPU TIME =         0.265
+NODE    2 CPU TIME =         0.509
+NODE    3 CPU TIME =         0.545
+    TOTAL CPU TIME =         1.807

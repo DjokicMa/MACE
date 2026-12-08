@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "id": "FIX10-fortran-extractor",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10",
+  "title": "the database stores every atom of a table printed with CRYSTAL's Fortran exponent",
+  "what_changes": "CrystalPropertyExtractor._parse_atomic_position_lines (stored as atomic_positions in materials.db) reads x, y, z through numbers.fortran_float; it skipped a row whose float() failed (except ValueError: continue), so the Ag2S SP output was stored with 4 of its 6 atoms, and the material's formula derived from them as AgS (cell Ag2S2) instead of Ag2S (cell Ag4S2). A change to what materials.db stores.",
+  "upgrading": "Outputs that print a coordinate with CRYSTAL's three-digit Fortran exponent and no E (`-1.213352918592-100`) are now read with all their atoms by the CIF converter, the optimization-restart reader, the defect tools, the GUI, the ion-fragment reader and the database build, which stopped on them or dropped those atoms: rebuild the database to refresh older rows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Fix all of those now",
+    "question": "4. Behaviors the snapshots froze that W10 touches. For each one, saying \"it's a bug\" makes the fix a listed change.",
+    "option": "A malformed exponent (`-3.27…-101`) crashes the CIF and recovery readers. Recommendation: bug. Read it as the Fortran E-101 form, in P4.",
+    "answered_at": "2026-10-30T12:58:23Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md row 4 (b); .planning/1.1.7/briefs/W10/README.md §0 row R4b; REV-W10 finding 9 / FIX-W10 queue row 9"
+  },
+  "golden": {
+    "item_06": [
+      "SP@db",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@json"
+    ],
+    "item_18": [
+      "SP@sweep"
+    ]
+  },
+  "cases": [
+    {
+      "id": "ag2s-extractor",
+      "kind": "corpus",
+      "call": "listed_fix_w10:extractor_positions",
+      "text": " CRYSTAL CALCULATION\n GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    3\n (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)\n *******************************************************************************\n LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM\n PRIMITIVE CELL - CENTRING CODE 1/0 VOLUME=   122.433232 - DENSITY  6.667 g/cm^3\n         A              B              C           ALPHA      BETA       GAMMA \n     3.71067678     5.74413120     5.74409928    90.000000  89.961237  90.000000\n *******************************************************************************\n ATOMS IN THE ASYMMETRIC UNIT    3 - ATOMS IN THE UNIT CELL:    6\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T 247 AG   -3.272223981519-101  1.381756980005E-68  2.222358646943-101\n      2 F 247 AG    3.272223981519-101 -5.000000000000E-01 -2.222358646943-101\n      3 T 247 AG   -1.733226255785E-19 -2.936526484456E-33 -5.000000000000E-01\n      4 F 247 AG    4.351780891862E-20  5.000000000000E-01 -5.000000000000E-01\n      5 T  16 S     3.540580341272E-01 -2.500000000000E-01 -2.501122952231E-01\n      6 F  16 S    -3.540580341272E-01  2.500000000000E-01  2.501122952231E-01\n\n T = ATOM BELONGING TO THE ASYMMETRIC UNIT\n\n ****    4 SYMMOPS - TRANSLATORS IN FRACTIONAL UNITS\n **** MATRICES AND TRANSLATORS IN THE CRYSTALLOGRAPHIC REFERENCE FRAME\n   V INV                    ROTATION MATRICES                   TRANSLATORS\n   1   1  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00\n   2   2 -1.00  0.00  0.00 -0.00  1.00 -0.00  0.00  0.00 -1.00  0.00  0.50  0.00\n   3   3 -1.00  0.00  0.00 -0.00 -1.00 -0.00  0.00  0.00 -1.00  0.00  0.00  0.00\n   4   4  1.00  0.00 -0.00  0.00 -1.00  0.00  0.00  0.00  1.00  0.00  0.50  0.00\n\n DIRECT LATTICE VECTORS CARTESIAN COMPONENTS (ANGSTROM)\n          X                    Y                    Z\n   0.371067678000E+01   0.227213422065E-15   0.000000000000E+00\n   0.000000000000E+00   0.574413120000E+01   0.000000000000E+00\n   0.388612399198E-02   0.351724639862E-15   0.574409796544E+01\n\n\n CARTESIAN COORDINATES - PRIMITIVE CELL\n *******************************************************************************\n *      ATOM          X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)\n *******************************************************************************\n    1   247 AG   -1.213352918592-100  7.936993379666E-68  1.276544578237-100\n    2   247 AG    1.213352918592-100  2.872065600000E+00 -1.276544578237-100\n    3   247 AG    1.943061995992E-03  1.758623199309E-16  2.872048982718E+00\n    4   247 AG    1.943061995992E-03  2.872065600000E+00  2.872048982718E+00\n    5    16 S     1.312822958617E+00 -1.436032800000E+00 -1.436669526122E+00\n    6    16 S    -1.312822958617E+00  1.436032800000E+00  1.436669526122E+00\n\n *******************************************************************************\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/SP/Ag2S_mp-2025704_sg11_..._sp_B3LYP-D3-D3_optimized.out lines 112 and 166-212 (the banner, the geometry for the wave function, the lattice vectors and the Cartesian table); [atom_number, x, y, z] per stored atom",
+      "before": [
+        [
+          3,
+          -1.733226255785e-19,
+          -2.936526484456e-33,
+          -0.5
+        ],
+        [
+          4,
+          4.351780891862e-20,
+          0.5,
+          -0.5
+        ],
+        [
+          5,
+          0.3540580341272,
+          -0.25,
+          -0.2501122952231
+        ],
+        [
+          6,
+          -0.3540580341272,
+          0.25,
+          0.2501122952231
+        ]
+      ],
+      "expect": [
+        [
+          1,
+          -3.272223981519e-101,
+          1.381756980005e-68,
+          2.222358646943e-101
+        ],
+        [
+          2,
+          3.272223981519e-101,
+          -0.5,
+          -2.222358646943e-101
+        ],
+        [
+          3,
+          -1.733226255785e-19,
+          -2.936526484456e-33,
+          -0.5
+        ],
+        [
+          4,
+          4.351780891862e-20,
+          0.5,
+          -0.5
+        ],
+        [
+          5,
+          0.3540580341272,
+          -0.25,
+          -0.2501122952231
+        ],
+        [
+          6,
+          -0.3540580341272,
+          0.25,
+          0.2501122952231
+        ]
+      ]
+    }
+  ],
+  "not_changed": [],
+  "parity_pins_moved": [],
+  "evidence": {
+    "db_approval": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+      "question": "A11. Merged changes you never approved.",
+      "answered_at": "2026-10-30T15:03:05Z",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md third round A11; ORCH_DECISIONS (P4-C4 handoff): the GUI reader skipping Fortran-token rows goes to FIX-W10 under A11"
+    },
+    "corpus_tokens": "test/: the Ag2S SP output is the one output with the form in a geometry table (lines 177-178, 205-206); test/FREQ/Ag2Cl1Se1_..._freq_...out prints it in a tensor table no reader here reads",
+    "probe": "Ag2S SP output: atomic_positions 4 -> 6 rows (atoms 1 and 2 restored)",
+    "golden_check": "items 6 and 18 (SP folder database build): materials.json formula AgS -> Ag2S and metadata cell_formula Ag2S2 -> Ag4S2, properties.json atomic_positions 4 -> 6 rows; item 6 Ag2S @json extraction.json the two restored rows; nothing else in those items changes"
+  }
+}

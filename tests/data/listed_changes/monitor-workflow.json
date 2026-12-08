@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "monitor-workflow",
+  "status": "listed",
+  "phase": "P1",
+  "wp": "FIX-A11",
+  "title": "mace/workflow/monitor_workflow.py is back, as a thin wrapper of the mace commands",
+  "what_changes": "208e6737 (P1-E) removed the 1.1.6 script mace/workflow/monitor_workflow.py, which printed its own summary of materials.db (C2-05). FIX-A11 restores it as a standard-library-only wrapper: each --action runs the matching `mace` command (mace_cli of the same checkout, else `mace` on PATH) and prints one line on stderr naming it. New: any other argument is passed on to that command (1.1.6 exited with 2). quick_status() and database_query() stay importable and call main(). The net change from 1.1.6 is the output, now the mace command's. The exit status is the mace command's too (1.1.6 always exited 0), and database_query() with any other query type stops with argparse's usage error, exit status 2 (1.1.6 printed nothing).",
+  "upgrading": "`python mace/workflow/monitor_workflow.py` now runs the matching `mace` command and shows its output: `mace monitor --status` (`--action status`, the default), `mace monitor --status --detailed` (`calculations`), `mace monitor --action stats` (`stats`) or `mace database --action query` (`materials`), instead of printing its own summary of the same database.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+    "question": "A11. Merged changes you never approved. Now: four changes merged in waves 1–7 without your approval and without a listed-change record: padded calc-type labels are read differently (467 of 1,014 inputs); the broken-ASE-database warning moved from import time to first use; a pore-overlay grid offset slightly shifts every pore wireframe; `monitor_workflow.py` was removed (a working, documented script; `mace monitor` covers its job). Options: (a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`; (b) approve all four as they are; (c) revert all four. Recommendation: (a).",
+    "option": "(a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "answered_at_note": "asked 2026-10-30T14:29:50.183Z (the third-round list); answered 15:03:05.660Z; the orchestrator's follow-up of 15:08:06.888Z explained the pore offset, and Marcus answered \"A11 ok\" at 15:22:37.622Z (the workstation's session record, to-windows/2026-11-01/A11-A12-RECORD.md)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A11 (applied as: approve the merged changes as listed changes; restore monitor_workflow.py as a thin wrapper; the pore offset explained (it fixes broken seams))"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "default",
+      "kind": "constructed",
+      "call": "listed_fix_a11:monitor_command",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1.1.6: its own summary; 208e6737 to FIX-A11: no such file",
+      "before": null,
+      "expect": [
+        "monitor",
+        "--status"
+      ]
+    },
+    {
+      "id": "stats",
+      "kind": "constructed",
+      "call": "listed_fix_a11:monitor_command",
+      "text": "--action stats",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1.1.6: its own summary; 208e6737 to FIX-A11: no such file",
+      "before": null,
+      "expect": [
+        "monitor",
+        "--action",
+        "stats"
+      ]
+    },
+    {
+      "id": "calculations",
+      "kind": "constructed",
+      "call": "listed_fix_a11:monitor_command",
+      "text": "--action calculations",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1.1.6: its own summary; 208e6737 to FIX-A11: no such file",
+      "before": null,
+      "expect": [
+        "monitor",
+        "--status",
+        "--detailed"
+      ]
+    },
+    {
+      "id": "materials",
+      "kind": "constructed",
+      "call": "listed_fix_a11:monitor_command",
+      "text": "--action materials",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1.1.6: its own summary; 208e6737 to FIX-A11: no such file",
+      "before": null,
+      "expect": [
+        "database",
+        "--action",
+        "query"
+      ]
+    },
+    {
+      "id": "status-pass-through",
+      "kind": "constructed",
+      "call": "listed_fix_a11:monitor_command",
+      "text": "--action status --workflow-id w1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1.1.6: its own summary; 208e6737 to FIX-A11: no such file",
+      "before": null,
+      "expect": [
+        "monitor",
+        "--status",
+        "--workflow-id",
+        "w1"
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace_cli monitor and mace/queue/monitor.py",
+      "why": "the wrapper only runs them; their code is unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "a11_fourth_round": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "A11 ok",
+      "answered_at": "2026-10-30T15:22:37Z",
+      "question": "the orchestrator's follow-up of 2026-10-30T15:08:06.888Z: \"A11, the pore offset. It fixes a real bug, and the result is more accurate. Where a pore wireframe touches a cell face, rounding sometimes turned 0 into ±10⁻¹⁷. That split the face's vertices, so neighboring cells' wireframes didn't join [pores.js:79-82]. The offset only changes which nearby vertices get merged when the mesh is simplified. Pores don't move, and the tiling test checks that the seams now join.\"",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round row A11"
+    },
+    "commits": {
+      "removal": "208e6737 (P1-E, merged 2922e0ed)"
+    },
+    "audit": [
+      "C2-05"
+    ],
+    "test": "tests/test_monitor_workflow_wrapper.py (each action's stdout equals the mace command's)",
+    "materials_db": "status never creates materials.db; stats and materials open it (and so create it), as 1.1.6's MaterialDatabase() did",
+    "bugs": "yes: a runnable 1.1.6 script vanished (C2-05); fixed here",
+    "golden": "golden {}: no INT changed or regenerated a golden case for this change; INT-W7: \"same 12361 ... No changed case\" (briefs/W07/INT_W7.md:17)"
+  }
+}

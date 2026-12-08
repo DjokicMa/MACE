@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "id": "CODE-FOLLOW-md-seed",
+ "status": "listed",
+ "phase": "P2",
+ "wp": "CODE-FOLLOW",
+ "title": "A LAMMPS MD follow-up draws its own random seed instead of repeating its parent's",
+ "what_changes": "mace/codes/lammps/write.py: md.seed joins DERIVED_KEYS, the values a same-code LAMMPS child takes from its parent only when the user set them there. A child of an MD run whose seed MACE drew (origin policy, \"drawn and recorded for this run\") draws its own at the final validate, so its velocity ... create and fix ... langevin lines carry a new seed (two children differ too); before, every child repeated the parent's seed and so its starting velocities and thermostat noise. A seed the user set on the parent (--md-seed) is still kept.",
+ "upgrading": "A LAMMPS MD follow-up (mace convert --code lammps <finished MD run>) draws its own random seed; give --md-seed to repeat a seed.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-02",
+  "quote": "the general idea is if you are setting up followup calculations, the subsequent should preserve it unless the user manually wants to make changes",
+  "answered_at": "2026-10-02T19:18:43Z",
+  "source": "Marcus, 2026-10-02: \"the general idea is if you are setting up followup calculations, the subsequent should preserve it unless the user manually wants to make changes\" (a seed MACE drew is not a value the user set); ruling B6 \"a\" (rounds 52-53): a LAMMPS child recomputes the values its parent derived unless the user set them; the LAMMPS contract, G6: md.seed is policy:random_recorded, drawn by the final validate of each run"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "drawn-seed-drawn-anew",
+   "kind": "repo",
+   "call": "listed_code_follow:md_seed_kept",
+   "text": "policy",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "h5-diamond-md's record (tests/data/lammps): md.seed 777, origin policy; its job.lmp writes LAMMPS seed 778 (1 + 777)",
+   "before": {
+    "kept": true,
+    "seed": 777
+   },
+   "expect": {
+    "kept": false,
+    "seed": null
+   }
+  },
+  {
+   "id": "user-seed-kept",
+   "kind": "repo",
+   "call": "listed_code_follow:md_seed_kept",
+   "text": "user",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the same record with the seed the user set: kept, as before",
+   "before": {
+    "kept": true,
+    "seed": 777
+   },
+   "expect": {
+    "kept": true,
+    "seed": 777
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the single setup (a CIF source) and the 17 folders of tests/data/lammps/golden_inputs",
+   "why": "no parent values: every folder is byte-equal (tests/test_codes_lammps_write.py)"
+  },
+  {
+   "site": "QE (mace/codes/qe/write.py)",
+   "why": "pw.x inputs have no seed"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "probe": "h5-diamond-md child before: velocity all create 298.15 778 (both children); after: 551614408 and 253855670",
+  "golden_class": "none"
+ }
+}

@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "id": "UX-PAIR-plotting-band-dos",
+  "status": "listed",
+  "phase": "UX",
+  "wp": "UX-PAIR",
+  "title": "mace plotting --band draws a band file with its matched DOS by default (--no-band-dos)",
+  "what_changes": "mace plotting --band (every discovered band file), --band FILE and a band file given alone (no mode) draw each band file whose run's DOS results.partner finds (beside it, in a sibling step folder of the same material such as the example suite's BAND/ and DOSS/, a workflow's <core>_band<n>/ and <core>_doss<n>/, or the engine's step_<NNN>_BAND/<material_id>/ and the nearest step_<MMM>_DOSS/<material_id>/) and results.pair_check accepts as the band + DOS figure --band-dos draws (<material>.BAND_DOS.<format>, written where the bands figure would go); a band file without one is drawn alone as before. A found partner that pair_check refuses: the bands alone and one 'Warning: <refusal>' line, exit 0. --no-band-dos (new) draws the bands alone and pairs nothing; given with another mode it is a parser error. Every band + DOS figure (--band-dos, --all, the gallery's band + DOS pane, the GUI) now checks its pair: a refused one is not drawn by --band-dos (exit 1, as --partner) and drawn alone with a note in the gallery and the GUI; a pair whose Fermi levels differ by more than 0.05 eV has its DOS drawn on the band run's Fermi level with a warning. With the sibling finder, --all, --band-dos without FILE, interactive mode's menu and --gallery bandos pair a band file in BAND/ with the DOS in DOSS/ (orchestrator decision on UX-PAIR's step-0 stop, option (a); round 67 for the parity of the surfaces). The GUI's Copy CLI Command and figure export pass --no-band-dos for a bands-alone figure.",
+  "upgrading": "`mace plotting --band` now draws a band structure with its matched DOS in one figure, as `mace gui` does, written as `<material>.BAND_DOS.<format>` instead of `<material>.BANDS.<format>`; `--no-band-dos` gives the bands-alone figure and file name.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-06",
+    "quote": "to the mace plotting question before, yes go withrecc",
+    "answered_at": "2026-11-06T04:31:37Z",
+    "question": "O-13: the GUI opens band + DOS combined by default when it finds the pair (UX-PAIR); should mace plotting too?",
+    "option": "(a) yes: combined by default when a matching DOS is found, --no-band-dos to plot separately (a listed change of an existing command's default output, recommended)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md sixty-third round"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "band-file-suite-layout",
+      "kind": "suite",
+      "call": "test_ux_pair:plot_case",
+      "text": "--band diamond_band.BAND.DAT --format svg",
+      "text_file": null,
+      "args": [
+        "suite"
+      ],
+      "kwargs": {},
+      "note": "examples/suite diamond's BAND/ and DOSS/, run in BAND/: the combined figure (before: the bands alone)",
+      "before": [
+        0,
+        [
+          "diamond.BANDS.svg"
+        ],
+        []
+      ],
+      "expect": [
+        0,
+        [
+          "diamond.BAND_DOS.svg"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "band-file-no-band-dos",
+      "kind": "suite",
+      "call": "test_ux_pair:plot_case",
+      "text": "--band diamond_band.BAND.DAT --no-band-dos --format svg",
+      "text_file": null,
+      "args": [
+        "suite"
+      ],
+      "kwargs": {},
+      "note": "the bands-alone figure of earlier versions (before: --no-band-dos did not exist, argparse exit 2)",
+      "before": [
+        2,
+        [],
+        []
+      ],
+      "expect": [
+        0,
+        [
+          "diamond.BANDS.svg"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "band-file-refused-partner",
+      "kind": "constructed",
+      "call": "test_ux_pair:plot_case",
+      "text": "--band diamond_band.BAND.DAT --format svg",
+      "text_file": null,
+      "args": [
+        "mismatch"
+      ],
+      "kwargs": {},
+      "note": "SOD's DOSS run under diamond's names in DOSS/ (another formula): the bands alone and one warning, pair_check's refusal",
+      "before": [
+        0,
+        [
+          "diamond.BANDS.svg"
+        ],
+        []
+      ],
+      "expect": [
+        0,
+        [
+          "diamond.BANDS.svg"
+        ],
+        [
+          true
+        ]
+      ]
+    },
+    {
+      "id": "all-in-band-folder",
+      "kind": "suite",
+      "call": "test_ux_pair:plot_case",
+      "text": "--all",
+      "text_file": null,
+      "args": [
+        "suite"
+      ],
+      "kwargs": {},
+      "note": "--all in the suite's BAND/: the band + DOS entry now finds DOSS/'s file (decision on UX-PAIR's step-0 stop, option (a), round 67 parity); before: measured at c6fbd8d4 (UX-PAIR step 0)",
+      "before": [
+        0,
+        [
+          "diamond.BANDS.png",
+          "diamond.BANDS.svg"
+        ],
+        []
+      ],
+      "expect": [
+        0,
+        [
+          "diamond.BANDS.png",
+          "diamond.BANDS.svg",
+          "diamond.BAND_DOS.png",
+          "diamond.BAND_DOS.svg"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "plotting-help-lines",
+      "kind": "constructed",
+      "call": "listed_uxr2_w2:run",
+      "text": "plotting --help",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "look": [
+          "figures of MACE 1.1.5",
+          "# the bands alone, as MACE 1.1.5 drew them"
+        ]
+      },
+      "before": {
+        "exit": 0,
+        "seen": [
+          true,
+          false
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "seen": [
+          false,
+          true
+        ]
+      },
+      "note": "UXR2-s row 16 (S-31's help half): the plotting help names no figures of an old release; --no-band-dos's example reads \"the bands alone, as MACE 1.1.5 drew them\""
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace plotting --dos, --band-dos FILE --partner OTHER, --phonon-band-dos, --gallery band",
+      "why": "outside the --band default; --partner still needs --band-dos"
+    },
+    {
+      "site": "a phonon run's PHONBANDS.DAT and PHONDOS.DAT",
+      "why": "the readers do not read them as phonon data (UX-PAIR step 0, brief 1.4): the phonon pair is the two fort.25 files"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "step0": "c6fbd8d4: --all in the suite's BAND/ wrote diamond.BANDS.png/.svg only; in a folder holding both runs BANDS, BAND_DOS and DOSS; a --partner refusal exits 1",
+    "s_row_16": "UXR2-s test cec95c8f9, fix 53fd32f67 (merged in 97c72d81c): S-31's two help lines (SENTENCES.md S-31: l row 15 (b) wave 6 builds the file name, ae1 the docs lines)",
+    "l_row_15b": "UXR2-l commit 648a9123b, merged in 673631ad0 (UXR2-l): main.py's argparse example and --backend help say what the plotting page says (S-31's l half)"
+  }
+}

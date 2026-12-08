@@ -11,8 +11,8 @@ already used (d3_kpoints.get_band_path_from_symmetry).
 """
 import pytest
 
-import d12_calc_freq
-import d12_constants
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d12 import d12_constants
 
 
 @pytest.mark.parametrize("space_group, lattice", [(12, "C"), (38, "A"), (69, "F"), (71, "I"),

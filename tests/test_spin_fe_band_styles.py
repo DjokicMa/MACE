@@ -39,7 +39,7 @@ def test_fe_spin_split_bands_render_with_distinct_up_down_styles(tmp_path):
     assert state == "polarized" and split > 1.0, (state, split)   # a real exchange splitting (eV)
 
     env = {**os.environ, "MPLBACKEND": "Agg", "MACE_FOLDER_SETTINGS": "none", "MACE_PLOT_BACKEND": "matplotlib"}
-    p = subprocess.run([sys.executable, str(MACE_CLI), "plotting", "--band", "fe_band.BAND.DAT",
+    p = subprocess.run([sys.executable, str(MACE_CLI), "plotting", "--band", "fe_band.BAND.DAT", "--no-band-dos",
                         "-o", str(tmp_path / "out"), "--format", "svg"],
                        cwd=str(work), capture_output=True, text=True, timeout=300, env=env)
     log = p.stdout + p.stderr

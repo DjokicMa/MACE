@@ -1,0 +1,132 @@
+{
+ "schema": 1,
+ "id": "M10-mu-prompt",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "FIX-M10a",
+ "title": "mace opt2d3 --non-interactive no longer stops at the absolute chemical-potential question when the output has no trustworthy Fermi energy",
+ "what_changes": "Crystal_d3/d3_interactive.py configure_transport_calculation: with an output and no trustworthy E_F (trusted_fermi_au None, e.g. an SCF that ended spin-locked), the two absolute-energy questions with no default ('Minimum μ (eV, absolute)', 'Maximum μ (eV, absolute)') are asked only when the run is interactive (d3_config.non_interactive() False); under --non-interactive the option menu's default applies (relative to E_F, -2 .. 2 eV, step 0.01) and the range stays relative (no mu_relative_range). The warning lines are printed as before. Crystal_d3/CRYSTALOptToD3.py _generate_d3: the settings-file route's refusal moves into one helper, which the single-output route now also calls after configure_d3_calculation for a TRANSPORT config relative to E_F (mu_reference fermi or vbm) without mu_relative_range: when trusted_fermi_au is None, no deck, the same message, exit 1. Before: three empty answers, then 'Error: 3 answers in a row to ... were not a number, and stdin is not a terminal', exit 1.",
+ "upgrading": "`mace opt2d3 --non-interactive` no longer stops at a chemical-potential question when the output has no trustworthy Fermi energy: it writes no TRANSPORT deck and says why (give an absolute range in a settings file, or run BAND or DOSS from that SCF first).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-01",
+  "answered_at": "2026-11-01T05:04:15Z",
+  "question": "Q3, three small fixes found in an audit (M10): the chemical-potential prompt, and the order in which materials are registered and launched (today it follows whatever order the file system returns, so it can differ between machines). Should they go in, and how should the order be sorted?",
+  "option": "Approve, plain sort (Recommended): Sort names as plain text (m10 before m2). The stored reference results for golden items 6 and 18 stay unchanged.",
+  "quote": "Approve, plain sort (Recommended)",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md fifteenth round Q3"
+ },
+ "golden": {
+  "item_03": [
+   "OPT__1_dia_opt_rev1.out@TRANSPORT_fine",
+   "OPT__1_dia_opt_rev1.out@TRANSPORT_screening",
+   "OPT__1_dia_opt_rev1.out@TRANSPORT_standard",
+   "OPT__2_dia2_opt_rev1.out@TRANSPORT_fine",
+   "OPT__2_dia2_opt_rev1.out@TRANSPORT_screening",
+   "OPT__2_dia2_opt_rev1.out@TRANSPORT_standard",
+   "OPT__3_dia3_opt_rev1.out@TRANSPORT_fine",
+   "OPT__3_dia3_opt_rev1.out@TRANSPORT_screening",
+   "OPT__3_dia3_opt_rev1.out@TRANSPORT_standard",
+   "OPT__4LG_2x2_ABAB_opt_HSESOL3C_optimized.out@TRANSPORT_fine",
+   "OPT__4LG_2x2_ABAB_opt_HSESOL3C_optimized.out@TRANSPORT_screening",
+   "OPT__4LG_2x2_ABAB_opt_HSESOL3C_optimized.out@TRANSPORT_standard",
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.out@TRANSPORT_fine",
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.out@TRANSPORT_screening",
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.out@TRANSPORT_standard",
+   "suite__2-dense-3d__diamond__SP__diamond_sp.out@TRANSPORT_fine",
+   "suite__2-dense-3d__diamond__SP__diamond_sp.out@TRANSPORT_screening",
+   "suite__2-dense-3d__diamond__SP__diamond_sp.out@TRANSPORT_standard"
+  ]
+ },
+ "cases": [
+  {
+   "id": "diamond-sp",
+   "kind": "suite",
+   "call": "listed_m10a:opt2d3_transport",
+   "text": "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a spin-locked SCF copied alone (golden item 3's layout): no trustworthy E_F",
+   "before": {
+    "rc": 1,
+    "asked_absolute_mu": true,
+    "deck": false
+   },
+   "expect": {
+    "rc": 1,
+    "asked_absolute_mu": false,
+    "deck": false
+   }
+  },
+  {
+   "id": "diamond-opt",
+   "kind": "suite",
+   "call": "listed_m10a:opt2d3_transport",
+   "text": "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a spin-locked OPT copied alone",
+   "before": {
+    "rc": 1,
+    "asked_absolute_mu": true,
+    "deck": false
+   },
+   "expect": {
+    "rc": 1,
+    "asked_absolute_mu": false,
+    "deck": false
+   }
+  },
+  {
+   "id": "graphene-sp",
+   "kind": "suite",
+   "call": "listed_m10a:opt2d3_transport",
+   "text": "examples/suite/3-slab-2d/graphene/SP/graphene_sp.out.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an SCF that prints E_F: the deck is written, byte-identical (tests/test_fix_m10a.py)",
+   "before": {
+    "rc": 0,
+    "asked_absolute_mu": false,
+    "deck": true
+   },
+   "expect": {
+    "rc": 0,
+    "asked_absolute_mu": false,
+    "deck": true
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "tests/test_fermi_relative_ranges.py:207-214 (piped answers, no --non-interactive)",
+   "why": "interactive and piped-answer runs still ask the absolute energies and write them"
+  },
+  {
+   "site": "Crystal_d3/CRYSTALOptToD3.py _generate_d3, settings-file route",
+   "why": "the refusal's text is unchanged; it now lives in one helper both routes call"
+  },
+  {
+   "site": "Crystal_d12/d12_constants.py stop_if_out_of_step, Crystal_d12/menu_nav.py nav_float",
+   "why": "the validated piped-answer guard is unchanged"
+  },
+  {
+   "site": "Crystal_d3/d3_interactive.py configure_transport_calculation with an E_F",
+   "why": "mu_relative_range and tdf_relative_range are set, so the new check is never reached: those decks keep their bytes"
+  },
+  {
+   "site": "Crystal_d3/d3_interactive.py trusted_fermi_au",
+   "why": "not this pin's: P6-W (W11c) moved it onto workflow_fermi (P6-W-fermi-source); this pin's cases keep their results (diamond's SP and OPT alone still have no trustworthy E_F, graphene's SP gives the same value)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "6b6a1453 (refactor/117-int: f32c0c3b + FIX-W11b)",
+  "item_03": "the golden ids are every item-3 TRANSPORT case whose files.json holds 'Minimum μ' at the base; only their files.json changes (the stdout/stderr tail)",
+  "no_flag": "no --transport-mu flag (W11b README section 9): an absolute range is given in a settings file"
+ }
+}

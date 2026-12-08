@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "id": "NAMES-C2A-own-row",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-c2a",
+ "title": "A finished output completes only the row of its own input",
+ "what_changes": "1.1.6 completed a recorded row with any finished output of its material and type in its folder: of two SP decks recorded as submitted in one folder (NiO_sp_PBE.d12, NiO_sp_HSE06.d12), the PBE output completed the HSE06 row when that row was recorded second, and the PBE row stayed submitted. mace/database/populate_completed_jobs.py now completes only the row whose input is the output's own deck; the other row stays submitted.",
+ "upgrading": "A finished output completes only the row of its own input, never another deck's row in the same folder.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w9.EH.md section F (v), row 5"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "pbe-then-hse06",
+   "kind": "repo",
+   "call": "listed_uxr2_w9:own_row",
+   "text": "PBE,HSE06",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "rows": {
+     "NiO_sp_HSE06.d12": [
+      "NiO_sp_PBE.out",
+      "completed"
+     ],
+     "NiO_sp_PBE.d12": [
+      "NiO_sp_PBE.out",
+      "submitted"
+     ]
+    }
+   },
+   "expect": {
+    "exit": 0,
+    "rows": {
+     "NiO_sp_HSE06.d12": [
+      "NiO_sp_HSE06.out",
+      "submitted"
+     ],
+     "NiO_sp_PBE.d12": [
+      "NiO_sp_PBE.out",
+      "completed"
+     ]
+    }
+   }
+  },
+  {
+   "id": "hse06-then-pbe",
+   "kind": "repo",
+   "call": "listed_uxr2_w9:own_row",
+   "text": "HSE06,PBE",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "rows": {
+     "NiO_sp_HSE06.d12": [
+      "NiO_sp_HSE06.out",
+      "submitted"
+     ],
+     "NiO_sp_PBE.d12": [
+      "NiO_sp_PBE.out",
+      "completed"
+     ]
+    }
+   },
+   "expect": {
+    "exit": 0,
+    "rows": {
+     "NiO_sp_HSE06.d12": [
+      "NiO_sp_HSE06.out",
+      "submitted"
+     ],
+     "NiO_sp_PBE.d12": [
+      "NiO_sp_PBE.out",
+      "completed"
+     ]
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the other order (the PBE row recorded second)",
+   "why": "right in 1.1.6 as now"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured by the adapter at b2eb67b9e with the tip's tests/helpers.py and tests/listed_uxr2_w9.py laid over (2026-11-30 19:50Z); the same as NAMES-c2a's logs/p3-116.txt",
+  "commits": "NAMES-c2a 4843393b6, dd86f94da, 87fa8d1c2, merged in wave 9",
+  "tests": [
+   "tests/test_names_records_joblog.py"
+  ],
+  "sentence": "N-25 (a clause of S-63)"
+ }
+}

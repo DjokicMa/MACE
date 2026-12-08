@@ -18,7 +18,7 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT
-from d12_constants import FREQ_TIGHTER_OPTION, freq_default_tolerances, scf_tolerances
+from mace.codes.crystal.d12.d12_constants import FREQ_TIGHTER_OPTION, freq_default_tolerances, scf_tolerances
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 SI = REPO_ROOT / "tests" / "fixtures" / "phonopy_crystal" / "Si"

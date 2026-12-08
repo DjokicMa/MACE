@@ -23,12 +23,12 @@ import pytest
 
 from conftest import REPO_ROOT
 
-import CRYSTALOptToD12 as M
-import d12_constants
-from basis_file_check import BasisFileError
-from d12_writer import write_basis_block
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12 import d12_constants
+from mace.codes.crystal.d12.basis_file_check import BasisFileError
+from mace.codes.crystal.d12.d12_writer import write_basis_block
 
-LIB = REPO_ROOT / "Crystal_d12" / "basis_sets"
+LIB = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
 STUTTGART = str(LIB / "stuttgart") + "/"
 
 
@@ -105,7 +105,7 @@ def test_opt2d12_refuses_an_unreadable_stuttgart_file(opt2d12, capsys, nat, why)
 
 def test_opt2d12_still_writes_a_readable_stuttgart_deck(opt2d12):
     status, files = opt2d12([282, 8])
-    assert status == 0 and files == ["x_sp_PBE0_optimized.d12"]
+    assert status == 0 and files == ["x_sp_PBE0_optimized.d12", "x_sp_PBE0_optimized.handoff"]
 
 
 def test_read_basis_file_refuses_the_pu_file():
@@ -118,7 +118,7 @@ def test_read_basis_file_refuses_the_pu_file():
 
 @pytest.mark.parametrize("key", ["204", "219", "220", "227", "294"])
 def test_every_unreadable_stuttgart_record_is_refused(key):
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     with pytest.raises(BasisFileError, match=f"stuttgart/{key} "):
         basis_library.read_record(STUTTGART, key)
 
@@ -126,7 +126,7 @@ def test_every_unreadable_stuttgart_record_is_refused(key):
 @pytest.mark.parametrize("family", ["full.basis.triplezeta", "full.basis.doublezeta",
                                     "full.basis.triplezeta.rev2022"])
 def test_every_record_of_the_deck_families_is_readable(family):
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     for key in basis_library.load_family(family).keys():
         basis_library.read_record(str(LIB / family), key)
 
@@ -138,7 +138,7 @@ def test_read_basis_file_checks_the_bare_z_fallback(tmp_path):
 
 
 def test_read_basis_file_of_a_readable_file_is_unchanged():
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     text = d12_constants.read_basis_file(STUTTGART, 82)
     assert text == basis_library.load_family("stuttgart").record("282")
     with pytest.raises(BasisFileError, match=r"Rn \(Z=86\)"):   # no file: refused
@@ -182,8 +182,8 @@ Pu1 Pu 0 0 0
 def test_cif2d12_refuses_pu_with_the_stuttgart_library(tmp_path, capsys, monkeypatch,
                                                         bypass_precheck):
     pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
-    import NewCifToD12
-    from d12_constants import DEFAULT_TOLERANCES
+    from mace.codes.crystal.d12 import NewCifToD12
+    from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES
     if bypass_precheck:
         monkeypatch.setattr(NewCifToD12, "check_basis_set_compatibility",
                             lambda *a, **k: (True, []))

@@ -1,0 +1,184 @@
+{
+ "base": "bdd06059c",
+ "what": "d12_atoms at the base: the group-1 decks' atoms, and the refusal of a deck in another group",
+ "methane1": {
+  "sg": 1,
+  "numbers": [
+   6,
+   1,
+   1,
+   1,
+   1
+  ],
+  "positions": [
+   [
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.629,
+    0.629,
+    0.629
+   ],
+   [
+    -0.629,
+    -0.629,
+    0.629
+   ],
+   [
+    0.629,
+    -0.629,
+    -0.629
+   ],
+   [
+    -0.629,
+    0.629,
+    -0.629
+   ]
+  ],
+  "cell": [
+   [
+    1.258,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.258,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.258
+   ]
+  ],
+  "pbc": [
+   false,
+   false,
+   false
+  ],
+  "origin": [
+   -0.629,
+   -0.629,
+   -0.629
+  ]
+ },
+ "snx1": {
+  "sg": 1,
+  "numbers": [
+   16,
+   7,
+   16,
+   7
+  ],
+  "positions": [
+   [
+    0.0,
+    -0.844969,
+    0.0
+   ],
+   [
+    0.6274319927399999,
+    0.667077,
+    -0.00093
+   ],
+   [
+    2.2155,
+    0.844969,
+    0.0
+   ],
+   [
+    2.84293199274,
+    -0.667077,
+    0.00093
+   ]
+  ],
+  "cell": [
+   [
+    4.431,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.689938,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.5
+   ]
+  ],
+  "pbc": [
+   true,
+   false,
+   false
+  ],
+  "origin": [
+   0.0,
+   -0.844969,
+   -0.00093
+  ]
+ },
+ "slab1": {
+  "sg": 1,
+  "numbers": [
+   6,
+   6
+  ],
+  "positions": [
+   [
+    0.5775400318802849,
+    1.0635923732531847,
+    1.1
+   ],
+   [
+    -0.5775400318802849,
+    -1.0635923732531847,
+    -1.1
+   ]
+  ],
+  "cell": [
+   [
+    3.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.6945927106677217,
+    3.939231012048832,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    2.2
+   ]
+  ],
+  "pbc": [
+   true,
+   true,
+   false
+  ],
+  "origin": [
+   0.0,
+   0.0,
+   -1.1
+  ]
+ },
+ "methane44_refusal": [
+  "ValueError",
+  "methane44.d12 is a MOLECULE deck in point group 44: MACE reads a MOLECULE deck only in one of CRYSTAL's point groups 1 to 47 that it has checked against CRYSTAL, and only when its atoms and cell can be read. Use the .out of its run instead (CRYSTAL prints every atom there)"
+ ],
+ "snx4_refusal": [
+  "ValueError",
+  "snx4.d12 is a POLYMER deck in rod group 4: MACE reads a POLYMER deck only in one of CRYSTAL's rod groups 1 to 99 that it has checked against CRYSTAL, and only when its atoms and cell can be read. Use the .out of its run instead (CRYSTAL prints every atom there)"
+ ],
+ "slab2_refusal": [
+  "ValueError",
+  "slab2.d12 is a SLAB deck in layer group 2: MACE reads a SLAB deck only in one of CRYSTAL's layer groups 1 to 80 that it has checked against CRYSTAL, and only when its atoms and cell can be read. Use the .out of its run instead (CRYSTAL prints every atom there)"
+ ]
+}

@@ -1,0 +1,1331 @@
+{
+  "tools": [
+    {
+      "name": "files_list",
+      "description": "List files in a folder of the served folder with MACE's kind for each (cif, d12, d3, out, band, dos, cube, db, ...). Hidden files and folders are skipped. Use it to find structures, decks and outputs.",
+      "inputSchema": {
+        "properties": {
+          "directory": {
+            "type": "string",
+            "default": ".",
+            "description": "folder, relative to the served folder"
+          },
+          "pattern": {
+            "type": "string",
+            "default": "*",
+            "description": "file-name pattern, e.g. *.out"
+          },
+          "recursive": {
+            "type": "boolean",
+            "default": false
+          },
+          "kinds_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "only files MACE knows (structures, decks, outputs, data, databases)"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "default": 300
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "List files"
+      },
+      "title": "List files"
+    },
+    {
+      "name": "structure_inspect",
+      "description": "Read a structure file (CIF, D12, CRYSTAL output frame, XYZ, POSCAR, fort.34, ...) and report formula, lattice, dimensionality, space group and, for small structures, every site.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "structure file (.cif, .d12, .out, .xyz, POSCAR/CONTCAR/.vasp, fort.34/.f34/.gui, .mol, .pdb, .gen), relative to the served folder"
+          },
+          "frame": {
+            "type": "integer",
+            "default": -1,
+            "description": "for a CRYSTAL .out: the geometry frame (-1 = last)"
+          },
+          "sites": {
+            "type": "boolean",
+            "description": "list every site (default: up to 500 atoms)"
+          },
+          "symprec": {
+            "type": "number",
+            "minimum": 1e-05,
+            "maximum": 0.5,
+            "default": 0.001,
+            "description": "symmetry tolerance in Angstrom"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Inspect a structure"
+      },
+      "title": "Inspect a structure"
+    },
+    {
+      "name": "structure_supercell",
+      "description": "Build a supercell and write it to a file. matrix is [na, nb, nc] or a 3x3 integer matrix (rows are the new vectors in terms of a, b, c). A slab or polymer repeats along its periodic directions only.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "structure file (.cif, .d12, .out, .xyz, POSCAR/CONTCAR/.vasp, fort.34/.f34/.gui, .mol, .pdb, .gen), relative to the served folder"
+          },
+          "matrix": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "[na, nb, nc] or [[..],[..],[..]]"
+          },
+          "frame": {
+            "type": "integer",
+            "default": -1,
+            "description": "for a CRYSTAL .out: the geometry frame (-1 = last)"
+          },
+          "output": {
+            "type": "string",
+            "description": "file to write (.cif, .xyz extended XYZ, .vasp/POSCAR); default: <input stem>_<operation>.cif beside the input (.xyz for a molecule, polymer or slab)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "path",
+          "matrix"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Supercell"
+      },
+      "title": "Supercell"
+    },
+    {
+      "name": "structure_standardize",
+      "description": "Transform a 3D crystal to spglib's primitive or conventional standard cell, its Niggli-reduced cell, or symmetrize it (refined, idealized cell at symprec), and write the result.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "structure file (.cif, .d12, .out, .xyz, POSCAR/CONTCAR/.vasp, fort.34/.f34/.gui, .mol, .pdb, .gen), relative to the served folder"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "primitive",
+              "conventional",
+              "niggli",
+              "symmetrize"
+            ]
+          },
+          "symprec": {
+            "type": "number",
+            "minimum": 1e-05,
+            "maximum": 0.5,
+            "default": 0.001,
+            "description": "symmetry tolerance in Angstrom"
+          },
+          "frame": {
+            "type": "integer",
+            "default": -1,
+            "description": "for a CRYSTAL .out: the geometry frame (-1 = last)"
+          },
+          "output": {
+            "type": "string",
+            "description": "file to write (.cif, .xyz extended XYZ, .vasp/POSCAR); default: <input stem>_<operation>.cif beside the input (.xyz for a molecule, polymer or slab)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "path",
+          "kind"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Standard cell"
+      },
+      "title": "Standard cell"
+    },
+    {
+      "name": "structure_slab",
+      "description": "Cut a slab from a 3D crystal along (hkl) with a number of atomic planes and vacuum, and write it. With terminations_only it only lists the distinct terminations (no file).",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "structure file (.cif, .d12, .out, .xyz, POSCAR/CONTCAR/.vasp, fort.34/.f34/.gui, .mol, .pdb, .gen), relative to the served folder"
+          },
+          "hkl": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "layers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 5
+          },
+          "vacuum": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200,
+            "default": 15.0,
+            "description": "Angstrom between periodic images along c"
+          },
+          "termination": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "symmetric": {
+            "type": "boolean",
+            "default": false
+          },
+          "terminations_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "frame": {
+            "type": "integer",
+            "default": -1,
+            "description": "for a CRYSTAL .out: the geometry frame (-1 = last)"
+          },
+          "output": {
+            "type": "string",
+            "description": "file to write (.cif, .xyz extended XYZ, .vasp/POSCAR); default: <input stem>_<operation>.cif beside the input (.xyz for a molecule, polymer or slab)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "path",
+          "hkl"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Slab"
+      },
+      "title": "Slab"
+    },
+    {
+      "name": "structure_clean",
+      "description": "Clean/pre-optimize a geometry with `mace preopt` (springs, gfnff, xtb tiers, mlip:<id>, auto) and write <stem>_preopt.cif and its provenance JSON. Reads .cif and .d12. The result is a starting geometry, not a result: run a CRYSTAL OPT from it.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a .cif or .d12"
+          },
+          "method": {
+            "type": "string",
+            "default": "springs",
+            "description": "springs, gfnff, auto, or mlip:<model id> (see mlip_models)"
+          },
+          "relax_cell": {
+            "type": "boolean",
+            "default": false
+          },
+          "keep_symmetry": {
+            "type": "boolean",
+            "default": true
+          },
+          "symprec": {
+            "type": "number",
+            "minimum": 1e-05,
+            "maximum": 0.5,
+            "default": 0.001,
+            "description": "symmetry tolerance in Angstrom"
+          },
+          "charge": {
+            "type": "integer"
+          },
+          "uhf": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "unpaired electrons (GFN-FF/xTB tiers)"
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "time_limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3600,
+            "description": "seconds"
+          },
+          "threads": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "default: the input's folder"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Clean geometry"
+      },
+      "title": "Clean geometry"
+    },
+    {
+      "name": "mlip_models",
+      "description": "The ML interatomic potentials `mace preopt` can use (mlip:<id>), their licenses and whether they are ready on this machine.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "ML potentials"
+      },
+      "title": "ML potentials"
+    },
+    {
+      "name": "setup_templates",
+      "description": "The shipped option templates: D12 options for new calculations and follow-ups (OPT, SP, FREQ, 3c composites, slabs, molecules...) and D3 configurations (BAND, DOSS, TRANSPORT, CHARGE...). Read one in full as the resource mace://templates/<d12|d3>/<name>.",
+      "inputSchema": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "d12",
+              "d3",
+              "all"
+            ],
+            "default": "all"
+          },
+          "full": {
+            "type": "boolean",
+            "default": false,
+            "description": "include each template's JSON"
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Deck templates"
+      },
+      "title": "Deck templates"
+    },
+    {
+      "name": "setup_d12_preview",
+      "description": "Preview the CRYSTAL .d12 deck MACE writes for a structure with a template or options object (the real CLI on a scratch copy; nothing is written). Defaults follow the parent run for follow-ups.",
+      "inputSchema": {
+        "properties": {
+          "structure": {
+            "type": "string",
+            "description": "a .cif (new calculation, `mace convert`), or a CRYSTAL .out or .d12 (follow-up, `mace opt2d12`)"
+          },
+          "template": {
+            "type": "string",
+            "description": "a D12 template name (setup_templates)"
+          },
+          "options": {
+            "type": "object",
+            "description": "a full D12 options object (instead of template)"
+          },
+          "charged": {
+            "type": "object",
+            "description": "charged systems (D12 only), the CLI's switches: ion_charges ('auto'), net_charge, site_states, chemod ('auto'|'yes'|'no'), fragment_bond_scale, spinlock, spinlock_cycles"
+          }
+        },
+        "required": [
+          "structure"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Preview a D12 deck"
+      },
+      "title": "Preview a D12 deck"
+    },
+    {
+      "name": "setup_d12_write",
+      "description": "Write the .d12 deck(s) for a structure into output_dir (default: the structure's folder) with the real CLI. Replacing an existing deck needs confirm.",
+      "inputSchema": {
+        "properties": {
+          "structure": {
+            "type": "string",
+            "description": "a .cif (new calculation, `mace convert`), or a CRYSTAL .out or .d12 (follow-up, `mace opt2d12`)"
+          },
+          "template": {
+            "type": "string",
+            "description": "a D12 template name (setup_templates)"
+          },
+          "options": {
+            "type": "object",
+            "description": "a full D12 options object (instead of template)"
+          },
+          "charged": {
+            "type": "object",
+            "description": "charged systems (D12 only), the CLI's switches: ion_charges ('auto'), net_charge, site_states, chemod ('auto'|'yes'|'no'), fragment_bond_scale, spinlock, spinlock_cycles"
+          },
+          "output_dir": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "structure"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Write a D12 deck"
+      },
+      "title": "Write a D12 deck"
+    },
+    {
+      "name": "setup_d3_preview",
+      "description": "Preview the .d3 properties deck (BAND, DOSS, TRANSPORT, CHARGE, POTENTIAL, ORBITALS) for a finished run with a template or configuration (the real `mace opt2d3` on a scratch copy; nothing is written).",
+      "inputSchema": {
+        "properties": {
+          "output_file": {
+            "type": "string",
+            "description": "the finished CRYSTAL .out (its .f9 beside it)"
+          },
+          "calc_type": {
+            "type": "string",
+            "enum": [
+              "BAND",
+              "DOSS",
+              "TRANSPORT",
+              "CHARGE",
+              "POTENTIAL",
+              "CHARGE+POTENTIAL",
+              "ORBITALS"
+            ],
+            "description": "default: the template's calculation type"
+          },
+          "template": {
+            "type": "string",
+            "description": "a D3 template name (setup_templates)"
+          },
+          "config": {
+            "type": "object",
+            "description": "a full D3 configuration object (instead of template)"
+          }
+        },
+        "required": [
+          "output_file"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Preview a D3 deck"
+      },
+      "title": "Preview a D3 deck"
+    },
+    {
+      "name": "setup_d3_write",
+      "description": "Write the .d3 deck for a finished run into output_dir (default: the run's folder) with `mace opt2d3`, which also copies the wavefunction the deck reads. Replacing an existing deck needs confirm.",
+      "inputSchema": {
+        "properties": {
+          "output_file": {
+            "type": "string",
+            "description": "the finished CRYSTAL .out (its .f9 beside it)"
+          },
+          "calc_type": {
+            "type": "string",
+            "enum": [
+              "BAND",
+              "DOSS",
+              "TRANSPORT",
+              "CHARGE",
+              "POTENTIAL",
+              "CHARGE+POTENTIAL",
+              "ORBITALS"
+            ],
+            "description": "default: the template's calculation type"
+          },
+          "template": {
+            "type": "string",
+            "description": "a D3 template name (setup_templates)"
+          },
+          "config": {
+            "type": "object",
+            "description": "a full D3 configuration object (instead of template)"
+          },
+          "output_dir": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "output_file"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Write a D3 deck"
+      },
+      "title": "Write a D3 deck"
+    },
+    {
+      "name": "deck_preflight",
+      "description": "Check .d12 decks with CRYSTAL's TESTPDIM (`mace preflight`: a copy of each deck is read by a serial CRYSTAL in seconds; the deck is never changed) before spending a job. static_only skips CRYSTAL.",
+      "inputSchema": {
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "static_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "recursive": {
+            "type": "boolean",
+            "default": false
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 120,
+            "description": "seconds per deck"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Preflight decks"
+      },
+      "title": "Preflight decks"
+    },
+    {
+      "name": "job_submit",
+      "description": "Submit .d12/.d3 decks (files of one folder, or one folder) to SLURM with `mace submit`. Without confirm it only reports the decks, the command and what would be overwritten. Run deck_preflight first. track records the jobs in materials.db; progress plans the follow-up steps (a workflow template, implies track).",
+      "inputSchema": {
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "track": {
+            "type": "boolean",
+            "default": false
+          },
+          "progress": {
+            "type": "string",
+            "description": "workflow template for the next steps"
+          },
+          "walltime": {
+            "type": "string",
+            "description": "e.g. 2:00:00 or 7-00:00:00"
+          },
+          "array": {
+            "type": "boolean",
+            "default": false,
+            "description": "submit decks with equal resources as one SLURM job array"
+          },
+          "max_running": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "overwrite_sh": {
+            "type": "boolean",
+            "default": false,
+            "description": "write the job scripts again from the template"
+          },
+          "exclude_nodes": {
+            "type": "string",
+            "description": "e.g. \"node-042,node-050\""
+          },
+          "use_reserve": {
+            "type": "boolean",
+            "default": false,
+            "description": "untracked: submit beyond the queue budget from the reserve"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "title": "Submit decks"
+      },
+      "title": "Submit decks"
+    },
+    {
+      "name": "job_status",
+      "description": "Your SLURM jobs (squeue: id, name, state, elapsed, limit, nodes, cpus, reason, folder), or one job in detail (state, progress, ETA, walltime risk) with job_id.",
+      "inputSchema": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "N or N_T for one job's detail"
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "title": "Job status"
+      },
+      "title": "Job status"
+    },
+    {
+      "name": "job_cancel",
+      "description": "Cancel your queued or running SLURM jobs by id (scancel). Each id is checked first: it must be yours and queued; a whole job array is never canceled (cancel its tasks). Needs confirm.",
+      "inputSchema": {
+        "properties": {
+          "job_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "job_ids"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "title": "Cancel jobs"
+      },
+      "title": "Cancel jobs"
+    },
+    {
+      "name": "workflow_status",
+      "description": "MACE workflows in the served folder (`mace workflow --list`), or one workflow's steps per material with workflow_id (planned, queued, running, completed, failed, ...).",
+      "inputSchema": {
+        "properties": {
+          "workflow_id": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Workflow status"
+      },
+      "title": "Workflow status"
+    },
+    {
+      "name": "cluster_info",
+      "description": "The cluster from SLURM (`mace cluster VIEW --json`): overview (partitions, your use vs limits), nodes (free cores, memory, GPUs), quota (storage and file counts), limits (account/QOS, fairshare), reservations.",
+      "inputSchema": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "nodes",
+              "quota",
+              "limits",
+              "reservations"
+            ],
+            "default": "overview"
+          },
+          "partition": {
+            "type": "string",
+            "description": "nodes: only this partition"
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "title": "Cluster"
+      },
+      "title": "Cluster"
+    },
+    {
+      "name": "outputs_scan",
+      "description": "Classify the CRYSTAL outputs (.out) in a folder like `mace completion`: finished (by calculation type), failed (by error: memory, SCF, walltime, geometry, basis...), still running.",
+      "inputSchema": {
+        "properties": {
+          "directory": {
+            "type": "string",
+            "default": "."
+          },
+          "recursive": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Scan outputs"
+      },
+      "title": "Scan outputs"
+    },
+    {
+      "name": "output_summary",
+      "description": "What one CRYSTAL output says: finished or failed (and why), calculation type, final energy, band gap, optimization steps and convergence, SCF cycles, timing.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a CRYSTAL .out"
+          },
+          "energies": {
+            "type": "boolean",
+            "default": false,
+            "description": "include the energy of every optimization step"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Output summary"
+      },
+      "title": "Output summary"
+    },
+    {
+      "name": "output_properties",
+      "description": "Every property MACE's extractor parses from a CRYSTAL output (energies, gaps, lattice, Mulliken charges and spins, SCF settings, phonons, transport...). Scalars by default; names picks properties (lists and tables included); full returns everything.",
+      "inputSchema": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200
+          },
+          "full": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Output properties"
+      },
+      "title": "Output properties"
+    },
+    {
+      "name": "db_summary",
+      "description": "A materials.db at a glance: materials, calculations by status and type, dimensionalities, property names.",
+      "inputSchema": {
+        "properties": {
+          "db": {
+            "type": "string",
+            "default": "materials.db",
+            "description": "the materials.db (relative to the served folder)"
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Database summary"
+      },
+      "title": "Database summary"
+    },
+    {
+      "name": "db_search",
+      "description": "Search the materials of a materials.db (read-only): text in id/formula, dimensionality, a calculation type or status, a space-group range, having a property. One page at a time (after = the page's 'next' value).",
+      "inputSchema": {
+        "properties": {
+          "db": {
+            "type": "string",
+            "default": "materials.db",
+            "description": "the materials.db (relative to the served folder)"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "dimensionality": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CRYSTAL",
+                "SLAB",
+                "POLYMER",
+                "MOLECULE"
+              ]
+            }
+          },
+          "calc_type": {
+            "type": "string"
+          },
+          "calc_status": {
+            "type": "string"
+          },
+          "sg_min": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 230
+          },
+          "sg_max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 230
+          },
+          "property": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "material_id",
+              "formula",
+              "space_group",
+              "dimensionality",
+              "status",
+              "source_type",
+              "updated_at",
+              "created_at",
+              "n_calcs",
+              "n_completed"
+            ],
+            "default": "material_id"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "asc"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "after": {
+            "description": "the 'next' value of the previous page"
+          }
+        },
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Search materials"
+      },
+      "title": "Search materials"
+    },
+    {
+      "name": "db_material",
+      "description": "One material of a materials.db: its record, every calculation (type, status, files, settings) and every stored property.",
+      "inputSchema": {
+        "properties": {
+          "db": {
+            "type": "string",
+            "default": "materials.db",
+            "description": "the materials.db (relative to the served folder)"
+          },
+          "material_id": {
+            "type": "string"
+          },
+          "max_properties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000,
+            "default": 2000
+          }
+        },
+        "required": [
+          "material_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Material record"
+      },
+      "title": "Material record"
+    },
+    {
+      "name": "structure_vacuum",
+      "description": "Repeat a slab, polymer or molecule, also along its non-periodic directions, spaced by a vacuum mode (as mace supercell --vacuum and the GUI's Inspector > Display > Vacuum), and write the result. A non-periodic direction repeats only when its count is above 1; the result stays non-periodic there.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the structure file (CRYSTAL .out, P1 SLAB/POLYMER/MOLECULE .d12, extended XYZ, XYZ, CIF, ...)"
+          },
+          "n1": {
+            "type": "integer",
+            "description": "repeats along a (default: 2 along a periodic direction, 1 along a non-periodic one)"
+          },
+          "n2": {
+            "type": "integer",
+            "description": "repeats along b (same default)"
+          },
+          "n3": {
+            "type": "integer",
+            "description": "repeats along c (same default)"
+          },
+          "vacuum": {
+            "type": "string",
+            "description": "bbox (the atoms' extent + 1 A on each side), file (the vacuum the file defines), crystal (CRYSTAL's 500 A), open (no repeats), or a number: the atoms' extent + that many A",
+            "default": "bbox"
+          },
+          "output": {
+            "type": "string",
+            "description": "the file to write (.xyz keeps the periodicity; .cif or .vasp only for a 3D result); default <input stem>_<n1>x<n2>x<n3>.xyz beside the input (.cif for a 3D result)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Vacuum supercell"
+      },
+      "title": "Vacuum supercell"
+    },
+    {
+      "name": "analysis_porosity",
+      "description": "Pore analysis of a framework (mace analyze porosity): accessible surface area, void fraction, pore volume, largest included and free spheres, on a grid with a probe molecule.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the structure file"
+          },
+          "probe": {
+            "type": "string",
+            "description": "a probe molecule (N2, He, H2, H2O, CO2, Ar, CH4) or a radius in A",
+            "default": "N2"
+          },
+          "radii": {
+            "enum": [
+              "ccdc",
+              "uff"
+            ],
+            "type": "string",
+            "description": "the atomic radii set",
+            "default": "ccdc"
+          },
+          "spacing": {
+            "type": "number",
+            "description": "the grid spacing in A (0.05 to 1)",
+            "default": 0.15
+          },
+          "frame": {
+            "type": "integer",
+            "description": "for a CRYSTAL .out: the frame (-1: the last)",
+            "default": -1
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Porosity"
+      },
+      "title": "Porosity"
+    },
+    {
+      "name": "analysis_pxrd",
+      "description": "A simulated powder X-ray diffraction pattern (mace analyze pxrd): the reflections (hkl, 2-theta, d, intensity) and the profile.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the structure file"
+          },
+          "source": {
+            "type": "string",
+            "description": "the X-ray source (CuKa, MoKa, CoKa, ... or a wavelength in A)",
+            "default": "CuKa"
+          },
+          "two_theta_min": {
+            "type": "number",
+            "description": "the first angle, degrees",
+            "default": 5.0
+          },
+          "two_theta_max": {
+            "type": "number",
+            "description": "the last angle, degrees",
+            "default": 90.0
+          },
+          "step": {
+            "type": "number",
+            "description": "the profile step, degrees",
+            "default": 0.02
+          },
+          "frame": {
+            "type": "integer",
+            "description": "for a CRYSTAL .out: the frame (-1: the last)",
+            "default": -1
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Powder XRD"
+      },
+      "title": "Powder XRD"
+    },
+    {
+      "name": "analysis_topology",
+      "description": "The net of a framework (mace analyze topology): its nodes, coordination sequences and point symbol, matched against the RCSR nets bundled with MACE (cite RCSR: the result's citation).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the structure file"
+          },
+          "mode": {
+            "enum": [
+              "auto",
+              "atoms",
+              "sbu",
+              "all"
+            ],
+            "type": "string",
+            "description": "the nodes: auto (sbu for a MOF, else atoms), atoms, sbu (secondary building units) or all",
+            "default": "auto"
+          },
+          "tolerance": {
+            "type": "number",
+            "description": "the bond tolerance (x the sum of covalent radii, 0.8 to 1.6)",
+            "default": 1.15
+          },
+          "frame": {
+            "type": "integer",
+            "description": "for a CRYSTAL .out: the frame (-1: the last)",
+            "default": -1
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Topology"
+      },
+      "title": "Topology"
+    },
+    {
+      "name": "calc_backends",
+      "description": "The calculators mace calc can use here (UFF/UFF4MOF, EQeq, xTB, DFTB+, ML potentials): each backend's methods and whether it is installed (mace calc list).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recheck": {
+            "type": "boolean",
+            "description": "look for the external programs and ML environments again",
+            "default": false
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "title": "Calculators"
+      },
+      "title": "Calculators"
+    },
+    {
+      "name": "calc_run",
+      "description": "Run a force field, charge model, tight-binding method or ML potential on a structure (mace calc): a single point, an optimization, frequencies, MD or partial charges. Writes the report (.json) and the task's files next to the input or into output_dir.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the structure file"
+          },
+          "task": {
+            "enum": [
+              "sp",
+              "opt",
+              "freq",
+              "md",
+              "charges"
+            ],
+            "type": "string",
+            "description": "sp, opt, freq, md or charges"
+          },
+          "backend": {
+            "type": "string",
+            "description": "uff, eqeq, xtb, dftb or mlip (shorthands: uff4mof, gfn2, mlip:MODEL)"
+          },
+          "method": {
+            "type": "string",
+            "description": "the backend's method (calc_backends lists them)"
+          },
+          "output_dir": {
+            "type": "string",
+            "description": "where the files go (default: next to the input)"
+          },
+          "charge": {
+            "type": "integer",
+            "description": "the total charge (xTB, DFTB+, EQeq)",
+            "default": 0
+          },
+          "device": {
+            "type": "string",
+            "description": "ML potentials: auto, cpu or cuda:N",
+            "default": "auto"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "more mace calc options, each as --name=value or a bare flag, full names only (e.g. \"--fmax=0.02\", \"--relax-cell\", \"--temperature=600\"). Not passed on: --model-file and its license statement (only the user gives those) and --skf-dir (MACE_DFTB_SKF)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "default": false,
+            "description": "Must be true for the action to happen. Without it the tool only says what it would do; ask the user before setting it."
+          }
+        },
+        "required": [
+          "path",
+          "task",
+          "backend"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "title": "Run a calculator"
+      },
+      "title": "Run a calculator"
+    }
+  ],
+  "skipped": []
+}

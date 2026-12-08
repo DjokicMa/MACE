@@ -22,13 +22,13 @@ def _basis_block(text):
 
 
 def _geo():
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
     return CrystalOutputParser(str(find_data("OPT/1_dia_opt_rev1.out"))).parse()
 
 
 def _write(tmp_path, functional, method, key, libdir, name):
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 
     geo = _geo()
     settings = dict(geo)
@@ -52,7 +52,7 @@ PATHS = [(f, m, k) for f, m in (("RHF", "HF"), ("UHF", "HF"), ("PBE", "DFT"))
 def test_library_basis_ends_with_one_99_0(tmp_path, functional, method, key):
     from conftest import REPO_ROOT
 
-    lib = REPO_ROOT / "Crystal_d12" / "basis_sets" / TZ_DZ
+    lib = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / TZ_DZ
     text = _write(tmp_path, functional, method, key, lib, "x.d12")
     block = _basis_block(text)
     assert block[-1].split() == ["99", "0"], block[-3:]
@@ -63,7 +63,7 @@ def test_a_record_that_already_ends_with_99_0_gets_no_second(monkeypatch):
     """basis_file_check refuses such a record today; the writer still adds no second one."""
     import io
 
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 
     monkeypatch.setattr(M.basis_library, "record_exists", lambda d, k: True)
     monkeypatch.setattr(M.basis_library, "read_record",
@@ -78,7 +78,7 @@ def test_a_record_that_already_ends_with_99_0_gets_no_second(monkeypatch):
 
 def test_parent_external_basis_ends_with_one_99_0(tmp_path):
     """use_original_external_basis: the parent's records, then one "99 0"."""
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
 
     geo = _geo()
     records = ["6 1", "0 0 1 2.0 1.0", " 1.0 1.0"]

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "FIX-P1-builder-fetch-manual",
+  "status": "listed",
+  "phase": "FIX-P1",
+  "wp": "FIX-P1b",
+  "title": "the Builder's fetch kinds start with the preview's Auto-update off and a Fetch button",
+  "what_changes": "The Builder dialog's preview updated by itself for every kind (Auto-update on by default). For a fetch kind (Crystal from COD, Structure from the PDB, Predicted protein from AlphaFold DB, Crystal from OQMD, Crystal from Materials Project and its non-commercial variant, Search open databases) each preview is a request to an outside server, so every change of an id or an element list sent one. These kinds now start with the Auto-update switch off and an update button named Fetch: nothing is asked until Fetch is pressed. The switch is kept and remembered for the fetch kinds apart from the other kinds, which stay automatic. Create still builds what the fields say.",
+  "upgrading": "The Builder's fetch kinds (COD, OQMD, the Materials Project, AlphaFold DB, the PDB and the open-database search) start with the preview's Auto-update switch off: press Fetch to preview, or turn the switch on (it is remembered for these kinds); every other kind still previews by itself.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-12",
+    "quote": "Q-B4 a",
+    "answered_at": "2026-11-12T14:36:30Z",
+    "question": "Recommend: the Builder's fetch kinds (COD, OQMD, Materials Project, AlphaFold DB, the PDB, the open-database search) start with the preview's Auto-update switch off, keeping the switch, with \"Fetch\" as their update button.",
+    "option": "(a, recommended) the fetch kinds start with Auto-update off, the switch kept, \"Fetch\" as the update button; every other kind stays automatic",
+    "source": "Marcus's round 86 answers (2026-11-12T14:36:30Z), item Q-B4; it replaces round 59's \"always automatic\" preview for these kinds only"
+  },
+  "golden": {},
+  "cases": [
+    {"id": "cod-starts-manual", "kind": "constructed", "call": "listed_fix_p1b:preview_start", "text": "fetch.cod",
+     "text_file": null, "args": [], "kwargs": {}, "before": [true, "Update preview"], "expect": [false, "Fetch"]},
+    {"id": "search-starts-manual", "kind": "constructed", "call": "listed_fix_p1b:preview_start", "text": "fetch.search",
+     "text_file": null, "args": [], "kwargs": {}, "before": [true, "Update preview"], "expect": [false, "Fetch"]},
+    {"id": "mp-starts-manual", "kind": "constructed", "call": "listed_fix_p1b:preview_start", "text": "fetch.mp",
+     "text_file": null, "args": [], "kwargs": {}, "before": [true, "Update preview"], "expect": [false, "Fetch"]},
+    {"id": "tube-stays-automatic", "kind": "constructed", "call": "listed_fix_p1b:preview_start", "text": "nano.tube",
+     "text_file": null, "args": [], "kwargs": {}, "before": [true, "Update preview"], "expect": [true, "Update preview"],
+     "note": "every other kind stays automatic"}
+  ],
+  "not_changed": [
+    {"site": "Create (the dialog's build button)", "why": "it builds what the fields say whether or not a preview ran, as with Auto-update off for any kind"},
+    {"site": "mace build run and the Builder MCP tools", "why": "they have no preview: a run asks the database once, when it is run"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {"test": "tests/gui/test_bld_fetch_auto_e2e.py"}
+}

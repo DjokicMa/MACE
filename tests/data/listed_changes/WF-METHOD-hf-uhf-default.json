@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "id": "WF-METHOD-hf-uhf-default",
+  "status": "listed",
+  "phase": "P1-B",
+  "wp": "WF-METHOD",
+  "title": "Plain Hartree-Fock defaults to UHF with spin on in every route",
+  "what_changes": "mace convert's and opt2d12's Hartree-Fock list (d12_interactive.configure_method, 'Select Hartree-Fock method') defaulted to 1, RHF, whatever the spin; the workflow planner wrote UHF for plain Hartree-Fock with spin on (FIX10-planner-spin). Now, with no parent method to keep, Enter picks UHF when spin polarization is on and RHF when it is off, and the list says so: 'Default: UHF (spin-polarized default)' above the prompt '(default: 2)'. opt2d12 knows spin from the parent; mace convert asks spin after the method, so its default is UHF (spin on is the default) and an Enter there is settled once spin is known: a later 'no' to spin polarization gives RHF, with the line 'Hartree-Fock method: RHF (the default without spin polarization)' (NewCifToD12.main, d12_interactive.resolve_hf_default). A typed RHF or UHF is never switched; a parent's RHF or UHF stays the default (follow-ups keep the parent's); the composites' list (HF3C, HFSOL3C) keeps entry 1. The GUI Setup, which runs these menus, shows UHF as the Hartree-Fock default. configure_method takes a keyword-only hf_default (the planner passes UHF).",
+  "upgrading": "Plain Hartree-Fock defaults to UHF when spin polarization is on (the default) in `mace convert`, `mace opt2d12` and the GUI, as `mace workflow` already did: pressing Enter at the Hartree-Fock method list now writes UHF, or RHF when spin polarization is off; a typed RHF and a parent's RHF are kept.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-10",
+    "quote": "H1 a",
+    "answered_at": "2026-11-10T13:40:33Z",
+    "question": "H1: with spin on (the default), should plain HF default to UHF in `mace convert`: (a, recommended) UHF when spin is on, in every route; (b) keep RHF in `mace convert`, change the planner.",
+    "option": "(a, recommended) UHF when spin is on, in every route",
+    "source": "Marcus, 2026-11-10, round 74, \"H1 a\" (the question and option quoted here): with spin on, plain Hartree-Fock defaults to UHF in every route, RHF with spin off"
+  },
+  "golden": {
+    "item_09": [
+      "cif2d12-OPT@a-functional=UHF",
+      "cif2d12-OPT@a-method=HF",
+      "known__cif2d12@exclusive",
+      "known__opt2d12@exclusive"
+    ]
+  },
+  "cases": [
+    {
+      "id": "convert-enter",
+      "kind": "constructed",
+      "call": "listed_wf_method:hf_default",
+      "text": "1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "mace convert's menus (from a CIF, spin asked later): 1 Hartree-Fock, Enter, Enter",
+      "before": {
+        "hf_method": "RHF",
+        "default_line": null
+      },
+      "expect": {
+        "hf_method": "UHF",
+        "default_line": "Default: UHF (spin-polarized default)"
+      }
+    },
+    {
+      "id": "opt2d12-spin-parent",
+      "kind": "constructed",
+      "call": "listed_wf_method:hf_default",
+      "text": "1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "spin": true
+      },
+      "note": "opt2d12 from a spin-polarized DFT parent: 1 Hartree-Fock, Enter, Enter",
+      "before": {
+        "hf_method": "RHF",
+        "default_line": null
+      },
+      "expect": {
+        "hf_method": "UHF",
+        "default_line": "Default: UHF (spin-polarized default)"
+      }
+    },
+    {
+      "id": "opt2d12-closed-shell-parent",
+      "kind": "constructed",
+      "call": "listed_wf_method:hf_default",
+      "text": "1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "spin": false
+      },
+      "note": "a closed-shell parent: RHF, unchanged",
+      "before": {
+        "hf_method": "RHF",
+        "default_line": null
+      },
+      "expect": {
+        "hf_method": "RHF",
+        "default_line": null
+      }
+    },
+    {
+      "id": "typed-rhf-kept",
+      "kind": "constructed",
+      "call": "listed_wf_method:hf_default",
+      "text": "1\n1\n1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the user's RHF (1, 1, 1) is never switched",
+      "before": {
+        "hf_method": "RHF",
+        "default_line": null
+      },
+      "expect": {
+        "hf_method": "RHF",
+        "default_line": "Default: UHF (spin-polarized default)"
+      }
+    },
+    {
+      "id": "convert-deck-enter",
+      "kind": "constructed",
+      "call": "listed_wf_method:convert_hf",
+      "text": "{\"^Do you want to use these default settings\": \"n\", \"^Select method type\": \"1\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "mace convert of MgO.cif, Hartree-Fock and Enter everywhere else (spin on): the saved options and the deck's UHF",
+      "before": {
+        "hf_method": "RHF",
+        "uhf_line": false
+      },
+      "expect": {
+        "hf_method": "UHF",
+        "uhf_line": true
+      }
+    },
+    {
+      "id": "convert-deck-spin-off",
+      "kind": "constructed",
+      "call": "listed_wf_method:convert_hf",
+      "text": "{\"^Do you want to use these default settings\": \"n\", \"^Select method type\": \"1\", \"^Use these default advanced settings\": \"n\", \"^Use spin-polarized\": \"n\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "Enter at the Hartree-Fock list, then spin off: settled to RHF once spin is known",
+      "before": {
+        "hf_method": "RHF",
+        "uhf_line": false
+      },
+      "expect": {
+        "hf_method": "RHF",
+        "uhf_line": false
+      }
+    },
+    {
+      "id": "convert-deck-typed-rhf",
+      "kind": "constructed",
+      "call": "listed_wf_method:convert_hf",
+      "text": "{\"^Do you want to use these default settings\": \"n\", \"^Select method type\": \"1\", \"^Select Hartree-Fock method\": \"1\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a typed RHF with spin on stays RHF (never a silent switch)",
+      "before": {
+        "hf_method": "RHF",
+        "uhf_line": false
+      },
+      "expect": {
+        "hf_method": "RHF",
+        "uhf_line": false
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/codes/crystal/d12/d12_config.py config_to_cif_options and CRYSTALOptToD12.py's config route (an options or config file naming method HF with no HF method: RHF)",
+      "why": "files, not the menus: an options file that names HF without RHF or UHF follows spin polarization too, a listed change of its own (FIX-P1-hf-options-file; Marcus, 2026-11-12, \"Q-HF b\")"
+    },
+    {
+      "site": "the workflow planner (FIX10-planner-spin)",
+      "why": "already UHF with spin on"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "29249609: d12_interactive.py:1308 (the HF list's default '1', RHF); planner.py:939-941 (UHF with spin on)",
+    "manual": "CRYSTAL23 user manual: RHF [default] p. 123; UHF, Hamiltonian for open-shell systems, p. 131",
+    "golden": "item 9 check run at 4269ef9f on dev-intel18 against the base run golden-base/p1/item_09 (29249609, same node): four ids move, two classes. H-9a, the Hartree-Fock walks: cif2d12-OPT@a-method=HF (Enter at the list: deck RHF -> UHF, answers.json functional/hf_method, the summary line, the prompt '(default: 1)' -> '(default: 2)' and the line 'Default: UHF (spin-polarized default)'), cif2d12-OPT@a-functional=UHF (the typed UHF: the prompt and the default line only, deck unchanged). H-9b, the static scan of the CLI questions (tests/gui/cli_prompts.py): known__cif2d12@exclusive and known__opt2d12@exclusive, the Hartree-Fock method question read by _hf_method_choice (func, its prompt rendered without get_user_choice's ' (default: X): ' suffix, the default line in its text); the known pattern 'Select Hartree-Fock method' is unchanged. Items 5 (36) and 16 (73) same."
+  }
+}

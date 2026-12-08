@@ -1,0 +1,121 @@
+{
+ "schema": 1,
+ "id": "NAMES-S70-workflow-two-steps-of-one-material",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-b2",
+ "title": "An OPT deck and an SP deck of one material given together run as its two steps",
+ "what_changes": "1.1.6 refused every such pair with 'give the same material name; rename one' (at the launch). Two decks of one name whose calculation types differ are compared (names_join.same_material: the same starting structure, a lineage record, or one deck's finished output ending in the other's structure); in a workflow file and in mace submit --progress the pair runs as one material: the OPT deck first, then the SP step with the SP deck's settings on the optimized structure, as the table shows before anything is written (mace workflow --spec, its plan and launch: exit status 0; mace submit --progress: 0; one job). When MACE cannot show they hold one structure, both are refused with the other sentence. The GUI's workflow builder still refuses same-named files before it writes a spec.",
+ "upgrading": "An OPT deck and an SP deck of one material given together (in a workflow file, `mace submit --progress` or the GUI's workflow builder) now run as its two steps, the OPT first, when MACE can show they hold one structure; 1.1.6 refused every such pair with 'give the same material name; rename one'.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "A b\nB idk mace should be smart enough to see if the material was the same material but diff calc types, whether its 1 word calc type difference, or if its the name with a long string as a manual made followup\nC a",
+  "answered_at": "2026-11-26T04:35:00Z",
+  "question": "The three questions of CRT2-NAMES 8",
+  "source": "Marcus Djokic, 2026-11-26 04:35Z, round 252 (MARCUS_RULINGS.md), B: the design delegated; the wording delegated by round 238 (S-70, its first bracket on the workflow file and mace submit --progress routes)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "workflow-file-opt-and-sp-deck",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:decks",
+   "text": "spec",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "kind": "opt-sp"
+   },
+   "before": {
+    "exit": [
+     0,
+     0,
+     1
+    ],
+    "runs": [],
+    "jobs": 0,
+    "steps": false
+   },
+   "expect": {
+    "exit": [
+     0,
+     0,
+     0
+    ],
+    "runs": [
+     "NiO"
+    ],
+    "jobs": 1,
+    "steps": false
+   }
+  },
+  {
+   "id": "submit-progress-opt-and-sp-deck",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:decks",
+   "text": "progress",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "kind": "opt-sp"
+   },
+   "before": {
+    "exit": [
+     1
+    ],
+    "runs": [],
+    "jobs": 0,
+    "steps": false
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "runs": [
+     "NiO"
+    ],
+    "jobs": 1,
+    "steps": false
+   }
+  },
+  {
+   "id": "builder-runs-the-pair-as-two-steps",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/workflow_build.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "# T-N1 as the file list's table (File, Runs as, Why): shown only when the rule acted"
+    ]
+   },
+   "before": [
+    false
+   ],
+   "expect": [
+    true
+   ],
+   "note": "the builder's plan holds the pair as two steps, and a pair not shown to be one structure is named and not started: tests/gui/test_names_builder_api.py"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a byte copy of an OPT deck under an SP name",
+   "why": "two OPT decks: S-55's rule, named apart"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-b2 step 0 (c): 1.1.6 refused the pair with 'give the same material name; rename one' (exit 1 at the launch)",
+  "commits": "NAMES-b2 a8c8592dc (and its test commits), merged in f57b399bf; NAMES-b3 3518329ac, merged in b9dcbd352",
+  "tests": [
+   "tests/test_names_workflow_d12.py",
+   "tests/test_workflow_first_step_folder.py"
+  ],
+  "sentence": "S-70 (first bracket; the builder clause waits)",
+  "builder": "NAMES-e2, merged in the pair of waves 10 and 11"
+ }
+}

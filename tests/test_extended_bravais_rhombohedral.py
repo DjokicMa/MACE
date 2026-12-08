@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import d3_kpoints
-from d3_kpoints import get_extended_bravais, get_seekpath_full_kpath
+from mace.codes.crystal.d3 import d3_kpoints
+from mace.codes.crystal.d3.d3_kpoints import get_extended_bravais, get_seekpath_full_kpath
 
 DATA = Path(__file__).parent / "data" / "opt_restart"
 R_GROUPS = [146, 148, 155, 160, 161, 166, 167]

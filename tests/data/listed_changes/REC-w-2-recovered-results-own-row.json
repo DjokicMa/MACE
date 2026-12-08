@@ -1,0 +1,111 @@
+{
+ "schema": 1,
+ "id": "REC-w-2-recovered-results-own-row",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "REC-w",
+ "title": "the results of a recovered run are stored on its own row, not on the run it superseded",
+ "what_changes": "A recovered run submitted under the failed run's deck name in the same folder (a workflow's later step, an organized submission, and every recovered workflow row from the template fix on) writes the same output file, and both rows record it. The output scan's extraction looked the output up by its file name and took the first row: the superseded ('resubmitted') parent, so the recovered run's energies and the other extracted properties were stored on the parent and none on the completed row. The newest completed row owns a finished output now, else the newest row that is not superseded. A completed run extracted again still finds itself, also when a newer row of the same output is queued.",
+ "upgrading": "The results of a recovered run are now stored on its own row; before, a recovered run that kept the failed run's file names had its results stored on the superseded row.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2 of round 292: who approves an Upgrading sentence he never ruled on",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the fix of a 1.1.6 defect accepted 2026-12-05; the sentence to be checked true against the behavior that ships at integration"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "recovered-completed",
+   "kind": "constructed",
+   "call": "listed_rec_w:output_owner",
+   "text": "/work/step_002_SP/NiO_sp/NiO_sp.out",
+   "text_file": null,
+   "args": [
+    [
+     "resubmitted",
+     "completed"
+    ]
+   ],
+   "kwargs": {},
+   "note": "1.1.6: the first row, the superseded one",
+   "before": 0,
+   "expect": 1
+  },
+  {
+   "id": "recovered-before-the-scan",
+   "kind": "constructed",
+   "call": "listed_rec_w:output_owner",
+   "text": "/work/step_002_SP/NiO_sp/NiO_sp.out",
+   "text_file": null,
+   "args": [
+    [
+     "resubmitted",
+     "submitted"
+    ]
+   ],
+   "kwargs": {},
+   "note": "the scan has not marked it completed",
+   "before": 0,
+   "expect": 1
+  },
+  {
+   "id": "completed-alone",
+   "kind": "constructed",
+   "call": "listed_rec_w:output_owner",
+   "text": "/work/step_002_SP/NiO_sp/NiO_sp.out",
+   "text_file": null,
+   "args": [
+    [
+     "completed"
+    ]
+   ],
+   "kwargs": {},
+   "note": "unchanged",
+   "before": 0,
+   "expect": 0
+  },
+  {
+   "id": "completed-then-queued-again",
+   "kind": "constructed",
+   "call": "listed_rec_w:output_owner",
+   "text": "/work/step_002_SP/NiO_sp/NiO_sp.out",
+   "text_file": null,
+   "args": [
+    [
+     "completed",
+     "pending"
+    ]
+   ],
+   "kwargs": {},
+   "note": "unchanged: the finished output is the completed run's",
+   "before": 0,
+   "expect": 0
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/queue/manager.py register lookup by input_file (status IN pending, submitted, running, newest first)",
+   "why": "a superseded row is never active: it cannot be taken"
+  },
+  {
+   "site": "mace/queue/manager.py _DeckIndex and _copy_source (input_file sets)",
+   "why": "they read every recorded input or its material, not one row"
+  },
+  {
+   "site": "mace/database/populate_completed_jobs.py (the scan's own row matching)",
+   "why": "outside this change: it marks the recovered run completed by its job id"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "cause": "mace/queue/manager.py _find_calculation_by_output_file: SELECT * FROM calculations WHERE output_file = ? and the first row (1.1.6 :446, F(11) and 535a16ef2 :584)",
+  "reachable_in_1_1_6": "tests/test_recovery_workflow_dir.py::test_submission_target_takes_the_recorded_folder at 1.1.6 pins a recovered step-2 SP's deck as its parent's A_sp.d12",
+  "seen": "MAG-n1b (briefs/MAG/MAG-n1.handoff.md, CURRENT STATE, second stretch)",
+  "test": "tests/test_recovery_workflow_rows.py: the owner cases red at 1.1.6 b2eb67b9e, F(11) 9a08a160d and the branch; green after",
+  "golden": "golden {}: no golden case extracts a recovered run"
+ }
+}

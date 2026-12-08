@@ -120,8 +120,10 @@ def test_cancel_with_an_unreadable_database_asks_slurm(tmp_path):
 def test_without_slurm(tmp_path):
     root = tmp_path / "p"
     root.mkdir()
+    # the backend this test means: no SLURM tools and no local queue (its folder below os.devnull, as the suite
+    # default), so it holds with the default off too
     proc, base, _ = SU.H.start_server(root, tmp_path / "xdg", MACE_GUI_NO_WARMUP="1", PATH="/usr/bin:/bin",
-                                      MACE_GUI_TEST_HOOKS="1")
+                                      MACE_GUI_TEST_HOOKS="1", MACE_LOCAL_QUEUE_DIR="/dev/null/mace-local-queue")
     try:
         import p4util as U
         st, _, r = U.req(base, "api/jobs?refresh=1")

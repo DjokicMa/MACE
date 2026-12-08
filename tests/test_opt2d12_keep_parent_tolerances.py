@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-import d12_constants
+from mace.codes.crystal.d12 import d12_constants
 from conftest import REPO_ROOT
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -70,7 +70,7 @@ def test_enter_through_offers_and_keeps_the_parents_tolerances(si):
     r = _run(si, ["--out-file", "parent.out"], "\n" * 200)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
     assert SCF_KEEP in r.stdout
-    assert "Select SCF convergence level [1-5, default=5]" in r.stdout
+    assert "Select SCF convergence level [0-5, default=5]" in r.stdout
     # the presets keep their numbers
     assert "1. Standard - TOLINTEG: 7 7 7 7 14, TOLDEE: 7" in r.stdout
     assert "4. Custom - Set your own tolerances" in r.stdout
@@ -93,7 +93,7 @@ def test_a_preset_parent_gets_no_keep_option(tmp_path):
     r = _run(tmp_path, ["--d12-file", "parent.d12"], "\n" * 200)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
     assert "Keep the parent's - TOLINTEG" not in r.stdout
-    assert "Select SCF convergence level [1-4, default=2]" in r.stdout
+    assert "Select SCF convergence level [0-4, default=2]" in r.stdout
 
 
 def test_custom_defaults_to_the_parents_values(monkeypatch):
@@ -103,7 +103,7 @@ def test_custom_defaults_to_the_parents_values(monkeypatch):
     parent = {"TOLINTEG": "8  8 8 8 16", "TOLDEE": 9}
     assert d12_constants.configure_tolerances(calculation_type="SP", current=parent) == {
         "TOLINTEG": "8 8 8 8 16", "TOLDEE": 9}
-    assert any("Select tolerance level (1-4) [4]" in p for p in seen), seen
+    assert any("Select tolerance level (0-4) [4]" in p for p in seen), seen
     assert any("[8 8 8 8 16]" in p for p in seen) and any("TOLDEE value (integer) [9]" in p for p in seen)
     # a parent at a preset: that level is the default
     assert d12_constants.configure_tolerances(calculation_type="SP",
@@ -121,7 +121,7 @@ def test_enter_through_offers_and_keeps_the_parents_optgeom(tmp_path):
     r = _run(tmp_path, ["--d12-file", "si.d12"], "\n" * 200)
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
     assert "5. Keep the parent's - TOLDEG=0.00006, TOLDEX=0.00024, MAXCYCLE=300" in r.stdout
-    assert "Select convergence level [1-5, default=5]" in r.stdout
+    assert "Select convergence level [0-5, default=5]" in r.stdout
     assert "4. Custom - Set your own criteria" in r.stdout
     rec = _records(_deck(tmp_path))
     assert (rec["OPT TOLDEG"], rec["OPT TOLDEX"], rec["OPT MAXCYCLE"]) == ("0.00006", "0.00024", "300")

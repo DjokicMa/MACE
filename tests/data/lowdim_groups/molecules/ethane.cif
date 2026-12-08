@@ -1,0 +1,26 @@
+data_ethane
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 15.000000
+_cell_length_b 15.000000
+_cell_length_c 15.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.521748554262 0.485669748271 0.442791694678
+C2 C 0.451584779071 0.527663585063 0.503874971988
+H1 H 0.498170135202 0.482863845875 0.373992150754
+H2 H 0.583531251076 0.524131623384 0.443671873555
+H3 H 0.537411357734 0.417773699938 0.463815380987
+H4 H 0.475163198131 0.530469487458 0.572674515913
+H5 H 0.389802082257 0.489201709949 0.502994793112
+H6 H 0.435921975599 0.595559633395 0.482851285680

@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "id": "UXR2-S50-cif-export-names",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-o2",
+ "title": "File > Export Structure names a CIF by its form",
+ "what_changes": "File > Export Structure downloaded both CIF forms as <name>.cif (shell.js exportName: the stem and the format's extension). CIF (P1) is now <name>_P1.cif and CIF (Symmetrized) <name>_<Hermann-Mauguin symbol without spaces, \"/\" and \"_\">_<International Tables number>.cif, the group read from the CIF the server writes (MgO_Fm-3m_225.cif, hBN_P63mmc_194.cif); a CIF that names no group keeps <name>.cif. The downloaded bytes are unchanged.",
+ "upgrading": "File \u203a Export Structure now names a CIF by its form: `<name>_P1.cif` with every atom and `<name>_<space group>_<number>.cif` for the symmetrized cell (for example `MgO_Fm-3m_225.cif`; a structure with no space group, such as a molecule, gets no suffix). 1.1.6 named both `<name>.cif`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1 opt is the least accurate and useful for band gap, so SP is a better backup for BAND\n2 is there a way to have P1 for the unsymmetrized and for the symmetrized ones by default can specify the sym in the file name like if we want to distinguish between highly symm options from less symm options?\n3 a\n4 idk and idc, up to you\n5 b but can 1.2,0 full release fix this so we can properly export things?\n6 a\n7 a\n8 a\n9 b",
+  "answered_at": "2026-11-26T04:02:00Z",
+  "question": "Item 2: the names of the two CIF forms of File > Export Structure",
+  "source": "Marcus Djokic, 2026-11-26 04:02Z, round 247 (MARCUS_RULINGS.md), item 2: his form (the exact form read so and told to him); the wording delegated in round 238 item 2 (S-50)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "export-name-by-form",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/static/js/shell.js",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "return `${stem}_P1.cif`;",
+     "return `${stem}_${g.symbol}_${g.number}.cif`;"
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "POSCAR, XYZ and extXYZ exports, Save and Save As",
+   "why": "named as before"
+  },
+  {
+   "site": "the downloaded CIF's bytes",
+   "why": "the server's, equal to structure/export's"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/static/js/shell.js:1980-1984 and :2000 (one name for both forms), as at the wave base (the case's before, measured at 7bd38de21)",
+  "commits": "test 30bd997e0, fix c46beccfe (UXR2-o2), merged in 39c025f78",
+  "tests": [
+   "tests/gui/test_uxr2_o2_cif_names_e2e.py",
+   "tests/gui/test_files_e2e.py"
+  ],
+  "browser_note": "the download names are browser-tested only; the case reads the two name forms in the page's source",
+  "sentence": "S-50"
+ }
+}

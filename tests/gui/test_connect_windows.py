@@ -102,13 +102,19 @@ def _connect(tmp_path, fakebin, *args):
                            *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
 
 
-def test_auto_hop_does_not_fall_back_on_a_host_key_failure(tmp_path):
+@pytest.mark.parametrize("slow", ["", "sleep 1\n"], ids=["fast", "slow-node"])
+def test_auto_hop_does_not_fall_back_on_a_host_key_failure(tmp_path, slow):
     """A host-key refusal is the user's trust decision (or an attack): auto
-    stays on jump and says how to trust the node once."""
-    fakebin = _stub(tmp_path, "echo 'Host key verification failed.' >&2\nexit 255")
+    stays on jump and says how to trust the node once. "slow-node": the
+    refusal comes after a second, as from a real node, so the node probe
+    beside the connection (connect.start_node_probe) has run its own ssh."""
+    fakebin = _stub(tmp_path, slow + "echo 'Host key verification failed.' >&2\nexit 255")
     r = _connect(tmp_path, fakebin, "--gateway", GW, "--node", NODE)
     assert r.returncode == 1
-    assert len((tmp_path / "ran").read_text().splitlines()) == 1          # no nested retry
+    # the node probe's own ssh (its remote command is "bash -s", as test_connect_e2e reads it) is not a connection
+    ran = (tmp_path / "ran").read_text().splitlines()
+    probe = [x for x in ran if x.startswith("-T -o BatchMode=yes ") and x.endswith(f" {GW} bash -s")]
+    assert len(probe) <= 1 and len(ran) - len(probe) == 1, ran            # no nested retry
     assert f"ssh -J {GW} me@{NODE} true" in r.stdout and "--hop nested" in r.stdout   # the gateway's user
 
 

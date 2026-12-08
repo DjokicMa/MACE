@@ -153,7 +153,7 @@ def test_tau_group_fit_and_transport_relaxtim(launched):
     band_dat = Path(band["input_file"]).with_name(Path(band["input_file"]).stem + ".BAND.DAT")
     doss_dat = Path(doss["input_file"]).with_name(Path(doss["input_file"]).stem + ".DOSS.DAT")
     m, md, _, _ = resolve_masses("auto", "electron", "x", 3, band=band_dat, dos=doss_dat)
-    tau = dpt.estimate(3, m, ft["E1_eV"], ft["C"], 300.0, None, carrier="electron", axis="x", m_dos=md)["tau_fs"]
+    tau = dpt.estimate(3, m, ft["E1_eV"], ft["C"], 298.15, None, carrier="electron", axis="x", m_dos=md)["tau_fs"]
     assert summary["computed_fs"] == pytest.approx(tau, rel=1e-9)
 
     (tr,) = _of(db, "TRANSPORT")

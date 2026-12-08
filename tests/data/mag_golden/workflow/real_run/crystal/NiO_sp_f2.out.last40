@@ -1,0 +1,40 @@
+                  3 NI   (  1  0  0)     6.824     3.611    -0.000
+                  1 O    (  0  0 -1)     7.880     4.170     0.000
+                  1 O    ( -1 -1  0)     7.880     4.170    -0.000
+                  4 NI   (  0  0 -1)     8.810     4.662    -0.000
+
+ ATOM A   2 O    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  4 NI   (  0  0  0)     3.940     2.085     0.010
+                  1 O    (  0  0  0)     5.572     2.949     0.000
+                  4 NI   ( -1  0  0)     6.824     3.611     0.000
+                  2 O    (  0  0 -1)     7.880     4.170    -0.000
+                  2 O    ( -1 -1  0)     7.880     4.170     0.000
+                  3 NI   (  0  0  1)     8.810     4.662     0.000
+
+ ATOM A   3 NI   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 O    (  0  0  0)     3.940     2.085    -0.010
+                  4 NI   (  0  0  0)     5.572     2.949     0.000
+                  1 O    ( -1  0  0)     6.824     3.611    -0.000
+                  3 NI   (  0  0 -1)     7.880     4.170     0.000
+                  3 NI   ( -1 -1  0)     7.880     4.170     0.000
+                  2 O    (  0  0 -1)     8.810     4.662     0.000
+
+ ATOM A   4 NI   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  2 O    (  0  0  0)     3.940     2.085     0.010
+                  3 NI   (  0  0  0)     5.572     2.949     0.000
+                  2 O    (  1  0  0)     6.824     3.611     0.000
+                  4 NI   (  0  0 -1)     7.880     4.170    -0.000
+                  4 NI   ( -1 -1  0)     7.880     4.170    -0.000
+                  1 O    (  0  0  1)     8.810     4.662    -0.000
+ EIGENVECTORS IN FORTRAN UNIT 10
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      375.69 TCPU      374.43
+ EEEEEEEEEE TERMINATION  DATE 05 12 2026 TIME 01:32:04.4
+NODE    0 CPU TIME =       374.429
+NODE    1 CPU TIME =       374.640
+NODE    2 CPU TIME =       374.507
+NODE    3 CPU TIME =       374.708
+NODE    4 CPU TIME =       374.423
+NODE    5 CPU TIME =       374.623
+NODE    6 CPU TIME =       374.562
+NODE    7 CPU TIME =       374.801
+    TOTAL CPU TIME =      2996.693

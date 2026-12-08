@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "id": "FIX-P1-hf-options-file",
+ "status": "listed",
+ "phase": "P1",
+ "wp": "FIX-P1d",
+ "title": "An options file that names Hartree-Fock without RHF or UHF follows spin polarization",
+ "what_changes": "A saved options file (mace convert's --options_file, mace opt2d12's --config-file) with \"method\": \"HF\" and neither hf_method nor functional read RHF, 1.1.6's meaning, also when spin polarization was on, so a spin-polarized file gave a closed-shell Hartree-Fock deck. Both readers (d12_config.config_to_cif_options and CRYSTALOptToD12's config route, through one function, d12_config.hf_without_method) now read UHF when spin polarization is on and RHF when it is off, as plain Hartree-Fock defaults in every route since WF-METHOD-hf-uhf-default, and print one note saying which: \"Note: the options file names HF without RHF or UHF: UHF, as spin polarization is on (1.1.6 read RHF); set hf_method to choose\". opt2d12 takes the spin from the file, else from the parent; mace convert from the file (closed shell without one, its reader's default). A file that names RHF, UHF, HF3C or HFSOL3C is read as before. RHF is CRYSTAL23's default Hamiltonian (no keyword), UHF its keyword (manual p. 131).",
+ "upgrading": "An options file saved before 1.2.0 that says \"method\": \"HF\" without RHF or UHF now reads UHF when spin polarization is on (it read RHF), and says so; set \"hf_method\": \"RHF\" to keep a closed-shell deck.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-12",
+  "quote": "Q-HF b",
+  "answered_at": "2026-11-12T14:36:30Z",
+  "question": "Q-HF: an options file saved before 1.1.7 that says method: HF and names neither RHF nor UHF: (a, recommended) keep RHF with a note, so old answer files give the same deck; (b) follow spin polarization, so UHF when spin is on, with an Upgrading line.",
+  "option": "(b) follow spin polarization, so UHF when spin is on, with an Upgrading line",
+  "source": "Marcus, 2026-11-12, round 86, \"Q-HF b\"; with round 74's \"H1 a\" (2026-11-10): plain Hartree-Fock defaults to UHF with spin on, RHF with it off, in every route"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "opt2d12-spin-on",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:hf_config_hamiltonian",
+   "text": "{\"calculation_type\": \"SP\", \"method\": \"HF\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the spin-polarized diamond parent (SPIN), a file naming HF only",
+   "before": "RHF",
+   "expect": "UHF"
+  },
+  {
+   "id": "opt2d12-spin-off",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:hf_config_hamiltonian",
+   "text": "{\"calculation_type\": \"SP\", \"method\": \"HF\", \"spin_polarized\": false}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the file turns spin polarization off: RHF, as before",
+   "before": "RHF",
+   "expect": "RHF"
+  },
+  {
+   "id": "convert-spin-on",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:cif2d12_hf_method",
+   "text": "{\"calculation_type\": \"SP\", \"method\": \"HF\", \"basis_set\": \"POB-TZVP-REV2\", \"spin_polarized\": true}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "mace convert's reader of the same file",
+   "before": "RHF",
+   "expect": "UHF"
+  },
+  {
+   "id": "convert-named-rhf",
+   "kind": "constructed",
+   "call": "listed_fix_p1d:cif2d12_hf_method",
+   "text": "{\"calculation_type\": \"SP\", \"method\": \"HF\", \"basis_set\": \"POB-TZVP-REV2\", \"spin_polarized\": true, \"hf_method\": \"RHF\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a file that names RHF keeps it",
+   "before": "RHF",
+   "expect": "RHF"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the HF method lists of mace convert, opt2d12 and the planner",
+   "why": "WF-METHOD-hf-uhf-default already defaults them to UHF with spin on"
+  },
+  {
+   "site": "a file naming RHF, UHF, HF3C or HFSOL3C (hf_method or functional)",
+   "why": "read as written"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "manual": "CRYSTAL23 manual: RHF is the default Hamiltonian (p. 123), UHF the keyword for open-shell systems (p. 131)",
+  "tests": "tests/test_opt2d12_hf_config.py's batch parents carry no spin flag, so they still read RHF"
+ }
+}

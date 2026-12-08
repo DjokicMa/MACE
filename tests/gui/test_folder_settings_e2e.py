@@ -1,7 +1,7 @@
 """Folder settings in the Settings dialog (MACE 1.1.6), with real clicks: the
 badge of each value's layer (This folder, This session, Mine), a change to
 a value the folder sets staying in the session (never in gui.json or the
-folder's file), Save to this folder, Save as my default, Reset to my
+folder's file), Save to This Folder, Save as My Default, Reset to My
 default, the "This folder" section, and a folder without a file showing no
 badges at all."""
 import json
@@ -95,17 +95,17 @@ def test_layers_badges_and_actions(served):
     H.wait(drv, "return !!document.querySelector(\"#settings [data-layer-row='atomScale'] .set-src[data-src=session]\")", 5)
     flush(drv)
     assert "atomScale" not in user_file(xdg) and "atom_scale = 0.5" in f.read_text()
-    # Save to this folder
+    # Save to This Folder
     click(drv, css(drv, "#settings [data-layer-row='atomScale'] [data-layer=folder]"))
     assert wait_for(lambda: "atom_scale = 0.7" in f.read_text()), f.read_text()
     assert f.read_text().startswith("# our group's choices")
     H.wait(drv, "return document.querySelector(\"#settings [data-layer-row='atomScale'] .set-src\").dataset.src === 'folder'", 5)
-    # Save as my default: into gui.json; the folder's value still applies here
+    # Save as My Default: into gui.json; the folder's value still applies here
     click(drv, css(drv, "#settings [data-layer-row='projection'] [data-layer=mine-save]"))
     flush(drv)
     assert wait_for(lambda: user_file(xdg).get("projection") == "perspective")
     assert badge(drv, "projection") == "This folder"
-    # Reset to my default: out of the folder's file; the user's own value applies
+    # Reset to My Default: out of the folder's file; the user's own value applies
     drv.execute_script("window.__mace.settings.set('labels', 'element')")       # an ordinary change: Mine
     flush(drv)
     assert wait_for(lambda: user_file(xdg).get("labels") == "element")
@@ -113,7 +113,7 @@ def test_layers_badges_and_actions(served):
     assert wait_for(lambda: "atom_scale = 0.7" not in f.read_text())
     H.wait(drv, "return window.__mace.settings.get('atomScale') === 0.4", 5)
     assert badge(drv, "atomScale") == "Built-in" and badge(drv, "labels") == "Mine"
-    # Save to this folder on a value the folder does not set yet (shown on hover)
+    # Save to This Folder on a value the folder does not set yet (shown on hover)
     click(drv, css(drv, "#settings [data-layer-row='labels'] [data-layer=folder]"))
     assert wait_for(lambda: 'labels = "element"' in f.read_text())
     H.wait(drv, "return document.querySelector(\"#settings [data-layer-row='labels'] .set-src\").dataset.src === 'folder'", 5)

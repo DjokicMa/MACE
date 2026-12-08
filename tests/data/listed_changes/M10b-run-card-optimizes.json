@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "M10b-run-card-optimizes",
+ "status": "listed",
+ "phase": "P6",
+ "wp": "FIX-M10b",
+ "title": "the run card of a geometry optimization says what was optimized",
+ "what_changes": "mace/gui/runinfo.py meta_job gains opt_target, shown as the run card's 'Optimizes' row after 'Calculation' (mace/gui/static/js/shell.js runCard). For an optimization output (detect.is_optimization_output) it is d12_constants.opt_target of the optimization type: the type of the run's deck beside the output (<stem>.d12, read by settings_extractor._extract_optimization_parameters, the settings the database stores: FULLOPTG, CELLONLY, ATOMONLY), else the output's 'INFORMATION **** FULLOPTG|ATOMONLY|CELLONLY|ITATOCEL|CVOLOPT|INTREDUN ****' line; with neither, the NEW DEFAULT line 'OPTGEOM OPTIMIZES BOTH ATOMIC COORDINATES AND CELL PARAMETERS' (or the deck's bare OPTGEOM) reads opt_target(None), 'cell and atoms (CRYSTAL's default)'. Any other run: no row (null). Display only: no deck, plan, stored value or CLI output changes.",
+ "upgrading": "The run card of a geometry optimization says what was optimized: cell and atoms, atoms only or cell only (a bare OPTGEOM is CRYSTAL's default, cell and atoms).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "Sure though in the prompts and such it should be clear what exactly is getting optimized, cell vs atoms vs cell and atoms",
+  "answered_at": "2026-10-30T12:58:23Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md:16"
+ },
+ "golden": {},
+ "cases": [
+  {"id": "diamond-opt-with-deck", "kind": "suite", "call": "test_fix_m10b_run_card:optimizes", "text": null,
+   "text_file": "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12", "args": ["examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz"], "kwargs": {},
+   "note": "3D; the deck's FULLOPTG", "before": null, "expect": "cell and atoms"},
+  {"id": "ec-opt-with-deck", "kind": "suite", "call": "test_fix_m10b_run_card:optimizes", "text": null,
+   "text_file": "examples/suite/5-molecule-0d/EC/OPT/EC_opt.d12", "args": ["examples/suite/5-molecule-0d/EC/OPT/EC_opt.out.xz"], "kwargs": {},
+   "note": "0D; the deck's FULLOPTG", "before": null, "expect": "cell and atoms"},
+  {"id": "diamond-opt-without-deck", "kind": "suite", "call": "test_fix_m10b_run_card:optimizes", "text": null,
+   "text_file": "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12", "args": ["examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz"], "kwargs": {"deck": false},
+   "note": "no deck beside the output: the output's INFORMATION **** FULLOPTG **** line", "before": null, "expect": "cell and atoms"},
+  {"id": "diamond-sp", "kind": "suite", "call": "test_fix_m10b_run_card:optimizes", "text": null,
+   "text_file": "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12", "args": ["examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz"], "kwargs": {},
+   "note": "not an optimization: no row", "before": null, "expect": null}
+ ],
+ "not_changed": [
+  {"site": "Crystal_d12/d12_constants.py opt_target, describe_opt_type", "why": "P6-E's table (P6-E-opt-labels), read as it is"},
+  {"site": "mace/codes/crystal/settings_extractor.py _extract_optimization_parameters", "why": "the database's deck reader, used as it is (one path with the stored settings)"},
+  {"site": "the run card's 'Calculation' row (completion_checker.determine_completed_subtype)", "why": "unchanged; the new row sits after it"}
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "suite": "all 7 example-suite CRYSTAL23 OPT outputs (SOD, diamond, 4LG_AA, graphene, hBN, polyacetylene, EC) print 'INFORMATION **** NEW DEFAULT **** OPTGEOM OPTIMIZES BOTH ATOMIC COORDINATES AND CELL PARAMETERS' and 'INFORMATION **** FULLOPTG **** FULL OPTIMIZATION (ATOMS AND CELL PARAMETERS)'; each deck has OPTGEOM FULLOPTG",
+  "output_echo": "CRYSTAL23 outputs do not echo the OPTGEOM block: _extract_optimization_parameters on an .out returns {}, on the .d12 the type",
+  "tests": "tests/test_fix_m10b_run_card.py (the 7 runs with and without their decks, a CELLONLY deck, the NEW DEFAULT line alone, an SP); tests/gui/test_run_analysis_e2e.py::test_run_card_and_problems (the row on the card)"
+ }
+}

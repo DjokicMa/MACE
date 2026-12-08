@@ -26,7 +26,7 @@ def script(directives, body="export JOB={job}\nexport scratch=$SCRATCH/crys23\ne
 
 
 BASE = ["-J {job}", "-o {job}-%J.o", "--cpus-per-task=1", "--ntasks=32",
-        "-A mendoza_q # or general", "-N 1", "-t 7-00:00:00", "--mem-per-cpu=5G"]
+        "-A lab_q # or general", "-N 1", "-t 7-00:00:00", "--mem-per-cpu=5G"]
 
 
 def member(tmp_path, job, directives=None, body=None, subdir=None):
@@ -49,7 +49,7 @@ def test_directives_leading_block_only():
 
 @pytest.mark.parametrize("a,b", [
     (["-t 7-00:00:00"], ["--time=7-00:00:00"]),
-    (["-A mendoza_q # or general"], ["--account mendoza_q"]),
+    (["-A lab_q # or general"], ["--account lab_q"]),
     (["-n 32", "-N 1"], ["--nodes=1", "--ntasks=32"]),
     (["-J a", "-o a-%J.o", "--mem=5G"], ["-J b", "-o b-%J.o", "--mem=5G"]),
 ])
@@ -122,7 +122,7 @@ def test_wrapper_manifest_and_throttle(tmp_path):
     assert "#SBATCH --array=0-3%2" in text
     assert "#SBATCH -J mace_arr_sp_0" in text
     assert "#SBATCH -e" not in text
-    assert "#SBATCH -A mendoza_q # or general" in text
+    assert "#SBATCH -A lab_q # or general" in text
     assert "-J m0" not in text and "m0-%J.o" not in text
     assert subprocess.run(["bash", "-n", str(p.wrapper)]).returncode == 0
     rows = ja.read_manifest(p.manifest)
@@ -220,7 +220,7 @@ def test_no_sbatch_at_all_when_the_tasks_exceed_the_budget_and_nobody_holds_them
     """Without a caller that holds the rest (on_overflow), a wave that does
     not fit in the queue budget is refused before any sbatch."""
     fake = FakeSlurm(tmp_path / "slurm", {"assoc_mgr":
-        "ClusterName=c Account=mendoza_q UserName=tester(1) ID=1\n"
+        "ClusterName=c Account=lab_q UserName=tester(1) ID=1\n"
         "    MaxJobs=520(3) MaxSubmitJobs=1000(898) MaxWallPJ="})
     _fake_env(monkeypatch, fake)
     _queue_with(fake, 898)                    # budget 1000 - 100 = 900: two slots free
@@ -234,7 +234,7 @@ def test_no_sbatch_at_all_when_the_tasks_exceed_the_budget_and_nobody_holds_them
 
 def test_the_tasks_that_fit_are_submitted_and_the_rest_handed_back(tmp_path, monkeypatch):
     fake = FakeSlurm(tmp_path / "slurm", {"assoc_mgr":
-        "ClusterName=c Account=mendoza_q UserName=tester(1) ID=1\n"
+        "ClusterName=c Account=lab_q UserName=tester(1) ID=1\n"
         "    MaxJobs=520(3) MaxSubmitJobs=1000(898) MaxWallPJ="})
     _fake_env(monkeypatch, fake)
     _queue_with(fake, 898)
@@ -354,6 +354,12 @@ def test_real_job_script_in_a_task_falls_back_to_its_own_scratch(tmp_path):
                                      "SLURM_NTASKS": "1", "MACE_LOCAL_RUN": "1",
                                      "TMPDIR": str(tmp_path / "tmpdir")})
     env.pop("SLURM_JOB_ID")  # no callback: the LOCAL RUN guard ends the script
+    # The task script runs under bash --login, whose /etc/profile on a RHEL node sets USER from `id -un` (and MSU
+    # HPCC's /etc/profile.d/hpcc.sh sets SCRATCH from it), and MSU HPCC has /mnt/scratch/<that user> (fallback 1).
+    # The job's own ~/.bash_profile, read after both, gives back the case's USER, which has no scratch folder, and
+    # its empty SCRATCH: fallback 1 is unusable on every node (common §5.3 b)
+    (tmp_path / "home" / ".bash_profile").write_text("export USER=tester SCRATCH=\n")
+    assert not os.path.isdir("/mnt/scratch/tester")
     res = subprocess.run(["bash", str(p.wrapper)], env=env, capture_output=True, text=True,
                          cwd=str(tmp_path))
     assert res.returncode == 0, res.stdout + res.stderr

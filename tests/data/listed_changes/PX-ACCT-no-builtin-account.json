@@ -1,0 +1,235 @@
+{
+ "schema": 1,
+ "id": "PX-ACCT-no-builtin-account",
+ "status": "listed",
+ "phase": "P456",
+ "wp": "PX-ACCT",
+ "title": "No built-in SLURM account: a job script names the account the user set or chose, else none",
+ "what_changes": "MACE 1.1.6's templates carried MSU HPCC's account (`#SBATCH -A [account] # or general`) and wrote it for its members, on MSU HPCC where membership could not be checked, and on a machine without SLURM. 1.2.0 ships no account name: the templates carry a comment where the line goes, and the line is written only for an account set (MACE_SLURM_ACCOUNT, [slurm] account) or chosen, or inside a running job its own SLURM_JOB_ACCOUNT; detection names the accounts in notes and summaries only. Legacy plans keep a name that is one of the user's accounts.",
+ "upgrading": "MACE no longer carries a built-in SLURM account: a job script names the account you set (`mace site set slurm.account <name>`, `MACE_SLURM_ACCOUNT`) or the one you choose when `mace submit` in a terminal or the GUI's Submit asks once, else it has no `#SBATCH -A` line and SLURM charges your default account.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-17",
+  "quote": "2B",
+  "answered_at": "2026-11-17T16:43:49.046Z",
+  "source": "MARCUS_RULINGS.md round 140 (ask once, SLURM default preselected); round 134 \"1 c\", \"2 a\", \"3 a\", \"4 b\" (2026-11-16T18:01:42.866Z); round 132 (2026-11-16T17:48:33.921Z), quoted with the account name omitted: \"i think Account [account] or whatever it is should not be hard coded, so is there a way to still make it user agnostic, but if it detects your account affiliantions beyond general, to use that\""
+ },
+ "golden": {
+  "item_04": [
+   "array@owner@prop",
+   "array@owner@scf",
+   "run_local@ws@BAND",
+   "run_local@ws@CHARGE+POTENTIAL",
+   "run_local@ws@CPHF",
+   "run_local@ws@DOSS",
+   "run_local@ws@ELASTIC",
+   "run_local@ws@EOS",
+   "run_local@ws@FREQ",
+   "run_local@ws@OPT",
+   "run_local@ws@ORBITALS",
+   "run_local@ws@QHA",
+   "run_local@ws@SP",
+   "run_local@ws@TRANSPORT",
+   "submit_i@owner@prop",
+   "submit_i@owner@scf",
+   "submit@owner@BAND",
+   "submit@owner@CHARGE+POTENTIAL",
+   "submit@owner@CPHF",
+   "submit@owner@DOSS",
+   "submit@owner@ELASTIC",
+   "submit@owner@EOS",
+   "submit@owner@FREQ",
+   "submit@owner@OPT",
+   "submit@owner@ORBITALS",
+   "submit@owner@QHA",
+   "submit@owner@SP",
+   "submit@owner@TRANSPORT",
+   "submit_walltime@owner@prop",
+   "submit_walltime@owner@scf",
+   "submit@ws@BAND",
+   "submit@ws@CHARGE+POTENTIAL",
+   "submit@ws@CPHF",
+   "submit@ws@DOSS",
+   "submit@ws@ELASTIC",
+   "submit@ws@EOS",
+   "submit@ws@FREQ",
+   "submit@ws@OPT",
+   "submit@ws@ORBITALS",
+   "submit@ws@QHA",
+   "submit@ws@SP",
+   "submit@ws@TRANSPORT"
+  ],
+  "item_21": [
+   "opt_restart__tqc_agbr.out@timeout_error.absent",
+   "opt_restart__tqc_agbr.out@timeout_error.present"
+  ],
+  "item_05": [
+   "basic_opt-cif@launch",
+   "basic_opt-cif@plan",
+   "basic_opt-d12@launch",
+   "basic_opt-d12@plan",
+   "charge_analysis-cif@launch",
+   "charge_analysis-cif@plan",
+   "charge_analysis-d12@launch",
+   "charge_analysis-d12@plan",
+   "combined_analysis-cif@launch",
+   "combined_analysis-cif@plan",
+   "combined_analysis-d12@launch",
+   "combined_analysis-d12@plan",
+   "complete-cif@launch",
+   "complete-cif@plan",
+   "complete-d12@launch",
+   "complete-d12@plan",
+   "double_opt-cif@launch",
+   "double_opt-cif@plan",
+   "double_opt-d12@launch",
+   "double_opt-d12@plan",
+   "full_electronic-cif@launch",
+   "full_electronic-cif@plan",
+   "full_electronic-d12@launch",
+   "full_electronic-d12@plan",
+   "opt_sp-cif@launch",
+   "opt_sp-cif@plan",
+   "opt_sp-d12@launch",
+   "opt_sp-d12@plan",
+   "opt_sp_freq-cif@launch",
+   "opt_sp_freq-cif@plan",
+   "opt_sp_freq-d12@launch",
+   "opt_sp_freq-d12@plan",
+   "transport_analysis-cif@launch",
+   "transport_analysis-cif@plan",
+   "transport_analysis-d12@launch",
+   "transport_analysis-d12@plan"
+  ]
+ },
+ "cases": [
+  {
+   "id": "workstation-scf-nothing-set",
+   "kind": "repo",
+   "call": "listed_px_acct:account_lines",
+   "text": "",
+   "text_file": null,
+   "args": [
+    "scf"
+   ],
+   "kwargs": {},
+   "note": "no site settings, no SLURM tool on PATH (a workstation or CI)",
+   "before": [
+    "#SBATCH -A [account] # or general"
+   ],
+   "expect": []
+  },
+  {
+   "id": "workstation-prop-nothing-set",
+   "kind": "repo",
+   "call": "listed_px_acct:account_lines",
+   "text": "",
+   "text_file": null,
+   "args": [
+    "prop"
+   ],
+   "kwargs": {},
+   "note": "the properties template, as above",
+   "before": [
+    "#SBATCH -A [account]"
+   ],
+   "expect": []
+  },
+  {
+   "id": "account-set",
+   "kind": "repo",
+   "call": "listed_px_acct:account_lines",
+   "text": "[slurm]\naccount = \"lab_q\"\n",
+   "text_file": null,
+   "args": [
+    "scf"
+   ],
+   "kwargs": {},
+   "note": "the user's own account: written, as in 1.1.6",
+   "before": [
+    "#SBATCH -A lab_q"
+   ],
+   "expect": [
+    "#SBATCH -A lab_q"
+   ]
+  },
+  {
+   "id": "no-account-line-set",
+   "kind": "repo",
+   "call": "listed_px_acct:account_lines",
+   "text": "[slurm]\naccount = \"\"\n",
+   "text_file": null,
+   "args": [
+    "scf"
+   ],
+   "kwargs": {},
+   "note": "account = \"\" (no line), new in 1.2.0",
+   "before": [],
+   "expect": []
+  },
+  {
+   "id": "plan-1-2-0-set",
+   "kind": "repo",
+   "call": "listed_px_acct:plan_account",
+   "text": "{\"account\": \"lab_q\", \"account_source\": \"set\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a 1.2.0 plan's chosen account",
+   "before": "lab_q",
+   "expect": "lab_q"
+  },
+  {
+   "id": "plan-legacy-name-unreadable",
+   "kind": "repo",
+   "call": "listed_px_acct:plan_account",
+   "text": "{\"account\": \"lab_q\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a 1.1.6 plan's name where membership cannot be told: kept, as 1.1.6 kept it",
+   "before": "lab_q",
+   "expect": "lab_q"
+  },
+  {
+   "id": "plan-legacy-no-key",
+   "kind": "repo",
+   "call": "listed_px_acct:plan_account",
+   "text": "{\"ntasks\": 32}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a plan without an account key: resolved now (nothing set: no line)",
+   "before": "[account] (the template's line)",
+   "expect": null
+  },
+  {
+   "id": "builder-account-column-no-slurm",
+   "kind": "repo",
+   "call": "listed_px_acct:site_account",
+   "text": "",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the workflow builder's account column off MSU HPCC with no SLURM at all: 1.1.6 showed its built-in account with the warning that another cluster may refuse it; now empty, placeholder \"SLURM default\", no warning (tests/gui/test_workflow_actions_e2e.py::test_account_column_off_msu[none])",
+   "before": "[account]",
+   "expect": null
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "CHANGELOG.md released sections",
+   "why": "left as published (round 140 \"3A\")"
+  },
+  {
+   "site": "job scripts that already exist",
+   "why": "reused as written"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "goldens_predicted": "G1-G6 of briefs/P456/PX-ACCT.md section 8.9: tests/data/site_g_golden.json (owner_cluster_*, workstation_interactive_blank_*), tests/data/array_default_golden/*.json, tests/test_p6c_submit_core.py recorded actuals, tests/data/corpus_golden/item_04.jsonl (the ids in golden)",
+  "hand_off": "briefs/P456/PX-ACCT-2.handoff.md, Session 2.2"
+ }
+}

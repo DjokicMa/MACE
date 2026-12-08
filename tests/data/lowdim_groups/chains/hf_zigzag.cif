@@ -1,0 +1,22 @@
+data_hf_zigzag
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 4.330127
+_cell_length_b 15.000000
+_cell_length_c 15.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+F1 F 0.353338364744 0.471958415138 0.480411214338
+F2 F 0.853338364744 0.554708251529 0.490255452329
+H1 H 0.543338364744 0.503403352966 0.484152024774
+H2 H 0.043338364744 0.523263313700 0.486514641892

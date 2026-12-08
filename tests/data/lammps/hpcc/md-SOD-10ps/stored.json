@@ -1,0 +1,74 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type MD --method-forcefield UFF4MOF --dimensionality 3 SOD.cif --md-steps 10000 --md-seed 20261113",
+"mace run --track -n 4 --scratch <base>/md-SOD-10ps/scr SOD_md_lmp_nvt298p15K_UFF4MOF.lmp"
+],
+"gui": {
+"equal_to_db": 29,
+"frames": {
+"every": 6,
+"shown": 167,
+"title": "SOD_md_lmp_nvt298p15K_UFF4MOF_traj.extxyz: 1001 frames"
+},
+"rows": 29,
+"state": "db",
+"thermo_curves": [
+[
+"temperature_k",
+1001
+],
+[
+"potential_energy_ev",
+1001
+],
+[
+"energy_ev",
+1001
+],
+[
+"pressure_gpa",
+1001
+]
+]
+},
+"mace_run_rc": 0,
+"mace_run_wall_s": 521.5,
+"node": "dev-amd24",
+"row": {
+"calc_type": "MD",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": null,
+"flags_json": "{\"lammps_warnings\":[\"Inconsistent image flags (src/domain.cpp:815)\",\"New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)\",\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\"]}",
+"status": "completed"
+},
+"run": "SOD_md_lmp_nvt298p15K_UFF4MOF",
+"test": "md-SOD-10ps",
+"utc": "2026-11-13T22:14:49Z",
+"values": {
+"ff_angle_energy_ev": 0.8272546684212313,
+"ff_bond_energy_ev": 0.6061493717696825,
+"ff_copy_force_spread_ev_per_a": 4.370943745281707,
+"ff_energy_per_atom_ev": -0.03690773152496424,
+"ff_fold_deviation_a": 0.363167945894113,
+"ff_inversion_energy_ev": 0.0,
+"ff_max_force_ev_per_a": 4.834353067085385,
+"ff_pressure_gpa": -2.24756361362321,
+"ff_supercell": "2 2 2",
+"ff_torsion_energy_ev": 0.041651358870122626,
+"ff_total_energy_ev": -1.3286783348987126,
+"ff_vdw_energy_ev": -2.80373373395975,
+"md_equilibration_discarded_count": 21,
+"md_equilibration_found": true,
+"md_etotal_drift_ev_per_atom": 0.03234741392697931,
+"md_frames_count": 1001,
+"md_mean_density_g_cm3": 1.82901609578754,
+"md_mean_potential_energy_ev_per_atom": -0.036176613262732416,
+"md_mean_pressure_gpa": -2.341536899804951,
+"md_mean_temperature_k": 296.636650951132,
+"md_mean_volume_a3": 654.5824952912825,
+"md_simulated_time_ps": 10.0,
+"md_std_temperature_k": 14.306576827576155,
+"wall_time_s": 3.0
+}
+}

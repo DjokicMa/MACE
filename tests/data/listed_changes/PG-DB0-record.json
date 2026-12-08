@@ -1,0 +1,139 @@
+{
+ "schema": 1,
+ "id": "PG-DB0-record",
+ "status": "listed",
+ "phase": "P2-A",
+ "wp": "PG-DB0",
+ "title": "A folder build records each run's dates, inferred lineage, method, phonon subtype and group; QE and LAMMPS runs enter it",
+ "what_changes": "A registering folder build (mace analyze --extract-properties DIR --register, the GUI's Update from Folder) stores: started_at/completed_at from the output (CRYSTAL's STARTING/TERMINATION DATE lines, pw.x's banner and last line; a LAMMPS log, which prints no date, its file's time, flags_json.dates = 'file time'), never the build's clock (created_at stays 'recorded at'); calc_subtype PHONON_BAND / PHONON_DOS of phonon runs (from the lines CRYSTAL prints), set after the row exists; a properties run's .d3 as its input_file; inferred lineage at the build's end (a properties run's prerequisite_calc_id = the newest completed SP, else OPT, of its material in the same folder tree at the geometry it printed; a non-OPT run's geometry_source_calc_id = the OPT whose final geometry is its starting one; both flags_json.lineage = 'inferred'; a recorded edge is never changed); code_version, method_json and method_fingerprint of CRYSTAL rows from the output's banner and the stored functional, basis and gCP rows (a properties run its parent's, flags_json.method_source = 'parent'); materials.metadata_json.symmetry {kind, number, symbol, source} (space, layer, rod or point group; rod and point groups are null with the reason, as the extractor does not store them); QE and LAMMPS outputs as calculation rows (material of the run record, dimensionality of the final structure) stored by their code's store path; a QE row without a charge stores pw.x's tot_charge (0 when unset). Paths stay as recorded today (absolute).",
+ "upgrading": "Folder builds record each run's own start and end dates (from its output); folder builds and the queue's completion step infer the parent of properties runs and the geometry source of other runs (marked inferred) and fill the code version and method; rebuild a database with mace analyze --extract-properties DIR --register --skip-unchanged to add them to older rows.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-12",
+  "quote": "Q-B3 ok and a",
+  "answered_at": "2026-11-12T14:36:30Z",
+  "option": "(a) the folder build's record fixes ship in 1.1.7 as this listed change",
+  "source": "Marcus, 2026-11-12T14:36:30Z (message 391ea63d-34a8-487e-97d3-c6e4faf904ba), item Q-B3: \"Q-B3 ok and a\""
+ },
+ "golden": {
+  "item_06": [
+   "BAND@db",
+   "DOSS@db",
+   "ECH3POT3@db",
+   "FREQ@db",
+   "OPT@db",
+   "SP@db",
+   "TRANSPORT@db",
+   "suite__1-porous__SOD@db",
+   "suite__2-dense-3d__C1-RCSR-bcu-f@db",
+   "suite__2-dense-3d__diamond@db",
+   "suite__3-slab-2d__4LG_AA@db",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__hBN@db",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__5-molecule-0d__EC@db"
+  ],
+  "item_18": [
+   "BAND@sweep",
+   "DOSS@sweep",
+   "ECH3POT3@sweep",
+   "FREQ@sweep",
+   "OPT@sweep",
+   "SP@sweep",
+   "TRANSPORT@sweep",
+   "suite__1-porous__SOD@job",
+   "suite__1-porous__SOD@sweep",
+   "suite__2-dense-3d__C1-RCSR-bcu-f@job",
+   "suite__2-dense-3d__C1-RCSR-bcu-f@sweep",
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__3-slab-2d__4LG_AA@job",
+   "suite__3-slab-2d__4LG_AA@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep",
+   "suite__5-molecule-0d__EC@job",
+   "suite__5-molecule-0d__EC@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "dates-crystal",
+   "kind": "constructed",
+   "call": "listed_pg_db0:run_dates",
+   "text": " EEEEEEEEEE STARTING  DATE 22 10 2026 TIME 18:52:41.1\n xx\n EEEEEEEEEE INT_CALC TERMINATION  DATE 22 10 2026 TIME 18:52:41.5\n EEEEEEEEEE TERMINATION  DATE 22 10 2026 TIME 18:53:09.2\n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "started_at": null,
+    "completed_at": "the build's clock"
+   },
+   "expect": {
+    "started_at": "2026-10-22T18:52:41.100000",
+    "completed_at": "2026-10-22T18:53:09.200000"
+   },
+   "note": "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out:61, :384, :662"
+  },
+  {
+   "id": "dates-qe",
+   "kind": "constructed",
+   "call": "listed_pg_db0:run_dates",
+   "text": "     Program PWSCF v.7.4.1 starts on 30Oct2026 at 14:43:10 \n\n   This run was terminated on:  14:43:14  30Oct2026            \n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "started_at": null,
+    "completed_at": "no row (a .pwo was not built)"
+   },
+   "expect": {
+    "started_at": "2026-10-30T14:43:10",
+    "completed_at": "2026-10-30T14:43:14"
+   },
+   "note": "tests/data/qe/F03_diamond_pbe_scf/F03_diamond_pbe_scf.pwo:2, :336"
+  },
+  {
+   "id": "subtype-band",
+   "kind": "constructed",
+   "call": "listed_pg_db0:phonon_subtype",
+   "text": " *                              PHONON BANDS                                   *\n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": null,
+   "expect": "PHONON_BAND",
+   "note": "diamond_phonon_band.out:1376"
+  },
+  {
+   "id": "subtype-dos",
+   "kind": "constructed",
+   "call": "listed_pg_db0:phonon_subtype",
+   "text": " INFORMATION **** PDOS **** ACCURATE PHONON DOS REQUIRES A HIGH NUMBER OF K-POINTS.\n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": null,
+   "expect": "PHONON_DOS",
+   "note": "diamond_phonon_dos.out:204"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "calculations.input_file/output_file/work_dir",
+   "why": "stay absolute: the queue, recovery and workflow readers use them as given from any working folder"
+  },
+  {
+   "site": "the completion callback's rows",
+   "why": "keep the queue's recorded times and any recorded lineage edge; the callback now writes the same run record after it stores a run's properties (inferred lineage, code version, method and its fingerprint, the material's group), and only a row with no queue time gets its output's dates"
+  }
+ ],
+ "evidence": {
+  "summary": "suite build: 63 rows with the outputs' dates, 48 inferred edges, 62 methods, 10 phonon subtypes (tests/test_db_record.py cases 3, 4, 7, 8, 9); QE/LAMMPS folder build and --output-file (case 5)."
+ },
+ "parity_pins_moved": []
+}

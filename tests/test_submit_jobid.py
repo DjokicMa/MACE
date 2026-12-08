@@ -38,6 +38,12 @@ def _make_fake_sbatch(bin_dir, job_id="999"):
     fake = bin_dir / "sbatch"
     fake.write_text("#!/bin/bash\necho \"Submitted batch job %s\"\n" % job_id)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC | stat.S_IRWXU)
+    # the rest of a SLURM MACE knows (scheduler/slurm.py TOOLS: sbatch, squeue, scontrol): squeue lists no job and
+    # scontrol cannot reach the controller (common §5.3 b: with sbatch alone `auto` takes MACE's local queue)
+    for tool, body in (("squeue", "exit 0"),
+                       ("scontrol", "echo 'scontrol: error: Unable to contact slurm controller' >&2; exit 1")):
+        (bin_dir / tool).write_text(f"#!/bin/bash\n{body}\n")
+        (bin_dir / tool).chmod(0o755)
     return fake
 
 

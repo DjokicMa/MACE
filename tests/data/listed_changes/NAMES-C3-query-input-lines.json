@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "id": "NAMES-C3-query-input-lines",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-c3",
+ "title": "mace database --action query --material-id names each other input file of the material",
+ "what_changes": "mace_cli (query --material-id, after the header lines): one Input: line per entry of the material's metadata_json inputs that is not its source file (a second input the names join added: the same deck copied to another folder; a merged material). A material without such inputs prints as before. 1.1.6 printed no input file for a material.",
+ "upgrading": "`mace database --action query --material-id` names each other input file recorded for the material on an `Input:` line (a deck copied to another folder, a merged material); 1.1.6 printed no input file.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w1213.B.md, section C (row NAMES-c3) and V1-W1213-B-10"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "deck-copied-to-another-folder",
+   "kind": "constructed",
+   "call": "listed_w1213:query_input_lines",
+   "text": "projA/NiO.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [],
+   "expect": [
+    "Input: projA/NiO.d12"
+   ]
+  },
+  {
+   "id": "no-other-input",
+   "kind": "constructed",
+   "call": "listed_w1213:query_input_lines",
+   "text": "",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [],
+   "expect": []
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the Source: line of query --material-id",
+   "why": "the source file stays the Source line; it is never printed twice"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {}
+}

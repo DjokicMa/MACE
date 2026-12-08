@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "id": "PG-DB0-cli-labels",
+ "status": "listed",
+ "phase": "P2-A",
+ "wp": "PG-DB0",
+ "title": "mace database prints properties with the labels and units of the GUI's Properties tab; the LaTeX export reports the corrected total",
+ "what_changes": "mace database --action properties (by material, by calculation with the new --calc-id, and the statistics) prints each key with the registry's label (mace/properties/rows.py, the Properties tab's row builder), its value text (booleans yes/no, the tab's precision) and its unit text (none for a category, a flag or a pure number); a molecule's Fermi energy prints as HOMO. Before, the key was title-cased ('Band Dat Metallic', '0.000000e+00 boolean'). The LaTeX export's energy column is the final energy (the corrected total where the method has one) with the plain total beside it labeled 'without D3/gCP/SRB'; its headers are labels ('Space group', 'Band gap (eV)').",
+ "upgrading": "mace database --action properties prints the labels and units of the GUI's Properties tab instead of title-cased keys, and the LaTeX export's energy is the final (corrected) total with the plain one labeled beside it: scripts that parsed the old text need the new labels.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-06",
+  "quote": "Also to synchronize gui and cli and so on.",
+  "answered_at": "2026-11-06T19:48:44Z",
+  "source": "Marcus, 2026-11-06: \"Also to synchronize gui and cli and so on. Also even withing gui and cli, arent there different routes like in the workflow mode vs individual setups\" (sixty-seventh round)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "bool",
+   "kind": "constructed",
+   "call": "listed_pg_db0:cli_cell",
+   "text": "band_dat_metallic",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "value": 0.0,
+    "unit": "boolean"
+   },
+   "before": [
+    "Band Dat Metallic",
+    "0.000000e+00",
+    "boolean"
+   ],
+   "expect": [
+    "Metallic (BAND.DAT)",
+    "no",
+    ""
+   ]
+  },
+  {
+   "id": "homo",
+   "kind": "constructed",
+   "call": "listed_pg_db0:cli_cell",
+   "text": "fermi_energy_au",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "value": -0.28925146,
+    "unit": "Hartree",
+    "dimensionality": "MOLECULE"
+   },
+   "before": [
+    "Fermi Energy Au",
+    "-0.289251",
+    "Hartree"
+   ],
+   "expect": [
+    "HOMO",
+    "-0.2892514600",
+    "Ha"
+   ],
+   "note": "EC_sp.out's Fermi energy (a molecule)"
+  },
+  {
+   "id": "category",
+   "kind": "constructed",
+   "call": "listed_pg_db0:cli_cell",
+   "text": "electronic_classification",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "unit": "category"
+   },
+   "before": [
+    "Electronic Classification",
+    "",
+    "category"
+   ],
+   "expect": [
+    "Electronic classification",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": "latex",
+   "kind": "constructed",
+   "call": "listed_pg_db0:latex_header",
+   "text": "[{\"material_id\": \"diamond\", \"formula\": \"C\", \"space_group\": 227, \"band_gap\": 5.43, \"total_energy_corrected_au\": -75.8, \"total_energy_au\": -75.78, \"d3_dispersion_energy_au\": -0.02}]",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "Material Id & Formula & Space Group & Band Gap & Total Energy Au \\\\",
+   "expect": "Material & Formula & Space group & Band gap (eV) & Final energy (D3 included) (Ha) & Total energy, without D3/gCP/SRB (Ha) \\\\"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace database --compact",
+   "why": "prints the stored keys themselves (a key list, not labels)"
+  },
+  {
+   "site": "mace/gui/properties_routes.py _row",
+   "why": "the tab keeps its own call until the Database explorer switches it to rows.py; the two give equal rows (tests/test_db_record.py case 10)"
+  }
+ ],
+ "evidence": {
+  "summary": "tests/test_db_record.py cases 10 and 12."
+ },
+ "parity_pins_moved": []
+}

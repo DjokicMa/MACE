@@ -1,0 +1,73 @@
+{
+ "_run": "CRYSTAL23 module CRYSTAL/23-intel-2023a, MSU HPCC dev-amd20, 4 MPI ranks, HF/STO-3G, 2026-10-28 (P4_C0_EDITED_GEOMETRY.md)",
+ "c1_slabcut.out": {
+  "bytes": 39184,
+  "case": "c1",
+  "cut_from": null,
+  "deck": "MgO 001 SLABCUT 3 layers (P4-C0 case 1)\nCRYSTAL\n0 0 0\n225\n4.21\n2\n12 0.0 0.0 0.0\n8 0.5 0.5 0.5\nSLABCUT\n0 0 1\n1 3\nBASISSET\nSTO-3G\nSHRINK\n4 4\nMAXCYCLE\n30\nEND\n",
+  "deck_name": "c1_slabcut.d12",
+  "edit": "SLABCUT 3D -> 2D",
+  "rule": "line",
+  "true_dimensionality": 2
+ },
+ "c1_slabcut_doss.out": {
+  "bytes": 29747,
+  "case": "c1",
+  "cut_from": null,
+  "deck": "NEWK\n4 4\n1 0\nDOSS\n0 200 -1 -1 1 12 0\n-1.0 0.5\nEND\n",
+  "deck_name": "c1_slabcut_doss.d3",
+  "edit": "DOSS (properties) from case 1's .f9: SLABCUT 3D -> 2D",
+  "rule": "cell",
+  "true_dimensionality": 2
+ },
+ "c2_cluster.out": {
+  "bytes": 30339,
+  "case": "c2",
+  "cut_from": null,
+  "deck": "MgO CLUSTER MgO6 (P4-C0 case 2)\nCRYSTAL\n0 0 0\n225\n4.21\n2\n12 0.0 0.0 0.0\n8 0.5 0.5 0.5\nCLUSTER\n0.0 0.0 0.0 2 2.2\n0 0\n0\nBASISSET\nSTO-3G\nMAXCYCLE\n30\nEND\n",
+  "deck_name": "c2_cluster.d12",
+  "edit": "CLUSTER 3D -> 0D",
+  "rule": "line",
+  "true_dimensionality": 0
+ },
+ "c3_nanotube.out": {
+  "bytes": 35384,
+  "case": "c3",
+  "cut_from": null,
+  "deck": "graphene (4,0) NANOTUBE (P4-C0 case 3)\nSLAB\n77\n2.47\n1\n6 0.333333 0.666667 0.000000\nNANOTUBE\n4 0\nBASISSET\nSTO-3G\nSHRINK\n4 4\nMAXCYCLE\n30\nEND\n",
+  "deck_name": "c3_nanotube.d12",
+  "edit": "NANOTUBE 2D -> 1D",
+  "rule": "line",
+  "true_dimensionality": 1
+ },
+ "c4_slab.out": {
+  "bytes": 32898,
+  "case": "c4",
+  "cut_from": null,
+  "deck": "MgO 001 slab 3 layers given directly with SLAB (P4-C0 case 4, control)\nSLAB\n61\n2.976918\n4\n12 0.0 0.0 0.0\n8 0.5 0.5 0.0\n8 0.0 0.0 2.105\n12 0.5 0.5 2.105\nBASISSET\nSTO-3G\nSHRINK\n4 4\nMAXCYCLE\n30\nEND\n",
+  "deck_name": "c4_slab.d12",
+  "edit": "none (control: the case 1 slab given with SLAB)",
+  "rule": "line",
+  "true_dimensionality": 2
+ },
+ "c5_slabcut_opt.out": {
+  "bytes": 46117,
+  "case": "c5",
+  "cut_from": null,
+  "deck": "MgO 001 SLABCUT 3 layers, 2-cycle OPT (P4-C0 case 5)\nCRYSTAL\n0 0 0\n225\n4.21\n2\n12 0.0 0.0 0.0\n8 0.5 0.5 0.5\nSLABCUT\n0 0 1\n1 3\nOPTGEOM\nMAXCYCLE\n2\nEND\nBASISSET\nSTO-3G\nSHRINK\n4 4\nMAXCYCLE\n30\nEND\n",
+  "deck_name": "c5_slabcut_opt.d12",
+  "edit": "SLABCUT 3D -> 2D, then OPTGEOM (MAXCYCLE 2, not converged)",
+  "rule": "line",
+  "true_dimensionality": 2
+ },
+ "c6_slabcut_fullopt.out": {
+  "bytes": 65510,
+  "case": "c6",
+  "cut_from": 70539,
+  "deck": "MgO 001 SLABCUT 3 layers, full OPT (P4-C0 case 5b)\nCRYSTAL\n0 0 0\n225\n4.21\n2\n12 0.0 0.0 0.0\n8 0.5 0.5 0.5\nSLABCUT\n0 0 1\n1 3\nOPTGEOM\nEND\nBASISSET\nSTO-3G\nSHRINK\n4 4\nMAXCYCLE\n30\nEND\n",
+  "deck_name": "c6_slabcut_fullopt.d12",
+  "edit": "SLABCUT 3D -> 2D, then OPTGEOM (converged)",
+  "rule": "line",
+  "true_dimensionality": 2
+ }
+}

@@ -1,0 +1,125 @@
+{
+ "schema": 1,
+ "id": "P7-A7-row3",
+ "status": "listed",
+ "phase": "P7",
+ "wp": "P7-C",
+ "title": "The mace monitor report gives the job monitor's answer for an MPI abort with no listed message",
+ "what_changes": "mace/codes/crystal/recovery/detector.py: when the only line of the shared table (crystal_errors) that an output matches is a generic MPI/SLURM runtime line (the runtime class, e.g. 'Abort(1) on node'), CrystalErrorDetector._check_for_errors takes the job monitor's answer for the file (EnhancedCrystalQueueManager.analyze_calculation_error, which drops that class): error_type unknown_error instead of system_error, recoverable as RECOVERABLE_ERRORS says (no), and the job monitor's words as the first recovery hint and the error's description: CRYSTAL's own 'ERROR ****' line, or how to see an error Pcrystal hid. Report text only: nothing is resubmitted either way, and the job monitor is unchanged.",
+ "upgrading": "The `mace monitor` error report now names an MPI abort with no CRYSTAL message (for example a charged cell without CHARGED) as the job monitor does: \"unknown error\" with CRYSTAL's own error line or how to reveal it, instead of \"runtime error\".",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-03",
+  "answered_at": "2026-11-03T18:01:35.053Z",
+  "quote": "For 1, see what it should be, idk and cant tell you. Just pick the real best option and make sure its consistent",
+  "option": "Orchestrator's choice, by Marcus's delegation: all seven rows of P7_PARITY.md section 1 as recommended, under one rule: one CRYSTAL output gets one verdict wherever MACE looks at it (end-of-job check, running-job check, mace recover, the mace monitor report, mace completion folders, the GUI failed list), from P7-C's single shared classifier.",
+  "source": "MARCUS_RULINGS.md twenty-eighth round (2026-11-03T18:01:35.053Z, uuid a5819f43-e6a8-4530-b614-57ea790565bf), row 'Gate A7' (item 1 of that message, delegated); round 27 item 10 answered \"fix\" (2026-11-03T17:22:12.810Z, uuid e0101dab-0e51-40fd-80c0-9a0999693b2e)",
+  "question": "Gate A7: may W14 make MACE's error checks agree as below? (added 2026-11-02, P7-A). When a tracked job fails, the job monitor (MACE's own failure handling, which `mace recover` also uses) and the error report in `mace monitor` disagree about 6 kinds of failed CRYSTAL output, and a seventh case cannot be checked on the corpus. The table is one page: `P7_PARITY.md` §1. On all 770 test-suite outputs, 765 finished runs and 2 failed ones get the same answer everywhere; 3 do not. Fixing this changes what happens to two kinds of job. A finished run whose output lacks the \"TOTAL CPU TIME\" line (seen on a real QHA run) is recorded as failed today and would be recorded as finished (row 2). An out-of-memory kill that MACE catches while the job is still in the queue is only canceled today and would get more memory (row 5). The other rows change report and GUI text only, or nothing. Failed SCF runs stay automatically recovered, as now. Recommendation: approve all. Reply \"approve all\", or give the row numbers you want changed. Blocks only P7-C (W14), which waits for your answer; the rest of W14 goes ahead. Amendment (machine W, 2026-11-02, CRT-B C-2): This also applies to the other crash signs the running-job check cancels for: a segmentation fault would get more memory, a full disk would be cleaned up, and the rest are recorded as failed instead of canceled."
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "detector_box_not_neutral_pcrystal",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/data/charged_runs/box_not_neutral_pcrystal.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Pcrystal run of a charged cell without CHARGED: ends in 'Abort(1) on node', no ERROR line. The report (mace monitor).",
+   "before": [
+    "system_error",
+    "error",
+    false,
+    "No automatic recovery: the output names no cause; check CRYSTAL's fort.87 or run the deck serially"
+   ],
+   "expect": [
+    "unknown_error",
+    "error",
+    false,
+    "CRYSTAL stopped with MPI_Abort and printed no error: under Pcrystal an input error (e.g. INPBAS UNIT CELL NOT NEUTRAL - a charged periodic cell without CHARGED) may be hidden; run the deck serially (crystal < INPUT) or check fort.87 in the scratch directory to see it"
+   ]
+  },
+  {
+   "id": "detector_box_not_neutral_serial",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/data/charged_runs/box_not_neutral_serial.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Serial run of the same deck: prints 'ERROR **** INPBAS **** UNIT CELL NOT NEUTRAL'. The report (mace monitor).",
+   "before": [
+    "system_error",
+    "error",
+    false,
+    "No automatic recovery: the output names no cause; check CRYSTAL's fort.87 or run the deck serially"
+   ],
+   "expect": [
+    "unknown_error",
+    "error",
+    false,
+    "CRYSTAL: ERROR **** INPBAS **** UNIT CELL NOT NEUTRAL"
+   ]
+  },
+  {
+   "id": "analyze_box_not_neutral_pcrystal",
+   "kind": "repo",
+   "call": "listed_p7c:analyze",
+   "text": null,
+   "text_file": "tests/data/charged_runs/box_not_neutral_pcrystal.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Pcrystal run of a charged cell without CHARGED: ends in 'Abort(1) on node', no ERROR line. The job monitor, unchanged (before == expect).",
+   "before": [
+    "unknown_error",
+    "CRYSTAL stopped with MPI_Abort and printed no error: under Pcrystal an input error (e.g. INPBAS UNIT CELL NOT NEUTRAL - a charged periodic cell without CHARGED) may be hidden; run the deck serially (crystal < INPUT) or check fort.87 in the scratch directory to see it"
+   ],
+   "expect": [
+    "unknown_error",
+    "CRYSTAL stopped with MPI_Abort and printed no error: under Pcrystal an input error (e.g. INPBAS UNIT CELL NOT NEUTRAL - a charged periodic cell without CHARGED) may be hidden; run the deck serially (crystal < INPUT) or check fort.87 in the scratch directory to see it"
+   ]
+  },
+  {
+   "id": "analyze_box_not_neutral_serial",
+   "kind": "repo",
+   "call": "listed_p7c:analyze",
+   "text": null,
+   "text_file": "tests/data/charged_runs/box_not_neutral_serial.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Serial run of the same deck: prints 'ERROR **** INPBAS **** UNIT CELL NOT NEUTRAL'. The job monitor, unchanged (before == expect).",
+   "before": [
+    "unknown_error",
+    "CRYSTAL: ERROR **** INPBAS **** UNIT CELL NOT NEUTRAL"
+   ],
+   "expect": [
+    "unknown_error",
+    "CRYSTAL: ERROR **** INPBAS **** UNIT CELL NOT NEUTRAL"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "convergence_error routing (crystal_errors scf class -> convergence_handler)",
+   "why": "SCF FAILED already auto-recovers; no row changes it (phases/P7.md, P7_PARITY.md section 1)"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.RECOVERABLE_ERRORS",
+   "why": "which error types recover automatically is unchanged"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.analyze_calculation_error",
+   "why": "the job monitor's answer is the one the report now gives"
+  },
+  {
+   "site": "categorize_output_file (mace completion, the GUI failed list)",
+   "why": "the bucket stays 'potential' (P7_PARITY.md row 3 changes the report only)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "parity": "P7_PARITY.md section 1 row 3; section 5 per-row note 3; tests/test_p7c_classify.py part 5"
+ }
+}

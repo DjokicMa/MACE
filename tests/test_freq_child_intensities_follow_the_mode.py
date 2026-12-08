@@ -72,8 +72,8 @@ def test_numderiv_only_parent_answer_zero_drops_it(tmp_path):
 
 
 def test_keep_template_offered_only_for_intensity_or_spectrum_settings(monkeypatch, capsys):
-    import d12_calc_freq
-    import menu_nav
+    from mace.codes.crystal.d12 import d12_calc_freq
+    from mace.codes.crystal.d12 import menu_nav
 
     def blank(prompt=""):
         print(prompt)

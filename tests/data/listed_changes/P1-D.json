@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "id": "P1-D",
+  "status": "listed",
+  "phase": "P1",
+  "wp": "FIX-A11",
+  "title": "a calculation type stored with surrounding spaces counts as its kind in the workflow time left",
+  "what_changes": "mace.cluster.totals._base_type (60b1e166) now reads a padded label such as \" OPT10 \" as its kind (\"OPT\"); before it kept the label as typed, so workflow_total matched the step to no plan type. workflow_total is read by `mace cluster job` and the GUI's job details (mace.cluster.jobinfo) and by `mace monitor --status` (mace.cluster.status_eta). Unpadded labels are unchanged.",
+  "upgrading": "The workflow time left that `mace cluster job`, the GUI's job details and `mace monitor --status` show now counts a step stored with spaces around its calculation type (such as ` OPT10 `) as that type; it was counted as a type of its own.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+    "question": "A11. Merged changes you never approved. Now: four changes merged in waves 1–7 without your approval and without a listed-change record: padded calc-type labels are read differently (467 of 1,014 inputs); the broken-ASE-database warning moved from import time to first use; a pore-overlay grid offset slightly shifts every pore wireframe; `monitor_workflow.py` was removed (a working, documented script; `mace monitor` covers its job). Options: (a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`; (b) approve all four as they are; (c) revert all four. Recommendation: (a).",
+    "option": "(a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "answered_at_note": "asked 2026-10-30T14:29:50.183Z (the third-round list); answered 15:03:05.660Z; the orchestrator's follow-up of 15:08:06.888Z explained the pore offset, and Marcus answered \"A11 ok\" at 15:22:37.622Z (the workstation's session record, to-windows/2026-11-01/A11-A12-RECORD.md)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A11 (applied as: approve the merged changes as listed changes; restore monitor_workflow.py as a thin wrapper; the pore offset explained (it fixes broken seams))"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "padded-opt10",
+      "kind": "constructed",
+      "call": "mace.cluster.totals:_base_type",
+      "text": " OPT10 ",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "before: b2eb67b9's _base_type",
+      "before": " OPT10 ",
+      "expect": "OPT"
+    },
+    {
+      "id": "padded-sp",
+      "kind": "constructed",
+      "call": "mace.cluster.totals:_base_type",
+      "text": " SP ",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": " SP ",
+      "expect": "SP"
+    },
+    {
+      "id": "opt10-control",
+      "kind": "constructed",
+      "call": "mace.cluster.totals:_base_type",
+      "text": "OPT10",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "OPT",
+      "expect": "OPT"
+    },
+    {
+      "id": "unknown-control",
+      "kind": "constructed",
+      "call": "mace.cluster.totals:_base_type",
+      "text": "FOO2",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a label that is not a kind keeps its own text",
+      "before": "FOO",
+      "expect": "FOO"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/cluster/totals.py workflow_total",
+      "why": "matches plan steps through _base_type; its own code is unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "a11_fourth_round": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "A11 ok",
+      "answered_at": "2026-10-30T15:22:37Z",
+      "question": "the orchestrator's follow-up of 2026-10-30T15:08:06.888Z: \"A11, the pore offset. It fixes a real bug, and the result is more accurate. Where a pore wireframe touches a cell face, rounding sometimes turned 0 into ±10⁻¹⁷. That split the face's vertices, so neighboring cells' wireframes didn't join [pores.js:79-82]. The offset only changes which nearby vertices get merged when the mesh is simplified. Pores don't move, and the tiling test checks that the seams now join.\"",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round row A11"
+    },
+    "commits": {
+      "change": "60b1e166"
+    },
+    "audit": [
+      "C2-23"
+    ],
+    "measured": "467 of 1,014 inputs differ, all whitespace-padded (C2-23); tests/test_core_calc_types.py:479-487",
+    "readers": "mace/cluster/jobinfo.py (mace cluster job; mace/gui/cluster_api.py route job) and mace/cluster/status_eta.py (mace monitor --status)",
+    "bugs": "no: a padded label now gives its kind",
+    "golden": "golden {}: no INT changed or regenerated a golden case for this change; INT-W6: \"same 12337 both runs\" (briefs/W06/INT_W6.md:12)"
+  }
+}

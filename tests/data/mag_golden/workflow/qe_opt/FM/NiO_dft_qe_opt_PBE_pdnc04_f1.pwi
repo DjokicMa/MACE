@@ -1,0 +1,46 @@
+&CONTROL
+  calculation = 'vc-relax'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+  etot_conv_thr = 0.0001
+  forc_conv_thr = 0.001
+  nstep = 400
+/
+&SYSTEM
+  ibrav = 0
+  nat = 2
+  ntyp = 2
+  ecutwfc = 110
+  ecutrho = 440
+  nspin = 2
+  starting_magnetization(1) = 0.05333333333
+  starting_magnetization(2) = 0.08277777778
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+/
+&ELECTRONS
+  conv_thr = 1e-06
+  electron_maxstep = 300
+/
+&IONS
+/
+&CELL
+  press_conv_thr = 0.5
+/
+ATOMIC_SPECIES
+  O 15.999000 O_std.upf
+  Ni 58.693400 Ni_std.upf
+CELL_PARAMETERS angstrom
+  0 2.08499999996613 2.08499999996613
+  2.08499999996613 0 2.08499999996613
+  2.08499999996613 2.08499999996613 0
+ATOMIC_POSITIONS crystal
+  O 0.5 0.5 0.5
+  Ni 0 0 0
+K_POINTS automatic
+  10 10 10 0 0 0

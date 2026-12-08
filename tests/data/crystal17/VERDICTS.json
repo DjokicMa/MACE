@@ -1,0 +1,1245 @@
+{
+ "schema": 1,
+ "about": "CRYSTAL17 support per feature (decision 50: per feature, from checks; untested until checked). One row per (feature, output): the example suite's deck run unchanged with CRYSTAL17 1.0.2 (README.md), read by every reader MACE runs on a CRYSTAL output and compared with the suite's CRYSTAL23 output of the same deck (tests/test_crystal17_outputs.py). A difference is recorded with its reason; an unresolved case is a difference, never supported.",
+ "columns": {
+  "feature": "the calculation type (the suite folder's name)",
+  "material": "the suite material",
+  "output": "the CRYSTAL17 output under tests/data/crystal17/ (.xz unpacked), or null",
+  "twin": "the CRYSTAL23 output of the same deck (examples/suite/, .xz unpacked), or null",
+  "deck": "the suite deck, for rows without a CRYSTAL17 output of their own",
+  "verdict": "supported (the same within the print precision, or numerically within the check's rule: energy within 10 x 10^-TOLDEE, geometry 1e-4 Angstrom, frequencies 1 cm^-1) | difference (with the reason) | refused (CRYSTAL17 stops on the deck; crystal17_line) | untested (with the reason)",
+  "differences": "reader path (list indices written [], * any text), kind (value | only_crystal17 | only_crystal23 | length), class (numerical | not_printed | misread), reason",
+  "common": "differences of every row: the banner and what depends on the run (times, ranks, file sizes, line numbers), class run"
+ },
+ "common": [
+  {
+   "path": "extract.crystal_version",
+   "kind": "value",
+   "class": "run",
+   "reason": "the banner: 'CRYSTAL17 public : 1.0.2 - March 1st, 2018' against 'CRYSTAL23 public : 1.0.1 - October 2022'"
+  },
+  {
+   "path": "extract.wall_time_s",
+   "kind": "value",
+   "class": "run",
+   "reason": "the run's elapsed time (TELAPSE)"
+  },
+  {
+   "path": "extract.cpu_time_total_s",
+   "kind": "value",
+   "class": "run",
+   "reason": "the run's CPU time"
+  },
+  {
+   "path": "extract.mpi_processes",
+   "kind": "value",
+   "class": "run",
+   "reason": "the run's MPI ranks: 8 for the CRYSTAL17 runs, 4 to 24 for the suite's"
+  },
+  {
+   "path": "errors.detector.file_size",
+   "kind": "value",
+   "class": "run",
+   "reason": "the output's size in bytes"
+  },
+  {
+   "path": "errors.detector.last_modified",
+   "kind": "value",
+   "class": "run",
+   "reason": "the output's file time"
+  },
+  {
+   "path": "errors.detector.runtime_info.total_cpu_time",
+   "kind": "value",
+   "class": "run",
+   "reason": "the run's CPU time"
+  },
+  {
+   "path": "errors.detector.performance_metrics.long_runtime.time_hours",
+   "kind": "value",
+   "class": "run",
+   "reason": "the run's CPU time in hours"
+  },
+  {
+   "path": "convergence.lines",
+   "kind": "value",
+   "class": "run",
+   "reason": "the output's line count: CRYSTAL17's banner and headers are shorter"
+  },
+  {
+   "path": "convergence.*line",
+   "kind": "value",
+   "class": "run",
+   "reason": "line numbers in the output, shifted by CRYSTAL17's shorter banner and headers"
+  },
+  {
+   "path": "convergence.opt.finalrun_restarts[]",
+   "kind": "value",
+   "class": "run",
+   "reason": "line numbers in the output, shifted by CRYSTAL17's shorter banner and headers"
+  },
+  {
+   "path": "convergence.opt.satisfied[]",
+   "kind": "value",
+   "class": "run",
+   "reason": "line numbers in the output, shifted by CRYSTAL17's shorter banner and headers"
+  },
+  {
+   "path": "structures.gui.extra.frame_line",
+   "kind": "value",
+   "class": "run",
+   "reason": "the line number of the frame, shifted by CRYSTAL17's shorter banner and headers"
+  },
+  {
+   "path": "f25:diamond_potential.f25",
+   "kind": "only_crystal23",
+   "class": "run",
+   "reason": "another run's file in the twin's folder: the CRYSTAL23 suite folder 2-dense-3d/diamond/CHARGE+POTENTIAL also holds the POTM run diamond_potential (CRY-PROP-b, its fort.25 kept as diamond_potential.f25); CRYSTAL17 ran only diamond_charge+potential, which writes no fort.25"
+  }
+ ],
+ "common_without_ase": [],
+ "rows": [
+  {
+   "feature": "SP",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/SP/diamond_sp.out",
+   "twin": "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out",
+   "verdict": "difference",
+   "reason": "CRYSTAL17 does not print the exchange and correlation energies; everything else the same (energy -76.217187741037 against -76.217187741034 Ha, TOLDEE 7)",
+   "differences": [
+    {
+     "path": "extract.exchange_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.exchange_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    }
+   ]
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/OPT/diamond_opt.out",
+   "twin": "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out",
+   "verdict": "supported",
+   "reason": "",
+   "differences": [
+    {
+     "path": "convergence.opt.end.text",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the OPT END line's energy in its last printed digit: '-7.621718773780E+01' against '-7.621718773781E+01' (1e-11 Ha, TOLDEE 7)"
+    },
+    {
+     "path": "structures.gui.extra.opt_status",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the same OPT END line, last printed digit",
+     "needs": "ase"
+    },
+    {
+     "path": "structures.cif.extra.conventional_cell[]",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "final cell 3.54481118 against 3.54481120 Angstrom (2e-8 Angstrom; rule 1e-4)"
+    },
+    {
+     "path": "structures.cif.extra.primitive_cell[]",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "final cell 2.50656003 against 2.50656004 Angstrom (1e-8 Angstrom; rule 1e-4)"
+    }
+   ]
+  },
+  {
+   "feature": "FREQ",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/FREQ/diamond_freq.out",
+   "twin": "examples/suite/2-dense-3d/diamond/FREQ/diamond_freq.out",
+   "verdict": "supported",
+   "reason": "frequencies, intensities, dielectric constants and thermodynamics the same within the rule (the dielectric constants read since the Born-charge reader takes CRYSTAL17's 'TO THE' STATIC' header, listed change PV-3)",
+   "differences": [
+    {
+     "path": "extract.entropy_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies (F2g 1379.8602 against 1379.8607 cm^-1; rule 1 cm^-1)"
+    },
+    {
+     "path": "extract.heat_capacity_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies (1.42231422 against 1.42231176 J/(mol K))"
+    },
+    {
+     "path": "extract.thermal_energy_kj_mol",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies"
+    },
+    {
+     "path": "extract.free_energy_correction_kj_mol",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies"
+    },
+    {
+     "path": "extract.hyperpolarizability_beta.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "components zero by symmetry, printed as round-off (-1.6062E-07 against -3.5089E-07 au)"
+    },
+    {
+     "path": "spectra.RAMSPEC.DAT.columns.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "Raman intensities from the frequencies and tensors (largest difference 0.0066 of 61.87)"
+    }
+   ]
+  },
+  {
+   "feature": "CPHF",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/CPHF/diamond_cphf.out",
+   "twin": "examples/suite/2-dense-3d/diamond/CPHF/diamond_cphf.out",
+   "verdict": "difference",
+   "reason": "CRYSTAL17 does not print the exchange and correlation energies; the CPHF tensors and the energy the same",
+   "differences": [
+    {
+     "path": "extract.exchange_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.exchange_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    }
+   ]
+  },
+  {
+   "feature": "PHONON_BAND",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.out",
+   "twin": "examples/suite/2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.out",
+   "verdict": "difference",
+   "reason": "the supercell's SCF energy differs by 2.27e-8 Ha, beyond the check's 1e-10 (TOLDEE 11), a numerical difference of the two versions that MACE reads as printed; frequencies within 0.12 cm^-1 (rule 1 cm^-1) and every value read the same way",
+   "differences": [
+    {
+     "path": "backend.facts.scf_cycles",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the SCF converged in 10 cycles against 11 (the same energy within TOLDEE 11)"
+    },
+    {
+     "path": "extract.scf_cycles",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the same SCF, 10 against 11 cycles"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[]",
+     "kind": "length",
+     "class": "numerical",
+     "reason": "the same SCF, one cycle fewer"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[].detot",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the cycles' energy changes"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[].diis",
+     "kind": "only_crystal23",
+     "class": "numerical",
+     "reason": "the eleventh cycle's DIIS flag (CRYSTAL23 only ran it)"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[].spinlock",
+     "kind": "only_crystal23",
+     "class": "numerical",
+     "reason": "the eleventh cycle's spin-lock flag"
+    },
+    {
+     "path": "extract.vibrational_frequencies[].*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "frequencies within 0.12 cm^-1 (rule 1 cm^-1)"
+    },
+    {
+     "path": "extract.highest_frequency_cm",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "1258.811 against 1258.7111 cm^-1"
+    },
+    {
+     "path": "extract.phonon_sound_velocities.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies"
+    },
+    {
+     "path": "extract.sound_velocity_phonon_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies"
+    },
+    {
+     "path": "extract.debye_temperature_sound_k",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the sound velocities"
+    },
+    {
+     "path": "f25:diamond_phonon_band.f25.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the dispersion's frequencies, within 0.12 cm^-1"
+    }
+   ],
+   "beyond_rule": {
+    "energy_au": {
+     "crystal17": -609.74098544982,
+     "crystal23": -609.74098542714,
+     "toldee": 11,
+     "reason": "the two versions' SCF of the same 16-atom supercell end 2.27e-8 Ha apart, beyond the check's 10 x 10^-11 (TOLDEE 11); MACE reads both energies as printed. CRYSTAL17: 'TOTAL ENERGY + DISP (AU)        -6.0974098544982E+02' (SCF ENDED after 10 cycles); CRYSTAL23: '-6.0974098542714E+02' (after 11 cycles)"
+    }
+   }
+  },
+  {
+   "feature": "PHONON_DOS",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.out",
+   "twin": "examples/suite/2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.out",
+   "verdict": "difference",
+   "reason": "the supercell's SCF energy differs by 2.27e-8 Ha, beyond the check's 1e-10 (TOLDEE 11), a numerical difference of the two versions that MACE reads as printed; frequencies within 0.12 cm^-1 (rule 1 cm^-1) and every value read the same way",
+   "differences": [
+    {
+     "path": "convergence.scf.detail[].cycles[].detot",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the cycles' energy changes"
+    },
+    {
+     "path": "extract.heat_capacity_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies (9.44337609 against 9.44336639 J/(mol K))"
+    },
+    {
+     "path": "extract.thermal_energy_kj_mol",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the frequencies"
+    }
+   ],
+   "beyond_rule": {
+    "energy_au": {
+     "crystal17": -609.74098544982,
+     "crystal23": -609.74098542715,
+     "toldee": 11,
+     "reason": "the two versions' SCF of the same 16-atom supercell end 2.27e-8 Ha apart, beyond the check's 10 x 10^-11 (TOLDEE 11); MACE reads both energies as printed. CRYSTAL17: 'TOTAL ENERGY + DISP (AU)        -6.0974098544982E+02' (10 cycles); CRYSTAL23: '-6.0974098542715E+02' (10 cycles)"
+    }
+   }
+  },
+  {
+   "feature": "ELASTIC",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/ELASTIC/diamond_elastic.out",
+   "twin": "examples/suite/2-dense-3d/diamond/ELASTIC/diamond_elastic.out",
+   "verdict": "difference",
+   "reason": "CRYSTAL17 does not print the exchange and correlation energies, and prints the PPAN request where CRYSTAL23 prints a FREQCALC line; the elastic constants and moduli the same",
+   "differences": [
+    {
+     "path": "extract.exchange_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.exchange_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.scf_ppan",
+     "kind": "only_crystal17",
+     "class": "not_printed",
+     "reason": "the deck asks for PPAN; CRYSTAL17 prints 'INFORMATION **** PPAN ****  MULLIKEN POPULATION ANALYSIS AT THE END OF SCF', CRYSTAL23 instead 'INFORMATION **** READM2 ****  FREQCALC - MULLIKEN POPULATION ANALYSIS NOT PERFORMED', which the SCF-settings reader does not take as PPAN"
+    },
+    {
+     "path": "detect.is_frequency_output",
+     "kind": "value",
+     "class": "not_printed",
+     "reason": "CRYSTAL23's 'READM2 ... FREQCALC - MULLIKEN POPULATION ANALYSIS NOT PERFORMED' line makes calc_detection.is_frequency_output true for its ELASTCON run; CRYSTAL17 prints no FREQCALC line there (false); the calculation type is ELASTIC for both (calc_kind_of_output, the completion checker)"
+    },
+    {
+     "path": "structures.cif.extra.calc_type",
+     "kind": "value",
+     "class": "not_printed",
+     "reason": "the same FREQCALC line: the CIF converter's detect_calculation_type gives FREQ for CRYSTAL23's ELASTCON run, SP for CRYSTAL17's; both write the same final structure"
+    }
+   ]
+  },
+  {
+   "feature": "EOS",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/EOS/diamond_eos.out",
+   "twin": "examples/suite/2-dense-3d/diamond/EOS/diamond_eos.out",
+   "verdict": "difference",
+   "reason": "CRYSTAL17 does not print the exchange and correlation energies; the EOS points and fits the same (crystallographic cells no longer misread, listed change PV-2)",
+   "differences": [
+    {
+     "path": "extract.exchange_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.exchange_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_au",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.correlation_energy_ev",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints no 'EXCHANGE ENERGY: ... CORRELATION ENERGY: ...' line after the SCF's last 'NUMERICALLY INTEGRATED DENSITY' (CRYSTAL23: 'EXCHANGE ENERGY: -0.831529005160E+01  CORRELATION ENERGY: -0.511025595992E+00' in diamond_sp.out); CRYSTAL17 goes on to the NUMDFT timing line, so the values are left out, not guessed"
+    },
+    {
+     "path": "extract.eos_*_residual_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "fit residuals of the same energies (1e-11 Ha apart)"
+    },
+    {
+     "path": "extract.mechanics_derived.eos_*_residual_*.value",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the same residuals"
+    }
+   ]
+  },
+  {
+   "feature": "QHA",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/QHA/diamond_qha.out",
+   "twin": "examples/suite/2-dense-3d/diamond/QHA/diamond_qha.out",
+   "verdict": "difference",
+   "reason": "CRYSTAL17 prints the Grueneisen-model table without its volume column (read since listed change PV-4, the volume left out); the mode Grueneisen parameter, the zero-pressure table, bulk moduli and heat capacities the same within 3e-3 GPa and 6e-6",
+   "differences": [
+    {
+     "path": "extract.qha_thermal_properties.gruneisen.volume_ang3",
+     "kind": "only_crystal23",
+     "class": "not_printed",
+     "reason": "CRYSTAL17 prints the 'THERMAL PROPERTIES FROM GRUNEISEN PARAMETERS' table without the volume column ('T (K)    ALPHA (1/K)    GRUNEISEN   Cp-Cv (J/mol*K)'; CRYSTAL23 'T (K)    ALPHA (1/K)       V (Ang^3)    GRUNEISEN   Cp-Cv (J/mol*K)'); its temperatures, alpha, gamma and Cp-Cv are read (listed change PV-4), the volume is left out, not guessed"
+    },
+    {
+     "path": "convergence.points[].scf_cycles",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the volumes' SCF cycle counts (12 against 11 at the first)"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[]",
+     "kind": "length",
+     "class": "numerical",
+     "reason": "the same SCFs, one cycle more or fewer"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[].diis",
+     "kind": "only_crystal17",
+     "class": "numerical",
+     "reason": "the extra cycle's DIIS flag"
+    },
+    {
+     "path": "convergence.scf.detail[].cycles[].spinlock",
+     "kind": "only_crystal17",
+     "class": "numerical",
+     "reason": "the extra cycle's spin-lock flag"
+    },
+    {
+     "path": "extract.eos_*_residual_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "fit residuals of the same energies"
+    },
+    {
+     "path": "extract.mechanics_derived.eos_*_residual_*.value",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the same residuals"
+    },
+    {
+     "path": "extract.qha_bulk_modulus_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "458.969 against 458.967 GPa at 10 K (2e-3 GPa)"
+    },
+    {
+     "path": "extract.qha_cp_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "1.515707 against 1.515703 J/(mol K) at 300 K"
+    },
+    {
+     "path": "extract.qha_cv_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the same frequencies"
+    },
+    {
+     "path": "extract.qha_entropy_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "from the same frequencies"
+    },
+    {
+     "path": "extract.mechanics_derived.qha_c*_*.value",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the same heat capacities"
+    },
+    {
+     "path": "extract.mechanics_derived.qha_entropy_*.value",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the same entropies"
+    },
+    {
+     "path": "extract.qha_thermal_properties.bulk_modulus_*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the bulk moduli of the table, within 3e-3 GPa"
+    },
+    {
+     "path": "extract.qha_thermal_properties.thermo.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "heat capacities, entropies and the thermal Grueneisen parameter from the same frequencies, within 6e-6"
+    },
+    {
+     "path": "extract.qha_thermal_properties.lattice.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "CRYSTAL17 prints the lattice parameters to 0.0001 Angstrom ('3.5544'), CRYSTAL23 to 1e-8 ('3.55437062')"
+    }
+   ]
+  },
+  {
+   "feature": "BAND",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/BAND/diamond_band.out",
+   "twin": "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out",
+   "verdict": "supported",
+   "reason": "",
+   "differences": []
+  },
+  {
+   "feature": "DOSS",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/DOSS/diamond_doss.out",
+   "twin": "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.out",
+   "verdict": "supported",
+   "reason": "",
+   "differences": [
+    {
+     "path": "dos:diamond_doss.DOSS.DAT.*",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "DOS values in their last printed digit near zero (5.1167E-05 against 5.117E-05; largest difference 6e-9 states/Ha)"
+    }
+   ]
+  },
+  {
+   "feature": "TRANSPORT",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/TRANSPORT/diamond_transport.out",
+   "twin": "examples/suite/2-dense-3d/diamond/TRANSPORT/diamond_transport.out",
+   "verdict": "supported",
+   "reason": "",
+   "differences": [
+    {
+     "path": "transport.*.mu[]",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "CRYSTAL17 writes the chemical potential to 0.001 eV (-4.122), CRYSTAL23 to 0.01 eV (-4.12); the grid is the same ('MIN CHEMICAL POTENTIAL VALUE (eV): -4.1217' in both outputs)"
+    },
+    {
+     "path": "transport.*.carriers[]",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "carrier counts at those chemical potentials, last printed digit"
+    },
+    {
+     "path": "transport.zt.zt_e_max.mu_ev",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the chemical potential of the maximum, printed to 0.001 against 0.01 eV"
+    },
+    {
+     "path": "extract.transport.*mu_ev",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the chemical potential of each maximum, printed to 0.001 against 0.01 eV"
+    },
+    {
+     "path": "extract._transport_zt.inputs",
+     "kind": "value",
+     "class": "numerical",
+     "reason": "the inputs of the figure of merit (the same files and chemical potentials, printed to 0.001 against 0.01 eV)"
+    }
+   ]
+  },
+  {
+   "feature": "CHARGE+POTENTIAL",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential.out",
+   "twin": "examples/suite/2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential.out",
+   "verdict": "supported",
+   "reason": "read since the CRYSTAL17 ECH3/POT3 timing lines are recognized (listed change PV-1)",
+   "differences": []
+  },
+  {
+   "feature": "ORBITALS",
+   "material": "diamond",
+   "output": "2-dense-3d/diamond/ORBITALS/diamond_orbitals.out",
+   "twin": "examples/suite/2-dense-3d/diamond/ORBITALS/diamond_orbitals.out",
+   "verdict": "supported",
+   "reason": "",
+   "differences": []
+  },
+  {
+   "feature": "FREQ",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/FREQ/SOD_freq.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 12-13) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "OPT",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/OPT/SOD_opt.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 20-21) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "SP",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/SP/SOD_sp.d12",
+   "output": "1-porous/SOD/SP/SOD_sp.out",
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 9-10) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry"
+  },
+  {
+   "feature": "OPT",
+   "material": "4LG_AA",
+   "deck": "examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 113-114) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "OPT",
+   "material": "graphene",
+   "deck": "examples/suite/3-slab-2d/graphene/OPT/graphene_opt.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 12-13) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "SP",
+   "material": "graphene",
+   "deck": "examples/suite/3-slab-2d/graphene/SP/graphene_sp.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 7-8) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "CPHF",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 10-11) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "ELASTIC",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/ELASTIC/hBN_elastic.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 10-11) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "FREQ",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/FREQ/hBN_freq.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 22-23) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "OPT",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 19-20) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "PHONON_BAND",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 20-21) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "PHONON_DOS",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 18-19) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "QHA",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/QHA/hBN_qha.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 10-11) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "SP",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/SP/hBN_sp.d12",
+   "output": "3-slab-2d/hBN/SP/hBN_sp.out",
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 8-9) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry"
+  },
+  {
+   "feature": "CPHF",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 12-13) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "ELASTIC",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 12-13) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "FREQ",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 24-25) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "OPT",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 21-22) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "PHONON_BAND",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 20-21) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "PHONON_DOS",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 19-20) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "QHA",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 12-13) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "SP",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.d12",
+   "output": "4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out",
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 10-11) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry"
+  },
+  {
+   "feature": "CPHF",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/CPHF/EC_cphf.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 17-18) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "FREQ",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/FREQ/EC_freq.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 29-30) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "OPT",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/OPT/EC_opt.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 26-27) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "PHONON_DOS",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/PHONON_DOS/EC_phonon_dos.d12",
+   "output": null,
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 21-22) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry; the SP output of the same material shows the line (one refused deck per dimensionality was run)"
+  },
+  {
+   "feature": "SP",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/SP/EC_sp.d12",
+   "output": "5-molecule-0d/EC/SP/EC_sp.out",
+   "twin": null,
+   "verdict": "refused",
+   "crystal17_line": "ERROR **** CRYSTA **** SELECTED BASIS SET IS UNAVAILABLE OR WRONG KEYWORD",
+   "reason": "the deck's basis BASISSET SOLDEF2MSVP (deck lines 15-16) is not in CRYSTAL17: CRYSTAL17 stops on input after the geometry"
+  },
+  {
+   "feature": "BAND",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/BAND/SOD_band.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "CHARGE+POTENTIAL",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/CHARGE+POTENTIAL/SOD_charge+potential.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "DOSS",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/DOSS/SOD_doss.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "TRANSPORT",
+   "material": "SOD",
+   "deck": "examples/suite/1-porous/SOD/TRANSPORT/SOD_transport.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "TRANSPORT",
+   "material": "C1-RCSR-bcu-f",
+   "deck": "examples/suite/2-dense-3d/C1-RCSR-bcu-f/TRANSPORT/bcu-f_transport.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "the suite has no SCF deck for it (its CRYSTAL23 wavefunction came with the corpus), so there is no CRYSTAL17 run of its parent"
+  },
+  {
+   "feature": "DOSS",
+   "material": "4LG_AA",
+   "deck": "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "BAND",
+   "material": "graphene",
+   "deck": "examples/suite/3-slab-2d/graphene/BAND/graphene_band.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "CHARGE+POTENTIAL",
+   "material": "graphene",
+   "deck": "examples/suite/3-slab-2d/graphene/CHARGE+POTENTIAL/graphene_charge+potential.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "DOSS",
+   "material": "graphene",
+   "deck": "examples/suite/3-slab-2d/graphene/DOSS/graphene_doss.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "TRANSPORT",
+   "material": "graphene",
+   "deck": "examples/suite/3-slab-2d/graphene/TRANSPORT/graphene_transport.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "BAND",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/BAND/hBN_band.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "CHARGE+POTENTIAL",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/CHARGE+POTENTIAL/hBN_charge+potential.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "DOSS",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/DOSS/hBN_doss.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "ORBITALS",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/ORBITALS/hBN_orbitals.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "TRANSPORT",
+   "material": "hBN",
+   "deck": "examples/suite/3-slab-2d/hBN/TRANSPORT/hBN_transport.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "BAND",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/BAND/polyacetylene_band.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "CHARGE+POTENTIAL",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/CHARGE+POTENTIAL/polyacetylene_charge+potential.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "DOSS",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/DOSS/polyacetylene_doss.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "ORBITALS",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/ORBITALS/polyacetylene_orbitals.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "TRANSPORT",
+   "material": "polyacetylene",
+   "deck": "examples/suite/4-polymer-1d/polyacetylene/TRANSPORT/polyacetylene_transport.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "CHARGE+POTENTIAL",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/CHARGE+POTENTIAL/EC_charge+potential.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  },
+  {
+   "feature": "ORBITALS",
+   "material": "EC",
+   "deck": "examples/suite/5-molecule-0d/EC/ORBITALS/EC_orbitals.d3",
+   "output": null,
+   "twin": null,
+   "verdict": "untested",
+   "reason": "parent refused by CRYSTAL17: the SCF deck it starts from uses BASISSET SOLDEF2MSVP, so there is no CRYSTAL17 wavefunction (a CRYSTAL23 one is not fed to CRYSTAL17)"
+  }
+ ],
+ "corpus": [
+  {
+   "output": "OPT/1_dia_opt_BULK_OPTGEOM.out",
+   "feature": "OPT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "OPT",
+   "dimensionality": 3,
+   "final_energy_au": -76.21718784637,
+   "reason": "no CRYSTAL23 run of the same deck (the corpus's 1_dia_opt_rev1.out is a CRYSTAL23 run of another deck); the values are the output's own: '* OPT END - CONVERGED * E(AU): -7.621718784637E+01  POINTS    3 *'",
+   "reader_errors": []
+  },
+  {
+   "output": "OPT/2_dia2_opt_BULK_OPTGEOM.out",
+   "feature": "OPT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "OPT",
+   "dimensionality": 3,
+   "final_energy_au": -152.2873880365,
+   "reason": "no CRYSTAL23 run of the same deck (the corpus's 2_dia2_opt_rev1.out is a CRYSTAL23 run of another deck); the values are the output's own: '* OPT END - CONVERGED * E(AU): -1.522873880365E+02  POINTS    1 *'",
+   "reader_errors": []
+  },
+  {
+   "output": "OPT/3_dia3_opt_BULK_OPTGEOM.out",
+   "feature": "OPT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "OPT",
+   "dimensionality": 3,
+   "final_energy_au": -380.5991050641,
+   "reason": "no CRYSTAL23 run of the same deck (the corpus's 3_dia3_opt_rev1.out is a CRYSTAL23 run of another deck); the values are the output's own: '* OPT END - CONVERGED * E(AU): -3.805991050641E+02  POINTS    4 *'",
+   "reader_errors": []
+  },
+  {
+   "output": "TRANSPORT/C1-RCSR-afi_optimized_TRANSPORT.out",
+   "feature": "TRANSPORT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "TRANSPORT",
+   "dimensionality": 3,
+   "final_energy_au": null,
+   "reason": "no CRYSTAL23 run of the same deck; a BOLTZTRA properties output (no geometry for the CIF reader, as for CRYSTAL23's); its .TDF.dat holds the header only, which the transport reader reports",
+   "reader_errors": [
+    "structures.cif",
+    "transport.TDF"
+   ]
+  },
+  {
+   "output": "TRANSPORT/C1-RCSR-ana_optimized_TRANSPORT.out",
+   "feature": "TRANSPORT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "TRANSPORT",
+   "dimensionality": 3,
+   "final_energy_au": null,
+   "reason": "no CRYSTAL23 run of the same deck; a BOLTZTRA properties output (no geometry for the CIF reader, as for CRYSTAL23's); its .TDF.dat holds the header only, which the transport reader reports",
+   "reader_errors": [
+    "structures.cif",
+    "transport.TDF"
+   ]
+  },
+  {
+   "output": "TRANSPORT/C1-RCSR-ato_optimized_TRANSPORT.out",
+   "feature": "TRANSPORT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "TRANSPORT",
+   "dimensionality": 3,
+   "final_energy_au": null,
+   "reason": "no CRYSTAL23 run of the same deck; a BOLTZTRA properties output (no geometry for the CIF reader, as for CRYSTAL23's); its .TDF.dat holds the header only, which the transport reader reports",
+   "reader_errors": [
+    "structures.cif",
+    "transport.TDF"
+   ]
+  },
+  {
+   "output": "TRANSPORT/C1-RCSR-bcu-f_optimized_TRANSPORT.out",
+   "feature": "TRANSPORT",
+   "banner": "public : 1.0.2 - March 1st, 2018",
+   "classify": [
+    "completed",
+    null
+   ],
+   "calc_kind": "TRANSPORT",
+   "dimensionality": 3,
+   "final_energy_au": null,
+   "reason": "no CRYSTAL23 run of the same deck; a BOLTZTRA properties output (no geometry for the CIF reader, as for CRYSTAL23's); its .TDF.dat holds the header only, which the transport reader reports",
+   "reader_errors": [
+    "structures.cif",
+    "transport.TDF"
+   ]
+  }
+ ]
+}

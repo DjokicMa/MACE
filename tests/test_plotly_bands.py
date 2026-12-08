@@ -12,6 +12,7 @@
 """
 import copy
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -138,6 +139,20 @@ def test_figures_match_the_gui_fe(fe, tmp_path):
     _compare(cases, tmp_path)
 
 
+def test_figures_match_the_gui_homo(fe, tmp_path):
+    """A molecule's data (the payload's fermi_label "HOMO", P4-J): the axis reads E − HOMO and the dotted
+    line's legend HOMO, in the GUI's figure and mace plotting's alike."""
+    band, dos = ({**d, "fermi_label": "HOMO"} for d in fe)
+    cases = [_case(band, None, fermi_key=True), _case(band, dos, fermi_key=True),
+             _case(None, dos, o={"shift": 0.5}, fermi_key=True, width=520)]
+    _compare(cases, tmp_path)
+    for c, title, key in zip(cases, ("E − HOMO (eV)", "E − HOMO (eV)", "E − (HOMO + 0.50 eV) (eV)"),
+                             ("HOMO", "HOMO", "HOMO + 0.50 eV")):
+        fig = _norm(_python(copy.deepcopy(c)))
+        assert fig["layout"]["yaxis"]["title"]["text"] == title
+        assert key in [t.get("name") for t in fig["traces"] if t.get("meta") == "key-fermi"]
+
+
 @pytest.mark.skipif(not (CORPUS / "DOSS").is_dir(), reason="test/ data corpus not present")
 def test_figures_match_the_gui_corpus(tmp_path):
     cases = []
@@ -259,9 +274,10 @@ def test_closed_shell_run_is_drawn_in_the_pairs_first_color(tmp_path):
         total = next(t for t in fig["traces"] if t.get("meta") == "dos" and t["name"] == "Total")
         assert bands and all(t["line"]["color"] == want and t["showlegend"] is False for t in bands)
         assert total["line"]["color"] == want
-        # 1.1.6 legend: the Spin group holds one closed-shell key in the band color, no spin pair
+        # 1.1.6 legend: the Spin group holds one key in the band color, no spin pair (diamond's two
+        # identical spin blocks: "α = β (non-magnetic)", B16)
         spin_keys = [t for t in fig["traces"] if t.get("meta") == "key-spin"]
-        assert [(t["name"], t["line"]["color"]) for t in spin_keys] == [("α = β (closed shell)", want)]
+        assert [(t["name"], t["line"]["color"]) for t in spin_keys] == [("α = β (non-magnetic)", want)]
         assert not any("spin up" in str(t.get("name")) for t in fig["traces"] if t.get("showlegend", True))
         over = [t for t in fig["traces"] if t.get("meta") == "overlay"]
         if c["o"].get("band_style") == "overlay":
@@ -273,7 +289,7 @@ def test_closed_shell_run_is_drawn_in_the_pairs_first_color(tmp_path):
     assert [(t["name"], t["line"]["color"]) for t in tr if t.get("meta") == "key-spin"] == [
         ("spin up (α)", P.spin_colors("default")["up"]), ("spin down (β)", P.spin_colors("default")["down"])]
     bk = [t for t in tr if t.get("meta") == "key-band"]
-    assert [(t["name"], t["line"]["color"]) for t in bk] == [("α = β (closed shell)", ink)] and bk[0]["legendgrouptitle"]["text"] == "Bands"
+    assert [(t["name"], t["line"]["color"]) for t in bk] == [("α = β (non-magnetic)", ink)] and bk[0]["legendgrouptitle"]["text"] == "Bands"
     fe = results.band_data(FE / "fe_band.BAND.DAT")
     for look in ({"band_color": "#2e7d32"}, {"band_style": "single"}, {"band_style": "ink"}):
         fig = _python(_case(fe, None, look=look))
@@ -415,6 +431,39 @@ def test_outside_the_dos_window_is_shaded(fe):
     assert not [s for s in _python(_case(None, dos, width=520))["layout"]["shapes"] if s.get("name") == "no-data"]
 
 
+def test_band_and_dos_seam_has_no_dos_tick_label(fe, tmp_path):
+    """A band + DOS figure leaves out the DOS axis's tick at its left edge, where its label crowds the band panel's
+    last k label; the other ticks are the DOS axis's steps (presets.nice_step), one-sided and mirrored; both builders."""
+    band, dos = fe
+    for look in ({}, {"dos_spin": "mirrored"}, {"dos_spin": "one"}):
+        ax = _python(_case(band, dos, look=look))["layout"]["xaxis2"]
+        lo, hi = ax["range"]
+        # U-454: the 0 tick stays where its label clears the band panel's last k label
+        assert ax["tickvals"] and all(v - lo > 0.04 * (hi - lo) or v == 0 for v in ax["tickvals"]), (look, ax)
+        assert len(ax["tickvals"]) == len(ax["ticktext"]) >= 2, (look, ax)
+    # a DOS alone has no seam: its axis keeps every tick (a mirrored DOS's own, else plotly's)
+    for look in ({}, {"dos_spin": "overlaid"}):
+        ax = _python(_case(None, dos, look=look, width=520))["layout"]["xaxis"]
+        assert "tickvals" not in ax or ax["tickvals"] == P.mirrored_ticks(*ax["range"])["vals"], (look, ax)
+    _compare([_case(band, dos), _case(band, dos, look={"dos_spin": "mirrored"}), _case(band, dos, look={"dos_spin": "one"}),
+              _case(band, dos, o={"emin": -14, "emax": 6}, fermi_key=True)], tmp_path)
+
+
+def test_outside_the_dos_window_beside_a_band_panel_is_named_in_the_legend(fe, tmp_path):
+    """Beside a band panel the shaded energies the DOSS run did not compute get a legend entry in the region's fill
+    (the DOS alone keeps its words in the plot); both builders."""
+    band, dos = fe
+    fig = _python(_case(band, dos, o={"emin": -14, "emax": 6}))
+    assert [s for s in fig["layout"]["shapes"] if s.get("name") == "no-data"]
+    keys = [t for t in fig["traces"] if t.get("meta") == "key-no-data"]
+    assert [k["name"] for k in keys] == ["Outside the DOS window<br>(no data)"]
+    assert not [a for a in fig["layout"].get("annotations", []) if a.get("name") == "no-data"]
+    # inside the window: no region, no entry
+    assert not [t for t in _python(_case(band, dos))["traces"] if t.get("meta") == "key-no-data"]
+    _compare([_case(band, dos, o={"emin": -14, "emax": 6}), _case(band, dos, o={"emin": -14, "emax": 6}, look={"style": "publication"})],
+             tmp_path)
+
+
 def test_dos_smooth_names_everywhere():
     """One name for the option: presets STYLE_OPTIONS, the flag, the folder key and the GUI setting."""
     from mace.plotting.main import create_parser
@@ -499,3 +548,386 @@ def test_log_dos_is_not_filled_across_the_gap(tmp_path):
     linear = _python(_case(None, dos, width=520))["traces"]
     assert next(t for t in linear if t.get("meta") == "dos" and t["name"] == "Total")["fill"] == "tozerox"
     _compare(cases, tmp_path)
+
+
+SUITE = REPO_ROOT / "examples" / "suite"
+
+
+def _suite_dir(tmp_path, rel):
+    """A folder of the example suite (its .xz files decompressed) in tmp_path."""
+    import lzma
+    dst = tmp_path / rel.replace("/", "_")
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in (SUITE / rel).iterdir():
+        if f.suffix == ".xz":
+            (dst / f.stem).write_bytes(lzma.decompress(f.read_bytes()))
+        elif f.is_file():
+            shutil.copy(f, dst / f.name)
+    return dst
+
+
+@pytest.fixture(scope="module")
+def diamond(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("diamond")
+    band = results.band_data(_suite_dir(tmp, "2-dense-3d/diamond/BAND") / "diamond_band.BAND.DAT")
+    dos = results.dos_data(_suite_dir(tmp, "2-dense-3d/diamond/DOSS") / "diamond_doss.DOSS.DAT")
+    return band, dos
+
+
+FIGURE_NODE = """
+import * as BF from %(bf)s;
+import * as PP from %(pp)s;
+import { readFileSync } from "node:fs";
+const cases = JSON.parse(readFileSync(%(data)s, "utf8"));
+const out = cases.map((c) => {
+  const css = (n) => (c.tokens[n] ?? "");
+  const look = BF.lookOf(c.o, c.base, PP);
+  const page = { css, presets: PP, tone: "light", paper: c.paper, elementColors: c.ec };
+  const size = { width: c.width, height: 420, marginR: 14 };
+  // the plot document's path (plot.js envOf: the env assembled in the page) and the callable builder
+  const env = { css, look, tone: "light", paper: c.paper, presets: PP, elementColors: c.ec, width: c.width, height: 420, marginR: 14, fermiKey: false };
+  const now = BF.bandFigure(c.band, c.dos, { ...BF.FIGURE_DEFAULTS, ...c.o }, env);
+  const made = BF.figure({ band: c.band, dos: c.dos }, look, size, page, c.o);
+  const fe = BF.figureEnv(page, look, size, true);
+  return { now, made, env: { ...fe, css: fe.css === css, presets: fe.presets === PP, look: fe.look === look } };
+});
+console.log(JSON.stringify({ out, defaults: BF.FIGURE_DEFAULTS }));
+"""
+
+
+def test_the_figure_builder_is_callable_from_any_page(diamond, tmp_path):
+    """bandfig.js figure(payload, look, size, page, o) and figureEnv(page, look, size, fermiKey) draw the plot
+    document's figure (the env plot.js assembles) from the suite's diamond band + DOS payload, value for value; the
+    option defaults (FIGURE_DEFAULTS) live in bandfig.js, plot.js reads them, and bandfig.js imports nothing from
+    plot.js (it runs alone under node)."""
+    band, dos = diamond
+    cases = [_case(band, dos), _case(band, dos, look={"style": "publication"}, o={"emin": -3, "emax": 2}),
+             _case(band, None), _case(None, dos, width=520)]
+    for c in cases:
+        c["o"] = {k: v for k, v in c["o"].items() if k in ("emin", "emax", "style")}
+    data = tmp_path / "fig.json"
+    data.write_text(json.dumps(cases))
+    script = tmp_path / "fig.mjs"
+    script.write_text(FIGURE_NODE % {"bf": json.dumps((JS / "docs" / "bandfig.js").as_uri()),
+                                     "pp": json.dumps((JS / "plotpresets.js").as_uri()), "data": json.dumps(str(data))})
+    r = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    got = json.loads(r.stdout)
+    for k, g in enumerate(got["out"]):
+        assert g["now"]["traces"] and g["now"]["layout"]
+        _close(g["made"], g["now"], f"case{k}")
+        assert g["env"] == {"css": True, "presets": True, "look": True, "tone": "light", "paper": cases[k]["paper"],
+                            "elementColors": cases[k]["ec"], "width": cases[k]["width"], "height": 420, "marginR": 14,
+                            "fermiKey": True}
+    assert got["defaults"] == {
+        "emin": -6, "emax": 6, "shift": 0, "spin": "both", "width": 1.5, "hidden": None, "kpath": None, "style": None,
+        "spin_colors": None, "spin_up_color": None, "spin_down_color": None, "band_color": None, "band_style": None,
+        "spin_down_style": None, "dos_colors": None, "dos_spin": None, "dos_total": None, "dos_smooth": None,
+        "reference": None, "fermi_line": True, "k_labels": True, "spin_labels": True, "f25_domain": None, "f25_run": None,
+        "coop": None, "fmin": None, "fmax": None, "auto_pair": True}
+    assert re.search(r"^\s*bands: BF\.FIGURE_DEFAULTS,", (JS / "docs" / "plot.js").read_text(), re.M)
+    assert not re.search(r"""^import .*["'][./]*plot\.js["']""", (JS / "docs" / "bandfig.js").read_text(), re.M)
+    r = subprocess.run(["node", "--input-type=module", "-e",
+                        f"import * as BF from {json.dumps((JS / 'docs' / 'bandfig.js').as_uri())}; "
+                        "console.log(typeof BF.figure, typeof BF.figureEnv)"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and r.stdout.split() == ["function", "function"], r.stderr[-2000:]
+
+
+@pytest.fixture(scope="module")
+def slabs(tmp_path_factory):
+    """The suite's hBN (5.76 eV gap; its valence top at K 75 meV above CRYSTAL's E_F) and graphene (its bands
+    touch at K) BAND runs, and hBN's BAND.DAT alone (no .out beside it: no electron count)."""
+    tmp = tmp_path_factory.mktemp("slabs")
+    hbn = _suite_dir(tmp, "3-slab-2d/hBN/BAND") / "hBN_band.BAND.DAT"
+    gr = _suite_dir(tmp, "3-slab-2d/graphene/BAND") / "graphene_band.BAND.DAT"
+    (tmp / "lone").mkdir()
+    lone = tmp / "lone" / "hBN_band.BAND.DAT"
+    shutil.copy(hbn, lone)
+    return hbn, gr, lone
+
+
+def test_an_insulator_is_not_drawn_as_a_metal(slabs, tmp_path):
+    """U-134: the band payload carries n_occupied (per spin channel, the occupied bands among the bands it
+    carries: the run's electron count less the occupied bands left out below the window), and a run is a metal only
+    when an occupied and an empty band meet within 1 meV. hBN is drawn once per band, its legend "α = β
+    (non-magnetic)"; graphene keeps the Overlay, its dashed line named in the legend; a BAND.DAT with no count (no
+    .out beside it) is drawn by the old rule. Both builders."""
+    hbn, gr, lone = slabs
+    b_hbn, b_gr, b_lone = results.band_data(hbn), results.band_data(gr), results.band_data(lone)
+    assert b_hbn["n_occupied"] == [4] and b_hbn["n_bands"] == 30 and len(b_hbn["up"]) == 10     # 6 occupied, 2 below
+    assert "n_occupied" not in b_lone and b_gr["n_occupied"]
+    # mace plotting's window (bandos_cli): the same count of the bands it sends
+    cli = results.band_data(hbn, window=(-6, 6))
+    assert cli["n_occupied"] == [4] and len(cli["up"]) == 10
+    assert not P.is_metallic(b_hbn) and not P.is_metallic(cli) and P.is_metallic(b_gr) and P.is_metallic(b_lone)
+    cases = [_case(b_hbn, None), _case(b_gr, None), _case(b_lone, None), _case(b_hbn, None, look={"style": "publication"})]
+    _compare(cases, tmp_path)
+    tr = _python(cases[0])["traces"]
+    assert not [t for t in tr if t.get("meta") == "overlay"]
+    assert [t["name"] for t in tr if t.get("meta", "").startswith("key-") and t.get("meta") != "key-fermi"] == ["α = β (non-magnetic)"]
+    for c in cases[1:3]:
+        tr = _python(c)["traces"]
+        over = [t for t in tr if t.get("meta") == "overlay"]
+        assert len(over) == 1
+        keys = [(t["name"], t["line"]["dash"], t["line"]["color"]) for t in tr if t.get("meta") == "key-spin"]
+        assert keys == [("α = β (non-magnetic)", "solid", P.spin_colors("default")["up"]),
+                        ("same bands: no gap at E<sub>F</sub>", over[0]["line"]["dash"], over[0]["line"]["color"])]
+    pytest.importorskip("plotly", reason="mace plotting --format html needs plotly (requirements.txt); without it the CLI draws a PNG with its note")
+    # mace plotting --band through mace_cli: hBN once per band, graphene with the overlay and its key
+    import sys
+    for path, overlay in ((hbn, False), (gr, True)):
+        out = tmp_path / path.stem
+        r = subprocess.run([sys.executable, str(REPO_ROOT / "mace_cli"), "plotting", "--band", str(path), "--no-band-dos",
+                            "--format", "html", "-o", str(out)], capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        html = next(out.glob("*.html")).read_text()
+        assert ('"meta":"overlay"' in html) is overlay, path.name
+        assert ("same bands: no gap at E" in html) is overlay, path.name
+
+
+@pytest.fixture(scope="module")
+def coop(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("coop")
+    return results.dos_data(_suite_dir(tmp, "2-dense-3d/diamond/COOP") / "diamond_coop.f25", coop="coop")
+
+
+def test_dos_ticks_beside_the_bands(diamond, coop, fe, tmp_path):
+    """U-128, U-129: the DOS or COOP panel beside the bands (seamTicks / seam_ticks) labels its ticks with a true
+    minus (U+2212), keeps them horizontal and, under 140 px, at most 3; one spin channel shown alone is drawn on a
+    positive axis. Both builders give the same ticktext."""
+    band, dos = diamond
+    fb, fd = fe
+    cases = [_case(band, dos), _case(band, coop), _case(band, coop, width=560), _case(fb, fd, o={"spin": "down"}),
+             _case(fb, fd, o={"spin": "up"}), _case(fb, fd)]
+    _compare(cases, tmp_path)
+    figs = [_python(c) for c in cases]
+    for k, fig in enumerate(figs):
+        ax = fig["layout"]["xaxis2"]
+        assert ax["tickangle"] == 0, k
+        assert ax["ticktext"] and not any("-" in t for t in ax["ticktext"]), (k, ax["ticktext"])
+    assert any(t.startswith("−") for t in figs[1]["layout"]["xaxis2"]["ticktext"])
+    # the narrow pane: the COOP panel is (560 - 58 - 14) x 0.27 = 132 px wide
+    assert len(figs[2]["layout"]["xaxis2"]["tickvals"]) <= 3
+    for fig in figs[3:5]:
+        ax = fig["layout"]["xaxis2"]
+        assert ax["range"][0] == 0 < ax["range"][1] and all(v >= 0 for v in ax["tickvals"])
+        drawn = [v for t in fig["traces"] if t.get("meta") == "dos" for v in t["x"] if v is not None]
+        assert drawn and min(drawn) >= -0.02 * max(drawn)      # the curves' own small negative values aside
+
+
+def test_coop_legend_names_interactions_and_spins_by_line_style(diamond, coop, tmp_path, monkeypatch):
+    """U-130: a COOP/COHP legend heads its curves "Interactions"; the spin key is drawn only when α ≠ β, as line
+    style in the curve's own ink (the plot's ink for several curves); for α = β one line "α = β (non-magnetic)" and no
+    β curve drawn or named; the legend outside the frame. Both builders, and mace plotting's matplotlib figure."""
+    band, _dos = diamond
+    assert coop["spin_polarized"] and all(p["down"] == p["up"] for p in coop["projections"])     # diamond: α = β
+    split = {**coop, "projections": [{**p, "down": [0.5 * v for v in p["up"]]} for p in coop["projections"]]}
+    two = {**split, "projections": split["projections"] + [{**split["projections"][0], "label": "C1-C1"}]}
+    cases = [_case(None, coop, width=520), _case(None, split, width=520), _case(None, two, width=520), _case(band, coop),
+             _case(band, split), _case(None, coop, width=520, look={"style": "publication"})]
+    _compare(cases, tmp_path)
+    figs = [_python(c) for c in cases]
+    ink = PB.tokens("default")["--plot-ink"] or PB.tokens("default")["--text"]
+    for k, fig in enumerate(figs):
+        tr = fig["traces"]
+        proj = [t for t in tr if t.get("meta") == "key-proj"]
+        assert proj[0]["legendgrouptitle"]["text"] == "Interactions", k
+        assert fig["layout"]["legend"]["x"] >= 1, k
+        spin = [(t["name"], t["line"]["dash"], t["line"]["color"]) for t in tr if t.get("meta") == "key-spin"]
+        color = proj[0]["marker"]["color"] if len(proj) == 1 else ink
+        if k in (0, 3, 5):
+            assert spin == [("α = β (non-magnetic)", "solid", color)], k
+            assert not [t for t in tr if t.get("meta") == "dos" and "↓" in t["name"]], k
+            assert len([t for t in tr if t.get("meta") == "dos"]) == 1, k
+        else:
+            assert spin == [("spin up (α)", "solid", color), ("spin down (β)", "dash", color)], k
+    # mace plotting --coop --backend matplotlib: the same words
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from mace.plotting import f25
+    from mace.plotting.handlers import coop as C
+    made = []
+    monkeypatch.setattr(plt, "close", lambda fig=None: made.append(fig))
+    path = _suite_dir(tmp_path, "2-dense-3d/diamond/COOP") / "diamond_coop.f25"
+    C.render(f25.read_coop(path), "COOP", str(tmp_path / "mpl"), {**C.configure_coop(False), "formats": ["png"], "dpi": 50})
+    texts = [t.get_text() for t in made[0].findobj(matplotlib.text.Text)]
+    assert any("non-magnetic" in t for t in texts) and not any("(β)" in t or "(α)" in t for t in texts), texts
+
+
+def test_no_si_prefixes_on_the_axes(fe, coop, tmp_path):
+    """U-131: no axis of the band, DOS or COOP figure prints an SI prefix ("10k" meV, "100μ" states/eV): linear axes
+    print plain numbers ("−5000" with --units meV), a log DOS axis powers of ten at the decades, its labels horizontal.
+    Both builders."""
+    band, dos = fe
+    cases = [_case(band, dos, o={"unit": "meV"}), _case(band, dos, o={"ylog": True}), _case(None, dos, o={"ylog": True}, width=520),
+             _case(None, dos, o={"unit": "meV"}, width=520), _case(band, None, o={"unit": "meV"}), _case(None, coop, width=520),
+             _case(band, dos, o={"ylog": True}, look={"style": "presentation"})]
+    _compare(cases, tmp_path)
+    for k, c in enumerate(cases):
+        lay = _python(c)["layout"]
+        axes = {n: a for n, a in lay.items() if re.fullmatch(r"[xy]axis\d*", n)}
+        for n, a in axes.items():
+            if a.get("type") == "log":
+                assert (a["exponentformat"], a["dtick"], a["tickangle"]) == ("power", 1, 0), (k, n, a)
+            elif not a.get("ticktext"):
+                assert a["exponentformat"] == "none", (k, n, a)
+    assert _python(cases[0])["layout"]["yaxis"]["range"][0] == -6000
+
+
+def test_dos_axis_follows_the_energy_unit(fe, coop, tmp_path):
+    """U-122: with Units at Ha (meV, kJ/mol, kcal/mol) the DOS axis reads "DOS (states/Ha)" and its values are
+    states per that unit (the eV values over the unit's factor); a COOP keeps its own axis. Both builders."""
+    band, dos = fe
+    ev = _python(_case(band, dos))
+    cases = []
+    for unit in ("Ha", "meV", "kJ/mol", "kcal/mol"):
+        cases += [_case(band, dos, o={"unit": unit}), _case(None, dos, o={"unit": unit}, width=520)]
+    cases += [_case(band, dos, o={"unit": "Ha", "ylog": True}), _case(None, coop, o={"unit": "Ha"}, width=520)]
+    _compare(cases, tmp_path)
+    for c in cases[:8]:
+        unit, fig = c["o"]["unit"], _python(c)
+        ax = fig["layout"]["xaxis2" if c["band"] else "xaxis"]
+        assert ax["title"]["text"] == f"DOS (states/{PB.UNIT_LABEL[unit]})", unit
+        if c["band"]:
+            f = PB.ENERGY_UNITS[unit]
+            got = next(t for t in fig["traces"] if t.get("meta") == "dos" and t["name"] == "Total ↑")["x"]
+            want = next(t for t in ev["traces"] if t.get("meta") == "dos" and t["name"] == "Total ↑")["x"]
+            assert got == pytest.approx([v / f for v in want], rel=1e-9)
+    assert _python(cases[8])["layout"]["xaxis2"]["title"]["text"] == "|DOS| (states/Ha, log)"
+    cp = _python(cases[9])
+    assert cp["layout"]["xaxis"]["title"]["text"] == coop["axis_title"]
+    assert next(t for t in cp["traces"] if t.get("meta") == "dos")["x"] == coop["projections"][0]["up"]
+
+
+@pytest.fixture(scope="module")
+def phonon(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("phonon")
+    band = results.band_data(_suite_dir(tmp, "2-dense-3d/diamond/PHONON_BAND") / "diamond_phonon_band.f25")
+    dos = results.dos_data(_suite_dir(tmp, "2-dense-3d/diamond/PHONON_DOS") / "diamond_phonon_dos.f25")
+    return band, dos
+
+
+def test_phonon_band_dos_notes_no_data_under_the_dos_panel(phonon, tmp_path):
+    """U-454: a phonon band + DOS figure says "outside the DOS window (no data)" in a note under the DOS panel, not as a
+    legend entry that takes the band panel's width; its DOS axis shows its 0 tick where the label clears the band
+    panel's last k label (a narrow pane leaves it out). Both builders."""
+    band, dos = phonon
+    assert band["domain"] == dos["domain"] == "phonon" and dos["window"][0] == 0
+    cases = [_case(band, dos), _case(band, dos, o={"unit": "THz"}), _case(band, dos, look={"style": "publication"}),
+             _case(band, dos, width=420)]
+    _compare(cases, tmp_path)
+    for k, c in enumerate(cases):
+        lay = _python(c)["layout"]
+        assert not [t for t in _python(c)["traces"] if t.get("meta") == "key-no-data"], k
+        notes = [a for a in lay["annotations"] if a.get("name") == "no-data-note"]
+        assert len(notes) == 1 and notes[0]["text"] == P.DOS_LAYOUT["no_data"], k
+        assert (notes[0]["xref"], notes[0]["yref"], notes[0]["y"]) == ("x2 domain", "paper", 0) and notes[0]["yshift"] < -30, k
+        assert lay["margin"]["b"] >= -notes[0]["yshift"] + 12, k
+        ax = lay["xaxis2"]
+        assert (0 in ax["tickvals"]) is (k < 3), (k, ax["tickvals"])
+        if k < 3:
+            assert ax["ticktext"][ax["tickvals"].index(0)] == "0"
+
+
+TONE_NODE = """
+import * as BF from %(bf)s;
+import * as PP from %(pp)s;
+import { readFileSync } from "node:fs";
+const cases = JSON.parse(readFileSync(%(data)s, "utf8"));
+console.log(JSON.stringify(cases.map((c) => {
+  const css = (n) => (c.tokens[n] ?? "");
+  const look = BF.lookOf(c.o, c.base, PP);
+  const env = { css, look, tone: c.tone, paper: c.paper, presets: PP, elementColors: c.ec, width: c.width, marginR: 14, fermiKey: false };
+  return BF.bandFigure(c.band, c.dos, c.o, env).traces;
+})));
+"""
+
+
+def _dark_tokens():
+    """tokens.css's dark theme over the light plot tokens (the dark theme keeps the --plot-N series)."""
+    css = (REPO_ROOT / "mace" / "gui" / "static" / "css" / "tokens.css").read_text()
+    start = css.index(':root[data-theme="dark"] {')
+    block = css[start:css.index("}", start)]
+    tk = dict(PB.tokens("default"))
+    for name, value in re.findall(r"(--[a-z0-9-]+):\s*([^;]+);", block):
+        if name in tk:
+            tk[name] = value.strip()
+    tk["--line"] = re.search(r"--border:\s*([^;]+);", block).group(1).strip()
+    return tk
+
+
+def test_projection_colors_follow_the_series_in_both_themes(fe, tmp_path):
+    """U-133: one projection palette order, the light theme's: Fe d and Fe s keep their hue family (within 25°) in a
+    light and a dark figure; the dark theme lightens a color for contrast, never gives a series another's hue. Both
+    builders, in both tones."""
+    import colorsys
+    band, dos = fe
+    cases = []
+    for tone, tokens in (("light", PB.tokens("default")), ("dark", _dark_tokens())):
+        for c in (_case(band, dos), _case(None, dos, width=520), _case(band, dos, look={"style": "colorblind"})):
+            c.update({"tone": tone, "tokens": tokens if not c["o"].get("style") else {**PB.tokens(c["o"]["style"]), **{
+                k: v for k, v in tokens.items() if k in ("--plot-bg", "--text", "--text-2", "--text-3", "--line", "--border-strong")}}})
+            cases.append(c)
+    data = tmp_path / "tone.json"
+    data.write_text(json.dumps(cases))
+    script = tmp_path / "tone.mjs"
+    script.write_text(TONE_NODE % {"bf": json.dumps((JS / "docs" / "bandfig.js").as_uri()),
+                                   "pp": json.dumps((JS / "plotpresets.js").as_uri()), "data": json.dumps(str(data))})
+    r = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    js = json.loads(r.stdout)
+
+    def py(c):
+        tk = c["tokens"]
+        env = {"css": lambda n: tk.get(n, ""), "look": PB.look_of(c["o"], c["base"]), "tone": c["tone"], "paper": c["paper"],
+               "element_colors": c["ec"], "width": c["width"], "marginR": 14, "fermiKey": False}
+        return _norm(PB.band_figure(c["band"], c["dos"], c["o"], env)["traces"])
+
+    def hue(hexc):
+        r_, g, b = (int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        return colorsys.rgb_to_hls(r_, g, b)[0] * 360
+
+    colors = []
+    for k, (c, t) in enumerate(zip(cases, js)):
+        _close(py(copy.deepcopy(c)), t, f"case{k}")
+        colors.append({k2["name"]: k2["marker"]["color"] for k2 in t if k2.get("meta") == "key-proj" and k2["name"] in ("Fe d", "Fe s")})
+    for k in range(3):
+        light, dark = colors[k], colors[k + 3]
+        assert set(light) == set(dark) == {"Fe d", "Fe s"}, (k, light, dark)
+        for name in light:
+            d = abs(hue(light[name]) - hue(dark[name]))
+            assert min(d, 360 - d) <= 25, (k, name, light[name], dark[name])
+
+
+def test_styled_figures_get_the_margins_their_text_needs(fe, tmp_path):
+    """U-132: in Publication and Presentation the left margin is the widest energy tick label + 1.6 x the axis title's
+    size + 8 px (and the outside ticks), the bottom one the k labels' rows + 1.6 x the title's size + 8 px, as drawn
+    after the style's own push; the default style keeps its margins; the smoothing note sits under the DOS panel's axis
+    title, never inside the frame. Both builders, at a pane 460 and 250 px wide (the browser measures the boxes:
+    tests/gui/test_uxr2_k_figure_e2e.py)."""
+    band, dos = fe
+    cases = [_case(band, dos, look={"style": s, "dos_smooth": 0.05}, width=w)
+             for s in ("default", "publication", "presentation") for w in (460, 250)]
+    cases += [_case(None, dos, look={"style": "presentation", "dos_smooth": 0.05}, width=460), _case(band, None, look={"style": "publication"}, o={"unit": "meV"})]
+    _compare(cases, tmp_path)
+    for c in cases:
+        style = c["o"]["style"]
+        fig = _python(c)
+        m = fig["layout"]["margin"]
+        if style == "default":
+            assert m["l"] == 58, m
+            continue
+        pr = P.get(style, "band")
+        fd = pr["font_delta"]
+        tick, title, ln = 13 + fd, 14 + fd, round(4 * pr["frame"]) if pr["ticks"] == "outside" else 0
+        yr = fig["layout"]["yaxis"]["range"]
+        want_l = math.ceil(PB.label_width(PB.tick_guess(*yr)) * tick / 12 + 1.6 * title + 8 + ln)
+        assert m["l"] == max(58 + (3 * fd if fd > 2 else 0), want_l), (style, m, want_l)
+        notes = [a for a in fig["layout"].get("annotations", []) if a.get("name") == "dos-smooth"]
+        if c["dos"]:
+            assert len(notes) == 1 and notes[0]["yref"] == "paper" and notes[0]["y"] == 0 and notes[0]["yanchor"] == "top"
+            rows = 2 if any("<br>" in str(t) for t in (fig["layout"]["xaxis"].get("ticktext") or []) if c["band"]) else 1
+            assert -notes[0]["yshift"] >= math.ceil(rows * 1.25 * tick + 1.6 * title + 8 + ln) - 6, (style, notes[0])   # under the title
+            assert m["b"] >= -notes[0]["yshift"] + 13 + fd, (style, m)
+    assert PB.tick_guess(-6000, 6000) == "−6000" and PB.tick_guess(-0.22, 0.22) == "−0.2"

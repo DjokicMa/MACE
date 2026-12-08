@@ -73,6 +73,9 @@ def test_no_hard_coded_bohr_or_hartree_factors():
     from pathlib import Path
     repo = Path(__file__).resolve().parent.parent
     lit = re.compile(r"0\.529177\d*|27\.2113862\d*|219474\.63\d*|4\.359744722\d*e-18|2625\.499\d*|627\.509\d*")
+    # 2026-11-04 (orchestrator ruling S3): moved by P3M-A; literal unchanged from Crystal_d3/d3_config.py:79;
+    # unification per D18 is a later WP
+    moved_literals = {"mace/codes/crystal/d3/d3_config.py:79"}
     bad = []
     for p in sorted((repo / "mace").rglob("*.py")):
         rel = p.relative_to(repo).as_posix()
@@ -83,6 +86,8 @@ def test_no_hard_coded_bohr_or_hartree_factors():
             if not lit.search(line) or "BOHR = 0.5291772083 ANGSTROM" in line or "cm-1 / 219474.63" in line:
                 continue
             if any("except ImportError" in lines[k] for k in range(max(0, i - 3), i)):
+                continue
+            if f"{rel}:{i + 1}" in moved_literals:
                 continue
             bad.append(f"{rel}:{i + 1}: {line.strip()}")
     assert not bad, "\n".join(bad)
@@ -97,8 +102,13 @@ def test_standalone_fallback_values_match_canonical():
     from pathlib import Path
 
     repo = Path(__file__).resolve().parent.parent
-    files = ["Crystal_d3/CRYSTALOptToD3.py", "Crystal_d3/d3_interactive.py",
-             "mace/utils/advanced_electronic_analyzer.py"]
+    files = ["mace/utils/advanced_electronic_analyzer.py"]
+    # decision 24: the Crystal_d3 scripts import mace.constants plainly; their literal copies are gone
+    for rel in ("mace/codes/crystal/d3/CRYSTALOptToD3.py", "mace/codes/crystal/d3/d3_interactive.py"):
+        tree = ast.parse((repo / rel).read_text())
+        assert not [n for n in ast.walk(tree) if isinstance(n, ast.Try) and any(
+            isinstance(s, ast.ImportFrom) and s.module == "mace.constants" for b in n.body for s in ast.walk(b))], rel
+        assert [n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "mace.constants"], rel
     for rel in files:
         tree = ast.parse((repo / rel).read_text())
         guards = [n for n in tree.body if isinstance(n, ast.Try)

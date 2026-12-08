@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "id": "DBA-arrays",
+  "status": "listed",
+  "phase": "P2-A",
+  "wp": "DBA-1",
+  "title": "materials.db stores each run's full arrays (band, DOS, fort.25, geometry, optimization history, transport, phonon, normal modes, spectra, SCF), compressed and lossless",
+  "what_changes": "Extraction (mace analyze --extract-properties, the GUI's Update from Folder, which runs it, and the queue's completion callback, one code path: CrystalPropertyExtractor.save_properties_to_database) now writes property_arrays rows: what the GUI's readers read from a run's files (the band structure and DOS arrays, a fort.25 where the run has no BAND.DAT/DOSS.DAT, the final geometry, the optimization history, the transport tables, a phonon run's dispersion and DOS, the normal modes, the IR and Raman spectra and every SCF cycle), each compressed (delta + lzma preset 6, decimal mantissas recovered from the reader's values, float64 where they cannot hold an array) and decoding to the reader's values bit for bit. The GUI's band and DOS data and mace plotting draw a run whose files are gone from them (source: database). Nothing else of the record changes: no properties or property_blobs row is added, so 1.1.6 and the unchanged 1.1.7 readers see the database as before. The suite's database grows from 3.30 MB to 4.96 MB (1.54 MB of arrays in 254 rows).",
+  "upgrading": "MACE 1.2.0 stores band, DOS, geometry, history, transport, phonon and spectrum arrays in materials.db (compressed, lossless to the printed digits); a database built by 1.1.6 gets them when its outputs are extracted again without --skip-unchanged (in Update from Folder, untick Only new and changed files); [database] arrays turns classes off.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-01",
+    "quote": "DBA a",
+    "answered_at": "2026-11-01T19:40:19.284Z",
+    "option": "Gate DBA option a: full arrays in materials.db, lzma-6 + delta + qdec in the property_arrays table, every class switchable, all on by default",
+    "source": "Marcus, 2026-11-01 (the twentieth round of rulings, his answers to the open questions): \"PPAN a. TRANSPORT b. SOC a. DBA a. ...\"; and earlier, 2026-10-30: \"i mean for things in the db that would benefit from it should really be as compressed as possible ... in this case we should include cube or other relevent data\""
+  },
+  "golden": {
+    "item_06": [
+      "BAND@db",
+      "DOSS@db",
+      "FREQ@db",
+      "OPT@db",
+      "SP@db",
+      "TRANSPORT@db",
+      "suite__1-porous__SOD@db",
+      "suite__2-dense-3d__C1-RCSR-bcu-f@db",
+      "suite__2-dense-3d__diamond@db",
+      "suite__3-slab-2d__4LG_AA@db",
+      "suite__3-slab-2d__graphene@db",
+      "suite__3-slab-2d__hBN@db",
+      "suite__4-polymer-1d__polyacetylene@db",
+      "suite__5-molecule-0d__EC@db"
+    ],
+    "item_10": [
+      "site_known@json"
+    ],
+    "item_18": [
+      "BAND@sweep",
+      "DOSS@sweep",
+      "FREQ@sweep",
+      "OPT@sweep",
+      "SP@sweep",
+      "TRANSPORT@sweep",
+      "suite__1-porous__SOD@job",
+      "suite__1-porous__SOD@sweep",
+      "suite__2-dense-3d__C1-RCSR-bcu-f@job",
+      "suite__2-dense-3d__C1-RCSR-bcu-f@sweep",
+      "suite__2-dense-3d__diamond@job",
+      "suite__2-dense-3d__diamond@sweep",
+      "suite__3-slab-2d__4LG_AA@job",
+      "suite__3-slab-2d__4LG_AA@sweep",
+      "suite__3-slab-2d__graphene@job",
+      "suite__3-slab-2d__graphene@sweep",
+      "suite__3-slab-2d__hBN@job",
+      "suite__3-slab-2d__hBN@sweep",
+      "suite__4-polymer-1d__polyacetylene@job",
+      "suite__4-polymer-1d__polyacetylene@sweep",
+      "suite__5-molecule-0d__EC@job",
+      "suite__5-molecule-0d__EC@sweep"
+    ]
+  },
+  "cases": [
+    {
+      "id": "band-run-stores-its-arrays",
+      "kind": "suite",
+      "call": "listed_dba1:stored_arrays",
+      "text": "2-dense-3d/diamond/BAND",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the suite's diamond BAND run built by mace_cli analyze --extract-properties: the three band arrays (k, energies of both spin blocks, ticks), each qdec; before, property_arrays stayed empty",
+      "before": [],
+      "expect": [
+        [
+          "band_energies",
+          "band",
+          "qdec"
+        ],
+        [
+          "band_k",
+          "band",
+          "qdec"
+        ],
+        [
+          "band_ticks",
+          "band",
+          "qdec"
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "the properties and property_blobs tables, get_material_properties, gui.db.material",
+      "why": "no array is a property row (the readers of 1.1.6 and 1.1.7 see the same rows)"
+    },
+    {
+      "site": "cubes and trajectories",
+      "why": "a later release's arrays (the same codec)"
+    },
+    {
+      "site": "PHONBANDS.DAT and PHONDOS.DAT",
+      "why": "the GUI draws a phonon run from its fort.25 (stored, class phonon), never from these files"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "suite": "examples/suite (mace examples copy) built with mace analyze --extract-properties SUITE --db-path SUITE/materials.db at 65094be3 on dev-amd24, 2026-11-14, beside the same build with --arrays none: 254 property_arrays rows, 1,538,677 bytes of arrays (1.54 MB), materials.db 3,301,376 bytes (3.30 MB) without the arrays and 4,964,352 bytes (4.96 MB) with them, 16 s (11 s without); every row decodes to its reader's float64 values bit for bit (tests/test_db_arrays.py)",
+    "design": "the benchmark's one recommendation (raw/delta/lzma-6/qdec with a per-array float64 fallback)"
+  }
+}

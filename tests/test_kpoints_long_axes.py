@@ -9,7 +9,7 @@ matched for such vectors, and the "unset" fallback gave them 12 - a 44 x 44 x
 
 import pytest
 
-from Crystal_d12.d12_constants import generate_k_points
+from mace.codes.crystal.d12.d12_constants import generate_k_points
 
 
 @pytest.mark.parametrize("length", [40.0, 44.0, 48.0, 79.9, 80.0, 120.0, 500.0])

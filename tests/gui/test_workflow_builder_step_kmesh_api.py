@@ -46,7 +46,7 @@ def test_a_later_steps_kmesh_row_is_inherited_and_editable(srv):
     assert KMESH in r["editable"]
     row = _row(r)
     # diamond's OPT deck: SHRINK 12 24, shown in the deck's words and as the value an answer takes
-    assert row["label"] == "k-point mesh (SHRINK)" and row["section"] == "k-points and SCF"
+    assert row["label"] == "k-point mesh" and row["section"] == "k-points and SCF"
     assert row["default"] == "12 24" and row["value"] == "12 24" and row["default_label"] == "SHRINK 12 24"
     assert row["suggestions"] == ["auto", "12 24"] and not row.get("answered") and not row.get("note")
     assert "GUESSP" in row["hint"] and "IS ISP" in row["hint"]

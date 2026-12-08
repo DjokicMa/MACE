@@ -37,14 +37,14 @@ from pathlib import Path
 
 import pytest
 
-import CRYSTALOptToD12 as opt2d12
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as opt2d12
 from conftest import REPO_ROOT, TEST_DATA
-from d12_constants import ATOMIC_NUMBER_TO_SYMBOL, DEFAULT_TOLERANCES
-from d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_constants import ATOMIC_NUMBER_TO_SYMBOL, DEFAULT_TOLERANCES
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
 DATA = Path(__file__).parent / "data"
 MACE_CLI = REPO_ROOT / "mace_cli"
-EXTERNAL_BASIS = str(REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta") + "/"
+EXTERNAL_BASIS = str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta") + "/"
 
 
 def parse(path):
@@ -100,7 +100,7 @@ def round_trip(path, out_dir):
 
 def _cif2d12():
     pytest.importorskip("ase", reason="NewCifToD12 reads CIFs with ase")
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     return NewCifToD12
 
 
@@ -454,7 +454,7 @@ def test_external_basis_records_are_kept_with_their_spacing(tmp_path):
 def test_record_keys_never_reach_a_childs_settings():
     """Title, verbatim records and coordinates describe the parent deck; a
     child's are its own (its file name, the .out's geometry)."""
-    from d12_parsers import DECK_GEOMETRY_KEYS, DECK_TEXT_KEYS
+    from mace.codes.crystal.d12.d12_parsers import DECK_GEOMETRY_KEYS, DECK_TEXT_KEYS
     assert {"title", "external_basis_text"} <= set(DECK_TEXT_KEYS)
     assert {"atom_coordinate_text", "atom_labels"} <= set(DECK_GEOMETRY_KEYS)
 

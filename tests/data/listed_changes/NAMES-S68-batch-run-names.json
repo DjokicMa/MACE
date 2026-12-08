@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "id": "NAMES-S68-batch-run-names",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-e1",
+ "title": "Batch Setup names a repeated file by its folder after the name",
+ "what_changes": "1.1.6's Batch Setup put a repeated file's subfolder in front of its name (slab_NiO_<...>.d12, pbe_MgO_<...>.d12), and such decks were recorded under the materials slab, bulk, pbe. The run name of mace.core.names now replaces the stem (NiO-slab_<...>.d12, MgO-pbe_<...>.d12; follow-ups NiO_A_sp_<...>.d12), each deck is read back as its run name, the Preview shows it under Runs as (editable) with Why, and batch.json gains names. A follow-up written under another name than its parent's gets its parent's record beside it (<deck stem>.handoff/handoff.json, also written by commands.sh). Writing over a batch folder whose batch.json has no names is refused ('<folder>: this batch folder was written by an earlier MACE; write the new batch into a new folder').",
+ "upgrading": "Batch Setup puts a file's folder after its name (`NiO_A`, `NiO-slab`) and shows it in the Preview, where 1.1.6 put it in front (`slab_NiO…`) and recorded such decks under materials named `slab`, `bulk` or `pbe`; writing a new batch over an earlier MACE's batch folder is refused.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answer 5 (b); the wording delegated by round 238 (S-68)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "batch-run-names",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/batch.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "EARLIER_BATCH = \"this batch folder was written by an earlier MACE; write the new batch into a new folder\"",
+     "code_setup.move_records(st, stage, out_dir, names, moves=records)",
+     "self.plan = names.plan(paths, key=self.key, owners=owners, explicit=given, named=kept)"
+    ]
+   },
+   "before": [
+    false,
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true,
+    true
+   ],
+   "note": "the refusal, the parent's record, the run names: tests/gui/test_names_batch_api.py"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a batch without a repeated name",
+   "why": "names and bytes as in 1.1.6"
+  },
+  {
+   "site": "materials already in a database (slab, bulk, pbe)",
+   "why": "not renamed"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: tests/gui/test_batch_api.py -k same_name 3 passed (decks and options start A_, B_: the folder in front); the material id of slab_NiO_CRYSTAL_OPT_...d12 is slab",
+  "commits": "NAMES-e1 (rows 1 and 2), merged in the pair of waves 10 and 11",
+  "tests": [
+   "tests/gui/test_names_batch_api.py",
+   "tests/gui/test_names_batch_e2e.py"
+  ],
+  "sentence": "S-68"
+ }
+}

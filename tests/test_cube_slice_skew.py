@@ -87,8 +87,8 @@ def test_slice_all_uses_surface(tmp_path):
     _write_cube(f, TRI_VOX, NVOX, CENTER)
     cube = ccp.CubeFile(str(f))
     fig = ccp.plot_all_slices_plotly(cube, "z", show_atoms=False)
-    assert any(t.type == "surface" for t in fig.data)
-    assert not any(t.type == "heatmap" for t in fig.data), "still rectilinear (skew lost)"
+    assert any(t.type == "heatmap" for t in fig.data) and not any(t.type == "surface" for t in fig.data)
+    assert np.isnan(next(t for t in fig.data if t.type == "heatmap").z).any(), "still rectilinear (skew lost)"
 
 
 # ---- --slice-browse (slider) ----

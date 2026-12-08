@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "id": "P6-W-doss-insert",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "P6-W",
+  "title": "a TRANSPORT with no trustworthy E_F in the workflow runs after a DOSS step the engine adds",
+  "what_changes": "WorkflowEngine.generate_d3_calculation_new: for a TRANSPORT whose mu_reference is fermi or vbm and no trustworthy E_F (workflow_fermi over the workflow's outputs), the folders it made are removed and: a DOSS planned and not yet made, or a DOSS row of this material in this workflow not finished: TRANSPORT waits (None); no DOSS row: one DOSS is generated from the same source and stamped inserted_for/inserted_reason; a finished DOSS: opt2d3 refuses (never a second DOSS). The dependency sweep after the DOSS completes generates the TRANSPORT from the SP. mace/workflow/status.py: TRANSPORT reads waiting (\"waiting for the added DOSS (<calc_id>)\") and the added DOSS is a node \"DOSS (added for TRANSPORT)\" after it.",
+  "upgrading": "When none of a workflow's BAND/DOSS, SP or OPT outputs has a trustworthy Fermi energy (for example after a spin-locked SCF), MACE now runs a DOSS step first and then the TRANSPORT step, instead of skipping TRANSPORT; `mace workflow --status` shows the added step and TRANSPORT waiting for it.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "answered_at": "2026-10-30T15:22:37.622Z",
+    "quote": "B17 isnt there fermi in OPT and SP and so on, so any prior workflow likely has at least a calculation that reports fermi prior, though the preference should be BAND/DOSS then SP then OPT for sourcing that value. Otherwise the other 3 bugs should be fixed",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round B17 (:102); the workstation orchestrator's session c540d610-82ee-4bb1-86f0-4611de001c0d, Marcus's fourth-round answer, uuid 364bdafb-143c-4421-9f94-eb094727c3c6 (RECORD-3-4)"
+  },
+  "golden": {
+    "item_16": [
+      "combined_analysis-diamond@cif",
+      "combined_analysis-diamond@d12",
+      "combined_analysis-hBN@cif",
+      "combined_analysis-hBN@d12",
+      "combined_analysis-polyacetylene@cif",
+      "combined_analysis-polyacetylene@d12",
+      "complete-hBN@cif",
+      "complete-hBN@d12",
+      "custom__d3-after-opt-diamond@d12",
+      "custom__d3-after-opt-hBN@d12",
+      "custom__d3-after-opt-polyacetylene@d12",
+      "custom__tau-diamond@d12",
+      "full_electronic-hBN@d12",
+      "transport_analysis-diamond@d12",
+      "transport_analysis-hBN@d12",
+      "transport_analysis-polyacetylene@d12"
+    ]
+  },
+  "cases": [
+    {
+      "id": "spinlocked-sp-adds-doss",
+      "kind": "constructed",
+      "call": "listed_p6w:transport_step",
+      "text": "OPT SP TRANSPORT | transport transport",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a DOSS added once, TRANSPORT waits while it runs",
+      "before": {
+        "rows": [
+          [
+            "TRANSPORT"
+          ],
+          [
+            "TRANSPORT",
+            "TRANSPORT"
+          ]
+        ],
+        "opt2d3": [
+          "TRANSPORT",
+          "TRANSPORT"
+        ],
+        "inserted_for": null,
+        "transport_folder_left": false
+      },
+      "expect": {
+        "rows": [
+          [
+            "DOSS"
+          ],
+          [
+            "DOSS"
+          ]
+        ],
+        "opt2d3": [
+          "DOSS"
+        ],
+        "inserted_for": "TRANSPORT",
+        "transport_folder_left": false
+      }
+    },
+    {
+      "id": "added-doss-gives-e-f",
+      "kind": "constructed",
+      "call": "listed_p6w:transport_step",
+      "text": "OPT SP TRANSPORT | transport doss-done-dat transport",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the DOSS.DAT gives E_F: TRANSPORT written",
+      "before": {
+        "error": "ValueError: not enough values to unpack (expected 1, got 0)"
+      },
+      "expect": {
+        "rows": [
+          [
+            "DOSS"
+          ],
+          [
+            "DOSS"
+          ],
+          [
+            "DOSS",
+            "TRANSPORT"
+          ]
+        ],
+        "opt2d3": [
+          "DOSS",
+          "TRANSPORT"
+        ],
+        "inserted_for": "TRANSPORT",
+        "transport_folder_left": false
+      }
+    },
+    {
+      "id": "added-doss-without-dat",
+      "kind": "constructed",
+      "call": "listed_p6w:transport_step",
+      "text": "OPT SP TRANSPORT | transport doss-done transport",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "opt2d3 asked (it refuses), no second DOSS",
+      "before": {
+        "error": "ValueError: not enough values to unpack (expected 1, got 0)"
+      },
+      "expect": {
+        "rows": [
+          [
+            "DOSS"
+          ],
+          [
+            "DOSS"
+          ],
+          [
+            "DOSS"
+          ]
+        ],
+        "opt2d3": [
+          "DOSS",
+          "TRANSPORT"
+        ],
+        "inserted_for": "TRANSPORT",
+        "transport_folder_left": false
+      }
+    },
+    {
+      "id": "planned-doss-after",
+      "kind": "constructed",
+      "call": "listed_p6w:transport_step",
+      "text": "OPT SP TRANSPORT DOSS | transport",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "waits for the plan's DOSS",
+      "before": {
+        "rows": [
+          [
+            "TRANSPORT"
+          ]
+        ],
+        "opt2d3": [
+          "TRANSPORT"
+        ],
+        "inserted_for": null,
+        "transport_folder_left": false
+      },
+      "expect": {
+        "rows": [
+          []
+        ],
+        "opt2d3": [],
+        "inserted_for": null,
+        "transport_folder_left": false
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/database/materials.py create_material_id_from_file; mace/database/populate_completed_jobs.py distinct_material_id",
+      "why": "not touched: the scan takes the step folder's recorded material before them (B17 (c))"
+    },
+    {
+      "site": "mace/workflow/engine.py extract_core_material_name",
+      "why": "not touched (validated name rule)"
+    },
+    {
+      "site": "the CRYSTAL job-script templates (submitcrystal23.sh, submit_prop.sh)",
+      "why": "not touched"
+    },
+    {
+      "site": "Crystal_d3/CRYSTALOptToD3.py (its trusted_fermi_au calls, transport_fermi_or_refuse)",
+      "why": "not touched: both _generate_d3 routes pick up trusted_fermi_au's new reader unchanged"
+    },
+    {
+      "site": "mace/submission/local_run.py workflow_tree",
+      "why": "kept: `mace run --track` still refuses below a folder with workflow folders (the option as sent)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "machine W, dev node, wsbox: cases at 680ef743 (before) and the branch (expect)",
+    "golden": "slot 1, dev-amd24, --only 3,4,5,9,10,12,16 at a7eb1afa and 680ef743 on one node: base changed 0; branch changed 455 (item_03 334, item_05 36, item_09 11, item_10 1, item_16 73), items 4 and 12 same",
+    "approval_application": "The DOSS-step fallback (no trustworthy Fermi energy anywhere: add a DOSS step) is the orchestrator's application of B17, stated in its acknowledgement of the fourth round, 2026-10-30T15:25:34.041Z (uuid d3d177ba-5169-45ed-8c8e-c12eb8620538), which Marcus did not object to; recorded as ruled in MARCUS_RULINGS.md:102. It is not Marcus's verbatim words (RECORD-3-4)."
+  }
+}

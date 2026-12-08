@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "W12-cluster-about",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "FIX-W12",
+  "title": "mace cluster and the GUI's cluster view say \"about\" for a reservation start in the repeated fall-back hour",
+  "what_changes": "SLURM prints reservation and maintenance start times in local time without an offset (scontrol show res -o). mace/cluster/reservations.py parse reads them with _ts as local time (fold=0, the first of the two instants; unchanged) and now also marks each record approx_start: True when its StartTime falls in the hour that repeats when clocks go back, where the wall time maps to two different UTC instants (fold=0 and fold=1 differ and both read back as that wall time; a time in the spring-forward gap is not marked). mace/cluster/cli.py then says \"starts in about <duration>\" and \"about <start>\" for such a record in the overview's maintenance line (overview_text), the fit warning (fit_text) and the reservations table (reservations_text); the GUI's cluster view (mace/gui/static/js/docs/cluster.js, the Overview's Maintenance card and the fit warning) adds \"about\" from the record's approx_start, which the server passes through unchanged. Every other start prints as before.",
+  "upgrading": "`mace cluster` and the GUI's cluster view say \"about\" for a maintenance or reservation start that falls in the repeated hour when clocks go back, since SLURM's time does not say which of the two it is.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-01",
+    "answered_at": "2026-11-01T19:40:19.284Z",
+    "quote": "Cluster note: say “about”.",
+    "source": "MARCUS_RULINGS.md twentieth round; Marcus's message in machine W's session 19e80dac, uuid 157c07d2-fdaa-4a9b-91ab-ba2a33431aeb (the `mace cluster` maintenance note in the DST hour)"
+  },
+  "golden": {},
+  "cases": [
+    {"id": "repeated-hour", "kind": "constructed", "call": "listed_fix_w12:cluster_about",
+     "text": "2026-11-01T01:30:00", "text_file": null, "args": [], "kwargs": {},
+     "note": "TZ=America/Detroit, now 2026-11-01T04:00:00Z (00:00 EDT). By hand: US daylight time ends 2026-11-01 at 02:00 EDT, so 01:30 local occurs twice, at 05:30Z (EDT, UTC-4) and 06:30Z (EST, UTC-5); _ts keeps the first, 1793491200 + 5.5 x 3600 = 1793511000 (2026-11-01T00:00Z is 20758 x 86400 = 1793491200), 1 h 30 min after now",
+     "before": {"approx_start": null, "start_ts": 1793511000.0,
+                "overview": "Maintenance starts in 1 h 30 min (maint1, nodes ALL)",
+                "fit": "Warning: Maintenance maint1 starts in 1 h 30 min on nodes this job could use; a job running past 2026-11-01T01:30:00 may not start before it.",
+                "table": "maint1 maintenance 2026-11-01T01:30:00 2026-11-01T12:00:00 1 h 30 min ALL"},
+     "expect": {"approx_start": true, "start_ts": 1793511000.0,
+                "overview": "Maintenance starts in about 1 h 30 min (maint1, nodes ALL)",
+                "fit": "Warning: Maintenance maint1 starts in about 1 h 30 min on nodes this job could use; a job running past about 2026-11-01T01:30:00 may not start before it.",
+                "table": "maint1 maintenance about 2026-11-01T01:30:00 2026-11-01T12:00:00 about 1 h 30 min ALL"}},
+    {"id": "after-the-repeated-hour", "kind": "constructed", "call": "listed_fix_w12:cluster_about",
+     "text": "2026-11-01T03:30:00", "text_file": null, "args": [], "kwargs": {},
+     "note": "TZ=America/Detroit, now 2026-11-01T04:00:00Z. By hand: 03:30 EST (UTC-5) occurs once, at 08:30Z = 1793491200 + 8.5 x 3600 = 1793521800, 4 h 30 min after now; printed as before",
+     "before": {"approx_start": null, "start_ts": 1793521800.0,
+                "overview": "Maintenance starts in 4 h 30 min (maint1, nodes ALL)",
+                "fit": "Warning: Maintenance maint1 starts in 4 h 30 min on nodes this job could use; a job running past 2026-11-01T03:30:00 may not start before it.",
+                "table": "maint1 maintenance 2026-11-01T03:30:00 2026-11-01T12:00:00 4 h 30 min ALL"},
+     "expect": {"approx_start": false, "start_ts": 1793521800.0,
+                "overview": "Maintenance starts in 4 h 30 min (maint1, nodes ALL)",
+                "fit": "Warning: Maintenance maint1 starts in 4 h 30 min on nodes this job could use; a job running past 2026-11-01T03:30:00 may not start before it.",
+                "table": "maint1 maintenance 2026-11-01T03:30:00 2026-11-01T12:00:00 4 h 30 min ALL"}}
+  ],
+  "not_changed": [
+    {"site": "mace/cluster/reservations.py _ts", "why": "a time in the repeated hour still reads as the first instant (fold=0; tests/cluster/test_cluster_cli.py test_reservation_time_in_the_repeated_hour_reads_the_first): only the wording says it is approximate"},
+    {"site": "mace/cluster/totals.py slurm_start (squeue's start estimate, \"Queue wait: about ...\")", "why": "a queue wait is already worded \"about\" and \"starts around\"; reservations only"},
+    {"site": "mace/gui/server.py the cluster routes", "why": "the reservation records pass through unchanged, approx_start with them"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "question": "MARCUS_RULINGS.md twentieth round, row \"`mace cluster` maintenance note (DST hour)\": \"Cluster note: say “about”\"",
+    "measured": "FIX-W12 on a dev node: the two cases at the W12 base (f18533b4) give the before values, at FIX-W12 the expect values (FIX-W12 hand-off)",
+    "golden": "items 5, 9, 10, 16 at FIX-W12 against the W12 base on one node: no cluster id moves (FIX-W12 hand-off)"
+  }
+}

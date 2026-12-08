@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "id": "PX-C-planner-route-parity",
+  "status": "listed",
+  "phase": "PX",
+  "wp": "PX-C",
+  "title": "The workflow planner and plan files on mace convert's and opt2d12/opt2d3's routes: one spelling, the same questions, CHARGE and POTENTIAL steps, PPAN through the spec route",
+  "what_changes": "The interactive planner's default first-step settings spell the optimization defaults as mace convert's options file does (type, convergence \"Standard\", toldeg, toldex, toldee, maxcycle; the advanced first step's type is the chosen type); a plan saved with the upper-case keywords still writes the same deck. The planner's advanced first step asks mace convert's own target pressure (OPT types that move the cell, 3D), fixed atoms (ATOMONLY, FULLOPTG), k-point mesh, D3 form (D3 on a parametrized functional) and gCP (DFT) questions after the optimization type and records them under mace convert's keys (optimization_settings.external_pressure, optimization_settings.fixed_atoms, k_points_for_all_files, dispersion_form, gcp; Enter records nothing). A later OPT step at customization levels 1 and 2 asks opt2d12's target pressure and fixed atoms with the parent step's planned values as defaults (Enter keeps them and records nothing) and, when the step changes the functional, opt2d12's D3 form and gCP with the parent's as defaults; the k-point mesh stays the existing per-step question. The four questions are extracted from mace convert's and opt2d12's flows into functions both call (d12_calc_basic.ask_target_pressure, ask_fixed_atoms; d12_interactive.ask_dispersion_form, ask_gcp), their texts and behavior unchanged. A plan's properties steps are opt2d3's types: CHARGE and POTENTIAL join the planner's list and the spec's step types with opt2d3's Enter defaults; a POTENTIAL step after a two-component single point is warned as CRYSTAL23 runs no POT3/POTC from a 2c SCF (manual sec. 6.4, p. 183), a CHARGE step is not. mace workflow --spec applies the interactive planner's PPAN follow-up rule (a later step without its own PPAN answer gets its parent's false). The method questions inside a later planner step print at the step's indent (six spaces), mace convert's text otherwise.",
+  "upgrading": "Workflow plans offer CHARGE and POTENTIAL steps, the planner's first step asks the k-point mesh, target pressure, fixed atoms, D3 form and gCP as mace convert does (later OPT steps too, from the parent step's values), and `mace workflow --spec` carries PPAN to later steps.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-06",
+    "quote": "a",
+    "answered_at": "2026-11-06T19:50:53Z",
+    "question": "should a test check that all three routes agree? (a) Add it in 1.1.7 as a small slot after INT-W20: extend the parity test so the follow-up and workflow routes are compared with the single setup for every code (recommended: the UX set changes many defaults and labels at once, and that is when routes drift apart); (b) hand-off checks only for 1.1.7, the test in the backlog.",
+    "source": "Marcus, 2026-11-06 (round 68): \"a\", answering the route-parity test question above, after his round 67 message of the same day: \"Also to synchronize gui and cli and so on. Also even withing gui and cli, arent there different routes like in the workflow mode vs individual setups\"; a difference found between routes is a defect for the next fix slot, not a test to relax"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "default-opt-spelling",
+      "kind": "repo",
+      "call": "test_planner_route_items:pin_default_opt_settings",
+      "text": "OPT",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "before: opt_convergence(\"1\", upper=True), the planner's spelling at the base; expect: d12_constants.DEFAULT_OPT_SETTINGS, mace convert's options file",
+      "before": {
+        "TOLDEG": 0.0003,
+        "TOLDEX": 0.0012,
+        "TOLDEE": 7,
+        "MAXCYCLE": 800
+      },
+      "expect": {
+        "type": "FULLOPTG",
+        "convergence": "Standard",
+        "toldeg": 0.0003,
+        "toldex": 0.0012,
+        "toldee": 7,
+        "maxcycle": 800
+      }
+    },
+    {
+      "id": "plan-properties-types",
+      "kind": "repo",
+      "call": "test_planner_route_items:pin_plan_d3_types",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "expect: opt2d3 --calc-type's choices, its order",
+      "before": [
+        "BAND",
+        "DOSS",
+        "TRANSPORT",
+        "CHARGE+POTENTIAL",
+        "ORBITALS"
+      ],
+      "expect": [
+        "BAND",
+        "DOSS",
+        "TRANSPORT",
+        "CHARGE",
+        "POTENTIAL",
+        "CHARGE+POTENTIAL",
+        "ORBITALS",
+        "COOP",
+        "XFAC",
+        "SPOLBP"
+      ]
+    },
+    {
+      "id": "first-step-questions",
+      "kind": "repo",
+      "call": "test_planner_route_items:pin_first_step_asks",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "each prompt matched by GUI Setup's own pattern for the row (setup.FIELD), Enter-through",
+      "before": {
+        "k_mesh": false,
+        "target_pressure": false,
+        "fixed_atoms": false,
+        "dispersion_form": false,
+        "gcp": false
+      },
+      "expect": {
+        "k_mesh": true,
+        "target_pressure": true,
+        "fixed_atoms": true,
+        "dispersion_form": true,
+        "gcp": true
+      }
+    },
+    {
+      "id": "later-opt-questions",
+      "kind": "repo",
+      "call": "test_planner_route_items:pin_later_opt_asks",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "target_pressure": false,
+        "fixed_atoms": false
+      },
+      "expect": {
+        "target_pressure": true,
+        "fixed_atoms": true
+      }
+    },
+    {
+      "id": "spec-ppan",
+      "kind": "repo",
+      "call": "test_planner_route_items:pin_spec_ppan",
+      "text": "{\"version\": 1, \"sequence\": [\"OPT\", \"SP\"], \"steps\": {\"OPT_1\": {\"overrides\": {\"scf_settings\": {\"ppan\": false}}}}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "before: the SP step of the spec's plan had no PPAN answer, so its deck wrote PPAN again",
+      "before": null,
+      "expect": {
+        "PPAN": false
+      }
+    },
+    {
+      "id": "method-indent",
+      "kind": "repo",
+      "call": "test_planner_route_items:pin_method_indent",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "",
+      "expect": "      "
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/run_mace.py create_quick_workflow_plan's conversion defaults",
+      "why": "spec plans keep the upper-case optimization keywords, so the plans golden item 5 records are unchanged; the deck writer reads both spellings"
+    },
+    {
+      "site": "mace/workflow/common/constants.py CALC_TYPES",
+      "why": "CHARGE and POTENTIAL are Setup groups, not calculation kinds; spec.PLAN_D3_TYPES holds the plan's properties steps"
+    },
+    {
+      "site": "mace convert's and mace opt2d12's own prompts",
+      "why": "the four extracted questions keep their texts, defaults and records; golden item 9 checks them"
+    },
+    {
+      "site": "the GUI workflow builder",
+      "why": "its later-step rows are the builder's own route (a separate defect entry)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "tests/test_surface_parity.py: the planner's K rows (k_mesh, target_pressure, dispersion_form, gcp) run plain and pass; the D-5 and D-6 rows pass, so their defect entries are removed at integration; tests/test_planner_route_items.py (13)-(17)",
+    "golden": "items 5, 9 and 16 at the head against the P2 base on one node"
+  }
+}

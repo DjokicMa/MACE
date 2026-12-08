@@ -1,0 +1,203 @@
+{
+ "schema": 1,
+ "id": "NAMES-S67-opt2d3-own-deck",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-d1a",
+ "title": "mace opt2d3 reads only the output's own deck and a bare fort.9 only beside one output",
+ "what_changes": "1.1.6 took the settings of a neighbor deck whose name only starts the same (NiO2.d12's SHRINK for NiO.out) and a bare fort.9 beside several outputs. Now only the output's own deck (NiO.d12, NiO_opt.d12) is read; two decks of the run beside it stop the run with the way out (exit 1); a bare fort.9 beside two outputs is refused (exit 2). The GUI's Setup lists the same candidates.",
+ "upgrading": "`mace opt2d3` takes settings only from the output's own deck (`NiO.d12`, `NiO_opt.d12`), never from a neighbor whose name only starts the same (`NiO2.d12`), and uses a bare `fort.9` only when the folder holds one output; the GUI's Setup does the same.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 stop bugging me with this, dont have a cap just get it done\n2 c\n3 please deeply think of a solution, we dont want things dropping or missing",
+  "answered_at": "2026-11-25T19:00:00Z",
+  "question": "Item 3: a workflow file listing two structure files of one name",
+  "source": "Marcus Djokic, 2026-11-25 19:00Z, round 242 (MARCUS_RULINGS.md), item 3: nothing is dropped or goes missing, the design delegated; a correction, the wording delegated by round 238 (S-67)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "opt2d3-neighbor-deck-not-taken",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "opt2d3 -i NiO.out -t DOSS --non-interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "NiO.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "NiO2.d12"
+     ]
+    ],
+    "write": {
+     "NiO.f9": "fort9 placeholder\n"
+    },
+    "sub": [
+     [
+      "NiO2.d12",
+      "SHRINK\n12 24\n",
+      "SHRINK\n16 32\n"
+     ]
+    ],
+    "glob": "*.d3",
+    "grep": "NEWK\\s*\\n\\s*(\\d+\\s+\\d+)"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "NiO_doss.d3"
+    ],
+    "grep": {
+     "NiO_doss.d3": [
+      "16 32"
+     ]
+    }
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "NiO_doss.d3"
+    ],
+    "grep": {
+     "NiO_doss.d3": [
+      "12 24"
+     ]
+    }
+   }
+  },
+  {
+   "id": "opt2d3-two-decks-of-the-run",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "opt2d3 -i NiO.out -t DOSS --non-interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "NiO.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "NiO_opt.d12"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "NiO_sp.d12"
+     ]
+    ],
+    "write": {
+     "NiO.f9": "fort9 placeholder\n"
+    },
+    "look": [
+     "Copy the one to use to NiO.d12.",
+     "Traceback"
+    ],
+    "glob": "*.d3"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ],
+    "files": [
+     "NiO_doss.d3"
+    ]
+   },
+   "expect": {
+    "exit": [
+     1
+    ],
+    "seen": [
+     true,
+     false
+    ],
+    "files": []
+   }
+  },
+  {
+   "id": "opt2d3-bare-fort9-beside-two-outputs",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "opt2d3 -i NiO.out -t DOSS --non-interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "NiO.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "NiO.d12"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "Other.out"
+     ]
+    ],
+    "write": {
+     "fort.9": "fort9 placeholder\n"
+    },
+    "look": [
+     "Traceback"
+    ],
+    "glob": "*.d3"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ],
+    "files": [
+     "NiO_doss.d3"
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     false
+    ],
+    "files": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "An output with its own deck",
+   "why": "read as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-d1a row 4: 1.1.6 took the neighbor deck and the bare fort.9 as the base did (a correction)",
+  "commits": "fixes 6407a581f (deck), f285a9166 (fort.9) (NAMES-d1a rows 4, 5), merged in f874bf242",
+  "tests": [
+   "tests/test_names_tools_opt2d3.py",
+   "tests/gui/test_names_setup_candidates_api.py"
+  ],
+  "sentence": "S-67"
+ }
+}

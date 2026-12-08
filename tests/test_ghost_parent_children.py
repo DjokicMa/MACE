@@ -20,7 +20,7 @@ import sys
 from conftest import REPO_ROOT
 
 DATA = REPO_ROOT / "tests" / "data" / "supercell_parents"
-CONFIG = REPO_ROOT / "Crystal_d3" / "example_configs" / "doss_element_orbital_auto.json"
+CONFIG = REPO_ROOT / "mace" / "codes" / "crystal" / "d3" / "example_configs" / "doss_element_orbital_auto.json"
 
 
 def _projections(tmp_path):
@@ -54,7 +54,7 @@ def test_doss_projects_the_ghost_apart_from_its_element(tmp_path):
 
 
 def test_ghost_labels_are_read_from_the_output():
-    from d3_interactive import ghost_atom_labels
+    from mace.codes.crystal.d3.d3_interactive import ghost_atom_labels
     text = gzip.open(DATA / "rg_q0.out.gz", "rt").read()
     assert ghost_atom_labels(text) == {1}
     assert ghost_atom_labels(" * ATOMS TRANSFORMED INTO GHOSTS :   3\n"
@@ -65,7 +65,7 @@ def test_ghost_labels_are_read_from_the_output():
 def test_d3_reads_the_electron_count(tmp_path):
     """CRYSTAL prints "N. OF ELECTRONS PER CELL", which the D3 reader's
     "PER UNIT CELL" pattern never matched (n_electrons was always 0)."""
-    from CRYSTALOptToD3 import D3Generator
+    from mace.codes.crystal.d3.CRYSTALOptToD3 import D3Generator
     out = tmp_path / "rg_q0.out"
     out.write_text(gzip.open(DATA / "rg_q0.out.gz", "rt").read())
     assert D3Generator(str(out), "DOSS").structure_info["n_electrons"] == 632

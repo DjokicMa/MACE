@@ -9,7 +9,7 @@ import pytest
 
 @pytest.mark.parametrize("width", [None, 0, 0.0, ""])
 def test_smearing_yes_on_a_parent_without_smearing(monkeypatch, width):
-    import d12_interactive as D
+    from mace.codes.crystal.d12 import d12_interactive as D
 
     monkeypatch.setattr(D, "yes_no_prompt", lambda *a, **k: True)
     monkeypatch.setattr(builtins, "input", lambda *a, **k: "")
@@ -19,7 +19,7 @@ def test_smearing_yes_on_a_parent_without_smearing(monkeypatch, width):
 
 
 def test_a_parent_width_is_kept_as_the_custom_default(monkeypatch):
-    import d12_interactive as D
+    from mace.codes.crystal.d12 import d12_interactive as D
 
     monkeypatch.setattr(D, "yes_no_prompt", lambda *a, **k: True)
     monkeypatch.setattr(builtins, "input", lambda *a, **k: "")

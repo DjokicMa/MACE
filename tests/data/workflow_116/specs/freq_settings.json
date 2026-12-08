@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "template": "opt_sp_freq",
+  "steps": {
+    "FREQ_3": {
+      "overrides": {
+        "frequency_settings": {
+          "mode": "GAMMA"
+        },
+        "method_modifications": {
+          "new_functional": "PBE0",
+          "use_dispersion": false
+        }
+      }
+    }
+  }
+}

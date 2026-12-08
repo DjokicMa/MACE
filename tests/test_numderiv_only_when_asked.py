@@ -9,8 +9,8 @@ import argparse
 
 import pytest
 
-import d12_calc_freq
-import d12_constants
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d12 import d12_constants
 import test_opt2d12_prompt_defaults as prompts
 from mace.workflow.planner import WorkflowPlanner
 
@@ -82,7 +82,7 @@ def _freq_parent_with_numderiv(tmp_path, value=1):
 
 
 def test_parser_reads_numderiv_under_the_writers_key(tmp_path):
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
     name = _freq_parent_with_numderiv(tmp_path, 1)
     freq = CrystalInputParser(str(tmp_path / f"{name}.d12")).parse()["freq_settings"]
     assert freq == {"numderiv": 1}

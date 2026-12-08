@@ -1,0 +1,157 @@
+{
+ "created": "2026-12-05T01:23:38.860267",
+ "mode": "quick_start",
+ "input_type": "cif",
+ "input_directory": "<run>",
+ "input_files": {
+  "cif": [
+   "<run>/NiO.cif"
+  ],
+  "d12": []
+ },
+ "workflow_sequence": [
+  "SP",
+  "SP2"
+ ],
+ "step_configurations": {
+  "SP_1": {
+   "source": "cif_conversion",
+   "slurm_config": {
+    "scripts": {
+     "submitcrystal23.sh": {
+      "source_script": "submitcrystal23.sh",
+      "step_specific_name": "submitcrystal23_sp_1.sh",
+      "workflow_id": null,
+      "resources": {
+       "ntasks": 8,
+       "memory_per_cpu": "4G",
+       "walltime": "1:00:00",
+       "account": null,
+       "account_source": "none",
+       "python_modules": [],
+       "scheduler_backend": "none"
+      },
+      "calculation_type": "SP"
+     }
+    },
+    "resources": {
+     "ntasks": 8,
+     "memory_per_cpu": "4G",
+     "walltime": "1:00:00",
+     "account": null,
+     "account_source": "none",
+     "python_modules": [],
+     "scheduler_backend": "none"
+    },
+    "modules": {}
+   },
+   "magnetic_choice": {
+    "rule": "lowest",
+    "within_mev": null,
+    "if_lowest_changed": "continue"
+   }
+  },
+  "SP2_2": {
+   "calculation_type": "SP",
+   "source": "CRYSTALOptToD12.py",
+   "inherit_settings": true,
+   "slurm_config": {
+    "scripts": {
+     "submitcrystal23.sh": {
+      "source_script": "submitcrystal23.sh",
+      "step_specific_name": "submitcrystal23_opt_2.sh",
+      "workflow_id": null,
+      "resources": {
+       "ntasks": 8,
+       "memory_per_cpu": "5G",
+       "walltime": "1:00:00",
+       "account": null,
+       "account_source": "none",
+       "python_modules": [],
+       "scheduler_backend": "none"
+      },
+      "calculation_type": "OPT"
+     }
+    },
+    "resources": {
+     "ntasks": 8,
+     "memory_per_cpu": "5G",
+     "walltime": "1:00:00",
+     "account": null,
+     "account_source": "none",
+     "python_modules": [],
+     "scheduler_backend": "none"
+    },
+    "modules": {}
+   }
+  }
+ },
+ "cif_conversion_config": {
+  "version": "1.0",
+  "type": "d12_configuration",
+  "configuration": {
+   "name": "NiO",
+   "calculation_type": "SP",
+   "optimization_type": "FULLOPTG",
+   "method": "DFT",
+   "functional": "HSESOL3C",
+   "is_3c_method": true,
+   "dispersion": false,
+   "basis_set": "SOLDEF2MSVP",
+   "basis_set_type": "INTERNAL",
+   "dft_grid": null,
+   "tolerances": {
+    "TOLINTEG": "8 8 8 9 24",
+    "TOLDEE": 8
+   },
+   "optimization_settings": {
+    "toldeg": 0.0003,
+    "toldex": 0.0012,
+    "toldee": 7,
+    "maxcycle": 800
+   },
+   "scf_settings": {
+    "method": "DIIS",
+    "maxcycle": 800,
+    "fmixing": 30
+   },
+   "spin_polarized": true
+  }
+ },
+ "execution_settings": {
+  "max_concurrent_jobs": null,
+  "enable_material_tracking": true,
+  "auto_progression": true
+ },
+ "plan_version": 2,
+ "magnetic": {
+  "request": {
+   "order": "antiferromagnetic",
+   "cell": "2x",
+   "pick": "first:2",
+   "with_fm": true
+  },
+  "structures": {
+   "NiO": {
+    "source": "<run>/NiO.cif",
+    "study_file": "step_001_SP/NiO/magnetic_orderings.json",
+    "branches": {
+     "1": "FM",
+     "2": "AFM-1",
+     "3": "AFM-2",
+     "4": "NM"
+    },
+    "gated": true
+   }
+  }
+ },
+ "workflow_id": "workflow_20261205_012338_7a72",
+ "spec": {
+  "label": "NiO-orderings-real-crystal",
+  "spec_version": 2,
+  "template": null,
+  "source": "<run>/spec.json"
+ },
+ "label": "NiO-orderings-real-crystal",
+ "post_completion_action": "archive"
+}

@@ -17,11 +17,11 @@ import io
 
 import pytest
 
-import d12_interactive
-import menu_nav
-from d12_constants import CUSTOM_FUNCTIONAL
-from d12_parsers import CrystalInputParser
-from d12_writer import write_dft_section
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12 import menu_nav
+from mace.codes.crystal.d12.d12_constants import CUSTOM_FUNCTIONAL
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_writer import write_dft_section
 
 
 def _parse(tmp_path, dft_lines, title="t", after=(), opt=(), basis=("BASISSET", "POB-TZVP")):

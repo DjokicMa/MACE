@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
-from d12_constants import CUSTOM_FUNCTIONAL
+from mace.codes.crystal.d12.d12_constants import CUSTOM_FUNCTIONAL
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 

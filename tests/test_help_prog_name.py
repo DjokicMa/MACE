@@ -47,7 +47,7 @@ def test_mace_help_names_the_mace_command(command, script):
     _needs(command)
     rc, text = _run([str(MACE_CLI), command, "--help"])
     assert rc == 0, text
-    assert text.lstrip().startswith(f"usage: mace {command} "), text[:300]
+    assert text.lstrip().startswith(f"Usage: mace {command} "), text[:300]
     assert os.path.basename(script) not in text, text
 
 
@@ -56,4 +56,4 @@ def test_script_run_directly_keeps_its_own_name(command, script):
     _needs(command)
     rc, text = _run([str(REPO_ROOT / script), "--help"])
     assert rc == 0, text
-    assert text.lstrip().startswith(f"usage: {os.path.basename(script)} "), text[:300]
+    assert text.lstrip().split(None, 2)[:2] == ["Usage:", os.path.basename(script)], text[:300]

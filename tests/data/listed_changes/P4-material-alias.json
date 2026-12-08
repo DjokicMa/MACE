@@ -1,0 +1,149 @@
+{
+ "schema": 1,
+ "id": "P4-material-alias",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "P4-D2",
+ "title": "the fallback material id no longer hashes the folder's path; old ids kept as aliases",
+ "what_changes": "mace/database/populate_completed_jobs.py distinct_material_id: the second fallback candidate '<id>_<folder>_<6 hex>' hashed the folder's absolute path (sha1 of Path(out).parent.resolve()), so the same project gave other ids on another machine. Now a calculation whose name is a material of another structure gets its name joined to its folder's name (mat_proj-A, mat_X-B; item 6's SP case 4LG_FSI_2x2_ABAB-SP) or, when that is taken, '<name>_s<6 hex>' from the file's bytes and its path inside the group (mace/core/names.py _digest, _hash_name; mat_sa05a7e): no absolute path enters an id. New helper _proven_hashed_id: before the new candidate is used, an existing material '<id>_<folder>_<h>' whose calculation output lies in a folder of that name hashing to h (resolved or not) and whose structure is the same is returned instead, and the new form is recorded with MaterialDatabase.add_material_alias in a material_aliases table created with the first alias (no SCHEMA_VERSION change, no table in a fresh database, no existing id renamed). mace/database/materials.py resolve_material_id is called first by the read getters (get_calculations_by_status, get_material, analyze_missing_data, get_material_calculations, get_calculations_by_material, get_workflow_instances_by_material, get_material_calculation_summary, get_material_properties, filter_properties); writes never resolve. mace/gui/db.py: the search (Filters q) also matches an alias and the material view resolves one, when the table exists.",
+ "upgrading": "A calculation whose name matches a material of another structure in another folder now gets an id from its name and folder (`NiO_B`) instead of a hash of the folder's absolute path, so ids are the same on every machine; an older database keeps its ids, read as aliases.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "Well I guess what i mean is mace should still be able to process or ingest older db to the best of its ability, but in some cases it might just be better to rerun making the db on raw results to the current formatting which all future runs will use and be supported by default.",
+  "question": "B18, why not rework every id.",
+  "option": "replace only that hash with one that doesn't depend on location, and keep the 399 old ids working as aliases.",
+  "answered_at": "2026-10-30T15:22:37Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round B18 (:103); briefs/W10/README.md sec. 0 row B18 (:29); the sentence corrected (an id from the name and the folder, V1-UXR2.w9.md Addendum, U9-V1-2) by Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 4: \"4 i dont really care about stuff like this\""
+ },
+ "golden": {
+  "item_06": [
+   "SP@db"
+  ],
+  "item_18": [
+   "SP@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "p4-alias-second-1",
+   "kind": "constructed",
+   "call": "listed_p4_material_alias:second_candidate",
+   "text": "mat|B|CH|1",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "before: the path hash for the folder /home/user/proj/X/B (sha1[:6] of that path); expect: the names' hash form <name>_s<6 hex>, from the file and its path in the group (the folder form mat_B is another structure's)",
+   "before": "mat_B_e066c8",
+   "expect": "mat_sa05a7e"
+  },
+  {
+   "id": "p4-alias-second-2",
+   "kind": "constructed",
+   "call": "listed_p4_material_alias:second_candidate",
+   "text": "4LG_FSI_2x2_ABAB|SP|C8F2NO4S2|",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 6 SP@db's id form, a constructed structure (no space group); before: the path hash for /home/user/proj/SP; expect: the name joined to its folder's name",
+   "before": "4LG_FSI_2x2_ABAB_SP_6ec889",
+   "expect": "4LG_FSI_2x2_ABAB-SP"
+  },
+  {
+   "id": "p4-alias-lookup-1",
+   "kind": "constructed",
+   "call": "listed_p4_material_alias:alias_lookup",
+   "text": "mat|B|CH|1",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an older database's path-hashed id is proven (an output in that folder, the same structure): the new calculation joins it and the new form becomes its alias",
+   "before": [
+    "mat_B_@DIRHASH@",
+    []
+   ],
+   "expect": [
+    "mat_B_@DIRHASH@",
+    [
+     [
+      "mat_B_a17e19",
+      "mat_B_@DIRHASH@"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "p4-alias-lookup-2",
+   "kind": "constructed",
+   "call": "listed_p4_material_alias:alias_lookup",
+   "text": "mat|B|CH|",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the same with no space group",
+   "before": [
+    "mat_B_@DIRHASH@",
+    []
+   ],
+   "expect": [
+    "mat_B_@DIRHASH@",
+    [
+     [
+      "mat_B_755d93",
+      "mat_B_@DIRHASH@"
+     ]
+    ]
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/workflow/planner.py WorkflowPlanner.create_clean_material_id",
+   "why": "kept: gate I (c); its source hash stays pinned (tests/test_p4_material_ids.py)"
+  },
+  {
+   "site": "mace/workflow/engine.py WorkflowEngine.extract_core_material_name",
+   "why": "kept: gate I (c); now pinned by its source hash (tests/test_p4_material_ids.py)"
+  },
+  {
+   "site": "mace/database/materials.py create_material_id_from_file",
+   "why": "the canonical rule; unchanged (P8-A2 in W14)"
+  },
+  {
+   "site": "existing material ids and calc ids of any database",
+   "why": "never renamed (B18: an older database is read as it is); writes never resolve an alias"
+  },
+  {
+   "site": "structures.db",
+   "why": "untouched"
+  },
+  {
+   "site": "PRAGMA user_version (materials.SCHEMA_VERSION 1)",
+   "why": "no bump: it would re-run the 1.1.6 migration on every database; the table is additive and created with the first alias only"
+  },
+  {
+   "site": "the first fallback candidate '<id>_<folder>' and the warning line",
+   "why": "unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "a5c55bbe (W11 base)",
+  "source": "golden item 6 SP@db at the base (workstation's normalized texts, to-windows/2026-10-31; machine W's base run1)",
+  "item_06_SP@db_dirhash": 399,
+  "item_06_SP@db_hashed_ids": [
+   "4LG_FSI_2x2_ABAB_SP_@DIRHASH:c/SP@",
+   "4LG_FSI_TopBottom_2x2_ABAB_SP_@DIRHASH:c/SP@"
+  ],
+  "item_06_SP@db_materials_rows_before": 125,
+  "item_06_other_db_cases_dirhash": 0,
+  "dirhash_is": "a count of text replacements (each id once per row and column holding it), not of ids",
+  "golden_check": "e289a692, items 5, 6, 8, 16, 18, check only, on the workstation (numpy 1.26.4 + mkl, corpus bind, 708 s): same 928, changed 2 (item_06 SP@db, item_18 SP@sweep); item 6's other 786 cases (fresh@schema too) and item 18's other 23 same (to-windows/2026-10-31c/P4-D2-GOLDEN.md)",
+  "golden_ids_after": {
+   "4LG_FSI_2x2_ABAB_SP_@DIRHASH:c/SP@": "4LG_FSI_2x2_ABAB_SP_d0553d",
+   "4LG_FSI_TopBottom_2x2_ABAB_SP_@DIRHASH:c/SP@": "4LG_FSI_TopBottom_2x2_ABAB_SP_8654b6"
+  },
+  "golden_rows_after": "with those two ids substituted, every table of both cases equals the base row for row as a multiset; materials 125 -> 125 (no split); dirhash 399 -> 0 (item 6), 394 -> 0 (item 18)"
+ }
+}

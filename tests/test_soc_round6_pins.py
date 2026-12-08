@@ -17,9 +17,9 @@ import pytest
 
 from conftest import REPO_ROOT
 
-import soc_ecp as S
-import basis_library
-from basis_file_check import basis_block_problem
+from mace.codes.crystal.d12 import soc_ecp as S
+from mace.codes.crystal.d12 import basis_library
+from mace.codes.crystal.d12.basis_file_check import basis_block_problem
 from test_soc_decks import (PBTE, SOC_PARENT, _Parser, _NoTTY, cif2d12,  # noqa: F401
                             opt2d12, opt2d12_soc_parent)
 
@@ -89,8 +89,8 @@ def test_every_library_file_crystal_can_read_passes_the_check(library):
                 for name in family.keys() if name.isdigit()}
     assert {n: p for n, p in problems.items() if p} == UNREADABLE[library]
     assert len(problems) > 80
-    # 231.SDF is not a per-element record
-    assert set(family.keys()) - set(problems) <= {"231.SDF"}
+    # every record is a per-element one (231.SDF, which was not, is no longer shipped)
+    assert set(family.keys()) - set(problems) == set()
 
 
 @pytest.mark.parametrize("text,problem", [

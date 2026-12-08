@@ -48,6 +48,7 @@ def _assert_clean(proc):
 def test_mace_cli_cube_renders(tmp_path):
     """The exact path that crashed: a cube isosurface through the full CLI."""
     pytest.importorskip("plotly", reason="cube/FREQ rendering needs the optional plotly package")
+    pytest.importorskip("skimage", reason="the isosurface view needs scikit-image (requirements-optional.txt)")
     cube = find_data("ECH3POT3/*DENS*.CUBE")
     src = tmp_path / "in"
     src.mkdir()
@@ -67,6 +68,7 @@ def test_mace_cli_cube_interactive_session(tmp_path):
     pick cube (1), view isosurface (1), then accept defaults through to exit.
     """
     pytest.importorskip("plotly", reason="cube/FREQ rendering needs the optional plotly package")
+    pytest.importorskip("skimage", reason="the isosurface view needs scikit-image (requirements-optional.txt)")
     cube = find_data("ECH3POT3/*DENS*.CUBE")
     workdir = tmp_path / "work"
     workdir.mkdir()

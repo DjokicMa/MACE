@@ -434,7 +434,7 @@ Mg1 Mg 0.5 0.5 0.5 1
 def _convert(tmp_path, **changes):
     """A host deck from `mace convert --batch` (NewCifToD12), spin-polarized SP as MACE writes it."""
     pytest.importorskip("ase")
-    from d12_constants import scf_tolerances
+    from mace.codes.crystal.d12.d12_constants import scf_tolerances
     opts = {"symmetry_handling": "CIF", "write_only_unique": True, "dimensionality": "CRYSTAL",
             "calculation_type": "SP", "method": "DFT", "dft_functional": "PBE0",
             "use_dispersion": False, "basis_set_type": "INTERNAL", "basis_set": "POB-TZVP-REV2",
@@ -466,7 +466,7 @@ def test_real_writer_hosts_keep_every_host_line(tmp_path, variant):
         # A real library path: the bare family name is not a directory, and was
         # once written as a deck with no basis at all.
         "explicit": {"basis_set_type": "EXTERNAL",
-                     "basis_set": str(REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta") + "/"},
+                     "basis_set": str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta") + "/"},
         "slabcut": {"slabcut": {"miller": [0, 0, 1], "isup": 1, "nlayers": 3}},
         "3c": {"dft_functional": "HSESOL3C", "basis_set": "SOLDEF2MSVP"},
         "hf": {"method": "HF", "hf_method": "RHF", "is_spin_polarized": False},

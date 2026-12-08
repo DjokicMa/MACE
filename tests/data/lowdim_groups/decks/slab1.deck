@@ -1,0 +1,14 @@
+a slab, every atom
+SLAB
+1
+3.0 4.0 80.0
+2
+6 0.13 0.27 1.1
+6 -0.13 -0.27 -1.1
+BASISSET
+STO-3G
+SHRINK
+8 8
+TOLDEE
+7
+END

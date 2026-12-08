@@ -1,0 +1,64 @@
+LAMMPS (2 Aug 2023 - Update 2)
+  using 1 OpenMP thread(s) per MPI task
+Reading data file ...
+  orthogonal box = (5.4999914 5.4999798 5.5000012) to (37.22919 38.337802 37.360512)
+  1 by 2 by 2 MPI processor grid
+  reading atoms ...
+  10 atoms
+  scanning bonds ...
+  4 = max bonds/atom
+  scanning angles ...
+  6 = max angles/atom
+  scanning dihedrals ...
+  12 = max dihedrals/atom
+  scanning impropers ...
+  1 = max impropers/atom
+  reading bonds ...
+  10 bonds
+  reading angles ...
+  17 angles
+  reading dihedrals ...
+  19 dihedrals
+  reading impropers ...
+  1 impropers
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+     5 = max # of 1-3 neighbors
+     9 = max # of 1-4 neighbors
+     9 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+  read_data CPU = 0.003 seconds
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        1       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+     5 = max # of 1-3 neighbors
+     9 = max # of 1-4 neighbors
+     9 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+Generated 0 of 6 mixed pair_coeff terms from arithmetic mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 14.5
+  ghost atom cutoff = 14.5
+  binsize = 7.25, bins = 5 5 5
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/charmm/coul/charmm, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton
+      stencil: half/bin/3d
+      bin: standard
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 0
+  Time step     : 0.02
+Per MPI rank memory allocation (min/avg/max) = 12.45 | 12.71 | 13.04 Mbytes
+   step          time           temp            pe             ke           etotal         press           vol          density         evdwl          ebond          eangle         edihed          eimp     
+         0  0 298.15 1.31018881534069 0.3853891223175 1.69557793765819 178.084001077587 33196.0324809594 0.00440505589177898 -0.00745553219775184 0.224699437834579 0.875163685107142 0.217781220968892 3.62782712921996e-09
+ERROR on proc 2: Bond atoms 2 9 missing on proc 2 at step 2 (src/ntopo_bond_all.cpp:59)
+Last command: run             1000
+ERROR on proc 3: Bond atoms 1 7 missing on proc 3 at step 2 (src/ntopo_bond_all.cpp:59)
+Last command: run             1000

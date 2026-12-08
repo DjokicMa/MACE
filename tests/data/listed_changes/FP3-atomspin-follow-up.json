@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "FP3-atomspin-follow-up",
+  "status": "listed",
+  "phase": "FIX-P3",
+  "wp": "FIX-P3b",
+  "title": "a follow-up of a parent whose deck has ATOMSPIN keeps the parent's starting spins",
+  "what_changes": "mace opt2d12 (and every route that writes a CRYSTAL follow-up through it) wrote no ATOMSPIN record, so the child of an antiferromagnetic parent started from a ferromagnetic guess. The child now carries the parent deck's ATOMSPIN record as the parent wrote it, before its last END, as it carries the parent's DFTD3 and gCP records, when both decks list the same atoms (the labels number CRYSTAL's atom list). It is not written, with one line saying why, when the config gives \"atomspin\": \"none\", when the child restarts from the parent's density matrix (GUESSP: ATOMSPIN does not work with GUESSP, CRYSTAL23 manual p. 99; the record is left out before the restart is checked), when the child is closed shell, or when its atoms differ from the parent's. On the workflow route the engine takes the carried record out again when the plan's restart from the parent's density matrix is used, with the same line, and puts it back when the restart is not used. A parent without ATOMSPIN writes the child it wrote before.",
+  "upgrading": "A follow-up of a parent with ATOMSPIN carries the parent's starting spins (1.1.6 dropped them, so the child started ferromagnetic).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-16",
+    "quote": "1a",
+    "answered_at": "2026-11-16T14:57:31.000Z",
+    "question": "Two fixes change what MACE 1.1.6 writes for CRYSTAL. May both ship as listed changes with an Upgrading line each? (i) MOLECULE and POLYMER decks of a molecule or chain that crosses the CIF cell boundary written whole; (ii) an opt2d12 follow-up of a parent deck with ATOMSPIN carrying the parent's ATOMSPIN",
+    "option": "(a) approve both (recommended)",
+    "source": "MARCUS_RULINGS.md round 116, row 1 (FIX-P3 Q1)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "nio-afm-opt",
+      "kind": "repo",
+      "call": "listed_fix_p3b:follow_up_atomspin",
+      "text": null,
+      "text_file": "tests/data/crystal_mag/m117qm_cry_nio_afm_CRYSTAL_SP_symm_HSE06-D3_POB-TZVP-REV2.d12",
+      "args": [
+        "OPT"
+      ],
+      "kwargs": {},
+      "note": "the antiferromagnetic NiO deck CRYSTAL23 ran (tests/data/crystal_mag/README.md: ATOMIC SPINS SET TO 1 28 1 2 28-1)",
+      "before": null,
+      "expect": [
+        "ATOMSPIN",
+        "2",
+        "1 1 2 -1"
+      ]
+    },
+    {
+      "id": "nio-fm-sp",
+      "kind": "repo",
+      "call": "listed_fix_p3b:follow_up_atomspin",
+      "text": null,
+      "text_file": "tests/data/crystal_mag/m117qm_cry_nio_fm_CRYSTAL_SP_symm_HSE06-D3_POB-TZVP-REV2.d12",
+      "args": [
+        "SP"
+      ],
+      "kwargs": {},
+      "note": "the ferromagnetic NiO deck (Fm-3m, one Ni): ATOMSPIN 1 / 1 1",
+      "before": null,
+      "expect": [
+        "ATOMSPIN",
+        "1",
+        "1 1"
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/gui/setup.py (the Starting spins row of a follow-up) and mace/mcp_server/tools/setup.py",
+      "why": "their refusal of a new spin pattern on a follow-up stays; the row to change the carried spins is the next FIX round's"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "git archive v1.1.6, mace opt2d12 --d12-file <the AFM deck> --non-interactive --calc-type OPT: the child parent_opt_HSE06-D3.d12 has SPIN and no ATOMSPIN (the case's before)",
+    "manual": "CRYSTAL23 user manual p. 99, ATOMSPIN: NA, then 'atom labels and spin (1, 0, -1)'; 'it does not work with GUESSP'",
+    "golden": "no .d12 or .out under test/ or examples/ holds ATOMSPIN, so items 02 and 16 move no id",
+    "tests": "tests/test_fix_p3b_held_atomspin.py"
+  }
+}

@@ -1,0 +1,53 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type OPT --method-forcefield UFF4MOF --dimensionality 2 hBN.cif --lammps-box-relax",
+"mace run --track -n 4 --scratch <base>/opt-hBN-boxrelax/scr hBN_ff_lmp_opt_UFF4MOF_boxrelax.lmp"
+],
+"gui": {
+"equal_to_db": 32,
+"rows": 32,
+"state": "db"
+},
+"mace_run_rc": 0,
+"mace_run_wall_s": 6.0,
+"node": "dev-amd24",
+"row": {
+"calc_type": "OPT",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": null,
+"flags_json": "{\"lammps_warnings\":[\"Triclinic box skew is large. LAMMPS will run inefficiently. (src/domain.cpp:220)\",\"Energy due to 6 extra global DOFs will be included in minimizer energies\",\"Inconsistent image flags (src/domain.cpp:815)\",\"New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)\",\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\"]}",
+"status": "completed"
+},
+"run": "hBN_ff_lmp_opt_UFF4MOF_boxrelax",
+"test": "opt-hBN-boxrelax",
+"utc": "2026-11-13T22:14:11Z",
+"values": {
+"atoms_in_unit_cell": 2,
+"ff_angle_energy_ev": 6.2280288244776e-09,
+"ff_bond_energy_ev": 0.02789067299949164,
+"ff_box_relax_max_dev_bar": 0.706116578208213,
+"ff_copy_force_spread_ev_per_a": 3.517417843391824e-12,
+"ff_energy_per_atom_ev": 0.10324841053862979,
+"ff_fold_deviation_a": 5.1888170805293504e-14,
+"ff_inversion_energy_ev": 0.0,
+"ff_max_force_ev_per_a": 0.0019456088886810636,
+"ff_supercell": "5 5 1",
+"ff_torsion_energy_ev": 1.0379208845106679e-16,
+"ff_total_energy_ev": 0.20649682107725958,
+"ff_vdw_energy_ev": 0.1786061418497392,
+"initial_atoms_count": 2,
+"initial_primitive_a": 2.504,
+"initial_primitive_b": 2.504000000000005,
+"initial_primitive_cell_area": 5.429993138134905,
+"initial_primitive_gamma": 119.99999999999994,
+"lammps_stop_criterion": "force tolerance",
+"optimization_converged": true,
+"optimization_cycles": 89,
+"primitive_a": 2.5230018928104743,
+"primitive_b": 2.5230025139108823,
+"primitive_cell_area": 5.512718127917935,
+"primitive_gamma": 120.00002382041193,
+"wall_time_s": 0.0
+}
+}

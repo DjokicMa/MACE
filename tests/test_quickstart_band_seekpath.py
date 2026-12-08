@@ -29,8 +29,7 @@ def test_band_is_the_opt2d3_default():
 
 
 def test_band_config_still_valid():
-    sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-    from d3_config import validate_d3_config
+    from mace.codes.crystal.d3.d3_config import validate_d3_config
 
     ok, errors = validate_d3_config(_get_basic_d3_config_for_quick_start("BAND"))
     assert ok, errors

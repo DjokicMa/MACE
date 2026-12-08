@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "id": "VER-planner-hf3c",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "VER-FIX",
+  "title": "the workflow planner offers HF-3c and HFsol-3c under Hartree-Fock",
+  "what_changes": "The workflow planner's first-step menus (mace/workflow/planner.py get_basic_customization, get_advanced_customization) listed HF3C among the common DFT functionals and HF3C and HFSOL3C in the DFT category '3c methods', and returned method DFT with dft_functional HF3C/HFSOL3C; NewCifToD12 --batch then wrote DFT / HF3C / XLGRID / ENDDFT, which CRYSTAL23 refuses (KEYWORD HF3C NOT RECOGNIZED; manual sec. 5.3.1 p. 158 and 5.4.1 p. 162: HF3C and HFSOL3C go in the last input section of a pure HF calculation, closed by END). Now both are Hartree-Fock entries: the basic menu's entry 6 (HF3C) sits under a Hartree-Fock heading, a typed HF3C or HFSOL3C under 7 (Custom) goes the same way, and the advanced menu's Method question offers 3: HF3C and 4: HFSOL3C under 2: HF; each returns method HF, hf_method HF3C|HFSOL3C, the MINIX/SOLMINIX basis and no D3 (dft_functional is not set), and the summary prints 'Method: HF (HF3C)'. The DFT category '3c methods' keeps B973C, PBEH3C, HSE3C, PBESOL03C, HSESOL3C, numbered 1-5 (B973C is the new default). The follow-up menu (_select_custom_functional) lists HF3C and HFSOL3C under Hartree-Fock methods (RHF, UHF, HF3C, HFSOL3C) and not under 3C Composite methods; it was display-only there (opt2d12 writes HF3C as HF).",
+  "upgrading": "The workflow planner now offers HF-3c and HFsol-3c under Hartree-Fock; it listed them as DFT functionals and wrote decks CRYSTAL23 refuses (KEYWORD HF3C NOT RECOGNIZED).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "fix all 4",
+    "question": "A4. Four HF-3c bugs (found by testing; your item-13 answer only covered menu placement)",
+    "option": "(a) fix all four, each recorded as a listed change. Fix 3 changes stored corrected energies for HF-3c, HFsol-3c and B97-3c runs.",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round A4; briefs/W10/README.md sec. 0 row A4"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "basic-hf3c",
+      "kind": "constructed",
+      "call": "listed_ver_fix:planner_choice",
+      "text": "6",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "menu": "basic"
+      },
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HF3C",
+        "basis_set": "MINIX",
+        "use_dispersion": false
+      },
+      "expect": {
+        "method": "HF",
+        "hf_method": "HF3C",
+        "basis_set": "MINIX",
+        "use_dispersion": false
+      }
+    },
+    {
+      "id": "basic-custom-hfsol3c",
+      "kind": "constructed",
+      "call": "listed_ver_fix:planner_choice",
+      "text": "7\nHFSOL3C",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "menu": "basic"
+      },
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HFSOL3C",
+        "basis_set": "SOLMINIX",
+        "use_dispersion": false
+      },
+      "expect": {
+        "method": "HF",
+        "hf_method": "HFSOL3C",
+        "basis_set": "SOLMINIX",
+        "use_dispersion": false
+      }
+    },
+    {
+      "id": "advanced-hf3c",
+      "kind": "constructed",
+      "call": "listed_ver_fix:planner_choice",
+      "text": "1\n2\n1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "menu": "advanced"
+      },
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HF3C",
+        "basis_set": "MINIX",
+        "use_dispersion": false
+      },
+      "expect": {
+        "method": "HF",
+        "hf_method": "HF3C",
+        "basis_set": "MINIX",
+        "use_dispersion": false
+      },
+      "note": "before = the old menu's HF3C entry (answers 1, 5, 1: DFT, category 5, entry 1); answer 3 then chose plain HF; re-answered for WF-METHOD (tests/data/listed_changes/WF-METHOD-planner-method-menus.json): the planner asks mace convert's method menus (1 HF, 2 Composite (3c), 1 HF3C); the expectation is unchanged"
+    },
+    {
+      "id": "advanced-hfsol3c",
+      "kind": "constructed",
+      "call": "listed_ver_fix:planner_choice",
+      "text": "1\n2\n2",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "menu": "advanced"
+      },
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HFSOL3C",
+        "basis_set": "SOLMINIX",
+        "use_dispersion": false
+      },
+      "expect": {
+        "method": "HF",
+        "hf_method": "HFSOL3C",
+        "basis_set": "SOLMINIX",
+        "use_dispersion": false
+      },
+      "note": "before = the old menu's HFSOL3C entry (answers 1, 5, 5); answer 4 then chose plain HF; re-answered for WF-METHOD (tests/data/listed_changes/WF-METHOD-planner-method-menus.json): the planner asks mace convert's method menus (1 HF, 2 Composite (3c), 2 HFSOL3C); the expectation is unchanged"
+    },
+    {
+      "id": "advanced-dft-3c-first-entry",
+      "kind": "constructed",
+      "call": "listed_ver_fix:planner_choice",
+      "text": "2\n5\n3",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "menu": "advanced"
+      },
+      "before": {
+        "method": "DFT",
+        "dft_functional": "HF3C",
+        "basis_set": "MINIX",
+        "use_dispersion": false
+      },
+      "expect": {
+        "method": "DFT",
+        "dft_functional": "B973C",
+        "basis_set": "mTZVP",
+        "use_dispersion": false
+      },
+      "note": "the DFT 3c category without the two HF composites; re-answered for WF-METHOD (tests/data/listed_changes/WF-METHOD-planner-method-menus.json): the planner asks mace convert's method menus (2 DFT, 5 Composite (3c), 3 B973C (the CLI's list: PBEH3C, HSE3C, B973C, ...)); the expectation is unchanged"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d12/NewCifToD12.py HF branch (hf_method HF3C/HFSOL3C)",
+      "why": "writes BASISSET / MINIX / HF3C / END as before; it writes no UHF for an HF-3c run whatever is_spin_polarized says (opt2d12 writes UHF for a spin-polarized parent); outside this WP's write set, logged in the handoff"
+    },
+    {
+      "site": "Crystal_d12/d12_constants.py FUNCTIONAL_CATEGORIES, mace/gui/setup.py, opt2d12's TUI",
+      "why": "already list HF3C and HFSOL3C under HF (VER-W10 sec. A)"
+    },
+    {
+      "site": "mace/workflow/planner.py _get_method_modifications (follow-up steps)",
+      "why": "custom_functional HF3C reaches opt2d12, which writes it as HF; only the menu grouping moved"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "placement": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "For 13 and 14, just make sure they are put in the correct place, like HF is listed seperately from DFT right so then HFSOL3d is something that is only seen or shown under HF and not dft right? And yeah run the stuff yourself to see and test, dont make assumptions",
+      "question": "second round, items 13-14",
+      "answered_at": "2026-10-30T13:20:54Z",
+      "source": "briefs/W10/README.md sec. 0 row R13b"
+    },
+    "crystal23": "VER-W10 sec. A (HPCC dev-amd20, CRYSTAL/23-intel-2023a): the planner deck DFT / HF3C / XLGRID / ENDDFT aborts 'ERROR **** RDDFTP **** KEYWORD HF3C NOT RECOGNIZED' (HFSOL3C the same); BASISSET MINIX / HF3C / END runs (MgO, TOTAL ENERGY + HF-3c(v) (AU) -2.7311843608255E+02)",
+    "opt2d12_form": "opt2d12 on test/OPT/1_dia_opt_rev1 with functional HF3C writes BASISSET / MINIX / UHF / HF3C / END (the parent is spin-polarized); without spin it writes BASISSET / MINIX / HF3C / END, the form NewCifToD12 writes from the planner's configuration",
+    "deck_cases": "the cases that run NewCifToD12 (it needs ase, absent in CI's core job) are in tests/test_ver_fix.py with pytest.importorskip('ase'): basic-hf3c-deck: before [\"BASISSET\", \"MINIX\", \"DFT\", \"SPIN\", \"HF3C\", \"XLGRID\", \"ENDDFT\"], now [\"BASISSET\", \"MINIX\", \"HF3C\", \"END\"]; advanced-hfsol3c-deck: before [\"BASISSET\", \"SOLMINIX\", \"DFT\", \"SPIN\", \"HFSOL3C\", \"XLGRID\", \"ENDDFT\"], now [\"BASISSET\", \"SOLMINIX\", \"HFSOL3C\", \"END\"]"
+  }
+}

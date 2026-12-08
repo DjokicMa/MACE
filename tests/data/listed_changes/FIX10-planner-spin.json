@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "FIX10-planner-spin",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10",
+  "title": "spin-polarized HF-3c, HFsol-3c and plain HF decks from the planner are unrestricted",
+  "what_changes": "Crystal_d12/NewCifToD12.py writes UHF after BASISSET MINIX/SOLMINIX and before the HF3C/HFSOL3C block when is_spin_polarized is set (opt2d12's form for a spin parent, CRYSTALOptToD12.py), and keeps a configured SPINLOCK for those decks; the workflow planner's advanced plain HF sets hf_method UHF when spin is on (its prompt's default) and RHF when off. Before, the planner's HF-3c decks (spin on by default) and its plain HF decks were closed shell (no UHF), and a SPINLOCK was dropped from an HF-3c deck. RHF decks are unchanged. Applies to every NewCifToD12 caller with HF3C/HFSOL3C and spin on, not only the planner.",
+  "upgrading": "Spin-polarized HF-3c and HFsol-3c decks written by the workflow planner and by `NewCifToD12` now carry UHF (an unrestricted run, the form `opt2d12` already wrote) and keep a SPINLOCK when one is set, and the planner's plain Hartree-Fock choice writes UHF when spin polarization is on (the default); these decks were written closed shell.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "3 fix",
+    "question": "Planner spin bugs: HF-3c and plain HF decks from the planner are written closed shell even with spin on, against your \"spin-polarized stays default\" rule. Recommendation: fix both in the wave 10 fixes.",
+    "answered_at": "2026-10-30T20:24:02Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md seventh round row 3 (question as sent 2026-10-30T20:15:52Z); REV-W10 finding 14 / FIX-W10 queue row 12"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "basic-hf3c",
+      "kind": "constructed",
+      "call": "listed_fix_w10:planner_deck_keys",
+      "text": "6",
+      "text_file": null,
+      "args": [
+        "basic"
+      ],
+      "kwargs": {},
+      "note": "the planner's basic menu, 6 (HF3C); MgO.cif; HF/spin keyword lines of the deck",
+      "before": [
+        "HF3C"
+      ],
+      "expect": [
+        "UHF",
+        "HF3C"
+      ]
+    },
+    {
+      "id": "advanced-hfsol3c",
+      "kind": "constructed",
+      "call": "listed_fix_w10:planner_deck_keys",
+      "text": "1\n2\n2",
+      "text_file": null,
+      "args": [
+        "advanced"
+      ],
+      "kwargs": {},
+      "note": "the advanced menu, 4 (HFSOL3C); re-answered for WF-METHOD (tests/data/listed_changes/WF-METHOD-planner-method-menus.json): the planner asks mace convert's method menus (1 HF, 2 Composite (3c), 2 HFSOL3C); the expectation is unchanged",
+      "before": [
+        "HFSOL3C"
+      ],
+      "expect": [
+        "UHF",
+        "HFSOL3C"
+      ]
+    },
+    {
+      "id": "advanced-plain-hf",
+      "kind": "constructed",
+      "call": "listed_fix_w10:planner_deck_keys",
+      "text": "1",
+      "text_file": null,
+      "args": [
+        "advanced"
+      ],
+      "kwargs": {},
+      "note": "the advanced menu, 2 (HF), spin prompt at its default (yes); RHF writes no keyword; re-answered for WF-METHOD (tests/data/listed_changes/WF-METHOD-planner-method-menus.json): the planner asks mace convert's method menus (1 HF, then Enter: Hartree-Fock Methods, UHF (the spin-polarized default)); the expectation is unchanged",
+      "before": [],
+      "expect": [
+        "UHF"
+      ]
+    },
+    {
+      "id": "hf3c-spinlock",
+      "kind": "constructed",
+      "call": "listed_fix_w10:deck_keys",
+      "text": "{\"method\": \"HF\", \"hf_method\": \"HF3C\", \"basis_set\": \"MINIX\", \"use_dispersion\": false, \"is_spin_polarized\": true, \"spinlock\": 1}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "NewCifToD12 options: HF3C, spin on, spinlock 1",
+      "before": [
+        "HF3C"
+      ],
+      "expect": [
+        "UHF",
+        "HF3C",
+        "SPINLOCK"
+      ]
+    },
+    {
+      "id": "hf3c-closed",
+      "kind": "constructed",
+      "call": "listed_fix_w10:deck_keys",
+      "text": "{\"method\": \"HF\", \"hf_method\": \"HF3C\", \"basis_set\": \"MINIX\", \"use_dispersion\": false, \"is_spin_polarized\": false}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "NewCifToD12 options: HF3C, spin off: unchanged",
+      "before": [
+        "HF3C"
+      ],
+      "expect": [
+        "HF3C"
+      ]
+    },
+    {
+      "id": "rhf-spin-unchanged",
+      "kind": "constructed",
+      "call": "listed_fix_w10:deck_keys",
+      "text": "{\"method\": \"HF\", \"hf_method\": \"RHF\", \"basis_set\": \"POB-TZVP-REV2\", \"use_dispersion\": false, \"is_spin_polarized\": true}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "NewCifToD12 options: hf_method RHF chosen with spin on: unchanged (the user's explicit RHF)",
+      "before": [],
+      "expect": []
+    }
+  ],
+  "not_changed": [],
+  "parity_pins_moved": [],
+  "evidence": {
+    "manual": "CRYSTAL23 user manual (crystal23.txt): UHF - Hamiltonian for Open Shell Systems, p. 131 (related keyword SPINLOCK); RHF [default] p. 123; HF3C 5.3.1 p. 157-158: 'This keyword should only be used in combination with a pure HF calculation in the MINIX orbital basis set' (UHF is one), inserted in the last section and closed by END; HFSOL3C 5.4.1 p. 162 the same with SOLMINIX",
+    "opt2d12": "Crystal_d12/CRYSTALOptToD12.py writes BASISSET / MINIX / UHF / HF3C / END for a spin-polarized HF-3c parent (VER-W10 handoff: test/OPT/1_dia_opt_rev1)",
+    "hpcc": "FIX-W10b ran the three forms on CRYSTAL/23-intel-2023a (dev-amd20, 4 ranks, 2026-10-30), written by NewCifToD12 from the planner's configurations (basic 6, advanced 4, advanced 2) for the CH3 radical with SPINLOCK 1 30, and the planner's MgO HF-3c deck (UHF, no SPINLOCK): CRYSTAL accepted each, printed 'UHF **** SPIN POLARIZED SOLUTIONS ALLOWED' and 'TYPE OF CALCULATION : UNRESTRICTED OPEN SHELL', and the SCF ended (CH3 summed spin density 1.00000000; MgO 0.00000000, E + HF-3c(v) -273.11799386246). Excerpts: .planning/1.1.7/briefs/W10/FIX-W10b.hpcc/"
+  }
+}

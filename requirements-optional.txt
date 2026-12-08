@@ -4,13 +4,15 @@
 # requirements-test.txt. seekpath is required and in requirements-test.txt.
 ase<4
 spglib<3
-# Finite-displacement phonons (mace opt2d12 --calc-type PHONOPY, mace analyze phonopy); 4.7.2 tested. Needs spglib>=2.5.
+# phonopy (BSD-3-Clause): finite-displacement phonons (mace opt2d12 --calc-type PHONOPY, mace analyze phonopy); 4.7.2 tested. Needs spglib>=2.5.
 phonopy<5
 # The GUI's browser tests need selenium and Firefox: see requirements-gui-test.txt
 # (test-only, not needed to run `mace gui`).
-# Excel export (`mace database --action export --format excel` and the GUI's
+# openpyxl (MIT): Excel export (`mace database --action export --format excel` and the GUI's
 # Database export); 3.1.5 tested. CSV, JSON, LaTeX and HTML need nothing extra.
 openpyxl<4
+# scikit-image (BSD-3-Clause): the isosurfaces of mace plotting --cube and --orbitals; 0.26.0 tested.
+scikit-image<1
 # mace calc (1.1.6): xtb (conda-forge "xtb>=6.7", LGPL-3.0) and dftb+ (conda-forge dftbplus, LGPL-3.0) are
 # external programs, and the ML potentials run in their own environment (mace mlip setup): nothing to pip-install here.
 # Zeo++ (optional second porosity engine for `mace analyze porosity --engine zeopp`):
@@ -19,3 +21,37 @@ openpyxl<4
 # The official Model Context Protocol package (MIT) for `mace mcp`; without it
 # mace mcp uses its own built-in stdio transport. 1.30 and 2.3 tested.
 mcp<3
+# The Builder (`mace build`, the GUI Build menu): all optional; a missing one grays out only its Builder kinds.
+# Each package's license is in the comment above it; none is academic-only or non-commercial.
+# RDKit (BSD-3-Clause): the molecule, fragment and polymer kinds; 2026.9.2 tested.
+rdkit<2027
+# pymatgen (MIT): surfaces, interfaces and adsorbates, in child processes only; 2026.10.24 tested.
+pymatgen<2027
+# bsym (MIT; needs pymatgen): symmetry-distinct substitutions; 2.2.0 tested.
+bsym<3
+# icet (MPL-2.0): special quasirandom structures. Source only: installing it compiles C++ (needs a C++ compiler); 4.0 tested.
+icet<5
+# PyXtal (MIT): random symmetric crystals and molecular crystals; 1.1.5 tested.
+pyxtal<2
+# Packmol (MIT): the packmol program of the packing kinds, checked with its 21.2 periodic box; 21.2.3 tested.
+packmol>=21.2,<22
+# PDBFixer (MIT): protein repair; 1.12.0 tested.
+pdbfixer<2
+# OpenMM (MIT for the API, Reference and CPU platforms; LGPL CUDA and OpenCL plugins), which PDBFixer needs; 8.6.1 tested.
+openmm<9
+# PeptideBuilder (MIT): peptides from a sequence; 1.1.0 tested.
+PeptideBuilder<2
+# Biopython (the Biopython License Agreement, permissive), which PeptideBuilder needs; 1.88 tested.
+biopython<2
+# PDB2PQR (BSD-3-Clause): protonation states and charges; 3.8.0 tested.
+pdb2pqr<4
+# PROPKA (LGPL-2.1, imported unmodified): pKa values for PDB2PQR; 3.5.1 tested.
+propka<4
+# pymatgen brings plotly (MIT): kept to MACE's own bound (requirements.txt), so this job never tests a plotly MACE excludes;
+# 6.1.2 tested.
+plotly<6.2
+# plotly's image export needs kaleido (MIT): MACE's own pin (requirements.txt), so plotly figures export here too.
+kaleido==0.2.1
+# Not listed: PORMAKE and MatterGen (mace build setup makes their own environments, with jax and torch there);
+# enumlib, CrystalNets.jl and 3DNA (the user's own install); Ketcher and EPINET (fetched once, with the license
+# shown); mp-api and every other excluded component (never used).

@@ -13,7 +13,10 @@ memory) carries a valid marker: --walltime wrote it again from the plain
 template and dropped the plan's sizes. Now only the walltime is set in it.
 
 The fixtures in tests/data/older_job_scripts/ are the output of the
-generators of 1.1.4 and of the 1.1.5 preview (git show v1.1.4: / v1.1.5:).
+generators of 1.1.4 and of the 1.1.5 preview (git show v1.1.4: / v1.1.5:),
+their account name replaced by `lab_q` (README there); MACE recognizes the
+account those versions wrote by its digest, and the test hook
+MACE_TEST_OLDER_ACCOUNT=lab_q lets it recognize the recorded scripts.
 Through the real mace_cli with tests/fake_slurm.py.
 """
 import re
@@ -29,6 +32,8 @@ from test_array_default_path_golden import OPT_D12, SP_D12
 from test_site_jobscript import _env, _mace
 
 OLDER = Path(__file__).resolve().parent / "data" / "older_job_scripts"
+# the recorded scripts carry lab_q where those versions wrote their account (README there)
+OLDER_HOOK = {"MACE_TEST_HOOKS": "1", "MACE_TEST_OLDER_ACCOUNT": "lab_q"}
 TEMPLATE = REPO_ROOT / "mace" / "submission" / "submitcrystal23.sh"
 
 
@@ -38,6 +43,7 @@ def _setup(tmp_path, older=None):
     # without readable accounting gets no -A line: test_site_account_unreadable)
     env = _env(tmp_path, PATH=fake.env["PATH"], FAKE_SLURM_STATE=fake.env["FAKE_SLURM_STATE"],
                FAKE_SLURM_LOG=fake.env["FAKE_SLURM_LOG"], MACE_HOSTNAME="dev-amd20.hpcc.msu.edu")
+    env.update(OLDER_HOOK)
     d = tmp_path / "d"
     d.mkdir()
     (d / "x.d12").write_text(SP_D12)
@@ -83,6 +89,42 @@ def test_an_older_script_edited_by_hand_is_still_the_users(tmp_path):
     assert p.returncode != 0 and "would not reach" in out, out[-3000:]
     assert fake.calls("sbatch") == []
     assert "module load mine" in sh.read_text()
+
+
+def test_an_older_script_whose_account_line_was_edited_is_still_the_users(tmp_path):
+    fake, env, d = _setup(tmp_path, "scf_1.1.4.sh")
+    sh = d / "x.sh"
+    sh.write_text(sh.read_text().replace("#SBATCH -A lab_q # or general", "#SBATCH -A grp_example # or general"))
+    p = _mace(d, env, "submit", "--track", "--walltime", "1:00:00", "x.d12")
+    out = p.stdout + p.stderr
+    assert p.returncode != 0 and "would not reach" in out, out[-3000:]
+    assert "regenerating it" not in out and fake.calls("sbatch") == []
+    assert "#SBATCH -A grp_example" in sh.read_text()
+
+
+def test_the_older_account_is_recognized_by_its_digest_only(tmp_path, monkeypatch):
+    """No account name in the product: the digest is the guard's (tests/_private_tokens.py); without the hook the
+    recorded placeholder is not the older account, and a comment after the account is any comment."""
+    import _private_tokens
+    from mace.submission import job_script_age as J
+    assert J._OLDER_ACCOUNT_SHA256 == _private_tokens.ACCOUNT_SHA256
+    for k in OLDER_HOOK:
+        monkeypatch.delenv(k, raising=False)
+    sh = tmp_path / "x.sh"
+    shutil.copy(OLDER / "scf_1.1.4.sh", sh)
+    assert J.older_generated_unmodified(sh) is None
+    monkeypatch.setenv("MACE_TEST_OLDER_ACCOUNT", "lab_q")
+    assert J.older_generated_unmodified(sh) is None            # the hook needs MACE_TEST_HOOKS=1
+    monkeypatch.setenv("MACE_TEST_HOOKS", "1")
+    assert J.older_generated_unmodified(sh) == "scf"
+    for line, kind in (("#SBATCH -A lab_q\n", "scf"), ("#SBATCH -A lab_q # or another\n", "scf"),
+                       ("#SBATCH -A lab_qx # or general\n", None), ("#SBATCH -A lab_q # or general\n#SBATCH -A lab_q\n", None),
+                       ("", None)):
+        sh.write_text((OLDER / "scf_1.1.4.sh").read_text().replace("#SBATCH -A lab_q # or general\n", line))
+        assert J.older_generated_unmodified(sh) == kind, line
+    (tmp_path / "p").mkdir()
+    shutil.copy(OLDER / "prop_1.1.4.sh", tmp_path / "p" / "x_band.sh")
+    assert J.older_generated_unmodified(tmp_path / "p" / "x_band.sh") == "prop"
 
 
 def _plan_script(tmp_path, d, env):

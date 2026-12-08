@@ -1,0 +1,40 @@
+
+     Called by c_bands:
+     init_us_2    :      1.88s CPU      1.96s WALL (    7128 calls)
+     cegterg      :     86.57s CPU     89.36s WALL (    3240 calls)
+
+     Called by *egterg:
+     cdiaghg      :      5.90s CPU      6.20s WALL (    9954 calls)
+     h_psi        :     62.22s CPU     64.49s WALL (   10386 calls)
+     g_psi        :      0.50s CPU      0.51s WALL (    6930 calls)
+
+     Called by h_psi:
+     h_psi:calbec :      6.40s CPU      6.62s WALL (   10386 calls)
+     vloc_psi     :     49.13s CPU     51.00s WALL (   10386 calls)
+     add_vuspsi   :      6.31s CPU      6.49s WALL (   10386 calls)
+
+     General routines
+     calbec       :      9.40s CPU      9.63s WALL (   14058 calls)
+     fft          :      0.28s CPU      0.34s WALL (     327 calls)
+     ffts         :      0.01s CPU      0.01s WALL (      30 calls)
+     fftw         :     52.91s CPU     54.99s WALL (  548706 calls)
+
+     Parallel routines
+
+     PWSCF        :    111.48s CPU    118.90s WALL
+
+
+   This run was terminated on:   0:59:58   5Dec2026            
+
+=------------------------------------------------------------------------------=
+   JOB DONE.
+=------------------------------------------------------------------------------=
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG IEEE_DENORMAL
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG IEEE_DENORMAL
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG IEEE_DENORMAL
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG IEEE_DENORMAL
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+MACE: 445 files in <scratch>/qe/NiO_dft_qe_sp_PBE_pdnc04_f2/run-2

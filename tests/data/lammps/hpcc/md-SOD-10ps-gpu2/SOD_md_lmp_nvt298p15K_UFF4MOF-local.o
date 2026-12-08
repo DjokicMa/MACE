@@ -1,0 +1,9 @@
+mace run: SOD_md_lmp_nvt298p15K_UFF4MOF on dev-amd24-h200 (1 ranks, timeout 30m00s), started 2026-11-13T17:39:41
+mace run: job script <scratch>/mace117-pl-hpcc/md-SOD-10ps-gpu2/run/.mace_local/SOD_md_lmp_nvt298p15K_UFF4MOF.sh
+mace run: session 2334135; if mace run itself is killed, stop the job with: pkill -s 2334135
+submit directory: 
+<scratch>/mace117-pl-hpcc/md-SOD-10ps-gpu2/run
+mace: running the submitting install <scratch>/wt-117-pl-hpcc (the login shell set MACE_HOME=<home>/bin/CRYSTAL/reorganization)
+scratch: removed <scratch>/mace117-pl-hpcc/md-SOD-10ps-gpu2/scr/lammps/SOD_md_lmp_nvt298p15K_UFF4MOF after the run (--scratch)
+mace run: no completion callback (local run on dev-amd24-h200)
+mace run: completed after 0m14s

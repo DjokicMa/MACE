@@ -284,7 +284,7 @@ def test_compare_runs_per_atom(app):
     other = _other_opt().name
     open_run(drv, "runs/1_dia_opt_rev1.out")
     drv.execute_script("document.body.focus()")
-    # Analysis › Run › Compare Runs… (the menu, real clicks)
+    # Analysis › Run Results › Compare Runs… (the menu, real clicks)
     drv.find_element("css selector", ".menu-top[data-menu='" + str(drv.execute_script(
         "return [...document.querySelectorAll('.menu-top')].findIndex((b) => b.textContent.trim() === 'Analysis')")) + "']").click()
     H.wait(drv, "return !!document.querySelector('.menu .menu-item[data-sub]')", 5)
@@ -317,6 +317,17 @@ def test_run_card_and_problems(app):
     open_run(drv, "runs/1_dia_opt_rev1.out")
     H.wait(drv, "return /Converged: all four criteria met at point 4/.test((document.querySelector('#inspector .rc-stop') || {}).textContent || '')", 60)
     H.wait(drv, "return /Calculation/.test(document.querySelector('#inspector .rc-kv').textContent)", 60)
+    # ruling A1 (P4-C5): the Final energy row shows the corrected total under its label, and the plain total
+    from mace.properties.headline import final_label
+    from mace.utils.property_extractor import CrystalPropertyExtractor
+    text = (Path(app[2]) / "runs" / "1_dia_opt_rev1.out").read_text()
+    label = final_label(CrystalPropertyExtractor(db_path=None, enable_tracking=False)._extract_energy_properties(text))
+    kv = drv.execute_script("return document.querySelector('#inspector .rc-kv').innerText")
+    assert label != "Final energy" and label in kv, (label, kv)
+    # U-006: the plain total on a row of its own ("Without D3/gCP/SRB"), with the plain value per atom
+    assert re.search(r"Without D3/gCP/SRB\s+-?\d+\.\d{6} eV", kv), kv
+    # ruling 9: the card says what the optimization optimized (FIX-M10b)
+    assert re.search(r"Optimizes\s+cell and atoms", kv), kv
     drv.execute_script("window.__mace.closeAll()")
     p = next(x for x in sorted(Path(app[2], "failed").glob("*.out")) if "neighb" in x.name)
     file_row(drv, f"failed/{p.name}").click()
@@ -335,8 +346,14 @@ def test_export_png_and_svg_download(app):
     for v in ("png", "svg"):
         drv.find_element("css selector", "#runplot-host .pk-export").click()
         drv.find_element("css selector", f".pk-menu [data-v={v}]").click()
+    # wait for both finished files: an unfinished download is Firefox's .part or Chromium's .crdownload /
+    # .org.chromium.Chromium.* temp file, which must not count (as test_plot_e2e's export waits)
+    def done():
+        names = [f.name for f in downloads.iterdir()]
+        return (any(n.endswith(".png") for n in names) and any(n.endswith(".svg") for n in names)
+                and not any(n.endswith((".part", ".crdownload")) or n.startswith(".org.chromium.") for n in names))
     end = time.time() + 20
-    while time.time() < end and len([f for f in downloads.iterdir() if not f.name.endswith(".part")]) < 2:
+    while time.time() < end and not done():
         time.sleep(0.2)
     names = sorted(f.name for f in downloads.iterdir())
     assert any(n.endswith(".png") for n in names) and any(n.endswith(".svg") for n in names), names

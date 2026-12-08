@@ -20,10 +20,10 @@ import sys
 
 import pytest
 
-import d12_constants
+from mace.codes.crystal.d12 import d12_constants
 import test_opt2d12_prompt_defaults as prompts
 from conftest import TEST_DATA
-from d12_constants import freq_default_tolerances, scf_tolerances
+from mace.codes.crystal.d12.d12_constants import freq_default_tolerances, scf_tolerances
 from mace.workflow.planner import WorkflowPlanner
 
 OPT_PARENT = "OPT/1_dia_opt_rev1"                  # TOLINTEG 7 7 7 7 14, TOLDEE 7

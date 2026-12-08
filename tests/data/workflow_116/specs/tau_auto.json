@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "sequence": [
+    "OPT",
+    "SP",
+    "TRANSPORT"
+  ],
+  "steps": {
+    "TRANSPORT_3": {
+      "overrides": {
+        "relaxation_time": "auto"
+      }
+    }
+  }
+}

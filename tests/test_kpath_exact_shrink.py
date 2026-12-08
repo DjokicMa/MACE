@@ -13,10 +13,10 @@ from fractions import Fraction
 
 import pytest
 
-from d3_kpoints import (get_band_path_from_symmetry,
+from mace.codes.crystal.d3.d3_kpoints import (get_band_path_from_symmetry,
                         get_kpoint_coordinates_from_labels,
                         scale_kpoint_segments)
-from d12_calc_freq import write_frequency_section
+from mace.codes.crystal.d12.d12_calc_freq import write_frequency_section
 
 def _assert_exact(frac_segments, int_segments, shrink):
     for frac, ints in zip(frac_segments, int_segments):
@@ -43,7 +43,7 @@ def test_quarter_points_are_not_rounded_at_shrink_6():
 
 def test_seekpath_library_conversion_keeps_thirds_exact():
     """convert_to_mace_format (seekpath library route) had the same rounding."""
-    seekpath_interface = pytest.importorskip("seekpath_interface")
+    seekpath_interface = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     result = {
         "point_coords": {"GAMMA": [0.0, 0.0, 0.0], "M": [0.5, 0.0, 0.0],
                          "K": [1 / 3, 1 / 3, 0.0]},
@@ -89,7 +89,7 @@ def test_the_corpus_band_deck_with_an_edited_point_is_exact():
     """The reviewer's recipe: write_band_deck on the corpus diamond BAND deck
     with added points at (0.123, 0, 0) and (1/3, 1/3, 0)."""
     from conftest import find_data
-    import d3_band_path as bp
+    from mace.codes.crystal.d3 import d3_band_path as bp
 
     computed = find_data("BAND/1_dia*_band.d3").read_text()
     deck = bp.parse_band_deck(computed)

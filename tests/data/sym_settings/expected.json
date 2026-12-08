@@ -1,0 +1,618 @@
+{
+ "c2c_a1": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_a1",
+  "verdict": "moved"
+ },
+ "c2c_a2": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_a2",
+  "verdict": "moved"
+ },
+ "c2c_a3": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_a3",
+  "verdict": "moved"
+ },
+ "c2c_b1": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "standard",
+  "records": 3,
+  "truth": "c2c_b1",
+  "verdict": "written"
+ },
+ "c2c_b2": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_b2",
+  "verdict": "moved"
+ },
+ "c2c_b3": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_b3",
+  "verdict": "moved"
+ },
+ "c2c_c1": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_c1",
+  "verdict": "moved"
+ },
+ "c2c_c2": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_c2",
+  "verdict": "moved"
+ },
+ "c2c_c3": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_c3",
+  "verdict": "moved"
+ },
+ "c2c_ma1": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_ma1",
+  "verdict": "moved"
+ },
+ "c2c_ma2": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_ma2",
+  "verdict": "moved"
+ },
+ "c2c_ma3": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_ma3",
+  "verdict": "moved"
+ },
+ "c2c_mb1": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_mb1",
+  "verdict": "moved"
+ },
+ "c2c_mb2": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_mb2",
+  "verdict": "moved"
+ },
+ "c2c_mb3": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_mb3",
+  "verdict": "moved"
+ },
+ "c2c_mc1": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_mc1",
+  "verdict": "moved"
+ },
+ "c2c_mc2": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_mc2",
+  "verdict": "moved"
+ },
+ "c2c_mc3": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "c2c_mc3",
+  "verdict": "moved"
+ },
+ "c4mmm_noops": {
+  "group": 123,
+  "refusal": "the symbol 'C 4/m m m' is not a setting of No. 123 that MACE knows",
+  "verdict": "refused"
+ },
+ "calcite_H_noops": {
+  "atoms": 30,
+  "count_source": "S1: No. 167 hexagonal axes 6b (Ca), 6a (C), 18e (O): 6 + 6 + 18 = 30",
+  "group": 167,
+  "kind": "standard",
+  "reader": "unchanged",
+  "records": 3,
+  "truth": "calcite_H_ops",
+  "verdict": "written"
+ },
+ "calcite_H_ops": {
+  "atoms": 30,
+  "count_source": "S1: No. 167 hexagonal axes 6b (Ca), 6a (C), 18e (O): 6 + 6 + 18 = 30",
+  "group": 167,
+  "kind": "standard",
+  "records": 3,
+  "truth": "calcite_H_ops",
+  "verdict": "written"
+ },
+ "calcite_R_noops": {
+  "atoms": 10,
+  "count_source": "S1: No. 167 rhombohedral axes, a third of the hexagonal cell: 2 + 2 + 6 = 10",
+  "group": 167,
+  "kind": "standard",
+  "reader": "read",
+  "records": 3,
+  "truth": "calcite_R_ops",
+  "verdict": "written"
+ },
+ "calcite_R_ops": {
+  "atoms": 10,
+  "count_source": "S1: No. 167 rhombohedral axes, a third of the hexagonal cell: 2 + 2 + 6 = 10",
+  "group": 167,
+  "kind": "standard",
+  "records": 3,
+  "truth": "calcite_R_ops",
+  "verdict": "written"
+ },
+ "calcite_R_shift": {
+  "atoms": 10,
+  "count_source": "S1: No. 167 rhombohedral axes, a third of the hexagonal cell: 2 + 2 + 6 = 10",
+  "group": 167,
+  "kind": "origin",
+  "records": 3,
+  "truth": "calcite_R_shift",
+  "verdict": "moved"
+ },
+ "calcite_icsd_H": {
+  "atoms": 30,
+  "count_source": "S1: No. 167 hexagonal axes 6b (Ca), 6a (C), 18e (O): 6 + 6 + 18 = 30",
+  "group": 167,
+  "truth": "calcite_H_ops",
+  "verdict": "read"
+ },
+ "calcite_icsd_R": {
+  "atoms": 10,
+  "count_source": "S1: No. 167 rhombohedral axes, a third of the hexagonal cell: 2 + 2 + 6 = 10",
+  "group": 167,
+  "truth": "calcite_R_ops",
+  "verdict": "read"
+ },
+ "calcite_rev": {
+  "atoms": 30,
+  "count_source": "S1: No. 167 hexagonal axes 6b (Ca), 6a (C), 18e (O): 6 + 6 + 18 = 30",
+  "group": 167,
+  "kind": "axes",
+  "records": 3,
+  "truth": "calcite_rev",
+  "verdict": "moved"
+ },
+ "catio3_pcmn": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "records": 4,
+  "truth": "catio3_pcmn",
+  "verdict": "moved"
+ },
+ "catio3_pmcn": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "records": 4,
+  "truth": "catio3_pmcn",
+  "verdict": "moved"
+ },
+ "catio3_pmnb": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "records": 4,
+  "truth": "catio3_pmnb",
+  "verdict": "moved"
+ },
+ "catio3_pnam": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "records": 4,
+  "truth": "catio3_pnam",
+  "verdict": "moved"
+ },
+ "i2a_noops": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "reader": "read",
+  "records": 3,
+  "truth": "i2a_ops",
+  "verdict": "moved"
+ },
+ "i2a_ops": {
+  "atoms": 24,
+  "count_source": "S1: No. 15 general position 8f, 3 records: 3 x 8 = 24",
+  "group": 15,
+  "kind": "setting",
+  "records": 3,
+  "truth": "i2a_ops",
+  "verdict": "moved"
+ },
+ "identity_neither": {
+  "atoms": 4,
+  "count_source": "the four listed atoms",
+  "group": 62,
+  "kind": "mismatch",
+  "reader": "warned",
+  "refusal": "raise `symmetry_tolerance`, or write P1",
+  "verdict": "refused"
+ },
+ "n2_c4mmm": {
+  "atoms": 4,
+  "count_source": "S1: No. 123 in the cell given: Cu, Cu (one-fold sites each) and O (a two-fold site): 1 + 1 + 2 = 4",
+  "group": 123,
+  "kind": "larger_cell",
+  "records": 3,
+  "times": 2,
+  "truth": "n2_c4mmm",
+  "verdict": "kept as given"
+ },
+ "n3_supercell": {
+  "atoms": 4,
+  "count_source": "S1: No. 123 in the cell given: Cu, Cu (one-fold sites each) and O (a two-fold site): 1 + 1 + 2 = 4",
+  "group": 123,
+  "kind": "larger_cell",
+  "records": 3,
+  "times": 2,
+  "truth": "n3_supercell",
+  "verdict": "kept as given"
+ },
+ "n5_noise": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "standard",
+  "records": 4,
+  "symmetry_tolerance": 0.01,
+  "truth": null,
+  "verdict": "written"
+ },
+ "nosym_gamma": {
+  "group": 14,
+  "refusal": "the cell does not fit",
+  "verdict": "refused"
+ },
+ "p1121b_c_noops": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "setting",
+  "reader": "read",
+  "records": 3,
+  "truth": "p1121b_c_ops",
+  "verdict": "moved"
+ },
+ "p1121b_c_ops": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "setting",
+  "records": 3,
+  "truth": "p1121b_c_ops",
+  "verdict": "moved"
+ },
+ "p21a": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "setting",
+  "records": 3,
+  "truth": "p21a",
+  "verdict": "moved"
+ },
+ "p21b_a": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "setting",
+  "records": 3,
+  "truth": "p21b_a",
+  "verdict": "moved"
+ },
+ "p21c_90": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "standard",
+  "line": "the cell has three right angles: read as P 1 21/c 1, b unique",
+  "reader": "read",
+  "records": 3,
+  "truth": null,
+  "verdict": "written"
+ },
+ "p21c_std_noops": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "standard",
+  "reader": "unchanged",
+  "records": 3,
+  "truth": "p21c_std_ops",
+  "verdict": "written"
+ },
+ "p21c_std_ops": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "standard",
+  "records": 3,
+  "truth": "p21c_std_ops",
+  "verdict": "written"
+ },
+ "p21n_90": {
+  "group": 14,
+  "refusal": "the cell has three right angles",
+  "verdict": "refused"
+ },
+ "p21n_noops": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "setting",
+  "reader": "read",
+  "records": 3,
+  "truth": "p21n_ops",
+  "verdict": "moved"
+ },
+ "p21n_ops": {
+  "atoms": 12,
+  "count_source": "S1: No. 14 general position 4e, 3 records: 3 x 4 = 12",
+  "group": 14,
+  "kind": "setting",
+  "records": 3,
+  "truth": "p21n_ops",
+  "verdict": "moved"
+ },
+ "p2m_export": {
+  "atoms": 8,
+  "count_source": "S1: No. 10 general position 4o, 2 records: 2 x 4 = 8",
+  "group": 10,
+  "kind": "standard",
+  "line": "the cell has three right angles: read as P 1 2/m 1, b unique",
+  "reader": "read",
+  "records": 2,
+  "truth": null,
+  "verdict": "written"
+ },
+ "pbnm_hall_tag": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "reader": "read",
+  "records": 4,
+  "truth": "pbnm_ops",
+  "verdict": "moved"
+ },
+ "pbnm_ideal": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "mismatch",
+  "records": 4,
+  "refusal": "raise `symmetry_tolerance`, or write P1",
+  "truth": "pbnm_ideal",
+  "verdict": "refused"
+ },
+ "pbnm_identity_last": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "records": 4,
+  "truth": "pbnm_identity_last",
+  "verdict": "moved"
+ },
+ "pbnm_noops": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "reader": "read",
+  "records": 4,
+  "truth": "pbnm_ops",
+  "verdict": "moved"
+ },
+ "pbnm_nosymbol": {
+  "group": 62,
+  "refusal": "these coordinates fit P b n m and P n a m, not P n m a",
+  "verdict": "refused"
+ },
+ "pbnm_ops": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "setting",
+  "records": 4,
+  "truth": "pbnm_ops",
+  "verdict": "moved"
+ },
+ "pbnm_stdsymbol": {
+  "group": 62,
+  "refusal": "these coordinates fit P b n m and P n a m, not P n m a",
+  "verdict": "refused"
+ },
+ "pbnm_x3": {
+  "atoms": 60,
+  "count_source": "S1: three cells of 20 atoms",
+  "group": 62,
+  "kind": "setting",
+  "records": 12,
+  "refusal": "this cell is 3 times the conventional cell and in a non-standard setting",
+  "times": 3,
+  "truth": "pbnm_x3",
+  "verdict": "refused"
+ },
+ "pm1_quarter": {
+  "atoms": 2,
+  "count_source": "S1: No. 2 general position 2i: 1 x 2 = 2",
+  "group": 2,
+  "kind": "origin",
+  "records": 1,
+  "truth": "pm1_quarter",
+  "verdict": "moved"
+ },
+ "pmnm_two_origin": {
+  "group": 59,
+  "refusal": "No. 59 has two origin choices and 'P m n m' is not on its standard axes",
+  "verdict": "refused"
+ },
+ "pnma_std_noops": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "standard",
+  "reader": "unchanged",
+  "records": 4,
+  "truth": "pnma_std_ops",
+  "verdict": "written"
+ },
+ "pnma_std_ops": {
+  "atoms": 20,
+  "count_source": "S1: No. 62 sites 4c (Ca), 4a/4b (Ti), 4c (O), 8d (O): 4 + 4 + 4 + 8 = 20",
+  "group": 62,
+  "kind": "standard",
+  "records": 4,
+  "truth": "pnma_std_ops",
+  "verdict": "written"
+ },
+ "spinel_icsd_S": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "origin": 1,
+  "truth": "spinel_o1_ops",
+  "verdict": "read"
+ },
+ "spinel_icsd_Z": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "origin": 2,
+  "truth": "spinel_o2_ops",
+  "verdict": "read"
+ },
+ "spinel_o1_noops": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "kind": "standard",
+  "reader": "unchanged",
+  "records": 3,
+  "truth": "spinel_o1_ops",
+  "verdict": "written"
+ },
+ "spinel_o1_ops": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "kind": "standard",
+  "records": 3,
+  "truth": "spinel_o1_ops",
+  "verdict": "written"
+ },
+ "spinel_o2_noops": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "kind": "standard",
+  "reader": "unchanged",
+  "records": 3,
+  "truth": "spinel_o2_ops",
+  "verdict": "written"
+ },
+ "spinel_o2_ops": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "kind": "standard",
+  "records": 3,
+  "truth": "spinel_o2_ops",
+  "verdict": "written"
+ },
+ "spinel_shift": {
+  "atoms": 56,
+  "count_source": "S1: No. 227 sites 8a (Mg), 16d (Al), 32e (O): 8 + 16 + 32 = 56",
+  "group": 227,
+  "kind": "origin",
+  "records": 3,
+  "truth": "spinel_shift",
+  "verdict": "moved"
+ },
+ "split_sites": {
+  "atoms": 28,
+  "count_source": "S1: 20 + a second half-occupied 8d site: 28",
+  "group": 62,
+  "reader": "warned",
+  "verdict": "read",
+  "warning": "the setting was not checked"
+ },
+ "typo_symbol": {
+  "group": 62,
+  "refusal": "the symbol 'P n m x' is not a setting of No. 62 that MACE knows",
+  "verdict": "refused"
+ }
+}

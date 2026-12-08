@@ -1,0 +1,514 @@
+
+     Program PWSCF v.7.4.1 starts on 30Oct2026 at 14:46:38 
+
+     This program is part of the open-source Quantum ESPRESSO suite
+     for quantum simulation of materials; please cite
+         "P. Giannozzi et al., J. Phys.:Condens. Matter 21 395502 (2009);
+         "P. Giannozzi et al., J. Phys.:Condens. Matter 29 465901 (2017);
+         "P. Giannozzi et al., J. Chem. Phys. 152 154105 (2020);
+          URL http://www.quantum-espresso.org", 
+     in publications or presentations arising from this work. More details at
+     http://www.quantum-espresso.org/quote
+
+     Parallel version (MPI & OpenMP), running on       4 processor cores
+     Number of MPI processes:                 4
+     Threads/MPI process:                     1
+
+     MPI processes distributed on     1 nodes
+     332176 MiB available memory on the printing compute node when the environment starts
+
+     Reading input from F13b.pwi
+
+     Current dimensions of program PWSCF are:
+     Max number of different atomic species (ntypx) = 10
+     Max number of k-points (npk) =  40000
+     Max angular momentum in pseudopotentials (lmaxx) =  4
+     Message from routine setup:
+     using ibrav=0 with symmetry is DISCOURAGED, use correct ibrav instead
+
+     R & G space division:  proc/nbgrp/npool/nimage =       4
+     Subspace diagonalization in iterative solution of the eigenvalue problem:
+     a serial algorithm will be used
+
+
+     Parallelization info
+     --------------------
+     sticks:   dense  smooth     PW     G-vecs:    dense   smooth      PW
+     Min         139     139     40                 2198     2198     362
+     Max         140     140     41                 2201     2201     366
+     Sum         559     559    163                 8801     8801    1459
+
+     Using Slab Decomposition
+
+
+
+     bravais-lattice index     =            0
+     lattice parameter (alat)  =       4.7661  a.u.
+     unit-cell volume          =      76.5549 (a.u.)^3
+     number of atoms/cell      =            2
+     number of atomic types    =            1
+     number of electrons       =         8.00
+     number of Kohn-Sham states=            8
+     kinetic-energy cutoff     =      90.0000  Ry
+     charge density cutoff     =     360.0000  Ry
+     scf convergence threshold =      1.0E-06
+     mixing beta               =       0.7000
+     number of iterations used =            8  plain     mixing
+     energy convergence thresh.=      1.0E-04
+     force convergence thresh. =      1.0E-03
+     Exchange-correlation= PBE
+                           (   1   4   3   4   0   0   0)
+     nstep                     =            2
+
+
+     celldm(1)=   4.766094  celldm(2)=   0.000000  celldm(3)=   0.000000
+     celldm(4)=   0.000000  celldm(5)=   0.000000  celldm(6)=   0.000000
+
+     crystal axes: (cart. coord. in units of alat)
+               a(1) = (   0.000000   0.707107   0.707107 )  
+               a(2) = (   0.707107   0.000000   0.707107 )  
+               a(3) = (   0.707107   0.707107   0.000000 )  
+
+     reciprocal axes: (cart. coord. in units 2 pi/alat)
+               b(1) = ( -0.707107  0.707107  0.707107 )  
+               b(2) = (  0.707107 -0.707107  0.707107 )  
+               b(3) = (  0.707107  0.707107 -0.707107 )  
+
+
+     PseudoPot. # 1 for C  read from file:
+     ./pseudo/C_std.upf
+     MD5 check sum: 34a24e64c0a39f27c6c36b90a16ac686
+     Pseudo is Norm-conserving + core correction, Zval =  4.0
+     Generated using ONCVPSP code by D. R. Hamann
+     Using radial grid of 1248 points,  4 beta functions with: 
+                l(1) =   0
+                l(2) =   0
+                l(3) =   1
+                l(4) =   1
+
+     atomic species   valence    mass     pseudopotential
+     C                 4.00    12.01100     C ( 1.00)
+
+     Starting magnetic structure 
+     atomic species   magnetization
+     C               0.100
+
+      4 Sym. Ops. (no inversion) found
+
+
+
+   Cartesian axes
+
+     site n.     atom                  positions (alat units)
+         1        C      tau(   1) = (   0.0000000   0.0000000   0.0000000  )
+         2        C      tau(   2) = (   0.3614833   0.3535534   0.3535534  )
+
+     number of k points=    18  Gaussian smearing, width (Ry)=  0.0050
+                       cart. coord. in units 2pi/alat
+        k(    1) = (   0.0000000   0.0000000   0.0000000), wk =   0.0156250
+        k(    2) = (   0.1767767   0.1767767  -0.1767767), wk =   0.0625000
+        k(    3) = (  -0.3535534  -0.3535534   0.3535534), wk =   0.0312500
+        k(    4) = (   0.3535534   0.0000000   0.0000000), wk =   0.0312500
+        k(    5) = (  -0.1767767  -0.5303301   0.5303301), wk =   0.0625000
+        k(    6) = (   0.0000000  -0.3535534   0.3535534), wk =   0.0312500
+        k(    7) = (  -0.7071068   0.0000000   0.0000000), wk =   0.0156250
+        k(    8) = (  -0.7071068   0.3535534   0.0000000), wk =   0.0625000
+        k(    9) = (   0.1767767   0.1767767   0.1767767), wk =   0.0625000
+        k(   10) = (  -0.3535534  -0.3535534  -0.3535534), wk =   0.0312500
+        k(   11) = (   0.0000000   0.3535534   0.0000000), wk =   0.0625000
+        k(   12) = (  -0.5303301  -0.1767767  -0.5303301), wk =   0.1250000
+        k(   13) = (   0.5303301   0.1767767  -0.5303301), wk =   0.1250000
+        k(   14) = (  -0.1767767   0.5303301   0.5303301), wk =   0.0625000
+        k(   15) = (  -0.3535534   0.0000000  -0.3535534), wk =   0.1250000
+        k(   16) = (   0.0000000   0.3535534   0.3535534), wk =   0.0312500
+        k(   17) = (   0.0000000  -0.7071068   0.0000000), wk =   0.0312500
+        k(   18) = (   0.3535534  -0.7071068   0.0000000), wk =   0.0312500
+
+     Dense  grid:     8801 G-vectors     FFT dimensions: (  30,  30,  30)
+
+     Estimated max dynamical RAM per process >       4.25 MB
+
+     Estimated total dynamical RAM >      17.01 MB
+     Generating pointlists ...
+     new r_m :   0.2507 (alat units)  1.1950 (a.u.) for type    1
+
+     Initial potential from superposition of free atoms
+
+     starting charge       7.9999, renormalised to       8.0000
+     Starting wfcs are    8 randomized atomic wfcs
+
+     total cpu time spent up to now is        0.3 secs
+
+     per-process dynamical memory:   140.6 Mb
+
+     Self-consistent Calculation
+
+     iteration #  1     ecut=    90.00 Ry     beta= 0.70
+     Davidson diagonalization with overlap
+     ethr =  1.00E-02,  avg # of iterations =  3.3
+
+     total cpu time spent up to now is        0.5 secs
+
+     total energy              =     -24.05783277 Ry
+     estimated scf accuracy    <       0.11944239 Ry
+
+     total magnetization       =     0.00 Bohr mag/cell
+     absolute magnetization    =     0.01 Bohr mag/cell
+
+MACE fixture trim: 36 lines removed
+     iteration #  5     ecut=    90.00 Ry     beta= 0.70
+     Davidson diagonalization with overlap
+     ethr =  5.26E-08,  avg # of iterations =  1.4
+
+     Magnetic moment per site  (integrated on atomic sphere of radius R)
+     atom   1 (R=0.251)  charge=  1.9837  magn=  0.0000
+     atom   2 (R=0.251)  charge=  1.9837  magn=  0.0000
+
+     total cpu time spent up to now is        1.2 secs
+
+     End of self-consistent calculation
+MACE fixture trim: 150 lines removed (eigenvalue listing of an earlier SCF)
+
+     the Fermi energy is    16.1331 ev
+
+!    total energy              =     -24.06557425 Ry
+     estimated scf accuracy    <       0.00000002 Ry
+     smearing contrib. (-TS)   =      -0.00000000 Ry
+     internal energy E=F+TS    =     -24.06557425 Ry
+
+     The total energy is F=E-TS. E is the sum of the following terms:
+     one-electron contribution =       8.24652060 Ry
+     hartree contribution      =       1.94814304 Ry
+     xc contribution           =      -8.68722966 Ry
+     ewald contribution        =     -25.57300823 Ry
+
+     total magnetization       =     0.00 Bohr mag/cell
+     absolute magnetization    =     0.00 Bohr mag/cell
+
+     convergence has been achieved in   5 iterations
+
+     Forces acting on atoms (cartesian axes, Ry/au):
+
+     atom    1 type  1   force =     0.03007759   -0.00000000    0.00000000
+     atom    2 type  1   force =    -0.03007759    0.00000000   -0.00000000
+
+     Total force =     0.042536     Total SCF correction =     0.000004
+
+
+     Computing stress (Cartesian axis) and pressure
+
+          total   stress  (Ry/bohr**3)                   (kbar)     P=       32.70
+   0.00021750   0.00000000  -0.00000000           32.00        0.00       -0.00
+   0.00000000   0.00022465  -0.00005985            0.00       33.05       -8.80
+   0.00000000  -0.00005985   0.00022465            0.00       -8.80       33.05
+
+
+     BFGS Geometry Optimization
+     Energy error            =      1.8E-03 Ry
+     Gradient error          =      3.0E-02 Ry/Bohr
+
+     number of scf cycles    =   1
+     number of bfgs steps    =   0
+
+     energy             new  =     -24.0655742529 Ry
+
+     new trust radius        =       0.0300775940 bohr
+     new conv_thr            =       0.0000010000 Ry
+
+
+ATOMIC_POSITIONS (crystal)
+C               -0.0044623689        0.0044623689        0.0044623689
+C                0.2488551019        0.2511448981        0.2511448981
+
+
+
+     Writing config-only to output data dir ./out/pwscf.save/ :
+     XML data file
+     NEW-OLD atomic charge density approx. for the potential
+     Generating pointlists ...
+
+     total cpu time spent up to now is        1.3 secs
+
+     per-process dynamical memory:   142.4 Mb
+
+     Self-consistent Calculation
+
+MACE fixture trim: 24 lines removed
+     iteration #  3     ecut=    90.00 Ry     beta= 0.70
+     Davidson diagonalization with overlap
+     ethr =  4.02E-08,  avg # of iterations =  1.7
+
+     Magnetic moment per site  (integrated on atomic sphere of radius R)
+     atom   1 (R=0.251)  charge=  1.9838  magn=  0.0000
+     atom   2 (R=0.251)  charge=  1.9833  magn=  0.0000
+
+     total cpu time spent up to now is        2.0 secs
+
+     End of self-consistent calculation
+
+ ------ SPIN UP ------------
+
+
+          k = 0.0000 0.0000 0.0000 (  1067 PWs)   bands (ev):
+
+    -8.1111  13.2082  13.3920  13.5718  18.8444  19.0034  19.1691  26.7186
+
+          k = 0.1768 0.1768-0.1768 (  1095 PWs)   bands (ev):
+
+    -6.3962   6.8263  11.5109  11.7099  21.0617  21.3446  21.5658  27.9869
+
+          k =-0.3536-0.3536 0.3536 (  1104 PWs)   bands (ev):
+
+    -2.3522   0.0382  10.4638  10.6582  21.6946  22.0369  22.2832  29.0203
+
+          k = 0.3536 0.0000 0.0000 (  1094 PWs)   bands (ev):
+
+    -5.8269   8.8669   9.1768   9.3268  17.8672  23.6908  24.9295  25.0885
+
+          k =-0.1768-0.5303 0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0932   2.6085   6.6804   8.4204  19.4499  24.9073  26.3510  26.6922
+
+          k = 0.0000-0.3536 0.3536 (  1117 PWs)   bands (ev):
+
+    -3.6460   4.7515   5.7615  10.2606  21.3018  23.5822  25.6197  27.3362
+
+          k =-0.7071 0.0000 0.0000 (  1106 PWs)   bands (ev):
+
+     0.5583   0.6525   7.0086   7.1238  18.1444  18.2567  30.0899  30.3237
+
+          k =-0.7071 0.3536 0.0000 (  1124 PWs)   bands (ev):
+
+     1.3462   1.4480   4.9932   5.0997  23.9349  24.1876  25.6865  25.7858
+
+          k = 0.1768 0.1768 0.1768 (  1095 PWs)   bands (ev):
+
+    -6.3963   6.7433  11.5655  11.7585  21.0821  21.3093  21.6291  28.0587
+
+          k =-0.3536-0.3536-0.3536 (  1104 PWs)   bands (ev):
+
+    -2.3110  -0.0570  10.4948  10.6847  21.7563  22.0531  22.3195  29.1637
+
+          k = 0.0000 0.3536 0.0000 (  1094 PWs)   bands (ev):
+
+    -5.8270   8.8333   9.2541   9.2855  17.8645  23.6758  25.0133  25.0193
+
+          k =-0.5303-0.1768-0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0809   2.5343   6.6866   8.4870  19.4997  24.8712  26.3001  26.7546
+
+          k = 0.5303 0.1768-0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0950   2.6315   6.5771   8.5057  19.5235  24.8418  26.1777  26.7538
+
+          k =-0.1768 0.5303 0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0824   2.5574   6.5878   8.5652  19.5813  24.8207  26.1196  26.8004
+
+          k =-0.3536 0.0000-0.3536 (  1117 PWs)   bands (ev):
+
+    -3.6432   4.6716   5.7643  10.3662  21.3527  23.4412  25.7817  27.3142
+
+          k = 0.0000 0.3536 0.3536 (  1117 PWs)   bands (ev):
+
+    -3.6404   4.5938   5.7693  10.4662  21.4275  23.2767  25.9506  27.2917
+
+          k = 0.0000-0.7071 0.0000 (  1106 PWs)   bands (ev):
+
+     0.6043   0.6044   7.0683   7.0683  18.1974  18.1975  30.2092  30.2092
+
+          k = 0.3536-0.7071 0.0000 (  1124 PWs)   bands (ev):
+
+     1.3958   1.3959   5.0480   5.0480  24.0420  24.0422  25.7582  25.7583
+
+ ------ SPIN DOWN ----------
+
+
+          k = 0.0000 0.0000 0.0000 (  1067 PWs)   bands (ev):
+
+    -8.1111  13.2082  13.3920  13.5718  18.8444  19.0034  19.1691  26.7186
+
+          k = 0.1768 0.1768-0.1768 (  1095 PWs)   bands (ev):
+
+    -6.3962   6.8263  11.5109  11.7099  21.0617  21.3446  21.5658  27.9869
+
+          k =-0.3536-0.3536 0.3536 (  1104 PWs)   bands (ev):
+
+    -2.3522   0.0382  10.4638  10.6582  21.6946  22.0369  22.2832  29.0203
+
+          k = 0.3536 0.0000 0.0000 (  1094 PWs)   bands (ev):
+
+    -5.8269   8.8669   9.1768   9.3268  17.8672  23.6908  24.9295  25.0885
+
+          k =-0.1768-0.5303 0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0932   2.6085   6.6804   8.4204  19.4499  24.9073  26.3510  26.6922
+
+          k = 0.0000-0.3536 0.3536 (  1117 PWs)   bands (ev):
+
+    -3.6460   4.7515   5.7615  10.2606  21.3018  23.5822  25.6197  27.3362
+
+          k =-0.7071 0.0000 0.0000 (  1106 PWs)   bands (ev):
+
+     0.5583   0.6525   7.0086   7.1238  18.1444  18.2567  30.0899  30.3237
+
+          k =-0.7071 0.3536 0.0000 (  1124 PWs)   bands (ev):
+
+     1.3462   1.4480   4.9932   5.0997  23.9349  24.1876  25.6865  25.7858
+
+          k = 0.1768 0.1768 0.1768 (  1095 PWs)   bands (ev):
+
+    -6.3963   6.7433  11.5655  11.7586  21.0821  21.3093  21.6291  28.0587
+
+          k =-0.3536-0.3536-0.3536 (  1104 PWs)   bands (ev):
+
+    -2.3110  -0.0570  10.4948  10.6847  21.7563  22.0531  22.3195  29.1637
+
+          k = 0.0000 0.3536 0.0000 (  1094 PWs)   bands (ev):
+
+    -5.8270   8.8333   9.2541   9.2855  17.8645  23.6758  25.0133  25.0193
+
+          k =-0.5303-0.1768-0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0809   2.5343   6.6866   8.4870  19.4997  24.8712  26.3001  26.7546
+
+          k = 0.5303 0.1768-0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0950   2.6315   6.5771   8.5057  19.5235  24.8418  26.1777  26.7538
+
+          k =-0.1768 0.5303 0.5303 (  1102 PWs)   bands (ev):
+
+    -2.0824   2.5574   6.5878   8.5652  19.5813  24.8207  26.1196  26.8004
+
+          k =-0.3536 0.0000-0.3536 (  1117 PWs)   bands (ev):
+
+    -3.6432   4.6716   5.7643  10.3662  21.3527  23.4413  25.7817  27.3142
+
+          k = 0.0000 0.3536 0.3536 (  1117 PWs)   bands (ev):
+
+    -3.6404   4.5938   5.7693  10.4662  21.4275  23.2767  25.9506  27.2917
+
+          k = 0.0000-0.7071 0.0000 (  1106 PWs)   bands (ev):
+
+     0.6043   0.6044   7.0683   7.0683  18.1974  18.1975  30.2092  30.2092
+
+          k = 0.3536-0.7071 0.0000 (  1124 PWs)   bands (ev):
+
+     1.3958   1.3959   5.0480   5.0480  24.0420  24.0422  25.7582  25.7583
+
+     the Fermi energy is    16.0807 ev
+
+!    total energy              =     -24.06594392 Ry
+     estimated scf accuracy    <       0.00000015 Ry
+     smearing contrib. (-TS)   =      -0.00000000 Ry
+     internal energy E=F+TS    =     -24.06594392 Ry
+
+     The total energy is F=E-TS. E is the sum of the following terms:
+     one-electron contribution =       8.24712700 Ry
+     hartree contribution      =       1.94790494 Ry
+     xc contribution           =      -8.68715523 Ry
+     ewald contribution        =     -25.57382062 Ry
+
+     total magnetization       =     0.00 Bohr mag/cell
+     absolute magnetization    =     0.00 Bohr mag/cell
+
+     convergence has been achieved in   3 iterations
+
+     Forces acting on atoms (cartesian axes, Ry/au):
+
+     atom    1 type  1   force =    -0.01783722    0.00000000    0.00000000
+     atom    2 type  1   force =     0.01783722    0.00000000    0.00000000
+
+     Total force =     0.025226     Total SCF correction =     0.000050
+
+
+     Computing stress (Cartesian axis) and pressure
+
+          total   stress  (Ry/bohr**3)                   (kbar)     P=       31.64
+   0.00021337   0.00000000   0.00000000           31.39        0.00        0.00
+  -0.00000000   0.00021593   0.00003530           -0.00       31.77        5.19
+   0.00000000   0.00003530   0.00021593            0.00        5.19       31.77
+
+     Energy error            =      3.7E-04 Ry
+     Gradient error          =      1.8E-02 Ry/Bohr
+
+     number of scf cycles    =   2
+     number of bfgs steps    =   1
+
+     energy             old  =     -24.0655742529 Ry
+     energy             new  =     -24.0659439201 Ry
+
+     CASE: energy            _new < energy            _old
+
+     new trust radius        =       0.0111969686 bohr
+
+     The maximum number of steps has been reached.
+
+     End of BFGS Geometry Optimization
+
+ATOMIC_POSITIONS (crystal)
+C               -0.0028011654        0.0028011654        0.0028011654
+C                0.2471938984        0.2528061016        0.2528061016
+
+
+
+     Writing config-only to output data dir ./out/pwscf.save/ :
+     XML data file
+     NEW-OLD atomic charge density approx. for the potential
+     Generating pointlists ...
+
+     Writing all to output data dir ./out/pwscf.save/ :
+     XML data file, charge density, pseudopotentials, collected wavefunctions
+
+     init_run     :      0.21s CPU      0.22s WALL (       1 calls)
+     electrons    :      1.45s CPU      1.56s WALL (       2 calls)
+     update_pot   :      0.01s CPU      0.03s WALL (       2 calls)
+     forces       :      0.08s CPU      0.10s WALL (       2 calls)
+     stress       :      0.09s CPU      0.10s WALL (       2 calls)
+
+     Called by init_run:
+     wfcinit      :      0.05s CPU      0.05s WALL (       1 calls)
+     potinit      :      0.04s CPU      0.05s WALL (       1 calls)
+     hinit0       :      0.11s CPU      0.11s WALL (       1 calls)
+
+     Called by electrons:
+     c_bands      :      1.06s CPU      1.10s WALL (       8 calls)
+     sum_band     :      0.20s CPU      0.22s WALL (       8 calls)
+     v_of_rho     :      0.17s CPU      0.22s WALL (      11 calls)
+     mix_rho      :      0.05s CPU      0.05s WALL (       8 calls)
+
+     Called by c_bands:
+     init_us_2    :      0.03s CPU      0.03s WALL (     756 calls)
+     cegterg      :      1.02s CPU      1.06s WALL (     288 calls)
+
+     Called by *egterg:
+     cdiaghg      :      0.07s CPU      0.07s WALL (    1004 calls)
+     h_psi        :      0.88s CPU      0.92s WALL (    1076 calls)
+     g_psi        :      0.01s CPU      0.01s WALL (     752 calls)
+
+     Called by h_psi:
+     h_psi:calbec :      0.03s CPU      0.03s WALL (    1076 calls)
+     vloc_psi     :      0.82s CPU      0.85s WALL (    1076 calls)
+     add_vuspsi   :      0.02s CPU      0.03s WALL (    1076 calls)
+
+     General routines
+     calbec       :      0.06s CPU      0.07s WALL (    2300 calls)
+     fft          :      0.36s CPU      0.44s WALL (     291 calls)
+     ffts         :      0.02s CPU      0.02s WALL (      16 calls)
+     fftw         :      0.86s CPU      0.89s WALL (   15878 calls)
+     davcio       :      0.00s CPU      0.00s WALL (      36 calls)
+
+     Parallel routines
+
+     PWSCF        :      1.91s CPU      2.20s WALL
+
+
+   This run was terminated on:  14:46:40  30Oct2026            
+
+=------------------------------------------------------------------------------=
+   JOB DONE.
+=------------------------------------------------------------------------------=
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG IEEE_DENORMAL
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG IEEE_DENORMAL
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG

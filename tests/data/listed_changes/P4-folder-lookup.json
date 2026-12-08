@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "id": "P4-folder-lookup",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "P4-D2",
+ "title": "the engine's workflow-folder lookup matches the recorded material, not a substring",
+ "what_changes": "mace/workflow/engine.py get_workflow_output_base, its last fallback (no workflow id in the record, MACE_WORKFLOW_ID unset, no workflow context in the input path): a step folder matched when extract_core_material_name(material_id) was a substring of its name; new helper WorkflowEngine._folder_is_material: the material_id of the folder's .workflow_metadata.json when it has one, otherwise the exact name '<core>_<calc>' or '<core>_<calc><n>' (n >= 2, calc a lower-cased mace.core.calc_types kind) or the material id or its core (a 1.1.6 deck start's step_001_OPT/<id>). The scan order (newest workflow first), the message and the last-resort branch are unchanged.",
+ "upgrading": "A follow-up step whose workflow is not recorded anywhere now finds its workflow folder by the material id recorded in the step folder (or, for older folders without that record, by the exact folder name), so it no longer joins another material's workflow whose folder name contains its own (`1_dia` and `11_dia_sp`).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-31",
+  "quote": "Again if b is the best then keep it, but if you think there is actually another smarter option then proceed",
+  "question": "Q2, the engine's `extract_core_material_name`, which names follow-up step folders and finds earlier ones.",
+  "option": "(c): (b) plus the bug its caller has; the folder lookup matches on the recorded material id",
+  "answered_at": "2026-10-31T01:16:16Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md eleventh round Q2 (:174, :185-189); answered 2026-10-31T01:16:16.641Z, one answer to Q1 and Q2 (the workstation's session record, to-windows/2026-10-31b/ANSWERS-2.md A1)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "p4-lookup-probe-1_dia",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:folder_lookup",
+   "text": "workflow_A/step_002_SP/11_dia_sp\t11_dia\nquery 1_dia",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "'1_dia' in '11_dia_sp'",
+   "before": "workflow_A",
+   "expect": null
+  },
+  {
+   "id": "p4-lookup-probe-SOD",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:folder_lookup",
+   "text": "workflow_A/step_002_SP/SOD2_sp\t-\nquery SOD",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "'SOD' in 'SOD2_sp'",
+   "before": "workflow_A",
+   "expect": null
+  },
+  {
+   "id": "p4-lookup-probe-diamond",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:folder_lookup",
+   "text": "workflow_A/step_003_BAND/diamond_slab_band\t-\nquery diamond",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "'diamond' in 'diamond_slab_band'",
+   "before": "workflow_A",
+   "expect": null
+  },
+  {
+   "id": "p4-lookup-metadata",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:folder_lookup",
+   "text": "workflow_A/step_002_SP/11_dia_sp\t11_dia\nquery 11_dia",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "by the recorded material id",
+   "before": "workflow_A",
+   "expect": "workflow_A"
+  },
+  {
+   "id": "p4-lookup-name",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:folder_lookup",
+   "text": "workflow_A/step_002_SP/SOD2_sp\t-\nquery SOD2",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "no record: the exact name <core>_sp",
+   "before": "workflow_A",
+   "expect": "workflow_A"
+  },
+  {
+   "id": "p4-lookup-deck-start",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:folder_lookup",
+   "text": "workflow_A/step_001_OPT/diamond\t-\nquery diamond",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a 1.1.6 deck start (no record): the material's own name",
+   "before": "workflow_A",
+   "expect": "workflow_A"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/workflow/planner.py WorkflowPlanner.create_clean_material_id",
+   "why": "kept: gate I (c); its source hash stays pinned (tests/test_p4_material_ids.py)"
+  },
+  {
+   "site": "mace/workflow/engine.py WorkflowEngine.extract_core_material_name",
+   "why": "kept: gate I (c); now pinned by its source hash (tests/test_p4_material_ids.py)"
+  },
+  {
+   "site": "mace/workflow/engine.py other callers of extract_core_material_name (folder names of the SP, D3 and follow-up steps, get_next_calc_suffix, clean_material_name)",
+   "why": "they name folders; the lookup alone matched names. get_next_calc_suffix's prefix glob (core*) is logged for P6-W (W11c)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "a5c55bbe (W11 base)",
+  "probe": "extract_core_material_name(id) in folder: '1_dia' in '11_dia_sp', 'SOD' in 'SOD2_sp', 'diamond' in 'diamond_slab_band' all True at the base",
+  "fixtures_116": "tests/data/workflow_116/fixtures.tar.xz: 36 step folders, 17 without .workflow_metadata.json (all step_001_OPT/diamond of d12 starts); 19 records, all material_id 'diamond'",
+  "golden": "none: item 16's records carry the workflow id"
+ }
+}

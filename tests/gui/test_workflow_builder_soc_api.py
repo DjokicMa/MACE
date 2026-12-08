@@ -61,7 +61,7 @@ def test_soc_group_names_stutsc_refused_for_hf(tmp_path):
     (soc_ecp.py's table and words), so the builder grays STUTSC out as Setup does."""
     pytest.importorskip("ase")      # reading a CIF's elements needs ase (its absence: the test below)
     from test_setup_soc_api import HFO_CIF
-    import soc_ecp
+    from mace.codes.crystal.d12 import soc_ecp
     inp = _inputs(tmp_path, names=("PbTe",))
     (inp.folder / "HfO.cif").write_text(HFO_CIF)
     both = wb.Inputs("cif", inp.folder, inp.files + [inp.folder / "HfO.cif"], ["PbTe", "HfO"])

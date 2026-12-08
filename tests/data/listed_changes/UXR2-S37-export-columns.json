@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "id": "UXR2-S37-export-columns",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "t2",
+ "title": "mace database --action export leads with the material and writes one metadata column",
+ "what_changes": "1.1.6 (mace/utils/db_export_formats.py) ordered an export's columns alphabetically and wrote a material's metadata twice (metadata, a Python repr, beside metadata_json). The export (csv and json, and the GUI's Database export: one writer) now leads with material_id, formula and dimensionality, then the properties by category and name, then the material's other columns, metadata_json last and no metadata column; json records keep the same key order (json's top-level metadata object unchanged).",
+ "upgrading": "`mace database --action export` (csv and json, and the GUI's Database export) now leads with the material id, formula and dimensionality, then the properties by category, and writes one metadata column (`metadata_json`); 1.1.6 ordered the columns alphabetically and wrote the metadata twice.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-37)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "export-csv-columns",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:export",
+   "text": "csv",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "first": [
+     "alpha_band_gap",
+     "anisotropy_2d_su",
+     "anisotropy_chung_buessem"
+    ],
+    "metadata": true,
+    "last": "zero_point_energy_kj_mol"
+   },
+   "expect": {
+    "exit": 0,
+    "first": [
+     "material_id",
+     "formula",
+     "dimensionality"
+    ],
+    "metadata": false,
+    "last": "metadata_json"
+   }
+  },
+  {
+   "id": "export-json-keys",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:export",
+   "text": "json",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "first": [
+     "material_id",
+     "formula",
+     "space_group"
+    ],
+    "metadata": true,
+    "last": "band_fundamental_gap_ev"
+   },
+   "expect": {
+    "exit": 0,
+    "first": [
+     "material_id",
+     "formula",
+     "dimensionality"
+    ],
+    "metadata": false,
+    "last": "metadata_json"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "json's top-level metadata object",
+   "why": "the export's own (export_date, record_count, mace_version), unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/utils/db_export_formats.py:116-126 sorted the columns and wrote metadata beside metadata_json",
+  "commits": "t2 88f8bde0e (test), b9c807603 (fix), merged in bd55c739d",
+  "tests": [
+   "tests/test_uxr2_t2_s37.py"
+  ],
+  "sentence": "S-37"
+ }
+}

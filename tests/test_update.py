@@ -324,9 +324,9 @@ def test_bash_update_remote_keeps_the_config_timeout(tmp_path):
 def test_published_checksums_match_the_scripts():
     import hashlib
     sums = dict(reversed(ln.split()) for ln in (REPO / "scripts" / "SHA256SUMS").read_text().splitlines() if ln)
-    for name in ("mace-gui-connect.sh", "mace-gui-connect.ps1"):
+    for name in ("mace-gui-connect.sh", "mace-gui-connect.ps1", "install-mace.sh"):
         assert sums[name] == hashlib.sha256((REPO / "scripts" / name).read_bytes()).hexdigest(), \
-            f"regenerate scripts/SHA256SUMS: cd scripts && sha256sum mace-gui-connect.sh mace-gui-connect.ps1"
+            f"regenerate scripts/SHA256SUMS: cd scripts && sha256sum mace-gui-connect.sh mace-gui-connect.ps1 install-mace.sh"
 
 
 # ---- after an update that changes requirements: run pip or not (pip is always a fake here)
@@ -571,7 +571,9 @@ def test_remote_payload_is_small(origin, tmp_path):
     prof = {"gateway": "me@gw.example.edu", "mace": "python3 ~/MACE/mace_cli", "setup": "module load Python"}
     argv = U.remote_argv(prof, ["--channel", "release", "--yes"], False)
     total = len(" ".join(argv))
-    assert total < 16000, total
+    # Windows' command line holds at most 32,767 characters (Microsoft's CreateProcess documentation,
+    # lpCommandLine); 30,000 leaves room for the ssh wrapper around this argv
+    assert total < 30000, total
     assert "zlib" in argv[-1]
 
 
@@ -616,6 +618,8 @@ def _read_only(path, on):
 
 
 def test_read_only_checkout(origin, tmp_path):
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file permissions; run as a normal user")
     home = clone(origin, tmp_path / "me")
     _read_only(home / ".git", True)
     try:

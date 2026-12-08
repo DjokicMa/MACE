@@ -1,0 +1,31 @@
+# The MACE OpenPBS test cluster (Docker): `head` (pbs_server, pbs_sched, pbs_comm and the data service) and
+# `compute` (pbs_mom), a shared volume at /shared (the job folders and the scratch folder) and the MACE checkout
+# read-only at /opt/mace. Started and removed by tests/test_docker_clusters.py (tests/docker/README.md).
+# Both services build the same Dockerfile (the second build is the first's cache); no image name is set, so
+# `docker compose down -v --rmi local` removes the images with the containers and the volume.
+services:
+  head:
+    build:
+      context: ../../..
+      dockerfile: tests/docker/openpbs/Dockerfile
+    hostname: head
+    command: ["head"]
+    privileged: true
+    volumes:
+      - shared:/shared
+      - ../../..:/opt/mace:ro
+  compute:
+    build:
+      context: ../../..
+      dockerfile: tests/docker/openpbs/Dockerfile
+    hostname: compute
+    command: ["compute"]
+    # pbs_mom runs as root and starts jobs as the job user
+    privileged: true
+    volumes:
+      - shared:/shared
+      - ../../..:/opt/mace:ro
+    depends_on:
+      - head
+volumes:
+  shared: {}

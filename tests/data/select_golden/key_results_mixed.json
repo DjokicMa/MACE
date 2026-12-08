@@ -1,0 +1,1955 @@
+[
+ {
+  "material_id": "4LG_AA",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -99176.73069462649,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "4LG_AA",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 0.0363,
+  "type_label": "DOSS"
+ },
+ {
+  "material_id": "4LG_AA",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 8.49691707,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "4LG_AA",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 8.49665967,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "4LG_AA",
+  "family": "area",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_area",
+  "value": 62.523824,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "energy",
+  "method": "PBESOL03C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -104474.45782543522,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "gap",
+  "method": "PBESOL03C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 3.1378,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "fermi",
+  "method": "PBESOL03C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": 0.1159048,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "a",
+  "method": "PBESOL03C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 6.867,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "b",
+  "method": "PBESOL03C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 6.867,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "area",
+  "method": "PBESOL03C",
+  "primary": true,
+  "key": "primitive_cell_area",
+  "value": 40.838025,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "energy",
+  "method": "PBE",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -6959.09878076901,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "gap",
+  "method": "PBE",
+  "primary": false,
+  "key": "band_gap",
+  "value": 0.8739487897840355,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "fermi",
+  "method": "PBE",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": -0.2008829055640654,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "a",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 6.866999999999998,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "b",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 6.867000000000001,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "CrI3",
+  "family": "area",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_cell_area",
+  "value": 40.83802460695841,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC",
+  "family": "energy",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -1884.770498253884,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "EC",
+  "family": "fermi",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": -0.2875021788289052,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC",
+  "family": "homo_lumo_gap",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "band_gap",
+  "value": 7.610410989344274,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -9282.09917769636,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "EC",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.28925146,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC",
+  "family": "homo_lumo_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "orbitals_gap_ev",
+  "value": 8.828301252721474,
+  "type_label": "ORBITALS"
+ },
+ {
+  "material_id": "EC",
+  "family": "zpe",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "zero_point_energy_ev",
+  "value": 2.064298578993,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "EC",
+  "family": "gibbs",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "gibbs_free_energy_ev",
+  "value": -9280.779159951553,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "EC_disp",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -9282.088546427281,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC_disp",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.28880828,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC_disp",
+  "family": "homo_lumo_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 8.8234,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC_ref",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -9282.09917769119,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC_ref",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.28925266,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "EC_ref",
+  "family": "homo_lumo_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 8.8283,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -23943.154882425813,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 2.7597,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.23066451,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 3.997,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 3.997,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "c",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 4.063,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "volume",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 64.910525,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l0",
+  "family": "density",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "density",
+  "value": 4.601,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -23943.19511260263,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 2.8301,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.22757467,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 3.997,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 3.997,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "c",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 4.063,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "volume",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 64.910525,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "KNbO3_l1",
+  "family": "density",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "density",
+  "value": 4.601,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -86099.06196828635,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 3.1791,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.14323647,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.94864,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.94864,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "c",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 4.17,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "volume",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 36.255857,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "density",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "density",
+  "value": 6.772,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "energy",
+  "method": "PBE",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -10029.249892471611,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "gap",
+  "method": "PBE",
+  "primary": false,
+  "key": "band_gap",
+  "value": 0.006186526093792875,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "fermi",
+  "method": "PBE",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": 0.544406773000807,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "a",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.948635277525,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "b",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 2.948635277525,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "c",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_c",
+  "value": 4.169999999995281,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "volume",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_cell_volume",
+  "value": 36.25585649939575,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO",
+  "family": "density",
+  "method": "PBE",
+  "primary": false,
+  "key": "density",
+  "value": 6.841909704879979,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "energy",
+  "method": "PBE",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -10029.86114234645,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "gap",
+  "method": "PBE",
+  "primary": true,
+  "key": "band_gap",
+  "value": 1.006283793684091,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "fermi",
+  "method": "PBE",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": 0.5323087989133137,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "a",
+  "method": "PBE",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 5.107186113750825,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "b",
+  "method": "PBE",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 5.107186113750825,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "c",
+  "method": "PBE",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 5.107186113750827,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "volume",
+  "method": "PBE",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 36.2558565108055,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "NiO_afm_R-3m",
+  "family": "density",
+  "method": "PBE",
+  "primary": true,
+  "key": "density",
+  "value": 6.841909702726823,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "SOD",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -71684.7587507115,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_fundamental_gap_ev",
+  "value": 8.620613694199479,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "SOD",
+  "family": "direct_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_direct_gap_ev",
+  "value": 8.819566751484533,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "SOD",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.2966626,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "SOD",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 7.57612888,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 7.57612888,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "c",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 7.57612888,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "volume",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 334.74968,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "density",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "density",
+  "value": 1.785,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "zpe",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "zero_point_energy_ev",
+  "value": 1.876229679809,
+  "type_label": "FREQ"
+ },
+ {
+  "material_id": "SOD",
+  "family": "gibbs",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "gibbs_free_energy_ev",
+  "value": -71683.16534616951,
+  "type_label": "FREQ"
+ },
+ {
+  "material_id": "SOD",
+  "family": "m_e",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "effective_mass_electron_mc",
+  "value": 0.6825076597603265,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "SOD",
+  "family": "m_h",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "effective_mass_hole_mc",
+  "value": 7.288240552786936,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "SOD",
+  "family": "pf_max",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "transport_power_factor_max_avg",
+  "value": 0.0017844432457584875,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "zte_max",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "transport_zt_electronic_max_avg",
+  "value": 80.11173616825252,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "a",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 8.6827,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "b",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 8.6827,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "c",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_c",
+  "value": 8.6827,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "volume",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_cell_volume",
+  "value": 654.5824952912831,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "SOD",
+  "family": "density",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "density",
+  "value": 1.8290162567566268,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "bcu-f",
+  "family": "pf_max",
+  "method": null,
+  "primary": true,
+  "key": "transport_power_factor_max_avg",
+  "value": 0.0077419005884195955,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "bcu-f",
+  "family": "zte_max",
+  "method": null,
+  "primary": true,
+  "key": "transport_zt_electronic_max_avg",
+  "value": 14.42138715623111,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "energy",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -323.3440133231185,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "gap",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "band_gap",
+  "value": 5.378832053438402,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond",
+  "family": "fermi",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": 0.6112354613554313,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond",
+  "family": "a",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.5065598961246662,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "b",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 2.5065598961246662,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "c",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_c",
+  "value": 2.5065598961246662,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "volume",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_cell_volume",
+  "value": 11.135744625427764,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "density",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "density",
+  "value": 3.5821106547796613,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "a",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.52210846713618,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "b",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 2.522108467136177,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "c",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_c",
+  "value": 2.5221084671361793,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "volume",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_cell_volume",
+  "value": 11.344262899408024,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "density",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "density",
+  "value": 3.51626807535743,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "energy",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2073.975334116528,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "gap",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "band_fundamental_gap_ev",
+  "value": 5.99113090977918,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "diamond",
+  "family": "direct_gap",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "band_direct_gap_ev",
+  "value": 7.384353885573764,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "diamond",
+  "family": "a",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.50656004,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "b",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.50656004,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "c",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 2.50656004,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "volume",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 11.135747,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "density",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "density",
+  "value": 3.579,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "bulk_modulus",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "bulk_modulus_hill_gpa",
+  "value": 465.2199999999999,
+  "type_label": "ELASTIC"
+ },
+ {
+  "material_id": "diamond",
+  "family": "eos_bulk_modulus",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "eos_bulk_modulus_gpa",
+  "value": 464.52,
+  "type_label": "EOS"
+ },
+ {
+  "material_id": "diamond",
+  "family": "shear_modulus",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "shear_modulus_hill_gpa",
+  "value": 574.1070542216087,
+  "type_label": "ELASTIC"
+ },
+ {
+  "material_id": "diamond",
+  "family": "youngs_modulus",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "youngs_modulus_gpa",
+  "value": 1220.3345307928753,
+  "type_label": "ELASTIC"
+ },
+ {
+  "material_id": "diamond",
+  "family": "zpe",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "zero_point_energy_ev",
+  "value": 0.371162275802,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "diamond",
+  "family": "gibbs",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "gibbs_free_energy_ev",
+  "value": -2073.618020751445,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "diamond",
+  "family": "eps_inf",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "dielectric_constant_electronic",
+  "value": 5.387002,
+  "type_label": "CPHF"
+ },
+ {
+  "material_id": "diamond",
+  "family": "m_e",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "effective_mass_electron_mc",
+  "value": 1.6032587034806474,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "diamond",
+  "family": "m_h",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "effective_mass_hole_mc",
+  "value": 0.4091262521558868,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "diamond",
+  "family": "pf_max",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "transport_power_factor_max_avg",
+  "value": 0.03031011567443002,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "zte_max",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "transport_zt_electronic_max_avg",
+  "value": 7.421269694911761,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "diamond",
+  "family": "qha_alpha",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "qha_thermal_expansion_298k_per_k",
+  "value": 4.190731249999999e-07,
+  "type_label": "QHA"
+ },
+ {
+  "material_id": "diamond",
+  "family": "qha_bulk",
+  "method": "B3LYP-D3BJ",
+  "primary": true,
+  "key": "qha_bulk_modulus_298k_gpa",
+  "value": 458.89625,
+  "type_label": "QHA"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2066.2932760654076,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 4.8526,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.010644924,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.50656,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.50656,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "c",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 2.50656,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "volume",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 11.135747,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_disp",
+  "family": "density",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "density",
+  "value": 3.579,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2066.301983102304,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 5.2161,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.023681443,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.50656,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.50656,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "c",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_c",
+  "value": 2.50656,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "volume",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_volume",
+  "value": 11.135747,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "diamond_ref",
+  "family": "density",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "density",
+  "value": 3.579,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "graphene",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2066.119115249959,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "graphene",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_fundamental_gap_ev",
+  "value": 0.0,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "graphene",
+  "family": "direct_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_direct_gap_ev",
+  "value": 0.0,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "graphene",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.14951632,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "graphene",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.45251356,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "graphene",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.45251356,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "graphene",
+  "family": "area",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_area",
+  "value": 5.208989,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "graphene",
+  "family": "zte_max",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "transport_zt_electronic_max_avg",
+  "value": 61.76076128850686,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "graphene",
+  "family": "energy",
+  "method": "PBE",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -327.83398530020594,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "graphene",
+  "family": "gap",
+  "method": "PBE",
+  "primary": false,
+  "key": "band_gap",
+  "value": 0.0,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "graphene",
+  "family": "fermi",
+  "method": "PBE",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": -0.08405817637497046,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "graphene",
+  "family": "a",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.461213791454071,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "graphene",
+  "family": "b",
+  "method": "PBE",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 2.4612137914542016,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN",
+  "family": "energy",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -361.13827823017465,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "gap",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "band_gap",
+  "value": 5.756573455314787,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN",
+  "family": "fermi",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": -0.1435977954690033,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN",
+  "family": "a",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.504,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "b",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 2.5039999999999965,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "area",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_cell_area",
+  "value": 5.42999313813488,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "a",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.504,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "b",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_b",
+  "value": 2.504000000000005,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "area",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_cell_area",
+  "value": 5.429993138134905,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2160.867148601351,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_fundamental_gap_ev",
+  "value": 5.985443730053766,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "hBN",
+  "family": "direct_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_direct_gap_ev",
+  "value": 5.985443730053766,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "hBN",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.23963315,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.49485643,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.49485643,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "area",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_area",
+  "value": 5.390409,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "hBN",
+  "family": "zpe",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "zero_point_energy_ev",
+  "value": 0.305697451008,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "hBN",
+  "family": "gibbs",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "gibbs_free_energy_ev",
+  "value": -2160.570776055342,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "hBN",
+  "family": "m_e",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "effective_mass_electron_mc",
+  "value": 0.6863443469204827,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "hBN",
+  "family": "m_h",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "effective_mass_hole_mc",
+  "value": 0.5711534662449321,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "hBN",
+  "family": "zte_max",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "transport_zt_electronic_max_avg",
+  "value": 16.722043199671695,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "hBN_disp",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2160.8584507907117,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_disp",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 5.9922,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_disp",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.2369871,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_disp",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.49486,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_disp",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.49486,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_disp",
+  "family": "area",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_area",
+  "value": 5.390409,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_ref",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2160.8671314854305,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_ref",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 5.9855,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_ref",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.23687412,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_ref",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.49486,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_ref",
+  "family": "b",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_b",
+  "value": 2.49486,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "hBN_ref",
+  "family": "area",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_area",
+  "value": 5.390409,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "energy",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "total_energy_corrected_ev",
+  "value": -354.86047159857964,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "gap",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "band_gap",
+  "value": 1.221728495352306,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "fermi",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "fermi_energy_au",
+  "value": -0.1273550684104402,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "a",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.46,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "length",
+  "method": "HSE06-D3BJ",
+  "primary": false,
+  "key": "primitive_cell_length",
+  "value": 2.46,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "a",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_a",
+  "value": 2.46,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "length",
+  "method": "UFF4MOF",
+  "primary": false,
+  "key": "primitive_cell_length",
+  "value": 2.46,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2097.043187837694,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_fundamental_gap_ev",
+  "value": 0.9225263594782414,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "direct_gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_direct_gap_ev",
+  "value": 0.9225263594782414,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.14251974,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.45932205,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "length",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_length",
+  "value": 2.459322,
+  "type_label": "OPT"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "zpe",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "zero_point_energy_ev",
+  "value": 0.877659801555,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "gibbs",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "gibbs_free_energy_ev",
+  "value": -2096.178934853443,
+  "type_label": "Phonon DOS (FREQ)"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "m_e",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "effective_mass_electron_mc",
+  "value": 0.04416074105990282,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "m_h",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "effective_mass_hole_mc",
+  "value": 0.04595933112386047,
+  "type_label": "BAND"
+ },
+ {
+  "material_id": "polyacetylene",
+  "family": "zte_max",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "transport_zt_electronic_max_avg",
+  "value": 30.514214929031585,
+  "type_label": "TRANSPORT"
+ },
+ {
+  "material_id": "polyacetylene_disp",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2097.033133511678,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_disp",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 1.3672,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_disp",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.15030152,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_disp",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.45932,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_disp",
+  "family": "length",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_length",
+  "value": 2.459322,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_ref",
+  "family": "energy",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "total_energy_corrected_ev",
+  "value": -2097.0431878579107,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_ref",
+  "family": "gap",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "band_gap",
+  "value": 0.9224,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_ref",
+  "family": "fermi",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "fermi_energy_au",
+  "value": -0.14251974,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_ref",
+  "family": "a",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_a",
+  "value": 2.45932,
+  "type_label": "SP"
+ },
+ {
+  "material_id": "polyacetylene_ref",
+  "family": "length",
+  "method": "HSESOL3C",
+  "primary": true,
+  "key": "primitive_cell_length",
+  "value": 2.459322,
+  "type_label": "SP"
+ }
+]

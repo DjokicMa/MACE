@@ -1,0 +1,52 @@
+LAMMPS (2 Aug 2023 - Update 2)
+KOKKOS mode with Kokkos version 3.7.2 is enabled (src/KOKKOS/kokkos.cpp:108)
+  will use up to 1 GPU(s) per node
+WARNING: When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:238)
+Kokkos::OpenMP::initialize WARNING: OMP_PROC_BIND environment variable not set
+  In general, for best performance with OpenMP 4.0 or better set OMP_PROC_BIND=spread and OMP_PLACES=threads
+  For best performance with OpenMP 3.1 set OMP_PROC_BIND=true
+  For unit testing set OMP_PROC_BIND=false
+Kokkos::Cuda::initialize ERROR: likely mismatch of architecture
+
+Backtrace:
+                                                         Kokkos::Impl::save_stacktrace() [0x14c958ee4995]
+                                        Kokkos::Impl::traceback_callstack(std::ostream&) [0x14c958ed97ea]
+                                                   Kokkos::Impl::host_abort(char const*) [0x14c958ed981f]
+                         Kokkos::Impl::CudaInternal::initialize(int, CUstream_st*, bool) [0x14c958eec9d1]
+                    Kokkos::Cuda::impl_initialize(Kokkos::InitializationSettings const&) [0x14c958eecd47]
+Kokkos::Impl::ExecSpaceManager::initialize_spaces(Kokkos::InitializationSettings const&) [0x14c958ed0a74]
+       (anonymous namespace)::initialize_internal(Kokkos::InitializationSettings const&) [0x14c958ed4181]
+                               Kokkos::initialize(Kokkos::InitializationSettings const&) [0x14c958ed4272]
+                        LAMMPS_NS::KokkosLMP::KokkosLMP(LAMMPS_NS::LAMMPS*, int, char**) [0x14c9556a2b6a]
+                            LAMMPS_NS::LAMMPS::LAMMPS(int, char**, ompi_communicator_t*) [0x14c954597159]
+                                                                                               [0x401260]
+                                                                                         [0x14c952859d90]
+                                                                       __libc_start_main [0x14c952859e40]
+                                                                                               [0x401335]
+[dev-amd20-v100:2089850] *** Process received signal ***
+[dev-amd20-v100:2089850] Signal: Aborted (6)
+[dev-amd20-v100:2089850] Signal code:  (-6)
+[dev-amd20-v100:2089850] [ 0] /lib/x86_64-linux-gnu/libc.so.6(+0x42520)[0x14c952872520]
+[dev-amd20-v100:2089850] [ 1] /lib/x86_64-linux-gnu/libc.so.6(pthread_kill+0x12c)[0x14c9528c69bc]
+[dev-amd20-v100:2089850] [ 2] /lib/x86_64-linux-gnu/libc.so.6(raise+0x16)[0x14c952872476]
+[dev-amd20-v100:2089850] [ 3] /lib/x86_64-linux-gnu/libc.so.6(abort+0xd3)[0x14c9528587f3]
+[dev-amd20-v100:2089850] [ 4] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(+0x5f98824)[0x14c958ed9824]
+[dev-amd20-v100:2089850] [ 5] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN6Kokkos4Impl12CudaInternal10initializeEiP11CUstream_stb+0xc71)[0x14c958eec9d1]
+[dev-amd20-v100:2089850] [ 6] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN6Kokkos4Cuda15impl_initializeERKNS_22InitializationSettingsE+0x27)[0x14c958eecd47]
+[dev-amd20-v100:2089850] [ 7] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN6Kokkos4Impl16ExecSpaceManager17initialize_spacesERKNS_22InitializationSettingsE+0x24)[0x14c958ed0a74]
+[dev-amd20-v100:2089850] [ 8] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN48_GLOBAL__N__fdde5a8c_15_Kokkos_Core_cpp_ac0cddf719initialize_internalERKN6Kokkos22InitializationSettingsE+0x11)[0x14c958ed4181]
+[dev-amd20-v100:2089850] [ 9] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN6Kokkos10initializeERKNS_22InitializationSettingsE+0xe2)[0x14c958ed4272]
+[dev-amd20-v100:2089850] [10] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN9LAMMPS_NS9KokkosLMPC1EPNS_6LAMMPSEiPPc+0x73a)[0x14c9556a2b6a]
+[dev-amd20-v100:2089850] [11] /opt/software-current/2023.06/x86_64/generic/software/LAMMPS/2Aug2023_update2-foss-2023a-kokkos-CUDA-12.1.1/lib/liblammps.so.0(_ZN9LAMMPS_NS6LAMMPSC2EiPPcP19ompi_communicator_t+0x1c49)[0x14c954597159]
+[dev-amd20-v100:2089850] [12] lmp[0x401260]
+[dev-amd20-v100:2089850] [13] /lib/x86_64-linux-gnu/libc.so.6(+0x29d90)[0x14c952859d90]
+[dev-amd20-v100:2089850] [14] /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x80)[0x14c952859e40]
+[dev-amd20-v100:2089850] [15] lmp[0x401335]
+[dev-amd20-v100:2089850] *** End of error message ***
+--------------------------------------------------------------------------
+Primary job  terminated normally, but 1 process returned
+a non-zero exit code. Per user-direction, the job has been aborted.
+--------------------------------------------------------------------------
+--------------------------------------------------------------------------
+mpirun noticed that process rank 0 with PID 0 on node dev-amd20-v100 exited on signal 6 (Aborted).
+--------------------------------------------------------------------------

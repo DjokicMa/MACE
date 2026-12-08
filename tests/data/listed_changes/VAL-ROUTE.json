@@ -1,0 +1,129 @@
+{
+ "schema": 1,
+ "id": "VAL-ROUTE",
+ "status": "listed",
+ "phase": "FIX-P456",
+ "wp": "FIX-P456d",
+ "title": "Exported, filtered and compared values of a material come from the run the Database view shows",
+ "what_changes": "mace database --action export and the GUI's Database view export (db_export_values), the property filters of mace database --action query/export --filter and the Materials view (gui/db.filter_ids), compare --materials, correlate, aggregate and distribution take each material's value of a name from one rule, mace/properties/select.py (DBV-SPEC section 4.2): finished runs of the material's primary method only, in the material's cell, by the order of calculation types (a Key result family by its own types; a stored key by the property inventory's types, then OPT, SP, the Setup menu's order), the newest run within a type, the dispersion run first for the thermodynamic keys. Every stored key of a Key result (mace.properties.rows.view_columns) is exported, filtered and compared as the Database view's cell (select.view_cell): band_gap and band_fundamental_gap_ev as the view's Band gap and direct_band_gap and band_direct_gap_ev as its Direct gap, whichever of the family's two keys the cell is of; fermi_energy_au, the cell parameters, density, zero_point_energy_ev, gibbs_free_energy_ev and every other one-key family as the view's cell of that key; total_energy_ev and total_energy_corrected_ev each keep their own quantity (the view's Energy cell only for the key it is of). Before, the export took the last row in (category, name, row id) order, the basic filter the last row and the advanced filter the first, distribution and correlate every row, so a value could come from another method or another run than the one the view shows. On the example suite: hBN's exported band_gap was 5.756573 (its QE SP, the last row) and is now the view's Band gap, 5.98544 eV (its primary method HSESOL3C, the BAND run), where the stored key's own route gives its OPT's 6.1238, and its direct_band_gap the view's 5.98544 (BAND) where the stored key's route gives 6.1238; polyacetylene's direct_band_gap is the view's 0.92253 where the stored key's route gives 0.9224; graphene's fermi_energy_au is the view's SP value -0.14951632 where the stored key's route gives the OPT's -0.14849422. A cell no run of the primary method stores is empty; the materials export gains a column 'method'; Key result family names (gap, zpe, density, ...) are read by the filters, the export's --include-property and compare. The Key results move diamond's B3LYP-D3BJ zero-point and Gibbs energy to the dispersion run (0.256621 -> 0.371162 eV).",
+ "upgrading": "Exported, filtered and compared values of a material now come from the run the Database view shows, and the export names its method; before, they could come from another run.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-20",
+  "quote": "14a",
+  "answered_at": "2026-11-20T14:40:00Z",
+  "question": "14. The Upgrading sentence for exported and filtered values (listed change VAL-ROUTE, package d)",
+  "option": "(a) recommended: \"Exported, filtered and compared values of a material now come from the run the Database view shows, and the export names its method; before, they could come from another run.\"",
+  "source": "Marcus Djokic, 2026-11-20 (about 14:40Z), answer \"14a\" to the questions of 2026-11-20, question 14 (round 206)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "export-band-gap",
+   "kind": "constructed",
+   "call": "listed_val_route:exported",
+   "text": "{\"materials\": [[\"hBN\", \"SLAB\"]], \"runs\": [[\"hBN\", \"opt\", \"OPT\", \"relax\", \"qe\", \"HSE06-D3BJ\", \"2026-11-16T04:02:19\", {\"band_gap\": 5.753665437210961, \"atoms_in_unit_cell\": 2}], [\"hBN\", \"sp\", \"SP\", \"scf\", \"qe\", \"HSE06-D3BJ\", \"2026-11-16T04:04:39\", {\"band_gap\": 5.756573455314787, \"atoms_in_unit_cell\": 2}]]}",
+   "text_file": null,
+   "args": [
+    "hBN",
+    [
+     "band_gap"
+    ]
+   ],
+   "kwargs": {},
+   "note": "hBN's QE OPT and SP of the example suite (14ff45264)",
+   "before": {
+    "band_gap": 5.756573455314787
+   },
+   "expect": {
+    "method": "HSE06-D3BJ",
+    "band_gap": 5.756573455314787
+   }
+  },
+  {
+   "id": "export-other-method-empty",
+   "kind": "constructed",
+   "call": "listed_val_route:exported",
+   "text": "{\"materials\": [[\"diamond\", \"CRYSTAL\"]], \"runs\": [[\"diamond\", \"qopt\", \"OPT\", \"relax\", \"qe\", \"HSE06-D3BJ\", \"2026-11-18T20:05:00\", {\"band_gap\": 5.376458016690794, \"atoms_in_unit_cell\": 2}], [\"diamond\", \"freq\", \"FREQ\", null, \"crystal\", \"B3LYP-D3BJ\", \"2026-10-23T04:30:00\", {\"zero_point_energy_ev\": 0.256621353996, \"atoms_in_unit_cell\": 2}]]}",
+   "text_file": null,
+   "args": [
+    "diamond",
+    [
+     "band_gap",
+     "zero_point_energy_ev"
+    ]
+   ],
+   "kwargs": {},
+   "note": "diamond's primary method is the QE OPT's HSE06-D3BJ; the zero-point energy is a B3LYP-D3BJ run's",
+   "before": {
+    "band_gap": 5.376458016690794,
+    "zero_point_energy_ev": 0.256621353996
+   },
+   "expect": {
+    "method": "HSE06-D3BJ",
+    "band_gap": 5.376458016690794
+   }
+  },
+  {
+   "id": "filter-band-gap",
+   "kind": "constructed",
+   "call": "listed_val_route:filtered",
+   "text": "{\"materials\": [[\"hBN\", \"SLAB\"]], \"runs\": [[\"hBN\", \"opt\", \"OPT\", \"relax\", \"qe\", \"HSE06-D3BJ\", \"2026-11-16T04:02:19\", {\"band_gap\": 5.753665437210961, \"atoms_in_unit_cell\": 2}], [\"hBN\", \"sp\", \"SP\", \"scf\", \"qe\", \"HSE06-D3BJ\", \"2026-11-16T04:04:39\", {\"band_gap\": 5.756573455314787, \"atoms_in_unit_cell\": 2}]]}",
+   "text_file": null,
+   "args": [
+    "band_gap < 5.755"
+   ],
+   "kwargs": {},
+   "before": [],
+   "expect": []
+  },
+  {
+   "id": "key-results-zpe",
+   "kind": "constructed",
+   "call": "listed_val_route:key_result",
+   "text": "{\"materials\": [[\"diamond\", \"CRYSTAL\"]], \"runs\": [[\"diamond\", \"dos\", \"FREQ\", \"PHONON_DOS\", \"crystal\", \"B3LYP-D3BJ\", \"2026-10-22T22:26:00\", {\"zero_point_energy_ev\": 0.371162275802, \"atoms_in_unit_cell\": 16, \"electronic_energy_au\": -76.217623178393, \"total_energy_corrected_au\": -609.7409854271518}], [\"diamond\", \"freq\", \"FREQ\", null, \"crystal\", \"B3LYP-D3BJ\", \"2026-10-23T04:30:00\", {\"zero_point_energy_ev\": 0.256621353996, \"atoms_in_unit_cell\": 2, \"electronic_energy_au\": -76.217623489698, \"total_energy_corrected_au\": -76.21762348969747}]]}",
+   "text_file": null,
+   "args": [
+    "diamond",
+    "zpe",
+    "B3LYP-D3BJ"
+   ],
+   "kwargs": {},
+   "note": "new in the preview (v1.1.6 has no Key results): listed here for the verifier, class VAL-ROUTE",
+   "before": [
+    0.256621353996,
+    "freq"
+   ],
+   "expect": [
+    0.371162275802,
+    "dos"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace database --action export --properties-only (MaterialDatabase.get_all_properties)",
+   "why": "one line per stored value, every run's: not a material's value"
+  },
+  {
+   "site": "mace database --action properties --material-id and the Material page's property list",
+   "why": "every run's rows, listed by run"
+  },
+  {
+   "site": "rows.key_results families other than zpe and gibbs, the Materials view's Band gap column",
+   "why": "the walker stays until DBV-1a; tests/test_value_parity_routes.py holds them equal to the rule on the suite"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "cells": "the view's cell for each view column (rows.view_columns), the same on export, the property filters and compare, measured on the example suite's database at the integration tip: band_gap, band_fundamental_gap_ev -> the Band gap cell (hBN 5.98544 eV, BAND; the stored key's route 6.1238, hBN_opt.out); direct_band_gap, band_direct_gap_ev -> the Direct gap cell (hBN 5.985443730053766, BAND, the stored key's route 6.1238; polyacetylene 0.92253, the stored key's route 0.9224); fermi_energy_au -> the Fermi cell of that key (graphene -0.14951632, SP, the stored key's route -0.14849422 from the OPT); total_energy_ev and total_energy_corrected_ev -> the Energy cell only for the key it is of (the view shows the corrected energy, so total_energy_ev keeps its stored key); every other one-key family -> its cell; tests/test_fix2_p456a_view_columns.py holds every view column equal to the view's cell on export, filter and compare, tests/test_value_parity_routes.py the routes against each other",
+  "cells_at_the_first_change": "briefs/FIX-P456/FIX-P456d.val-route-cells.tsv (every moved cell of the suite at the first change, before the Key result columns followed the view: 1,422 of 2,875 exported cells, 241 another run's value, 1,181 empty)",
+  "tests": [
+   "tests/test_value_parity_routes.py",
+   "tests/test_fix2_p456a_view_columns.py",
+   "tests/test_select_rule.py",
+   "tests/test_select_golden.py"
+  ]
+ }
+}

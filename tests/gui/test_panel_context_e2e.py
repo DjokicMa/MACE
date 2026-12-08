@@ -172,13 +172,13 @@ def test_a_plot_after_a_structure_shows_its_own_runs_atoms_and_placeholders(fres
         "read-only" in s["from"]
     # the Inspector: its plot options, then the run's Structure and Cell, read-only (no Nudge, no Edit Cell…)
     s = wait_state(drv, lambda s: s["insp"] == ["plotopts", "structure", "cell"])
-    assert "MgO" in s["inspText"] and "from mgo_doss.out" in s["inspText"] and "Edit Cell" not in s["inspText"], s["inspText"]
+    assert "MgO" in s["inspText"] and "mgo_doss.out" in s["inspText"] and "Edit Cell" not in s["inspText"], s["inspText"]
     assert "NaCl" not in s["inspText"] and s["inspLabel"] == "· mgo_doss.DOSS.DAT", s
     # Timeline, Measurements, History: a neutral placeholder; their tabs dimmed, every tab still there
     assert {"timeline", "measurements", "history", "modes"} <= set(s["off"]) and "atoms" not in s["off"] and not s["hidden"], s
-    for key, head in (("timeline", "No timeline: mgo_doss.DOSS.DAT is a DOS plot."),
-                      ("measurements", "No measurements: mgo_doss.DOSS.DAT is a DOS plot."),
-                      ("history", "No edit history: mgo_doss.DOSS.DAT is a DOS plot.")):
+    for key, head in (("timeline", "No timeline: this is a DOS plot."),
+                      ("measurements", "No measurements: this is a DOS plot."),
+                      ("history", "No edit history: this is a DOS plot.")):
         tab(drv, key)
         s = state(drv)
         assert s["ph"] and s["ph"].startswith(head), (key, s)

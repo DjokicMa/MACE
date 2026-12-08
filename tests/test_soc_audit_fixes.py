@@ -19,9 +19,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import soc_ecp as S  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp as S  # noqa: E402
 from test_soc_decks import PB, TE, _deck, _library_block  # noqa: E402
 
 BR = _library_block(35)      # all-electron Br in full.basis.triplezeta
@@ -120,7 +119,7 @@ def test_an_ecp_label_above_300_with_stutsc():
 # --- B4 ----------------------------------------------------------------------
 
 def test_the_official_soc_basis_is_read_through_basis_library():
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     sets = S.load_soc_basis("pob-tzvp-rev2-soc")
     assert sorted(sets) == basis_library.soc_basis_elements()
     for z, lines in sets.items():
@@ -130,8 +129,8 @@ def test_the_official_soc_basis_is_read_through_basis_library():
 
 
 def test_no_second_loader_or_fetch_script():
-    assert not (REPO_ROOT / "Crystal_d12" / "basis_sets" / "fetch_soc_basis.py").exists()
-    source = (REPO_ROOT / "Crystal_d12" / "soc_ecp.py").read_text()
+    assert not (REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "fetch_soc_basis.py").exists()
+    source = (REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "soc_ecp.py").read_text()
     assert "TODO" not in source
     assert "SOC_BASIS_DIR" not in source
 
@@ -140,7 +139,7 @@ def test_no_second_loader_or_fetch_script():
 
 def test_rev2022_is_a_library_family():
     assert "full.basis.triplezeta.rev2022" in S.LIBRARY_FAMILIES
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     record = basis_library.load_family("full.basis.triplezeta.rev2022").record("237")
     lines = [ln for ln in record.splitlines() if ln.strip()]
     end = 3 + sum(int(c) for c in lines[2].split()[1:])

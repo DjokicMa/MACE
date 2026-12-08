@@ -23,12 +23,12 @@ import sys
 
 import pytest
 
-from basis_library import read_record
-from charge_records import ChargeCarryError, carry_charge_records
+from mace.codes.crystal.d12.basis_library import read_record
+from mace.codes.crystal.d12.charge_records import ChargeCarryError, carry_charge_records
 from conftest import REPO_ROOT
 from ion_fixtures import molecule_deck, mulliken_block, synth_out
 
-TZ = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+TZ = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 LI_WATER = [("Li", (0.0, 0.0, 0.0)), ("O", (1.95, 0.0, 0.0)), ("H", (2.54, 0.76, 0.0)),
             ("H", (2.54, -0.76, 0.0))]
 LI_PLUS = "1 2.0 0.0 0.0 0.0 0.0"

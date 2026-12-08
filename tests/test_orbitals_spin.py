@@ -102,7 +102,7 @@ def test_mace_plotting_orbitals_draws_beta(tmp_path):
     pytest.importorskip("plotly")                         # the figure drawn from the cube
     suite_run("diamond", tmp_path)
     proc = subprocess.run([sys.executable, str(REPO / "mace_cli"), "plotting", "--orbitals", "--orb-spin", "beta",
-                           "--mo", "HOMO", "--quality", "preview", "-o", "plots"], cwd=str(tmp_path),
+                           "--mo", "HOMO", "--quality", "preview", "--view", "slice", "-o", "plots"], cwd=str(tmp_path),
                           capture_output=True, text=True, timeout=300)
     out = proc.stdout + proc.stderr
     assert "Traceback (most recent call last)" not in out, out[-3000:]

@@ -6,7 +6,7 @@ headless Firefox, on repo data only (no corpus):
   5 EOS writes its deck through the real CLI (mace opt2d12 --calc-type EOS);
   8 Phonopy runs mace opt2d12 --calc-type PHONOPY (its refusal when phonopy
   is not installed);
-* Analysis › Mechanical Properties Results: the real diamond ELASTCON run
+* Analysis › Results: the real diamond ELASTCON run
   (HPCC), and its pointer to Setup;
 * Relaxation Time: the estimate, the fit of the real diamond strain series,
   and the automatic m* from a BAND file beside the series (m_d from a DOSS
@@ -119,12 +119,22 @@ def test_setup_numbers_the_modules_and_writes_an_eos_deck(app):
     nums = drv.execute_script(f"return [...document.querySelectorAll('{SU} .su-calc [data-calc]')].map((b) => [b.dataset.calc, b.dataset.n || '', b.textContent])")
     assert nums[:8] == [["SP", "1", "SP"], ["OPT", "2", "OPT"], ["FREQ", "3", "FREQ"], ["ELASTIC", "4", "ELASTIC"], ["EOS", "5", "EOS"],
                         ["QHA", "6", "QHA"], ["CPHF", "7", "CPHF"], ["PHONOPY", "8", "Phonopy"]], nums
-    # and opt2d3's properties numbered as its own menu (1.1.6 final: they had no numbers)
+    # and opt2d3's properties numbered as its own menu (1.1.6 final: they had no numbers; 8 COOP, 9 XFAC, 10 SPOLBP
+    # from the 1.1.7 CRY-PROP rows, CRYSTALOptToD3.py's menu)
     assert [n[:2] for n in nums[8:]] == [["BAND", "1"], ["DOSS", "2"], ["TRANSPORT", "3"], ["CHARGE", "4"], ["POTENTIAL", "5"],
-                                         ["CHARGE+POTENTIAL", "6"], ["ORBITALS", "7"]], nums
+                                         ["CHARGE+POTENTIAL", "6"], ["ORBITALS", "7"], ["COOP", "8"], ["XFAC", "9"],
+                                         ["SPOLBP", "10"]], nums
+    # the number is drawn by the ::before rule from data-n (setup.css). Firefox 153 ESR's computed content is the rule as
+    # written, attr(data-n) "\a0", Chromium's the resolved text: the rule is asserted, and the text where the browser
+    # gives it (a fact of the browser, not of the page)
     for calc, n in (("ELASTIC", "4"), ("BAND", "1")):
-        shown = drv.execute_script(f"return getComputedStyle(document.querySelector('{SU} [data-calc=\"{calc}\"]'), '::before').content")
-        assert n in shown, shown
+        el = f"document.querySelector('{SU} [data-calc=\"{calc}\"]')"
+        assert drv.execute_script(f"return {el}.dataset.n") == n
+        shown = drv.execute_script(f"return getComputedStyle({el}, '::before').content")
+        if "attr(" in shown:
+            assert shown.startswith("attr(data-n)"), shown
+        else:
+            assert n in shown, shown
     # the ELASTIC modules, numbered as the CLI's "Mechanical property module" menu
     opts = drv.execute_script(f"return [...document.querySelectorAll('{SU} [data-mf=mode] option')].map((o) => o.textContent)")
     assert opts[0].startswith("1 - Elastic constants (ELASTCON)") and len(opts) == 5, opts
@@ -160,7 +170,10 @@ def test_setup_phonopy_runs_opt2d12_choice_8(app):
     drv.execute_script(f"document.querySelector('{SU} [data-mact=write]').click()")
     H.wait(drv, f"return /Wrote the set|refused or failed/.test(document.querySelector('{SU} [data-mk=state]').textContent)", 300)
     cmd = drv.execute_script(f"return document.querySelector('{SU} [data-mk=cmd]').textContent")
-    assert cmd.startswith("mace opt2d12 --out-file si_opt.out --calc-type PHONOPY --non-interactive --dim 2 2 2"), cmd
+    # round 70 Q4 (a): no --dim unless a size is typed (opt2d12's automatic supercell, each vector >= 10 A)
+    assert cmd.startswith("mace opt2d12 --out-file si_opt.out --calc-type PHONOPY --non-interactive") and "--dim" not in cmd, cmd
+    drv.execute_script(f"document.querySelectorAll('{SU} [data-dim]').forEach((i) => {{ i.value = '2'; }}); document.querySelector('{SU} [data-mact=write]').click()")
+    H.wait(drv, f"return /--dim 2 2 2/.test(document.querySelector('{SU} [data-mk=cmd]').textContent) && /Wrote the set|refused or failed/.test(document.querySelector('{SU} [data-mk=state]').textContent)", 300)
     U.shot(drv, "setup_phonopy")
     # back to an opt2d12 type: its own form and footer again
     drv.execute_script(f"document.querySelector('{SU} .su-calc [data-calc=SP]').click()")

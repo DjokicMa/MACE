@@ -15,7 +15,7 @@ copy SeeK-path appends when time reversal is not used.
 """
 import pytest
 
-from d3_kpoints import get_seekpath_full_kpath, get_seekpath_labels, seekpath_data
+from mace.codes.crystal.d3.d3_kpoints import get_seekpath_full_kpath, get_seekpath_labels, seekpath_data
 
 
 def _edges(labels):

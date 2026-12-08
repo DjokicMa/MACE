@@ -1,0 +1,82 @@
+{
+  "about": "Expected values of the magnetic-order enumeration, written by hand from MAG-SPEC section 3.8 (and its source expected/magenum.out.txt for the 4x compensated values) before the code was compared with them. Groups are [space-group number, operations]; counts are [ferromagnetic, antiferromagnetic, ferrimagnetic]. Values the SPEC leaves to the implementation are added under 'reported' only.",
+  "A_sweep": {
+    "hermite_forms": {"1": 1, "2": 7, "3": 13, "4": 35},
+    "shapes": {"1": 1, "2": 2, "3": 3, "4": 7},
+    "per_multiple": {
+      "1": {"ferromagnetic": [[225, 48]]},
+      "2": {"antiferromagnetic": [[123, 16], [166, 12]]},
+      "3": {"ferrimagnetic": [[139, 16], [164, 12], [71, 8]]},
+      "4": {"antiferromagnetic": [[129, 16], [141, 16], [166, 12], [59, 8], [12, 4]],
+            "ferrimagnetic": [[221, 48], [123, 16], [139, 16], [166, 12], [65, 8], [47, 8], [12, 4]]}
+    },
+    "up_down": {"3": {"ferrimagnetic": [2, 1]}, "4": {"antiferromagnetic": [2, 2], "ferrimagnetic": [3, 1]}},
+    "compensated": {"2": ["symmetry", "symmetry"], "4": ["symmetry", "symmetry", "symmetry", "symmetry", "symmetry"]},
+    "totals": {"2x": [1, 2, 0], "4x": [1, 7, 10]},
+    "ids_2x": {"AFM-1": 123, "AFM-2": 166}
+  },
+  "A_fixed": {
+    "primitive": {"counts": [1, 0, 0], "blocked": "no_afm_one_site"},
+    "conventional": {"counts": [1, 1, 1],
+                     "groups": {"ferromagnetic": [[225, 48]], "antiferromagnetic": [[123, 16]], "ferrimagnetic": [[221, 48]]},
+                     "ferrimagnetic_up_down": [3, 1], "more_at_2x": 1, "M_det": 4, "doubled_c_M_det": 8},
+    "rhombohedral": {"counts": [1, 1, 0],
+                     "groups": {"ferromagnetic": [[225, 48]], "antiferromagnetic": [[166, 12]]},
+                     "afm_id": "AFM-1"},
+    "tetragonal": {"counts": [1, 1, 0],
+                   "groups": {"ferromagnetic": [[225, 48]], "antiferromagnetic": [[123, 16]]}},
+    "primitive_2x2x2": {"counts": [1, 4, 5],
+                        "groups": {"ferromagnetic": [[225, 48]],
+                                   "antiferromagnetic": [[123, 16], [166, 12], [227, 48], [74, 8]],
+                                   "ferrimagnetic": [[221, 48], [65, 8], [225, 48], [139, 16], [166, 12]]},
+                        "ferrimagnetic_up_down": {"221": [6, 2], "65": [6, 2], "225": [7, 1], "139": [5, 3], "166": [5, 3]},
+                        "multiples_derived_in_spec": {"antiferromagnetic": {"123": 2, "166": 2, "227": 8, "74": 8},
+                                                      "ferrimagnetic": {"221": 4, "65": 4, "225": 8, "139": 8, "166": 8}}},
+    "conventional_doubled_c": {"counts": [1, 7, 9], "first_pass_antiferromagnetic": 8, "first_pass_same_key_pairs": 1}
+  },
+  "B": {
+    "all_4": {"counts": [1, 2, 5],
+              "groups": {"ferromagnetic": [[227, 48]],
+                         "antiferromagnetic": [[166, 12], [44, 4]],
+                         "ferrimagnetic": [[227, 48], [216, 24], [166, 12], [74, 8], [160, 6]]},
+              "compensated": ["start", "symmetry"],
+              "neel": {"id": "FiM-1", "group": [227, 48], "net_mub": 8.0, "description": "Fe (8a) down, Fe (16d) up"}},
+    "8a_5_16d_4.5": {"counts": [1, 1, 6]}
+  },
+  "C": {
+    "this": {"counts": [1, 1, 0], "operations": {"ferromagnetic": [12], "antiferromagnetic": [6]},
+             "compensated": ["symmetry"], "boxed_groups": {"ferromagnetic": [162], "antiferromagnetic": [149]}},
+    "sweep_2x": {"counts": [1, 3, 1],
+                 "added_at_2": {"antiferromagnetic": [4, 4], "ferrimagnetic": [2]},
+                 "boxed_groups_added_at_2": {"antiferromagnetic": [13, 10], "ferrimagnetic": [3]}},
+    "fixed_2x2": {"counts": [1, 6, 7]}
+  },
+  "D": {
+    "symmetric_dimer": {"counts": [1, 1, 0], "compensated": ["symmetry"], "afm_operations_fraction": 0.5},
+    "unlike_equal": {"counts": [1, 1, 0], "compensated": ["start"]},
+    "unlike_unequal": {"counts": [1, 0, 1]},
+    "chain_this": {"counts": [1, 0, 0], "blocked": "no_afm_one_site"},
+    "chain_2x": {"counts": [1, 1, 0]}
+  },
+  "burnside": {"primitive_2x2x2": 10, "conventional_doubled_c": 18, "primitive_2x2x4": 356, "conventional_1x2x2": 433},
+  "find": {"conventional_001_layers": ["AFM-1", "2x"], "rhombohedral_type_II": ["AFM-2", "2x"], "all_up": ["FM", "1x"]},
+  "reported": {
+    "about": "Values the SPEC leaves to the implementation, as MAG-a found them at its head (spglib 2.6.0, py312); not asserted by the tests unless a test says so.",
+    "A_sweep_4x_order_of_tied_entries": {"antiferromagnetic": [[141, 16], [129, 16]], "ferrimagnetic": [[139, 16], [123, 16]]},
+    "A_primitive_2x2x2_multiples": {"antiferromagnetic": {"123": 2, "166": 2, "227": 8, "74": 8},
+                                    "ferrimagnetic": {"221": 4, "65": 4, "225": 8, "139": 8, "166": 8}},
+    "A_conventional_doubled_c_groups": {
+      "antiferromagnetic": [[123, 16, 2], [141, 16, 4], [129, 16, 4], [131, 16, 8], [129, 16, 8], [123, 16, 8], [25, 4, 8]],
+      "ferrimagnetic": [[221, 48, 4], [139, 16, 4], [123, 16, 4], [123, 16, 8], [123, 16, 8], [115, 8, 8], [47, 8, 8], [99, 8, 8], [51, 8, 8]],
+      "columns": "number, operations, multiple"},
+    "B_spinel_wyckoff_letters": "spglib names the two Fe orbits 8b and 16c (an origin of Fd-3m equivalent under its normalizer); the SPEC writes 8a and 16d",
+    "times_s": {"primitive_2x2x2_search": 0.442, "conventional_doubled_c_search": 0.373,
+                "conventional_1x2x2_16_sites": {"tuple_pass": 0.131, "K_pass": 0.146, "spglib_calls": 0.969, "listed": 306, "search_wall": 4.235}},
+    "times_s_after_V1": {"about": "after V1-MAG-a-1 (pattern-independent caches), dev node, py312, serial",
+                         "primitive_2x2x2_search": 0.324, "conventional_doubled_c_search": 0.282,
+                         "conventional_1x2x2_16_sites": {"tuple_pass": 0.130, "K_pass": 0.074, "spglib_calls": 0.520, "listed": 306, "search_wall": 1.078},
+                         "primitive_1x1x16_16_sites": {"spglib_calls": 1.494, "listed": 401, "search_wall": 2.017},
+                         "P1_12_Fe": {"spglib_calls": 0.289, "listed": 401, "search_wall": 0.520},
+                         "slab_like_9_Ni": {"spglib_calls": 0.287, "listed": 201, "search_wall": 0.525}}
+  }
+}

@@ -1,0 +1,73 @@
+{
+ "schema": 1,
+ "id": "UXR2-N2B-menu-homes",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-n2b",
+ "title": "The GUI's panel, theme and zoom entries are in a Window menu; three entries have one menu home",
+ "what_changes": "mace/gui/static/js/actions.js MENUS: a Window menu after View takes Editor Groups, Explorer, Explorer Sections, Inspector, Advanced Inspector, Inspector Sections, Bottom Panel, Activity Bar, Hide All Panels, Zen Mode, Cluster, Workflows, Theme and Zoom UI from View; Build no longer lists Replace Element… (Edit does) and Tools no longer lists Coordination Analysis (Analysis does); File › Export Structure › Quantum ESPRESSO Input is Calculation › Set Up Quantum ESPRESSO Input…, and the command search names it so; View › Display Range's N × M × L… and Custom… read N × M × L… (whole cells) and Custom range… (fractions). Command ids and shortcuts are unchanged.",
+ "upgrading": "In the GUI, the panels, Zen Mode, Cluster, Workflows, Theme and Zoom UI moved from View to a new Window menu; Replace Element… is in Edit only, Coordination Analysis in Analysis only, and the Quantum ESPRESSO input is set up from Calculation › Set Up Quantum ESPRESSO Input…. Shortcuts are unchanged.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w9.EH.md section F (record 1: enough as drafted) and V1-UXR2.w9.md section C, row 13 (its Upgrading sentence true)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "menu-homes",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/static/js/actions.js",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "{ label: \"Window\", noAlt: true, items: [",
+     "{ label: \"Build\", noAlt: true, items: [\"build.addAtom\", \"build.replace\",",
+     "\"tool.coordination\", \"tool.compare\"] },",
+     "\"file.export.extXYZ\", \"-\", \"file.export.QE\"] }",
+     "\"calc.setup\", { label: \"Code\", get sub() { return codeMenu(); } }, \"file.export.QE\""
+    ]
+   },
+   "before": [
+    false,
+    true,
+    true,
+    true,
+    false
+   ],
+   "expect": [
+    true,
+    false,
+    false,
+    false,
+    true
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "keyboard shortcuts and menu mnemonics",
+   "why": "every moved entry keeps its keys; Window has no mnemonic"
+  },
+  {
+   "site": "Replace Element… and Coordination Analysis",
+   "why": "still in the command search, and in Edit and Analysis"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/static/js/actions.js MENUS (View, Build, Tools, File › Export Structure, Calculation); the markers measured at b2eb67b9e and at the tip",
+  "commits": "UXR2-n2b (rows 10, 14, 16), merged in wave 9",
+  "tests": [
+   "tests/gui/test_uxr2_n2b_menus_e2e.py",
+   "tests/gui/test_shell_e2e.py"
+  ],
+  "sentence": "n2b record 1 (no S-id)"
+ }
+}

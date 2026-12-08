@@ -11,7 +11,7 @@ the same where seekpath is installed).
 """
 import pytest
 
-from d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
+from mace.codes.crystal.d3.d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
 
 HP2 = [150, 152, 154, 156, 158, 164, 165] + list(range(168, 195))
 HP1 = [143, 144, 145, 147, 149, 151, 153, 157, 159, 162, 163]

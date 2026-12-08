@@ -183,15 +183,17 @@ def test_diamond_dos_carriers_by_hand(suite):
     g = np.clip(a[:, -1] - b[:, -1], 0, None)               # both spins (the beta block is written negative)
     g[1] = g[-2] = 0.0                                      # CRYSTAL's window-edge pile-up bins
     g[(E > vbm) & (E < cbm)] = 0.0
-    kT = 8.617333262e-5 * 300.0
-    mu = p["intrinsic_fermi_level_300k_ev"]
     cb, vb = E >= cbm, E <= vbm
-    with np.errstate(over="ignore"):              # exp overflows to inf far from mu: f = 0 there
-        n = trapz(g[cb] / (1 + np.exp((E[cb] - mu) / kT)), E[cb]) / size
-        pp = trapz(g[vb] / (1 + np.exp((mu - E[vb]) / kT)), E[vb]) / size
-    assert n == pytest.approx(pp, rel=1e-4)                # intrinsic: n = p
-    assert p["intrinsic_carrier_concentration_300k_cm3"] == pytest.approx(math.sqrt(n * pp), rel=1e-3)
-    assert vbm < mu < cbm and abs(mu - (vbm + cbm) / 2) < 0.2
+    assert curve["temperature_k"] == 300.0 and p["carrier_concentration_298k"]["temperature_k"] == 298.15
+    for t, T in (("300k", 300.0), ("298k", 298.15)):       # round 20: the _298k keys beside the _300k ones
+        kT = 8.617333262e-5 * T
+        mu = p[f"intrinsic_fermi_level_{t}_ev"]
+        with np.errstate(over="ignore"):          # exp overflows to inf far from mu: f = 0 there
+            n = trapz(g[cb] / (1 + np.exp((E[cb] - mu) / kT)), E[cb]) / size
+            pp = trapz(g[vb] / (1 + np.exp((mu - E[vb]) / kT)), E[vb]) / size
+        assert n == pytest.approx(pp, rel=1e-4)            # intrinsic: n = p
+        assert p[f"intrinsic_carrier_concentration_{t}_cm3"] == pytest.approx(math.sqrt(n * pp), rel=1e-3)
+        assert vbm < mu < cbm and abs(mu - (vbm + cbm) / 2) < 0.2
     # diamond's primitive cell, a = 3.57 A fcc: a^3 / 4
     assert size == pytest.approx(3.57 ** 3 / 4 * 1e-24, rel=0.02)
     nn, ps = np.array(curve["n"]), np.array(curve["p"])
@@ -229,7 +231,7 @@ def test_sommerfeld_coefficient_of_a_metal():
     assert p["sommerfeld_gamma_mj_mol_k2"] == pytest.approx(2.3571 * p["dos_at_fermi_total"], rel=1e-4)
     assert p["sommerfeld_gamma_per_atom_mj_mol_k2"] == pytest.approx(p["sommerfeld_gamma_mj_mol_k2"] / 5)
     assert p["fermi_level_character"] == "C p"
-    assert "carrier_concentration_300k" not in p
+    assert "carrier_concentration_300k" not in p and "carrier_concentration_298k" not in p
 
 
 def test_d_band_of_copper_and_titanium_by_hand():
@@ -402,12 +404,14 @@ def test_extraction_through_mace_cli_stores_them(suite, tmp_path):
                                         "property_blobs")}
     blobs = {n for (n,) in conn.execute("SELECT property_name FROM property_blobs")}
     for k in ("band_path_gap_type", "band_path_vbm_k", "valence_band_width_ev", "vbm_spin_splitting_mev",
-              "intrinsic_carrier_concentration_300k_cm3", "dos_effective_mass_electron", "vbm_character",
+              "intrinsic_carrier_concentration_300k_cm3", "intrinsic_carrier_concentration_298k_cm3",
+              "intrinsic_fermi_level_298k_ev", "dos_effective_mass_electron", "vbm_character",
               "cbm_character"):
         assert k in names, k
-    assert {"band_edges", "carrier_concentration_300k"} <= blobs
+    assert {"band_edges", "carrier_concentration_300k", "carrier_concentration_298k"} <= blobs
     units = dict(conn.execute("SELECT property_name, property_unit FROM properties"))
     assert units["valence_band_width_ev"] == "eV" and units["intrinsic_carrier_concentration_300k_cm3"] == "cm⁻³"
+    assert units["intrinsic_carrier_concentration_298k_cm3"] == "cm⁻³"
 
 
 def test_every_electronic_property_is_registered():

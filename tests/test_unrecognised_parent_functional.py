@@ -21,11 +21,11 @@ import sys
 
 import pytest
 
-import d12_interactive
-import menu_nav
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT, TEST_DATA
-from d12_constants import crystal23_functional_keyword, mace_functional_name
-from d12_parsers import CrystalInputParser, CrystalOutputParser
+from mace.codes.crystal.d12.d12_constants import crystal23_functional_keyword, mace_functional_name
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser, CrystalOutputParser
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 WARNING = "WARNING: The parent's functional 'B2PLYP' is not a CRYSTAL23 functional keyword."
@@ -273,15 +273,15 @@ def test_opt2d12_blank_answers_prompt_then_hse06(b2plyp_parent):
 
 
 def test_opt2d12_typed_functional(b2plyp_parent):
-    # n (modify), 1 (SP), blank (method type: DFT), PBE0, n (no D3)
-    dft, log = _run(b2plyp_parent, stdin="n\n1\n\nPBE0\nn\n" + "\n" * 60)
+    # 1 (SP), n (modify), blank (method type: DFT), PBE0, n (no D3)
+    dft, log = _run(b2plyp_parent, stdin="1\nn\n\nPBE0\nn\n" + "\n" * 60)
     assert "PBE0" in dft and WARNING not in log
 
 
 @pytest.mark.parametrize("extra, stdin", [
     (("--non-interactive",), ""),
     (("--non-interactive", "--calc-type", "SP"), ""),
-    ((), "y\n1\n" + "\n" * 20),  # "use these exact settings"
+    ((), "1\ny\n" + "\n" * 20),  # SP, then "use these exact settings"
 ])
 def test_non_interactive_paths_warn_and_use_hse06(b2plyp_parent, extra, stdin):
     dft, log = _run(b2plyp_parent, *extra, stdin=stdin)

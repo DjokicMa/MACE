@@ -1,0 +1,23 @@
+data_helix5
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 6.000000
+_cell_length_b 15.000000
+_cell_length_c 15.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.170000000000 0.466842822301 0.549126586053
+C2 C 0.370000000000 0.438994608726 0.475869858295
+C3 C 0.570000000000 0.500060325765 0.426747059478
+C4 C 0.770000000000 0.565649228018 0.469644227945
+C5 C 0.970000000000 0.545119681856 0.545278934895

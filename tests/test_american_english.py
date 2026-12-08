@@ -62,7 +62,7 @@ TOP_FILES = ["README.md", "INSTALLATION.md", "DOCUMENTATION.md", "CHANGELOG.md",
 SKIP_DIRS = {"__pycache__", ".git", "data", "fixtures",
              "vendor"}   # vendored upstream code and license texts stay byte-for-byte
 SKIP_FILES = {Path("tests/test_american_english.py")}
-SKIP_PROSE_UNDER = [Path("Crystal_d12/basis_sets")]   # UniTO-named .lib files and their notes
+SKIP_PROSE_UNDER = [Path("mace/codes/crystal/d12/basis_sets")]   # UniTO-named .lib files and their notes
 
 # (file, text on the same line): stored values a marker comment cannot sit next to.
 ALLOWED = [

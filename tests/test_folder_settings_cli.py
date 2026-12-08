@@ -1,6 +1,6 @@
 """`mace site set --folder [DIR] KEY VALUE` / `mace site unset --folder [DIR]
 KEY`: a project folder's mace-folder.toml from the shell (CLI/GUI parity,
-1.1.6). The GUI's Settings > Save to this folder and these commands use one
+1.1.6). The GUI's Settings > Save to This Folder and these commands use one
 writer and one set of refusals (mace/utils/folder_settings.py): a value is
 checked before anything is written, comments are kept, a symbolic link, a
 file or folder everyone can change, and a file above the folder are never

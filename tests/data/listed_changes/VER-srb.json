@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "VER-srb",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "the SRB term of HF-3c and HFsol-3c in the corrected total",
+  "what_changes": "The extractor reads CRYSTAL's last 'SRB ENERGY (AU)' line into srb_energy_au/_ev and counts it with D3 and gCP: in total_energy_corrected_au/_ev (the sum, and the OPT END subtraction that gives the plain energy of a multi-point OPT). Before, the corrected total of an HF-3c or HFsol-3c run left SRB out (MgO HF-3c: -273.11308436 instead of CRYSTAL's TOTAL ENERGY + HF-3c(v) -273.11843608). B97-3c prints no SRB line: its SRB-like term is inside CRYSTAL's GCP ENERGY line (evidence.b97_3c), so its corrected total and its keys do not change. The same SRB subtraction applies to total_energy_plus_d3_au/_ev of an HF-3c-family OPT (the plain energy plus D3, so SRB is taken out with gCP).",
+  "upgrading": "The final (corrected) energy of HF-3c and HFsol-3c runs now includes CRYSTAL's SRB term, and the SRB energy is stored as `srb_energy_au`/`srb_energy_ev`; rebuild the database (`mace analyze --extract-properties <folder> --register`) to refresh older rows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "fix all 4",
+    "question": "A4. Four HF-3c bugs (found by testing; your item-13 answer only covered menu placement)",
+    "option": "(a) fix all four, each recorded as a listed change. Fix 3 changes stored corrected energies for HF-3c, HFsol-3c and B97-3c runs.",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A4; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "mgo-hf3c-corrected",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306907267868E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306907267868E+02 DE 4.2E-09 tst 1.3E-09 PX 1.6E-04\n D3 DISPERSION ENERGY (AU)      -5.6141565086526E-02\n GCP ENERGY (AU)                 1.2129885249253E-02\n SRB ENERGY (AU)                -5.3517240390477E-03\n TOTAL ENERGY + HF-3c(v) (AU)   -2.7311843608255E+02\n",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": -273.1130843585173,
+      "expect": -273.11843608255634,
+      "note": "verw10_a_mgo_HF3C.out:568,570,624-627; CRYSTAL prints TOTAL ENERGY + HF-3c(v) (AU) -2.7311843608255E+02"
+    },
+    {
+      "id": "mgo-hf3c-srb",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306907267868E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306907267868E+02 DE 4.2E-09 tst 1.3E-09 PX 1.6E-04\n D3 DISPERSION ENERGY (AU)      -5.6141565086526E-02\n GCP ENERGY (AU)                 1.2129885249253E-02\n SRB ENERGY (AU)                -5.3517240390477E-03\n TOTAL ENERGY + HF-3c(v) (AU)   -2.7311843608255E+02\n",
+      "text_file": null,
+      "args": [
+        "srb_energy_au"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": -0.0053517240390477
+    },
+    {
+      "id": "mgo-hf3c-total",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306907267868E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306907267868E+02 DE 4.2E-09 tst 1.3E-09 PX 1.6E-04\n D3 DISPERSION ENERGY (AU)      -5.6141565086526E-02\n GCP ENERGY (AU)                 1.2129885249253E-02\n SRB ENERGY (AU)                -5.3517240390477E-03\n TOTAL ENERGY + HF-3c(v) (AU)   -2.7311843608255E+02\n",
+      "text_file": null,
+      "args": [
+        "total_energy_au"
+      ],
+      "kwargs": {},
+      "before": -273.06907267868,
+      "expect": -273.06907267868
+    },
+    {
+      "id": "mgo-hfsol3c-corrected",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7314081744295E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7314081744295E+02 DE-1.1E-08 tst 3.4E-10 PX 2.4E-04\n D3 DISPERSION ENERGY (AU)      -3.4255823506181E-02\n GCP ENERGY (AU)                 1.1627108973673E-02\n SRB ENERGY (AU)                -5.3517240390477E-03\n TOTAL ENERGY + HFsol-3c (AU)   -2.7316879788152E+02\n",
+      "text_file": null,
+      "args": [
+        "total_energy_corrected_au"
+      ],
+      "kwargs": {},
+      "before": -273.16344615748244,
+      "expect": -273.16879788152147,
+      "note": "verw10_a_mgo_HFSOL3C.out:549,551,605-608; CRYSTAL prints TOTAL ENERGY + HFsol-3c (AU) -2.7316879788152E+02"
+    },
+    {
+      "id": "mgo-hfsol3c-srb",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7314081744295E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7314081744295E+02 DE-1.1E-08 tst 3.4E-10 PX 2.4E-04\n D3 DISPERSION ENERGY (AU)      -3.4255823506181E-02\n GCP ENERGY (AU)                 1.1627108973673E-02\n SRB ENERGY (AU)                -5.3517240390477E-03\n TOTAL ENERGY + HFsol-3c (AU)   -2.7316879788152E+02\n",
+      "text_file": null,
+      "args": [
+        "srb_energy_au"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": -0.0053517240390477
+    },
+    {
+      "id": "mgo-hf3c-opt-srb",
+      "kind": "constructed",
+      "call": "listed_p4_god:energy_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -2.7306638125594E+02 CYCLES   7\n TOTAL ENERGY(HF)(AU)(   7) -2.7306638125594E+02 DE 5.1E-09 tst 1.3E-09 PX 1.8E-04\n D3 DISPERSION ENERGY (AU)      -5.4531795377734E-02\n GCP ENERGY (AU)                 1.1426263679387E-02\n SRB ENERGY (AU)                -4.8023231478872E-03\n TOTAL ENERGY HF-3c (AU)        -2.7311428911078E+02\n CELL OPTIMIZATION - POINT    2\n TOTAL ENERGY(HF)(AU)(   5) -2.7312275941984E+02     DE (AU)   -8.470E-03\n CELL OPTIMIZATION - POINT    3\n TOTAL ENERGY(HF)(AU)(   5) -2.7312645881965E+02     DE (AU)   -3.699E-03\n * OPT END - FAILED    * E(AU):  -2.731264588196E+02  POINTS    3 *\n ENERGY CONTRIBUTIONS OF SEMICLASSICAL CORRECTIONS\n  D3 DISPERSION ENERGY (AU)      -6.415587498393E-02\n  GCP ENERGY (AU)                 1.582994477355E-02\n  SRB ENERGY (AU)                -8.658634330755E-03\n",
+      "text_file": null,
+      "args": [
+        "srb_energy_au"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": -0.008658634330755,
+      "note": "VER-FIX's capture vf_mgo_HF3C_opt2.out:444,607,609,620,621,622,623,693,722,743,772,794,797,798,799,800 (the last SRB, printed after OPT END for the last point)"
+    },
+    {
+      "id": "label-srb",
+      "kind": "constructed",
+      "call": "listed_p4_god:label_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "srb_energy_au"
+      ],
+      "kwargs": {},
+      "before": "Srb energy",
+      "expect": "E<sub>SRB</sub>"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "total_energy_au",
+      "why": "the plain energy: unchanged on every output without SRB"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "ver_w10_outputs": {
+      "verw10_a_mgo_HF3C.out": "65405ba82ef3180e599840116a8248f028c64838a30f1d1cd33535354df424a2",
+      "verw10_a_mgo_HFSOL3C.out": "1a9cbc03c02527cfdb48b942baefc776a2160c6cf0f6fa88449e69cfcbd47078"
+    },
+    "ver_fix_capture": {
+      "vf_mgo_HF3C_opt2.out": "c1112afecfdad655240de80b8417d872986bb3ce4406e5f89952b5dbe57d1d27",
+      "relation": "from point 2 on the TOTAL ENERGY(HF) line is the HF-3c-corrected total (point 2 DE -8.470E-03 = -273.12275941984 - point 1's TOTAL ENERGY HF-3c -273.11428911078); OPT END E(AU) equals the last such line; the last point's D3, gCP and SRB follow OPT END (L797-800): the same relation as a DFT 3c OPT, so the OPT END subtraction takes SRB out with D3 and gCP"
+    },
+    "b97_3c": "VER-FIX HPCC capture: urea crystal, B97-3c SP, CRYSTAL23, dev-amd20 (vf_urea_B973C_sp.out, sha256 d81a2d0cc77b09197d92840bd18448b4e412f01567657745f545857f41fabd95): no 'SRB ENERGY' line; the GCP block lists 'Parameters for SRB' with per-atom SRB terms summing to -30.008 kcal/mol, and 'Egcp: -0.0478250266 (a.u.) || -30.0107 (kcal/mol)', so the SRB part is the GCP ENERGY line (L758-795). The corrected total read by MACE, -450.316596306 + D3 -0.058045660499 + gCP -0.047825026576 = -450.422466992685, equals CRYSTAL's 'TOTAL ENERGY + DISP + GCP (AU) -4.5042246699269E+02' (L795): no double count; srb_energy is not stored for B97-3c. The B97-3c OPT capture (vf_urea_B973C_opt.out) prints SRB only in that parameter header."
+  }
+}

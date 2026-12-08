@@ -9,8 +9,7 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-import d3_band_path as kp  # noqa: E402
+from mace.codes.crystal.d3 import d3_band_path as kp  # noqa: E402
 
 JS = REPO_ROOT / "mace" / "gui" / "static" / "js" / "kpath.js"
 GRAPHITE = ["GAMMA", "M", "K", "GAMMA", "A", "L", "H", "A", "|", "L", "M", "|", "H", "K"]

@@ -35,7 +35,7 @@ def test_mixed_directory_without_an_answer_stops_cleanly(tmp_path, stdin, flag):
                        env=_env(), **kw)
     out = r.stdout + r.stderr
     assert "Traceback" not in out and "EOFError" not in out, out
-    assert r.returncode == 1, out
+    assert r.returncode == 2, out
     assert "No answer" in out, out
     assert not list(tmp_path.glob("*.sh")), out
 

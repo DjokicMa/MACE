@@ -27,6 +27,11 @@ SUBHELPS = {
     "tau": [("estimate",), ("strain",), ("fit",)],
     "examples": [("hydrate",)],
     "gui": [("--slurm",), ("connect",), ("login-url",), ("diagnostics",)],
+    "build": [("list",), ("run",), ("save",), ("rebuild",), ("show",), ("jobs",), ("class",), ("setup",)],
+    "calc": [("sp",), ("opt",), ("freq",), ("md",), ("charges",), ("list",), ("setup",)],
+    "database": [("--action", a) for a in ("stats", "query", "properties", "calculations", "orderings", "export",
+                                           "compare", "missing", "correlate", "distribution", "workflow", "validate",
+                                           "merge-materials", "history", "interactive", "aggregate")],
 }
 
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9_]*(?:-[a-z0-9_]+)*(?![\w-])")
@@ -102,3 +107,24 @@ def test_group_table_links_and_reference_links_resolve():
         anchors.add(s)
     missing = [a for a in re.findall(r"\]\(#([^)]+)\)", DOC) if a not in anchors]
     assert not missing, missing
+
+
+# FIX2-P456c row 3 (RF456-R2-2; Marcus, round 207: CRYSTAL and QE keep scratch as the default and may run in place):
+# the --no-scratch rows of mace submit and mace run say what the option does (local_run.NO_SCRATCH_HELP, whose
+# facts both commands' help shows), never that CRYSTAL decks and QE inputs refuse it
+NO_SCRATCH_FACTS = ("the input's own folder", "(CRYSTAL and Quantum ESPRESSO: in its crys23/ or qe/ subfolder)",
+                    "the run's files can fill that drive quickly")
+
+
+@pytest.mark.parametrize("command", ["submit", "run"])
+def test_no_scratch_rows_say_what_the_help_says(command):
+    from mace.submission.local_run import NO_SCRATCH_HELP
+    help_text = " ".join(_help(command).split())
+    for fact in NO_SCRATCH_FACTS:
+        assert fact in NO_SCRATCH_HELP and fact in help_text, (command, fact)
+    _, sections = _sections()
+    (row,) = [l for l in sections[command].splitlines() if l.startswith("| `--no-scratch` |")]
+    words = " ".join(row.replace("`", "").split())
+    for fact in NO_SCRATCH_FACTS:
+        assert fact.lower() in words.lower(), (command, fact, row)
+    assert "always run in a scratch folder" not in words and "refuse it" not in words, row

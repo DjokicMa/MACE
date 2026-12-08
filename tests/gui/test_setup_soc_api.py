@@ -132,7 +132,7 @@ def _cli_opt2d12(tmp_path, out: Path, config: str):
 
 # ------------------------------------------------------------ the schema: the CLI's own tables
 def test_schema_names_the_soc_keys_and_the_clis_reasons():
-    import soc_ecp
+    from mace.codes.crystal.d12 import soc_ecp
     sc = S.schema()["soc"]
     assert sc["calcs"] == ["SP"]
     assert sc["keys"] == list(S.SOC_KEYS) == ["soc", "soc_ecp", "soc_basis", "soc_guess", "smear"]
@@ -273,7 +273,7 @@ def test_opt_with_soc_is_the_clis_refusal(tmp_path):
     pytest.importorskip("ase")
     cif = _cif(tmp_path, PBTE_CIF, "PbTe")
     r = _run(tmp_path / "w", cif, "src/PbTe.cif", "cif2d12", "OPT", SOC_READY, {"soc": True})
-    import soc_ecp
+    from mace.codes.crystal.d12 import soc_ecp
     assert r["deck"] is None
     assert not r["soc"]["applies"]
     assert soc_ecp.unsupported_message("OPTGEOM") in r["soc"]["refusal"]
@@ -302,7 +302,7 @@ def test_range_separated_hybrid_refusal_is_the_clis(tmp_path):
 
 def test_stutsc_for_hf_is_refused_in_the_clis_words(tmp_path):
     pytest.importorskip("ase")
-    import soc_ecp
+    from mace.codes.crystal.d12 import soc_ecp
     cif = _cif(tmp_path, HFO_CIF, "HfO")
     r = _run(tmp_path / "w", cif, "src/HfO.cif", "cif2d12", "SP", SOC_READY, {"soc": True, "soc_ecp": "stutsc"})
     assert r["deck"] is None

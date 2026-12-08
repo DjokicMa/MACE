@@ -68,12 +68,12 @@ def test_interactive_freq_child_keeps_the_parents_intensities(tmp_path, parent, 
 
 def test_interactive_basic_template_still_drops_them(tmp_path):
     """Choosing template 1 is the user changing the parent's settings."""
-    got, _ = _interactive_child(tmp_path, IR_PARENT, "n\n3\n1\n1\n")
+    got, _ = _interactive_child(tmp_path, IR_PARENT, "3\nn\n1\n1\n")
     assert got == ["FREQCALC", "NOINTENS", "ENDFREQ"]
 
 
 def test_interactive_parent_without_freq_settings_offers_no_keep(tmp_path):
-    got, out = _interactive_child(tmp_path, "FREQCALC\nNOINTENS\nENDFREQ", "n\n3\n")
+    got, out = _interactive_child(tmp_path, "FREQCALC\nNOINTENS\nENDFREQ", "3\nn\n")
     assert "Keep the parent's FREQCALC" not in out
     assert got == ["FREQCALC", "NOINTENS", "ENDFREQ"]
 

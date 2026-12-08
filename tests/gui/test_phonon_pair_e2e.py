@@ -72,6 +72,14 @@ def open_plot(drv, path):
     time.sleep(0.4)
 
 
+def alone(drv):
+    """Plot options › Band structure + DOS off (UX-PAIR): the plot's own half alone, as before the sibling
+    folders paired by themselves, so Add DOS… / Add Band… pick the other half."""
+    H.wait(drv, "return !!document.querySelector('#po-autopair')", 30)     # the plot options are drawn after the plot
+    if drv.execute_script("const s = document.querySelector('#po-autopair'); if (s.checked) { s.click(); return true; } return false"):
+        H.wait(drv, "const l = window.__mace.plotView.el().layout; return window.__mace.plotView.state().drawn && l && !l.xaxis2", 60)
+
+
 def buttons(drv):
     return drv.execute_script("return [...document.querySelectorAll('#plot-host .pv-acts > button')].map((b) => b.textContent.trim())")
 
@@ -99,6 +107,7 @@ SHARED = """const el = window.__mace.plotView.el(), l = el.layout, d = el.data |
 def test_add_phonon_dos_to_the_diamond_dispersion(app):
     drv = app
     open_plot(drv, PH_BAND)
+    alone(drv)
     b = buttons(drv)
     assert "Add Phonon DOS…" in b and "Add DOS…" not in b, b
     click(drv, "Add Phonon DOS…")
@@ -141,6 +150,7 @@ def test_add_phonon_dos_to_the_diamond_dispersion(app):
 def test_add_phonon_bands_to_a_phonon_dos_and_electronic_plots_list_no_phonons(app):
     drv = app
     open_plot(drv, PH_DOS)
+    alone(drv)
     assert "Add Phonon Bands…" in buttons(drv) and "Log Y" in buttons(drv)
     click(drv, "Add Phonon Bands…")
     names = listed(drv)
@@ -152,6 +162,7 @@ def test_add_phonon_bands_to_a_phonon_dos_and_electronic_plots_list_no_phonons(a
     assert cli.startswith("mace plotting --phonon-band-dos diamond_phonon_dos.f25 --partner ../PHONON_BAND/diamond_phonon_band.f25"), cli
     # an electronic band plot's Add DOS… lists the electronic DOS, not a phonon one
     open_plot(drv, EL_BAND)
+    alone(drv)
     assert "Add DOS…" in buttons(drv)
     click(drv, "Add DOS…")
     names = listed(drv)

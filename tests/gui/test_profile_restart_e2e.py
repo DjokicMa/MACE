@@ -76,6 +76,7 @@ def first_paint(base):
 def test_restart_on_another_port_restores_everything(tmp_path, stop, browser_b):
     root, xdg = H.examples_copy(tmp_path), tmp_path / "xdg"
     proc, base, _ = H.start_server(root, xdg)
+    H.warm(base)                                  # the cold first open is not this case's subject (F456-109)
     drv = H.firefox(1400, 900)
     try:
         H.load(drv, base)
@@ -142,6 +143,7 @@ def test_restart_on_another_port_restores_everything(tmp_path, stop, browser_b):
     assert stored["settings"].get("uiScale") == 110, stored["settings"]
 
     proc, base, _ = H.start_server(root, xdg, port=H.free_port())
+    H.warm(base)
     drv = H.chromium(1400, 900) if browser_b == "chromium" else H.firefox(1400, 900)
     try:
         html = first_paint(base)
@@ -159,8 +161,9 @@ def test_restart_on_another_port_restores_everything(tmp_path, stop, browser_b):
         # MgO opens at its own 2x2x2, with the override dot; the Symmetry section stays collapsed
         assert open_doc(drv, "structures/MgO.cif") == "structure"
         H.wait(drv, "return document.getElementById('tb-range-label').textContent === '2×2×2'", 10)
-        assert drv.execute_script("return !!document.querySelector('#inspector [data-unset=range]')")
-        assert "collapsed" in css(drv, '#inspector .insp-section[data-key="symmetry"]').get_attribute("class")
+        H.wait(drv, "return !!document.querySelector('#inspector [data-unset=range]')", 10)
+        H.wait(drv, """const s = document.querySelector('#inspector .insp-section[data-key="symmetry"]');
+                       return !!s && s.classList.contains('collapsed')""", 10)
         # by design not here: the draft (this browser only) and Zen Mode
         assert not drv.execute_script("return document.getElementById('shell').classList.contains('zen')")
         assert drv.execute_script("const b = document.getElementById('draft-banner'); return !b || b.hidden")

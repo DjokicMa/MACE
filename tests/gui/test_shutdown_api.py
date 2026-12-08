@@ -74,7 +74,10 @@ class Srv:
 
     def kill(self):
         if self.p.poll() is None:
-            self.p.kill()
+            try:                                 # the server's session (its own): the server and its pool's processes
+                os.killpg(self.p.pid, 9)
+            except (ProcessLookupError, PermissionError):
+                self.p.kill()
             self.p.wait(5)
 
 
@@ -86,6 +89,48 @@ def port_free(port):
             return False
         except OSError:
             return True
+
+
+def _session(sid):
+    """{(pid, starttime): name} of the live processes of session `sid` (fields 6 and 22 of /proc/<pid>/stat)."""
+    out = {}
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                rest = (d / "stat").read_text().rsplit(")", 1)[1].split()
+                name = (d / "comm").read_text().strip()
+            except OSError:
+                continue
+            if rest[0] != "Z" and int(rest[3]) == sid:
+                out[(int(d.name), int(rest[19]))] = name
+    return out
+
+
+@pytest.mark.skipif(not Path("/proc/self/stat").is_file(), reason="reads the process table in /proc (Linux)")
+def test_kill_ends_the_servers_whole_session(tmp_path):
+    """Srv.kill, every case's last word, ends the server's session (the server was started in one of its own), not
+    the server alone: a pool worker left behind finds its server gone only at its next look
+    (pool_worker.PARENT_POLL_S, a second), and before that look existed it ran on for days (F456-199)."""
+    from test_harness_orphans_e2e import _pidfd_ok, pidfds, wait_ended, end_all
+    if not _pidfd_ok():
+        pytest.skip("waits on pidfds (Linux)")
+    s = Srv(tmp_path, MACE_GUI_TEST_HOOKS="1")
+    fds = {}
+    try:
+        ev = H.SSE(f"http://127.0.0.1:{s.port}{s.prefix}")
+        ev.wait(lambda e: e[0] == "hello", 30)
+        st, t, _ = s.req("api/test/task", {"seconds": 0.2, "job": "sleep", "wait": 0})
+        assert st == 202
+        ev.wait(lambda e: e[0] == "task" and e[1]["id"] == t["task"]["id"] and e[1]["state"] == "done", 60)
+        members = {k: v for k, v in _session(s.p.pid).items() if k[0] != s.p.pid}
+        assert members                               # the pool's worker (and its resource tracker) idle in the session
+        fds = pidfds(members)
+        s.kill()
+        left = wait_ended(fds, 0.3)                  # a SIGKILL ends a process at once; a worker's look takes a second
+        assert not left, sorted(left.values())
+    finally:
+        s.kill()
+        end_all(fds)
 
 
 def test_needs_the_header_then_stops_cleanly(tmp_path):

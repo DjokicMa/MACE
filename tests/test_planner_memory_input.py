@@ -70,7 +70,7 @@ def test_piped_bare_numbers_stop_the_run(monkeypatch):
     _feed(monkeypatch, ["4096", "4096", "4096", "5G"], tty=False)
     with pytest.raises(SystemExit) as exc:
         _planner().get_safe_memory_input("Memory per CPU [5G]: ", "5G")
-    assert "not a terminal" in str(exc.value)
+    assert "the piped answers are out of step with the questions" in str(exc.value)
 
 
 def test_blank_keeps_the_default(monkeypatch):

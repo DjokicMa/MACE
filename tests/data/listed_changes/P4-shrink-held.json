@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "id": "P4-shrink-held",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C2",
+  "title": "host_shrink reads through shrink.py; the dummy-output writer reads a lower-case SHRINK (held)",
+  "what_changes": "Held for Marcus (M-7: changes that do not match what CRYSTAL printed still go to him); approved in his seventh round (\"2 ok\", 2026-10-30). defects.deck_edit.host_shrink reads the deck's SHRINK record through mace/codes/crystal/shrink.py (shrink_record on the whole deck, mesh_factors) instead of its own block-3 parser, and the dummy-output writer drops its upper-case-only keyword test. No real deck reads differently: host_shrink gives the same answer on all 80 repo and corpus decks classify_host accepts and, as golden item 12 calls it on the whole deck, on all 511; the dummy writer on all 511. Three readings of hand-written decks change, none with an output beside it: (1) host_shrink of a record with a word after IS ISP ('12 24 # mesh'): None -> [12]; (2) host_shrink of a deck whose last line is SHRINK: IndexError -> None; (3) the dummy writer of a lower-case 'shrink' keyword: no k_points -> '12 12 12' and shrink_values '12 24'. CRYSTAL reads keywords in any case and the record's first two numbers. Without this commit host_shrink keeps its own SHRINK parser (P4's exit 'no SHRINK parser outside the CRYSTAL code' then waits for it) and the dummy writer keeps its keyword test.",
+  "upgrading": "The defect builder's equivalent-density SHRINK suggestion reads the host's SHRINK record the way CRYSTAL does: a record with text after IS ISP is read instead of skipped, and a deck that ends with the SHRINK keyword no longer stops it with an error; dummy outputs read a lower-case SHRINK keyword.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "2 ok",
+    "question": "The held SHRINK commit: three hand-written test decks change. Two are crash or parsing fixes, and lower-case `shrink` is now read. No real deck changes. Recommendation: approve.",
+    "option": "(a) approve. They're crash and parsing fixes, and P4's \"no SHRINK parser outside the CRYSTAL code\" goal is then met.",
+    "answered_at": "2026-10-30T20:24:02Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md seventh round row 2 (question as sent 2026-10-30T20:15:52Z; option (a) as sent 2026-10-30T19:43:13Z)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "host-shrink-trailing-comment",
+      "kind": "constructed",
+      "call": "listed_p4_text:host_shrink_of",
+      "text": "t\nCRYSTAL\n0 0 0\n225\n5.43\n1\n14 0.0 0.0 0.0\nEND\n99 0\nEND\nSHRINK\n12 24 # mesh\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a word after IS ISP on the record: host_shrink read no record, shrink.py reads IS ISP (CRYSTAL reads the record's first two numbers)",
+      "before": null,
+      "expect": [
+        12
+      ]
+    },
+    {
+      "id": "host-shrink-last-line",
+      "kind": "constructed",
+      "call": "listed_p4_text:host_shrink_of",
+      "text": "t\nCRYSTAL\n0 0 0\n225\n5.43\n1\n14 0.0 0.0 0.0\nEND\n99 0\nEND\nSHRINK\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "SHRINK as the deck's last line: host_shrink raised IndexError (suggest_shrink with it), shrink.py reads no record",
+      "before": "ERR:IndexError",
+      "expect": null
+    },
+    {
+      "id": "host-shrink-0isp",
+      "kind": "constructed",
+      "call": "listed_p4_text:host_shrink_of",
+      "text": "t\nCRYSTAL\n0 0 0\n225\n5.43\n1\n14 0.0 0.0 0.0\nEND\n99 0\nEND\nSHRINK\n0 8\n4 4 1\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "unchanged: the three factors",
+      "before": [
+        4,
+        4,
+        1
+      ],
+      "expect": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "id": "host-shrink-is-isp",
+      "kind": "constructed",
+      "call": "listed_p4_text:host_shrink_of",
+      "text": "t\nCRYSTAL\n0 0 0\n225\n5.43\n1\n14 0.0 0.0 0.0\nEND\n99 0\nEND\nSHRINK\n12 24\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "unchanged: [IS]",
+      "before": [
+        12
+      ],
+      "expect": [
+        12
+      ]
+    },
+    {
+      "id": "dummy-lowercase-keyword",
+      "kind": "constructed",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "t\nCRYSTAL\n0 0 0\n225\n5.43\n1\n14 0.0 0.0 0.0\nEND\n99 0\nEND\nshrink\n12 24\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a lower-case SHRINK keyword: the dummy-output writer read none; shrink.py reads keywords in any case, as CRYSTAL does and as every other SHRINK reader in mace already did",
+      "before": {
+        "k_points": null,
+        "shrink_values": null
+      },
+      "expect": {
+        "k_points": "12 12 12",
+        "shrink_values": "12 24"
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "every other SHRINK reader in mace",
+      "why": "routed in the commits before this one (P4-shrink)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "changed_readings": [
+      {
+        "reader": "mace.defects.deck_edit.host_shrink",
+        "deck": "hand_comment",
+        "before": null,
+        "after": [
+          12
+        ],
+        "class": "no output",
+        "note": "hand-written deck (tests/test_p4_text_readers.py HAND); no real deck has a word after IS ISP"
+      },
+      {
+        "reader": "mace.defects.deck_edit.host_shrink",
+        "deck": "hand_last",
+        "before": "ERR:IndexError",
+        "after": null,
+        "class": "no output",
+        "note": "hand-written deck; no real deck ends with its SHRINK keyword"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "hand_lower",
+        "before": {
+          "k_points": null,
+          "shrink_values": null
+        },
+        "after": {
+          "k_points": "12 12 12",
+          "shrink_values": "12 24"
+        },
+        "class": "no output",
+        "note": "hand-written deck; no real deck writes the keyword in lower case"
+      }
+    ],
+    "real_decks": "host_shrink through classify_host: 80 decks (22 repo, 58 corpus), 0 differ; on the whole deck (golden item 12's host_shrink[whole_deck]): 511 decks, 0 differ; dummy writer: 511, 0 differ beyond P4-shrink's 62 matched 0 ISP readings",
+    "manual": "CRYSTAL23 manual p. 17: \"All the keywords are entered with an A format (case insensitive)\"; p. 124: SHRINK's record holds IS and ISP, then IS1 IS2 IS3 when IS = 0",
+    "for_marcus": "approve (merge this commit) or keep the two readers' own rules (leave it on the branch)",
+    "approved": "Marcus Djokic, seventh round, 2026-10-30T20:24:02Z: \"2 ok\" (the approval above); the commit merges at INT-W10"
+  }
+}

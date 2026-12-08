@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "VER-sp-dedup",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "VER-FIX",
+  "title": "two outputs of different jobs in one folder are both registered",
+  "what_changes": "populate_completed_jobs.populate_database counted a scanned output as already recorded when an existing calculation of the same material had the same work_dir and the same base calc type (same_workdir), even when that calculation's own output is another file on disk. In test/SP, 4LG_FSI_2x2_ABAB_opt_sp.out (job 63072841, E -4992.8791532201) and the ..._Attempt2_SLAB_OPT_symm_..._sp_HSESOL3C_optimized.out rerun (job 64827287, E -4992.8793920910) resolve to one material (distinct_material_id), so the first was skipped and its 88 properties were stored with calc_id NULL. Now same_workdir applies only when the existing calculation's output_file is empty, is not an existing file, or is the same file as the scanned one (the submission-time guess the executor stores, which the rule was written for); same_output is unchanged. The golden check shows the same case in four corpus folders: one more calculation each in test/SP, test/BAND and test/DOSS (the 4LG_FSI_2x2_ABAB reruns) and five in test/OPT (the *_rev1 reruns beside their first runs and the 4LG_FSI_2x2_ABAB rerun).",
+  "upgrading": "Two outputs of different jobs in one folder that resolve to the same material are now both registered; the second was skipped and its properties were stored without a calculation. Rebuild the database to refresh older rows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "16. ok",
+    "question": "16. Other frozen behaviors: … The SP folder gives 125 calculations for 126 outputs.",
+    "option": "Recommendation: have it investigated; it's likely a bug.",
+    "answered_at": "2026-10-30T12:58:23Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md round-1 row 16; briefs/W10/README.md sec. 0 row R16"
+  },
+  "golden": {
+    "item_06": [
+      "BAND@db",
+      "DOSS@db",
+      "OPT@db",
+      "SP@db"
+    ],
+    "item_18": [
+      "BAND@sweep",
+      "DOSS@sweep",
+      "OPT@sweep",
+      "SP@sweep"
+    ]
+  },
+  "cases": [
+    {
+      "id": "two-jobs-one-folder",
+      "kind": "constructed",
+      "call": "listed_ver_fix:farm_calculations",
+      "text": "CRYSTAL run\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.0E+00 CYCLES   5\n    TOTAL CPU TIME =        1.0\n TTTTTT TERMINATION TTTTTT\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": 1,
+      "expect": 2
+    },
+    {
+      "id": "one-output-scanned-twice",
+      "kind": "constructed",
+      "call": "listed_ver_fix:farm_calculations",
+      "text": "CRYSTAL run\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.0E+00 CYCLES   5\n    TOTAL CPU TIME =        1.0\n TTTTTT TERMINATION TTTTTT\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "names": [
+          "mat_sp.out",
+          "mat_sp.out"
+        ]
+      },
+      "before": 1,
+      "expect": 1,
+      "note": "the same output file: still one calculation"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "populate_completed_jobs.py same_output",
+      "why": "unchanged: the same output file is the same calculation"
+    },
+    {
+      "site": "populate_completed_jobs.py distinct_material_id",
+      "why": "unchanged here; W11's P4-D2 edits it"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "ver_w10": "briefs/W10/VER-W10.handoff.md sec. C: the golden path on test/SP gives 125 calculation rows for 126 completed outputs; the dropped output and its 88 calc_id NULL properties",
+    "golden_check": "VER-FIX slot-1 check (items 1, 2, 5, 6, 9, 18; same 3545, changed 8), key-level against INT-W9 run1: only calculation rows are added, none removed. item_06 SP@db 125 -> 126 (4LG_FSI_2x2_ABAB_opt_sp.out; calc_id NULL properties 87 -> 0), BAND@db 144 -> 145 (4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.out; NULL 46 -> 2, the 2 left are ipBANDS_2151873's), DOSS@db 79 -> 80 (..._optimized_doss.out; NULL 37 -> 0), OPT@db 113 -> 118 (1_dia_opt_rev1.out, 2_dia2_opt_rev1.out, 3_dia3_opt_rev1.out, 3.4^9T2_BULK_OPTGEOM_TZ_opt_B3LYP-D3-D3_optimized_rev1.out, 4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out: reruns beside their first run; NULL 398 -> 0); item_18 the same four folders @sweep with the same added rows"
+  }
+}

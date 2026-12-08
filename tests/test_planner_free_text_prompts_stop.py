@@ -40,15 +40,15 @@ def _planner_run(tmp_path, answers):
 def test_sequence_builder_end_of_input_is_not_a_traceback(tmp_path):
     # input type, directory, template 9 (custom), one step, then nothing
     r, log = _planner_run(tmp_path, "\n\n9\nOPT\n")
-    assert r.returncode == 1, log[-3000:]
+    assert r.returncode == 2, log[-3000:]
     assert "Traceback" not in log and "EOFError" not in log, log[-3000:]
     assert "input ended" in log, log[-3000:]
 
 
 def test_sequence_builder_stops_after_three_unknown_types(tmp_path):
     r, log = _planner_run(tmp_path, "\n\n9\n" + "XX\n" * 20)
-    assert r.returncode == 1, log[-3000:]
-    assert "not a terminal" in log and "Traceback" not in log, log[-3000:]
+    assert r.returncode == 2, log[-3000:]
+    assert "out of step with the questions" in log and "Traceback" not in log, log[-3000:]
     assert log.count("Unknown calculation type") == 3, log[-3000:]
 
 
@@ -74,7 +74,7 @@ def test_custom_band_path_refuses_answers_that_are_not_labels(monkeypatch, bad):
     _feed(monkeypatch, ["2", bad, bad, bad])
     with pytest.raises(SystemExit) as exc:
         _planner()._get_advanced_d3_config("BAND")
-    assert "not a terminal" in str(exc.value)
+    assert "out of step with the questions" in str(exc.value)
 
 
 def test_custom_band_path_at_a_terminal_is_asked_again(monkeypatch):
@@ -87,7 +87,7 @@ def test_use_all_bands_refuses_a_non_answer(monkeypatch):
     _feed(monkeypatch, ["2", "G X M G", "maybe", "maybe", "maybe"])
     with pytest.raises(SystemExit) as exc:
         _planner()._get_advanced_d3_config("BAND")
-    assert "not a terminal" in str(exc.value)
+    assert "out of step with the questions" in str(exc.value)
 
 
 @pytest.mark.parametrize("answers", [["2"], ["2", "G X M G"], ["2", "G X M G", "n", "3"]])
@@ -102,7 +102,7 @@ def test_slurm_directive_refuses_answers_that_are_not_directives(monkeypatch):
     _feed(monkeypatch, ["y", "5G", "2:00:00"])
     with pytest.raises(SystemExit) as exc:
         _planner().get_additional_customizations("OPT")
-    assert "not a terminal" in str(exc.value)
+    assert "out of step with the questions" in str(exc.value)
 
 
 def test_slurm_directives_still_taken(monkeypatch):

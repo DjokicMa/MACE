@@ -19,10 +19,10 @@ import sys
 
 import pytest
 
-import d12_constants
-import d12_interactive
+from mace.codes.crystal.d12 import d12_constants
+from mace.codes.crystal.d12 import d12_interactive
 from conftest import REPO_ROOT, TEST_DATA
-from d12_interactive import _tolerance_preset_for, select_basis_set_with_defaults
+from mace.codes.crystal.d12.d12_interactive import _tolerance_preset_for, select_basis_set_with_defaults
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 

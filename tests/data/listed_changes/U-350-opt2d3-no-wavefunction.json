@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "id": "U-350-opt2d3-no-wavefunction",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "mace opt2d3 --non-interactive without a wavefunction: one line and exit status 2",
+ "what_changes": "mace opt2d3 --non-interactive with no .f9 beside the output printed \"Continue anyway? [y/N]\", which nobody answers, and ended with 1. It now writes no deck, prints \"mace opt2d3: no wavefunction (<name>.f9) beside the output: no deck written\" once on stderr and ends with 2; a run that may ask still asks.",
+ "upgrading": "`mace opt2d3 --non-interactive` without a wavefunction file beside the output writes no deck, says so in one line and ends with exit status 2; 1.1.6 printed a question nobody answered and ended with 1.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-23)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "diamond-band-non-interactive",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d3 -i diamond_sp.out -t BAND --non-interactive -o out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "diamond_sp.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "diamond_sp.d12"
+     ]
+    ],
+    "look": [
+     "mace opt2d3: no wavefunction (diamond_sp.f9) beside the output: no deck written",
+     "Continue anyway?"
+    ],
+    "glob": "out/*.d3"
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false,
+     true
+    ],
+    "files": []
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true,
+     false
+    ],
+    "files": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace opt2d3 without --non-interactive",
+   "why": "it still asks the question"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base: 1 after the question (the case's before, a9e0e6654)",
+  "commits": "test 3b21292c2, fix 0ac1ac97d (UXR2-y), merged in 98ef3e8b3",
+  "tests": [
+   "tests/test_uxr2_y_no_wavefunction.py"
+  ],
+  "exit_status": "briefs/UXR2/S20-TABLE.md row 33: 1.1.6 1, after 2",
+  "sentence": "S-23"
+ }
+}

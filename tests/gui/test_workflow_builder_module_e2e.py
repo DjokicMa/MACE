@@ -6,6 +6,7 @@ and Calculation Setup: the spec gets print: true, and print: false is kept only 
 import pytest
 
 import guiharness as H
+import setup_dom as D
 from test_workflow_builder_step_options_e2e import _click, _set, app  # noqa: F401 (the fixture)
 
 pytestmark = pytest.mark.gui
@@ -30,30 +31,31 @@ def test_elastic_step_from_add_a_step_to_the_review(app):  # noqa: F811
     _click(drv, "[data-act='next']")
     _click(drv, "[data-form='ELASTIC_2']")
     form = ".wfb-form[data-step='ELASTIC_2']"
-    H.wait(drv, f"return document.querySelector(\"{form} select[data-modf='mode']\")", 180)
-    modes = drv.execute_script(f"return [...document.querySelector(\"{form} select[data-modf='mode']\").options].map((o) => o.value)")
+    H.wait(drv, f"return document.querySelector({D.wfb_control('ELASTIC_2', 'mode')!r})", 180)
+    modes = [v for v, _, _, _ in drv.execute_script(D.WFB_OPTIONS, "ELASTIC_2", "mode")]
     assert modes == ["ELASTCON", "ELAPIEZO", "PIEZOCON", "PIEZOCP", "PHOTOELA"], modes
     assert "ELASTCON\nPRINT\nEND" in drv.execute_script(f"return document.querySelector(\"{form} .wfb-det pre\").textContent")
-    assert drv.execute_script(f"return document.querySelector(\"{form} input[data-modf='print']\").checked")
+    assert drv.execute_script(D.WFB_VALUE, "ELASTIC_2", "print") is True
     assert drv.execute_script("return window.__maceWfBuilder.draft().steps.ELASTIC_2") == {"module": {"print": True}}
-    _set(drv, f"document.querySelector(\"{form} select[data-modf='mode']\")", "ELAPIEZO")
+    drv.execute_script(D.WFB_SET, "ELASTIC_2", "mode", "ELAPIEZO")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const r = s.forms.ELASTIC_2; "
                 "return !s.formBusy.ELASTIC_2 && r && r.module === 'ELAPIEZO'", 180)
-    _set(drv, f"document.querySelector(\"{form} input[data-modf='numderiv']\")", "5")
+    H.wait(drv, f"return document.querySelector({D.wfb_control('ELASTIC_2', 'numderiv')!r})", 180)
+    drv.execute_script(D.WFB_SET, "ELASTIC_2", "numderiv", "5")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const r = s.forms.ELASTIC_2; "
                 "return !s.formBusy.ELASTIC_2 && r && r.describe === 'ELAPIEZO: NUMDERIV 5 PRINT'", 180)
-    assert drv.execute_script(f"return document.querySelector(\"{form} .su-row[data-row='mod-numderiv']\").classList.contains('changed')")
+    assert drv.execute_script(f"return document.querySelector({D.wfb_field('ELASTIC_2', 'numderiv')!r}).classList.contains('changed')")
     assert "ELAPIEZO\nNUMDERIV\n5\nPRINT\nEND" in drv.execute_script(f"return document.querySelector(\"{form} .wfb-det pre\").textContent")
     sent = drv.execute_script("return window.__maceWfBuilder.draft().steps.ELASTIC_2")
     assert sent == {"module": {"mode": "ELAPIEZO", "numderiv": 5, "print": True}}, sent
     # PRINT unticked: kept as print: false in the draft, no PRINT in the spec or the deck; ticked again: the default
-    drv.execute_script(f"document.querySelector(\"{form} input[data-modf='print']\").click()")
+    drv.execute_script(f"document.querySelector({D.wfb_control('ELASTIC_2', 'print')!r}).click()")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const r = s.forms.ELASTIC_2; "
                 "return !s.formBusy.ELASTIC_2 && r && r.describe === 'ELAPIEZO: NUMDERIV 5'", 180)
     assert drv.execute_script("return window.__maceWfBuilder.state().draft.steps.ELASTIC_2.module.print") is False
     assert drv.execute_script("return window.__maceWfBuilder.draft().steps.ELASTIC_2") == {"module": {"mode": "ELAPIEZO", "numderiv": 5}}
-    assert drv.execute_script(f"return document.querySelector(\"{form} .su-row[data-row='mod-print']\").classList.contains('changed')")
-    drv.execute_script(f"document.querySelector(\"{form} input[data-modf='print']\").click()")
+    assert drv.execute_script(f"return document.querySelector({D.wfb_field('ELASTIC_2', 'print')!r}).classList.contains('changed')")
+    drv.execute_script(f"document.querySelector({D.wfb_control('ELASTIC_2', 'print')!r}).click()")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const r = s.forms.ELASTIC_2; "
                 "return !s.formBusy.ELASTIC_2 && r && r.describe === 'ELAPIEZO: NUMDERIV 5 PRINT'", 180)
     assert "print" not in drv.execute_script("return window.__maceWfBuilder.state().draft.steps.ELASTIC_2.module")

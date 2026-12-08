@@ -56,7 +56,8 @@ def test_no_strained_cell_or_its_energy(extract, name):
     props = extract(name)
     text = (MECH / f"{name}.out").read_text()
     assert "FINAL OPTIMIZED GEOMETRY" in text and "OPT END - CONVERGED" in text
-    assert "crystallographic_a" not in props            # was 3.44764376 / 3.49163903
+    # the reference cell's conventional cell (UXR2-aa row 5), never a strained one (was 3.44764376 / 3.49163903)
+    assert props["crystallographic_a"] == pytest.approx(2.50656 * 2 ** 0.5, rel=1e-5)
     assert props["primitive_a"] == pytest.approx(2.50656)
     assert props["primitive_alpha"] == pytest.approx(60.0)
     assert props["primitive_cell_volume"] == pytest.approx(11.135747)

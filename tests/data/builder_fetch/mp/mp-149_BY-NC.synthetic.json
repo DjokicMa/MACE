@@ -1,0 +1,96 @@
+{
+ "data": [
+  {
+   "builder_meta": {
+    "license": "BY-NC"
+   },
+   "nsites": 2,
+   "material_id": "mp-aaaaaaft",
+   "structure": {
+    "@module": "pymatgen.core.structure",
+    "@class": "Structure",
+    "charge": 0.0,
+    "lattice": {
+     "matrix": [
+      [
+       0.0,
+       2.715,
+       2.715
+      ],
+      [
+       2.715,
+       0.0,
+       2.715
+      ],
+      [
+       2.715,
+       2.715,
+       0.0
+      ]
+     ],
+     "pbc": [
+      true,
+      true,
+      true
+     ],
+     "a": 3.83959,
+     "b": 3.83959,
+     "c": 3.83959,
+     "alpha": 60.0,
+     "beta": 60.0,
+     "gamma": 60.0,
+     "volume": 40.025752
+    },
+    "properties": {},
+    "sites": [
+     {
+      "species": [
+       {
+        "element": "Si",
+        "occu": 1.0
+       }
+      ],
+      "abc": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "xyz": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "properties": {},
+      "label": "Si"
+     },
+     {
+      "species": [
+       {
+        "element": "Si",
+        "occu": 1.0
+       }
+      ],
+      "abc": [
+       0.25,
+       0.25,
+       0.25
+      ],
+      "xyz": [
+       1.3575,
+       1.3575,
+       1.3575
+      ],
+      "properties": {},
+      "label": "Si"
+     }
+    ]
+   }
+  }
+ ],
+ "meta": {
+  "api_version": "0.88.2.post1.dev0+941129ce",
+  "time_stamp": "2026-11-11T00:00:00+00:00",
+  "total_doc": 1,
+  "facet": null
+ }
+}

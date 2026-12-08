@@ -1,0 +1,313 @@
+{
+  "schema": 1,
+  "id": "PB-SYM-setting",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "PB-SYM-a1",
+  "title": "A CIF in a non-standard setting of its space group is written to a CRYSTAL deck in the standard setting, and a CIF without symmetry operators is read in the setting it names",
+  "what_changes": "NewCifToD12 wrote the CIF's space-group number with the CIF's own cell and records. CRYSTAL reads a number as the group's standard setting (manual p. 24, note 11, for the unique axis; measured with TESTGEOM for the cell choice, the obverse R setting and the origin: tests/data/sym_settings/crystal/), so a CIF in P b n m, P 2_1/n, I 2/a, on a unique axis other than b, on reverse rhombohedral axes or with a shifted origin became a deck of another structure, with 'Space group verification successful!' in the log. The converter now compares the operators of the cell with those of the setting the deck declares (mace.utils.setting.setting_of: every operator of the declared setting must be an operator of the cell) and moves a cell that is in another setting rigidly into the declared one (x' = P x + p with spglib's matrix and shift; no coordinate is idealized; one deck record per CIF record, in the CIF's order), printing a line that starts with 'Setting:' and names the new axes or the origin shift. nonstandard_setting REFUSE (options file, the interactive symmetry menu, Setup, --nonstandard-setting refuse) writes no deck instead; so do fixed atoms or site states together with a needed move, a supercell in a non-standard setting, and a deck that keeps the CIF's group against spglib's while the CIF's operators are not the declared setting's. The shared CIF reader (mace.utils.cif_symbols: the GUI, mace convert for every code, mace preopt) expanded a CIF without a symmetry-operator loop by the standard operators of its number; it now reads the setting from the Hall symbol, the coordinate-system code or the Hermann-Mauguin symbol, checks it against the cell and the atoms (two atoms closer than 0.5 A mean a wrong reading) and refuses a file whose setting cannot be told. A CIF whose listed operators have their inversion center off the origin is expanded by the listed operators alone (ase applied each again with -x,-y,-z).",
+  "upgrading": "A CIF in a non-standard setting of its space group (Pbnm, P2₁/n, a shifted origin, ...) is now written to a CRYSTAL deck in the standard setting, named in a `Setting:` line, and a CIF without symmetry operators is read in the setting its symbol names; 1.1.6 wrote a different structure, so convert such CIFs again.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-18",
+    "quote": "I approve the sentences",
+    "answered_at": "2026-11-18T19:07:53.844Z",
+    "question": "May these four fixes ship as listed changes, each with its Upgrading sentence? They change what 1.1.6 writes for CRYSTAL: (1) a CIF in a non-standard setting is written in the standard setting; (2) a CIF whose cell is larger than its group's conventional cell is written whole; (3) molecule decks and symmetry-free slab or chain decks of a symmetric CIF list every atom; (4) a slab deck in a layer group is refused when the structure is turned or shifted against the group, and a chain deck in a named rod group measures from the origin",
+    "option": "(a) approve all four (recommended); this record is sentence 1",
+    "source": "MARCUS_RULINGS.md round 164 (the four Upgrading sentences as sent to him)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "catio3-pbnm",
+      "kind": "repo",
+      "call": "listed_pb_sym:deck_geometry",
+      "text": null,
+      "text_file": "tests/data/sym_settings/pbnm_ops.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "CaTiO3 in P b n m (a 5.3812, b 5.4405, c 7.6436), its eight operators listed: the deck is No. 62 in P n m a, a' = b, b' = c, c' = a, each record (x, y, z) at (y, z, x)",
+      "before": [
+        "0 0 0",
+        62,
+        [
+          5.3812,
+          5.4405,
+          7.6436
+        ],
+        [
+          [
+            20,
+            0.9938,
+            0.0349,
+            0.25
+          ],
+          [
+            22,
+            0.5,
+            0.0,
+            0.0
+          ],
+          [
+            8,
+            0.0714,
+            0.4841,
+            0.25
+          ],
+          [
+            8,
+            0.7103,
+            0.2894,
+            0.0369
+          ]
+        ]
+      ],
+      "expect": [
+        "0 0 0",
+        62,
+        [
+          5.4405,
+          7.6436,
+          5.3812
+        ],
+        [
+          [
+            20,
+            0.0349,
+            0.25,
+            0.9938
+          ],
+          [
+            22,
+            0.0,
+            0.0,
+            0.5
+          ],
+          [
+            8,
+            0.4841,
+            0.25,
+            0.0714
+          ],
+          [
+            8,
+            0.2894,
+            0.0369,
+            0.7103
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "p21n",
+      "kind": "repo",
+      "call": "listed_pb_sym:deck_geometry",
+      "text": null,
+      "text_file": "tests/data/sym_settings/p21n_ops.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "three general positions in P 1 2_1/n 1 (5.1, 6.2, 7.3, beta 98): the deck is No. 14 in P 1 2_1/c 1 (cell choice 1), a' = a, b' = -b, c' = -a - c",
+      "before": [
+        "0 0 0",
+        14,
+        [
+          5.1,
+          6.2,
+          7.3,
+          98.0
+        ],
+        [
+          [
+            14,
+            0.12,
+            0.23,
+            0.34
+          ],
+          [
+            8,
+            0.41,
+            0.17,
+            0.62
+          ],
+          [
+            8,
+            0.75,
+            0.4,
+            0.11
+          ]
+        ]
+      ],
+      "expect": [
+        "0 0 0",
+        14,
+        [
+          5.1,
+          6.2,
+          8.302841,
+          119.4645
+        ],
+        [
+          [
+            14,
+            0.78,
+            0.77,
+            0.66
+          ],
+          [
+            8,
+            0.79,
+            0.83,
+            0.38
+          ],
+          [
+            8,
+            0.64,
+            0.6,
+            0.89
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "c12n1-origin",
+      "kind": "repo",
+      "call": "listed_pb_sym:deck_geometry",
+      "text": null,
+      "text_file": "tests/data/sym_settings/c2c_mb2.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "the same positions in C 1 2/n 1, which differs from C 1 2/c 1 by the origin only: the cell stays, every record moves by (1/4, 3/4, 0)",
+      "before": [
+        "0 0 0",
+        15,
+        [
+          6.1,
+          7.2,
+          8.3,
+          105.0
+        ],
+        [
+          [
+            14,
+            0.12,
+            0.23,
+            0.34
+          ],
+          [
+            8,
+            0.41,
+            0.17,
+            0.62
+          ],
+          [
+            8,
+            0.75,
+            0.4,
+            0.11
+          ]
+        ]
+      ],
+      "expect": [
+        "0 0 0",
+        15,
+        [
+          6.1,
+          7.2,
+          8.3,
+          105.0
+        ],
+        [
+          [
+            14,
+            0.37,
+            0.98,
+            0.34
+          ],
+          [
+            8,
+            0.66,
+            0.92,
+            0.62
+          ],
+          [
+            8,
+            0.0,
+            0.15,
+            0.11
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "pbnm-without-operators",
+      "kind": "repo",
+      "call": "listed_pb_sym:cell_atoms",
+      "text": null,
+      "text_file": "tests/data/sym_settings/pbnm_noops.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "the P b n m file without its operator loop, through the shared reader: 20 atoms (4 + 4 + 4 + 8) instead of the 28 the standard operators of No. 62 make of these records",
+      "before": 28,
+      "expect": 20
+    },
+    {
+      "id": "rhombohedral-without-operators",
+      "kind": "repo",
+      "call": "listed_pb_sym:cell_atoms",
+      "text": null,
+      "text_file": "tests/data/sym_settings/calcite_R_noops.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "calcite on rhombohedral axes ('R -3 c :R') without operators: 10 atoms instead of 60",
+      "before": 60,
+      "expect": 10
+    },
+    {
+      "id": "center-off-the-origin",
+      "kind": "repo",
+      "call": "listed_pb_sym:cell_atoms",
+      "text": null,
+      "text_file": "tests/data/sym_settings/pm1_quarter.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "P -1 with its inversion center at (1/4, 1/4, 1/4) and both operators listed: 2 atoms instead of 4",
+      "before": 4,
+      "expect": 2
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "a CIF in the standard setting of its group (tests/data/sym_settings/base/: 22 decks)",
+      "why": "the deck is byte-equal to the one written before, with 'Space group verification successful!'; also at symmetry_tolerance 1e-2 on a cell with 2e-4 noise (n5_noise)"
+    },
+    {
+      "site": "P1 symmetry handling",
+      "why": "every atom in the CIF's own cell, as before"
+    },
+    {
+      "site": "a CIF that names a group and lists only x,y,z (tests/data/hpcc_116/soc/cif/)",
+      "why": "its deck keeps the group number, cell and records 1.1.6 wrote; the shared reader now reads the same structure (the asymmetric unit) instead of the listed atoms alone"
+    },
+    {
+      "site": "the space-group mismatch menu and reduce_in_spglib_setting",
+      "why": "untouched; only a deck that keeps the CIF's group while the CIF's operators are not the declared setting's is refused"
+    },
+    {
+      "site": "SLAB, POLYMER and MOLECULE decks",
+      "why": "not part of this change"
+    },
+    {
+      "site": "a monoclinic CIF without operators whose cell has three right angles and whose symbol is the type's own (MACE's exported CIFs)",
+      "why": "read as before (b unique), with one line"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "the cases' before values are the decks and atom counts before this change, equal to v1.1.6's for these files (a git archive of v1.1.6, Crystal_d12/NewCifToD12.py --batch); CRYSTAL23 TESTGEOM on 1.1.6's P b n m deck builds 28 atoms with two 0.43 A apart (tests/data/sym_settings/crystal/rc_pbnm_116.testgeom)",
+    "crystal": "TESTGEOM runs recorded in tests/data/sym_settings/crystal/ (runs.json): the moved P b n m, P 2_1/n and reverse-calcite decks build the CIFs' atoms",
+    "golden": "the corpus holds no CIF in a non-standard setting (261 files scanned on HPCC): no golden id is expected to move for this change",
+    "tests": "tests/test_cif_settings.py, tests/test_cif_setting_reader.py, tests/test_sym_roundtrip.py",
+    "ruling": "Marcus, round 164 (2026-11-18), verbatim: \"I approve the sentences\""
+  }
+}

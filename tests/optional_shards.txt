@@ -1,0 +1,105 @@
+# Shard 1 of CI's pytest-optional job (.github/workflows/tests.yml): these test paths, a folder or a file.
+# Shard 2 runs every other test of the tree, so a new test file runs there until it is listed here; a new
+# Builder test file (test_bld_*) must be listed (tests/test_ci_workflow.py). One repo path per line; lines
+# starting with # are comments.
+# The job in one piece took 5,605 s of its 90 minutes on 2026-11-22 (an idle 3-worker node, 16,513 s of tests):
+# the corpus golden items (2,298 s) and the Builder files (1,575 s) here, the rest (12,640 s) in shard 2.
+# Rebalance when either shard passes 72 minutes (80 % of the limit).
+# On 2026-11-25 shard 2 took 71.4 and 73.7 minutes (12,612 s of tests on 3 workers, no file above 299 s), so
+# its 30 slowest files (4,097 s) run here too, listed after the Builder files.
+tests/corpus_golden
+tests/gui/test_bld_api.py
+tests/gui/test_bld_bio_view_e2e.py
+tests/gui/test_bld_cartoon_e2e.py
+tests/gui/test_bld_combine_e2e.py
+tests/gui/test_bld_crystal_e2e.py
+tests/gui/test_bld_dialog_e2e.py
+tests/gui/test_bld_enumerate_e2e.py
+tests/gui/test_bld_fetch_auto_e2e.py
+tests/gui/test_bld_generate_e2e.py
+tests/gui/test_bld_nano_multi_e2e.py
+tests/gui/test_bld_picker_e2e.py
+tests/gui/test_bld_preview_drag_e2e.py
+tests/gui/test_bld_preview_e2e.py
+tests/gui/test_bld_recipes_gui.py
+tests/gui/test_bld_routes_fix_api.py
+tests/gui/test_bld_save_api.py
+tests/gui/test_bld_screen_e2e.py
+tests/gui/test_bld_sketch_e2e.py
+tests/gui/test_bld_swap_e2e.py
+tests/gui/test_bld_tab_e2e.py
+tests/gui/test_bld_topology_e2e.py
+tests/test_bld_biobuild.py
+tests/test_bld_bio_doc.py
+tests/test_bld_bio_io.py
+tests/test_bld_bio.py
+tests/test_bld_bio_ss.py
+tests/test_bld_cell_setting.py
+tests/test_bld_cell_shim.py
+tests/test_bld_classes.py
+tests/test_bld_cli_e2e.py
+tests/test_bld_combine.py
+tests/test_bld_crystal_declared.py
+tests/test_bld_crystal.py
+tests/test_bld_crystal_subgroups.py
+tests/test_bld_deps_recheck.py
+tests/test_bld_enumerate_groups.py
+tests/test_bld_enumerate_route.py
+tests/test_bld_enumerate_sites.py
+tests/test_bld_fetch.py
+tests/test_bld_fragments.py
+tests/test_bld_frameworks.py
+tests/test_bld_funnel.py
+tests/test_bld_generate.py
+tests/test_bld_import_order.py
+tests/test_bld_jobs_listing.py
+tests/test_bld_jobs.py
+tests/test_bld_kinds_ux.py
+tests/test_bld_licenses.py
+tests/test_bld_moire.py
+tests/test_bld_molecule.py
+tests/test_bld_nano_multi.py
+tests/test_bld_nano.py
+tests/test_bld_netguard.py
+tests/test_bld_optional_deps.py
+tests/test_bld_packing.py
+tests/test_bld_polymers.py
+tests/test_bld_recipes_e2e.py
+tests/test_bld_record.py
+tests/test_bld_registry.py
+tests/test_bld_screen.py
+tests/test_bld_sketch.py
+tests/test_bld_store.py
+tests/test_bld_surface_parity.py
+tests/test_bld_surfaces.py
+tests/test_bld_topoview.py
+tests/test_fix_p456n_overrides.py
+tests/gui/test_slurm_session_e2e.py
+tests/test_surface_parity.py
+tests/test_mixed_code_e2e.py
+tests/test_workflow_116_resume.py
+tests/gui/test_p5_route_security.py
+tests/test_codes_qe_capabilities.py
+tests/gui/test_connect_prompt_timeout.py
+tests/test_molecule_point_groups.py
+tests/test_props_potential.py
+tests/test_analysis_structure_tools.py
+tests/gui/test_setup_prompts.py
+tests/test_listed_changes.py
+tests/gui/test_slurm_tunnel_cleanup.py
+tests/test_db_gui_parity.py
+tests/gui/test_jobs_api.py
+tests/test_examples_suite.py
+tests/test_array_task_state.py
+tests/test_fix2_p456a_view_columns.py
+tests/gui/test_update_api.py
+tests/test_screen_rows.py
+tests/test_example_db.py
+tests/gui/test_rejoin_setup_api.py
+tests/test_fix2_p456f_builder.py
+tests/test_polymer_rod_groups.py
+tests/test_mcp_codes.py
+tests/test_props_reference_real.py
+tests/test_db_record.py
+tests/test_cli_code_qe.py
+tests/test_dev_fake_codes.py

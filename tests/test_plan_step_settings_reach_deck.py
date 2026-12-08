@@ -166,5 +166,7 @@ def test_real_sp_plan_functional_is_written_exactly_as_planned(tmp_path, mods, w
             "basis_modifications": {"inherit_basis": True}}
     name, body = _real(tmp_path, {"SP_2": step}, "SP")
     dft = body[body.index("DFT") + 1:body.index("ENDDFT")]
-    assert dft == ["SPIN", written, "XLGRID"], dft
+    # a meta-GGA gets no grid keyword: CRYSTAL's own default for it (P6-E-metagga-grid)
+    grid = [] if written == "M062X" else ["XLGRID"]
+    assert dft == ["SPIN", written] + grid, dft
     assert f"_sp_{written}_optimized" in name, name

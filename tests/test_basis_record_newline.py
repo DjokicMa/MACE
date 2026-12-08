@@ -11,10 +11,10 @@ import io
 
 import pytest
 
-import basis_library as BL
+from mace.codes.crystal.d12 import basis_library as BL
 from conftest import REPO_ROOT
 
-BASIS_SETS = REPO_ROOT / "Crystal_d12" / "basis_sets"
+BASIS_SETS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
 
 
 @pytest.mark.parametrize("family", BL.FAMILIES)
@@ -30,7 +30,7 @@ def test_every_record_read_for_a_deck_ends_with_a_newline(family):
 
 
 def test_a_stuttgart_deck_has_its_99_0_record():
-    from d12_writer import write_basis_block
+    from mace.codes.crystal.d12.d12_writer import write_basis_block
     f = io.StringIO()
     write_basis_block(f, {"basis_set_type": "EXTERNAL", "basis_set": str(BASIS_SETS / "stuttgart")},
                       {"elements": [31, 33]})
@@ -69,7 +69,7 @@ def test_the_records_hpcc_saw_are_stored_without_and_read_with_a_newline(key):
 
 
 def test_a_deck_with_the_hpcc_records_keeps_every_header_and_99_0_on_its_own_line():
-    from d12_writer import write_basis_block
+    from mace.codes.crystal.d12.d12_writer import write_basis_block
     f = io.StringIO()
     write_basis_block(f, {"basis_set_type": "EXTERNAL", "basis_set": str(BASIS_SETS / "stuttgart")},
                       {"elements": [1, 6, 8, 33, 249]})
@@ -91,8 +91,16 @@ def test_every_official_soc_record_ends_with_a_newline():
         assert BL.soc_basis_record(z).endswith("\n"), z
 
 
-def test_records_read_from_disk_end_with_a_newline():
-    directory = REPO_ROOT / "Crystal_d3" / "Archived" / "basis" / "stuttgart"
+def test_records_read_from_disk_end_with_a_newline(tmp_path):
+    """A directory of digit-named record files (the layout of a user's EXTERNAL basis folder) is read with a
+    final newline too: the bundled stuttgart family's records are written out one file per key, byte for byte."""
+    lib = BL.load_family("stuttgart")
+    directory = tmp_path / "stuttgart"
+    directory.mkdir()
+    for key in lib.keys():
+        (directory / key).write_bytes(lib.record_bytes(key))
+    # 92 stuttgart records are stored without a final newline (this module's docstring), so the files test something
+    assert any(not path.read_bytes().endswith(b"\n") for path in directory.iterdir())
     read = 0
     for path in sorted(directory.iterdir()):
         if not path.is_file() or not path.name.isdigit():
@@ -103,4 +111,7 @@ def test_records_read_from_disk_end_with_a_newline():
             continue
         read += 1
         assert text.endswith("\n"), path.name
+        assert text == BL.read_record(str(BASIS_SETS / "stuttgart"), path.name), path.name
+    # more than 100: stuttgart.lib holds 119 records (Crystal_d12/basis_sets/PROVENANCE.md, "## stuttgart": 119
+    # rows), the removed Crystal_d3/Archived/basis/stuttgart held 120 files (git ls-files at 33c60392)
     assert read > 100

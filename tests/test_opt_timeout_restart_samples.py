@@ -330,7 +330,7 @@ def test_stale_fort87_is_ignored(mgr, tmp_path, monkeypatch):
 # ------------------------------- end to end, SLURM as executables on PATH
 
 FAKE_SLURM = r'''#!{python}
-"""Fake SLURM command: MSU HPCC's mendoza_q (7-day MaxTime). Logs each call."""
+"""Fake SLURM command: MSU HPCC's lab_q (7-day MaxTime). Logs each call."""
 import json, os, re, sys
 state = os.environ["FAKE_SLURM_DIR"]
 cmd, args = os.path.basename(sys.argv[0]), sys.argv[1:]
@@ -351,7 +351,7 @@ if cmd == "sbatch":
                              "limit is invalid (missing or exceeds some limit)\n")
             sys.exit(1)
         sys.stderr.write("sbatch: Job 17781763 to start at 2026-10-10T23:17:35 using 32 "
-                         "processors on nodes vim-001 in partition mendoza_q\n")
+                         "processors on nodes vim-001 in partition lab_q\n")
         sys.exit(0)
     counter = os.path.join(state, "next_id")
     n = int(open(counter).read()) if os.path.exists(counter) else 777001

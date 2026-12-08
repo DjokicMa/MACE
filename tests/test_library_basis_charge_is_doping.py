@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from ion_charges import BasisInfo, MethodInfo, apply_charge_setup, plan_charge_setup
+from mace.codes.crystal.d12.ion_charges import BasisInfo, MethodInfo, apply_charge_setup, plan_charge_setup
 from ion_fixtures import Z, ec, fsi, li_near, molecule_deck, shuffled
 from mace.utils.ion_fragments import cell_matrix
 

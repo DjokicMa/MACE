@@ -16,6 +16,7 @@ import pytest
 
 import guiharness as H
 import p4util as U
+import setup_dom as D
 import setup_routes as R
 
 pytestmark = pytest.mark.gui
@@ -76,9 +77,7 @@ def open_setup(drv, path, keys=True):
 
 
 def set_field(drv, fid, value):
-    drv.execute_script("""const r = document.querySelector(`#inspector .su-row[data-field="${arguments[0]}"]`);
-        const c = r.querySelector('select, input'); if (c.type === 'checkbox') c.checked = !!arguments[1]; else c.value = arguments[1];
-        c.dispatchEvent(new Event('change', {bubbles: true}));""", fid, value)
+    drv.execute_script(D.SET, fid, value)
 
 
 def printed_deck(root, tmp, command, out_rel):
@@ -94,7 +93,7 @@ def printed_deck(root, tmp, command, out_rel):
 
 def retype(drv, fid, text):
     drv.execute_script("document.querySelectorAll('#toasts > *').forEach((t) => t.remove())")
-    inp = drv.find_element("css selector", f"[data-field={fid}] input")
+    inp = drv.find_element("css selector", D.control(fid))
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", inp)
     inp.click()
     inp.send_keys(Keys.CONTROL, "a")
@@ -120,9 +119,10 @@ def test_row1_keys_open_setup_and_mod_enter_gives_the_printed_commands_deck(fres
     open_setup(drv, "structures/MgO.cif")
     st = state(drv)
     assert st["mode"] == "cif2d12" and st["calc"] == "OPT"
-    ui_rows = drv.execute_script("return [...document.querySelectorAll('#inspector .su-row[data-field]')].map((r) => r.dataset.field)")
+    # the rows of the CLI's questions (the pane also draws the Charged system and Spin-orbit coupling keys)
+    ui_rows = [k for k in drv.execute_script(D.KEYS) if k in st["form"]]
     assert ui_rows == [f for f in st["form"] if f != "calc_type"] or set(ui_rows) == set(st["form"]) - {"calc_type"}
-    shown = drv.execute_script("return document.querySelector('[data-field=functional] select').value")
+    shown = drv.execute_script(D.VALUE, "functional")
     assert shown == "HSE06" and "SPIN" in st["deck"].splitlines()
     U.shot(drv, "setup_defaults_mgo")
     drv.execute_script("document.querySelector('#inspector .su-calc button').focus()")
@@ -158,8 +158,8 @@ def test_follow_up_rows_keep_the_parent(fresh, tmp_path, calc, row):
     H.wait(drv, "const s = window.__mace.setup.state(); return s.calc === arguments[0] && s.result && !s.busy", 120, calc)
     st = state(drv)
     assert json.loads(st["json"])["functional"] == "PBE0"           # the parent's
-    badge = drv.execute_script("return document.querySelector('[data-field=functional] .su-badge').textContent")
-    assert badge == "from parent .out"
+    badge = drv.execute_script("return document.querySelector(arguments[0]).textContent", D.meta("functional"))
+    assert badge == "Default PBE0 · parent deck"                   # the settings of the .d12 beside the .out
     assert st["deckName"] == f"Si_sp_{calc.lower()}_PBE0_optimized.d12"
     # the manual route: the parent's settings ("y")
     d = tmp_path / "m"
@@ -183,15 +183,16 @@ def test_properties_rows(fresh, tmp_path, calc):
     if calc == "BAND":
         assert "6 8 1000 1 100 1 0" in st["deck"] and "SeeKPath" in st["deck"]      # SeeK-path is the default k-path
     probs = drv.execute_script("return window.__mace.problems().map((p) => p.message)")
-    assert any("empty stand-in for Si_sp.f9" in p for p in probs), probs
+    assert any("The preview did not copy Si_sp.f9" in p for p in probs), probs
     # opt2d3's fields start from its own defaults (not the parent's), and every type reads whole:
-    # rows of three under SP / OPT / FREQ and opt2d12's 4-7 with Phonopy (ORBITALS, the seventh
-    # properties type, on a row of its own), no TRANSP… or POTENT…
-    badges = drv.execute_script("return [...document.querySelectorAll('#inspector .su-row .su-badge')].map((b) => b.textContent)")
-    assert badges and all(b == "default" for b in badges), badges
+    # rows of three under SP / OPT / FREQ and opt2d12's 4-7 with Phonopy (ORBITALS, COOP and XFAC, the seventh to
+    # ninth properties types, on a row of their own, then SPOLBP), no TRANSP… or POTENT…
+    badges = drv.execute_script(D.LINES)
+    assert any(b.startswith("Default ") for b in badges) and all(b == "default" or b.startswith(("Default ", "Not set · ")) for b in badges), badges
     rows = drv.execute_script("return [...document.querySelectorAll('#inspector .su-calc-row')].map((r) => [...r.children].map((b) => [b.textContent, b.scrollWidth <= b.clientWidth]))")
     assert [[t for t, _ in r] for r in rows] == [["SP", "OPT", "FREQ"], ["ELASTIC", "EOS", "QHA"], ["CPHF", "Phonopy"],
-                                                 ["BAND", "DOSS", "TRANSPORT"], ["CHARGE", "POTENTIAL", "CHG+POT"], ["ORBITALS"]]
+                                                 ["BAND", "DOSS", "TRANSPORT"], ["CHARGE", "POTENTIAL", "CHG+POT"],
+                                                 ["ORBITALS", "COOP", "XFAC"], ["SPOLBP"]]
     assert all(fits for r in rows for _, fits in r), rows
     d = tmp_path / "m"
     shutil.copytree(root / "outputs", d / "in")
@@ -251,8 +252,10 @@ def test_auto_preview_typing_runs_once_and_cancels_the_older(fresh):
     open_setup(drv, "structures/NaCl.cif", keys=False)
     assert drv.execute_script("return window.__mace.settings.get('setupAutoPreview')") is True
     n0 = len([t for t in drv.execute_script("return window.__mace.tasks()") if t["kind"] == "deck"])
-    drv.execute_script("document.querySelector('[data-field=fmixing] input').focus()")
-    inp = drv.find_element("css selector", "[data-field=fmixing] input")
+    # UX-4b §1.2: FMIXING and SCF max cycles are Advanced rows of "k-points and SCF" (its switch to Advanced first)
+    drv.execute_script("document.querySelector(arguments[0] + ' .su-tier [data-su-tier=advanced]').click()", D.section("kscf"))
+    drv.execute_script("document.querySelector(arguments[0]).focus()", D.control("fmixing"))
+    inp = drv.find_element("css selector", D.control("fmixing"))
     inp.send_keys(Keys.CONTROL, "a")
     for ch in "45":
         inp.send_keys(ch)
@@ -264,7 +267,7 @@ def test_auto_preview_typing_runs_once_and_cancels_the_older(fresh):
     assert len(deck_tasks) == 1, deck_tasks
     assert "FMIXING\n45" in state(drv)["deck"]
     hist = drv.execute_script("return window.__mace.setup.historyRows().map((h) => h.label)")
-    assert hist[-1].startswith("FMIXING") and hist.count(hist[-1]) == 1           # typing merged into one entry
+    assert hist[-1].startswith("Fock mixing") and hist.count(hist[-1]) == 1       # typing merged into one entry
     # a second edit while the first runs: the first is superseded
     drv.execute_script("window.__mace.settings.set('setupAutoPreview', true)")
     retype(drv, "fmixing", "50")
@@ -316,7 +319,9 @@ def test_setup_undo_is_its_own_history(fresh):
     # Mod+Z inside a text field is the field's own undo
     n = state(drv)["hist"]
     drv.execute_script("document.querySelectorAll('#toasts > *').forEach((t) => t.remove())")
-    inp = drv.find_element("css selector", "[data-field=maxcycle] input")
+    # UX-4b §1.2: FMIXING and SCF max cycles are Advanced rows of "k-points and SCF" (its switch to Advanced first)
+    drv.execute_script("document.querySelectorAll('#inspector .sf-sec .su-tier [data-su-tier=advanced]').forEach((b) => b.click())")
+    inp = drv.find_element("css selector", D.control("maxcycle"))
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", inp)
     inp.click()
     inp.send_keys("9")

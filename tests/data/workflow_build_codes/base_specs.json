@@ -1,0 +1,39 @@
+{
+ "deck:opt_sp": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"d12\",\n    \"files\": [\n      \"../../../A.d12\",\n      \"../../../B.d12\"\n    ]\n  },\n  \"sequence\": [\n    \"OPT\",\n    \"SP\"\n  ],\n  \"steps\": {\n    \"OPT_1\": {\n      \"resources\": {\n        \"ntasks\": 8\n      }\n    }\n  }\n}\n"
+ },
+ "later_pbe0": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"sequence\": [\n    \"OPT\",\n    \"SP\",\n    \"FREQ\"\n  ],\n  \"steps\": {\n    \"FREQ_3\": {\n      \"overrides\": {\n        \"method_modifications\": {\n          \"new_functional\": \"PBE0\",\n          \"use_dispersion\": true\n        }\n      }\n    }\n  }\n}\n"
+ },
+ "rich": {
+  "BAND_3_settings.json": "{\"calculation_type\": \"BAND\", \"path_method\": \"auto\", \"n_points\": 1000, \"bands\": \"all\"}\n",
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"label\": \"perov\",\n  \"template\": \"full_electronic\",\n  \"steps\": {\n    \"SP_2\": {\n      \"overrides\": {\n        \"method_modifications\": {\n          \"new_functional\": \"HSE06\",\n          \"use_dispersion\": true\n        }\n      },\n      \"resources\": {\n        \"walltime\": \"2:00:00\"\n      }\n    },\n    \"BAND_3\": {\n      \"settings_file\": \"BAND_3_settings.json\",\n      \"resources\": {\n        \"memory\": \"48G\",\n        \"ntasks\": 16\n      }\n    }\n  },\n  \"execution\": {\n    \"max_jobs\": 50,\n    \"job_arrays\": {\n      \"first_step\": true,\n      \"max_running\": 5\n    },\n    \"auto_progression\": false\n  }\n}\n"
+ },
+ "template:basic_opt": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"basic_opt\"\n}\n"
+ },
+ "template:charge_analysis": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"charge_analysis\"\n}\n"
+ },
+ "template:combined_analysis": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"combined_analysis\"\n}\n"
+ },
+ "template:complete": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"complete\"\n}\n"
+ },
+ "template:double_opt": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"double_opt\"\n}\n"
+ },
+ "template:full_electronic": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"full_electronic\"\n}\n"
+ },
+ "template:opt_sp": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"opt_sp\"\n}\n"
+ },
+ "template:opt_sp_freq": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"opt_sp_freq\"\n}\n"
+ },
+ "template:transport_analysis": {
+  "spec.json": "{\n  \"version\": 1,\n  \"inputs\": {\n    \"type\": \"cif\",\n    \"files\": [\n      \"../../../A.cif\",\n      \"../../../B.cif\"\n    ]\n  },\n  \"template\": \"transport_analysis\"\n}\n"
+ }
+}

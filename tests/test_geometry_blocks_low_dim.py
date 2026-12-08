@@ -13,7 +13,7 @@ import pytest
 
 from conftest import REPO_ROOT
 
-si = pytest.importorskip("seekpath_interface")
+si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
 DATA = REPO_ROOT / "tests" / "data" / "low_dim_groups"
 
 

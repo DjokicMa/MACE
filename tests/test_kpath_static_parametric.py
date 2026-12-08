@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 np = pytest.importorskip("numpy")
-d3_kpoints = pytest.importorskip("d3_kpoints")
-hs = pytest.importorskip("hpkot_static")
+d3_kpoints = pytest.importorskip("mace.codes.crystal.d3.d3_kpoints")
+hs = pytest.importorskip("mace.codes.crystal.d3.hpkot_static")
 
 import crystal_out_text as cot  # noqa: E402
 
@@ -112,7 +112,7 @@ CELLS = [
 
 def _structure(sg, centering, params):
     spglib = pytest.importorskip("spglib")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     first_hall = next(h for h in range(1, 531) if spglib.get_spacegroup_type(h).number == sg)
     sym = spglib.get_symmetry_from_database(first_hall)
     p = CRYSTAL_PRIMITIVE[centering]
@@ -136,7 +136,7 @@ def test_static_equals_the_library_route(tmp_path, monkeypatch, sg, centering, p
     SeeK-path's own numbers)."""
     pytest.importorskip("seekpath")
     spglib = pytest.importorskip("spglib")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     cell, pos, types = _structure(sg, centering, params)
     segments, info, labels, printed = _static(monkeypatch, sg, centering, _out(tmp_path, params, sg))
     assert info["source"] == "seekpath_data_parametric", printed
@@ -171,7 +171,7 @@ def test_points_within_1e6_of_seekpaths(sg, centering, params):
     CRYSTAL's by a symmetry operation, an image of it under that symmetry."""
     pytest.importorskip("seekpath")
     spglib = pytest.importorskip("spglib")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     cell, pos, types = _structure(sg, centering, params)
     raw = si.get_seekpath_bandpath(cell, pos, types)
     m = np.linalg.inv(si.crystal_cell_matrix(raw, cell))
@@ -191,7 +191,7 @@ def test_points_within_1e6_of_seekpaths(sg, centering, params):
 def test_primed_points_are_seekpaths_without_time_reversal():
     """SeeK-path appends X' = -X when there is neither inversion nor time reversal."""
     pytest.importorskip("seekpath")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     cell, pos, types = _structure(82, "I", (4.0, 4.0, 3.0, 90, 90, 90))
     raw = si.get_seekpath_bandpath(cell, pos, types, with_time_reversal=False)
     assert not raw["has_inversion_symmetry"]
@@ -315,7 +315,7 @@ def test_optimized_supercell_maps_the_host_path(tmp_path, monkeypatch):
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="test/ corpus not present")
 def test_table_a1_is_the_printed_w():
     """Every centered corpus output prints Table A.1's W for its centering."""
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     import re
     seen = set()
     for out in sorted(CORPUS.glob("*/*.out")):
@@ -417,8 +417,8 @@ def test_corpus_band_paths_lie_in_the_first_zone(monkeypatch, static):
     CRYSTAL runs: the coordinates are in CRYSTAL's reciprocal basis. (A triclinic static
     path is in SeeK-path's reduced cell and is not checked; it warns.) """
     pytest.importorskip("seekpath")
-    import CRYSTALOptToD3 as d3gen
-    import seekpath_interface as si
+    from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
+    from mace.codes.crystal.d3 import seekpath_interface as si
     checked = 0
     for out in sorted(set(CORPUS.glob("OPT/*.out")) | set(CORPUS.glob("SP/*.out"))):
         if "MOLECULE" in out.name:

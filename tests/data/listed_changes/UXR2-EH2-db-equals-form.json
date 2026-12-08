@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "id": "UXR2-EH2-db-equals-form",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-EH",
+ "title": "mace database reads the database named with --db-path=PATH and --db=PATH",
+ "what_changes": "mace database --action ... --db-path=X (the = form) read ./materials.db in 1.1.6 and ignored X (exit status 0). The database option is now read in every spelling argparse takes (--db, --db-path, an abbreviation such as --db-p, each also as NAME=PATH) and written as --db-path PATH before the command reads it, so X is read.",
+ "upgrading": "`mace database` reads the database named with `--db-path=PATH` (and `--db=PATH`); 1.1.6 ignored the `=` form and read `./materials.db`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence written true to the behavior measured at 1.1.6 (evidence)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "database-reads-every-spelling",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace_cli",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "if name == '--db' or (name.startswith('--db-') and '--db-path'.startswith(name)):",
+     "all_args = _db_spelled(all_args)"
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ],
+   "note": "the behavior through mace_cli in every spelling: tests/test_database_flag_any_spelling.py::test_database_reads_the_database_given"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace database --db PATH and --db-path PATH",
+   "why": "read PATH as before"
+  },
+  {
+   "site": "mace database without the option",
+   "why": "reads ./materials.db as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured at v1.1.6 (b2eb67b9e) (2026-12-01 19:03Z): mace database --action stats --db-path=X printed 'Total Materials: 1' from ./materials.db, X ignored, exit status 0",
+  "tests": [
+   "tests/test_database_flag_any_spelling.py"
+  ],
+  "sentence": "`mace database` reads the database named with `--db-path=PATH` (and `--db=PATH`); 1.1.6 ignored the `=` form and read `./materials.db`."
+ }
+}

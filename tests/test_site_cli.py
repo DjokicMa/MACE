@@ -50,7 +50,10 @@ def test_init_writes_once_and_changes_nothing(tmp_path):
     assert r.returncode == 0 and path.is_file() and oct(path.stat().st_mode & 0o777) == "0o644"
     import tomllib
     data = tomllib.loads(path.read_text())
-    assert set(data) == {"slurm", "resources", "mpi", "modules", "crystal", "paths", "queue", "local_run", "folders"}
+    assert set(data) == {"slurm", "resources", "mpi", "modules", "crystal", "paths", "queue", "local_run", "folders",
+                         "workflow", "scheduler",          # scheduler: P5-E (README W19 §6.1 Q7 (a))
+                         "database", "properties"}         # database: the arrays materials.db stores;
+                                                           # properties: PG-DB0's dos_temperature_k
     assert data["resources"] == {"properties": {}}
     assert all(v == {} for k, v in data.items() if k != "resources")      # no active key
     d = json.loads(_site(tmp_path, env, "--json").stdout)
@@ -87,7 +90,7 @@ def test_listed_in_help(tmp_path):
     r = subprocess.run([sys.executable, str(MACE_CLI), "--help"], env=_env(tmp_path), capture_output=True, text=True)
     assert "  site        Show job-script site settings" in r.stdout
     r = _site(tmp_path, _env(tmp_path), "--help")
-    assert r.returncode == 0 and "usage: mace site" in r.stdout and "--init" in r.stdout
+    assert r.returncode == 0 and "Usage: mace site" in r.stdout and "--init" in r.stdout
 
 
 def test_invalid_account_hint_once(tmp_path):
@@ -128,6 +131,9 @@ def test_docs_match_help(tmp_path):
             if section == "resources" and k in site.RESOURCE_TYPES:     # a table: [resources.OPT]
                 assert f"`{k}`" in sec or f'`"{k}"`' in sec, k
                 continue
+            if section == "scheduler" and k == "none":                  # a table: [scheduler.none] (P5-I)
+                assert "[scheduler.none]" in sec and re.search(r"^cores\s*=", sec, re.M), k
+                continue
             assert re.search(rf"^{k}\s*=", sec, re.M), k
     assert "MACE_SLURM_WALLTIME" in sec and "mace site set" in sec and "mace site unset" in sec
 
@@ -152,9 +158,13 @@ def test_init_text_names_every_key():
     text = site.INIT_TEXT
     for section, keys in site.KNOWN.items():
         assert f"[{section}]" in text, section
-        for k in keys - {"properties", *site.RESOURCE_TYPES} if section == "resources" else keys:
+        # the sub-tables: [resources.properties] and the calculation types, [scheduler.none] (P5-I)
+        sub = {"properties", *site.RESOURCE_TYPES} if section == "resources" else {"none"} if section == "scheduler" \
+            else set()
+        for k in keys - sub:
             assert re.search(rf"^# {k}\s*=", text, re.M), (section, k)
     assert "[resources.properties]" in text
+    assert "# [scheduler.none]" in text and re.search(r"^# cores\s*=", text, re.M)
     assert all(t in text for t in site.RESOURCE_TYPES) and "[resources.FREQ]" in text
     data = tomllib.loads(text)
     assert all(not v or v == {"properties": {}} for v in data.values())
@@ -172,7 +182,7 @@ def test_docs_example_site_toml_loads(tmp_path):
     site._apply_toml(s, tomllib.loads(block), tmp_path / "site.toml")
     assert s.warnings == [] and s.launcher == "srun" and s.effective_resources("prop")["mem"] == "120G"
     flat = " ".join(doc.split())
-    assert "SLURM only" in flat and "MACE 1.2 or later" in flat
+    assert "SLURM, PBS Pro, OpenPBS or Torque" in flat and "LSF and SGE/UGE arrive in MACE 1.2.1" in flat
     cli = (REPO_ROOT / "docs" / "cli.md").read_text()
     sec = cli[cli.index("## Site settings"):]
     block = re.search(r"```toml\n(.*?)```", sec, re.S).group(1)
@@ -182,7 +192,7 @@ def test_docs_example_site_toml_loads(tmp_path):
     site._apply_toml(s, data, tmp_path / "site.toml")
     assert s.warnings == []
     help_text = _site(tmp_path, _env(tmp_path), "--help").stdout
-    assert "SLURM only" in " ".join(help_text.split()) and "MACE 1.2 or later" in " ".join(help_text.split())
+    assert "SLURM, PBS Pro, OpenPBS or Torque" in " ".join(help_text.split()) and         "LSF and SGE/UGE arrive in MACE 1.2.1" in " ".join(help_text.split())
 
 
 def test_describe_blocks_for_the_gui(tmp_path):
@@ -209,3 +219,33 @@ def test_init_appends_detected_suggestions_as_comments(tmp_path):
     assert f'# scratch = "{tmp_path}/scratch/$USER"' in text
     data = tomllib.loads(text)
     assert all(not v or v == {"properties": {}} for v in data.values())
+
+
+NODE_TYPES = "  Node types:  "
+NODE_TYPES_KEY = "([crystal] node_features, CRYSTAL jobs)"
+
+
+def test_shows_node_features_when_set(tmp_path):
+    """[crystal] node_features writes a --constraint into every CRYSTAL job script, so `mace site` shows it
+    beside Constraint, with where it comes from. The value is this test's own (MACE ships none)."""
+    toml = tmp_path / "xdg" / "mace" / "site.toml"
+    toml.parent.mkdir(parents=True)
+    toml.write_text('[crystal]\nnode_features = "milan|genoa"\n')
+    env = _env(tmp_path)
+    r = _site(tmp_path, env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = r.stdout.splitlines()
+    want = f"{NODE_TYPES}milan|genoa  {NODE_TYPES_KEY}  (site.toml: {toml})"
+    assert want in lines, r.stdout
+    assert [i for i, ln in enumerate(lines) if ln.startswith("  Constraint:")] == [lines.index(want) - 1]
+    d = json.loads(_site(tmp_path, env, "--json").stdout)
+    assert d["node_features"] == {"value": "milan|genoa", "source": "site.toml", "origin": str(toml)}
+
+
+def test_shows_node_features_not_set_by_default(tmp_path):
+    env = _env(tmp_path)
+    r = _site(tmp_path, env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert f"{NODE_TYPES}not set  {NODE_TYPES_KEY}" in r.stdout.splitlines(), r.stdout
+    d = json.loads(_site(tmp_path, env, "--json").stdout)
+    assert d["node_features"] == {"value": None, "source": "built-in", "origin": None}

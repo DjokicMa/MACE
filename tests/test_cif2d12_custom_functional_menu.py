@@ -21,8 +21,9 @@ pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
 MACE_CLI = REPO_ROOT / "mace_cli"
 CIF = Path(__file__).parent / "data" / "1_dia_opt_BULK_OPTGEOM_symm.cif"
 # 'n' to the defaults, then Enter for: symmetry defaults, dimensionality,
-# calculation type, optimization type, convergence level, MAXTRADIUS, method
-BEFORE_CATEGORY = ["n"] + [""] * 7
+# calculation type, optimization type, convergence level, MAXTRADIUS, the target
+# pressure and fixed atoms (CRY-KW1), method
+BEFORE_CATEGORY = ["n"] + [""] * 9
 
 
 def _convert(tmp_path, answers):
@@ -51,7 +52,7 @@ def test_blank_answers_give_hse06_d3_from_the_menus(tmp_path):
 
 
 def test_menu_numbers_choose_the_functional(tmp_path):
-    # Hybrid category, B3LYP, D3 yes
-    deck, log = _convert(tmp_path, BEFORE_CATEGORY + ["3", "1", "y"])
+    # Hybrid category (4), B3LYP, D3 yes
+    deck, log = _convert(tmp_path, BEFORE_CATEGORY + ["4", "1", "y"])
     assert "not a CRYSTAL23 functional keyword" not in log
     assert "B3LYP-D3" in deck.read_text().splitlines()

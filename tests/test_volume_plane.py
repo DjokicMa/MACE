@@ -159,7 +159,8 @@ def test_mace_slice_cli_writes_a_table_and_a_picture(tmp_path):
     r = _mace("slice", str(CUBE), "--hkl", "1", "1", "0", "--pos", "0.4", "-o", str(tmp_path / "p.csv"))
     assert r.returncode == 0, r.stderr
     lines = (tmp_path / "p.csv").read_text().splitlines()
-    assert lines[0].startswith("# ") and "(1 1 0)" in lines[0] and lines[1] == "# x_A,y_A,value" and len(lines) > 100
+    assert lines[0].startswith("# ") and "(1 1 0)" in lines[0] and lines[1] == "# x_A,y_A,density_e_per_bohr3" \
+        and len(lines) > 100
     r = _mace("slice", str(CUBE), "--axis", "c", "--index", "5", "-o", str(tmp_path / "c5.png"))
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "c5.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"

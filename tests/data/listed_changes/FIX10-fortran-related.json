@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "id": "FIX10-fortran-related",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10",
+  "title": "the GUI side panels' properties-output reader keeps rows with CRYSTAL's Fortran exponent",
+  "what_changes": "mace.gui.related._props_geometry (the structure the side panels show beside a band, DOS or other properties document) reads the properties output's atom table through numbers.fortran_float. Before, the first such row stopped the table after its atomic number was taken, so the numbers and positions disagreed in length.",
+  "upgrading": "Outputs that print a coordinate with CRYSTAL's three-digit Fortran exponent and no E (`-1.213352918592-100`) are now read with all their atoms by the CIF converter, the optimization-restart reader, the defect tools, the GUI, the ion-fragment reader and the database build, which stopped on them or dropped those atoms: rebuild the database to refresh older rows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Fix all of those now",
+    "question": "4. Behaviors the snapshots froze that W10 touches. For each one, saying \"it's a bug\" makes the fix a listed change.",
+    "option": "A malformed exponent (`-3.27…-101`) crashes the CIF and recovery readers. Recommendation: bug. Read it as the Fortran E-101 form, in P4.",
+    "answered_at": "2026-10-30T12:58:23Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md row 4 (b); .planning/1.1.7/briefs/W10/README.md §0 row R4b; REV-W10 finding 9 / FIX-W10 queue row 9"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "related-table",
+      "kind": "constructed",
+      "call": "listed_fix_w10:related_atoms",
+      "text": " CRYSTAL CALCULATION\n DIRECT LATTICE VECTOR COMPONENTS (ANGSTROM)\n         3.71068    0.00000    0.00000\n         0.00000    5.74413    0.00000\n         0.00389    0.00000    5.74410\n\n   ATOM N.AT.  SHELL    X(A)      Y(A)      Z(A)      EXAD       N.ELECT.\n *******************************************************************************\n    1  247 AG    9  -1.213352918592-100  7.936993379666E-68  1.276544578237-100   8.792E-01      47.000\n    2  247 AG    9   1.213352918592-100  2.872065600000E+00 -1.276544578237-100   8.792E-01      47.000\n    3   16 S     6   1.312822958617E+00 -1.436032800000E+00 -1.436669526122E+00   8.792E-01      16.000\n *******************************************************************************\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the Ag2S Cartesian values in a properties output's ATOM N.AT. SHELL table (that table prints F10.3 in the corpus, so this form is constructed); before: numbers [47], no position",
+      "before": [
+        [
+          47
+        ],
+        []
+      ],
+      "expect": [
+        [
+          47,
+          47,
+          16
+        ],
+        [
+          [
+            -0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            2.872066,
+            -0.0
+          ],
+          [
+            1.312823,
+            -1.436033,
+            -1.43667
+          ]
+        ]
+      ]
+    }
+  ],
+  "not_changed": [],
+  "parity_pins_moved": [],
+  "evidence": {
+    "gui_reader_approval": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+      "question": "A11. Merged changes you never approved.",
+      "answered_at": "2026-10-30T15:03:05Z",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md third round A11; ORCH_DECISIONS (P4-C4 handoff): the GUI reader skipping Fortran-token rows goes to FIX-W10 under A11"
+    }
+  }
+}

@@ -18,10 +18,10 @@ from pathlib import Path
 
 import pytest
 
-import basis_library as BL
+from mace.codes.crystal.d12 import basis_library as BL
 from conftest import REPO_ROOT
 
-BASIS_SETS = REPO_ROOT / "Crystal_d12" / "basis_sets"
+BASIS_SETS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
 sys.path.insert(0, str(BASIS_SETS))
 import fetch_unito as F  # noqa: E402
 
@@ -94,7 +94,7 @@ def test_tc_keeps_the_erd_record_and_says_why(rev, tz):
 
 def test_compatibility_is_the_tz_set_plus_refused_elements():
     import mace_config
-    from d12_constants import check_basis_set_compatibility
+    from mace.codes.crystal.d12.d12_constants import check_basis_set_compatibility
 
     for z in range(1, 101):
         _, tz_missing = check_basis_set_compatibility(mace_config.DEFAULT_TZ_PATH, [z], "EXTERNAL")
@@ -116,9 +116,9 @@ def test_mace_config_names_it():
 
 
 def _choose(monkeypatch, answer):
-    import d12_constants
+    from mace.codes.crystal.d12 import d12_constants
 
-    def fake(prompt, options, default=None):
+    def fake(prompt, options, default=None, **kw):
         if "Select basis set type" in prompt:
             return "1"
         if "Select external basis set" in prompt:
@@ -131,10 +131,10 @@ def _choose(monkeypatch, answer):
 
 
 def test_menu_option_4_writes_the_rev2_rb_and_la_records(monkeypatch, capsys):
-    from d12_constants import read_basis_file
+    from mace.codes.crystal.d12.d12_constants import read_basis_file
 
     config = _choose(monkeypatch, "4")
-    assert "4: TZVP-REV2 (2022 update: Rb-I, La-Lu)" in capsys.readouterr().out
+    assert "4: TZVP-REV2 (2022 update) - Rb-I, La-Lu" in capsys.readouterr().out
     assert config["basis_set_type"] == "EXTERNAL"
     assert config["basis_set"] == config["basis_set_path"]
     assert config["basis_set"].endswith("/full.basis.triplezeta.rev2022/")
@@ -145,7 +145,7 @@ def test_menu_option_4_writes_the_rev2_rb_and_la_records(monkeypatch, capsys):
 
 
 def test_menu_option_2_is_still_the_old_set(monkeypatch):
-    from d12_constants import read_basis_file
+    from mace.codes.crystal.d12.d12_constants import read_basis_file
 
     config = _choose(monkeypatch, "2")
     assert config["basis_set"].endswith("/full.basis.triplezeta/")
@@ -153,12 +153,12 @@ def test_menu_option_2_is_still_the_old_set(monkeypatch):
 
 
 def test_a_rev2022_parent_defaults_to_option_4(monkeypatch):
-    import d12_constants
-    import d12_interactive
+    from mace.codes.crystal.d12 import d12_constants
+    from mace.codes.crystal.d12 import d12_interactive
 
     seen = {}
 
-    def fake(prompt, options, default=None):
+    def fake(prompt, options, default=None, **kw):
         seen[prompt] = default
         return default or "1"
 
@@ -170,7 +170,7 @@ def test_a_rev2022_parent_defaults_to_option_4(monkeypatch):
 
 
 def test_config_alias_resolves_to_the_family():
-    from d12_config import apply_external_basis_family, unwrap_d12_config
+    from mace.codes.crystal.d12.d12_config import apply_external_basis_family, unwrap_d12_config
 
     conf = unwrap_d12_config({"external_basis_family": "tz-rev2022", "basis_set": "x"})
     assert conf["basis_set_type"] == "EXTERNAL"
@@ -261,8 +261,8 @@ def test_no_new_substring_basis_checks():
     pattern = re.compile(r"""(['"])(?:full\.basis\.)?(?:triplezeta|doublezeta|tz|dz|tzvp|dzvp|"""
                          r"""TZVP|DZVP)\1\s+in\b|_indicator in """)
     known = {
-        ("Crystal_d12/d12_interactive.py", 'elif "DZVP" in current_basis or "doublezeta" in current_basis:'),
-        ("Crystal_d12/d12_interactive.py", 'elif "TZVP" in current_basis or "triplezeta" in current_basis:'),
+        ("mace/codes/crystal/d12/d12_interactive.py", 'elif "DZVP" in current_basis or "doublezeta" in current_basis:'),
+        ("mace/codes/crystal/d12/d12_interactive.py", 'elif "TZVP" in current_basis or "triplezeta" in current_basis:'),
         ("mace/database/materials.py", "elif 'POB' in part.upper() or 'TZVP' in part.upper() or 'DZVP' in part.upper():"),
         ("mace/workflow/engine.py", "elif 'POB' in part.upper() or 'TZVP' in part.upper() or 'DZVP' in part.upper():"),
         ("mace/workflow/executor.py", 'if "full.basis.triplezeta" in filename:'),

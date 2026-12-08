@@ -1,0 +1,37 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 2
+  ntyp = 1
+  ecutwfc = 36
+  ecutrho = 144
+  input_dft = 'XC-000I-000I-430L-000I-000I-000I'
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 300
+/
+ATOMIC_SPECIES
+  Si 28.085000 Si_std.upf
+CELL_PARAMETERS angstrom
+  0 2.7155 2.7155
+  2.7155 0 2.7155
+  2.7155 2.7155 0
+ATOMIC_POSITIONS crystal
+  Si 0.5 0.5 0.5
+  Si 0.75 0.75 0.75
+K_POINTS automatic
+  2 2 2 0 0 0

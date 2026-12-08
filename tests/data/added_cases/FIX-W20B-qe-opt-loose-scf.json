@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "id": "FIX-W20B-qe-opt-loose-scf",
+ "status": "listed",
+ "phase": "W20",
+ "wp": "FIX-W20B",
+ "title": "A Loose QE optimization's SCF tolerance is 1e-5 Ry, one decade looser than Standard",
+ "what_changes": "mace/calculations/deviations.py CODE_DEVIATIONS[\"qe\"] gains scf.energy_tol OPT Loose factor 10 (DEFAULTS_DEVIATIONS.md §10), so a QE optimization at SCF tier Loose writes conv_thr = 1e-05 Ry instead of pw.x's 1e-06, which Standard also uses; Loose and Standard now differ, as they do for SP (1e-6 vs 1e-7 Ry). The stored note reads \"conv_thr default 1e-06 Ry × MACE's factor 10.0\". Standard (the default tier), Tight, VeryTight, every SP tier and every other code keep their values; no QE golden input runs Loose.",
+ "upgrading": "A QE optimization at the Loose SCF tier now converges the SCF to 1e-5 Ry (conv_thr; was 1e-6 Ry, the same as Standard).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-07",
+  "answered_at": "2026-11-07T19:48:00Z",
+  "quote": "both",
+  "question": "QE OPT Loose and Standard show the same SCF value: label the tiers truthfully, change Loose's value, or both",
+  "option": "(a) show them truthfully and (b) change Loose's value",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md seventy-first round, item 3"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "opt-loose-conv-thr",
+   "kind": "constructed",
+   "call": "test_fixw20_b_qe_text:qe_conv_thr",
+   "text": "conv_thr",
+   "text_file": null,
+   "args": [
+    "OPT",
+    "Loose"
+   ],
+   "kwargs": {},
+   "note": "INPUT_PW 7.5, conv_thr https://www.quantum-espresso.org/Doc/INPUT_PW.html#conv_thr: 1.D-6 Ry; QE's Loose OPT row factor 10: 1e-6 × 10 = 1e-5, written _fmt_float(1e-5) = 1e-05",
+   "before": {
+    "value": "1e-06",
+    "origin": "manual",
+    "note": "QE manual default (INPUT_PW conv_thr)"
+   },
+   "expect": {
+    "value": "1e-05",
+    "origin": "deviation",
+    "note": "conv_thr default 1e-06 Ry × MACE's factor 10.0"
+   }
+  },
+  {
+   "id": "opt-standard-conv-thr-unchanged",
+   "kind": "constructed",
+   "call": "test_fixw20_b_qe_text:qe_conv_thr",
+   "text": "conv_thr",
+   "text_file": null,
+   "args": [
+    "OPT",
+    "Standard"
+   ],
+   "kwargs": {},
+   "note": "the default tier: pw.x's own 1e-6 Ry, as before",
+   "before": {
+    "value": "1e-06",
+    "origin": "manual",
+    "note": "QE manual default (INPUT_PW conv_thr)"
+   },
+   "expect": {
+    "value": "1e-06",
+    "origin": "manual",
+    "note": "QE manual default (INPUT_PW conv_thr)"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/calculations/deviations.py DEVIATIONS scf.energy_tol OPT Loose (kind none)",
+   "why": "the generic row stays for CRYSTAL (CRYSTAL23's own TOLDEE 7 inside an optimization) and every other code; only QE's own row is consulted first"
+  },
+  {
+   "site": "QE SP tiers and QE OPT Standard, Tight, VeryTight conv_thr",
+   "why": "SP already differs per tier (1e-6, 1e-7, 1e-9, 1e-11 Ry); OPT Standard stays pw.x's 1e-6 Ry and Tight/VeryTight their factors"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "golden_class": "none: the 27 folders of tests/data/qe/golden_inputs use the default tier (no case sets scf.tier); checked same at the head (tests/test_codes_qe_write.py::test_golden_inputs)"
+ }
+}

@@ -40,22 +40,25 @@ def test_a_later_step_form_lets_the_planners_settings_change(srv):
     _cifs(srv, "f1")
     draft = _chain("f1", {})
     scf = {"dft_grid", "tolerance", "maxcycle", "fmixing", "scf_method", "levshift", "levshift_values", "spinlock",
-           "smearing", "smear_width", "spin", "k_points_for_all_files"}
-    for step, editable in (("SP_2", {"functional", "dispersion", "basis_set"} | scf),
-                           ("FREQ_3", {"functional", "dispersion", "basis_set", "freq_template",
-                                       "numderiv", "ir"} | scf)):
+           "smearing", "smear_width", "spin", "ppan", "k_points_for_all_files", "scf_direct", "histdiis", "histdiis_size",
+           "memory_sizes", "biposize", "exchsize"}
+    # the method rows of Calculation Setup's follow-up, and the workflow's one GUESSP restart row
+    method = {"method", "functional", "dispersion", "dispersion_form", "gcp", "guessp_restart"}
+    for step, editable in (("SP_2", method | {"basis_set"} | scf),
+                           ("FREQ_3", method | {"basis_set", "freq_template", "numderiv", "ir"} | scf)):
         st, r = _task(srv, "workflow/step-form", {"draft": draft, "step": step})
         assert st == 200, r
         assert set(r["editable"]) == editable
         ids = {f["id"] for f in r["form"]}
-        assert editable - {"levshift_values", "smear_width"} <= ids | {"basis_set"}
+        assert editable - {"levshift_values", "smear_width", "biposize", "exchsize"} <= ids | {"basis_set"}  # shown after a Yes
     # the k-point mesh is editable too (test_workflow_builder_step_kmesh_api.py), and checked
     st, r = _task(srv, "workflow/step-form", {"draft": draft, "step": "SP_2",
                                               "answers": {"k_points_for_all_files": "8 x"}})
     assert st == 400 and "the k-point mesh is" in r["error"]
-    # an external basis set and a Hartree-Fock method are the first step's
-    st, r = _task(srv, "workflow/step-form", {"draft": draft, "step": "SP_2", "answers": {"functional": "UHF"}})
-    assert st == 400 and "Hartree-Fock" in r["error"]
+    # a Hartree-Fock method on a later step, as Calculation Setup's follow-up offers it (UHF with spin on)
+    st, r = _task(srv, "workflow/step-form", {"draft": draft, "step": "SP_2",
+                                              "answers": {"method": "Hartree-Fock (HF)", "functional": "UHF"}})
+    assert st == 200 and {f["id"]: f for f in r["form"]}["functional"]["value"] == "UHF", r
 
 
 def test_basis_set_and_convergence_reach_the_projected_deck(srv):

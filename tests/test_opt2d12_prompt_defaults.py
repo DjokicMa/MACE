@@ -22,9 +22,9 @@ import textwrap
 
 import pytest
 
-import d12_calc_basic
-import d12_interactive
-import menu_nav
+from mace.codes.crystal.d12 import d12_calc_basic
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"

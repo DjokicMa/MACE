@@ -1,7 +1,7 @@
 """The mechanics results registered as derived properties
 (mace/properties/defs/mechanics.py): a wrapper around
 mace.elastic.properties.all_properties(analyze(text)), the numbers the
-Mechanical Properties Results document shows. Every name it gives on the
+Results document shows. Every name it gives on the
 real ELASTIC, EOS, QHA, CPHF and FREQ+INTCPHF outputs of tests/data has a
 database key (none is dropped), the values are all_properties' own, and
 the GUI's document (the parity producer) gives the same."""
@@ -45,6 +45,10 @@ def test_every_mechanics_scalar_has_a_key_and_is_stored(out):
     for name, v in allp.items():
         if name in M.SKIP:
             assert M.SKIP[name] in props                  # the extractor's own key holds it
+            continue
+        if name in M.NOTES:                               # a text note, kept inside mechanics_derived
+            assert isinstance(v["value"], str) and v["unit"] == "" and M.db_key(name, "") not in M.GIVEN, name
+            assert name not in props
             continue
         key = M.db_key(name, v["unit"])
         assert key in M.GIVEN, f"{out.name}: {name} ({v['unit']}) has no database key"

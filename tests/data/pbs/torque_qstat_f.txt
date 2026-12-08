@@ -1,0 +1,125 @@
+Job Id: 179.host
+    Job_Name = STDIN
+    Job_Owner = user@host
+    job_state = C
+    queue = batchq
+    server = host
+    Checkpoint = u
+    ctime = Fri Aug 29 14:55:55 2008
+    Error_Path = host:/opt/moab/STDIN.e179
+    exec_host = node1/0
+    Hold_Types = n
+    Join_Path = n
+    Keep_Files = n
+    Mail_Points = a
+    mtime = Fri Aug 29 14:55:55 2008
+    Output_Path = host:/opt/moab/STDIN.o179
+    Priority = 0
+    qtime = Fri Aug 29 14:55:55 2008
+    Rerunable = True
+    Resource_List.ncpus = 2
+    Resource_List.nodect = 1
+    Resource_List.nodes = node1
+    Variable_List = PBS_O_HOME=/home/user,PBS_O_LOGNAME=user,
+	PBS_O_PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:,PBS_O_SHELL=/bin/bash,PBS_O_HOST=host,
+	PBS_O_WORKDIR=/opt/moab,PBS_O_QUEUE=batchq
+    sched_hint = Post job file processing error; job 179.host on host node1/0Ba
+	d UID for job execution REJHOST=pala.cridomain MSG=cannot find user 'user' in password file
+    etime = Fri Aug 29 14:55:55 2008
+    exit_status = -1
+
+Job Id: 180.xxx.yyy
+    Job_Name = STDIN
+    Job_Owner = test.xxx.yyy
+    resources_used.cput = 00:00:00
+    resources_used.mem = 0kb
+    resources_used.vmem = 0kb
+    resources_used.walltime = 00:00:00
+    job_state = C
+    queue = batch
+    server = xxx.yyy
+    Checkpoint = u
+    ctime = Wed Apr 30 11:29:37 2008
+    Error_Path = xxx.yyy:/home/test/STDIN.e180
+    exec_host = node01/0
+    Hold_Types = n
+    Join_Path = n
+    Keep_Files = n
+    Mail_Points = a
+    mtime = Wed Apr 30 11:29:37 2008
+    Output_Path = xxx.yyy:/home/test/STDIN.o180
+    Priority = 0
+    qtime = Wed Apr 30 11:29:37 2008
+    Rerunable = True
+    Resource_List.neednodes = 1
+    Resource_List.nodect = 1
+    Resource_List.nodes = 1
+    Resource_List.walltime = 01:00:00
+    session_id = 14107
+    substate = 59
+    Variable_List = PBS_O_HOME=/home/test,PBS_O_LANG=en_US.UTF-8,
+	PBS_O_LOGNAME=test,
+	PBS_O_PATH=/usr/local/perltests/bin:/home/test/bin:/usr/local/s
+	bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games,
+	PBS_O_SHELL=/bin/bash,PBS_SERVER=xxx.yyy,
+	PBS_O_HOST=xxx.yyy,PBS_O_WORKDIR=/home/test,
+	PBS_O_QUEUE=batch
+    euser = test
+    egroup = test
+    hashname = 180.xxx.yyy
+    queue_rank = 8
+    queue_type = E
+    comment = Job started on Wed Apr 30 at 11:29
+    etime = Wed Apr 30 11:29:37 2008
+    exit_status = 11
+    start_time = Wed Apr 30 11:29:37 2008
+    start_count = 1
+
+Job Id: 301.napali
+    Job_Name = 1_dia
+    Job_Owner = tester@napali
+    job_state = R
+    queue = batch
+    server = napali
+    exec_host = node01/0+node01/1
+    Hold_Types = n
+    resources_used.walltime = 00:10:00
+    Resource_List.nodect = 1
+    Resource_List.nodes = 1:ppn=32
+    Resource_List.walltime = 168:00:00
+    Variable_List = PBS_O_HOME=/home/tester,PBS_O_WORKDIR=/home/tester/calc/a,PBS_O_QUEUE=batch
+    start_time = Wed Apr 30 11:29:37 2008
+
+Job Id: 302.napali
+    Job_Name = 2_held
+    Job_Owner = tester@napali
+    job_state = H
+    queue = batch
+    server = napali
+    Hold_Types = u
+    Resource_List.nodect = 1
+    Resource_List.nodes = 1:ppn=8
+    Resource_List.walltime = 02:00:00
+    Variable_List = PBS_O_HOME=/home/tester,PBS_O_WORKDIR=/home/tester/calc/b,PBS_O_QUEUE=batch
+
+Job Id: 189[0].napali
+    Job_Name = STDIN[0]
+    Job_Owner = tester@napali
+    job_state = Q
+    queue = batch
+    server = napali
+    Hold_Types = n
+    Resource_List.nodect = 1
+    Resource_List.nodes = 1:ppn=8
+    Variable_List = PBS_O_HOME=/home/tester,PBS_O_WORKDIR=/home/tester/arr,PBS_O_QUEUE=batch
+
+Job Id: 189[299].napali
+    Job_Name = STDIN[299]
+    Job_Owner = tester@napali
+    job_state = Q
+    queue = batch
+    server = napali
+    Hold_Types = n
+    Resource_List.nodect = 1
+    Resource_List.nodes = 1:ppn=8
+    Variable_List = PBS_O_HOME=/home/tester,PBS_O_WORKDIR=/home/tester/arr,PBS_O_QUEUE=batch

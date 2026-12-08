@@ -58,7 +58,8 @@ def _svg(tmp_path, kind, *args, rc=0):
     """The plot's SVG with matplotlib's run-to-run noise (date, clip/marker ids) taken out."""
     out = tmp_path / ("mgo.BANDS.svg" if kind == "--band" else "mgo.DOSS.svg")
     out.unlink(missing_ok=True)
-    p = _cli(kind, BAND if kind == "--band" else DOS, "--format", "svg", *args, cwd=tmp_path)
+    alone = ["--no-band-dos"] if kind == "--band" else []      # the bands alone (the DOS run is beside them)
+    p = _cli(kind, BAND if kind == "--band" else DOS, *alone, "--format", "svg", *args, cwd=tmp_path)
     assert p.returncode == rc, p.stdout[-2000:] + p.stderr[-2000:]
     if not out.exists():
         return None, p.stdout + p.stderr
@@ -114,7 +115,7 @@ def test_the_reference_with_a_potc_run(tmp_path, kind):
 @pytest.mark.parametrize("kind", ["--band", "--dos"])
 def test_vacuum_without_potc_files_is_an_error(tmp_path, kind):
     _run(tmp_path)
-    svg, log = _svg(tmp_path, kind, "--energy-reference", "vacuum", rc=1)    # the run fails (F4-3)
+    svg, log = _svg(tmp_path, kind, "--energy-reference", "vacuum", rc=2)    # nothing drawn (F4-3, S-20e)
     assert svg is None
     assert "--energy-reference vacuum needs the run's POTC files" in log and "Traceback" not in log
 
@@ -228,9 +229,9 @@ def test_gui_plot_route_reads_the_shift_and_reference():
         with pytest.raises(ValueError):
             plots.energy_reference(bad.get)
     cmd = plots.command(Path("x.BAND.DAT"), "band", "svg", None, (-6, 6), 0.25, "vacuum")
-    assert cmd == "mace plotting --band x.BAND.DAT --format svg --e-lower=-6 --e-upper=6 --fermi-shift=0.25 --energy-reference=vacuum"
+    assert cmd == "mace plotting --band x.BAND.DAT --no-band-dos --format svg --e-lower=-6 --e-upper=6 --fermi-shift=0.25 --energy-reference=vacuum"
     # the defaults add nothing (the commands of before), and the spectra take none
-    assert plots.command(Path("x.BAND.DAT"), "band", "", None, (-1, 1)) == "mace plotting --band x.BAND.DAT --e-lower=-1 --e-upper=1"
+    assert plots.command(Path("x.BAND.DAT"), "band", "", None, (-1, 1)) == "mace plotting --band x.BAND.DAT --no-band-dos --e-lower=-1 --e-upper=1"
     assert plots.command(Path("x_IRSPEC.DAT"), "ir", "", None, None, 0.5, "fermi") == "mace plotting --ir x_IRSPEC.DAT"
 
 

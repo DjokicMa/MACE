@@ -9,8 +9,8 @@ primitive monoclinic lattice mP1; the C-centered groups are 5, 8, 9, 12, 15.
 """
 import pytest
 
-import d3_kpoints
-from d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
+from mace.codes.crystal.d3 import d3_kpoints
+from mace.codes.crystal.d3.d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
 
 CELL = (5.1, 6.3, 7.4, 90.0, 104.0, 90.0)
 

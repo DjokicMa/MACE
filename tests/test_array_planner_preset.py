@@ -40,7 +40,7 @@ def test_piped_5_stops_after_repeats(monkeypatch):
     _feed(monkeypatch, ["5", "5", "5"])
     with pytest.raises(SystemExit) as exc:
         _planner().get_additional_customizations("OPT")
-    assert "not a terminal" in str(exc.value)
+    assert "the piped answers are out of step with the questions" in str(exc.value)
 
 
 def test_typed_array_directives_are_refused(monkeypatch, capsys):

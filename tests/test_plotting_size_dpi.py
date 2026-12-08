@@ -41,7 +41,7 @@ def _png(path):
 
 @plotly_ok
 def test_plotly_png_says_its_dpi_and_opens_at_the_figure_size(fe):
-    _run(fe, "plotly", "--band", "--format", "png")
+    _run(fe, "plotly", "--band", "--no-band-dos", "--format", "png")
     (w, h), dpi = _png(fe / "fe.BANDS.png")
     assert dpi == (300, 300)
     assert w / 300 == pytest.approx(760 / 96, abs=0.01) and h / 300 == pytest.approx(420 / 96, abs=0.01)
@@ -55,7 +55,7 @@ def test_plotly_width_height_and_dpi(fe):
 
 
 def test_matplotlib_width_height_and_dpi(fe):
-    _run(fe, "matplotlib", "--band", "--format", "png", "--width", "3", "--height", "2.5", "--dpi", "200")
+    _run(fe, "matplotlib", "--band", "--no-band-dos", "--format", "png", "--width", "3", "--height", "2.5", "--dpi", "200")
     (w, h), dpi = _png(fe / "fe.BANDS.png")
     assert dpi == (200, 200) and h == 500 and w >= 600       # matplotlib grows a figure for its legend (legend_layout)
     _run(fe, "matplotlib", "--dos", "--format", "png", "--width", "3", "--height", "4", "--dpi", "100")

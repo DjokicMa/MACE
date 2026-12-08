@@ -16,8 +16,7 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-import d3_band_path as kp  # noqa: E402
+from mace.codes.crystal.d3 import d3_band_path as kp  # noqa: E402
 
 GOLDEN = REPO_ROOT / "tests" / "fixtures" / "band_path_golden"
 BASE = {"calculation_type": "BAND", "n_points": 1000, "bands": "auto", "auto_bands": True,
@@ -38,7 +37,7 @@ GRAPHITE = ["GAMMA", "M", "K", "GAMMA", "A", "L", "H", "A", "|", "L", "M", "|", 
 
 
 def _deck(monkeypatch, tmp_path, src, cfg):
-    import CRYSTALOptToD3 as d3gen
+    from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
     monkeypatch.setattr(d3gen.D3Generator, "_copy_wavefunction", lambda self: True)
     work = tmp_path / "w"
     work.mkdir(exist_ok=True)
@@ -174,7 +173,7 @@ def test_a_bad_edit_writes_no_deck(monkeypatch, tmp_path):
 
 
 def test_config_validation_reports_band_path_shape():
-    import d3_config
+    from mace.codes.crystal.d3 import d3_config
     ok, errors = d3_config.validate_d3_config({**BASE, "band_path": [{"from": "GAMMA"}]})
     assert not ok and "band_path" in errors[0]
     assert d3_config.validate_d3_config({**BASE, "band_path": kp.from_tokens(GRAPHITE)})[0]
@@ -183,7 +182,7 @@ def test_config_validation_reports_band_path_shape():
 def test_a_title_that_writes_the_jump_like_the_plot_names_every_point():
     """"H|P" in a BAND title (the plot's form of a jump) is the same jump as "-|-": the segments keep their
     labels instead of falling back to K1, K2, ..."""
-    import d3_band_path as P
+    from mace.codes.crystal.d3 import d3_band_path as P
     recs = "\n".join(f"{i} 0 0  {i + 1} 0 0" for i in range(6))
     for path in ("GAMMA-H-N-GAMMA-P-H-|-P-N", "GAMMA-H-N-GAMMA-P-H|P-N"):
         deck = f"BAND\nx - Band Structure - SeeKPath (w.I) - {path}\n6 4 1000 1 10 1 0\n{recs}\nEND"

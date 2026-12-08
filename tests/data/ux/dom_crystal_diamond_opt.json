@@ -1,0 +1,1267 @@
+{
+ "grid": [
+  "Regular Calculations mace opt2d12",
+  [
+   "1",
+   "SP",
+   false
+  ],
+  [
+   "2",
+   "OPT",
+   false
+  ],
+  [
+   "3",
+   "FREQ",
+   false
+  ],
+  [
+   "4",
+   "ELASTIC",
+   true
+  ],
+  [
+   "5",
+   "EOS",
+   true
+  ],
+  [
+   "6",
+   "QHA",
+   true
+  ],
+  [
+   "7",
+   "CPHF",
+   true
+  ],
+  [
+   "8",
+   "Phonopy",
+   true
+  ],
+  "Properties Calculations mace opt2d3",
+  [
+   "1",
+   "BAND",
+   true
+  ],
+  [
+   "2",
+   "DOSS",
+   true
+  ],
+  [
+   "3",
+   "TRANSPORT",
+   true
+  ],
+  [
+   "4",
+   "CHARGE",
+   true
+  ],
+  [
+   "5",
+   "POTENTIAL",
+   true
+  ],
+  [
+   "6",
+   "CHG+POT",
+   true
+  ],
+  [
+   "7",
+   "ORBITALS",
+   true
+  ],
+  [
+   "8",
+   "COOP",
+   true
+  ],
+  [
+   "9",
+   "XFAC",
+   true
+  ],
+  [
+   "10",
+   "SPOLBP",
+   true
+  ]
+ ],
+ "sections": [
+  {
+   "id": "structure",
+   "label": "Structure",
+   "rows": [
+    {
+     "label": "Dimensionality",
+     "line": "3D (bulk): CRYSTAL · detected from the structure",
+     "options": [
+      [
+       null,
+       "1 - 3D (bulk) (detected): CRYSTAL",
+       false
+      ],
+      [
+       null,
+       "2 - 2D (slab): SLAB",
+       false
+      ],
+      [
+       null,
+       "3 - 1D (polymer): POLYMER",
+       false
+      ],
+      [
+       null,
+       "4 - 0D (molecule): MOLECULE",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Symmetry handling",
+     "line": "Default CIF · MACE",
+     "options": [
+      [
+       null,
+       "1 - CIF",
+       false
+      ],
+      [
+       null,
+       "2 - SPGLIB",
+       false
+      ],
+      [
+       null,
+       "3 - P1",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Atom writing",
+     "line": "Default Write unique atoms only (use symmetry operations) · MACE",
+     "options": [
+      [
+       null,
+       "1 - Write unique atoms only (use symmetry operations)",
+       false
+      ],
+      [
+       null,
+       "2 - Write full unit cell (all atoms explicit)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Validate symmetry operations",
+     "line": "Default No · MACE",
+     "options": null,
+     "switch": false,
+     "tier": "advanced"
+    },
+    {
+     "label": "Trigonal axes",
+     "line": "Default AUTO · MACE",
+     "options": [
+      [
+       null,
+       "1 - AUTO",
+       false
+      ],
+      [
+       null,
+       "2 - HEXAGONAL",
+       false
+      ],
+      [
+       null,
+       "3 - RHOMBOHEDRAL",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Non-standard setting",
+     "line": "Default STANDARDIZE · MACE",
+     "options": [
+      [
+       null,
+       "1 - STANDARDIZE",
+       false
+      ],
+      [
+       null,
+       "2 - REFUSE",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Setting the CIF's coordinates are in",
+     "line": "Default as the file says · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Origin choice",
+     "line": "Default AUTO · MACE",
+     "options": [
+      [
+       null,
+       "1 - AUTO",
+       false
+      ],
+      [
+       null,
+       "2 - STANDARD",
+       false
+      ],
+      [
+       null,
+       "3 - ALTERNATE",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "method",
+   "label": "Method",
+   "rows": [
+    {
+     "label": "Method type",
+     "line": "Default DFT · MACE (CRYSTAL: HF)",
+     "options": [
+      [
+       null,
+       "1 - Hartree-Fock (HF)",
+       false
+      ],
+      [
+       null,
+       "2 - Density Functional Theory (DFT)",
+       false
+      ],
+      [
+       null,
+       "3 - Post-HF (not available)",
+       true
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Functional",
+     "line": "Default HSE06 · MACE",
+     "options": [
+      [
+       "1 - LDA/LSD Functionals",
+       "1 - SVWN",
+       false
+      ],
+      [
+       "1 - LDA/LSD Functionals",
+       "2 - VBH",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "1 - BLYP",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "2 - PBE",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "3 - PBESOL",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "4 - PWGGA",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "5 - SOGGA",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "6 - WCGGA",
+       false
+      ],
+      [
+       "2 - GGA Functionals",
+       "7 - B97",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "1 - SCAN",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "2 - r2SCAN",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "3 - SCAN0",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "4 - r2SCANh",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "5 - r2SCAN0",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "6 - r2SCAN50",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "7 - M05",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "8 - M052X",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "9 - M06",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "10 - M062X",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "11 - M06HF",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "12 - M06L",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "13 - revM06",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "14 - revM06L",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "15 - MN15",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "16 - MN15L",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "17 - B1B95",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "18 - mPW1B95",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "19 - mPW1B1K",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "20 - PW6B95",
+       false
+      ],
+      [
+       "3 - meta-GGA Functionals",
+       "21 - PWB6K",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "1 - B3LYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "2 - B3PW",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "3 - CAM-B3LYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "4 - PBE0",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "5 - PBESOL0",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "6 - PBE0-13",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "7 - HSE06",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "8 - HSEsol",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "9 - mPW1PW91",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "10 - mPW1K",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "11 - B1WC",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "12 - WC1LYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "13 - B97H",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "14 - wB97",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "15 - wB97X",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "16 - SOGGA11X",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "17 - SC-BLYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "18 - HISS",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "19 - RSHXLDA",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "20 - LC-wPBE",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "21 - LC-wPBEsol",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "22 - LC-wBLYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "23 - LC-BLYP",
+       false
+      ],
+      [
+       "4 - Hybrid Functionals (including range-separated)",
+       "24 - LC-PBE",
+       false
+      ],
+      [
+       "5 - Composite (3c)",
+       "1 - PBEH3C",
+       false
+      ],
+      [
+       "5 - Composite (3c)",
+       "2 - HSE3C",
+       false
+      ],
+      [
+       "5 - Composite (3c)",
+       "3 - B973C",
+       false
+      ],
+      [
+       "5 - Composite (3c)",
+       "4 - PBESOL03C",
+       false
+      ],
+      [
+       "5 - Composite (3c)",
+       "5 - HSESOL3C",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Dispersion correction",
+     "line": "Default Yes · MACE (CRYSTAL: none)",
+     "options": null,
+     "switch": true,
+     "tier": "basic"
+    },
+    {
+     "label": "Basis set",
+     "line": "Default POB-TZVP-REV2 · MACE",
+     "options": [
+      [
+       "1 - External sets (MACE's bundled libraries)",
+       "1 - DZVP-REV2",
+       false
+      ],
+      [
+       "1 - External sets (MACE's bundled libraries)",
+       "2 - TZVP-REV2",
+       false
+      ],
+      [
+       "1 - External sets (MACE's bundled libraries)",
+       "3 - Your own basis folder…",
+       false
+      ],
+      [
+       "1 - External sets (MACE's bundled libraries)",
+       "4 - TZVP-REV2 (2022 update)",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "1 - STO-3G",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "2 - STO-6G",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "3 - POB-DZVP",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "4 - POB-DZVPP",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "5 - POB-TZVP",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "6 - POB-DZVP-REV2",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "7 - POB-TZVP-REV2",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "8 - MINIS",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "9 - 6-31G*",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "10 - def2-SV(P)",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "11 - def2-SVP",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "12 - def-TZVP",
+       false
+      ],
+      [
+       "2 - Internal sets (built into CRYSTAL)",
+       "13 - def2-TZVP",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "D3 form",
+     "line": "Default D3(BJ) · CRYSTAL default",
+     "options": [
+      [
+       null,
+       "1 - D3(BJ)",
+       false
+      ],
+      [
+       null,
+       "2 - D3(BJ) + three-body",
+       false
+      ],
+      [
+       null,
+       "3 - D3(zero)",
+       false
+      ],
+      [
+       null,
+       "4 - D3(zero) + three-body",
+       false
+      ],
+      [
+       null,
+       "5 - D2 (not available)",
+       true
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "gCP correction",
+     "line": "Default None · CRYSTAL default",
+     "options": [
+      [
+       null,
+       "1 - None",
+       false
+      ],
+      [
+       null,
+       "2 - gCP (automatic, GCPAUTO) (not available)",
+       true
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Spin polarized",
+     "line": "Default Yes · MACE (CRYSTAL: restricted)",
+     "options": null,
+     "switch": true,
+     "tier": "basic"
+    },
+    {
+     "label": "Magnetic order",
+     "line": "Not set: spin-polarized, no starting pattern; the run starts without moments on the atoms",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "Nonmagnetic",
+       false
+      ],
+      [
+       null,
+       "Ferromagnetic",
+       false
+      ],
+      [
+       null,
+       "Antiferromagnetic",
+       false
+      ],
+      [
+       null,
+       "Ferrimagnetic",
+       false
+      ],
+      [
+       null,
+       "Custom",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Search in",
+     "line": "Not set: this cell",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "This cell",
+       false
+      ],
+      [
+       null,
+       "Cells up to 2× the primitive cell",
+       false
+      ],
+      [
+       null,
+       "Cells up to 4× the primitive cell",
+       false
+      ],
+      [
+       null,
+       "A supercell…",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Supercell",
+     "line": "Not set · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Orderings",
+     "line": "Not set · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Also write the ferromagnetic state",
+     "line": "Default No · MACE",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Also write the nonmagnetic calculation",
+     "line": "Default No · MACE",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Starting moments",
+     "line": "Not set · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Symmetry tolerance",
+     "line": "Default 1e-05 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Hold the starting net spin",
+     "line": "Not set · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "kscf",
+   "label": "k-points and SCF",
+   "rows": [
+    {
+     "label": "k-point mesh",
+     "line": "Default From the structure · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "DFT grid",
+     "line": "Default XLGRID · CRYSTAL default",
+     "options": [
+      [
+       null,
+       "1 - OLDGRID",
+       false
+      ],
+      [
+       null,
+       "2 - CRYSTAL's choice",
+       false
+      ],
+      [
+       null,
+       "3 - LGRID",
+       false
+      ],
+      [
+       null,
+       "4 - XLGRID",
+       false
+      ],
+      [
+       null,
+       "5 - XXLGRID",
+       false
+      ],
+      [
+       null,
+       "6 - XXXLGRID",
+       false
+      ],
+      [
+       null,
+       "7 - HUGEGRID",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "SCF tolerances",
+     "line": "Default Standard · MACE (CRYSTAL: Loose)",
+     "options": [
+      [
+       null,
+       "0 - Loose",
+       false
+      ],
+      [
+       null,
+       "1 - Standard",
+       false
+      ],
+      [
+       null,
+       "2 - Tight",
+       false
+      ],
+      [
+       null,
+       "3 - Very tight",
+       false
+      ],
+      [
+       null,
+       "4 - Custom",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "SCF max cycles",
+     "line": "Default 800 · MACE (CRYSTAL: 50)",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Fock mixing",
+     "line": "Default 30 % · MACE (CRYSTAL: 0)",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Fermi smearing",
+     "line": "Default No · CRYSTAL default",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "SCF mixing",
+     "line": "Default DIIS · CRYSTAL default",
+     "options": [
+      [
+       null,
+       "1 - DIIS",
+       false
+      ],
+      [
+       null,
+       "2 - Broyden",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Level shifting",
+     "line": "Default No · CRYSTAL default",
+     "options": null,
+     "switch": false,
+     "tier": "advanced"
+    },
+    {
+     "label": "Locked spin (nα-nβ)",
+     "line": "Default 0 · CRYSTAL default",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Mulliken populations",
+     "line": "Default Yes · MACE (CRYSTAL: No)",
+     "options": null,
+     "switch": true,
+     "tier": "advanced"
+    },
+    {
+     "label": "Direct SCF",
+     "line": "Default Yes · CRYSTAL default",
+     "options": null,
+     "switch": true,
+     "tier": "advanced"
+    },
+    {
+     "label": "SCF history",
+     "line": "Default Yes · MACE",
+     "options": null,
+     "switch": true,
+     "tier": "advanced"
+    },
+    {
+     "label": "SCF history length",
+     "line": "Default 100 · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Integral buffer sizes",
+     "line": "Default No · MACE",
+     "options": null,
+     "switch": false,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "opt",
+   "label": "Optimization",
+   "rows": [
+    {
+     "label": "Optimization type",
+     "line": "Default FULLOPTG · CRYSTAL default",
+     "options": [
+      [
+       null,
+       "1 - FULLOPTG (cell and atoms)",
+       false
+      ],
+      [
+       null,
+       "2 - CELLONLY (cell only)",
+       false
+      ],
+      [
+       null,
+       "3 - ATOMONLY (atoms only)",
+       false
+      ],
+      [
+       null,
+       "4 - ITATOCEL (cell and atoms, alternating)",
+       false
+      ],
+      [
+       null,
+       "5 - CVOLOPT (cell and atoms at constant volume)",
+       false
+      ],
+      [
+       null,
+       "6 - INTREDUN (cell and atoms, in redundant internal coordinates)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Convergence",
+     "line": "Default Standard · MACE (CRYSTAL: MAXCYCLE 100)",
+     "options": [
+      [
+       null,
+       "0 - Loose",
+       false
+      ],
+      [
+       null,
+       "1 - Standard",
+       false
+      ],
+      [
+       null,
+       "2 - Tight",
+       false
+      ],
+      [
+       null,
+       "3 - Very Tight",
+       false
+      ],
+      [
+       null,
+       "4 - Custom",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Target pressure",
+     "line": "Default 0 GPa · CRYSTAL default",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Fixed atoms",
+     "line": "Not set: every atom moves",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Maximum step size",
+     "line": "Default No · CRYSTAL default",
+     "options": null,
+     "switch": false,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "charged",
+   "label": "Charged system",
+   "rows": [
+    {
+     "label": "Charged system",
+     "line": "Default No",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Find ions",
+     "line": "Not set",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "auto",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Net charge",
+     "line": "Not set: the ions' sum, else 0",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Site states",
+     "line": "Not set",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Modified shell charges",
+     "line": "Not set: auto",
+     "options": [
+      [
+       null,
+       "Not set",
+       false
+      ],
+      [
+       null,
+       "auto",
+       false
+      ],
+      [
+       null,
+       "yes",
+       false
+      ],
+      [
+       null,
+       "no",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Fragment bond scale",
+     "line": "Not set: 1.15",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Spin-lock cycles",
+     "line": "Not set: 50",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "soc",
+   "label": "Spin-orbit coupling",
+   "rows": [],
+   "switch": null
+  },
+  {
+   "id": "Advanced",
+   "label": null,
+   "rows": [],
+   "switch": null
+  }
+ ],
+ "steps": [
+  "1Structure",
+  "2Settings",
+  "3Save"
+ ],
+ "top": [
+  {
+   "label": "Code",
+   "options": [
+    [
+     "Gaussian-type orbitals (DFT/HF)",
+     "CRYSTAL23",
+     false
+    ],
+    [
+     "Plane waves (DFT)",
+     "Quantum ESPRESSO",
+     false
+    ],
+    [
+     "Classical force fields (MD)",
+     "LAMMPS",
+     false
+    ]
+   ]
+  }
+ ]
+}

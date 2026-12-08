@@ -530,7 +530,7 @@ def test_disabled_reasons_slab_trajectory_large(fresh):
     time.sleep(0.4)
     assert drv.execute_script("return window.__mace.doc().kind") == "trajectory"
     assert drv.execute_script(reason, "build.symModeSym") == "Trajectories are view-only. Use Edit This Step"
-    assert drv.execute_script(reason, "select.all") == "Trajectories are view-only. Use Edit This Step"
+    assert drv.execute_script(reason, "select.all") == ""
     drv.execute_script("window.__mace.closeAll()")
     # more than 5000 atoms: view-only, with the reason
     import ase.io
@@ -554,9 +554,9 @@ def test_first_edit_is_one_request(fresh):
     edit(drv, "replace", {"indices": [0], "element": "K"})
     wait_idle(drv)
     reqs = H.requests_since(drv, t, "/api/")
-    # the profile's own debounced saves (Recent, layout: polish P2) are not part of the edit
+    # exactly one edit request; background traffic (profile saves, explorer refreshes) is not part of the edit
     names = [r["name"].split("/api/")[1] for r in reqs]
-    assert [n for n in names if n.split("?")[0] not in ("profile", "docprefs", "settings")] == ["edit/op"], reqs
+    assert [n for n in names if n.split("?")[0].startswith("edit/")] == ["edit/op"], reqs
     st = ed_state(drv)
     assert st["session"] and st["rows"][0] == "Opened NaCl.cif" and st["dirty"]
     no_errors(drv)
@@ -680,20 +680,23 @@ def test_session_evicted_404_recovery(fresh):
     no_errors(drv)
 
 
-def test_classic_panel_still_edits(fresh):
+def test_editing_without_the_classic_panel(fresh):
+    """The 1.1.x card "More editing (classic)" is gone; its Add atom is the Add tool, its Undo Edit > Undo."""
     drv = fresh[0]
     open_doc(drv, "structures/MgO.cif")
-    assert "more editing (classic)" in drv.find_element("id", "inspector").text.lower()
-    drv.execute_script("window.__mace.run('build.symModeP1')")
-    drv.execute_script("""document.querySelector('#e-element').value = 'Li';
-        ['#e-x', '#e-y', '#e-z'].forEach((id) => document.querySelector(id).value = '0.25');
-        document.querySelector('#e-add').click()""")
-    H.wait(drv, "return document.querySelector('#e-counts').textContent.startsWith('9 atoms')")
+    assert "more editing (classic)" not in drv.find_element("id", "inspector").text.lower()
+    drv.execute_script("window.__mace.run('build.symModeP1'); window.__mace.run('tool.add'); window.__mace.editor.E.tools.setElement('Li')")
+    cell = drv.execute_script("return window.__mace.editor.doc().structure.cell")
+    c = [sum(v[k] for v in cell) / 2 for k in range(3)]
+    H.wait(drv, "const s = window.__mace.viewport.camera().screenOf(arguments[0]); return Number.isFinite(s[0]) && Number.isFinite(s[1])", 15, c)
+    x, y = drv.execute_script("return window.__mace.viewport.camera().screenOf(arguments[0])", c)
+    H.click_at(drv, x + 3, y - 2)
+    H.wait(drv, "return window.__mace.editor.doc().n === 9")
     wait_idle(drv)
     assert ed_state(drv)["rows"][-1] == "Add Li"
     assert drv.execute_script("return window.__mace.viewport.displayed()") > 9
-    drv.execute_script("document.querySelector('#e-undo').click()")
-    H.wait(drv, "return document.querySelector('#e-counts').textContent.startsWith('8 atoms')")
+    drv.execute_script("window.__mace.run('tool.select'); window.__mace.run('edit.undo')")
+    H.wait(drv, "return window.__mace.editor.doc().n === 8")
     no_errors(drv)
 
 
@@ -750,7 +753,8 @@ def test_tunnel_loss_banner_wording(tmp_path):
         H.wait(drv, "const b = document.querySelector('#conn-banner'); return !b.classList.contains('hidden')", 45)
         text = drv.execute_script("return document.querySelector('#conn-banner').textContent")
         assert text.startswith("Lost the connection to the MACE server. Reconnecting"), text
-        assert "ssh -N " in text
+        # no login host known here: the sentence without a command (U-182), never the placeholder LOGIN_HOST
+        assert text.endswith("If the ssh tunnel closed, rerun it.") and "LOGIN_HOST" not in text, text
     finally:
         drv.quit()
         if proc.poll() is None:
@@ -2053,11 +2057,11 @@ def test_save_all_and_revert(fresh):
     no_errors(drv)
 
 
-def test_classic_save_cif_uses_save_as(fresh):
+def test_save_cif_uses_save_as(fresh):
     drv = fresh[0]
     open_doc(drv, "structures/MgO.cif")
     t = H.now_ms(drv)
-    drv.execute_script("document.getElementById('e-save').click()")
+    drv.execute_script("window.__mace.run('file.saveAs')")         # the classic card's Save CIF: File > Save As...
     dialog_open(drv, "save-as")
     assert not H.requests_since(drv, t, "save_cif")
     press_button(drv, "save-as", "cancel")

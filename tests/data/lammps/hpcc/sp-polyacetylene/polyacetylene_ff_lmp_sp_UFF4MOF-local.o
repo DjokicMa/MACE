@@ -1,0 +1,9 @@
+mace run: polyacetylene_ff_lmp_sp_UFF4MOF on dev-amd24 (4 ranks, timeout 30m00s), started 2026-11-13T17:13:01
+mace run: job script <scratch>/mace117-pl-hpcc/sp-polyacetylene/run/.mace_local/polyacetylene_ff_lmp_sp_UFF4MOF.sh
+mace run: session 1075756; if mace run itself is killed, stop the job with: pkill -s 1075756
+submit directory: 
+<scratch>/mace117-pl-hpcc/sp-polyacetylene/run
+mace: running the submitting install <scratch>/wt-117-pl-hpcc (the login shell set MACE_HOME=<home>/bin/CRYSTAL/reorganization)
+scratch: removed <scratch>/mace117-pl-hpcc/sp-polyacetylene/scr/lammps/polyacetylene_ff_lmp_sp_UFF4MOF after the run (--scratch)
+mace run: no completion callback (local run on dev-amd24)
+mace run: completed after 0m05s

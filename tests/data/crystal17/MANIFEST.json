@@ -1,0 +1,617 @@
+{
+ "about": "CRYSTAL17 outputs of the example suite's decks (README.md). files: each file's sha256 and size as committed, the sha256 of its content (unpacked, after cube thinning) and of the file the run wrote; decks: the sha256 of the suite deck beside the twin output (same_as_suite_deck).",
+ "crystal": {
+  "banner": "CRYSTAL17 public : 1.0.2 - March 1st, 2018",
+  "build": "standard (Pcrystal, Pproperties)",
+  "module": "CRYSTAL/17-intel-2023a-1.0.2"
+ },
+ "files": {
+  "1-porous/SOD/SP/SOD_sp.d12": {
+   "bytes": 366,
+   "content_sha256": "6de06e9901e04b03e9ae00e274453312c4a2140a8dc42b49779307c4e507a89d",
+   "run_file": "sod_sp/SOD_sp.d12",
+   "run_file_sha256": "6de06e9901e04b03e9ae00e274453312c4a2140a8dc42b49779307c4e507a89d",
+   "same_as_suite_deck": true,
+   "sha256": "6de06e9901e04b03e9ae00e274453312c4a2140a8dc42b49779307c4e507a89d",
+   "suite_deck_sha256": "6de06e9901e04b03e9ae00e274453312c4a2140a8dc42b49779307c4e507a89d"
+  },
+  "1-porous/SOD/SP/SOD_sp.out": {
+   "bytes": 8110,
+   "content_sha256": "ac316a8e7869e2082077baafbef93c3660ff676e2e3a56b012e62dc66b2bc385",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "sod_sp/SOD_sp.out",
+   "run_file_sha256": "6f8554ccc693b0845e5aef98031701cfedf9e92f46a84d17bb39777a6dfa3400",
+   "sha256": "ac316a8e7869e2082077baafbef93c3660ff676e2e3a56b012e62dc66b2bc385"
+  },
+  "2-dense-3d/diamond/BAND/diamond_band.BAND.DAT.xz": {
+   "bytes": 45780,
+   "content_sha256": "365745b85d11944d108cf70807939db3eda907ac5624191f499f6b8bf06a2eb7",
+   "run_file": "dia_sp/diamond_band.BAND.DAT",
+   "run_file_sha256": "365745b85d11944d108cf70807939db3eda907ac5624191f499f6b8bf06a2eb7",
+   "sha256": "68065766ead9339d121b08d1f5db041a3cc32080962d1fa5d6c4ddbc25fd5f26"
+  },
+  "2-dense-3d/diamond/BAND/diamond_band.d3": {
+   "bytes": 174,
+   "content_sha256": "2e4734f50c6aaf51610bd7e0b7be8f6d7d4651b9f2800e812e4460e4918efb0f",
+   "run_file": "dia_sp/diamond_band.d3",
+   "run_file_sha256": "2e4734f50c6aaf51610bd7e0b7be8f6d7d4651b9f2800e812e4460e4918efb0f",
+   "same_as_suite_deck": true,
+   "sha256": "2e4734f50c6aaf51610bd7e0b7be8f6d7d4651b9f2800e812e4460e4918efb0f",
+   "suite_deck_sha256": "2e4734f50c6aaf51610bd7e0b7be8f6d7d4651b9f2800e812e4460e4918efb0f"
+  },
+  "2-dense-3d/diamond/BAND/diamond_band.f25.xz": {
+   "bytes": 60244,
+   "content_sha256": "a82869e434128eefe582f548c6509f8cd52c7692b3b7bbcf5bc0ec6ad7eabaff",
+   "run_file": "dia_sp/diamond_band.f25",
+   "run_file_sha256": "a82869e434128eefe582f548c6509f8cd52c7692b3b7bbcf5bc0ec6ad7eabaff",
+   "sha256": "e70b4360ba318c32efe8fc9a0bb82cb77546065f28baf69939cd9a272c21b611"
+  },
+  "2-dense-3d/diamond/BAND/diamond_band.out.xz": {
+   "bytes": 3472,
+   "content_sha256": "ca3df54b250e96964f09808d7207664ce7b62911cf2a04216c2358525c2c231c",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_sp/diamond_band.out",
+   "run_file_sha256": "b63ea3efe6f5990d88cf2f14eed5554bbfb105d866d07ed23d7d9ca5fe98862c",
+   "sha256": "d9339b4047c96d6eb8bcbcaa324bd7061ae0adbcc9acead7189b8c3dd55ee67e"
+  },
+  "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential.d3": {
+   "bytes": 23,
+   "content_sha256": "0b84f21ed9daf27baf5c7aacffacdfdee65ddcf2c4b4421ccd09c63575c9c102",
+   "run_file": "dia_sp/diamond_charge+potential.d3",
+   "run_file_sha256": "0b84f21ed9daf27baf5c7aacffacdfdee65ddcf2c4b4421ccd09c63575c9c102",
+   "same_as_suite_deck": true,
+   "sha256": "0b84f21ed9daf27baf5c7aacffacdfdee65ddcf2c4b4421ccd09c63575c9c102",
+   "suite_deck_sha256": "0b84f21ed9daf27baf5c7aacffacdfdee65ddcf2c4b4421ccd09c63575c9c102"
+  },
+  "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential.out": {
+   "bytes": 9376,
+   "content_sha256": "8729dacf094a51ac36cd8a391f954e9dd032f607badb0be6ed40939afd396b0e",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_sp/diamond_charge+potential.out",
+   "run_file_sha256": "64d5b8a23a7144ee0d51421d3f6bc47f26f260cee0f5ddc4428d302fd9989c74",
+   "sha256": "8729dacf094a51ac36cd8a391f954e9dd032f607badb0be6ed40939afd396b0e"
+  },
+  "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential_DENS.CUBE.xz": {
+   "bytes": 164856,
+   "content_sha256": "240f87c32e3277dd61b2ebe536cd30ce3f5137c9dd3489092c3a92a917cb206a",
+   "note": "grid decimated by 2 along each axis",
+   "run_file": "dia_sp/diamond_charge+potential_DENS.CUBE",
+   "run_file_sha256": "9a630f2f385d42232131543ee6f91c4c47b69e64179bf6b0c502910c9488d229",
+   "sha256": "09f36cb50e381edb7e30c3b065f1fb064c36e09909450ec8cf6ae32602ffa44b"
+  },
+  "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential_POT.CUBE.xz": {
+   "bytes": 165504,
+   "content_sha256": "c0f3507c2e1c57788d555668d6004ed107faf005d5f91e50f6455797bb81ca44",
+   "note": "grid decimated by 2 along each axis",
+   "run_file": "dia_sp/diamond_charge+potential_POT.CUBE",
+   "run_file_sha256": "b98981e60a4e3c36b427bafbb55919c6e44f30d7bd76d88026831ba43d36254b",
+   "sha256": "dfc61cb1d38ba4f4c9b56e625e0591f9040795d7b2b9513fee3c9e92089451d2"
+  },
+  "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential_SPIN.CUBE.xz": {
+   "bytes": 173828,
+   "content_sha256": "7c4b315ceea25ab0a12cb03954e4ab7c57a87331f8c452f7a019bafd9d3cef1c",
+   "note": "grid decimated by 2 along each axis",
+   "run_file": "dia_sp/diamond_charge+potential_SPIN.CUBE",
+   "run_file_sha256": "d499ac0389f345e06d67a7b2c657fe3123801b33a60899fc699ade4f2b724991",
+   "sha256": "388e105c10c942564109eec24842d528dab3ba8307124a005bd2abba2ea1c47d"
+  },
+  "2-dense-3d/diamond/CPHF/diamond_cphf.d12": {
+   "bytes": 936,
+   "content_sha256": "d39f2b9e998afb868d16a9861a7525e078f7e6011110bc6afef2803f4885d6f8",
+   "run_file": "dia_cphf/diamond_cphf.d12",
+   "run_file_sha256": "d39f2b9e998afb868d16a9861a7525e078f7e6011110bc6afef2803f4885d6f8",
+   "same_as_suite_deck": true,
+   "sha256": "d39f2b9e998afb868d16a9861a7525e078f7e6011110bc6afef2803f4885d6f8",
+   "suite_deck_sha256": "d39f2b9e998afb868d16a9861a7525e078f7e6011110bc6afef2803f4885d6f8"
+  },
+  "2-dense-3d/diamond/CPHF/diamond_cphf.out.xz": {
+   "bytes": 8080,
+   "content_sha256": "020ba3bd5ab1e84bc8f9c83a9c216f88486f7cebb14605f215076e798435fec6",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_cphf/diamond_cphf.out",
+   "run_file_sha256": "34f68cc52a4f3bc0fcb2811946564efd49b769b3f9a02433e377aa5963f279cf",
+   "sha256": "198d65b46c8ebb133e1c3a5214b8c20b377dd8a64d8658ea5f155dac20d619db"
+  },
+  "2-dense-3d/diamond/DOSS/diamond_doss.DOSS.DAT.xz": {
+   "bytes": 19576,
+   "content_sha256": "42e048b1ef131d6ff1a63a81d942899c37db97763c5539b1dc9e0b4a845659e0",
+   "run_file": "dia_sp/diamond_doss.DOSS.DAT",
+   "run_file_sha256": "42e048b1ef131d6ff1a63a81d942899c37db97763c5539b1dc9e0b4a845659e0",
+   "sha256": "b2abf1bc54e9fd8d6c71e8111d8d74625bef94381461b433129da9b817c63c34"
+  },
+  "2-dense-3d/diamond/DOSS/diamond_doss.d3": {
+   "bytes": 321,
+   "content_sha256": "caa9e0fc5894172c65f0f8e5c73c63cce838c4f3f59af27744b776520bd93561",
+   "run_file": "dia_sp/diamond_doss.d3",
+   "run_file_sha256": "caa9e0fc5894172c65f0f8e5c73c63cce838c4f3f59af27744b776520bd93561",
+   "same_as_suite_deck": true,
+   "sha256": "caa9e0fc5894172c65f0f8e5c73c63cce838c4f3f59af27744b776520bd93561",
+   "suite_deck_sha256": "caa9e0fc5894172c65f0f8e5c73c63cce838c4f3f59af27744b776520bd93561"
+  },
+  "2-dense-3d/diamond/DOSS/diamond_doss.out.xz": {
+   "bytes": 4448,
+   "content_sha256": "6477ec67c11a590301d78d87bd29fd19ae5639963c8e852a3162c41860ef9717",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_sp/diamond_doss.out",
+   "run_file_sha256": "9f9fbe607eb7f190980ef1e1267ef97790185a905705fcb8885ec97866536e43",
+   "sha256": "af525b2759fbd0cdba78298ec0fbc433e73ed9808283ea00cf387cf6c39acdcf"
+  },
+  "2-dense-3d/diamond/ELASTIC/diamond_elastic.ELASINFO.DAT": {
+   "bytes": 2281,
+   "content_sha256": "4d3ca3f8c31986b86a7b98d30a16c6f7bd97b0cd68847d1408782b1df0e24c97",
+   "run_file": "dia_elastic/diamond_elastic.ELASINFO.DAT",
+   "run_file_sha256": "4d3ca3f8c31986b86a7b98d30a16c6f7bd97b0cd68847d1408782b1df0e24c97",
+   "sha256": "4d3ca3f8c31986b86a7b98d30a16c6f7bd97b0cd68847d1408782b1df0e24c97"
+  },
+  "2-dense-3d/diamond/ELASTIC/diamond_elastic.d12": {
+   "bytes": 944,
+   "content_sha256": "84d5efe19d64571429807800b260a0783650d01e99585898bae0e8de98b7b585",
+   "run_file": "dia_elastic/diamond_elastic.d12",
+   "run_file_sha256": "84d5efe19d64571429807800b260a0783650d01e99585898bae0e8de98b7b585",
+   "same_as_suite_deck": true,
+   "sha256": "84d5efe19d64571429807800b260a0783650d01e99585898bae0e8de98b7b585",
+   "suite_deck_sha256": "84d5efe19d64571429807800b260a0783650d01e99585898bae0e8de98b7b585"
+  },
+  "2-dense-3d/diamond/ELASTIC/diamond_elastic.out.xz": {
+   "bytes": 8724,
+   "content_sha256": "987a041ccdd280b29caf71d72b18edc4f3d4fca8c5ee75bd666da9e7f9df9d8d",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_elastic/diamond_elastic.out",
+   "run_file_sha256": "a160d7f8e3bbd1549f245cb26bdad0aca16d6a765f70d20430e84b4861ef5e04",
+   "sha256": "fa481ad1b0218f6419ada034591d87b9f6280dc2223402d8576c780e2a043a27"
+  },
+  "2-dense-3d/diamond/EOS/diamond_eos.EOSINFO.DAT": {
+   "bytes": 968,
+   "content_sha256": "3a60f27498639c0f3ace49c7a83ca704b597462d0c7476c6443f5ab6b545dac1",
+   "run_file": "dia_eos/diamond_eos.EOSINFO.DAT",
+   "run_file_sha256": "3a60f27498639c0f3ace49c7a83ca704b597462d0c7476c6443f5ab6b545dac1",
+   "sha256": "3a60f27498639c0f3ace49c7a83ca704b597462d0c7476c6443f5ab6b545dac1"
+  },
+  "2-dense-3d/diamond/EOS/diamond_eos.d12": {
+   "bytes": 934,
+   "content_sha256": "adbb3ee5221f9c49dc8e739637611d25980a82bb6672bfc3cb673eaeaa9c424d",
+   "run_file": "dia_eos/diamond_eos.d12",
+   "run_file_sha256": "adbb3ee5221f9c49dc8e739637611d25980a82bb6672bfc3cb673eaeaa9c424d",
+   "same_as_suite_deck": true,
+   "sha256": "adbb3ee5221f9c49dc8e739637611d25980a82bb6672bfc3cb673eaeaa9c424d",
+   "suite_deck_sha256": "adbb3ee5221f9c49dc8e739637611d25980a82bb6672bfc3cb673eaeaa9c424d"
+  },
+  "2-dense-3d/diamond/EOS/diamond_eos.out.xz": {
+   "bytes": 19516,
+   "content_sha256": "35c1270a4db88e216233f106ef1438d8ad330e472ba2d1cd8a5a6a927100aa2d",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_eos/diamond_eos.out",
+   "run_file_sha256": "86bc05c339fd0b39f8163f0479ff92b4c5b1237de9d2c4d1da1cffd3ba32d1ee",
+   "sha256": "edaa1cfd421889455551f42385367a8660d7f3d979bbf051caabc8b0047d7d1d"
+  },
+  "2-dense-3d/diamond/FREQ/diamond_freq.d12": {
+   "bytes": 1027,
+   "content_sha256": "04b10340b8370a8945506bce9cd16cdd04d654072ca8951465ceefa37eeae196",
+   "run_file": "FREQ/diamond_freq.d12",
+   "run_file_sha256": "04b10340b8370a8945506bce9cd16cdd04d654072ca8951465ceefa37eeae196",
+   "same_as_suite_deck": true,
+   "sha256": "04b10340b8370a8945506bce9cd16cdd04d654072ca8951465ceefa37eeae196",
+   "suite_deck_sha256": "04b10340b8370a8945506bce9cd16cdd04d654072ca8951465ceefa37eeae196"
+  },
+  "2-dense-3d/diamond/FREQ/diamond_freq.out.xz": {
+   "bytes": 18852,
+   "content_sha256": "7a14ac501a1d38d1c66717394ceca5a40b1b8107d0d5501e44439c87cdf126ba",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "FREQ/diamond_freq.out",
+   "run_file_sha256": "929278a3277be56ddac636d1603a01e6bd34c63e110a2d3c32c304e6ec2e0113",
+   "sha256": "f73df54ea5950b223d4169f0ae0da485f03c2385e346624511eced39558991ae"
+  },
+  "2-dense-3d/diamond/FREQ/diamond_freq_IRSPEC.DAT.xz": {
+   "bytes": 10752,
+   "content_sha256": "ea5a5c0f4e97fceb736d1368816337520cfd43bc1635b397651c2ab37c8889f2",
+   "run_file": "FREQ/diamond_freq_IRSPEC.DAT",
+   "run_file_sha256": "ea5a5c0f4e97fceb736d1368816337520cfd43bc1635b397651c2ab37c8889f2",
+   "sha256": "9c8f6652647e5e38243cc8e76236b97681aeda924e3ef92ccf6268ba6f9f3f41"
+  },
+  "2-dense-3d/diamond/FREQ/diamond_freq_RAMSPEC.DAT.xz": {
+   "bytes": 72752,
+   "content_sha256": "b846ca31e4468995946456610c801d03bb27ec1e2be5770a6abfd40bd7c1fd96",
+   "run_file": "FREQ/diamond_freq_RAMSPEC.DAT",
+   "run_file_sha256": "b846ca31e4468995946456610c801d03bb27ec1e2be5770a6abfd40bd7c1fd96",
+   "sha256": "f34b26d6e2ee8e7a12e2a8598c824cda05bd5ffee1eeb70b291893b1bae52d7e"
+  },
+  "2-dense-3d/diamond/OPT/diamond_opt.d12": {
+   "bytes": 1033,
+   "content_sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+   "run_file": "dia_opt/diamond_opt.d12",
+   "run_file_sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+   "same_as_suite_deck": true,
+   "sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a",
+   "suite_deck_sha256": "ecb68edf674243095091b0b43df639e8edc1a8e2a111cab9c2b9687f0c00e23a"
+  },
+  "2-dense-3d/diamond/OPT/diamond_opt.out.xz": {
+   "bytes": 8728,
+   "content_sha256": "6c741fd9421d372cbb9662933fb924d1cdaff2a425cc256647f127fac5f61c38",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_opt/diamond_opt.out",
+   "run_file_sha256": "92e0c60b0ef1477279461604eba1a44915c4f08a93230f4ab49df4d3466ff090",
+   "sha256": "bd8a67164b2d7a27f27605f8f269d462fda56558613b6589da1f0afbf98b50f6"
+  },
+  "2-dense-3d/diamond/ORBITALS/diamond_orbitals.d3": {
+   "bytes": 51,
+   "content_sha256": "2e4a335edfb47a598faadf9a64882d4215a76718c1976fa4210712df8d4300f1",
+   "run_file": "dia_sp/diamond_orbitals.d3",
+   "run_file_sha256": "2e4a335edfb47a598faadf9a64882d4215a76718c1976fa4210712df8d4300f1",
+   "same_as_suite_deck": true,
+   "sha256": "2e4a335edfb47a598faadf9a64882d4215a76718c1976fa4210712df8d4300f1",
+   "suite_deck_sha256": "2e4a335edfb47a598faadf9a64882d4215a76718c1976fa4210712df8d4300f1"
+  },
+  "2-dense-3d/diamond/ORBITALS/diamond_orbitals.out": {
+   "bytes": 9730,
+   "content_sha256": "954151de52140ec9619bcccbb60935a663c13b634281a74d197f7b7b5815cf46",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_sp/diamond_orbitals.out",
+   "run_file_sha256": "2e8edd766f77a1ef5882a136cf90ad2c29fc296538d72e4d21baa325db731513",
+   "sha256": "954151de52140ec9619bcccbb60935a663c13b634281a74d197f7b7b5815cf46"
+  },
+  "2-dense-3d/diamond/ORBITALS/diamond_orbitals_orb_00001_K000_real.molden.xz": {
+   "bytes": 2136,
+   "content_sha256": "42b1e92d7f6299af3f250612746a178785c48d78a2c824877b173c48f00263dd",
+   "run_file": "dia_sp/diamond_orbitals_orb_00001_K000_real.molden",
+   "run_file_sha256": "42b1e92d7f6299af3f250612746a178785c48d78a2c824877b173c48f00263dd",
+   "sha256": "10814c6c40193955606f9b491a6d4a830f3e3aff7e02012eb3adbb782078297d"
+  },
+  "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.PHONBANDS.DAT.xz": {
+   "bytes": 5376,
+   "content_sha256": "0a41750a52c53b7c5754440fcb063dcdb574b2ff8de1ca98af0de197d75db7e3",
+   "run_file": "PHONON_BAND/diamond_phonon_band.PHONBANDS.DAT",
+   "run_file_sha256": "0a41750a52c53b7c5754440fcb063dcdb574b2ff8de1ca98af0de197d75db7e3",
+   "sha256": "9608e8eed7fa0a34634a3a170b1e77539846069697d46790399f96660bf6fa0b"
+  },
+  "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.d12": {
+   "bytes": 1113,
+   "content_sha256": "c2dfe6a56ae4627c8bf14cf2df583575d22f41434f7e465c4e777096281b19d2",
+   "run_file": "PHONON_BAND/diamond_phonon_band.d12",
+   "run_file_sha256": "c2dfe6a56ae4627c8bf14cf2df583575d22f41434f7e465c4e777096281b19d2",
+   "same_as_suite_deck": true,
+   "sha256": "c2dfe6a56ae4627c8bf14cf2df583575d22f41434f7e465c4e777096281b19d2",
+   "suite_deck_sha256": "c2dfe6a56ae4627c8bf14cf2df583575d22f41434f7e465c4e777096281b19d2"
+  },
+  "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.f25": {
+   "bytes": 29425,
+   "content_sha256": "e01af8a6a37059620e5f893bcbb8e4faa0d63cf39c24adbcec746ace781075ab",
+   "run_file": "PHONON_BAND/diamond_phonon_band.f25",
+   "run_file_sha256": "e01af8a6a37059620e5f893bcbb8e4faa0d63cf39c24adbcec746ace781075ab",
+   "sha256": "e01af8a6a37059620e5f893bcbb8e4faa0d63cf39c24adbcec746ace781075ab"
+  },
+  "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.out.xz": {
+   "bytes": 30860,
+   "content_sha256": "6c71129379540309a199c47e23cfc09ee620120c824173b428450df85aa88cb4",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "PHONON_BAND/diamond_phonon_band.out",
+   "run_file_sha256": "76a9793840cb9ce51da73c339171a6ec73e7e6b054166252b766f75d9b6af733",
+   "sha256": "c71e6281a364e3fb6a284dc00e4ef6ff62e9ed29388cb3a56c72f1f9dcec1319"
+  },
+  "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.PHONDOS.DAT": {
+   "bytes": 9923,
+   "content_sha256": "0a588f9b124487dcd023a2f53b1123485815106fd938f5c5edbe8ad66f1eb9e0",
+   "run_file": "PHONON_DOS/diamond_phonon_dos.PHONDOS.DAT",
+   "run_file_sha256": "0a588f9b124487dcd023a2f53b1123485815106fd938f5c5edbe8ad66f1eb9e0",
+   "sha256": "0a588f9b124487dcd023a2f53b1123485815106fd938f5c5edbe8ad66f1eb9e0"
+  },
+  "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.d12": {
+   "bytes": 1012,
+   "content_sha256": "70ab3b163325074b4d64b2d101ea72b104704c6b8f3b6c3a4ecae1bc07fcc7c8",
+   "run_file": "PHONON_DOS/diamond_phonon_dos.d12",
+   "run_file_sha256": "70ab3b163325074b4d64b2d101ea72b104704c6b8f3b6c3a4ecae1bc07fcc7c8",
+   "same_as_suite_deck": true,
+   "sha256": "70ab3b163325074b4d64b2d101ea72b104704c6b8f3b6c3a4ecae1bc07fcc7c8",
+   "suite_deck_sha256": "70ab3b163325074b4d64b2d101ea72b104704c6b8f3b6c3a4ecae1bc07fcc7c8"
+  },
+  "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.f25": {
+   "bytes": 2545,
+   "content_sha256": "9ab9d51bc4b2d150c798ca18a4a5be172188c310ad850890f1d479e8cc5e2d46",
+   "run_file": "PHONON_DOS/diamond_phonon_dos.f25",
+   "run_file_sha256": "9ab9d51bc4b2d150c798ca18a4a5be172188c310ad850890f1d479e8cc5e2d46",
+   "sha256": "9ab9d51bc4b2d150c798ca18a4a5be172188c310ad850890f1d479e8cc5e2d46"
+  },
+  "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.out.xz": {
+   "bytes": 13152,
+   "content_sha256": "d8d6fcbdcbf321dc4b4981b02c28dbb235a47f9701e7d2097dfd7818393c8c93",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "PHONON_DOS/diamond_phonon_dos.out",
+   "run_file_sha256": "d57790f04405ecb79060f6d94073a02fa42dcb55c0597413b922779911e4f46b",
+   "sha256": "3c963a61f97d18b16e2c962d79c01d0acb4992d8b5b746494b8c0c71d86cc984"
+  },
+  "2-dense-3d/diamond/QHA/diamond_qha.EOSINFO.DAT": {
+   "bytes": 3348,
+   "content_sha256": "c921661ea25029e052c3b3f820b437d9839c1152bd6664a34cfe7e5f8c8ab90c",
+   "run_file": "dia_qha/diamond_qha.EOSINFO.DAT",
+   "run_file_sha256": "c921661ea25029e052c3b3f820b437d9839c1152bd6664a34cfe7e5f8c8ab90c",
+   "sha256": "c921661ea25029e052c3b3f820b437d9839c1152bd6664a34cfe7e5f8c8ab90c"
+  },
+  "2-dense-3d/diamond/QHA/diamond_qha.d12": {
+   "bytes": 935,
+   "content_sha256": "4a72d1d990b70547ce025945d39b2d0ee94605cf717fa56b962b83e51ec91d08",
+   "run_file": "dia_qha/diamond_qha.d12",
+   "run_file_sha256": "4a72d1d990b70547ce025945d39b2d0ee94605cf717fa56b962b83e51ec91d08",
+   "same_as_suite_deck": true,
+   "sha256": "4a72d1d990b70547ce025945d39b2d0ee94605cf717fa56b962b83e51ec91d08",
+   "suite_deck_sha256": "4a72d1d990b70547ce025945d39b2d0ee94605cf717fa56b962b83e51ec91d08"
+  },
+  "2-dense-3d/diamond/QHA/diamond_qha.out.xz": {
+   "bytes": 46164,
+   "content_sha256": "2b1969c17c59bf7d153dc22c302892fade62f3464e09001410b5a4a0e9aa6029",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_qha/diamond_qha.out",
+   "run_file_sha256": "ea6928e5a17f149bb826d05bdc60daff8a56035b55ee9f588867f266550964fd",
+   "sha256": "dfa1caf63cf555c6f05da242c7d47e83fc1a7f02b745aec9f262d16e6bff33d2"
+  },
+  "2-dense-3d/diamond/SP/diamond_sp.d12": {
+   "bytes": 926,
+   "content_sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+   "run_file": "dia_sp/diamond_sp.d12",
+   "run_file_sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+   "same_as_suite_deck": true,
+   "sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6",
+   "suite_deck_sha256": "7c707d07b2271f06c40b23dde6e04ca2bb51989428538999ef374ac84ee178a6"
+  },
+  "2-dense-3d/diamond/SP/diamond_sp.out.xz": {
+   "bytes": 6888,
+   "content_sha256": "c6208daaaf71e690e21b48c4ac386ec59b4e9011fbf2b436f813a34ab12cbd70",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_sp/diamond_sp.out",
+   "run_file_sha256": "e03bd4fa213da71af601b409bbf1688626f732c72feb05712b7d87565a14c449",
+   "sha256": "48da952daade6b1e7751a3a81490517505f2e1dd97b0f2d5597c481872b50f3c"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.KAPPA.DAT.xz": {
+   "bytes": 196312,
+   "content_sha256": "c1a2d1a81fde04afe396b8e4785d7bc08b2029565aefc70f2ab22cfc95d423bf",
+   "run_file": "dia_sp/diamond_transport.KAPPA.DAT",
+   "run_file_sha256": "c1a2d1a81fde04afe396b8e4785d7bc08b2029565aefc70f2ab22cfc95d423bf",
+   "sha256": "769e215def2a753fa7896e0760e18ed06f67c6334c2f11b2dda123fe6b515c6c"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.SEEBECK.DAT.xz": {
+   "bytes": 158192,
+   "content_sha256": "430193c9aee4f43d51c210446ee1c07554df6463150c99cdc0c50d66296df127",
+   "run_file": "dia_sp/diamond_transport.SEEBECK.DAT",
+   "run_file_sha256": "430193c9aee4f43d51c210446ee1c07554df6463150c99cdc0c50d66296df127",
+   "sha256": "aae9898edac6997aacbbaed41ad2be4a00b212d1bf6fedd798f82e09b4cd5f24"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.SIGMA.DAT.xz": {
+   "bytes": 195516,
+   "content_sha256": "f7a3f45a273674c6b3c6596de00994f841ccf5e9c2bf8408061031f6c7039b1c",
+   "run_file": "dia_sp/diamond_transport.SIGMA.DAT",
+   "run_file_sha256": "f7a3f45a273674c6b3c6596de00994f841ccf5e9c2bf8408061031f6c7039b1c",
+   "sha256": "e21de659849b60bed915d31a9556ad0cd01a9dc1e20cef9d88b2c49feafa7e0a"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.SIGMAS.DAT.xz": {
+   "bytes": 203964,
+   "content_sha256": "2e0751a0a79f16b6d4547edf04e1491acfd3aea9953c853d511df9543ca34bf4",
+   "run_file": "dia_sp/diamond_transport.SIGMAS.DAT",
+   "run_file_sha256": "2e0751a0a79f16b6d4547edf04e1491acfd3aea9953c853d511df9543ca34bf4",
+   "sha256": "adf57d7df55d6f190fc5ebf035e08e6ec1411a3981ff6cae72a1a321b7b3bc37"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.TDF.DAT.xz": {
+   "bytes": 19232,
+   "content_sha256": "6a5adb6b45aa8fda5b95dcf69966bbe00c9952f59ceb2681a8722dfdf67f40df",
+   "run_file": "dia_sp/diamond_transport.TDF.DAT",
+   "run_file_sha256": "6a5adb6b45aa8fda5b95dcf69966bbe00c9952f59ceb2681a8722dfdf67f40df",
+   "sha256": "ee1399194af6def8b17780d5cb5f7e33432223fd976145284ca6c7331fd968e1"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.d3": {
+   "bytes": 159,
+   "content_sha256": "5c1a79cc56904d2acecc81c5d95594a9a9ba28281975cbd98b27e3b54feb2925",
+   "run_file": "dia_sp/diamond_transport.d3",
+   "run_file_sha256": "5c1a79cc56904d2acecc81c5d95594a9a9ba28281975cbd98b27e3b54feb2925",
+   "same_as_suite_deck": true,
+   "sha256": "5c1a79cc56904d2acecc81c5d95594a9a9ba28281975cbd98b27e3b54feb2925",
+   "suite_deck_sha256": "5c1a79cc56904d2acecc81c5d95594a9a9ba28281975cbd98b27e3b54feb2925"
+  },
+  "2-dense-3d/diamond/TRANSPORT/diamond_transport.out.xz": {
+   "bytes": 8432,
+   "content_sha256": "b92ddb7fa99ae3f9139f806240655146986d845e7171f70a37b302d17865a2d7",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "dia_sp/diamond_transport.out",
+   "run_file_sha256": "11693b316eeefa7f8f4f260e83b83fb294f562e34662eba06ddbbd88cb1bb574",
+   "sha256": "3a8cbba2894a582e5f35f80578106214488724f15688fba8668e5ca91737beea"
+  },
+  "3-slab-2d/hBN/SP/hBN_sp.d12": {
+   "bytes": 343,
+   "content_sha256": "7edcb87eee6e24666a48ac79d7fbcf87674f63eaf78adf574955950f04e5cbe2",
+   "run_file": "hbn_sp/hBN_sp.d12",
+   "run_file_sha256": "7edcb87eee6e24666a48ac79d7fbcf87674f63eaf78adf574955950f04e5cbe2",
+   "same_as_suite_deck": true,
+   "sha256": "7edcb87eee6e24666a48ac79d7fbcf87674f63eaf78adf574955950f04e5cbe2",
+   "suite_deck_sha256": "7edcb87eee6e24666a48ac79d7fbcf87674f63eaf78adf574955950f04e5cbe2"
+  },
+  "3-slab-2d/hBN/SP/hBN_sp.out": {
+   "bytes": 6802,
+   "content_sha256": "17760e73955c0293070999763c6608be6c7cc26a3a032b96322bd171aa0926be",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "hbn_sp/hBN_sp.out",
+   "run_file_sha256": "fa05b26f580838a0208d6e2bc9bd5d18c114a39dd65c9e3b0688728cc93489b0",
+   "sha256": "17760e73955c0293070999763c6608be6c7cc26a3a032b96322bd171aa0926be"
+  },
+  "4-polymer-1d/polyacetylene/SP/polyacetylene_sp.d12": {
+   "bytes": 444,
+   "content_sha256": "981476e54a959c3f540600f37994bc5fde091d2afc1ddbea3cf4c29af83e3d97",
+   "run_file": "pa_sp/polyacetylene_sp.d12",
+   "run_file_sha256": "981476e54a959c3f540600f37994bc5fde091d2afc1ddbea3cf4c29af83e3d97",
+   "same_as_suite_deck": true,
+   "sha256": "981476e54a959c3f540600f37994bc5fde091d2afc1ddbea3cf4c29af83e3d97",
+   "suite_deck_sha256": "981476e54a959c3f540600f37994bc5fde091d2afc1ddbea3cf4c29af83e3d97"
+  },
+  "4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out": {
+   "bytes": 6871,
+   "content_sha256": "562496159142b28582b9c66b45c7da618d99bdb7a8510821e0b5fdf84e3c5e5d",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "pa_sp/polyacetylene_sp.out",
+   "run_file_sha256": "4540c65d0adc1244341f3efd84539a5ffa657e666b52660b275207da49290312",
+   "sha256": "562496159142b28582b9c66b45c7da618d99bdb7a8510821e0b5fdf84e3c5e5d"
+  },
+  "5-molecule-0d/EC/SP/EC_sp.d12": {
+   "bytes": 701,
+   "content_sha256": "ea0bd132d7fb02db4748031f5564408513cf477a71fa29dd841da2c49ed1b972",
+   "run_file": "ec_sp/EC_sp.d12",
+   "run_file_sha256": "ea0bd132d7fb02db4748031f5564408513cf477a71fa29dd841da2c49ed1b972",
+   "same_as_suite_deck": true,
+   "sha256": "ea0bd132d7fb02db4748031f5564408513cf477a71fa29dd841da2c49ed1b972",
+   "suite_deck_sha256": "ea0bd132d7fb02db4748031f5564408513cf477a71fa29dd841da2c49ed1b972"
+  },
+  "5-molecule-0d/EC/SP/EC_sp.out": {
+   "bytes": 7378,
+   "content_sha256": "5073780b9ef284cc074ec8bd23d34662034b0efe2810bd9fe3a9814f34dd2263",
+   "note": "the run's last line, MACE's scratch message naming the HPCC scratch path, removed (Marcus Djokic, 2026-11-16)",
+   "run_file": "ec_sp/EC_sp.out",
+   "run_file_sha256": "c1e3175a2f643c5fdf04782a292db698becb49da10b6c27626672ec226713efe",
+   "sha256": "5073780b9ef284cc074ec8bd23d34662034b0efe2810bd9fe3a9814f34dd2263"
+  }
+ },
+ "runs": [
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/SP",
+    "2-dense-3d/diamond/BAND",
+    "2-dense-3d/diamond/CHARGE+POTENTIAL",
+    "2-dense-3d/diamond/DOSS",
+    "2-dense-3d/diamond/ORBITALS",
+    "2-dense-3d/diamond/TRANSPORT"
+   ],
+   "how": "mace run <folder> -n 8 --timeout 100m: diamond_sp.d12, then each .d3 on its diamond_sp.f9",
+   "node": "dev-amd20",
+   "ranks": 8,
+   "start": "2026-11-14T06:11:28Z",
+   "wall_s": 240
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/OPT"
+   ],
+   "how": "mace run -n 8 --timeout 30m",
+   "node": "dev-amd20",
+   "ranks": 8,
+   "start": "2026-11-14T06:15:28Z",
+   "wall_s": 206
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/ELASTIC"
+   ],
+   "how": "mace run -n 8 --timeout 90m",
+   "node": "dev-amd20",
+   "ranks": 8,
+   "start": "2026-11-14T06:18:54Z",
+   "wall_s": 1723
+  },
+  {
+   "exit": 1,
+   "folders": [
+    "1-porous/SOD/SP"
+   ],
+   "how": "mace run -n 8 --timeout 10m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:11:28Z",
+   "wall_s": 17
+  },
+  {
+   "exit": 1,
+   "folders": [
+    "3-slab-2d/hBN/SP"
+   ],
+   "how": "mace run -n 8 --timeout 10m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:11:45Z",
+   "wall_s": 15
+  },
+  {
+   "exit": 1,
+   "folders": [
+    "4-polymer-1d/polyacetylene/SP"
+   ],
+   "how": "mace run -n 8 --timeout 10m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:12:00Z",
+   "wall_s": 14
+  },
+  {
+   "exit": 1,
+   "folders": [
+    "5-molecule-0d/EC/SP"
+   ],
+   "how": "mace run -n 8 --timeout 10m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:12:14Z",
+   "wall_s": 14
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/CPHF"
+   ],
+   "how": "mace run -n 8 --timeout 30m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:12:29Z",
+   "wall_s": 127
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/EOS"
+   ],
+   "how": "mace run -n 8 --timeout 60m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:14:37Z",
+   "wall_s": 808
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/QHA"
+   ],
+   "how": "mace run -n 8 --timeout 90m",
+   "node": "dev-intel18",
+   "ranks": 8,
+   "start": "2026-11-14T06:28:05Z",
+   "wall_s": 1908
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/FREQ"
+   ],
+   "how": "mace submit, SLURM job of 16 ranks (the completion callback after the run failed on its numpy import; the run ended normally)",
+   "node": "agg-011",
+   "ranks": 16,
+   "start": "2026-11-04T14:15:56 (US Eastern)",
+   "wall_s": 20934
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/PHONON_BAND"
+   ],
+   "how": "mace submit, SLURM job of 16 ranks (as FREQ)",
+   "node": "agg-011",
+   "ranks": 16,
+   "start": "2026-11-04T20:05:11 (US Eastern)",
+   "wall_s": 8137
+  },
+  {
+   "exit": 0,
+   "folders": [
+    "2-dense-3d/diamond/PHONON_DOS"
+   ],
+   "how": "mace submit, SLURM job of 16 ranks (as FREQ)",
+   "node": "agg-011",
+   "ranks": 16,
+   "start": "2026-11-04T22:21:14 (US Eastern)",
+   "wall_s": 8696
+  }
+ ],
+ "schema": 1
+}

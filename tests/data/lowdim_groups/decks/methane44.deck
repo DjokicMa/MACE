@@ -1,0 +1,11 @@
+methane, point group 44 (the manual's Test01)
+MOLECULE
+44
+2
+6 0.0 0.0 0.0
+1 0.629 0.629 0.629
+BASISSET
+STO-3G
+TOLDEE
+7
+END

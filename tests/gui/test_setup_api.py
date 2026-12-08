@@ -156,7 +156,7 @@ def test_opt2d3_stage_no_f9_copy(tmp_path, monkeypatch):
     # of the 2 GB wavefunction still shows, the noise of a parallel run does not
     assert grew < 512 * 1024 * 1024, grew
     assert {k: v for k, v in r["f9"].items() if k != "live"} == {"name": "Si_sp.f9", "bytes": 2 * 1024 ** 3}
-    assert any("Si_sp.f9 (2048 MB)" in p["message"] and "Si_band.f9" in p["message"] for p in r["problems"])
+    assert any(p["message"] == "The preview did not copy Si_sp.f9 (2048 MB); Write Input copies it." for p in r["problems"])
     assert "Si_sp.f9 -> Si_band.f9" in r["log"]
     f9.unlink()
 
@@ -203,6 +203,10 @@ def test_wavefunction_candidates_are_the_clis(tmp_path):
     for name in CANDIDATES:
         d = tmp_path / name
         shutil.copytree(H.EXAMPLES / "outputs", d)
+        if name.startswith("fort."):        # S-67: a bare fort.9/fort.98 is the output's only beside one output
+            for o in d.glob("*.out"):
+                if o.name != "Si_sp.out":
+                    o.unlink()
         (d / name).write_text("x")
         r = R.run_printed(["mace", "opt2d3", "-i", "Si_sp.out", "-t", "DOSS", "--config-file",
                            str(_doss_config(tmp_path))], d)
@@ -221,7 +225,7 @@ def test_wavefunction_candidates_are_the_clis(tmp_path):
     (d / "Si_sp.f9").unlink()
     (d / "fort.9").unlink()
     for f in d.glob("Si_doss*"):
-        f.unlink()
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
     r = R.run_printed(["mace", "opt2d3", "-i", "Si_sp.out", "-t", "DOSS", "--config-file", str(_doss_config(tmp_path))], d)
     assert "Copying wavefunction: Si.f98 ->" in r.stdout + r.stderr
     assert S.find_wavefunction(d / "Si_sp.out")["name"] == "Si.f98"
@@ -273,7 +277,7 @@ def test_hand_edited_json_is_used_verbatim(tmp_path):
 
 
 def test_choices_come_from_the_cli(monkeypatch):
-    import d12_constants as C
+    from mace.codes.crystal.d12 import d12_constants as C
     monkeypatch.setattr(C, "INTERNAL_BASIS_SETS", {**C.INTERNAL_BASIS_SETS, "TEST-BASIS": {}})
     assert "TEST-BASIS" in S.schema()["internal_basis_sets"]
     names = {f for c in S.schema()["functional_categories"] for f in c["functionals"]}
@@ -304,10 +308,15 @@ def test_every_field_is_one_of_the_clis_questions(tmp_path, mode, calc, src):
                 "spinlock", "levshift_values",                                # (SPIN on, level shifting on)
                 "doss_step", "doss_points",                                   # (DOSS Resolution Step, Points;
                 "doss_window", "doss_window_lo", "doss_window_hi",            #  the window: offered with E_F;
-                "doss_band_index", "doss_conduction_bands"}                   #  bands by index: a 1D material)
+                "doss_band_index", "doss_conduction_bands",                   #  bands by index: a 1D material)
+                "phonon_supercell",                                           # (FREQ: high-symmetry points only)
+                "dispersion_form", "guessp_restart"}                          # (opt2d12: D3 on; a .f9 beside the output)
     # worked out from another row: the method from the functional, the basis set's type (and keeping the parent's)
     # from the basis set; the basis set is a follow-up's row too
     optional |= {"method", "basis_type", "basis_keep", "basis_set"} if mode == "opt2d12" else {"method", "basis_type"}
+    # the rows for the CLI's other questions (setup.CLI_ROWS): each shows when the run asks its question (a gate, a Yes,
+    # a Custom choice or a template the survey's Enter answers do not reach)
+    optional |= {r[0] for r in S.CLI_ROWS}
     assert want - optional <= ids, sorted(want - ids)
     assert all(S.DERIVED_BY_CLI[f["id"]] in ("cli", "patch") for f in r["form"] if not f["id"].startswith("q:"))
     for f in r["form"]:
@@ -436,3 +445,19 @@ def test_cli_warnings_read_plainly_in_problems():
     log = "[WARN] ⚠️  WARNING: Space group mismatch!\nWarning: basis lacks f functions\nplain line\n[WARN] Basis lacks f functions"
     msgs = [p["message"] for p in S.problems_from(log)]
     assert msgs == ["Space group mismatch!", "basis lacks f functions", "Basis lacks f functions"]
+
+
+@pytest.mark.parametrize("calc", ["OPT", "FREQ"])
+def test_a_d3_parent_with_its_density_matrix_shows_the_d3_form_and_guessp_rows(tmp_path, calc):
+    """The two opt2d12 rows test_every_field_is_one_of_the_clis_questions leaves optional for Si_sp.out (PBE0
+    without D3, no .f9): the CLI asks "Select dispersion form" when D3 is on for a parametrized functional and
+    "Restart from parent density (GUESSP)?" when the parent left a .f9 (CRY-KW1), and the GUI shows the rows it
+    asks (route parity, round 67). The parent: tests/data/existing_calcs/dia_opt (B3LYP-D3 diamond)."""
+    d = tmp_path / "src"
+    d.mkdir()
+    for ext in (".out", ".d12"):
+        shutil.copy2(H.REPO_ROOT / "tests" / "data" / "existing_calcs" / f"dia_opt{ext}", d / f"dia_opt{ext}")
+    (d / "dia_opt.f9").write_text("a stand-in density matrix: GUESSP only needs a non-empty .f9 beside the .out\n")
+    r = _run(tmp_path / "w", d / "dia_opt.out", "dia_opt.out", "opt2d12", calc, preview=False)
+    ids = {f["id"] for f in r["form"]}
+    assert {"dispersion_form", "guessp_restart"} <= ids, sorted(ids)

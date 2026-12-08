@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "DBA-qha-298k",
+  "status": "listed",
+  "phase": "P2-A",
+  "wp": "DBA-1",
+  "title": "QHA runs store the volume, bulk modulus and thermal expansion at 298.15 K",
+  "what_changes": "A QHA run (a 3D one: the keys hold Å³ and GPa) gains qha_volume_298k_ang3, qha_bulk_modulus_298k_gpa and qha_thermal_expansion_298k_per_k: v0 + (v1 - v0) (298.15 - T0) / (T1 - T0) between the two grid temperatures T0 <= 298.15 <= T1 of CRYSTAL's THERMAL PROPERTIES FROM HELMHOLTZ FREE ENERGY table (the default grid, 50 points over 10-300 K, brackets it with 294.08 K and 300.00 K). A grid that does not bracket 298.15 K gives none of the three, and the run's extraction_provenance says why. The 300 K keys keep the grid point nearest 300 K, as before.",
+  "upgrading": "QHA runs store the volume, bulk modulus and thermal expansion at 298.15 K (interpolated between the two grid temperatures around it) beside the 300 K values; a database built by 1.1.6 gets them when its outputs are extracted again without --skip-unchanged (in Update from Folder, untick Only new and changed files).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "all should have 298.15 as default",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": "Marcus, 2026-10-30 (B1 of his answers to the audit decision list): \"all should have 298.15 as default\"; and 2026-11-01 (the DOS temperature, the twentieth round): \"compute at 298.15 K under new _298k names, keep the _300k keys holding true 300 K values, GUI shows 298.15 K\""
+  },
+  "golden": {
+    "item_06": [
+      "suite__2-dense-3d__diamond@db",
+      "suite__2-dense-3d__diamond__QHA__diamond_qha.out@json"
+    ],
+    "item_18": [
+      "suite__2-dense-3d__diamond@job",
+      "suite__2-dense-3d__diamond@sweep"
+    ]
+  },
+  "cases": [
+    {
+      "id": "default-grid-brackets-298",
+      "kind": "suite",
+      "call": "listed_dba1:qha_298k",
+      "text": " THERMAL PROPERTIES FROM HELMHOLTZ FREE ENERGY\n *******************************************************************************\n\n\n ZERO-POINT ENERGY INCLUDED\n\n\n NUMBER OF POINTS: 4\n\n    ORDER OF POLYNOMIALS: 2\n\n    T (K)    V (Ang^3)    Bt (GPa)     ALPHA (1/K) Cp-Cv (J/mol*K) Bs (GPa) Sp-Sv (J/mol*K)\n\n    10.00      11.2261      458.967     0.00000E+00       0.000      458.967      -0.000\n   288.16      11.2263      458.903     0.30431E-06       0.000      458.935       0.009\n   294.08      11.2263      458.899     0.50281E-07       0.000      458.900       0.010\n   300.00      11.2263      458.895    -0.89198E-21       0.000      458.895       0.011\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite diamond_qha.out's table head and its 10.00, 288.16, 294.08 and 300.00 K rows; by hand w = 4.07 / 5.92 = 0.6875: V 11.2263, Bt 458.899 - 0.004 w = 458.89625, ALPHA 0.50281E-07 (1 - w) - 0.89198E-21 w",
+      "before": {},
+      "expect": {
+        "qha_bulk_modulus_298k_gpa": 458.89625,
+        "qha_thermal_expansion_298k_per_k": 1.5712812499999535e-08,
+        "qha_volume_298k_ang3": 11.2263
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "qha_volume_300k_ang3, qha_bulk_modulus_300k_gpa, qha_thermal_expansion_300k_per_k",
+      "why": "true 300 K values (the grid point nearest 300 K within 15 K), as before"
+    },
+    {
+      "site": "a slab's or polymer's QHA",
+      "why": "its table holds an area or a length (kept whole in qha_thermal_properties), as for the 300 K keys"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "suite": "diamond_qha.out, hBN_qha.out and polyacetylene_qha.out: the 3D one gets the three keys (tests/test_db_arrays.py, the hand interpolation in its comment)"
+  }
+}

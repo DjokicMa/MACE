@@ -1,0 +1,35 @@
+&CONTROL
+  calculation = 'scf'
+  pseudo_dir = './pseudo'
+/
+&SYSTEM
+  ibrav = 0
+  nat = 4
+  ntyp = 3
+  ecutwfc = 80
+  nspin = 2
+  starting_magnetization(1) = 0.5
+  starting_magnetization(2) = -0.5
+  starting_magnetization(3) = 0
+  occupations = 'smearing'
+  degauss = 0.01
+/
+&ELECTRONS
+/
+ATOMIC_SPECIES
+  Ni1 58.6934 Ni_std.upf
+  Ni2 58.6934 Ni_std.upf
+  O 15.999 O_std.upf
+CELL_PARAMETERS angstrom
+  1.474317639 0.851197685747663 4.815101245
+  -1.474317639 0.851197685747663 4.815101245
+  0 -1.70239537149533 4.815101245
+ATOMIC_POSITIONS crystal
+  Ni1 0 0 0
+  Ni2 0.5 0.5 0.5
+  O 0.25 0.25 0.25
+  O 0.75 0.75 0.75
+K_POINTS tpiba
+  2
+  0.0 0.0 0.0 1.0
+  0.5 0.5 0.5 1.0

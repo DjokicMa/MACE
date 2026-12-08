@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "id": "P5-test-only",
+  "status": "listed",
+  "phase": "P5",
+  "wp": "P5-C",
+  "title": "the walltime recovery reads an sbatch --test-only acceptance only from SLURM's start line",
+  "what_changes": "REFACTOR_SPEC B10, not the third-round ruling B10 (MARCUS_RULINGS.md row B10, HSEsol via libxc). slurm_ids.test_only is the one sbatch --test-only rule (P5-C). The walltime recovery's probe mace.recovery.slurm_limits.sbatch_test_only, which capped_walltime and queue_walltime_limit call before a timed-out job is resubmitted with a longer walltime, read any zero exit as 'accepted'. It now reads 'accepted' only when SLURM prints its 'Job N to start at ...' line with a zero exit; a zero exit without that line is None (unknown: capped_walltime then caps the new walltime at the configured maximum, as when SLURM cannot be asked, instead of resubmitting with the full target); a nonzero exit with a refusal marker ('Batch job submission failed', 'allocation failure', 'invalid') stays False, any other nonzero exit stays None. The partition, the message and the sbatch argv and working directory do not change. Real MSU HPCC answers carry the start line (case p5t-accept-real), so no accepted probe on MSU HPCC changes.",
+  "upgrading": "The walltime recovery no longer treats an `sbatch --test-only` answer without a predicted start time as an acceptance: it then keeps the job within the configured maximum walltime, as when SLURM cannot be asked.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-31",
+    "quote": "Approve (Recommended)",
+    "question": "Stricter reading of `sbatch --test-only` (P5-C). Before resubmitting a job with a new walltime, MACE asks SLURM `sbatch --test-only` whether it would be accepted. Today MACE says 'accepted' whenever the command exits with 0, even if SLURM printed nothing or only an unrelated notice. The change: 'accepted' only when SLURM prints its 'Job N to start at …' line; exit 0 without that line becomes 'unknown' (MACE then doesn't assume it fits). Clear refusals stay refusals. Approve?",
+    "option": "Approve (Recommended): Use the stricter rule; listed as a behavior change with its case table.",
+    "answered_at": "2026-10-31T19:37:57Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md thirteenth round (B10 / stricter --test-only); briefs/W11/CRT-W11.md §4"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "p5t-accept-real",
+      "kind": "corpus",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: Replacing '#!/bin/sh' with '#!/bin/bash --login' in job script\nsbatch: For more information, please visit:\nsbatch:   https://docs.icer.msu.edu/Frequently_Asked_Questions_FAQ_/#why-did-i-get-an-illegal-instruction-error\nsbatch: Job 20199369 to start at 2026-10-31T16:13:31 a using 1 processors on nodes vim-000 in partition lab_q\n",
+      "text_file": null,
+      "args": [
+        0
+      ],
+      "kwargs": {},
+      "note": "real: MSU HPCC, SLURM 26.05.3, 2026-10-31, `sbatch --test-only -A lab_q -t 0:05:00 --wrap true` from dev-amd20 (nothing submitted); the site filter's three lines print first; the account and partition name are replaced by lab_q (every other character as SLURM printed it)",
+      "before": true,
+      "expect": true
+    },
+    {
+      "id": "p5t-accept-brief",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: Job 17781763 to start at 2026-10-10T23:17:35 a using 32 processors on nodes vim-001 in partition lab_q",
+      "text_file": null,
+      "args": [
+        0
+      ],
+      "kwargs": {},
+      "note": "the accepted form of HPCC_DEV_PROBE.md:53 and the recovery fakes (tests/test_opt_timeout_restart.py:180-181)",
+      "before": true,
+      "expect": true
+    },
+    {
+      "id": "p5t-noise-only",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: Replacing '#!/bin/bash' with '#!/bin/bash --login' in job script",
+      "text_file": null,
+      "args": [
+        0
+      ],
+      "kwargs": {},
+      "note": "the filter line form of tests/cluster/cluster_fixtures.py:107, with no start line: today 'accepted'",
+      "before": true,
+      "expect": null
+    },
+    {
+      "id": "p5t-noise-only-real",
+      "kind": "corpus",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: Replacing '#!/bin/sh' with '#!/bin/bash --login' in job script\nsbatch: For more information, please visit:\nsbatch:   https://docs.icer.msu.edu/Frequently_Asked_Questions_FAQ_/#why-did-i-get-an-illegal-instruction-error\n",
+      "text_file": null,
+      "args": [
+        0
+      ],
+      "kwargs": {},
+      "note": "the real filter lines of accept-real without the start line",
+      "before": true,
+      "expect": null
+    },
+    {
+      "id": "p5t-empty",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "",
+      "text_file": null,
+      "args": [
+        0
+      ],
+      "kwargs": {},
+      "note": "a zero exit that prints nothing",
+      "before": true,
+      "expect": null
+    },
+    {
+      "id": "p5t-zero-exit-refusal-text",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: error: invalid partition specified: p",
+      "text_file": null,
+      "args": [
+        0
+      ],
+      "kwargs": {},
+      "note": "constructed: a zero exit with a refusal-looking line and no start line; a zero exit is never read as a refusal (CRT-W11 §2 item 7: None)",
+      "before": true,
+      "expect": null
+    },
+    {
+      "id": "p5t-refuse-time-real",
+      "kind": "corpus",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: error: Replacing '#!/bin/sh' with '#!/bin/bash --login' in job script\nsbatch: error: For more information, please visit:\nsbatch: error:   https://docs.icer.msu.edu/Frequently_Asked_Questions_FAQ_/#why-did-i-get-an-illegal-instruction-error\nallocation failure: Requested time limit is invalid (missing or exceeds some limit)\n",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "real (same session): `-t 30-00:00:00`, exit 1; the filter lines then carry 'error:'",
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "p5t-refuse-time",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "allocation failure: Requested time limit is invalid (missing or exceeds some limit)",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "the refusal line of refuse-time-real alone (slurm_limits.py module docstring)",
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "p5t-refuse-account-real",
+      "kind": "corpus",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: error: Replacing '#!/bin/sh' with '#!/bin/bash --login' in job script\nsbatch: error: For more information, please visit:\nsbatch: error:   https://docs.icer.msu.edu/Frequently_Asked_Questions_FAQ_/#why-did-i-get-an-illegal-instruction-error\nsbatch: error: Invalid account 'p5c_no_such_account', please submit using a different account.\nallocation failure: Unspecified error\n",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "real (same session): `-A p5c_no_such_account`, exit 1; MSU's submit filter words this refusal itself",
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "p5t-refuse-account",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: error: Batch job submission failed: Invalid account or account/partition combination specified",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "SLURM's generic invalid-account text (tests/cluster/test_cluster_nodes_fit.py:111); not seen on MSU HPCC, where refuse-account-real is the form",
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "p5t-controller-down",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: error: Batch job submission failed: Unable to contact slurm controller (connect failure)",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "SLURM's 'Unable to contact slurm controller' form; unverified against a real output (not reproducible without a controller outage); unchanged: today and after a refusal by its 'Batch job submission failed' marker",
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "p5t-other-error",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: error: Slurm temporarily unable to accept job, sleeping and retrying",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "SLURM's retry message; unverified against a real output; no refusal marker, so unknown, today and after",
+      "before": null,
+      "expect": null
+    },
+    {
+      "id": "p5t-start-line-nonzero-exit",
+      "kind": "constructed",
+      "call": "listed_p5_test_only:recovery_verdict",
+      "text": "sbatch: Job 5 to start at 2030-01-01T00:00:00 using 1 processors on nodes n1 in partition p",
+      "text_file": null,
+      "args": [
+        1
+      ],
+      "kwargs": {},
+      "note": "constructed: a start line with a nonzero exit is not an acceptance, today and after",
+      "before": null,
+      "expect": null
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/recovery/slurm_limits.py parse_test_only",
+      "why": "delegates to slurm_ids.test_only without its 'refused' key; every answer as at a5c55bbe (tests/cluster/test_cluster_nodes_fit.py:101-119, tests/test_slurm_owners.py)"
+    },
+    {
+      "site": "mace/submission/site_check.py _dry_submit (mace site check)",
+      "why": "already accepted only a zero exit with the start line; now asks slurm_ids.test_only, same answers"
+    },
+    {
+      "site": "mace/cluster/fit.py:201 (mace cluster fit --predict)",
+      "why": "reads parse_test_only, whose answers do not change"
+    },
+    {
+      "site": "mace/recovery/slurm_limits.py sbatch_test_only_detail",
+      "why": "returns parse_test_only's dict, unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "redacted": "the account and the partition of that name in the recorded SLURM texts (p5t-accept-real, p5t-accept-brief, earlier_probe) are replaced by lab_q; every other character is as SLURM printed it",
+    "real_hpcc_texts": "2026-10-31, MSU HPCC dev-amd20, slurm 26.05.3, three `sbatch --test-only ... --wrap true` calls (nothing submitted): accept (exit 0, start line after three filter lines), -t 30-00:00:00 (exit 1, 'allocation failure: Requested time limit is invalid (missing or exceeds some limit)'), -A p5c_no_such_account (exit 1, 'sbatch: error: Invalid account ...' + 'allocation failure: Unspecified error'); raw output hpcc:~/mace117/handoff/w11/p5-c/real_test_only.txt",
+    "earlier_probe": "HPCC_DEV_PROBE.md:53 (2026-10-30): 'to start at 2026-10-30T16:52:30 ... vim-000 in partition lab_q'",
+    "fakes": "both recovery fakes print the start line (tests/test_opt_timeout_restart.py:180-181, tests/test_opt_timeout_restart_samples.py:353-354), so their accepted probes do not change",
+    "unverified_forms": "p5t-controller-down and p5t-other-error are SLURM's own message forms, not reproduced on the HPCC; their answers do not change",
+    "none_not_false": "CRT-W11 §2 item 7: a zero exit is not a refusal, so the no-start-line answer is None, not False (False would make capped_walltime look up the partition limit)"
+  }
+}

@@ -10,8 +10,11 @@ remediation campaign so it cannot silently regress (the recurring
 python -m pytest                       # from the repo root
 ```
 
+CI runs `python -m pytest -ra -n auto --dist loadfile` (never `--dist loadgroup`);
+locally, `-n <N> --dist loadfile` with a few workers.
+
 Install the pinned test dependencies with `pip install -r requirements-test.txt`
-(pytest, pyyaml, numpy, rich, matplotlib). `ase`/`spglib`/`scipy`/`plotly` unlock
+(pytest, pytest-xdist, pyyaml, numpy, rich, matplotlib). `ase`/`spglib`/`scipy`/`plotly` unlock
 more of the suite; missing extras skip their tests.
 
 ## GUI browser tests

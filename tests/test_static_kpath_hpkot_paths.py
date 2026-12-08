@@ -13,7 +13,7 @@ from fractions import Fraction
 
 import pytest
 
-from d3_kpoints import seekpath_data
+from mace.codes.crystal.d3.d3_kpoints import seekpath_data
 
 
 def _edges(labels):

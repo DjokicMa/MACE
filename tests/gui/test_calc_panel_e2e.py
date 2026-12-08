@@ -21,10 +21,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "preopt"))
 import preopt_fixtures as F  # noqa: E402
 
 
+def _moved_mgo(root):
+    """structures/MgO_moved.cif: MgO.cif's conventional cell in P 1 with one Mg 0.15 A and 0.05 A off its site."""
+    fcc = [(0, 0, 0), (0, .5, .5), (.5, 0, .5), (.5, .5, 0)]
+    sites = [("Mg", (x, y, z)) for x, y, z in fcc] + [("O", ((x + .5) % 1, y, z)) for x, y, z in fcc]
+    sites[0] = ("Mg", (0.0356, 0.0119, 0.0))                     # a = 4.212 A
+    (root / "structures" / "MgO_moved.cif").write_text(
+        "data_MgO_moved\n_cell_length_a 4.2120\n_cell_length_b 4.2120\n_cell_length_c 4.2120\n"
+        "_cell_angle_alpha 90.00\n_cell_angle_beta 90.00\n_cell_angle_gamma 90.00\n"
+        "_symmetry_space_group_name_H-M 'P 1'\n_symmetry_Int_Tables_number 1\n\nloop_\n_atom_site_label\n"
+        "_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n"
+        + "".join("%s%d %s %.4f %.4f %.4f\n" % (e, i + 1, e, *f) for i, (e, f) in enumerate(sites)))
+
+
 @pytest.fixture(scope="module")
 def app(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("calc_e2e")
     root = H.examples_copy(tmp)
+    _moved_mgo(root)
     py = F.make_fake_python(tmp / "venv")
     a = U.start_app(tmp, root=root, MACE_GUI_NO_WARMUP="1", MACE_MLIP_PYTHON=str(py), PATH="/usr/bin:/bin",
                     XDG_DATA_HOME=str(tmp / "data"))
@@ -112,4 +126,26 @@ def test_panel_charge_spin_and_task_head_for_the_models_that_take_them(app):
     assert q(drv, "mult-row", "hidden") and q(drv, "head-row", "hidden") and q(drv, "charge-row", "hidden")
     set_field(drv, "backend", "xtb")
     assert q(drv, "charge") == "0" and q(drv, "mult-row", "hidden")
+    U.no_errors(drv)
+
+
+def test_panel_freq_zpe_row_carries_the_not_at_a_minimum_note(app):
+    """The Frequencies readout of a structure that is not at a minimum of the potential (UFF on MgO.cif with
+    one Mg moved 0.15 A, max force above 0.05 eV/A): the ZPE and F vib rows carry the run's own note, the sentence
+    mace calc prints (``report.thermo_note``), once, not only a warning line further down."""
+    drv = app[0]
+    U.reset(drv)
+    open_panel(drv, "structures/MgO_moved.cif")
+    set_field(drv, "backend", "uff")
+    set_field(drv, "task", "freq")
+    text = run_and_wait(drv, timeout=300)
+    assert "ZPE" in text
+    rows = drv.execute_script("""return [...document.querySelectorAll('#calc-panel .calc-table tr')].map((r) =>
+        [r.dataset.k || '', r.textContent.trim()])""")
+    names = [t for k, t in rows]
+    at = next(i for i, t in enumerate(names) if t.startswith("ZPE"))
+    notes = [(i, t) for i, (k, t) in enumerate(rows) if k == "thermo-note"]
+    assert len(notes) == 1 and notes[0][0] > at, rows
+    assert "not at a minimum" in notes[0][1] and "optimize it first" in notes[0][1]
+    assert text.count("not at a minimum") == 1, text
     U.no_errors(drv)

@@ -425,13 +425,14 @@ def test_clean_discard_no_entry(fresh):
     U.no_errors(drv)
 
 
-def test_classic_clean_button_opens_panel(fresh):
+def test_toolbar_clean_button_opens_panel(fresh):
+    """The classic card's Clean: the toolbar's Clean... (and Build > Clean Geometry...)."""
     drv = fresh[0]
     U.open_doc(drv, "structures/MgO.cif")
     drv.execute_script("window.__mace.run('build.editStructure')")
-    H.wait(drv, "return !!document.querySelector('#inspector #e-clean')", 10)
-    assert drv.execute_script("return document.querySelector('#e-clean').textContent.trim()").startswith("Clean")
-    drv.execute_script("document.querySelector('#e-clean').click()")
+    H.wait(drv, "const b = document.querySelector('[data-tb=\"build.clean\"]'); return !!b && !b.disabled", 10)
+    assert drv.execute_script("return document.querySelector('[data-tb=\"build.clean\"]').textContent.trim()").startswith("Clean")
+    drv.find_element("css selector", '[data-tb="build.clean"]').click()
     dialog_open(drv, "clean")
     U.keys(drv, Keys.ESCAPE)
 

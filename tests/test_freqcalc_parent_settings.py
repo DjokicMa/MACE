@@ -22,9 +22,9 @@ import sys
 import textwrap
 from pathlib import Path
 
-import CRYSTALOptToD12 as opt2d12
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as opt2d12
 from conftest import REPO_ROOT
-from d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 AGBR = Path(__file__).parent / "data" / "opt_restart" / "tqc_agbr"   # a real AgBr run
@@ -108,7 +108,7 @@ def test_a_freqcalc_record_the_writer_never_writes_is_reported(tmp_path):
 
 
 def test_the_unread_records_never_reach_a_childs_settings():
-    from d12_parsers import DECK_TEXT_KEYS
+    from mace.codes.crystal.d12.d12_parsers import DECK_TEXT_KEYS
     assert "freq_unparsed" in DECK_TEXT_KEYS
 
 

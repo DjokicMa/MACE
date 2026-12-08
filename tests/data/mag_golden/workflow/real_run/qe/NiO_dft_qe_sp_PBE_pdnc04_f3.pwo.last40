@@ -1,0 +1,40 @@
+
+     Called by c_bands:
+     init_us_2    :      1.33s CPU      1.43s WALL (    5103 calls)
+     cegterg      :    112.12s CPU    122.96s WALL (    2268 calls)
+
+     Called by *egterg:
+     cdiaghg      :      4.14s CPU      4.31s WALL (    6980 calls)
+     h_psi        :    100.10s CPU    111.63s WALL (    7358 calls)
+     g_psi        :      0.35s CPU      0.36s WALL (    4901 calls)
+
+     Called by h_psi:
+     h_psi:calbec :      4.36s CPU      4.82s WALL (    7358 calls)
+     vloc_psi     :     91.12s CPU    101.84s WALL (    7358 calls)
+     add_vuspsi   :      4.42s CPU      4.77s WALL (    7358 calls)
+
+     General routines
+     calbec       :      6.99s CPU      7.46s WALL (   10571 calls)
+     fft          :      0.51s CPU      0.75s WALL (     270 calls)
+     ffts         :      0.08s CPU      0.09s WALL (      24 calls)
+     fftw         :     97.25s CPU    108.81s WALL (  388162 calls)
+
+     Parallel routines
+
+     PWSCF        :    147.93s CPU    165.50s WALL
+
+
+   This run was terminated on:   1: 2:53   5Dec2026            
+
+=------------------------------------------------------------------------------=
+   JOB DONE.
+=------------------------------------------------------------------------------=
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+Note: The following floating-point exceptions are signalling: IEEE_INVALID_FLAG
+MACE: 391 files in <scratch>/qe/NiO_dft_qe_sp_PBE_pdnc04_f3/run-3

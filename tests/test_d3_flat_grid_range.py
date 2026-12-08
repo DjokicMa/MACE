@@ -26,11 +26,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-_D3 = str(REPO_ROOT / "Crystal_d3")
-if _D3 not in sys.path:
-    sys.path.insert(0, _D3)
 
-import CRYSTALOptToD3 as d3gen
+from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
 
 DATA = Path(__file__).parent / "data"
 GRAPHENE = DATA / "low_dim_groups" / "graphene_lg80.out"        # monolayer: z extent 0

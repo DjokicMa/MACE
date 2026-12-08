@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "id": "UXR2-S38-correlate-min-samples",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "t2",
+ "title": "mace database --action correlate needs at least 5 materials per pair by default",
+ "what_changes": "1.1.6 computed a correlation from 3 materials per pair and listed a quantity against itself in another unit. mace database --action correlate (t1: the command line's --min-samples default) and the explorer's correlate and calculate_property_correlations (t2: the modules' default) need at least 5; unit twins and keys of one value are left out and named.",
+ "upgrading": "`mace database --action correlate` needs at least 5 samples per pair by default (`--min-samples`; 1.1.6: 3) and leaves out pairs of one quantity in two units.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-38)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "correlate-module-defaults",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:correlate",
+   "text": "default",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "defaults": [
+     3,
+     3
+    ]
+   },
+   "expect": {
+    "defaults": [
+     5,
+     5
+    ]
+   }
+  },
+  {
+   "id": "correlate-explorer-three-or-four-materials",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:correlate",
+   "text": "explorer",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "needed": null
+   },
+   "expect": {
+    "exit": 0,
+    "needed": 5
+   },
+   "note": "before: the pair of 3 or 4 materials was computed (no 'at least N needed' line)"
+  },
+  {
+   "id": "correlate-help-default",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action correlate --help",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "(default: 5)"
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     true
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "--min-samples N given",
+   "why": "the given value is used as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6's default was 3 (mace_cli and correlation.py); t1's mace_cli default 5 is in 49079106c, the modules' 3 there (probe-base.json)",
+  "commits": "t1's mace_cli commit (wave 7), t2 ee1303198, 221aec76c, merged in bd55c739d; the --help case: t1's fix cf1ae0cab (row 11), merged in ca25c0c1e",
+  "tests": [
+   "tests/test_uxr2_t2_s38.py",
+   "tests/test_uxr2_t1_pages.py"
+  ],
+  "sentence": "S-38"
+ }
+}

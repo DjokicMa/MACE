@@ -3,8 +3,13 @@ deck previews, plots and preflight run the real mace_cli at nice 10 in its
 own process group, holding one slot of the CPU budget; a cancel stops the
 whole group (SIGTERM, then SIGKILL after 2 s) in under 2.5 s; a newer run
 for the same document supersedes the older one; what they write in the
-server's cache folder is bounded by the one memory budget."""
+server's cache folder is bounded by the one memory budget.
+
+"Nice 10" is the child's niceness or the server's own, if that is higher: nice(1) can only raise it, and an HPCC dev
+node starts every process at 19. Each niceness test asserts max(10, the server's niceness), once under the runner's
+own niceness and once under a server the test starts at 19 itself (common §5.3 b: the node fact set by the test)."""
 import os
+import shutil
 import time
 
 import pytest
@@ -13,12 +18,43 @@ import guiharness as H
 import p4util as U
 
 
+def start_server_at_19(root, xdg, **extra):
+    """H.start_server with the server run by nice(1) at niceness 19 (an adjustment of 19, which the kernel clamps
+    at 19 on a runner at 0 and on a dev node at 19 alike)."""
+    nice = shutil.which("nice")
+    if nice is None:
+        pytest.skip("needs nice(1)")
+
+    class Niced(H.ServerProcess):
+        def __init__(self, args, **kw):
+            super().__init__([nice, "-n", "19", *args], **kw)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(H, "ServerProcess", Niced)
+        return H.start_server(root, xdg, **extra)
+
+
+def server_nice(base):
+    """The server's own niceness (its pid from the test hooks)."""
+    return os.getpriority(os.PRIO_PROCESS, U.req(base, "api/test/pool")[2]["server_pid"])
+
+
 @pytest.fixture(scope="module")
 def served(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("clitasks")
     root, xdg = H.examples_copy(tmp), tmp / "xdg"
     proc, base, _ = H.start_server(root, xdg, MACE_GUI_NO_WARMUP="1", MACE_GUI_TEST_HOOKS="1",
                                    MACE_GUI_MAX_WORKERS="2")
+    yield base, root, proc
+    proc.terminate()
+    proc.wait(timeout=15)
+
+
+@pytest.fixture(scope="module")
+def served_at_19(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("clitasks19")
+    root, xdg = H.examples_copy(tmp), tmp / "xdg"
+    proc, base, _ = start_server_at_19(root, xdg, MACE_GUI_NO_WARMUP="1", MACE_GUI_TEST_HOOKS="1",
+                                       MACE_GUI_MAX_WORKERS="2")
     yield base, root, proc
     proc.terminate()
     proc.wait(timeout=15)
@@ -64,14 +100,24 @@ def _wait_state(base, tid, states, timeout=20):
 
 
 def test_cli_child_runs_niced_in_its_own_group_and_cancels_fast(served):
-    base = served[0]
+    _niced_in_its_own_group_and_cancels_fast(served[0])
+
+
+def test_cli_child_of_a_server_at_nice_19_keeps_19_in_its_own_group(served_at_19):
+    base = served_at_19[0]
+    assert server_nice(base) == 19
+    _niced_in_its_own_group_and_cancels_fast(base)
+
+
+def _niced_in_its_own_group_and_cancels_fast(base):
     st, _, r = U.post(base, "api/test/cli", {"seconds": 30, "doc": "cancel-me"})
     assert st == 202, r
     t = _wait_pid(base, r["task"]["id"])
     pid = t["pid"]
     s = _stat(pid)
-    # nice(1) execs the CLI in place: the child itself is the group leader, at nice 10
-    assert s and s["nice"] == 10 and s["pgrp"] == pid, s
+    # nice(1) execs the CLI in place (or, under a server already at 10 or more, no nice(1) at all): the child itself
+    # is the group leader, at nice 10 or the server's own niceness if that is higher
+    assert s and s["nice"] == max(10, server_nice(base)) and s["pgrp"] == pid, (s, server_nice(base))
     time.sleep(0.4)                                  # its own child (the grandchild) is up too
     assert len(_group(pid)) >= 2, _group(pid)
     t0 = time.time()

@@ -13,6 +13,7 @@ import pytest
 
 import guiharness as H
 import p4util as U
+from test_cli_tasks import server_nice, start_server_at_19
 
 pytest.importorskip("numpy")
 
@@ -71,13 +72,41 @@ def test_pool_lazily_created_and_capped(served):
     assert pool["cap"] == 2 and 1 <= pool["workers_used"] <= 2, pool
 
 
+@pytest.fixture(scope="module")
+def served_at_19(tmp_path_factory):
+    """The same server run at niceness 19, as an HPCC dev node runs every process (common §5.3 b)."""
+    tmp = tmp_path_factory.mktemp("tasks19")
+    root, xdg = H.examples_copy(tmp), tmp / "xdg"
+    proc, base, _ = start_server_at_19(root, xdg, MACE_GUI_NO_WARMUP="1", MACE_GUI_TEST_HOOKS="1",
+                                       MACE_GUI_MAX_WORKERS="2")
+    yield base, root, proc
+    proc.terminate()
+    proc.wait(timeout=15)
+
+
+def worker_nice(base):
+    """What a worker runs at: niceness 10 (resources.WORKER_NICENESS), or the server's own if that is higher
+    (pool_worker.py raises it and can never lower it; a dev node runs everything at 19)."""
+    return max(10, server_nice(base))
+
+
 def test_pool_workers_are_niced(served):
-    base = served[0]
+    _pool_workers_are_niced(served[0])
+
+
+def test_pool_workers_of_a_server_at_nice_19_keep_19(served_at_19):
+    base = served_at_19[0]
+    assert server_nice(base) == 19
+    _pool_workers_are_niced(base)
+    _pool_worker_clean_imports(base)
+
+
+def _pool_workers_are_niced(base):
     task(base, seconds=0.2, steps=1, wait=5)
     pids = U.req(base, "api/test/pool")[2]["pool"]["pids"]
     assert pids
     for pid in pids:
-        assert stat_nice(pid) == 10, (pid, stat_nice(pid))
+        assert stat_nice(pid) == worker_nice(base), (pid, stat_nice(pid), server_nice(base))
 
 
 def test_pool_worker_clean_imports(served):
@@ -88,7 +117,10 @@ def test_pool_worker_clean_imports(served):
     checkout, and its environment is the server's (pin_install_home ran once,
     in the server). Only booleans and a one-way fingerprint come back: the
     test hooks never return the environment itself."""
-    base = served[0]
+    _pool_worker_clean_imports(served[0])
+
+
+def _pool_worker_clean_imports(base):
     st, _, w = task(base, job="probe", wait=30)
     assert st == 200, w
     par = U.req(base, "api/test/pool")[2]
@@ -104,7 +136,7 @@ def test_pool_worker_clean_imports(served):
     assert "env" not in w and "sys_path" not in w and "sys_path" not in par
     assert set(par["env"]) <= {"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MACE_GUI_MAX_WORKERS",
                                "SLURM_CPUS_ON_NODE", "SLURM_CPUS_PER_TASK", "CUDA_VISIBLE_DEVICES"}, par["env"]
-    assert w["threads"]["OMP_NUM_THREADS"] == "1" and w["nice"] == 10
+    assert w["threads"]["OMP_NUM_THREADS"] == "1" and w["nice"] == worker_nice(base), (w["nice"], server_nice(base))
 
 
 def test_wait_then_detach(served):

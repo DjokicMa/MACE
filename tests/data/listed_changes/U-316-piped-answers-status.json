@@ -1,0 +1,327 @@
+{
+ "schema": 1,
+ "id": "U-316-piped-answers-status",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-w1, UXR2-y, UXR2-s",
+ "title": "Exit statuses at the top level: piped answers that run out or go out of step, the top-level refusals and a closed pipe",
+ "what_changes": "A piped run whose answers ran out, or were wrong three times in a row, ended with 1 after a message that started with an empty line and \"Error:\" (or with a traceback). It now ends with 2 after one line that names the command and the question (\"mace convert: the input ended at \\\"...\\\" before every question was answered; nothing was written.\"): the flows through mace.utils.piped_answers (the planner, mace convert --code qe|lammps, mace next, mace plotting's three-wrong stop, mace recover) and CRYSTAL's own flows (menu_nav, d12_constants: mace convert, mace opt2d12, mace opt2d3). At the top level (UXR2-s): mace analyze without a tool or with an unknown one printed its usage on stdout and ended with 0; it now names what it needs on stderr and ends with 2. mace monitor --status --json (also mace status --json and --summary or --detailed with --json) printed the text and ended with 0; it now refuses (\"mace monitor: --status has no JSON form\") with 2. mace analyze --convergence on a Quantum ESPRESSO output or a LAMMPS log printed a CRYSTAL verdict (\"Single-point run, not finished.\") with 0; it now refuses with 2. The end of the input at mace plotting's and mace workflow --interactive's first question ended with 1 and a traceback, mace submit DIR on a folder of .d12 and .d3 decks with no answer with 1; each now ends with 2 and one line. Output piped into a command that stops reading (mace completion -d many --detailed | head -1) ended with 1 and a BrokenPipeError traceback; it now ends with 0 and nothing on stderr.",
+ "upgrading": "`mace analyze` without a known tool, `mace monitor --status --json` and `mace analyze --convergence` on another code's output: 2; piped answers that run out, are wrong three times in a row or are refused: 2 with one line each and nothing written; output piped into a command that stops reading (`| head`): 0, quietly.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the wording delegated, standing; the six groups of exit-status changes accepted (S-20f)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "convert-input-ended",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif",
+      "diamond_opt.cif"
+     ]
+    ],
+    "stdin": "",
+    "look": [
+     "mace convert: the input ended at"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ]
+   }
+  },
+  {
+   "id": "workflow-three-wrong",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "workflow --interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/1_dia_opt_BULK_OPTGEOM_symm.cif",
+      "1_dia_opt_BULK_OPTGEOM_symm.cif"
+     ]
+    ],
+    "stdin": "x\ny\nz\n",
+    "enters": 5,
+    "look": [
+     "mace workflow: 3 answers in a row to"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ]
+   }
+  },
+  {
+   "id": "analyze-alone",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "analyze",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "analyze-unknown-tool",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "analyze bogus x.cif",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "monitor-status-json",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "monitor --status --json",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace monitor: --status has no JSON form"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ]
+   }
+  },
+  {
+   "id": "convergence-of-a-qe-output",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "analyze --convergence NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.pwo",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/qe/2-dense-3d/NiO/SP/NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.pwo",
+      "NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.pwo"
+     ]
+    ],
+    "look": [
+     "is a Quantum ESPRESSO output"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ]
+   }
+  },
+  {
+   "id": "convergence-of-a-lammps-log",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "analyze --convergence diamond_ff_lmp_sp_UFF4MOF.log",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/lammps/2-dense-3d/diamond/SP/diamond_ff_lmp_sp_UFF4MOF.log",
+      "diamond_ff_lmp_sp_UFF4MOF.log"
+     ]
+    ],
+    "look": [
+     "is a LAMMPS output"
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ]
+   }
+  },
+  {
+   "id": "workflow-input-ended",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "workflow --interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/1_dia_opt_BULK_OPTGEOM_symm.cif",
+      "1_dia_opt_BULK_OPTGEOM_symm.cif"
+     ]
+    ],
+    "look": [
+     "Traceback"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false
+    ]
+   }
+  },
+  {
+   "id": "submit-mixed-no-answer",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "submit --nosubmit .",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/1-porous/SOD/OPT/SOD_opt.d12",
+      "SOD_opt.d12"
+     ],
+     [
+      "examples/suite/1-porous/SOD/DOSS/SOD_doss.d3",
+      "SOD_doss.d3"
+     ]
+    ],
+    "look": [
+     "No answer given (stdin is empty), so nothing was submitted."
+    ],
+    "glob": "*.sh"
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true
+    ],
+    "files": []
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ],
+    "files": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "Ctrl-C at a question",
+   "why": "130 as before; only the traceback goes (one line, mace <command>: canceled.)"
+  },
+  {
+   "site": "a CRYSTAL .out given to mace analyze --convergence",
+   "why": "its verdict as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 3 and 3b (1.1.6 1); the cases' before are the wave base's",
+  "commits": "UXR2-w1: test d5cee67ad, fix 26003a9e4 (merged in d66ccd09d); UXR2-y: tests 39ed02f61, fixes 7e696b555, ee8aa0125, b3f45025a, the words d710ba6c3, b297dbfc2 (merged in 98ef3e8b3); UXR2-s: tests 3aaa53c5c, 6dcd1bc48, fixes 32217ea01, 6e76d2239, 30850b680, f73609103, 929366393 (merged in 97c72d81c)",
+  "tests": [
+   "tests/test_uxr2_w1_piped.py",
+   "tests/test_uxr2_y_piped_ends.py",
+   "tests/test_uxr2_s_interrupt.py",
+   "tests/test_uxr2_s_refusals.py"
+  ],
+  "exit_status": [
+   "the end of piped input at a question of mace workflow --interactive, mace convert --code qe|lammps, mace next (row 3): 1.1.6 1, after 2 and one line",
+   "three wrong answers in a row at such a question, at mace plotting's prompts and mace recover's (row 3b): 1.1.6 1, after 2 and one line",
+   "mace convert beside a CIF with no input; three wrong answers at its first question; mace opt2d12 and mace opt2d3 whose input runs out (rows 3, 3b): 1.1.6 1, after 2",
+   "mace plotting < /dev/null and mace workflow --interactive < /dev/null at their first question (row 3): 1.1.6 1 with a traceback, after 2 and one line",
+   "mace submit DIR on a folder of .d12 and .d3 decks with no answer (row 3, the case S20-TABLE.md row 3 gains): 1.1.6 1, after 2 and one line",
+   "mace completion -d many --detailed | head -1 (row 7): 1.1.6 1 with a BrokenPipeError traceback, after 0 and nothing on stderr",
+   "mace analyze and mace analyze bogus x.cif (row 4): 1.1.6 0 with a usage line, after 2 and one sentence",
+   "mace monitor --status --json (row 5): 1.1.6 0 with the text, after 2",
+   "mace analyze --convergence on a .pwo or a LAMMPS log (row 6): 1.1.6 0 with a CRYSTAL verdict, after 2"
+  ],
+  "sentence": "S-20f",
+  "changelog": "the Upgrading line is printed from wave 4 (UXR2-s's commits complete it); the refused-answer clause added at wave 4's Part 2 (UXR2-Q1 Rule B, S-71; the wording delegated by round 238)"
+ }
+}

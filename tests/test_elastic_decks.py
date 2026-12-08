@@ -17,9 +17,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import d12_calc_elastic as E  # noqa: E402
+from mace.codes.crystal.d12 import d12_calc_elastic as E  # noqa: E402
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 SI = REPO_ROOT / "tests" / "fixtures" / "phonopy_crystal" / "Si"

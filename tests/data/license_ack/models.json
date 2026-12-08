@@ -1,0 +1,138 @@
+{
+ "frozen_utc": "2026-01-02T03:04:05Z",
+ "models": [
+  {
+   "id": "fake-academic",
+   "label": "Fake Academic Model",
+   "weights": {
+    "license": "ASL",
+    "license_text_url": "https://example.org/ASL.md"
+   }
+  },
+  {
+   "id": "fake-nourl",
+   "label": "Fake No URL é",
+   "weights": {
+    "license": "CC-BY-NC-4.0 – custom"
+   }
+  },
+  {
+   "unrelated_note": "ML potential from ACEsuit's mace-torch; not part of, and unrelated to, this MACE tool",
+   "backend": "mace_mp",
+   "family": "MACE-OFF (ACEsuit mace-torch)",
+   "academic": true,
+   "scopes": [
+    "preopt",
+    "calc"
+   ],
+   "role": "organic molecules and molecular crystals (H, C, N, O, F, P, S, Cl, Br, I)",
+   "code": {
+    "package": "mace-torch",
+    "pin": "mace-torch==0.3.16",
+    "license": "MIT",
+    "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"
+   },
+   "training_data": [
+    "SPICE-derived organic molecules and clusters at the ωB97M-D3(BJ)/def2-TZVPPD level (doi:10.17863/CAM.107498)"
+   ],
+   "citation": [
+    {
+     "text": "D. P. Kovács et al., MACE-OFF: Short-Range Transferable Machine Learning Force Fields for Organic Molecules, arXiv:2312.15211",
+     "doi": "10.48550/arXiv.2312.15211"
+    },
+    {
+     "text": "I. Batatia et al., MACE: Higher order equivariant message passing neural networks for fast and accurate force fields, NeurIPS 2022",
+     "doi": "10.48550/arXiv.2206.07697"
+    }
+   ],
+   "defaults": {
+    "dtype": "float64",
+    "fmax": 0.02,
+    "steps": 500,
+    "time_limit": 600
+   },
+   "elements": [
+    1,
+    6,
+    7,
+    8,
+    9,
+    15,
+    16,
+    17,
+    35,
+    53
+   ],
+   "limits": "ACADEMIC, NON-COMMERCIAL USE ONLY (Academic Software License). Organic chemistry only (10 elements); takes no charge or spin input",
+   "id": "acesuit-mace-off24-medium",
+   "label": "MACE-OFF24 medium (ACEsuit mace-torch)",
+   "weights": {
+    "license": "ASL",
+    "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md",
+    "url": "https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/mace_off24/MACE-OFF24_medium.model",
+    "sha256": "e5ccf5837f685899811a68754e7c994393bfd1a81720393b03c643b46c70bc69",
+    "size_bytes": 18375569,
+    "filename": "MACE-OFF24_medium.model"
+   }
+  },
+  {
+   "unrelated_note": "ML potential from ACEsuit's mace-torch; not part of, and unrelated to, this MACE tool",
+   "backend": "mace_mp",
+   "family": "MACE-OFF (ACEsuit mace-torch)",
+   "academic": true,
+   "scopes": [
+    "preopt",
+    "calc"
+   ],
+   "role": "organic molecules and molecular crystals (H, C, N, O, F, P, S, Cl, Br, I)",
+   "code": {
+    "package": "mace-torch",
+    "pin": "mace-torch==0.3.16",
+    "license": "MIT",
+    "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"
+   },
+   "training_data": [
+    "SPICE-derived organic molecules and clusters at the ωB97M-D3(BJ)/def2-TZVPPD level (doi:10.17863/CAM.107498)"
+   ],
+   "citation": [
+    {
+     "text": "D. P. Kovács et al., MACE-OFF: Short-Range Transferable Machine Learning Force Fields for Organic Molecules, arXiv:2312.15211",
+     "doi": "10.48550/arXiv.2312.15211"
+    },
+    {
+     "text": "I. Batatia et al., MACE: Higher order equivariant message passing neural networks for fast and accurate force fields, NeurIPS 2022",
+     "doi": "10.48550/arXiv.2206.07697"
+    }
+   ],
+   "defaults": {
+    "dtype": "float64",
+    "fmax": 0.02,
+    "steps": 500,
+    "time_limit": 600
+   },
+   "elements": [
+    1,
+    6,
+    7,
+    8,
+    9,
+    15,
+    16,
+    17,
+    35,
+    53
+   ],
+   "limits": "ACADEMIC, NON-COMMERCIAL USE ONLY (Academic Software License). Organic chemistry only (10 elements); takes no charge or spin input",
+   "id": "acesuit-mace-off23-medium",
+   "label": "MACE-OFF23 medium (ACEsuit mace-torch)",
+   "weights": {
+    "license": "ASL",
+    "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/LICENSE.md",
+    "url": "https://raw.githubusercontent.com/ACEsuit/mace-off/91a78c5a9c300d1104700d9352c8bfe449227737/mace_off23/MACE-OFF23_medium.model",
+    "sha256": "4842c52ad210d6e1f84d6cf1ffa70fae25a7e0d755ed55cf223f43913f587db7",
+    "size_bytes": 18350596,
+    "filename": "MACE-OFF23_medium.model"
+   }
+  }
+ ]
+}

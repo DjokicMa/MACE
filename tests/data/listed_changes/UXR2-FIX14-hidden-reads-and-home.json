@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "id": "UXR2-FIX14-hidden-reads-and-home",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-FIX14",
+ "title": "MACE GUI opens the home folder and reads no hidden file or folder but MACE's own",
+ "what_changes": "mace/gui/roots.py: hidden_read and mace_entry (the one table of MACE's own hidden entries: a workflow's .mace_context_<id>/materials.db, a job array's .mace_arrays/<tag>/logs/<tag>-<A>_<T>.o or .e, the project's .mace/builder/classes, the example database of a read-only install), applied after the credential check by every route that reads a path (mace/gui/server.py and the routes it dispatches to). mace/gui/server.py: the refusal of a folder holding credentials (the home) is gone, so File > Open Folder opens the home. 1.1.6 read any hidden file by a path (.Xauthority, .config/mace/mp_api_key.env, ...) and refused the home with \"Open a project folder inside your home, not your home folder itself.\"",
+ "upgrading": "File > Open Folder now opens your home folder. In every folder MACE GUI serves, hidden files and folders (names that start with a dot) are neither listed nor opened, except MACE's own: a workflow's database, a job array's logs, the project's class library and the example database.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-12-02",
+  "quote": "for the question you had, the only thing is we should make sure that mace hidden files stay accessible like the workflow context folder and stuff, but otherwise hidden files should remain hidden",
+  "answered_at": "2026-12-02T23:39:13Z",
+  "question": "Hidden files and folders in what MACE GUI serves and in the finders of outputs",
+  "source": "Marcus Djokic, 2026-12-02 23:39Z, round 322 (marcus_answers.jsonl); the sentence as found true against the behavior that ships: V1-UXR2.w1213.EH.md, V1-W1213-EH-1 (round 292, item 2, for the wording)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "hidden-folder-read-refused",
+   "kind": "constructed",
+   "call": "listed_w1213:hidden_read",
+   "text": "projA/.cache/MgO.cif",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": null,
+   "expect": ".cache is a hidden folder or file; MACE GUI does not open it."
+  },
+  {
+   "id": "mace-class-library-still-read",
+   "kind": "constructed",
+   "call": "listed_w1213:hidden_read",
+   "text": ".mace/builder/classes/mine.json",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": null,
+   "expect": null
+  },
+  {
+   "id": "visible-file-still-read",
+   "kind": "constructed",
+   "call": "listed_w1213:hidden_read",
+   "text": "projA/MgO.cif",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": null,
+   "expect": null
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the credential and secret list (roots.credential_component)",
+   "why": "a secret is still refused first, with its own sentence, wherever it lies"
+  },
+  {
+   "site": "Open Folder of a hidden folder",
+   "why": "a hidden folder is still never served as the root"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {}
+}

@@ -28,11 +28,21 @@ def test_phonopy_docs_explain_the_mass_offset():
     assert "about 1 cm-1 at 540 cm-1 for Si" in text
 
 
-def test_stuttgart_library_says_its_records_are_unverified():
-    import basis_library
-    text = " ".join(basis_library.load_family("stuttgart").description.split())
-    assert "the other 117 are unverified" in text
+def test_stuttgart_library_says_where_its_records_came_from():
+    """The basis-license ruling (Marcus, 2026-11-11: "Q3 recc"): the traced legacy records are kept, labeled with
+    their sources, and Tl (281) and the 231.SDF file are dropped. The description's counts are the library's."""
+    from mace.codes.crystal.d12 import basis_library
+    lib = basis_library.load_family("stuttgart")
+    text = " ".join(lib.description.split())
+    provenance = [lib.field(k, "provenance")[0] for k in lib.keys()]
+    named = [p for p in provenance if p.startswith(("exact numeric match to ", "byte-identical to "))]
+    ecp = [p for p in provenance if p.startswith("the ECP part equals the Stuttgart/Cologne ")]
+    assert (len(named), len(ecp), len(provenance)) == (66, 51, 117)
+    assert "66 are a named set of the CRYSTAL basis-set library" in text
+    assert "51 have an ECP part equal to a Stuttgart/Cologne pseudopotential" in text
     assert "every deck path refuses them" in text
+    assert "Tl (281) and the 231.SDF file matched no published source and are no longer shipped" in text
+    assert "281" not in lib.keys() and "231.SDF" not in lib.keys()
 
 
 def test_phonopy_docs_say_the_decks_are_opt2d12s():

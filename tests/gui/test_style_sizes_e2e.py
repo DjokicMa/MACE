@@ -1,4 +1,4 @@
-"""Inspector › Rendering › Style: the Atom Size and Bond Radius sliders change
+"""Inspector › Rendering › Style: the Atom size and Bond radius sliders change
 what the structure view draws, live, under every style they apply to; picking
 a style shows its values in the sliders; editing a slider afterwards makes the
 dropdown Custom. Real browser, software GL; Firefox or Chromium (MACE_GUI_BROWSER)."""

@@ -285,7 +285,7 @@ def test_mace_plotting_transport_subprocess(tmp_path):
     # a quantity the files do not allow: the reason, exit 1
     seebeck.with_name("diamond_transport.KAPPA.DAT").unlink()
     p = _cli(["plotting", "--transport", "diamond_transport.SEEBECK.DAT", "--quantity", "lorenz"], run)
-    assert p.returncode == 1 and "KAPPA.dat" in p.stdout + p.stderr
+    assert p.returncode == 2 and "KAPPA.dat" in p.stdout + p.stderr
 
 
 def test_gui_publication_flags_are_what_the_parser_takes():

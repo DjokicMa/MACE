@@ -1,0 +1,36 @@
+Type b to go back
+  1: 3D (bulk) (detected)
+  2: 2D (slab)
+  3: 1D (polymer)
+  4: 0D (molecule)
+Select QE dimensionality (1-4) [3D (bulk) (detected)]: QE structure: NiO.cif, 8 atoms, 3D (detected 3D)
+QE settings MACE sets or you changed:
+  Structure:
+    Periodic directions written: 3D · detected from the structure
+    Written cell: Primitive · MACE
+  Method:
+    Pseudopotentials: PBE v0.4.1 · MACE's default for the functional
+    Wavefunction cutoff: Family hint: normal (98 Ry) · MACE
+    Spin polarized: Yes · MACE (pw.x: No)
+    Starting magnetization: 0.1 · MACE (pw.x: 0)
+    Smearing for a floating moment: 0.005 Ry · MACE (pw.x: 0 Ry)
+  k-points and SCF:
+    k-point mesh: Automatic from the cell (10 × 10 × 10) · from the structure
+    SCF tolerances: Standard (1e-7 Ry) · MACE
+    SCF max cycles: 300 · MACE (pw.x: 100)
+QE keep these default settings? [Y/n] QE NiO.cif holds Ni, which can carry a magnetic moment.
+  1: Not set
+  2: Nonmagnetic
+  3: Ferromagnetic
+  4: Antiferromagnetic
+  5: Ferrimagnetic
+  6: Custom
+Not sure whether it is magnetic? Write Ferromagnetic and Nonmagnetic and
+compare their energies in the Database (mace database --action orderings).
+Select QE magnetic order (1-6) [Not set]: QE run: NiO_dft_qe_sp_HSE06-D3_pdnc04
+  Later --batch runs in this folder read qe_options.json.
+QE save these options to qe_options.json? [Y/n] Saved the options to qe_options.json (mace convert --code qe --batch --options-file qe_options.json)
+Wrote NiO_dft_qe_sp_HSE06-D3_pdnc04.pwi
+Wrote NiO_dft_qe_sp_HSE06-D3_pdnc04.mace.json
+Wrote NiO_dft_qe_sp_HSE06-D3_pdnc04.pseudo.sha256
+Note: ω = 0.106 bohr⁻¹ (Quantum ESPRESSO's default; CRYSTAL's HSE06 uses 0.11)

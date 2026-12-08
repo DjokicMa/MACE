@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "id": "UX-CRY-hf-composite",
+  "status": "listed",
+  "phase": "UX",
+  "wp": "UX-CRY",
+  "title": "the 3c composites are the last DFT group and the second Hartree-Fock group, Composite (3c)",
+  "what_changes": "configure_method listed the Hartree-Fock methods RHF, UHF, HF3C, HFSOL3C under 'Select Hartree-Fock method' and named the DFT 3c category '3c Composite Methods (DFT)'. Now Hartree-Fock asks 'Select Hartree-Fock category' first (1 Hartree-Fock Methods: RHF, UHF; 2 Composite (3c): HF3C, HFSOL3C; default the parent's group, else 1; a method's name typed there is taken as it is), then lists the group under 'Available Hartree-Fock Methods:' or 'Available Composite (3c):' with today's prompt 'Select Hartree-Fock method'; the DFT 3c category reads 'Composite (3c)' (its list 'Available Composite (3c):', prompt 'Select 3c functional' unchanged), and a typed 3c name echoes 'Functional: <name> (Composite (3c))'. Setup's known questions gain 'Select Hartree-Fock category'. An HF3C/HFSOL3C pick stores method HF as before; decks byte-identical.",
+  "upgrading": "CRYSTAL23 Setup asks the method type first, lists the DFT groups in Jacob's-ladder order with the 3c composites last (HF-3c and HFsol-3c under Hartree-Fock's Composite (3c)) and names the dimensionalities 3D (bulk): CRYSTAL and so on, so numbered answers change (hybrid is now 4, meta-GGA 3); typed names and decks do not.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-06",
+    "quote": "then composite is NOT its own method",
+    "answered_at": "2026-11-06T04:05:28Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fifty-ninth round"
+  },
+  "golden": {
+    "item_09": [
+      "batch@cif",
+      "batch@out",
+      "builder-custom__OPT-SP-TAU-TRANSPORT__d12",
+      "builder__basic_opt__cif",
+      "builder__charge_analysis__cif",
+      "builder__charge_analysis__d12",
+      "builder__combined_analysis__cif",
+      "builder__combined_analysis__d12",
+      "builder__complete__cif",
+      "builder__complete__d12",
+      "builder__double_opt__cif",
+      "builder__double_opt__d12",
+      "builder__full_electronic__cif",
+      "builder__full_electronic__d12",
+      "builder__opt_sp__cif",
+      "builder__opt_sp__d12",
+      "builder__opt_sp_freq__cif",
+      "builder__opt_sp_freq__d12",
+      "builder__transport_analysis__cif",
+      "builder__transport_analysis__d12",
+      "cif2d12-FREQ@a-calc_type=FREQ",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Custom_settings",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Custom_settings-ir=True",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_+_Raman_spectra",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_spectrum",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_spectrum-q_Customize_spectral_range_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure-q_Customize_supercell_size_=y-q_Select_method__1-4___1_=2",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure-q_Select_format__1-4___1_=2-q_Customize_k-point_density_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_density_of_states",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_density_of_states-q_2__INS_-_Inelastic_neutron_scattering_spectrum=2-q_Customize_supercell_size_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Raman_spectrum",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Thermodynamic_properties",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Thermodynamic_properties-q_Customize_temperature_range_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-ir=True",
+      "cif2d12-FREQ@survey",
+      "cif2d12-OPT@a-dimensionality=MOLECULE",
+      "cif2d12-OPT@a-dimensionality=SLAB",
+      "cif2d12-OPT@a-functional=HSE3C",
+      "cif2d12-OPT@a-functional=PBE",
+      "cif2d12-OPT@a-functional=PBE0",
+      "cif2d12-OPT@a-functional=VBH",
+      "cif2d12-OPT@a-functional=r2SCAN",
+      "cif2d12-OPT@a-method=HF",
+      "cif2d12-OPT@a-opt_convergence=Custom",
+      "cif2d12-OPT@a-smearing=True-smear_width=0.005-fmixing=30",
+      "cif2d12-OPT@a-spin=False",
+      "cif2d12-OPT@a-tolerance=Custom",
+      "cif2d12-OPT@survey",
+      "cif2d12-SP@a-calc_type=SP",
+      "cif2d12-SP@survey",
+      "known__cif2d12@exclusive",
+      "known__opt2d12@exclusive",
+      "opt2d12-FREQ@a-freq_template=Custom_settings",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Calculate_thermodynamic_properties_=y-q_Configure_restart_capability_=y",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Customize_spectral_range_=y-q_Select_broadening__1-2_=2-q_Use_RAMANEXP_for_experimental_conditions_=y",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Select_method__1-3___3_=2",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_High-symmetry_points_only__quick_check_=2",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_Select_supercell_method__1-3_=2-q_Select_path_method__1-4_=2-q_Calculate_INS__Inelastic_Neutron_Scattering__spectrum_=y",
+      "opt2d12-FREQ@a-numderiv=Two_displacements_per_atom",
+      "opt2d12-FREQ@survey",
+      "opt2d12-OPT@a-functional=HSE06",
+      "opt2d12-OPT@survey",
+      "opt2d12-SP@a-basis_keep=False",
+      "opt2d12-SP@a-fmixing=40",
+      "opt2d12-SP@a-functional=VBH",
+      "opt2d12-SP@a-spin=False",
+      "opt2d12-SP@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-FREQ@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-OPT@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-SP@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-FREQ@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-OPT@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-SP@survey",
+      "other__graphene_slab_sp.out__opt2d12-FREQ@survey",
+      "other__graphene_slab_sp.out__opt2d12-OPT@survey",
+      "other__graphene_slab_sp.out__opt2d12-SP@survey",
+      "other__molecule.cif__cif2d12-FREQ@survey",
+      "other__molecule.cif__cif2d12-OPT@survey",
+      "other__molecule.cif__cif2d12-SP@survey",
+      "other__p1.cif__cif2d12-FREQ@survey",
+      "other__p1.cif__cif2d12-OPT@survey",
+      "other__p1.cif__cif2d12-SP@survey",
+      "other__slab.cif__cif2d12-FREQ@survey",
+      "other__slab.cif__cif2d12-OPT@survey",
+      "other__slab.cif__cif2d12-SP@survey",
+      "special__deck-parent@survey"
+    ],
+    "item_10": [
+      "setup_tables@json"
+    ]
+  },
+  "cases": [
+    {
+      "id": "hf-category-menu",
+      "kind": "constructed",
+      "call": "listed_ux_cry:method_lines",
+      "text": "1\n\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "header": "Available Hartree-Fock categories:",
+        "count": 6
+      },
+      "before": null,
+      "expect": [
+        "Available Hartree-Fock categories:",
+        "1. Hartree-Fock Methods",
+        "   Wave function based methods (no DFT)",
+        "2. Composite (3c)",
+        "   HF composite methods with semi-classical corrections (require specific basis sets)",
+        "(or type a method's name, e.g. UHF or HF3C)"
+      ],
+      "note": "before: no category question; 'Select Hartree-Fock method' listed 1 RHF, 2 UHF, 3 HF3C, 4 HFSOL3C"
+    },
+    {
+      "id": "hf-composite-list",
+      "kind": "constructed",
+      "call": "listed_ux_cry:method_lines",
+      "text": "1\n2\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "header": "Available Composite (3c):",
+        "count": 3
+      },
+      "before": null,
+      "expect": [
+        "Available Composite (3c):",
+        "1: HF3C - Minimal basis HF with D3, gCP, and SRB corrections",
+        "2: HFSOL3C - HF3C revised for inorganic solids"
+      ]
+    },
+    {
+      "id": "dft-3c-echo",
+      "kind": "constructed",
+      "call": "listed_ux_cry:chosen",
+      "text": "HSE3C",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        "DFT",
+        "HSE3C",
+        "Functional: HSE3C (3c Composite Methods (DFT))"
+      ],
+      "expect": [
+        "DFT",
+        "HSE3C",
+        "Functional: HSE3C (Composite (3c))"
+      ]
+    },
+    {
+      "id": "hf3c-typed-at-the-category",
+      "kind": "constructed",
+      "call": "listed_ux_cry:chosen",
+      "text": "1\nHF3C",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": null,
+      "expect": [
+        "HF",
+        "HF3C",
+        null
+      ],
+      "note": "before: no category question"
+    },
+    {
+      "id": "hf3c-route-deck",
+      "kind": "constructed",
+      "call": "listed_ux_cry:deck_sha",
+      "text": "\n\n1\n2\n1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "3fe0811220b2428cffb8b0fc19ba10e148e738c95b8bc7dbeb0c3a43f7353e6b",
+      "expect": "3fe0811220b2428cffb8b0fc19ba10e148e738c95b8bc7dbeb0c3a43f7353e6b",
+      "note": "before: the same deck from 1, 3"
+    },
+    {
+      "id": "hfsol3c-route-deck",
+      "kind": "constructed",
+      "call": "listed_ux_cry:deck_sha",
+      "text": "\n\n1\n2\n2",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "6080145e0a7a44815644a995db75ac2254f68de17902e822da90e8512be11cb9",
+      "expect": "6080145e0a7a44815644a995db75ac2254f68de17902e822da90e8512be11cb9",
+      "note": "before: the same deck from 1, 4"
+    },
+    {
+      "id": "pbeh3c-route-deck",
+      "kind": "constructed",
+      "call": "listed_ux_cry:deck_sha",
+      "text": "\n\n2\n5\n1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "0cac89c5293f6bf063e3ddb6efa39cd7311a5254a9884f9f8f857794bae6c758",
+      "expect": "0cac89c5293f6bf063e3ddb6efa39cd7311a5254a9884f9f8f857794bae6c758",
+      "note": "numbers unchanged (Composite (3c) stays 5)"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/codes/crystal/d12/d12_constants.py FUNCTIONAL_CATEGORIES",
+      "why": "the tables (names, members, order, descriptions) are unchanged; the menus show them through d12_interactive's DFT_ORDER, GROUP_DISPLAY and HF_GROUPS"
+    },
+    {
+      "site": "saved option files, plans and the stored method/functional/dimensionality values",
+      "why": "they store the method, functional and dimensionality by name (d12_config.py:57-58), so they keep working and are byte-identical"
+    },
+    {
+      "site": "mace/workflow/planner.py menus",
+      "why": "the planner's own menus are not this flow (README §6.3); unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "UX-1's tip 643f05b9 (UX-CRY's base): the decks were recorded there in step 0 under tests/data/ux_cry/; tests/test_ux_cry_method.py compares every route's deck with them byte for byte"
+  }
+}

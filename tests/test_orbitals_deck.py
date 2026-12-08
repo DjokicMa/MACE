@@ -25,8 +25,8 @@ _D3 = str(REPO_ROOT / "Crystal_d3")
 if _D3 not in sys.path:
     sys.path.insert(0, _D3)
 
-import CRYSTALOptToD3 as d3gen       # noqa: E402
-import d3_config                      # noqa: E402
+from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen       # noqa: E402
+from mace.codes.crystal.d3 import d3_config                      # noqa: E402
 
 DATA = REPO_ROOT / "tests" / "data" / "orbitals" / "scf"
 

@@ -6,18 +6,29 @@ CAN be checked is whether those nodes are still in the partition at all: a
 node that is retired leaves a stale entry, and one that is renamed silently
 stops being excluded.
 
-Verified against the real cluster: mendoza_q currently holds 206 nodes
+Verified against the real cluster: the buy-in partition (lab_q here) held 206 nodes
 (acm 37, agg 16, agx 2, amr 60, ncc 1, skl 87, vim 3) and all five excluded
 nodes are still present, so the shipped list is not stale.
 """
 import subprocess
 import sys
 
+import pytest
+
 from conftest import REPO_ROOT
 
 sys.path.insert(0, str(REPO_ROOT))
 
 from mace.utils.node_exclusion import NodeExclusionManager  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _partition_setting(tmp_path, monkeypatch):
+    """The partition the list is checked against: [slurm] exclude_group_partition (without it, the account a job
+    resolves to: test_px_acct_settings.py)."""
+    cfg = tmp_path / "site.toml"
+    cfg.write_text("[slurm]\nexclude_group_partition = \"lab_q\"\n")
+    monkeypatch.setenv("MACE_SITE_CONFIG", str(cfg))
 
 
 class _Result:
@@ -44,11 +55,11 @@ def test_partition_query_asks_slurm_for_one_node_per_line(monkeypatch):
     expansion - parsing "agg-[011-012]" ourselves would be a second, redundant
     implementation of a format SLURM already flattens on request."""
     calls = _stub(monkeypatch, stdout="agg-011\nagg-012\namr-163\n")
-    got = NodeExclusionManager().query_partition_nodes("mendoza_q")
+    got = NodeExclusionManager().query_partition_nodes("lab_q")
     assert got == ["agg-011", "agg-012", "amr-163"]
     cmd = calls[0]
     assert cmd[0] == "sinfo" and "-N" in cmd
-    assert "mendoza_q" in cmd, "the partition must actually be passed through"
+    assert "lab_q" in cmd, "the partition must actually be passed through"
 
 
 def test_duplicate_node_lines_are_collapsed(monkeypatch):
@@ -120,7 +131,7 @@ def test_menu_option_five_warns_about_a_retired_node(monkeypatch, capsys):
     exclude_str = NodeExclusionManager().interactive_node_exclusion()
     out = capsys.readouterr().out
     assert exclude_str == MENDOZA_EXCLUDE_STRING
-    assert "amr-179 no longer in mendoza_q" in out
+    assert "amr-179 no longer in lab_q" in out
 
 
 def test_menu_option_five_is_silent_when_the_list_is_current(monkeypatch, capsys):
@@ -176,4 +187,4 @@ def test_planner_menu_warns_through_its_own_ui(monkeypatch, tmp_path):
 
     p = planner_mod.WorkflowPlanner(work_dir=str(tmp_path))
     assert p.prompt_node_exclusion() == MENDOZA_EXCLUDE_STRING
-    assert any("amr-179 no longer in mendoza_q" in m for m in warned)
+    assert any("amr-179 no longer in lab_q" in m for m in warned)

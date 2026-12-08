@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "WF-METHOD-template-menu-once",
+  "status": "listed",
+  "phase": "P1-B",
+  "wp": "WF-METHOD",
+  "title": "mace workflow prints its template menu once",
+  "what_changes": "The workflow planner's template menu (planner.py plan_workflow_sequence) printed the templates described ('1: Basic Opt - OPT', ...), then its get_user_input listed them again by key ('1: basic_opt', ...). planner.get_user_input takes listed=True from a caller that has printed its described lines and prints only the prompt line before 'Enter choice [3]: ', as CRY-MENU's d12_constants.get_user_input does. The prompt, the default (3), the answers taken and the invalid-answer message are unchanged.",
+  "upgrading": "`mace workflow` lists its workflow templates once (the described lines); piped answers are unchanged.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-07",
+    "quote": "10a",
+    "answered_at": "2026-11-07T02:25:00Z",
+    "question": "10. CLI prompt style and a CLI preview: (a) keep CRYSTAL's prompt wording, remove only its duplicated menus (one golden class, checked), and add `--preview` for `--code` (QE/LAMMPS); (b) rewrite all CRYSTAL prompts to the generated style.",
+    "option": "(a) keep CRYSTAL's prompt wording, remove only its duplicated menus (one golden class, checked), and add `--preview` for `--code` (QE/LAMMPS)",
+    "source": "Marcus, 2026-11-07 (about 02:25Z), round 70, answer \"10a\" to question 10 of the ten smaller audit questions (quoted in question); the planner's template menu is one of the menus that printed its options twice"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "template-menu",
+      "kind": "constructed",
+      "call": "listed_wf_method:template_menu",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the first template's line printed (described, then by key); Enter takes template 3",
+      "before": {
+        "listed": 2,
+        "selected": "full_electronic"
+      },
+      "expect": {
+        "listed": 1,
+        "selected": "full_electronic"
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/workflow/planner.py get_user_input's other callers",
+      "why": "they print no described list of their own (listed defaults to False)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "29249609: planner.py:1012-1026 (the described list and the call), :5429-5445 (get_user_input)"
+  }
+}

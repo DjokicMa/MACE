@@ -37,27 +37,27 @@ def fe(tmp_path):
 def test_vacuum_reference_without_potc_exits_non_zero(fe, tmp_path, backend):
     p, out = _plotting(["--band", "fe_band.BAND.DAT", "--energy-reference", "vacuum", "-o", str(tmp_path / "o")],
                        fe, backend)
-    assert p.returncode == 1, out[-2000:]
-    assert "POTC" in out and "1 figure(s) not drawn" in p.stderr and "fe_band.BAND.DAT" in p.stderr
+    assert p.returncode == 2, out[-2000:]
+    assert "POTC" in out and "mace plotting: fe_band.BAND.DAT: " in p.stderr
 
 
 @pytest.mark.parametrize("backend", ["plotly", "matplotlib"])
 def test_band_dos_without_a_partner_exits_non_zero(fe, tmp_path, backend):
     (fe / "fe_doss.DOSS.DAT").unlink()
     p, out = _plotting(["--band-dos", "fe_band.BAND.DAT", "-o", str(tmp_path / "o")], fe, backend)
-    assert p.returncode == 1, out[-2000:]
-    assert "skipped" in out and "not drawn" in p.stderr
+    assert p.returncode == 2, out[-2000:]
+    assert "no DOS of the same run beside it" in p.stderr
 
 
 def test_one_bad_file_fails_the_run_but_the_good_one_is_drawn(fe, tmp_path):
     bad = fe / "broken_band.BAND.DAT"
     bad.write_text("# not a BAND.DAT\n")
     out_dir = tmp_path / "o"
-    p, out = _plotting(["--band", "fe_band.BAND.DAT", str(bad), "-o", str(out_dir), "--format", "svg"], fe, "matplotlib",
+    p, out = _plotting(["--band", "fe_band.BAND.DAT", str(bad), "--no-band-dos", "-o", str(out_dir), "--format", "svg"], fe, "matplotlib",
                        traceback_ok=True)     # the matplotlib band plotter prints its own traceback
     assert p.returncode == 1, out[-2000:]
     assert (out_dir / "fe.BANDS.svg").is_file()
-    assert "broken_band.BAND.DAT" in p.stderr and "fe_band" not in p.stderr.split("not drawn:")[1]
+    assert "broken_band.BAND.DAT: no band figure was written" in p.stderr and "fe_band" not in p.stderr.split("mace plotting:")[1]
 
 
 def test_a_good_run_exits_zero(fe, tmp_path):
@@ -72,12 +72,12 @@ def test_matplotlib_band_dos_writes_no_error_pane_as_the_figure(fe, tmp_path):
     out_dir = tmp_path / "o"
     p, out = _plotting(["--band-dos", "fe_band.BAND.DAT", "--energy-reference", "vacuum", "-o", str(out_dir),
                         "--format", "png"], fe, "matplotlib")
-    assert p.returncode == 1, out[-2000:]
-    assert "POTC" in out and "not drawn" in p.stderr
+    assert p.returncode == 2, out[-2000:]
+    assert "POTC" in p.stderr
     assert not out_dir.exists() or not list(out_dir.glob("*.png"))
     (fe / "fe_doss.DOSS.DAT").write_text("")
     p, out = _plotting(["--band-dos", "fe_band.BAND.DAT", "-o", str(out_dir), "--format", "png"], fe, "matplotlib")
-    assert p.returncode == 1 and "Generated" not in out, out[-2000:]
+    assert p.returncode == 2 and "Generated" not in out, out[-2000:]
 
 
 @pytest.mark.parametrize("flag", [["--no-dos-total"], ["--dos-spin", "overlaid"], ["--units", "meV"]])
@@ -85,7 +85,7 @@ def test_matplotlib_band_dos_refuses_what_it_cannot_draw(fe, tmp_path, flag):
     out_dir = tmp_path / "o"
     p, out = _plotting(["--band-dos", "fe_band.BAND.DAT", *flag, "-o", str(out_dir), "--format", "png"],
                        fe, "matplotlib")
-    assert p.returncode == 1, out[-2000:]
+    assert p.returncode == 2, out[-2000:]
     assert "cannot draw" in out and flag[0] in out and "--backend plotly" in out
     assert not out_dir.exists() or not list(out_dir.iterdir())
     # the defaults named explicitly (what the GUI passes under a folder file) still draw

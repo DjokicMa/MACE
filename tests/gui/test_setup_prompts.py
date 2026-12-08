@@ -12,6 +12,7 @@ calculation type: the defaults, the survey of every question, and answers
 that open further questions) and asserts each question was matched by a
 rule or by the list: a changed prompt in the CLI fails here first.
 """
+import importlib.util
 import json
 import re
 import shutil
@@ -175,7 +176,23 @@ def _flows():
         # one functional of each category (VBH: the LDA question, "Select LDA/LSD functional")
         ("cif2d12", "OPT", {"functional": "VBH"}), ("cif2d12", "OPT", {"functional": "PBE"}),
         ("cif2d12", "OPT", {"functional": "r2SCAN"}), ("cif2d12", "OPT", {"functional": "HSE3C"}),
+        # the Hartree-Fock category question (UX-CRY): each group, a 3c DFT name, the Method type with a functional
+        ("cif2d12", "OPT", {"functional": "UHF"}), ("cif2d12", "OPT", {"functional": "HF3C"}),
+        ("cif2d12", "OPT", {"functional": "PBEH3C"}), ("cif2d12", "OPT", {"method": "HF", "functional": "HFSOL3C"}),
+        ("cif2d12", "OPT", {"dimensionality": "CRYSTAL"}), ("opt2d12", "SP", {"functional": "HF3C"}),
         ("opt2d12", "SP", {"functional": "VBH"}),
+        # CRY-KW1: a k-point mesh typed for a new deck (SHRINK), a target pressure for an optimization (EXTPRESS)
+        ("cif2d12", "OPT", {"k_mesh": "8 8 8"}), ("cif2d12", "OPT", {"target_pressure": "5"}),
+        ("opt2d12", "OPT", {"target_pressure": "2"}),
+        # CRY-KW1 part b: the dispersion form, one flow per form other than D3(BJ) (HSE06, MACE's default; D2 on
+        # PBE: CRYSTAL23 refuses it with HSE06, d12_constants.DISPERSION_FORM_REFUSED)
+        ("cif2d12", "SP", {"dispersion_form": "D3(BJ) + three-body"}), ("cif2d12", "SP", {"dispersion_form": "D3(zero)"}),
+        ("cif2d12", "SP", {"dispersion_form": "D3(zero) + three-body"}),
+        ("cif2d12", "SP", {"functional": "PBE", "dispersion_form": "D2"}),
+        # CRY-KW1 part b: fixed atoms (FRAGMENT) on an optimization
+        ("cif2d12", "OPT", {"fixed_atoms": "1"}),
+        # CRY-KW1 part b: the gCP correction on a basis set CRYSTAL23's gCP table lists (POB-TZVP, HSE06)
+        ("cif2d12", "SP", {"basis_set": "POB-TZVP", "gcp": "gCP (automatic, GCPAUTO)"}),
     ]
     # every FREQ template opens its own questions
     for t in ("IR spectrum", "Raman spectrum", "IR + Raman spectra", "Thermodynamic properties",
@@ -252,24 +269,44 @@ def test_every_question_of_every_setup_route_is_matched(staged, mode, calc, kind
     if (mode, calc) == ("opt2d3", "TRANSPORT"):
         # Si_sp.out prints no Fermi energy and has no BAND or DOSS run beside it: TRANSPORT's chemical
         # potentials cannot be relative to E_F, so the CLI asks for absolute ones, which have no default
-        # (never a guessed -2..+2 eV): Setup stops there and names it. With a Fermi energy:
-        # test_transport_on_an_output_with_a_fermi_energy_asks_relative_to_it
+        # (never a guessed -2..+2 eV). Unanswered, the run stops there; Setup asks both rows, and with
+        # two values the CLI writes the deck (equal to the piped CLI's: tests/test_fix_w12.py). With a
+        # Fermi energy: test_transport_on_an_output_with_a_fermi_energy_asks_relative_to_it
         assert r["error"] and "Minimum μ (eV, absolute)" in r["error"], r["error"]
-        return
+        assert S.absolute_mu_unanswered(mode, calc, r)
+        r = S.ask(st, work, rules + S.answer_rules(mode, {"transport_mu_min": "-7", "transport_mu_max": "-3"}),
+                  tag + "_mu")
+        assert r["error"] is None, r["error"]
+        # the typed answers, the step at the prompt's own default "μ step (eV) [0.01]"
+        lines = (r["deck"] or "").splitlines()
+        assert lines[lines.index("MURANGE") + 1] == "-7.0 -3.0 0.01", r["deck"]
     assert r["error"] is None, r["error"]
     assert r["questions"], r["log"][-2000:]
     unmatched = [S.Question(q).last for q in r["questions"] if q.get("rule") is None and q.get("known") is None]
     assert not unmatched, f"answered with a bare Enter: {unmatched}"
-    if kind == "defaults":
+    if kind == "defaults" and calc == "SPOLBP":
+        # SPOLBP has no default reference: Enter at its question is refused with the reason (Setup's row asks it)
+        assert r["deck"] is None and "SPOLBP needs a reference" in S.refusal(r["log"]), r["log"][-2000:]
+    elif kind == "defaults" and calc == "COOP" and importlib.util.find_spec("ase") is None:
+        # without ASE (CI's pytest job: requirements-test.txt; requirements.txt installs it) the default bonded pairs
+        # cannot be found: opt2d3's named refusal (d3_coop.default_interactions), rc 1, and the Interactions
+        # question's own list (choice 3) is the way on
+        assert r["deck"] is None and r["code"] == 1, r["log"][-2000:]
+        assert "the bonded pairs need the structure of the output, which is read with ASE" in r["log"], r["log"][-2000:]
+        assert "give the interactions instead" in r["log"] and "3: Your own list" in r["log"], r["log"][-2000:]
+    elif kind == "defaults":
         assert r["deck"] is not None, r["log"][-2000:]
     if "functional" in (answers or {}):
-        fq = [q for q in r["questions"] if S.FIELD["functional"].re.search(q["question"])]
+        # a Hartree-Fock method's question is "Select Hartree-Fock method" (UX-CRY: after its category question)
+        fre = (re.compile(r"Select Hartree-Fock method") if answers["functional"] in S.hf_methods()
+               else S.FIELD["functional"].re)
+        fq = [q for q in r["questions"] if fre.search(q["question"])]
         assert fq and all(q.get("rule") is not None for q in fq), "the functional's question was not answered"
 
 
 # ------------------------------------------------------------ other inputs: other questions
 # The CLI asks more on some inputs: a CIF spglib cannot reduce (P1, a slab or molecule in a
-# box) asks "Use the 'reduced' structure anyway?"; an output with a Fermi energy asks
+# box) no longer asks "Use the 'reduced' structure anyway?" (U-339); an output with a Fermi energy asks
 # TRANSPORT's chemical potential relative to it. Each runs through every Setup route.
 _CIF_HEAD = ("data_{name}\n_cell_length_a {a}\n_cell_length_b {b}\n_cell_length_c {c}\n"
              "_cell_angle_alpha {al}\n_cell_angle_beta {be}\n_cell_angle_gamma {ga}\n"
@@ -348,7 +385,7 @@ def test_every_question_on_other_inputs_is_matched(tmp_path, mode, calc, kind, s
     rules = list(S.DEFAULT_RULES[mode]) if kind == "defaults" else S.survey_rules(mode)
     r = S.ask(st, work, rules, kind)
     assert r["error"] is None, r["error"]
-    if "MOLECULE" in src and calc in ("BAND", "DOSS", "TRANSPORT"):
+    if "MOLECULE" in src and calc in ("BAND", "DOSS", "TRANSPORT", "COOP", "XFAC"):
         # opt2d3 refuses these for a molecule before asking anything; Setup shows its words
         assert r["deck"] is None and "requires a periodic structure" in S.refusal(r["log"]), r["log"][-2000:]
         return
@@ -359,17 +396,27 @@ def test_every_question_on_other_inputs_is_matched(tmp_path, mode, calc, kind, s
     assert r["questions"], r["log"][-2000:]
     unmatched = [S.Question(q).last for q in r["questions"] if q.get("rule") is None and q.get("known") is None]
     assert not unmatched, f"answered with a bare Enter: {unmatched}"
-    if kind == "defaults":
+    if kind == "defaults" and calc == "SPOLBP":
+        # SPOLBP has no default reference: Enter at its question is refused with the reason (Setup's row asks it)
+        assert r["deck"] is None and "SPOLBP needs a reference" in S.refusal(r["log"]), r["log"][-2000:]
+    elif kind == "defaults" and calc == "COOP" and importlib.util.find_spec("ase") is None:
+        # without ASE (CI's pytest job: requirements-test.txt; requirements.txt installs it) the default bonded pairs
+        # cannot be found: opt2d3's named refusal (d3_coop.default_interactions), rc 1, and the Interactions
+        # question's own list (choice 3) is the way on
+        assert r["deck"] is None and r["code"] == 1, r["log"][-2000:]
+        assert "the bonded pairs need the structure of the output, which is read with ASE" in r["log"], r["log"][-2000:]
+        assert "give the interactions instead" in r["log"] and "3: Your own list" in r["log"], r["log"][-2000:]
+    elif kind == "defaults":
         assert r["deck"] is not None, r["log"][-2000:]
 
 
-def test_the_p1_cif_asks_the_reduced_structure_question(tmp_path):
-    """The P1 case above reaches the question it is there for (not a quieter route)."""
+def test_the_p1_cif_is_not_asked_the_reduced_structure_question(tmp_path):
+    """The P1 case above: every atom is its own orbit, so the CLI has nothing to ask (U-339)."""
     pytest.importorskip("ase")
     pytest.importorskip("spglib")
     st, work = _stage_other(tmp_path, "cif2d12", "SP", "p1.cif")
     r = S.ask(st, work, list(S.DEFAULT_RULES["cif2d12"]), "p1")
-    assert any("'reduced' structure anyway" in q["question"] for q in r["questions"]), r["log"][-2000:]
+    assert not any("'reduced' structure anyway" in q["question"] for q in r["questions"]), r["log"][-2000:]
 
 
 def test_transport_on_an_output_with_a_fermi_energy_asks_relative_to_it(tmp_path):
@@ -429,3 +476,140 @@ def test_a_cif_the_basis_set_lacks_an_element_for_is_refused_by_the_cli(tmp_path
     assert not [q for q in r["questions"] if "Continue anyway" in q["question"]], r["log"][-2000:]
     assert "has no basis for La (Z=57)" in r["log"], r["log"][-2000:]
     assert r["deck"] is None
+
+
+# ------------------------------------------------------------ PPAN: a Setup row (D58-ppan, REV-W13 finding 9)
+def _p6d():
+    tests = str(H.REPO_ROOT / "tests")
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
+    import listed_p6d
+    return listed_p6d
+
+
+def _cli_deck(P, d, answers):
+    """opt2d12 --calc-type SP on diamond's suite OPT run, its questions answered by substring from
+    ``answers`` and Enter for the rest (the CLI piped): the new deck's lines."""
+    name = P.suite_parent("diamond", d)
+    run = P.answered(d, ["opt2d12", "--out-file", f"{name}.out", "--d12-file", f"{name}.d12", "--calc-type", "SP"],
+                     answers)
+    decks = [p for p in d.glob("*.d12") if p.name != f"{name}.d12"]
+    assert run.returncode == 0 and len(decks) == 1, (run.stdout + run.stderr)[-3000:]
+    return decks[0].read_text().splitlines()
+
+
+def test_setup_ppan_no_writes_the_clis_piped_no_deck(tmp_path):
+    """Setup's PPAN row answered No: the deck the CLI writes when "Enable PPAN" is answered n."""
+    P = _p6d()
+    setup_no = P.setup_ppan_deck(tmp_path / "s", False)
+    cli_no = _cli_deck(P, tmp_path / "c", {"exact settings": "n", "Enable PPAN": "n"})
+    assert setup_no is not None and "PPAN" not in setup_no
+    assert setup_no == cli_no
+
+
+def test_setup_ppan_default_is_the_clis_enter(tmp_path):
+    """The row left at its default writes the CLI's Enter deck (PPAN on); answering Yes is the same deck,
+    and No removes only the PPAN line."""
+    P = _p6d()
+    setup_default = P.setup_ppan_deck(tmp_path / "s", None)
+    cli_enter = _cli_deck(P, tmp_path / "c", {"exact settings": "n"})
+    assert setup_default is not None and "PPAN" in setup_default
+    assert setup_default == cli_enter
+    assert P.setup_ppan_deck(tmp_path / "y", True) == setup_default
+    assert P.setup_ppan_deck(tmp_path / "n", False) == [ln for ln in setup_default if ln != "PPAN"]
+
+
+def test_setup_ppan_is_a_row_in_both_d12_modes(staged):
+    """The PPAN question is a form row in cif2d12 and opt2d12 modes (no longer on Setup's Enter-only
+    list); with no answer its value is the CLI's default: the parent deck's, and Si_sp.d12 has no PPAN, so No
+    (a parent with PPAN, or none, gives Yes)."""
+    assert not any(re.search(k, "Enable PPAN (Mulliken population analysis)? [Y/n] ") for k in S._D12_COMMON)
+    f = S.FIELD["ppan"]
+    assert f.kind == "yesno" and set(f.modes) == {"cif2d12", "opt2d12"} and f.keys == ("scf_settings.ppan",)
+    rules = S.answer_rules("cif2d12", {"ppan": False})
+    assert {"match": f.match, "answer": "n"} in rules
+    assert S.GATES["cif2d12"]["N"] in rules and S.GATES["cif2d12"]["ADV"] in rules
+    st, work = staged("opt2d12", "SP")
+    r = S.ask(st, work, S.survey_rules("opt2d12"), "ppan_survey")
+    q = next(S.Question(x) for x in r["questions"] if f.re.search(x["question"]))
+    assert S._value_label(f, q, None) == (False, "No")
+
+
+# ------------------------------------------------------------ UX-CRY: the Method type row and the Functional groups
+# texts copied from briefs/UX/UX-CRY.md §1 (GUI); the groups' members are d12_constants.py:784-928's lists
+DFT_GROUPS = ["LDA/LSD Functionals", "GGA Functionals", "meta-GGA Functionals",
+              "Hybrid Functionals (including range-separated)", "Composite (3c)"]
+
+
+def _form(staged, answers):
+    pytest.importorskip("ase")
+    st, work = staged("cif2d12", "OPT")
+    tag = "uxcry_" + "_".join(sorted(answers)) + str(abs(hash(json.dumps(answers, sort_keys=True))) % 10**6)
+    d = S.ask(st, work, list(S.DEFAULT_RULES["cif2d12"]), tag + "_d")
+    sv = S.ask(st, work, S.survey_rules("cif2d12"), tag + "_s")
+    r = S.ask(st, work, S.answer_rules("cif2d12", answers), tag)
+    assert r["error"] is None, r["error"]
+    rows = S.build_form("cif2d12", "OPT", sv["questions"], r["questions"], S.loads_ordered(r["json_text"]),
+                        S.loads_ordered(d["json_text"]), answers, {}, S.schema())
+    return {x["id"]: x for x in rows}, r
+
+
+def _groups(row):
+    out = []
+    for o in row["options"]:
+        if not out or out[-1][0] != o["group"]:
+            out.append((o["group"], []))
+        out[-1][1].append((o["num"], o["head"]))
+    return out
+
+
+def test_the_d3_form_row_grays_what_crystal23_refuses(staged):
+    from mace.codes.crystal.d12 import d12_constants as C
+    rows, _ = _form(staged, {})
+    m = rows["dispersion_form"]
+    assert [(o["num"], o["head"], bool(o.get("disabled"))) for o in m["options"]] == [
+        ("1", "D3(BJ)", False), ("2", "D3(BJ) + three-body", False), ("3", "D3(zero)", False),
+        ("4", "D3(zero) + three-body", False), ("5", "D2", True)]
+    assert m["options"][4]["text"] == C.DISPERSION_FORM_REFUSED[("D2", "HSE06")]     # its tooltip
+
+
+def test_the_method_type_row_and_the_dft_groups(staged):
+    rows, _ = _form(staged, {})
+    m = rows["method"]
+    assert m["label"] == "Method type" and m["value"] == "Density Functional Theory (DFT)"
+    assert [(o["num"], o["head"], bool(o.get("disabled"))) for o in m["options"]] == [
+        ("1", "Hartree-Fock (HF)", False), ("2", "Density Functional Theory (DFT)", False), ("3", "Post-HF", True)]
+    assert m["options"][2]["text"] == "later"                       # its tooltip
+    f = rows["functional"]
+    groups = _groups(f)
+    assert [g for g, _ in groups] == DFT_GROUPS
+    assert all([n for n, _ in fns] == [str(i) for i in range(1, len(fns) + 1)] for _, fns in groups)
+    assert groups[3][1][6] == ("7", "HSE06") and groups[4][1][0] == ("1", "PBEH3C")
+    assert f["hint"] == "the functionals of the method type above"
+    dim = rows["dimensionality"]
+    assert [(o["head"], o["text"]) for o in dim["options"]] == [
+        ("CRYSTAL", "3D (bulk): CRYSTAL"), ("SLAB", "2D (slab): SLAB"), ("POLYMER", "1D (polymer): POLYMER"),
+        ("MOLECULE", "0D (molecule): MOLECULE")]
+    assert dim["value"] == "CRYSTAL" and dim["default"] == "CRYSTAL"
+    # the basis list in the CLI's numbers' order (audit issue 43)
+    nums = [int(o["num"]) for o in rows["basis_set"]["options"] if o.get("group", "").startswith("Internal")]
+    assert nums == sorted(nums) and nums[0] == 1
+
+
+def test_an_hf_method_type_reaches_uhf_with_enter(staged):
+    # Enter at the Hartree-Fock list is UHF with spin on, the default (round 74, H1: WF-METHOD-hf-uhf-default)
+    rows, r = _form(staged, {"method": "HF"})
+    assert rows["method"]["value"] == "Hartree-Fock (HF)" and rows["functional"]["value"] == "UHF"
+    assert _groups(rows["functional"]) == [("Hartree-Fock Methods", [("1", "RHF"), ("2", "UHF")]),
+                                           ("Composite (3c)", [("1", "HF3C"), ("2", "HFSOL3C")])]
+    cat = [q for q in r["questions"] if "Select Hartree-Fock category" in q["question"]]
+    assert cat and cat[0].get("known") is not None and cat[0]["answer"] == ""
+    _, by_name = _form(staged, {"functional": "UHF"})
+    assert r["deck"] is not None and r["deck"] == by_name["deck"]
+
+
+def test_an_hf3c_answer_takes_the_composite_group(staged):
+    rows, r = _form(staged, {"functional": "HF3C"})
+    assert rows["functional"]["value"] == "HF3C" and rows["method"]["value"] == "Hartree-Fock (HF)"
+    cat = next(q for q in r["questions"] if "Select Hartree-Fock category" in q["question"])
+    assert cat["answer"] == "2"

@@ -1,0 +1,74 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type MD --method-forcefield UFF4MOF --dimensionality 3 SOD.cif --md-steps 10000 --md-seed 20261113",
+"mace run --track -n 1 --scratch <base>/md-SOD-10ps-gpu2/scr SOD_md_lmp_nvt298p15K_UFF4MOF.lmp"
+],
+"gui": {
+"equal_to_db": 29,
+"frames": {
+"every": 6,
+"shown": 167,
+"title": "SOD_md_lmp_nvt298p15K_UFF4MOF_traj.extxyz: 1001 frames"
+},
+"rows": 29,
+"state": "db",
+"thermo_curves": [
+[
+"temperature_k",
+1001
+],
+[
+"potential_energy_ev",
+1001
+],
+[
+"energy_ev",
+1001
+],
+[
+"pressure_gpa",
+1001
+]
+]
+},
+"mace_run_rc": 0,
+"mace_run_wall_s": 531.4,
+"node": "dev-amd24-h200",
+"row": {
+"calc_type": "MD",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": null,
+"flags_json": "{\"lammps_warnings\":[\"When using a single thread, the Kokkos Serial backend (i.e. Makefile.kokkos_mpi_only) gives better performance than the OpenMP backend (src/KOKKOS/kokkos.cpp:238)\",\"Inconsistent image flags (src/domain.cpp:815)\",\"New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)\",\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\"]}",
+"status": "completed"
+},
+"run": "SOD_md_lmp_nvt298p15K_UFF4MOF",
+"test": "md-SOD-10ps-gpu2",
+"utc": "2026-11-13T22:39:35Z",
+"values": {
+"ff_angle_energy_ev": 0.8952938275246675,
+"ff_bond_energy_ev": 0.6444867015056425,
+"ff_copy_force_spread_ev_per_a": 4.37043816392643,
+"ff_energy_per_atom_ev": -0.034024568474054065,
+"ff_fold_deviation_a": 0.26268483033608564,
+"ff_inversion_energy_ev": 0.0,
+"ff_max_force_ev_per_a": 4.623818317877234,
+"ff_pressure_gpa": -2.10514018030031,
+"ff_supercell": "2 2 2",
+"ff_torsion_energy_ev": 0.041820188227938,
+"ff_total_energy_ev": -1.2248844650659463,
+"ff_vdw_energy_ev": -2.8064851823242,
+"md_equilibration_discarded_count": 56,
+"md_equilibration_found": true,
+"md_etotal_drift_ev_per_atom": 0.034190138665747986,
+"md_frames_count": 1001,
+"md_mean_density_g_cm3": 1.82901609578753,
+"md_mean_potential_energy_ev_per_atom": -0.035975698937703096,
+"md_mean_pressure_gpa": -2.3412703470110543,
+"md_mean_temperature_k": 298.1765885809878,
+"md_mean_volume_a3": 654.5824952912825,
+"md_simulated_time_ps": 10.0,
+"md_std_temperature_k": 14.820550333956726,
+"wall_time_s": 7.0
+}
+}

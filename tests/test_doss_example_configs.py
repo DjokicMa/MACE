@@ -17,7 +17,7 @@ import pytest
 from conftest import REPO_ROOT, TEST_DATA
 
 PARENT = TEST_DATA / "SP" / "1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized"
-CONFIGS = REPO_ROOT / "Crystal_d3" / "example_configs"
+CONFIGS = REPO_ROOT / "mace" / "codes" / "crystal" / "d3" / "example_configs"
 N_AO = 36  # diamond, this basis: "NUMBER OF AO 36" in the parent output
 
 pytestmark = pytest.mark.skipif(

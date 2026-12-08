@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import guiharness as H
+import setup_dom as D
 import submit_util as SU
 from test_setup_soc_api import PBTE_CIF, SOC_READY
 from test_workflow_builder_e2e import _click, _no_sideways, _st
@@ -64,7 +65,7 @@ def _shot(app, name, css=None):
 
 def _form_ready(drv, step, timeout=180):
     H.wait(drv, f"const s = window.__maceWfBuilder.state(); return s.forms[{step!r}] && !s.formBusy[{step!r}] "
-                f"&& document.querySelector(\".wfb-form[data-step='{step}'] fieldset[data-part='soc']\")", timeout)
+                f"&& document.querySelector(`.wfb-form[data-step='{step}'] .sf-sec[data-sec='soc']`)", timeout)
 
 
 def test_soc_on_the_sp_step_of_a_workflow(app):
@@ -82,49 +83,43 @@ def test_soc_on_the_sp_step_of_a_workflow(app):
                        "s.forms = {};", dict(SOC_READY))
     _click(drv, "[data-act='next']")
 
-    # the OPT step: the group is there, disabled, with the CLI's reason
+    # the OPT step: the form's Spin-orbit coupling section says why nothing can be set there (the chain's reason)
     _click(drv, "[data-form='OPT_1']")
     _form_ready(drv, "OPT_1")
-    opt = drv.execute_script("""const f = document.querySelector("fieldset[data-part='soc']");
-      const sw = f.querySelector("[data-soc='soc']"); const why = document.getElementById(f.getAttribute('aria-describedby'));
-      return {disabled: f.disabled, sw: sw.disabled, swDesc: sw.getAttribute('aria-describedby') === why.id,
-              why: why ? why.innerText : '', legend: f.querySelector('legend').innerText}""")
-    assert opt["disabled"] and opt["sw"] and opt["swDesc"], opt
-    assert opt["legend"] == "Spin-orbit coupling"
-    assert "OPTGEOM" in opt["why"] and "single points" in opt["why"] and "p. 166" in opt["why"], opt
+    opt = drv.execute_script("""const f = document.querySelector(".wfb-form .sf-sec[data-sec='soc']");
+      return {fields: f.querySelectorAll('.sf-field').length, text: f.innerText}""")
+    assert opt["fields"] == 0 and opt["text"].startswith("Spin-orbit coupling"), opt
+    assert "OPTGEOM" in opt["text"] and "single points" in opt["text"] and "p. 166" in opt["text"], opt
     assert _no_sideways(drv)
-    _shot(app, "opt-disabled", "fieldset[data-part='soc']")
+    _shot(app, "opt-disabled", ".wfb-form .sf-sec[data-sec='soc']")
 
     # the SP step: switch SOC on; the form previews the CLI's SOC deck
     _click(drv, "[data-form='SP_2']")
     _form_ready(drv, "SP_2")
-    assert drv.execute_script("return document.querySelector(\"fieldset[data-part='soc']\").disabled") is False
-    assert drv.execute_script("return document.querySelector(\"[data-soc='route']\").disabled") is True
-    _click(drv, "[data-soc='soc']")
+    assert drv.execute_script(f"return document.querySelector({D.wfb_control('SP_2', 'soc')!r}).disabled") is False
+    # the ECP route is a row of SOC on only
+    assert not drv.execute_script(f"const e = document.querySelector({D.wfb_field('SP_2', 'soc_ecp')!r}); return e && e.offsetParent !== null")
+    _click(drv, D.wfb_control("SP_2", "soc"))
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const f = s.forms.SP_2; return f && !s.formBusy.SP_2 && "
                 "f.soc && f.soc.values && f.soc.values.soc === true && f.deck && f.deck.includes('TWOCOMPON')", 240)
-    sp = drv.execute_script("""const f = document.querySelector("fieldset[data-part='soc']");
-      const g = f.querySelector("[data-soc='guess']");
-      return {on: f.querySelector("[data-soc='soc']").checked, route: f.querySelector("[data-soc='route']").value,
-              routeOff: f.querySelector("[data-soc='route']").disabled,
-              restarts: [...g.options].filter((o) => o.value).map((o) => o.disabled),
-              guessDesc: (document.getElementById(g.getAttribute('aria-describedby')) || {}).innerText || '',
-              badge: f.querySelector("[data-row='soc-on'] .su-badge").innerText,
-              errors: f.querySelectorAll("[data-part='soc-error']").length}""")
+    guess = drv.execute_script("return window.__maceWfBuilder.state().forms.SP_2.optionform.fields.find((f) => f.key === 'soc_guess')")
+    sp = {"on": drv.execute_script(D.WFB_VALUE, "SP_2", "soc"), "basis": drv.execute_script(D.WFB_VALUE, "SP_2", "soc_basis"),
+          "line": drv.execute_script(D.WFB_LINE, "SP_2", "soc"),
+          "errors": drv.execute_script("return document.querySelectorAll(\".wfb-form [data-part='soc-error']\").length")}
     # the parent's TZVP-REV2 shells have the official SOC set for Pb and Te: that route is picked
-    assert sp["on"] and sp["route"] == "basis" and not sp["routeOff"], sp
-    assert sp["restarts"] == [True, True] and "from scratch" in sp["guessDesc"], sp
-    assert sp["badge"] == "set here" and sp["errors"] == 0, sp
+    assert sp["on"] is True and sp["basis"] == "pob-tzvp-rev2-soc", sp
+    # a restart's starting guess is not offered in a workflow, with the reason
+    restarts = [c for c in (guess or {}).get("choices") or [] if c.get("value")]
+    assert restarts and all(c["offered"] is False and "from scratch" in c["reason"] for c in restarts), guess
+    assert sp["line"].startswith("Yes · yours") and sp["errors"] == 0, sp
     assert _st(drv, "JSON.stringify(window.__maceWfBuilder.draft().steps.SP_2.soc)") == '{"soc":true,"soc_basis":"pob-tzvp-rev2-soc"}'
     # a SMEAR width: the CLI writes SMEAR
-    el = H.wait(drv, "return document.querySelector(\"[data-soc='smear']\")")
-    el.clear()
-    el.send_keys("0.005")
-    drv.execute_script("arguments[0].dispatchEvent(new Event('change', {bubbles: true}))", el)
+    H.wait(drv, f"return document.querySelector({D.wfb_control('SP_2', 'smear')!r})")
+    drv.execute_script(D.WFB_SET, "SP_2", "smear", "0.005")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const f = s.forms.SP_2; return f && !s.formBusy.SP_2 && "
                 "f.soc.values.smear === 0.005 && f.deck.includes('SMEAR')", 240)
     assert _no_sideways(drv)
-    _shot(app, "sp-enabled", "fieldset[data-part='soc']")
+    _shot(app, "sp-enabled", ".wfb-form .sf-sec[data-sec='soc']")
 
     # review: the projected SP deck is the SOC deck
     _click(drv, "[data-sec='4']")

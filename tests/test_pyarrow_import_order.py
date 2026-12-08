@@ -18,9 +18,12 @@ import sys
 
 import pytest
 
+from conftest import REPO_ROOT
+
 
 def _run(code: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    # cwd: `import mace` finds this checkout whatever folder an earlier test left the worker in
+    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(REPO_ROOT))
 
 
 def test_mace_database_then_pandas_does_not_crash():

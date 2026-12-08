@@ -1,0 +1,377 @@
+{
+ "note": "CRYSTAL23 COOP/COHP runs on HPCC dev-amd20 (2026-11-16) from the example suite's SP outputs (examples/suite/*/<material>/SP); Pproperties run directly, 4 ranks. Trimmed outputs drop only the ASCII plot rows and the per-energy table rows; every other line is CRYSTAL's. The difference density's two runs (diamond, ECH3 100 from the SCF density and after PATO 0 0) ran as two decks: one deck ECH3 / PATO / ECH3 leaves one DENS_CUBE.DAT, byte-identical to the PATO run's. The POTM runs (CRY-PROP-b, HPCC dev-amd24, 2026-11-18; Pproperties run directly, 4 ranks): <material>_potential.d3 / .out / .f25 (xz) from the same SP wavefunctions, IDER 0, and diamond_potential_ider1 (IDER 1: five MAPN blocks); outputs and decks as CRYSTAL wrote and read them. The XFAC runs (CRY-PROP-b, dev-amd24, 2026-11-18): <material>_xfac (ISS -4, conventional cell), diamond_xfac_list (111, 220, 222), _primitive (PC 0), _pato (PATO 0 0 first), _a2end (the manual's A2END: CRYSTAL23 answers KEYWORD NOT ALLOWED), diamond_xfac_xrdspec (XFAC + XRDSPEC on the spin-polarized SP) and diamond_closed_xfac_xrdspec (the same on a closed-shell diamond SP, a probe deck without SPIN). The spontaneous-polarization runs (CRY-PROP-b, dev-amd24, 2026-11-18): KNbO3_l0_sp and KNbO3_l1_sp, the SCFs of the manual's KNbO3 Deck 1 and Deck 2 (p. 362; Deck 2 as its comments name the atoms) written by mace convert with the suite's settings, 16 ranks; then NEWK + POLARI on each (KNbO3_l1_spolbp_ref from KNbO3_l0's wavefunction, _pol from KNbO3_l1's) and SPOLBP with their two fort.27 as units 28 and 29 and KNbO3_l1's fort.9 (KNbO3_l1_spolbp), Pproperties run directly, 8 ranks; the decks are those opt2d3 writes (no trailing newline: CRYSTAL read them with one).",
+ "files": {
+  "diamond_coop.out": {
+   "sha256": "3dd4f7ed9e99e44d68f5c85917e1fb8f4b398ade819088370a0ee0b3b0f222a7",
+   "bytes": 52660,
+   "trimmed": true,
+   "source": "s0-coop-dia-labels/coop-dia-labels.out"
+  },
+  "diamond_coop.d3": {
+   "sha256": "24925fd60b73ea0106cdec5bbb6f30e2734238a63ae496c51607260cd67d09e5",
+   "bytes": 289,
+   "trimmed": false,
+   "source": "s0-coop-dia-labels/INPUT"
+  },
+  "diamond_coop.f25.xz": {
+   "sha256": "6f2ffdd93bd9b5e0884386c4026a7f6af8905175757db8e2245a8a1449aca135",
+   "bytes": 24928,
+   "trimmed": false,
+   "source": "s0-coop-dia-labels/fort.25 (xz)"
+  },
+  "hBN_coop.out": {
+   "sha256": "37b635de57140e1993973d9e0d1b92f4a1dbfbe7ff8a7785df41bc3ce848ccd5",
+   "bytes": 55947,
+   "trimmed": true,
+   "source": "s0-coop-hbn/coop-hbn.out"
+  },
+  "hBN_coop.d3": {
+   "sha256": "96d230c1693d03dfe6d1ea455dc41a2e26dbfe250bb858b3bbc406a08a201d73",
+   "bytes": 165,
+   "trimmed": false,
+   "source": "s0-coop-hbn/INPUT"
+  },
+  "hBN_coop.f25.xz": {
+   "sha256": "a695bc33459ca6d65f58ed5e3b65154b3e7f92c885870b7b632f42be89ece698",
+   "bytes": 13500,
+   "trimmed": false,
+   "source": "s0-coop-hbn/fort.25 (xz)"
+  },
+  "polyacetylene_coop.out": {
+   "sha256": "534c94f0bb2f2c077b67f2cc91d9bf1c340a5d0f851b3251d71342acf2500c44",
+   "bytes": 64710,
+   "trimmed": true,
+   "source": "s0-coop-pa/coop-pa.out"
+  },
+  "polyacetylene_coop.d3": {
+   "sha256": "08a973f03c2a1876d2aab065db973c029e194ac987736843b40a5a052b3a7412",
+   "bytes": 107,
+   "trimmed": false,
+   "source": "s0-coop-pa/INPUT"
+  },
+  "polyacetylene_coop.f25.xz": {
+   "sha256": "c4ee350f7fc969aba3f8a42a81934db2b53dda9e99a92be5643b027b6c51643d",
+   "bytes": 29148,
+   "trimmed": false,
+   "source": "s0-coop-pa/fort.25 (xz)"
+  },
+  "EC_coop.out": {
+   "sha256": "b94c61a9d079dd907056c8dc6301a3f871b296f92420ed52ce21cd073d46316b",
+   "bytes": 7963,
+   "trimmed": false,
+   "source": "s0-coop-ec-iplo1/coop-ec-iplo1.out"
+  },
+  "EC_coop.d3": {
+   "sha256": "7618c51af22659e3f7ab9bb97c41de86f1cb1a01da7fb832b2f1a173a2c88432",
+   "bytes": 101,
+   "trimmed": false,
+   "source": "s0-coop-ec-iplo1/INPUT"
+  },
+  "diamond_charge_DENS.CUBE.xz": {
+   "sha256": "8f617da8c284500e989d3d238cc7642336f916f183b87d7710afa1fc5dbaa926",
+   "bytes": 17220,
+   "trimmed": true,
+   "source": "s0-pato-dia-charge/DENS_CUBE.DAT, every 4th point per axis (examples/gui/build_suite.decimate_cube), xz"
+  },
+  "diamond_charge.d3": {
+   "sha256": "c640af62ab8c0509237f9229e20bc6c00e133ca3c1b1b5c5aa3d018de0bcf235",
+   "bytes": 13,
+   "trimmed": false,
+   "source": "s0-pato-dia-charge/INPUT"
+  },
+  "diamond_charge.out": {
+   "sha256": "c9789cf940a8063e493c8a3cb815570a0055168399dc7c6f782ff668c326c6e4",
+   "bytes": 7901,
+   "trimmed": false,
+   "source": "s0-pato-dia-charge/pato-dia-charge.out"
+  },
+  "diamond_charge_pato_DENS.CUBE.xz": {
+   "sha256": "19e4b03b9f0318276afc56c2f136c82fba2b93fc4def86ba6c90bfdc3115b4e0",
+   "bytes": 17172,
+   "trimmed": true,
+   "source": "s0-pato-dia-pato/DENS_CUBE.DAT, every 4th point per axis (examples/gui/build_suite.decimate_cube), xz"
+  },
+  "diamond_charge_pato.d3": {
+   "sha256": "39f2ab429c0548d42cdeb1939c1038983910e64134b510afb7c5feb63b9784a8",
+   "bytes": 22,
+   "trimmed": false,
+   "source": "s0-pato-dia-pato/INPUT"
+  },
+  "diamond_charge_pato.out": {
+   "sha256": "fde6041c5a654b88c42bae24692e72e061507cc1043a8fdba00ad17cebf313c9",
+   "bytes": 9471,
+   "trimmed": false,
+   "source": "s0-pato-dia-pato/pato-dia-pato.out"
+  },
+  "diamond_potential.d3": {
+   "sha256": "58bd4721b69c2a53bf762f277678db7a4786836b3a7e2aa6f43607267d754039",
+   "bytes": 80,
+   "trimmed": false,
+   "source": "s0-potm-dia-i0/INPUT"
+  },
+  "diamond_potential.out": {
+   "sha256": "a14b05a888d4f2d1ce7efddd2fc46afa3edc4529cd3133e12b485553165084af",
+   "bytes": 9411,
+   "trimmed": false,
+   "source": "s0-potm-dia-i0/potm-dia-i0.out"
+  },
+  "diamond_potential.f25.xz": {
+   "sha256": "0b2fa002c6fe76db0341a335120c4e9b138adc6e7f52b1cab738464a2b824ca4",
+   "bytes": 5020,
+   "trimmed": false,
+   "source": "s0-potm-dia-i0/fort.25 (xz)"
+  },
+  "diamond_potential_ider1.d3": {
+   "sha256": "e8cbd2173a0922b1896fb590939ccde252ab22ca066787991d34a6186913f29a",
+   "bytes": 80,
+   "trimmed": false,
+   "source": "s0-potm-dia-i1/INPUT"
+  },
+  "diamond_potential_ider1.out": {
+   "sha256": "eeaa5512d2acb2220593edf44b50858a15462203e3f3408c79d6e1038c0e418f",
+   "bytes": 9925,
+   "trimmed": false,
+   "source": "s0-potm-dia-i1/potm-dia-i1.out"
+  },
+  "diamond_potential_ider1.f25.xz": {
+   "sha256": "7009ce94a7655c5be8558eb4cabe9f3cdaf8223a3db9db0a3c3887bd4a2ec22e",
+   "bytes": 20848,
+   "trimmed": false,
+   "source": "s0-potm-dia-i1/fort.25 (xz)"
+  },
+  "hBN_potential.d3": {
+   "sha256": "ab6f32438e5c4982db1ba623724830a459ba814887354cd204d1bcfd86a5fc0d",
+   "bytes": 78,
+   "trimmed": false,
+   "source": "s0-potm-hbn-i0/INPUT"
+  },
+  "hBN_potential.out": {
+   "sha256": "58bdebd02633d6414836bae2ba61839b5fd5af072fd30c11554561e4b1a72c51",
+   "bytes": 9362,
+   "trimmed": false,
+   "source": "s0-potm-hbn-i0/potm-hbn-i0.out"
+  },
+  "hBN_potential.f25.xz": {
+   "sha256": "395c5a216c308857a8987287ad773ece711eae0ae905bfea2962b4a6dd161ae8",
+   "bytes": 8388,
+   "trimmed": false,
+   "source": "s0-potm-hbn-i0/fort.25 (xz)"
+  },
+  "polyacetylene_potential.d3": {
+   "sha256": "fba2d32c62393d3bafdd952a5dda5b73cc26c76ec25685a595508ea9544bef9d",
+   "bytes": 71,
+   "trimmed": false,
+   "source": "s0-potm-pa-i0/INPUT"
+  },
+  "polyacetylene_potential.out": {
+   "sha256": "6ac07dbc076694f1bce25b2ccfdea1346a3fc55dc9763b610bfbf2c7cb941273",
+   "bytes": 9633,
+   "trimmed": false,
+   "source": "s0-potm-pa-i0/potm-pa-i0.out"
+  },
+  "polyacetylene_potential.f25.xz": {
+   "sha256": "5364553e28bed57b34f84801f710010161df9df5c581af6ef359db6b8993d65b",
+   "bytes": 13468,
+   "trimmed": false,
+   "source": "s0-potm-pa-i0/fort.25 (xz)"
+  },
+  "EC_potential.d3": {
+   "sha256": "7d0fcaae6358ff3fe76534e73fbb03684149f66d3e59ff78e3dc685549043ae1",
+   "bytes": 119,
+   "trimmed": false,
+   "source": "s0-potm-ec-i0/INPUT"
+  },
+  "EC_potential.out": {
+   "sha256": "29a41a5cf5d6682d25b32dddae61787b44ab14379d0813c7ea5d9917e0408467",
+   "bytes": 10097,
+   "trimmed": false,
+   "source": "s0-potm-ec-i0/potm-ec-i0.out"
+  },
+  "EC_potential.f25.xz": {
+   "sha256": "8256a9506e7ac40d7ebd3fe03e08281a21bfc39e64cc32e95127042d16233c6a",
+   "bytes": 12252,
+   "trimmed": false,
+   "source": "s0-potm-ec-i0/fort.25 (xz)"
+  },
+  "diamond_xfac.d3": {
+   "sha256": "7ca52247a8e0b4e30eba8f3599354500f7d29f080247219a22e4dbd69775bc68",
+   "bytes": 18,
+   "trimmed": false,
+   "source": "s0-xfac-dia-gen-e/INPUT"
+  },
+  "diamond_xfac.out": {
+   "sha256": "431dc3a86c47c5f77426bd70d367de9764d838af82e06f9675fa5b6fcee5f197",
+   "bytes": 12175,
+   "trimmed": false,
+   "source": "s0-xfac-dia-gen-e/xfac-dia-gen-e.out"
+  },
+  "diamond_xfac_list.d3": {
+   "sha256": "0fae7de9e94ddf030c1072e64dd09e5e9e59f1e30ac441fc025d4a6132aabe01",
+   "bytes": 35,
+   "trimmed": false,
+   "source": "s0-xfac-dia-list-e/INPUT"
+  },
+  "diamond_xfac_list.out": {
+   "sha256": "c84bfd8d421e96d698e4f4559ef667de5846678878adc5e29627128ce775d338",
+   "bytes": 9238,
+   "trimmed": false,
+   "source": "s0-xfac-dia-list-e/xfac-dia-list-e.out"
+  },
+  "diamond_xfac_primitive.d3": {
+   "sha256": "e27644efb7d56bc11f83d0bbe6b21dc2f8a645e2dc7015b591c8b63eb7f8b35f",
+   "bytes": 18,
+   "trimmed": false,
+   "source": "s0-xfac-dia-pc0-e/INPUT"
+  },
+  "diamond_xfac_primitive.out": {
+   "sha256": "7b81f847565734d2cf2c9d51d2aefddc823947e14a9ed202c99ae492406274d5",
+   "bytes": 10701,
+   "trimmed": false,
+   "source": "s0-xfac-dia-pc0-e/xfac-dia-pc0-e.out"
+  },
+  "diamond_xfac_pato.d3": {
+   "sha256": "b0b194f3cec462aa86b069ebfec97c10ad7060c63f7a9f52073e4da6e7d60447",
+   "bytes": 27,
+   "trimmed": false,
+   "source": "s0-xfac-dia-pato-e/INPUT"
+  },
+  "diamond_xfac_pato.out": {
+   "sha256": "4180fbd6c18cc37adb0310717558f430116463cbe27b51ef42c77cbeab255262",
+   "bytes": 13745,
+   "trimmed": false,
+   "source": "s0-xfac-dia-pato-e/xfac-dia-pato-e.out"
+  },
+  "diamond_xfac_a2end.d3": {
+   "sha256": "11737e0c2b58d13e9686a1a02aa14ac89a43a7e5730cace74cdeae9b72b259da",
+   "bytes": 20,
+   "trimmed": false,
+   "source": "s0-xfac-dia-gen/INPUT"
+  },
+  "diamond_xfac_a2end.out": {
+   "sha256": "9bf308c2415e4002e34e99041da544c5383a63de73e14147ecb477386d62e784",
+   "bytes": 7933,
+   "trimmed": false,
+   "source": "s0-xfac-dia-gen/xfac-dia-gen.out"
+  },
+  "diamond_xfac_xrdspec.d3": {
+   "sha256": "160dc3327741ba80ccc7eb9b555e356797d308071976eb9ae3f3f5c81dbfe4b6",
+   "bytes": 43,
+   "trimmed": false,
+   "source": "s0-xfac-dia-xrd-e/INPUT"
+  },
+  "diamond_xfac_xrdspec.out.xz": {
+   "sha256": "7613a82a41cfdb872ce81bd2514100a6a18154e103acd479ac8127afcb5ec244",
+   "bytes": 5264,
+   "trimmed": false,
+   "source": "s0-xfac-dia-xrd-e/xfac-dia-xrd-e.out (xz)"
+  },
+  "diamond_closed_xfac_xrdspec.d3": {
+   "sha256": "160dc3327741ba80ccc7eb9b555e356797d308071976eb9ae3f3f5c81dbfe4b6",
+   "bytes": 43,
+   "trimmed": false,
+   "source": "s0-xfac-diacs-xrd-e/INPUT"
+  },
+  "diamond_closed_xfac_xrdspec.out.xz": {
+   "sha256": "987803f1cd4772a00629365f67fb1953466e189df41f47a8f07d11a8e5d2b0f1",
+   "bytes": 5308,
+   "trimmed": false,
+   "source": "s0-xfac-diacs-xrd-e/xfac-diacs-xrd-e.out (xz)"
+  },
+  "hBN_xfac.d3": {
+   "sha256": "7ca52247a8e0b4e30eba8f3599354500f7d29f080247219a22e4dbd69775bc68",
+   "bytes": 18,
+   "trimmed": false,
+   "source": "s0-xfac-hbn-gen-e/INPUT"
+  },
+  "hBN_xfac.out": {
+   "sha256": "f6a58c9f311ecbba288a8565d6d69578a64ee176001e2bb1704d228893f2ffdb",
+   "bytes": 10582,
+   "trimmed": false,
+   "source": "s0-xfac-hbn-gen-e/xfac-hbn-gen-e.out"
+  },
+  "polyacetylene_xfac.d3": {
+   "sha256": "7ca52247a8e0b4e30eba8f3599354500f7d29f080247219a22e4dbd69775bc68",
+   "bytes": 18,
+   "trimmed": false,
+   "source": "s0-xfac-pa-gen-e/INPUT"
+  },
+  "polyacetylene_xfac.out": {
+   "sha256": "5cfa0d6abd9fdcddeb0b9b13e1be856dff649d67c218ef5ac644c0bc4e5475f3",
+   "bytes": 9876,
+   "trimmed": false,
+   "source": "s0-xfac-pa-gen-e/xfac-pa-gen-e.out"
+  },
+  "EC_xfac.d3": {
+   "sha256": "7ca52247a8e0b4e30eba8f3599354500f7d29f080247219a22e4dbd69775bc68",
+   "bytes": 18,
+   "trimmed": false,
+   "source": "s0-xfac-ec-gen-e/INPUT"
+  },
+  "EC_xfac.out": {
+   "sha256": "1a430152e3a05f94b155176168f4b42382d3259e7a651fbd653cb2d2f4537d81",
+   "bytes": 8986,
+   "trimmed": false,
+   "source": "s0-xfac-ec-gen-e/xfac-ec-gen-e.out"
+  },
+  "KNbO3_l0_sp.out.xz": {
+   "sha256": "550a83f16e31b6a32f7be1bbf513a949683ac6afb5478cb6575c120538f43601",
+   "bytes": 9564,
+   "trimmed": false,
+   "source": "s0-sp-KNbO3_l0/KNbO3_l0_sp.out (its scratch line read as <scratch>, xz)"
+  },
+  "KNbO3_l0_sp.d12": {
+   "sha256": "eb15da535c7255b1309fb5ca7f44822fc5a7b6c45837cf8e5bb527cde4bb36da",
+   "bytes": 469,
+   "trimmed": false,
+   "source": "s0-sp-KNbO3_l0/KNbO3_l0_sp.d12 (mace convert)"
+  },
+  "KNbO3_l1_sp.out.xz": {
+   "sha256": "64ed99295d9c9a6c7406f94b178f7c4e6bd9dc8655fad9de8e61650008993efc",
+   "bytes": 9668,
+   "trimmed": false,
+   "source": "s0-sp-KNbO3_l1/KNbO3_l1_sp.out (its scratch line read as <scratch>, xz)"
+  },
+  "KNbO3_l1_sp.d12": {
+   "sha256": "ae8f59c9cef933f309b5e25cb3e6f5a0f0b72661e8e29a4ca9f4af8d04e688b7",
+   "bytes": 468,
+   "trimmed": false,
+   "source": "s0-sp-KNbO3_l1/KNbO3_l1_sp.d12 (mace convert)"
+  },
+  "KNbO3_l1_spolbp_ref.out": {
+   "sha256": "b303d155e70d8b2d9707406ef980c3a6f44234034fbe2d209c42b368a0772c8b",
+   "bytes": 13669,
+   "trimmed": false,
+   "source": "s0-polari-kn0/polari-kn0.out"
+  },
+  "KNbO3_l1_spolbp_ref.d3": {
+   "sha256": "c858ad73c5fb50d9f8864e8fa81868202268e98fed3fbe421201f8032ac8d4b7",
+   "bytes": 25,
+   "trimmed": false,
+   "source": "s0-polari-kn0/INPUT"
+  },
+  "KNbO3_l1_spolbp_pol.out": {
+   "sha256": "9f4b0d21459c8c875ce60f4b7bcfd918de891c10b3a75eb1c275c5fa518e2e84",
+   "bytes": 13669,
+   "trimmed": false,
+   "source": "s0-polari-kn1/polari-kn1.out"
+  },
+  "KNbO3_l1_spolbp_pol.d3": {
+   "sha256": "c858ad73c5fb50d9f8864e8fa81868202268e98fed3fbe421201f8032ac8d4b7",
+   "bytes": 25,
+   "trimmed": false,
+   "source": "s0-polari-kn1/INPUT"
+  },
+  "KNbO3_l1_spolbp.out": {
+   "sha256": "7b2089aacbf45349226c7306bacde17e6d8ef49112b8546d2889688820637e69",
+   "bytes": 10719,
+   "trimmed": false,
+   "source": "s0-spolbp-kn/spolbp-kn.out"
+  },
+  "KNbO3_l1_spolbp.d3": {
+   "sha256": "b044c384aac6ad20b8f307688d196a4282051234c8f0252ea8124adee9ebfca7",
+   "bytes": 10,
+   "trimmed": false,
+   "source": "s0-spolbp-kn/INPUT"
+  }
+ }
+}

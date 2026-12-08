@@ -302,12 +302,12 @@ def test_no_coming_soon_text(fresh):
         window.__mace.palette.results('', window.__mace.ctx()).forEach((r) => out.push(r.label + ' ' + (r.why || '')));
         return out;""")
     assert texts and not [t for t in texts if "coming soon" in t.lower()]
-    # an unfinished command names what it arrives with, in the menu, the palette and the toast
-    # (Documentation and Open to the Side are real in 1.1.5: the Quantum ESPRESSO export stands in)
-    why = drv.execute_script("return window.__mace.menuReason('file.export.QE')")
-    assert why == "Needs the Quantum ESPRESSO backend"
-    assert drv.execute_script("return window.__mace.palette.results('quantum espresso')[0].why") == why
-    drv.execute_script("window.__mace.run('file.export.QE')")
+    # a grayed command gives the same reason in the menu, the palette and the toast (no command is unbuilt now
+    # that the Quantum ESPRESSO export opens Setup: Revert File on an unmodified structure stands in)
+    why = drv.execute_script("return window.__mace.menuReason('file.revert')")
+    assert why == "No unsaved changes"
+    assert drv.execute_script("return window.__mace.palette.results('revert file')[0].why") == why
+    drv.execute_script("window.__mace.run('file.revert')")
     time.sleep(0.2)
-    assert any(t.endswith(": Needs the Quantum ESPRESSO backend") for t in U.toasts(drv)), U.toasts(drv)
+    assert any(t.endswith(": No unsaved changes") for t in U.toasts(drv)), U.toasts(drv)
     U.no_errors(drv)

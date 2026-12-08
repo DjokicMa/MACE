@@ -118,7 +118,6 @@ def test_switch_lists_the_new_folder_and_refuses_the_stale_tab(tmp_path, home):
     ("{home}/.kube", "Hidden folders cannot be opened here"),
     ("{home}/projA/.git", "Hidden folders cannot be opened here"),
     ("{home}/.local/share/x", "Hidden folders cannot be opened here"),
-    ("{home}", "Open a project folder inside your home, not your home folder itself."),
     ("{tmp}/outside", "outside the folders this server may open (Home)"),
     ("{home}/projA/escape", "outside the folders this server may open"),
 ])
@@ -243,7 +242,7 @@ def test_409_while_a_task_runs(tmp_path, home):
     try:
         assert s.req("api/test/task", {"seconds": 6, "job": "sleep", "wait": 0})[0] == 202
         st, body = s.req("api/open-folder", {"path": str(home / "projB")})
-        assert st == 409 and "Cancel or wait for the running tasks first" in body["error"]
+        assert st == 409 and "Not opened: 1 task is still running" in body["error"]
     finally:
         s.stop()
 

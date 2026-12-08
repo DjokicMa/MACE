@@ -1,0 +1,13 @@
+Magnetic orderings of NiO (Quantum ESPRESSO, PBE, PseudoDojo NC SR PBE v0.4.1, SP):
+  Ordering     Set                dE (meV/f.u.)  E-E(FM)      Reached            Kept  Net (muB/f.u.)  Largest (muB)
+  AFM-2        antiferromagnetic  0 (lowest)     -265.262432  antiferromagnetic  Yes   0               1.38
+      Symmetry: R-3m (166) · without moments: Fm-3m (225), Cell: 2×, From: NiO_SP_20261205_005739347_scf
+  FM           ferromagnetic      265.3          0.000000     ferromagnetic      Yes   1.85            1.49
+      Symmetry: Fm-3m (225), Cell: 1×, From: NiO_SP_20261205_005739037_scf
+  AFM-1        antiferromagnetic  305.6          40.362648    antiferromagnetic  Yes   0               1.48
+      Symmetry: P4/mmm (123) · without moments: Fm-3m (225), Cell: 2×, From: NiO_SP_20261205_005739195_scf
+  Nonmagnetic  nonmagnetic        774.5          509.243011   nonmagnetic        Yes   0               —
+      Symmetry: Fm-3m (225), Cell: —, From: NiO_SP_20261205_005739694_scf
+Warning: Energies are compared per formula unit between cells of different size and symmetry; differences of a few meV
+  can come from the k-point meshes. FM and AFM-1 differ in k-point density by 65 %.
+Note: the lowest listed ordering is the lowest of those run, not necessarily the ground state.

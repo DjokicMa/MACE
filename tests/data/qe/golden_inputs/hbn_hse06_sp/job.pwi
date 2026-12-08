@@ -1,0 +1,43 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 2
+  ntyp = 2
+  ecutwfc = 84
+  ecutrho = 336
+  input_dft = 'HSE'
+  vdw_corr = 'dft-d3'
+  dftd3_version = 4
+  dftd3_threebody = .false.
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  starting_magnetization(2) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+  assume_isolated = '2D'
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 300
+/
+ATOMIC_SPECIES
+  B 10.810000 B_std.upf
+  N 14.007000 N_std.upf
+CELL_PARAMETERS angstrom
+  2.504 0 0
+  -1.252 2.16852761107623 0
+  0 0 20
+ATOMIC_POSITIONS crystal
+  B 0.333333333333333 0.666666666666667 0.5
+  N 0.666666666666667 0.333333333333333 0.5
+K_POINTS automatic
+  6 6 1 0 0 0

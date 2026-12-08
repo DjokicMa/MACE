@@ -23,7 +23,7 @@ from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 EXAMPLES = REPO_ROOT / "examples" / "gui"
-EXAMPLE_CONFIGS = REPO_ROOT / "Crystal_d12" / "example_configs"
+EXAMPLE_CONFIGS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs"
 TOKEN = "test-token-1234567"
 
 # ase and plotly are optional for MACE itself (the minimal CI venv has
@@ -345,9 +345,8 @@ def test_si_deck_expands_like_the_output_says():
 
 @needs_ase
 def test_every_example_file_opens_on_first_click(served):
-    """Each structure file and output in the example folder opens; the SLAB
-    deck (which the viewer does not draw) points at its run's output, which
-    the GUI opens instead."""
+    """Each structure file and output in the example folder opens, the SLAB
+    deck among them (read since LG: layer group 80 is proved)."""
     _, base, _ = served
     _, listing = _json(base, "api/files")
     seen = 0
@@ -359,17 +358,20 @@ def test_every_example_file_opens_on_first_click(served):
         else:
             continue
         seen += 1
-        if f["path"] == "outputs/graphene_slab_sp.d12":
-            assert status == 400 and s["open"] == "outputs/graphene_slab_sp.out", s
-            assert "SLAB" in s["error"] and "graphene_slab_sp.out" in s["error"]
-            continue
         assert status == 200, (f["path"], s)
     assert seen >= 12
 
 
 @needs_ase
-def test_a_low_dimensional_deck_without_its_output_keeps_the_message(tmp_path):
+def test_a_low_dimensional_deck_without_its_output_keeps_the_message(tmp_path, monkeypatch):
+    """The example slab deck (layer group 80) is read since LG. A slab deck in a layer group MACE does not read
+    (80 taken out of the proved set) keeps the refusal without its output and opens the output beside it."""
     from mace.gui import structures as S
+    from mace.utils import lowdim_groups
+    (tmp_path / "read").mkdir()
+    shutil.copy(EXAMPLES / "outputs" / "graphene_slab_sp.d12", tmp_path / "read" / "graphene.d12")
+    assert len(S.read_structure(tmp_path / "read" / "graphene.d12")["numbers"]) == 2
+    monkeypatch.setattr(lowdim_groups, "LAYER_GROUP_PROVED", lowdim_groups.LAYER_GROUP_PROVED - {80})
     deck = tmp_path / "graphene.d12"
     shutil.copy(EXAMPLES / "outputs" / "graphene_slab_sp.d12", deck)
     with pytest.raises(ValueError) as exc:

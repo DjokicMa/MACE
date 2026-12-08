@@ -60,6 +60,6 @@ def test_cli_exits_1_on_a_short_file(cut, tmp_path, backend, flag, name):
                         "-o", str(out_dir), "--format", "png"], cwd=str(cut), capture_output=True, text=True,
                        timeout=300, env=env)
     out = p.stdout + p.stderr
-    assert p.returncode == 1, out[-2000:]
+    assert p.returncode == 2, out[-2000:]
     assert "truncated" in out
     assert not out_dir.exists() or not list(out_dir.glob("*.png"))

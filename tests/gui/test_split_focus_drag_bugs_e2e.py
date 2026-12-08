@@ -25,6 +25,7 @@ def served(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("split_bugs")
     root = H.examples_copy(tmp)
     proc, base, _ = H.start_server(root, tmp / "xdg", MACE_GUI_TEST_HOOKS="1", MACE_GUI_NO_WARMUP="1")
+    H.warm(base)                                  # the cold first open is not these cases' subject (F456-109)
     yield root, base
     proc.terminate()
     proc.wait(timeout=30)

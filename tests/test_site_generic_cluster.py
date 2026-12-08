@@ -4,11 +4,11 @@ With no setting of the user's own, the built-in values (MSU HPCC's) are
 checked against the cluster MACE runs on:
 
 * another university's cluster (fake sacctmgr/scontrol/module/sbatch and a
-  fake host name): no `-A mendoza_q`, no MSU module line, no MSU node name in
+  fake host name): no `-A` line, no MSU module line, no MSU node name in
   any generated script or message; the account is left to SLURM's default,
   the completion step runs the Python that runs MACE, the queue limits follow
   MaxSubmitJobs and the walltime the partition's MaxTime;
-* the owner's case (a member of mendoza_q, the modules present, an MSU host):
+* the owner's case (a buy-in account and the open one, the modules present, an MSU host):
   every script byte-identical to the shipped template's own output;
 * no SLURM and no module system (a workstation): unchanged (also pinned by
   test_site_jobscript.py::test_default_bytes).
@@ -58,10 +58,10 @@ def _cluster(tmp, *, owner, gateway=False):
     """(env, fake slurm): another cluster, or the owner's (MSU HPCC; on its
     gateway no module loads and the default partition is a short one)."""
     if owner:
-        fake = FakeSlurm(tmp / "fs", {"assoc": ["mendoza_q", "general"], "default_account": "general",
+        fake = FakeSlurm(tmp / "fs", {"assoc": ["lab_q", "open_q"], "default_account": "open_q",
                                       "partitions": PARTITIONS.replace("2-00:00:00", "04:00:00" if gateway
                                                                        else "7-00:00:00"),
-                                      "assoc_mgr": ASSOC_MGR.replace("grp_x", "mendoza_q")
+                                      "assoc_mgr": ASSOC_MGR.replace("grp_x", "open_q")
                                                             .replace("MaxSubmitJobs=200", "MaxSubmitJobs=1000")})
         fm = FakeModules(tmp / "fm", {} if gateway else {"CRYSTAL/23-intel-2023a": {"root": True}},
                          python=not gateway)
@@ -82,6 +82,7 @@ def _python_line(text):
 
 
 # ---------------------------------------------------------------- another cluster
+@pytest.mark.account_detect      # its two accounts are read (brief section 8.3: several, none chosen)
 @pytest.mark.parametrize("kind", ["d12", "d3"])
 def test_other_cluster_scripts_name_nothing_of_msu(tmp_path, kind):
     env, fake = _cluster(tmp_path, owner=False)
@@ -107,6 +108,7 @@ def test_other_cluster_scripts_name_nothing_of_msu(tmp_path, kind):
         assert "#SBATCH -t 2:00:00" in script                  # properties' 2 hours fit
     # said once each, and no MSU name in anything MACE printed
     assert out.count("SLURM charges your default account (grp_x)") == 1
+    assert out.count("you have several SLURM accounts here (grp_x, grp_y)") == 1
     assert out.count("the job scripts run their completion step with the Python that runs MACE") == 1
     assert not MSU_PATTERN.search(out), MSU_PATTERN.search(out)
     # the job script is valid bash and its python() is the Python that runs MACE
@@ -219,6 +221,7 @@ def test_other_cluster_exclusion_menus(tmp_path):
     assert "--exclude" not in (d / "m.sh").read_text().replace("#echo '#SBATCH --exclude", "")
 
 
+@pytest.mark.account_detect      # the group-nodes gate reads the user's accounts (PX-ACCT section 10)
 def test_msu_host_but_not_a_member_hides_only_mendoza(tmp_path):
     env, fake = _cluster(tmp_path, owner=False)
     env["MACE_HOSTNAME"] = MSU_HOST
@@ -283,7 +286,7 @@ def test_owner_cluster_keeps_every_byte(tmp_path, kind, gateway):
     assert "default account" not in p.stdout and "Python that runs MACE" not in p.stdout
     assert gateway or "MACE:" not in p.stdout          # (the gateway says no CRYSTAL module loads there)
     r = _mace(tmp_path, env, "site")
-    assert "Account check: mendoza_q is one of your SLURM accounts" in r.stdout
+    assert "Account check: no #SBATCH -A line; SLURM charges your default account (open_q)" in r.stdout
 
 
 def test_owner_cluster_menus_and_messages_unchanged(tmp_path):
@@ -300,8 +303,8 @@ def test_workstation_without_slurm_keeps_msu_menus(tmp_path):
     from mace.utils import node_exclusion as ne
     assert ne.site_menu(ne.MANAGER_MENU, env) == ne.MANAGER_MENU
     s = site.resolve(site.load(env), env, out=lambda t: None)
-    assert (s.account, s.python_executable, s.queue_text) == ("mendoza_q", None, site.QUEUE_TEXT)
-    assert s.checks["account"] == "not checked" and s.checks["python"] == "unchecked"
+    assert (s.account, s.python_executable, s.queue_text) == (None, None, site.QUEUE_TEXT)
+    assert s.checks["account"] == "no slurm" and s.checks["python"] == "unchecked"
 
 
 # ------------------------------------------------- MSU-only submit options
@@ -329,9 +332,11 @@ def test_msu_submit_help_keeps_the_msu_options(tmp_path, ask):
     for flag in MSU_FLAGS + ("--exclude-nodes",):
         assert flag in out, out[-2000:]
     if ask[0] == "help":     # the curated page, exactly as before
-        assert ("  --exclude-amd20      MSU HPCC only: exclude all AMD20 nodes (amr + nvf types)\n"
-                "  --exclude-mendoza    MSU HPCC only: exclude the Mendoza group's nodes (members\n"
-                "                       of its account)\n\nExamples:") in out
+        assert ("  --exclude-amd20      MSU HPCC only: exclude all AMD20 nodes (amr + nvf\n"
+                "                       types); with [crystal] node_features set, its node types\n"
+                "                       instead\n"
+                "  --exclude-mendoza    MSU HPCC only: exclude the Mendoza group's nodes\n"
+                "                       (members of its account)\n\nExamples:") in out
 
 
 def test_other_cluster_exclude_amd20_is_accepted_but_excludes_nothing(tmp_path):
@@ -343,3 +348,24 @@ def test_other_cluster_exclude_amd20_is_accepted_but_excludes_nothing(tmp_path):
     assert p.returncode == 0 and "--exclude-amd20 applies only on MSU HPCC" in out, out[-3000:]
     assert "#SBATCH --exclude" not in (d / "m.sh").read_text()
     assert not fake.calls("sinfo")
+
+
+@pytest.mark.parametrize("kind", ["d12", "d3"])
+def test_other_cluster_fallback_scratch_names_no_msu_directory(tmp_path, kind):
+    """[paths] scratch_fallback: another cluster's own fallback directory in place of MSU HPCC's, so no line the
+    job runs names /mnt/scratch (the templates' comments that record where it was measured stay)."""
+    env, fake = _cluster(tmp_path, owner=False)
+    _toml(tmp_path, '[paths]\nscratch_fallback = "/scratch/$USER"\n')
+    d = tmp_path / "decks"
+    name, text = ("m.d12", SP_D12) if kind == "d12" else ("m_band.d3", BAND_D3)
+    _deck(d, name, text)
+    if kind == "d3":
+        (d / "m_band.f9").write_text("fort9\n")
+    p = _mace(d, env, "submit", "--nosubmit", name)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    script = (d / (Path(name).stem + ".sh")).read_text()
+    run = [l for l in script.splitlines() if not l.lstrip().startswith("#")]
+    assert not [l for l in run if "/mnt/scratch" in l]
+    assert '  MACE_SCRATCH_TRY+=("$(readlink -f "/scratch/$MACE_USER")$MACE_SCRATCH_SUFFIX")' in run
+    assert not SCRIPT_PATTERN.search(script), SCRIPT_PATTERN.search(script)
+    assert subprocess.run(["bash", "-n"], input=script, text=True).returncode == 0

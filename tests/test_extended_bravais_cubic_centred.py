@@ -9,7 +9,7 @@ X-W_2 segment, and F23 got cF2.
 """
 import pytest
 
-from d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
+from mace.codes.crystal.d3.d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
 
 CF1 = [196, 202, 203]
 CF2 = [209, 210, 216, 219, 225, 226, 227, 228]

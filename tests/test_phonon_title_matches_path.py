@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-import CRYSTALOptToD12
-from d12_calc_freq import write_frequency_section
+from mace.codes.crystal.d12 import CRYSTALOptToD12
+from mace.codes.crystal.d12.d12_calc_freq import write_frequency_section
 
 DATA = Path(__file__).parent / "data" / "opt_restart"
 

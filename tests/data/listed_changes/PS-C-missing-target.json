@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "id": "PS-C-missing-target",
+  "status": "listed",
+  "phase": "PS",
+  "wp": "PS-C",
+  "title": "copy_dependencies exits 1 when the target folder is missing or a copy fails",
+  "what_changes": "copy_dependencies printed \"All dependencies successfully copied\" and the script exited 0 when the target folder did not exist (every copy failed, but only files missing from the source were counted) or when a copy failed. Now a missing target folder raises FileNotFoundError(\"target folder <path> does not exist\") after the deprecation line and before anything is copied (the folder is not created); the script prints that message on stderr and exits 1. A copy that fails counts toward the files not copied (the second value returned), the success line prints only when every file was copied, the other summary line reads \"<n> files were not copied (missing from the source or failed to copy)\", and the script exits 1 when any file was not copied.",
+  "upgrading": "`copy_dependencies.py` exits 1 and prints no success line when the target folder is missing or a copy fails.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-16",
+    "quote": "From the list of 4 questions\n1a\n2b\n3b\n4a\n\nThem the 2 before that\n1a\n2sure before you need it, you can share the command",
+    "answered_at": "2026-11-16T07:00:36Z",
+    "question": "1 PS-C, `copy_dependencies.py`: a one-line deprecation notice (removed in 1.2.0, decision 42) and a bug fix (a missing target folder is named and exits 1, where 1.1.6 printed \"successfully copied\" and exited 0): (a) approve both, recommended; (b) the deprecation line only; (c) neither.",
+    "option": "(a) approve both",
+    "source": "Marcus, 2026-11-16, round 114, item 1 (answer \"1a\")"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "script-missing-folder",
+      "kind": "constructed",
+      "call": "listed_ps_c:run",
+      "text": "job",
+      "text_file": null,
+      "args": [
+        "script",
+        "absent"
+      ],
+      "kwargs": {},
+      "note": "1.1.6 reported success and exited 0 having copied nothing; now the folder is named and the exit is 1",
+      "before": {
+        "exit": 0,
+        "stderr": [],
+        "success_line": true,
+        "summary": [
+          "  Copied: 0 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      },
+      "expect": {
+        "exit": 1,
+        "stderr": [
+          "copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package",
+          "target folder <tmp>/job does not exist"
+        ],
+        "success_line": false,
+        "summary": []
+      }
+    },
+    {
+      "id": "function-missing-folder",
+      "kind": "constructed",
+      "call": "listed_ps_c:run",
+      "text": "job",
+      "text_file": null,
+      "args": [
+        "function",
+        "absent"
+      ],
+      "kwargs": {},
+      "note": "the function raises before copying anything; the folder is not created",
+      "before": {
+        "returned": [
+          0,
+          0
+        ],
+        "stderr": [],
+        "success_line": true,
+        "summary": [
+          "  Copied: 0 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      },
+      "expect": {
+        "raised": "FileNotFoundError: target folder <tmp>/job does not exist",
+        "stderr": [
+          "copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package"
+        ],
+        "success_line": false,
+        "summary": []
+      }
+    },
+    {
+      "id": "script-failed-copy",
+      "kind": "constructed",
+      "call": "listed_ps_c:run",
+      "text": "job",
+      "text_file": null,
+      "args": [
+        "script",
+        "broken-file"
+      ],
+      "kwargs": {},
+      "note": "one copy fails (its destination is a link into a missing folder): it is counted, no success line, exit 1",
+      "before": {
+        "exit": 0,
+        "stderr": [],
+        "success_line": true,
+        "summary": [
+          "  Copied: 56 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      },
+      "expect": {
+        "exit": 1,
+        "stderr": [
+          "copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package"
+        ],
+        "success_line": false,
+        "summary": [
+          "  Copied: 56 files",
+          "  Missing: 1 files",
+          "  ⚠ 1 files were not copied (missing from the source or failed to copy)"
+        ]
+      }
+    },
+    {
+      "id": "function-failed-copy",
+      "kind": "constructed",
+      "call": "listed_ps_c:run",
+      "text": "job",
+      "text_file": null,
+      "args": [
+        "function",
+        "broken-file"
+      ],
+      "kwargs": {},
+      "note": "the failed copy is in the second value returned",
+      "before": {
+        "returned": [
+          56,
+          0
+        ],
+        "stderr": [],
+        "success_line": true,
+        "summary": [
+          "  Copied: 56 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      },
+      "expect": {
+        "returned": [
+          56,
+          1
+        ],
+        "stderr": [
+          "copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package"
+        ],
+        "success_line": false,
+        "summary": [
+          "  Copied: 56 files",
+          "  Missing: 1 files",
+          "  ⚠ 1 files were not copied (missing from the source or failed to copy)"
+        ]
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "a target folder that exists",
+      "why": "every file still copies as before; the stdout summary and the return are unchanged"
+    },
+    {
+      "site": "a target path that is a file, not a folder",
+      "why": "not a missing folder: each copy fails and is counted, so the script exits 1 without a success line"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "bug": "1.1.6 mace/utils/copy_dependencies.py: the except branch of the copy loop printed an error without counting it, so missing_count stayed 0 and the success line printed; __main__ always exited 0",
+    "reproduced": "at the 1.1.7 base: the before values of the four cases, measured with tests/listed_ps_c.py",
+    "s44": "UXR2-ad row 11 (U-416), commit 67aaa46cf, merged in 8873b560d (UXR2-ad): the release named as \"the MACE 1.2.0 full release\" (round 227 item 3, S-44)"
+  }
+}

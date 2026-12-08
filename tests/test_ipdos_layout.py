@@ -96,7 +96,7 @@ def test_closed_shell_total_is_a_neutral_fill_under_an_ink_line(monkeypatch, tmp
     faces = [tuple(np.round(c.get_facecolor()[0], 3)) for c in ax.collections]
     assert tuple(np.round(ip._mpl_color(P.neutral_fill(ink, "default")), 3)) in faces
     names = [t.get_text() for t in ax.get_legend().get_texts()]
-    assert names[:2] == ["Spin", "α = β (closed shell)"] and "spin up (α)" not in names
+    assert names[:2] == ["Spin", "α = β (non-magnetic)"] and "spin up (α)" not in names      # alpha + beta, one-sided (B16)
     assert not {"↑ up", "down ↓"} & {t.get_text() for t in ax.texts}
 
 

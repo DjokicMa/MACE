@@ -1,0 +1,28 @@
+data_mol_cno
+_cell_length_a 15
+_cell_length_b 15
+_cell_length_c 15
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_symmetry_space_group_name_H-M 'P m m m'
+_symmetry_Int_Tables_number 47
+loop_
+_symmetry_equiv_pos_as_xyz
+'x,y,z'
+'-x,y,z'
+'x,-y,z'
+'x,y,-z'
+'-x,-y,z'
+'-x,y,-z'
+'x,-y,-z'
+'-x,-y,-z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.5300000000 0.5600000000 0.5800000000
+N2 N 0.4400000000 0.5200000000 0.6100000000
+O3 O 0.5700000000 0.4100000000 0.5500000000

@@ -32,10 +32,9 @@ import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import d12_constants  # noqa: E402
-from d12_constants import (  # noqa: E402
+from mace.codes.crystal.d12 import d12_constants  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import (  # noqa: E402
     DEFAULT_TOLERANCES,
     LAYER_GROUP_CANDIDATES,
     LAYER_GROUP_FROM_SPACEGROUP,
@@ -54,7 +53,7 @@ from d12_constants import (  # noqa: E402
 def _writer():
     """Import NewCifToD12 on demand (it pulls in ase.io at import time)."""
     pytest.importorskip("ase", reason="NewCifToD12 imports ase.io")
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
 
     return NewCifToD12
 
@@ -823,7 +822,7 @@ def test_lattice_tolerances_are_pinned_by_a_nonoblique_group():
     them. Without this test both constants could be tightened to 1e-12 with a
     green suite, and real hexagonal slab decks would then start being refused.
     """
-    from d12_constants import (
+    from mace.codes.crystal.d12.d12_constants import (
         LAYER_GROUP_ANGLE_TOL_DEG,
         LAYER_GROUP_LENGTH_RTOL,
         check_layer_group_cell,

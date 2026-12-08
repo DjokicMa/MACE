@@ -1,0 +1,133 @@
+{
+ "schema": 1,
+ "id": "NAMES-S57-workflow-structure-not-started",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-b1",
+ "title": "mace workflow reads a listed NiO.CIF, names a structure that did not start and ends with exit status 1",
+ "what_changes": "1.1.6 dropped a listed NiO.CIF and an unreadable CIF and ended with 0. mace workflow --execute (and --quick-start, and the interactive planner's execution) stages a listed CIF whose suffix is not in lower case as <stem>.cif, and names each listed CIF from which no input was written in one closing line on stderr, ending with exit status 1.",
+ "upgrading": "`mace workflow` reads a listed `NiO.CIF`, and when a listed structure cannot be started it names the file and ends with exit status 1 (also with `--quick-start`); 1.1.6 went on without that structure and ended with 0.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 stop bugging me with this, dont have a cap just get it done\n2 c\n3 please deeply think of a solution, we dont want things dropping or missing",
+  "answered_at": "2026-11-25T19:00:00Z",
+  "question": "Item 3: a workflow file listing two structure files of one name",
+  "source": "Marcus Djokic, 2026-11-25 19:00Z, round 242 (MARCUS_RULINGS.md), item 3: nothing is dropped or goes missing, the design delegated; a correction, the wording delegated by round 238 (S-57)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "workflow-listed-cif-in-capitals",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:workflow",
+   "text": "upper-case",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "make": [
+     [
+      "in/NiO.CIF",
+      "rocksalt"
+     ],
+     [
+      "in/MgO.cif",
+      "MgO"
+     ]
+    ],
+    "files": [
+     "in/NiO.CIF",
+     "in/MgO.cif"
+    ]
+   },
+   "before": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "MgO"
+    ],
+    "jobs": 1
+   },
+   "expect": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "MgO",
+     "NiO"
+    ],
+    "jobs": 2
+   }
+  },
+  {
+   "id": "workflow-a-structure-that-does-not-start",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:workflow",
+   "text": "not-started",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "make": [
+     [
+      "NiO.cif",
+      "rocksalt"
+     ],
+     [
+      "MgO.cif",
+      "MgO"
+     ],
+     [
+      "bad.cif",
+      "bad"
+     ]
+    ],
+    "files": [
+     "MgO.cif",
+     "NiO.cif",
+     "bad.cif"
+    ]
+   },
+   "before": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "MgO",
+     "NiO"
+    ],
+    "jobs": 2
+   },
+   "expect": {
+    "exit": [
+     0,
+     1
+    ],
+    "runs": [
+     "MgO",
+     "NiO"
+    ],
+    "jobs": 2
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "The SOC refusal and a plan that fails validation",
+   "why": "exit status 0 as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-b1's 1.1.6 run (b2eb67b9e, 2026-11-28 15:15-15:19Z): both clauses hold",
+  "commits": "test 90f362212, fixes d02cd1d2d (the CIF clause), 682229875 (the status clause), e6058f00b (NAMES-b1 rows 2, 3), merged in e53e0d78f",
+  "tests": [
+   "tests/test_names_workflow_cif.py"
+  ],
+  "sentence": "S-57"
+ }
+}

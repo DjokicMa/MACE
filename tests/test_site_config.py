@@ -97,7 +97,7 @@ def test_env_wins_over_toml(tmp_path):
 
 def test_site_config_none_ignores_the_file(tmp_path):
     _toml(tmp_path, '[slurm]\naccount = "a b"\n')
-    assert site.load(_env(tmp_path, MACE_SITE_CONFIG="none")).account == site.DEFAULTS["account"]
+    assert site.load(_env(tmp_path, MACE_SITE_CONFIG="none")).account is None
 
 
 @pytest.mark.parametrize("var,value", [("MACE_SLURM_ACCOUNT", "x'y"), ("MACE_SLURM_PARTITION", "a;b"),

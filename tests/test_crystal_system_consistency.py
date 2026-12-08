@@ -23,7 +23,7 @@ for sub in ("Crystal_d12", "Crystal_d3"):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from d3_kpoints import get_crystal_system_from_space_group
+from mace.codes.crystal.d3.d3_kpoints import get_crystal_system_from_space_group
 
 
 def _base(label: str) -> str:

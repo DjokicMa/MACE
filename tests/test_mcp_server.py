@@ -6,6 +6,7 @@ the early dispatch before any banner and the imports are tested as a client
 sees them. The tools that read CRYSTAL outputs use the real corpus under
 test/ and skip without it; the structure tools use a small CIF written here.
 """
+import importlib.util
 import json
 import os
 import queue
@@ -449,7 +450,13 @@ def test_output_tools_on_a_real_opt(client, root):
     assert p["missing"] == ["no_such_property"]
     scan = client.call("outputs_scan", {})["structuredContent"]
     assert scan["n_outputs"] == 1
-    frame = client.call("structure_inspect", {"path": out.name})["structuredContent"]
+    frame = client.call("structure_inspect", {"path": out.name})
+    if importlib.util.find_spec("ase") is None:
+        # ASE is a required package (requirements.txt); an interpreter without it gets the tool's error naming what is
+        # missing (an error result carries no structuredContent: the tools declare no outputSchema)
+        assert frame["isError"] and "install it to use this tool" in frame["content"][0]["text"], frame
+        return
+    frame = frame["structuredContent"]
     assert frame["symmetry"]["number"] == 227 and frame["n_frames"] >= 2
 
 
@@ -583,10 +590,11 @@ def test_calc_run_backend_failure_is_a_message(root, tmp_path):
         (root / "water.xyz").write_text(WATER_XYZ)
         r = c.call("calc_run", {"path": "water.xyz", "task": "sp", "backend": "xtb", "method": "gfn2"})
         out = r["structuredContent"]
-        assert out["exit_code"] == 1, r
-        assert "Traceback" not in out["error"], out["error"]
-        assert "GFN2-xTB failed during the single point" in out["error"]
-        assert "Self consistent charge iterator did not converge" in out["error"]
+        assert r["isError"] is True and out["exit_code"] == 1, r          # S-34: a failed run is an error
+        assert "Traceback" not in out["stderr"], out["stderr"]
+        assert "GFN2-xTB failed during the single point" in out["stderr"]
+        assert "Self consistent charge iterator did not converge" in out["stderr"]
+        assert out["error"] and out["error"] in out["stderr"]
         assert sorted(p.name for p in root.iterdir()) == ["water.xyz"]
     finally:
         assert c.close() == 0

@@ -1,0 +1,99 @@
+{
+ "bare_sha256": "e109b17e755085cff39b2becc2b23bfe033c957307fc60ea43307e6cd72e12b8",
+ "help": {
+  "first_party": [
+   "mace",
+   "mace.submission",
+   "mace.submission.local_run",
+   "mace.utils",
+   "mace.utils.helpfmt",
+   "mace.utils.install_home",
+   "mace.utils.piped_answers",
+   "mace.utils.ui",
+   "utils",
+   "utils.banner"
+  ],
+  "stdlib_direct": [
+   "__future__",
+   "argparse",
+   "pathlib",
+   "queue",
+   "random",
+   "shutil",
+   "signal",
+   "socket",
+   "subprocess",
+   "typing"
+  ],
+  "third_party_direct": [
+   "rich"
+  ],
+  "third_party_transitive": [
+   "_distutils_hack",
+   "_wmi",
+   "attr",
+   "sitecustomize",
+   "usercustomize"
+  ],
+  "top_level_count": 122
+ },
+ "python": "3.12",
+ "reports": {
+  "callback": {
+   "deny_hits": [
+    "ase",
+    "pandas",
+    "pyarrow"
+   ],
+   "entries": 843,
+   "rc": 0,
+   "third_party_top_level": [
+    "_distutils_hack",
+    "_sysconfigdata__linux_x86_64-linux-gnu",
+    "_wmi",
+    "ase",
+    "attr",
+    "backports_abc",
+    "bottleneck",
+    "cloudpickle",
+    "dateutil",
+    "mkl",
+    "numexpr",
+    "numpy",
+    "pandas",
+    "pickle5",
+    "pyarrow",
+    "pytz",
+    "rich",
+    "sitecustomize",
+    "six",
+    "usercustomize",
+    "yaml"
+   ]
+  },
+  "status": {
+   "deny_hits": [
+    "ase",
+    "pyarrow"
+   ],
+   "entries": 447,
+   "rc": 0,
+   "third_party_top_level": [
+    "_distutils_hack",
+    "_wmi",
+    "ase",
+    "attr",
+    "backports_abc",
+    "cloudpickle",
+    "mkl",
+    "numpy",
+    "pickle5",
+    "pyarrow",
+    "rich",
+    "sitecustomize",
+    "usercustomize"
+   ]
+  }
+ },
+ "schema": 1
+}

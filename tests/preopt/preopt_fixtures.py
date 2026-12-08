@@ -69,8 +69,8 @@ def spring_hash(atoms, steps):
 # elsewhere the step counts are still compared. Copper (1.1.6): the springs hold
 # the bonds the viewer draws, a metal's own included (it had nothing to clean).
 T0_ENV = ("1.26.4", "3.25.0")
-T0 = {"Si": (1, "2a4b70f288d56c50"), "NaCl": (1, "c4041029acc11dde"), "MgO": (1, "c53690fc835e7803"),
-      "MgO_rattled": (43, "3bc1453193de97d4"), "FSI_box": (120, "222ba2b981f35ddd"), "Cu": (1, "782c6ba25e7e9585")}
+T0 = {"Si": (0, "7cae7affd46cba2d"), "NaCl": (0, "6ba5b882ad3098fe"), "MgO": (0, "86aa0974b688ed51"),
+      "MgO_rattled": (42, "bdcbbc874a13aecb"), "FSI_box": (119, "6513b4dfab90eff7"), "Cu": (0, "8f184d61089433e7")}
 
 
 def t0_env_matches():

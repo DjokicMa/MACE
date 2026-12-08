@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "id": "B7",
+  "status": "listed",
+  "phase": "P3",
+  "wp": "P3-C",
+  "title": "one phonopy SCF-converged rule",
+  "what_changes": "B7: collect.scf_problem (mace analyze phonopy --check, and the queue's analysis when a phonopy run completes) delegates to parent.scf_converged, the rule every follow-up and the handoff check already use, and judges the last SCF instead of a converged line anywhere. Its verdict changes in two constructed situations that no output in test/, examples/ or tests/data/ shows (step 1): (a) an earlier SCF converged and the last 'SCF ENDED' line does not (TOO MANY CYCLES after a restart): no problem before, not converged now; (b) a constructed last line that reads CONVERGENCE on something other than ENERGY: a problem before, none now. The problem text now reads \"SCF did not converge (the last 'SCF ENDED' line reports no convergence)\" when the output has an 'SCF ENDED' line, and \"no 'SCF ENDED' line (still running, or failed)\" when it has none (the defects copy's wording; INT-W9, audit W2 / AUD-CODE2 C2-04). parent.scf_converged and defects.outputs.scf_energy do not change.",
+  "upgrading": "`mace analyze phonopy` now judges each displaced-supercell output by its last SCF, as the parent check does, so an output whose last SCF ran out of cycles stops the analysis with \"SCF did not converge (the last 'SCF ENDED' line reports no convergence)\".",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "1. a",
+    "question": "B7, the single phonopy SCF-converged rule. It changes 0 verdicts on the corpus. Approve it, or keep it held?",
+    "option": "(a) approve: it merges at a later wave with a CHANGELOG and Upgrading line",
+    "answered_at": "2026-10-30T12:58:23Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md row 1"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "b7-converged-parent",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.parent:scf_converged",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194318972376E+01 CYCLES   6\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": true,
+      "expect": true
+    },
+    {
+      "id": "b7-too-many-cycles-parent",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.parent:scf_converged",
+      "text": " == SCF ENDED - TOO MANY CYCLES            E(AU) -7.5927962190387E+01 CYCLES 100\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "b7-last-scf-failed-parent",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.parent:scf_converged",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194318972376E+01 CYCLES   6\n == SCF ENDED - TOO MANY CYCLES            E(AU) -7.5927962190387E+01 CYCLES 100\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "b7-other-convergence-constructed-parent",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.parent:scf_converged",
+      "text": " == SCF ENDED - CONVERGENCE ON DELTAP      E(AU) -7.6194318972376E+01 CYCLES   6\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a form no real output shows (step 1)",
+      "before": true,
+      "expect": true
+    },
+    {
+      "id": "b7-no-scf-line-parent",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.parent:scf_converged",
+      "text": " CYC   6 ETOT(AU) -7.619431897238E+01 DETOT  8.87E-09 tst  9.60E-09 PX  1.42E-04\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": false,
+      "expect": false
+    },
+    {
+      "id": "b7-cycles-overflow-parent",
+      "kind": "corpus",
+      "call": "mace.phonopy_bridge.parent:scf_converged",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "real output (CYCLES *** past 999 cycles): test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out:13168, the same form at test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out:54549; the defects copy's regex needed digits after CYCLES, so it read no SCF line there until FIX10-defects-cycles (ruling A9), where that case now lives",
+      "before": true,
+      "expect": true
+    },
+    {
+      "id": "b7-converged-defects",
+      "kind": "constructed",
+      "call": "mace.defects.outputs:scf_energy",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194318972376E+01 CYCLES   6\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        -76.194318972376,
+        ""
+      ],
+      "expect": [
+        -76.194318972376,
+        ""
+      ]
+    },
+    {
+      "id": "b7-too-many-cycles-defects",
+      "kind": "constructed",
+      "call": "mace.defects.outputs:scf_energy",
+      "text": " == SCF ENDED - TOO MANY CYCLES            E(AU) -7.5927962190387E+01 CYCLES 100\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        null,
+        "SCF ended without convergence (TOO MANY CYCLES)"
+      ],
+      "expect": [
+        null,
+        "SCF ended without convergence (TOO MANY CYCLES)"
+      ]
+    },
+    {
+      "id": "b7-last-scf-failed-defects",
+      "kind": "constructed",
+      "call": "mace.defects.outputs:scf_energy",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194318972376E+01 CYCLES   6\n == SCF ENDED - TOO MANY CYCLES            E(AU) -7.5927962190387E+01 CYCLES 100\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        null,
+        "SCF ended without convergence (TOO MANY CYCLES)"
+      ],
+      "expect": [
+        null,
+        "SCF ended without convergence (TOO MANY CYCLES)"
+      ]
+    },
+    {
+      "id": "b7-other-convergence-constructed-defects",
+      "kind": "constructed",
+      "call": "mace.defects.outputs:scf_energy",
+      "text": " == SCF ENDED - CONVERGENCE ON DELTAP      E(AU) -7.6194318972376E+01 CYCLES   6\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a form no real output shows (step 1)",
+      "before": [
+        null,
+        "SCF ended without convergence (CONVERGENCE ON DELTAP)"
+      ],
+      "expect": [
+        null,
+        "SCF ended without convergence (CONVERGENCE ON DELTAP)"
+      ]
+    },
+    {
+      "id": "b7-no-scf-line-defects",
+      "kind": "constructed",
+      "call": "mace.defects.outputs:scf_energy",
+      "text": " CYC   6 ETOT(AU) -7.619431897238E+01 DETOT  8.87E-09 tst  9.60E-09 PX  1.42E-04\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": [
+        null,
+        "no '== SCF ENDED' line (still running, or failed)"
+      ],
+      "expect": [
+        null,
+        "no '== SCF ENDED' line (still running, or failed)"
+      ]
+    },
+    {
+      "id": "b7-converged-collect",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.collect:scf_problem",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194318972376E+01 CYCLES   6\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": null,
+      "expect": null
+    },
+    {
+      "id": "b7-too-many-cycles-collect",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.collect:scf_problem",
+      "text": " == SCF ENDED - TOO MANY CYCLES            E(AU) -7.5927962190387E+01 CYCLES 100\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "SCF did not converge (no 'SCF ENDED - CONVERGENCE ON ENERGY')",
+      "expect": "SCF did not converge (the last 'SCF ENDED' line reports no convergence)"
+    },
+    {
+      "id": "b7-last-scf-failed-collect",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.collect:scf_problem",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194318972376E+01 CYCLES   6\n == SCF ENDED - TOO MANY CYCLES            E(AU) -7.5927962190387E+01 CYCLES 100\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": null,
+      "expect": "SCF did not converge (the last 'SCF ENDED' line reports no convergence)"
+    },
+    {
+      "id": "b7-other-convergence-constructed-collect",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.collect:scf_problem",
+      "text": " == SCF ENDED - CONVERGENCE ON DELTAP      E(AU) -7.6194318972376E+01 CYCLES   6\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a form no real output shows (step 1)",
+      "before": "SCF did not converge (no 'SCF ENDED - CONVERGENCE ON ENERGY')",
+      "expect": null
+    },
+    {
+      "id": "b7-no-scf-line-collect",
+      "kind": "constructed",
+      "call": "mace.phonopy_bridge.collect:scf_problem",
+      "text": " CYC   6 ETOT(AU) -7.619431897238E+01 DETOT  8.87E-09 tst  9.60E-09 PX  1.42E-04\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "SCF did not converge (no 'SCF ENDED - CONVERGENCE ON ENERGY')",
+      "expect": "no 'SCF ENDED' line (still running, or failed)"
+    },
+    {
+      "id": "b7-cycles-overflow-collect",
+      "kind": "corpus",
+      "call": "mace.phonopy_bridge.collect:scf_problem",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "real output (CYCLES *** past 999 cycles): test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out:13168, the same form at test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out:54549; the defects copy's regex needed digits after CYCLES, so it read no SCF line there until FIX10-defects-cycles (ruling A9), where that case now lives",
+      "before": null,
+      "expect": null
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/defects/outputs.py:41 scf_energy",
+      "why": "the third copy (DUPLICATES D6) returns an energy and a reason for the defects energy table, not a verdict; it requires CONVERGENCE ON ENERGY in the last '== SCF ENDED' line, so it differs from parent.scf_converged on the constructed CONVERGENCE ON DELTAP text only, and it reads no SCF line where a real output prints CYCLES *** (case b7-cycles-overflow-defects); backlog, owner none"
+    },
+    {
+      "site": "mace/transport/strain.py:160 _SCF_END",
+      "why": "reads the converged energy only, not a converged test (DUPLICATES D6)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "step1_measured_at": "81e78b0b",
+    "step1_rules": "old collect = the literal 'SCF ENDED - CONVERGENCE ON ENERGY' anywhere; parent = parent.scf_converged; defects = scf_energy(text)[0] is not None",
+    "step1_roots": {
+      "test": {
+        "files": 707,
+        "files_with_scf_ended": 340,
+        "scf_ended_lines": 349,
+        "forms": {
+          "CONVERGENCE ON ENERGY": 349
+        }
+      },
+      "examples": {
+        "files": 66,
+        "files_with_scf_ended": 38,
+        "scf_ended_lines": 92,
+        "forms": {
+          "CONVERGENCE ON ENERGY": 91,
+          "TOO MANY CYCLES": 1
+        }
+      },
+      "tests/data": {
+        "files": 59,
+        "files_with_scf_ended": 28,
+        "scf_ended_lines": 31,
+        "forms": {
+          "CONVERGENCE ON ENERGY": 30,
+          "TOO MANY CYCLES": 1
+        }
+      }
+    },
+    "step1_files_old_collect_vs_parent_differ": 0,
+    "step1_files_any_two_differ": [
+      {
+        "path": "test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out",
+        "old_collect": true,
+        "parent": true,
+        "defects": false,
+        "why": "CYCLES *** (more than 999 cycles)"
+      },
+      {
+        "path": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out",
+        "old_collect": true,
+        "parent": true,
+        "defects": false,
+        "why": "CYCLES *** (more than 999 cycles)"
+      }
+    ],
+    "step1_also_checked": "tests/fixtures (phonopy's NaCl CRYSTAL outputs): 6 files, 3 SCF ENDED lines, no file differs",
+    "c2_check_outputs_same": {
+      "base_tree": "81e78b0b (git archive)",
+      "head_tree": "C2 (git archive of its mace/ tree)",
+      "driver": "check_outputs with a one-atom stand-in cell, run once per tree with python -I",
+      "cases": 9,
+      "constructed_texts": 5,
+      "corpus_line_texts": 1,
+      "real_outputs": 3,
+      "real_outputs_from": "tests/fixtures/phonopy_crystal/NaCl/{supercell-001,supercell-002,crystal}.o",
+      "problems_total": 27,
+      "scf_problems": 3,
+      "identical": true,
+      "sha256_both": "ba0e84bfe0045b3cfdd35f6244742dafaa654c385fb8c2686f1af7f4a241f18e"
+    },
+    "int_w9_message_split": "INT-W9 (2026-10-30, audit W2 / AUD-CODE2 C2-04): scf_problem returns \"no 'SCF ENDED' line (still running, or failed)\" when the output has no 'SCF ENDED' line at all (case b7-no-scf-line-collect), so the 'last SCF ENDED line' message is printed only when such a line exists; verdicts unchanged (the case was and stays a problem)"
+  }
+}

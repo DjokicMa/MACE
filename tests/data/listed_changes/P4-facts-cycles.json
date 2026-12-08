@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C5",
+  "needs_approval": true,
+  "id": "P4-facts-cycles",
+  "title": "facts() reads CYCLES *** as an unknown cycle count",
+  "what_changes": "A9 in facts(): when the last SCF block's '== SCF ENDED' line prints CYCLES *** (CRYSTAL's field above 999 cycles), facts().scf_cycles is None (unknown), as the extractor stores scf_cycles; it reported 999, the last CYC line out_convergence parses (the CYC *** lines after it do not match). The block's end_line, which out_convergence records, is read in the text facts() already has; the number 999 alone never decides.",
+  "upgrading": "The run summary MACE's tools read (`facts()`) reports an SCF that ran more than 999 cycles (`CYCLES ***`) with an unknown cycle count, as the stored value does; it reported 999.",
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "a",
+    "question": "A9. Optimization cycle count and `CYCLES ***`.",
+    "option": "(a) use the OPT END point count, and read `***` as \"unknown\" with an overflow flag",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A9 (MARCUS_RULINGS.md third round A9)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "cycles-overflow-corpus",
+      "kind": "corpus",
+      "call": "listed_p4_energy_display:facts_cycles",
+      "text": " CYC 998 ETOT(AU) -1.175545998797E+03 DETOT  9.52E-10 tst  2.24E-11 PX  1.08E-06\n CYC 999 ETOT(AU) -1.175545998778E+03 DETOT  1.86E-08 tst  1.22E-08 PX  8.67E-06\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n TOTAL ENERGY(DFT)(AU)(***) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out lines 11667, 11678, 13168, 13174 (CYCLES *** past 999 cycles; the same form at test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out:54549)",
+      "before": 999,
+      "expect": null
+    },
+    {
+      "id": "cycles-ordinary-suite",
+      "kind": "suite",
+      "call": "listed_p4_energy_display:facts_cycles",
+      "text": " CYC   5 ETOT(AU) -7.619411780645E+01 DETOT -6.89E-08 tst  3.12E-07 PX  1.37E-04\n CYC   6 ETOT(AU) -7.619411779455E+01 DETOT  1.19E-08 tst  2.07E-09 PX  1.37E-04\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6194117794548E+01 CYCLES   6\n TOTAL ENERGY(DFT)(AU)(  6) -7.6194117794548E+01 DE 1.2E-08 tester 2.1E-09\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz lines 505-541 (CYCLES 6)",
+      "before": 6,
+      "expect": 6
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/defects/outputs.py scf_cycles",
+      "why": "FIX-W10 (README §0 row A9)"
+    },
+    {
+      "site": "mace/codes/crystal/facts.py (out_convergence)",
+      "why": "the parse is not changed; facts() reads the line it records"
+    }
+  ],
+  "parity_pins_moved": [
+    "corpus:scf_cycles_facts:FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out",
+    "corpus:scf_cycles_facts:SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out"
+  ],
+  "evidence": {
+    "corpus_overflow_outputs": 2,
+    "parity_scf_cycles_facts": {
+      "corpus": {
+        "pinned_differ": 5,
+        "now_differ": 3
+      },
+      "suite": {
+        "pinned_differ": 4,
+        "now_differ": 4
+      }
+    }
+  }
+}

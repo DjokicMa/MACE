@@ -1,0 +1,62 @@
+{
+ "schema": 1,
+ "id": "UXR2-R267-untracked-no-database",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-R267",
+ "title": "A job submitted without tracking leaves no empty materials.db when it ends",
+ "what_changes": "The completion step of a job sent with mace submit without --track (the GUI's Submit without Track, and mace run's local queue jobs, the same step) opened MaterialDatabase in the job's folder, so an empty materials.db appeared there, and printed \"Manual submission (no workflow plan) - status recorded, ...\" and \"Database Stats: 0 materials, 0 calculations\" (1.1.6 the same). Now it creates and opens no database, an existing materials.db in the folder is not opened, and it says in one line \"This job was submitted without tracking: nothing was recorded and no follow-up jobs were submitted.\"; the queue lock, the queue read, the queue drain and the job-is-ending mark are as before.",
+ "upgrading": "A job submitted without tracking no longer leaves an empty materials.db in its folder when it ends; 1.1.6 created one.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-28",
+  "quote": "1d\n2a\n3a",
+  "answered_at": "2026-11-28T03:50:00Z",
+  "question": "Round 267, question 2: an untracked job's completion step creates an empty materials.db",
+  "source": "Marcus Djokic, 2026-11-28 03:50Z, round 267 (MARCUS_RULINGS.md), answer 2a: a listed change with its Upgrading sentence (u1 row 10, U-294); the sentence's wording delegated by round 238"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "untracked-completion-step",
+   "kind": "constructed",
+   "call": "listed_uxr2_w5:untracked_step",
+   "text": "MgO_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "materials_db": true,
+    "recorded": true,
+    "untracked": false
+   },
+   "expect": {
+    "exit": 0,
+    "materials_db": false,
+    "recorded": false,
+    "untracked": true
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a tracked job's step, an older tracked script and a workflow job's step",
+   "why": "they print and record what they did before"
+  },
+  {
+   "site": "the queue lock, the queue read and drain, the job-is-ending mark",
+   "why": "kept for an untracked job"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/queue/manager.py:145 opens MaterialDatabase(db_path) in the constructor",
+  "commits": "test 1f9bc576a, fix 8facbb329 (UXR2-R267 row 1), merged in 5787684e8",
+  "tests": [
+   "tests/test_uxr2_r267_untracked_step.py"
+  ],
+  "sentence": "round 267 2a"
+ }
+}

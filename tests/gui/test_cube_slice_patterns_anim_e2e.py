@@ -94,6 +94,9 @@ def app(tmp_path_factory):
             shutil.copyfile(f, root / "runs" / f.name)
     a = U.start_app(tmp, root=root, MACE_GUI_MAX_WORKERS="2")
     try:
+        # the page itself is 1280 x 800 in both browsers (U.reset's size): a 1280 x 800 window leaves headless
+        # Chromium's page 608 px tall (Firefox's 714), where the open slice map covers the 3D view's center
+        H.set_viewport(a[0], 1280, 800)
         a[0].execute_script("window.__mace.settings.set('reduceMotion', 'off'); window.__mace.settings.set('volume.quality', 'low')")
         yield a
     finally:

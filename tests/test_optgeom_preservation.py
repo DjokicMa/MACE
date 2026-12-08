@@ -11,8 +11,8 @@ import io
 
 import pytest
 
-from CRYSTALOptToD12 import merge_optimization_settings
-from d12_calc_basic import write_optimization_section
+from mace.codes.crystal.d12.CRYSTALOptToD12 import merge_optimization_settings
+from mace.codes.crystal.d12.d12_calc_basic import write_optimization_section
 
 import test_numbered_calc_keeps_parent_method as base
 from conftest import TEST_DATA

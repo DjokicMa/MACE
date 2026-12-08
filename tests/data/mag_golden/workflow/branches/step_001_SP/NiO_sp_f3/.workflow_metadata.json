@@ -1,0 +1,7 @@
+{
+  "workflow_id": "workflow_WID",
+  "step_num": 1,
+  "calc_type": "SP",
+  "material_id": "NiO",
+  "calc_id": "CALC_F3"
+}

@@ -12,12 +12,14 @@ from pathlib import Path
 
 from cluster_fixtures import own_cache  # noqa: F401  (autouse)
 from cluster_fixtures import REPO_ROOT
+import _private_tokens
 
 PKG = REPO_ROOT / "mace" / "cluster"
 GUI_FILES = [REPO_ROOT / "mace" / "gui" / "cluster_api.py"] + \
     sorted((REPO_ROOT / "mace" / "gui" / "static").rglob("cluster*.js")) + \
     sorted((REPO_ROOT / "mace" / "gui" / "static").rglob("cluster*.css"))
-SITE = re.compile(r"mendoza|msu|icer|djokicma|amd20|dev-amd|dev-intel|gs21|ufs18|ffs24", re.I)
+# the owner's login is checked by its digest (tests/_private_tokens.py), in any case as before
+SITE = re.compile(r"mendoza|msu|icer|amd20|dev-amd|dev-intel|gs21|ufs18|ffs24", re.I)
 CHANGES = {"scontrol": {"update", "hold", "release", "requeue", "suspend", "resume", "create", "delete"},
            "sacctmgr": {"add", "modify", "delete", "remove", "create", "update", "archive", "load"}}
 
@@ -76,16 +78,21 @@ def test_no_site_literals():
     hits = []
     for f in files:
         for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
-            if SITE.search(line):
+            if SITE.search(line) or _private_tokens.contains_private(line, _private_tokens.LOGIN_ANY_CASE):
                 hits.append(f"{f.relative_to(REPO_ROOT)}:{n}: {line.strip()[:80]}")
     assert not hits, hits
+
+
+# mace's stdlib-only helpers the package may import at module level
+ALLOWED_MACE = {"mace.cluster", "mace.queue.slurm_ids", "mace.recovery.slurm_limits",
+                "mace.submission.job_array", "mace.utils.calc_detection", "mace.completion_checker",
+                "mace.core.calc_types"}
 
 
 def test_stdlib_only_at_module_level():
     """Every module of the package imports only the standard library and
     mace's stdlib-only helpers at module level."""
-    allowed_mace = {"mace.cluster", "mace.queue.slurm_ids", "mace.recovery.slurm_limits",
-                    "mace.submission.job_array", "mace.utils.calc_detection", "mace.completion_checker"}
+    allowed_mace = ALLOWED_MACE
     import sys
     std = set(sys.stdlib_module_names)
     bad = []
@@ -104,4 +111,33 @@ def test_stdlib_only_at_module_level():
                 if any(n == a or n.startswith(a + ".") for a in allowed_mace):
                     continue
                 bad.append(f"{f.name}: {n}")
+    assert not bad, bad
+
+
+def test_totals_loads_only_allowed_modules():
+    """``mace.cluster.totals`` in a fresh interpreter loads, besides the standard library, only the
+    allowed helpers and their parent packages: a later edit that makes one of them (for example
+    ``mace.core.calc_types``) import more fails here."""
+    import json
+    import os
+    import subprocess
+    import sys
+    code = ("import json, sys\nbefore = set(sys.modules)\nimport mace.cluster.totals\n"
+            "print(json.dumps(sorted(set(sys.modules) - before)))\n")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120,
+                          cwd=str(REPO_ROOT), env=env)
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    loaded = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert "mace.cluster.totals" in loaded and "mace.core.calc_types" in loaded
+    parents = {a.rsplit(".", n)[0] for a in ALLOWED_MACE for n in range(1, a.count(".") + 1)}
+    std = set(sys.stdlib_module_names)
+    bad = []
+    for name in loaded:
+        top = name.split(".")[0]
+        if top == "mace":
+            if not (name in parents or any(name == a or name.startswith(a + ".") for a in ALLOWED_MACE)):
+                bad.append(name)
+        elif top not in std:
+            bad.append(name)
     assert not bad, bad

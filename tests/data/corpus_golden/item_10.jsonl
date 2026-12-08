@@ -1,0 +1,5 @@
+{"artifacts":{"calc_groups.json":"sha256:01d1b00ee86e8fb80537647e4722e6193da59fdaabe7b067e4b4789f7eaeda59"},"bytes":{"calc_groups.json":2558},"case":"calc_groups@json","requires":[],"source":"repo"}
+{"artifacts":{"schema.json":"sha256:d56559a587985a92f372fdcafb5e7c486627621c28aee01509311bcbcc166581"},"bytes":{"schema.json":77964},"case":"schema@json","requires":[],"source":"repo"}
+{"artifacts":{"setup_calc_groups.json":"sha256:0c4ccabdd24fb6f86d89275314f733c0dd7ef62ca99193250bb16f7ed40d212a"},"bytes":{"setup_calc_groups.json":1442},"case":"setup_calc_groups@json","requires":[],"source":"repo"}
+{"artifacts":{"setup_tables.json":"sha256:f40c08afe15656e757843daa3a3881794a2f11bc1107af12bf5362a2a255134c"},"bytes":{"setup_tables.json":87438},"case":"setup_tables@json","requires":[],"source":"repo"}
+{"artifacts":{"site_known.json":"sha256:8deafe638c502c04fbc0e2a56147db786d2a7b47b1545891244920df186e5424"},"bytes":{"site_known.json":1251},"case":"site_known@json","requires":[],"source":"repo"}

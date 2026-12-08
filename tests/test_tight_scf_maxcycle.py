@@ -18,10 +18,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
 import test_opt2d12_prompt_defaults as prompts  # noqa: E402
-from d12_constants import (SCF_MAXCYCLE_FALLBACK, TIGHT_SCF_MIN_MAXCYCLE,  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import (SCF_MAXCYCLE_FALLBACK, TIGHT_SCF_MIN_MAXCYCLE,  # noqa: E402
                            tight_scf_maxcycle)
 
 MACE_CLI = REPO_ROOT / "mace_cli"

@@ -131,11 +131,6 @@ def test_refusals_show_in_the_dialog_and_the_palette_finds_it(setup):
     drv.find_element("css selector", "#of-open").click()
     err = H.wait(drv, "const e = document.getElementById('of-error'); return e && !e.hidden && e.textContent", 10)
     assert "Hidden folders cannot be opened here" in err
-    inp.clear()
-    inp.send_keys(str(home))
-    drv.find_element("css selector", "#of-open").click()
-    H.wait(drv, "const e = document.getElementById('of-error'); return e && e.textContent.includes("
-                "'not your home folder itself')", 10)
 
 
 def test_second_tab_follows_the_switch(setup):

@@ -60,11 +60,36 @@ def test_documented_command_succeeds_with_nothing_on_stdin(parent, calc_type, bl
 def test_supplied_answers_are_still_honored(parent):
     """The fallback fires only at end-of-file, so scripted answers - the
     workflow engine's mechanism - are consumed exactly as before."""
-    engine_answers = "n\n" + "\n" * 19               # mace/workflow/engine.py
+    from mace.workflow.engine import OPT2D12_SP_ANSWERS as engine_answers
     result = _run(parent, "SP", engine_answers)
     combined = result.stdout + result.stderr
     assert result.returncode == 0, combined[-1500:]
     assert "No answers on stdin" not in combined
+
+
+# The corpus parent with the longest walk: its deck has LEVSHIFT and SPINLOCK, so the SCF block asks about both
+# (measured on the 118 OPT parents of the corpus, 2026-11-14: this one and its two siblings read 21 answers after
+# "n", the diamond parent above 20, the SOC parents of tests/data/hpcc_116/soc 19-20, none more than 29).
+LONGEST_WALK = "1_dia_opt_rev1"
+
+
+def test_the_engines_answers_last_the_longest_walk(tmp_path):
+    """The workflow engine's planless SP step pipes OPT2D12_SP_ANSWERS ("enough blank answers for every
+    parent"): on the longest walk none runs out, so no step silently falls back to the kept settings."""
+    from mace.workflow.engine import OPT2D12_SP_ANSWERS
+    src = TEST_DATA / "OPT" / f"{LONGEST_WALK}.out"
+    if not src.exists():
+        pytest.skip("test/ corpus not present (gitignored, ~12GB)")
+    shutil.copy(src, tmp_path)
+    shutil.copy(src.with_suffix(".d12"), tmp_path)
+    result = subprocess.run(
+        [sys.executable, str(MACE_CLI), "opt2d12", "--out-file", src.name, "--calc-type", "SP", "--non-interactive"],
+        cwd=tmp_path, input=OPT2D12_SP_ANSWERS, capture_output=True, text=True, timeout=300)
+    combined = result.stdout + result.stderr
+    assert result.returncode == 0, combined[-1500:]
+    assert "No answers on stdin" not in combined, combined[-1500:]
+    deck = tmp_path / f"{LONGEST_WALK}_sp_B3LYP-D3_optimized.d12"
+    assert deck.exists(), sorted(p.name for p in tmp_path.iterdir())
 
 
 def test_output_dir_is_honored_and_stays_out_of_the_title(parent):
@@ -148,7 +173,7 @@ def test_answers_on_a_pipe_left_open_are_still_read(parent):
     """The engine's answers, written to a pipe the writer keeps open: read
     as before (the deck equals the one from the same answers and a closed
     pipe), and the run does not wait once they are used up."""
-    engine_answers = "n\n" + "\n" * 39
+    from mace.workflow.engine import OPT2D12_SP_ANSWERS as engine_answers
     closed = _run(parent, "SP", engine_answers)
     assert closed.returncode == 0, (closed.stdout + closed.stderr)[-1500:]
     deck = parent / f"{PARENT}_sp_B3LYP-D3_optimized.d12"

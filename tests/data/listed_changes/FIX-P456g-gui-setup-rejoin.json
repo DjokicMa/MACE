@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "id": "FIX-P456g-gui-setup-rejoin",
+  "status": "listed",
+  "phase": "FIX-P456",
+  "wp": "FIX-P456g",
+  "title": "GUI Setup joins a molecule or chain split across the box edge by the command line's touching rule",
+  "what_changes": "GUI Setup's CRYSTAL route staged a MOLECULE or POLYMER deck's atoms with its own rule when no rejoin value was set: along each non-periodic axis the widest empty gap became the box edge, so two molecules that do not touch were pulled together across the edge (tests/data/whole/pair_far.cif: two N2 20 A apart inside the 30 A cell were written 10 A apart). With nothing set it now uses the setting every other route reads (mace.utils.folder_settings.rejoin_setting: MACE_REJOIN*, the folder file, then touching with the 2.5 A margin), as mace convert does: only atoms in contact across the edge are joined. rejoin = nearest gives 1.1.6 Setup's deck (the same deck for all 70 MOLECULE and POLYMER CIFs of examples/ and tests/data), off the file's own positions (1.1.6's command line). QE and LAMMPS Setup already used the command line's rule.",
+  "upgrading": "GUI Setup now joins the pieces of a molecule or chain split across the box edge only when their atoms touch, as the command line does; 1.1.6's Setup cut the box at its widest gap. `rejoin` restores either rule.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-21",
+    "quote": "3a",
+    "answered_at": "2026-11-21T04:20:00Z",
+    "question": "3. The Upgrading sentence for GUI Setup's rejoin default (listed change FIX-P456g-gui-setup-rejoin, package g; question 20, answer a, of round 206)",
+    "option": "(a) the record's Upgrading sentence as drafted",
+    "source": "Marcus Djokic, 2026-11-21 (about 04:20Z), answer \"3a\" to the 14 open items put to him on 2026-11-21, item 3 (round 209)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "pair-far-across-the-c-face",
+      "kind": "repo",
+      "call": "listed_fix_p456g:setup_atoms",
+      "text": null,
+      "text_file": "tests/data/whole/pair_far.cif",
+      "args": [
+        "MOLECULE"
+      ],
+      "kwargs": {},
+      "note": "two N2 (1.10 A, along a) at fractional z 0.1 and 0.7667 of a 30 A cubic cell: 20 A apart inside the cell, 10 A across the c face; nothing touches",
+      "before": [
+        [
+          7,
+          12.45,
+          13.0,
+          18.0
+        ],
+        [
+          7,
+          13.55,
+          13.0,
+          18.0
+        ],
+        [
+          7,
+          12.45,
+          13.0,
+          8.0
+        ],
+        [
+          7,
+          13.55,
+          13.0,
+          8.0
+        ]
+      ],
+      "expect": [
+        [
+          7,
+          17.45,
+          18.0,
+          8.0
+        ],
+        [
+          7,
+          18.55,
+          18.0,
+          8.0
+        ],
+        [
+          7,
+          17.45,
+          18.0,
+          28.0
+        ],
+        [
+          7,
+          18.55,
+          18.0,
+          28.0
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "GUI Setup with a rejoin row or Settings value set (FIX-P456g2)",
+      "why": "already the setting's mode and margin"
+    },
+    {
+      "site": "QE and LAMMPS Setup (mace convert through the GUI)",
+      "why": "already the command line's rule"
+    },
+    {
+      "site": "SLAB decks",
+      "why": "the SLAB writer never reads the setting, on either route"
+    },
+    {
+      "site": "the other 69 MOLECULE and POLYMER CIFs of examples/ and tests/data",
+      "why": "the same deck by both rules (evidence.scan)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "question": "QUESTIONS_FOR_MARCUS_20261120.md question 20; Marcus, round 206: \"20a\" (GUI Setup's default follows the touching rule, one Upgrading line); the Upgrading line's wording was drafted by FIX-P456g3 and approved by Marcus in round 209 (\"3a\")",
+    "scan": "FIX-P456g3 scan70d (dev-amd20, 2026-11-20): the 70 CIFs that dimensionality_hint calls MOLECULE or POLYMER, staged as server._setup_low_dim stages them and written by NewCifToD12 (HSE06-D3 SP, every-atom symmetry): touching against the widest-gap rule, 1 deck differs (pair_far.cif); 9 staged CIFs differ in their last printed digits only, with byte-identical decks; nearest against the widest-gap rule, 0 decks differ",
+    "gui_route": "tests/gui/test_rejoin_setup_api.py::test_with_nothing_set_the_pane_joins_only_what_touches_as_the_cli_does (base 8676342c4: assert 10.0 == 20.0; head: 20 A as mace convert writes, nearest 10 A)"
+  }
+}

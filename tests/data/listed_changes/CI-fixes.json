@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "id": "CI-fixes",
+  "status": "listed",
+  "phase": "P0",
+  "wp": "FIX-A11",
+  "title": "the three CI fixes merged without a pin: the volume color bar, the sodalite test skip, the DOSS lookup",
+  "what_changes": "Three of the four CI fixes merged in f50496cb (the fourth, the pore wireframe offset, is pore-offset). 3e4e4ca6: the volume color bar (volume.js drawBar) draws with the theme tokens only, without literal fallback colors; tokens.css defines all four tokens in every theme, so nothing changes on screen. 729c0d2e: tests/gui/test_pore_tiling_e2e.py skips without ase (test-only). 43b3bec6: the DOSS lookup of a BAND run beside more than 2,000 sibling folders scanned none (bug C1-01); A12 (P4-doss-scan) made it scan all of them, still requiring exactly one match. The only effect a user sees is the DOSS lookup, so this pin reuses A12's Upgrading line.",
+  "upgrading": "A BAND run in a folder with more than 2,000 sibling folders again finds the DOS run beside it (exactly one match is still required).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+    "question": "A11. Merged changes you never approved. Now: four changes merged in waves 1–7 without your approval and without a listed-change record: padded calc-type labels are read differently (467 of 1,014 inputs); the broken-ASE-database warning moved from import time to first use; a pore-overlay grid offset slightly shifts every pore wireframe; `monitor_workflow.py` was removed (a working, documented script; `mace monitor` covers its job). Options: (a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`; (b) approve all four as they are; (c) revert all four. Recommendation: (a).",
+    "option": "(a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "answered_at_note": "asked 2026-10-30T14:29:50.183Z (the third-round list); answered 15:03:05.660Z; the orchestrator's follow-up of 15:08:06.888Z explained the pore offset, and Marcus answered \"A11 ok\" at 15:22:37.622Z (the workstation's session record, to-windows/2026-11-01/A11-A12-RECORD.md)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A11 (applied as: approve the merged changes as listed changes; restore monitor_workflow.py as a thin wrapper; the pore offset explained (it fixes broken seams))"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "volume-bar-fallbacks",
+      "kind": "repo",
+      "call": "listed_fix_a11:volume_bar_fallbacks",
+      "text": null,
+      "text_file": "mace/gui/static/js/docs/volume.js",
+      "args": [],
+      "kwargs": {},
+      "note": "before (3e4e4ca6^): six fallbacks, four distinct colors, in first-seen order",
+      "before": [
+        "#ffffff",
+        "#cccccc",
+        "#111111",
+        "#555555"
+      ],
+      "expect": []
+    },
+    {
+      "id": "sodalite-skips-without-ase",
+      "kind": "repo",
+      "call": "listed_fix_a11:module_skips",
+      "text": null,
+      "text_file": "tests/gui/test_pore_tiling_e2e.py",
+      "args": [
+        "ase"
+      ],
+      "kwargs": {},
+      "note": "before: 729c0d2e^",
+      "before": false,
+      "expect": true
+    },
+    {
+      "id": "doss-2001-one-match",
+      "kind": "constructed",
+      "call": "listed_p4_god:doss_beside_of",
+      "text": " CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n",
+      "text_file": null,
+      "args": [
+        2001,
+        1
+      ],
+      "kwargs": {},
+      "note": "a copy of P4-doss-scan's case. before (at 43b3bec6): null. 1.1.6: found only when the DOSS folder was among the first 2000 the file system listed; 43b3bec6: never; A12 (P4-doss-scan): always",
+      "before": null,
+      "expect": "d02000/run_doss.DOSS.DAT"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "tests/data/listed_changes/P4-doss-scan.json",
+      "why": "owns the DOSS lookup rule (A12); this pin only records that the merged 43b3bec6 state is superseded"
+    },
+    {
+      "site": "mace/gui/static/css/tokens.css",
+      "why": "defines --surface, --border, --text and --text-2 in every theme, so the volume bar's colors are unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "a11_fourth_round": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "A11 ok",
+      "answered_at": "2026-10-30T15:22:37Z",
+      "question": "the orchestrator's follow-up of 2026-10-30T15:08:06.888Z: \"A11, the pore offset. It fixes a real bug, and the result is more accurate. Where a pore wireframe touches a cell face, rounding sometimes turned 0 into ±10⁻¹⁷. That split the face's vertices, so neighboring cells' wireframes didn't join [pores.js:79-82]. The offset only changes which nearby vertices get merged when the mesh is simplified. Pores don't move, and the tiling test checks that the seams now join.\"",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round row A11"
+    },
+    "commits": {
+      "merge": "f50496cb",
+      "changelog": "bbf7f2de",
+      "volume_bar": "3e4e4ca6",
+      "sodalite_skip": "729c0d2e",
+      "doss_lookup": "43b3bec6",
+      "pore_offset": "18fde31c (pore-offset)"
+    },
+    "audit": [
+      "C1-01",
+      "C1-04",
+      "C1-06",
+      "C2-06",
+      "C2-07",
+      "RW6-04"
+    ],
+    "bugs": {
+      "volume_bar": "no behavior change; only the CHANGELOG wording was wrong (audit M9)",
+      "sodalite_skip": "test-only; listed under Fixed in the CHANGELOG (audit M9)",
+      "doss_lookup": "yes (C1-01: no DOSS beyond 2000 folders); fixed by A12 (P4-doss-scan, W10)"
+    },
+    "golden": "golden {}: no INT changed or regenerated a golden case for this change; the goldens were first recorded on bbf7f2de, after the CI fixes (phases/PS.md:5); A12: P4-doss-scan lists no golden ids"
+  }
+}

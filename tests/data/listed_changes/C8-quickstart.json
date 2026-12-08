@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "id": "C8-quickstart",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-R3",
+  "title": "The quick start from CIFs writes HSE06-D3",
+  "what_changes": "create_quick_workflow_plan (mace/run_mace.py) gave a CIF start's conversion dft_functional \"B3LYP\" with use_dispersion true, so the first decks said B3LYP-D3. It now gives \"HSE06\" (the decks say HSE06-D3), the planner's and opt2d12's CRYSTAL default. Every caller of the function follows: mace workflow --quick-start with CIFs, mace workflow --spec with CIF inputs and the GUI's workflow builder (both through mace/workflow/spec.py _base_plan). A deck start (--d12-dir, spec inputs of type d12) uses the user's decks and is unchanged. No other key of the conversion changes (basis POB-TZVP-REV2, XLGRID, spin-polarized, tolerances).",
+  "upgrading": "`mace workflow --quick-start` from CIFs, `mace workflow --spec` with CIF inputs and the GUI's workflow builder for CIFs now write HSE06-D3 decks, the same method as every other CRYSTAL default (was B3LYP-D3).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "b",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round C8, applied \"quick-start -> HSE06-D3 (listed change)\" (audit/SUMMARY.md:99 numbers it C9); briefs/W11b/README.md sec. 0 row C8"
+  },
+  "golden": {"item_05": [
+    "basic_opt-cif@launch",
+    "basic_opt-cif@plan",
+    "charge_analysis-cif@launch",
+    "charge_analysis-cif@plan",
+    "combined_analysis-cif@launch",
+    "combined_analysis-cif@plan",
+    "complete-cif@launch",
+    "complete-cif@plan",
+    "double_opt-cif@launch",
+    "double_opt-cif@plan",
+    "full_electronic-cif@launch",
+    "full_electronic-cif@plan",
+    "opt_sp-cif@launch",
+    "opt_sp-cif@plan",
+    "opt_sp_freq-cif@launch",
+    "opt_sp_freq-cif@plan",
+    "transport_analysis-cif@launch",
+    "transport_analysis-cif@plan"
+  ], "item_16": [
+    "charge_analysis-EC@cif",
+    "charge_analysis-diamond@cif",
+    "charge_analysis-hBN@cif",
+    "charge_analysis-polyacetylene@cif",
+    "combined_analysis-EC@cif",
+    "combined_analysis-diamond@cif",
+    "combined_analysis-hBN@cif",
+    "combined_analysis-polyacetylene@cif",
+    "complete-EC@cif",
+    "complete-diamond@cif",
+    "complete-hBN@cif",
+    "complete-polyacetylene@cif",
+    "double_opt-EC@cif",
+    "double_opt-diamond@cif",
+    "double_opt-hBN@cif",
+    "double_opt-polyacetylene@cif"
+  ]},
+  "cases": [
+    {"id": "cif-start", "kind": "constructed", "call": "listed_fix_r3:quick_start", "text": "cif", "text_file": null,
+     "args": [], "kwargs": {}, "before": {"method": "DFT", "dft_functional": "B3LYP", "use_dispersion": true},
+     "expect": {"method": "DFT", "dft_functional": "HSE06", "use_dispersion": true}},
+    {"id": "d12-start-unchanged", "kind": "constructed", "call": "listed_fix_r3:quick_start", "text": "d12",
+     "text_file": null, "args": [], "kwargs": {}, "before": null, "expect": null,
+     "note": "a deck start keeps the user's decks"}
+  ],
+  "not_changed": [
+    {"site": "tests/data/array_default_golden/workflow_quick_start.json (--d12-dir)", "why": "a deck start has no CIF conversion"},
+    {"site": "mace/workflow/planner.py first-step defaults", "why": "already HSE06 with dispersion"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "deck": "tests/test_fix_r3.py: NewCifToD12 --batch with the quick start's conversion writes HSE06-D3 for MgO.cif"
+  }
+}

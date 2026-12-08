@@ -11,8 +11,8 @@ from test_site_generic_cluster import _cluster
 from test_site_jobscript import _env, _mace, _toml
 
 SINFO = "".join(f"n{i:03d}|idle|2|16|1|32|256000|epyc,ib|(null)|short*\n" for i in range(3))
-ITEMS = ["Settings", "SLURM", "Account", "Partition", "QOS/constraint", "Resources", "CRYSTAL", "MPI launch",
-         "Completion Python", "Scratch", "Job script"]
+ITEMS = ["Settings", "SLURM", "Account", "Partition", "QOS/constraint", "Resources", "CRYSTAL", "Code versions",
+         "MPI launch", "Completion Python", "Scratch", "Job script"]
 
 
 def _check(tmp, env, *args):
@@ -69,16 +69,20 @@ def test_test_only_refusals_name_the_key(tmp_path, stderr, fix):
 
 
 def test_no_slurm_but_pbs(tmp_path):
+    from fake_pbs import clean_path
+    from mace.submission import site_check
     stubs = tmp_path / "pbs"
     stubs.mkdir()
     (stubs / "qsub").write_text("#!/bin/bash\nexit 0\n")
     (stubs / "qsub").chmod(0o755)
-    env = _env(tmp_path, PATH=f"{stubs}:/usr/bin:/bin")
+    # the system folders without any scheduler's tools (a cluster node may have SLURM's qstat wrapper in /usr/bin)
+    env = _env(tmp_path, PATH=clean_path(tmp_path, stubs))
     r, tmpdir = _check(tmp_path, env, "--json")
     assert r.returncode == 2
     item = _items(r)["SLURM"]
     assert item["status"] == "fail" and "qsub found" in item["detail"]
-    assert "PBS/Torque and LSF support is planned for MACE 1.2 or later" in item["detail"]
+    assert item["detail"] == site_check.PBS_PARTIAL.format(missing="qstat and qdel", verb="are")
+    assert item["fix"] == "check the PBS client install, or use mace run"
     assert _items(r)["Account"]["status"] == "skip"
     assert list(tmpdir.iterdir()) == []
 

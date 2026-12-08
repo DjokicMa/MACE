@@ -4,9 +4,11 @@ Ground-truth values are read directly from the real CRYSTAL outputs and pinned
 here so the gCP / corrected-total / molecular-thermo / enthalpy fixes (commit
 fb173e82) cannot silently regress.
 """
+import lzma
+
 import pytest
 
-from conftest import find_data, energy_props
+from conftest import REPO_ROOT, find_data, energy_props
 from mace.constants import HARTREE_TO_EV
 
 
@@ -104,3 +106,25 @@ def test_crystal_freq_regression_unchanged(extractor):
     assert p.get("enthalpy_au") == pytest.approx(
         p["gibbs_free_energy_au"] + p["entropy_term_au"], abs=1e-9
     )
+
+
+def test_plain_functional_opt_total_is_the_last_point(extractor, tmp_path):
+    """An OPT without D3 lines (a plain functional): total_energy_au is the last SCF's, not the first.
+
+    AUD-MUT M7 (caught only by luck): with D3 present a mutant reading the first point was still
+    masked. Source, examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz:
+      l.620  TOTAL ENERGY(DFT)(AU)(  6) -7.6194318972376E+01   (point 1)
+      l.840  TOTAL ENERGY(DFT)(AU)(  3) -7.6217187737807E+01   (last point)
+      l.863  * OPT END - CONVERGED * E(AU):  -7.621718773781E+01  (the same energy)
+    The D3 lines dropped here are l.633 (D3 DISPERSION ENERGY), l.634 (TOTAL ENERGY + DISP), l.867."""
+    src = REPO_ROOT / "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz"
+    text = lzma.decompress(src.read_bytes()).decode("utf-8", "replace")
+    kept = [line for line in text.splitlines(True)
+            if "D3 DISPERSION ENERGY" not in line and "TOTAL ENERGY + DISP" not in line]
+    out = tmp_path / "diamond_plain_opt.out"
+    out.write_text("".join(kept))
+    p = energy_props(extractor, out)
+    assert p.get("d3_dispersion_energy_au") is None
+    assert p["total_energy_au"] == pytest.approx(-76.217187737807, abs=1e-9)
+    assert p["total_energy_au"] != pytest.approx(-76.194318972376, abs=1e-6)
+    assert p["total_energy_ev"] == pytest.approx(p["total_energy_au"] * HARTREE_TO_EV, rel=1e-15)

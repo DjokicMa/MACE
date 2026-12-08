@@ -3,6 +3,7 @@
 config drift check."""
 import glob
 import hashlib
+import inspect
 import os
 import re
 import shutil
@@ -125,7 +126,13 @@ def test_half_line_and_replaced(tmp_path):
     copy_lines(OPT_DIR / "1_dia_opt_rev1.out", out, 450)      # replaced by a new run
     assert P.progress(out)["done"] == 0
     src = Path(P.__file__).read_text()
-    assert not re.search(r"sha1|md5|hashlib", src)
+    assert not re.search(r"sha1|md5", src)
+    # hashlib only in the mode cache's prefix check, never for file identity
+    cache_src = inspect.getsource(P._mode_cached)
+    assert src.count("hashlib") == cache_src.count("hashlib")
+    # and there only blake2b over the in-memory text: no file is opened or hashed for identity
+    assert "blake2b" in cache_src and "open(" not in cache_src
+    assert set(re.findall(r"hashlib\.(\w+)", cache_src)) == {"blake2b"}
 
 
 # ------------------------------------------------------------------ F8-c

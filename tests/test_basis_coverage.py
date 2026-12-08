@@ -20,9 +20,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from d12_constants import (  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import (  # noqa: E402
     VERIFIED_INTERNAL_BASIS_ELEMENTS,
     check_basis_set_compatibility,
 )
@@ -115,7 +114,7 @@ def test_external_nondirectory_does_not_blame_elements():
 
     It used to pass the check, and the deck was then written with no basis at
     all; it is refused now, naming the directory, not the elements."""
-    from basis_file_check import BasisFileError
+    from mace.codes.crystal.d12.basis_file_check import BasisFileError
 
     with pytest.raises(BasisFileError, match="/nonexistent/basis/dir does not exist"):
         check_basis_set_compatibility("/nonexistent/basis/dir", [6, 82], "EXTERNAL")

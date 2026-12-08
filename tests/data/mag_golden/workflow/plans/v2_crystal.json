@@ -1,0 +1,195 @@
+{
+ "plan": {
+  "cif_conversion_config": {
+   "basis_set": "POB-TZVP-REV2",
+   "basis_set_type": "INTERNAL",
+   "calculation_type": "OPT",
+   "dft_functional": "HSE06",
+   "dft_grid": "XLGRID",
+   "fmixing": 30,
+   "is_spin_polarized": true,
+   "method": "DFT",
+   "optimization_settings": {
+    "MAXCYCLE": 800,
+    "TOLDEE": 7,
+    "TOLDEG": 0.0003,
+    "TOLDEX": 0.0012
+   },
+   "optimization_type": "FULLOPTG",
+   "scf_maxcycle": 800,
+   "scf_method": "DIIS",
+   "symmetry_handling": "CIF",
+   "tolerances": {
+    "TOLDEE": 7,
+    "TOLINTEG": "7 7 7 7 14"
+   },
+   "use_dispersion": true,
+   "use_smearing": false,
+   "write_only_unique": true
+  },
+  "execution_settings": {
+   "auto_progression": true,
+   "enable_material_tracking": true,
+   "max_concurrent_jobs": null
+  },
+  "input_directory": "TMP/wf",
+  "input_files": {
+   "cif": [
+    "TMP/wf/NiO.cif"
+   ],
+   "d12": []
+  },
+  "input_type": "cif",
+  "mode": "quick_start",
+  "spec": {
+   "label": null,
+   "source": "TMP/wf/spec.json",
+   "spec_version": 1,
+   "template": null
+  },
+  "step_configurations": {
+   "BAND_3": {
+    "calculation_type": "BAND",
+    "d3_calculation": true,
+    "d3_config": {
+     "auto_bands": true,
+     "auto_path": true,
+     "bands": "auto",
+     "calculation_type": "BAND",
+     "first_band": 1,
+     "kpath_default": true,
+     "labels": "auto",
+     "last_band": null,
+     "n_points": 1000,
+     "path": "auto",
+     "path_method": "coordinates",
+     "plot": true,
+     "print_eigenvalues": false,
+     "seekpath_full": true,
+     "shrink": "auto"
+    },
+    "d3_config_mode": "basic",
+    "requires_wavefunction": true,
+    "slurm_config": {
+     "modules": {},
+     "resources": {
+      "account": null,
+      "account_source": "none",
+      "memory": "80G",
+      "ntasks": 8,
+      "walltime": "2:00:00"
+     },
+     "scripts": {
+      "submit_prop.sh": {
+       "calculation_type": "BAND",
+       "resources": {
+        "account": null,
+        "account_source": "none",
+        "memory": "80G",
+        "ntasks": 8,
+        "walltime": "2:00:00"
+       },
+       "source_script": "submit_prop.sh",
+       "step_specific_name": "submit_prop_band_3.sh",
+       "workflow_id": null
+      }
+     }
+    },
+    "source": "CRYSTALOptToD3.py"
+   },
+   "OPT_1": {
+    "slurm_config": {
+     "modules": {},
+     "resources": {
+      "account": null,
+      "account_source": "none",
+      "memory_per_cpu": "5G",
+      "ntasks": 32,
+      "walltime": "7-00:00:00"
+     },
+     "scripts": {
+      "submitcrystal23.sh": {
+       "calculation_type": "OPT",
+       "resources": {
+        "account": null,
+        "account_source": "none",
+        "memory_per_cpu": "5G",
+        "ntasks": 32,
+        "walltime": "7-00:00:00"
+       },
+       "source_script": "submitcrystal23.sh",
+       "step_specific_name": "submitcrystal23_opt_1.sh",
+       "workflow_id": null
+      }
+     }
+    },
+    "source": "cif_conversion"
+   },
+   "SP_2": {
+    "calculation_type": "SP",
+    "inherit_settings": true,
+    "scf_modifications": {
+     "FMIXING": 40
+    },
+    "slurm_config": {
+     "modules": {},
+     "resources": {
+      "account": null,
+      "account_source": "none",
+      "memory_per_cpu": "4G",
+      "ntasks": 32,
+      "walltime": "3-00:00:00"
+     },
+     "scripts": {
+      "submitcrystal23.sh": {
+       "calculation_type": "SP",
+       "resources": {
+        "account": null,
+        "account_source": "none",
+        "memory_per_cpu": "4G",
+        "ntasks": 32,
+        "walltime": "3-00:00:00"
+       },
+       "source_script": "submitcrystal23.sh",
+       "step_specific_name": "submitcrystal23_sp_2.sh",
+       "workflow_id": null
+      }
+     }
+    },
+    "source": "CRYSTALOptToD12.py"
+   }
+  },
+  "workflow_id": "WID",
+  "workflow_sequence": [
+   "OPT",
+   "SP",
+   "BAND"
+  ]
+ },
+ "spec": {
+  "execution": {
+   "auto_progression": true
+  },
+  "inputs": {
+   "files": [
+    "TMP/wf/NiO.cif"
+   ],
+   "type": "cif"
+  },
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND"
+  ],
+  "steps": {
+   "SP_2": {
+    "overrides": {
+     "scf_modifications": {
+      "FMIXING": 40
+     }
+    }
+   }
+  },
+  "version": 1
+ }
+}

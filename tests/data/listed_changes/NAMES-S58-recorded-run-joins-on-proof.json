@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "id": "NAMES-S58-recorded-run-joins-on-proof",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-c1b",
+ "title": "A run recorded under a name the database already has joins that material only on proof",
+ "what_changes": "mace submit --track, mace run --track and another code's recorded run take the run's material from names_join.material_for: the material of the run's name only when the run is the same input, continues one of its runs or is the same structure in any cell; otherwise a material of its own, <name>_<folder>, with inputs and split_from in its metadata_json and one line on stderr. 1.1.6 filed every such run under the name. Same structure: round 275's rule (a strain of at most 2e-4, atoms within 2e-3 Å). Two cells within the rule are one material whatever their space groups.",
+ "upgrading": "A run recorded under a name the database already has joins that material only when it is the same input file, continues one of its runs or is the same structure; otherwise it becomes its own material with its folder added (`NiO_projB`), where 1.1.6 filed it under `NiO`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answer 3; the wording delegated by round 238 (S-58)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "submit-track-two-structures",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:tracked",
+   "text": "two structures of one name",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "steps": [
+     [
+      "examples/suite/3-slab-2d/hBN/SP/hBN_sp.d12",
+      "projA/NiO.d12",
+      "examples/suite/3-slab-2d/hBN/SP/hBN_sp.out.xz"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "projB/NiO.d12",
+      null
+     ]
+    ]
+   },
+   "before": {
+    "ids": {
+     "projA/NiO.d12": "NiO",
+     "projB/NiO.d12": "NiO"
+    },
+    "notes": []
+   },
+   "expect": {
+    "ids": {
+     "projA/NiO.d12": "NiO",
+     "projB/NiO.d12": "NiO_projB"
+    },
+    "notes": [
+     "Note: projB/NiO.d12 is not the structure of the material NiO (BN, 2 atoms; here C, 8 atoms): recorded as NiO_projB; its files keep the name NiO"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "A material the caller names (a workflow step, a recovery)",
+   "why": "as before"
+  },
+  {
+   "site": "mace database --action merge-materials",
+   "why": "NAMES-c3's clause of the sentence, not in this line yet"
+  },
+  {
+   "site": "submit-track-same-deck",
+   "why": "measured the same at 4b8634ef4 and at the merge tip: {\"ids\": {\"projA/NiO.d12\": \"NiO\", \"projB/NiO.d12\": \"NiO\"}, \"notes\": []}"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "round 246 N-20",
+  "commits": "tests 762d96c92, 031455661; fixes c0f057b80 (mace run --track), 7790b7c63 (mace submit --track, register_run) (NAMES-c1b), merged in d1a15c248; the rule decides over the cheap checks: FIX9 72cd0297c, ce3916812, merged in f2ef8f267",
+  "tests": [
+   "tests/test_names_join_routes.py",
+   "tests/test_uxr2_fix9_names_join.py"
+  ],
+  "sentence": "S-58"
+ }
+}

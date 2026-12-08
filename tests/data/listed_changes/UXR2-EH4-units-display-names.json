@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "id": "UXR2-EH4-units-display-names",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-EH",
+ "title": "mace database --units takes a Key result's display name or family name",
+ "what_changes": "1.1.6 ignored --units band_gap:meV and --units gap:meV (exit status 0, the gap in eV). --units now converts every stored key the name reads, as --filter reads it (mace.properties.select.stored_keys): band_gap reads band_fundamental_gap_ev, so the gap is shown in meV.",
+ "upgrading": "`mace database --units` takes a Key result's display name (`band_gap`) or family name (`gap`) and converts the stored value it reads, as `--filter` reads it; 1.1.6 ignored `--units` for such a name.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence written true to the behavior measured at 1.1.6 (evidence)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "units-read-like-the-filter",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace_cli",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "+ [k for k in prop_select.stored_keys(name) if k in stored_units]))"
+    ]
+   },
+   "before": [
+    false
+   ],
+   "expect": [
+    true
+   ],
+   "note": "the behavior through mace_cli on the suite's diamond: tests/test_display_names_read_like_the_filter.py::test_band_gap_in_mev"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "--units with a stored key (band_fundamental_gap_ev:meV)",
+   "why": "converted as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured at v1.1.6 (b2eb67b9e) (2026-12-01 19:03Z): --units band_gap:meV and --units gap:meV ignored, exit status 0, the gap shown in eV",
+  "tests": [
+   "tests/test_display_names_read_like_the_filter.py"
+  ],
+  "sentence": "`mace database --units` takes a Key result's display name (`band_gap`) or family name (`gap`) and converts the stored value it reads, as `--filter` reads it; 1.1.6 ignored `--units` for such a name."
+ }
+}

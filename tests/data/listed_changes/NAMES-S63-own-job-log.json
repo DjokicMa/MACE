@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "id": "NAMES-S63-own-job-log",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-c2a",
+ "title": "A database build reads an output's job id only from its own job log",
+ "what_changes": "1.1.6 gave an output the job id of any job log whose name began with the output's stem: NiO.out took NiO2-123.o's 123, and NiO2.out's row then failed the unique job id and was dropped from the build. mace/database/populate_completed_jobs.py slurm_job_id_for now reads only the output's own logs, <stem>-<id>.o, and those of the <stem>_temp deck MACE ran, the newest when there are several.",
+ "upgrading": "An output's job id is read only from its own job log (`NiO-123.o`). 1.1.6 also took `NiO2-123.o`, which gave `NiO` the other run's job id and dropped that run from a database build.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 stop bugging me with this, dont have a cap just get it done\n2 c\n3 please deeply think of a solution, we dont want things dropping or missing",
+  "answered_at": "2026-11-25T19:00:00Z",
+  "question": "Item 3: a workflow file listing two structure files of one name",
+  "source": "Marcus Djokic, 2026-11-25 19:00Z, round 242 (MARCUS_RULINGS.md), item 3: nothing is dropped or goes missing, the design delegated; a correction, the wording delegated by round 238 (S-63)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "build-own-job-log",
+   "kind": "repo",
+   "call": "listed_uxr2_w9:own_job_log",
+   "text": "2-dense-3d/diamond/SP/diamond_sp,3-slab-2d/hBN/SP/hBN_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "jobs": {
+     "NiO.out": "123"
+    },
+    "unique": true
+   },
+   "expect": {
+    "exit": 0,
+    "jobs": {
+     "NiO.out": null,
+     "NiO2.out": "123"
+    },
+    "unique": false
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "An output with its own job log (NiO-123.o)",
+   "why": "its job id as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured by the adapter at b2eb67b9e with the tip's tests/helpers.py laid over (2026-11-30 09:55Z): NiO.out job 123, NiO2.out dropped, UNIQUE constraint printed",
+  "commits": "tests 4843393b6, 4069f09f5, fixes dd86f94da, 87fa8d1c2 (NAMES-c2a row 3), merged in 82a38dae4",
+  "tests": [
+   "tests/test_names_records_joblog.py"
+  ],
+  "sentence": "S-63"
+ }
+}

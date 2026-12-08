@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "id": "BUG-1-freq-restart-files",
+  "status": "listed",
+  "phase": "P2",
+  "wp": "BUG-1",
+  "title": "CRYSTAL job scripts keep a FREQ run's FREQINFO.DAT and HESSFREQ.DAT and stage FREQINFO.DAT for a FREQCALC RESTART deck",
+  "what_changes": "submitcrystal23.sh copied back only the ELASINFO.DAT and EOSINFO.DAT a run wrote (as <job>.ELASINFO.DAT, <job>.EOSINFO.DAT) and staged them for a RESTART/RESTART2 deck; FREQINFO.DAT and HESSFREQ.DAT stayed in scratch, which the fallback path removes after a normal end and a cluster may purge, so a FREQ run cut by its walltime could not use FREQCALC RESTART (CRYSTAL23 manual p. 214, 8.1.4: FREQINFO.DAT \"is necessary to restart a frequency calculation\"; p. 219, 8.2: the files that must be present). Now the copy-back loop names ELASINFO.DAT EOSINFO.DAT FREQINFO.DAT HESSFREQ.DAT (each only when this run wrote it, newer than the start marker) and the RESTART staging loop names ELASINFO.DAT EOSINFO.DAT FREQINFO.DAT (unless scratch holds a newer copy). HESSFREQ.DAT is not staged: the manual has HESSFREQ in an OPTGEOM block read it, not FREQCALC RESTART. The staging test ^RESTART2?$ already matches FREQCALC's RESTART line (the corpus deck test/FREQ/EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.d12, line 20).",
+  "upgrading": "Job scripts written by MACE 1.2.0 keep a FREQ run's FREQINFO.DAT and HESSFREQ.DAT beside the output (as <job>.FREQINFO.DAT, <job>.HESSFREQ.DAT) and stage FREQINFO.DAT back for a FREQCALC RESTART deck, so a FREQ run cut by its walltime can restart; scripts written earlier do not; run mace submit again to rewrite them.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-11",
+    "quote": "Also for these, if you truly cannot think of a better alternative, then go with reccs since i dont really care much beyond getting the new stuff in 1.1.7 release and follow nice formating gui/ux and be consistent with existing stuff.\nR1 a\nR4 a\nR5 a\nR6 a\nR7 a\nR8 all recc",
+    "answered_at": "2026-11-11T02:51:35Z",
+    "question": "R6 job-script bugs: (a, rec) copy FREQINFO.DAT/HESSFREQ.DAT back + SciPy-bundle in MSU site modules + a callback import pre-check; (b) pre-check only; (c) backlog.",
+    "option": "(a, rec) copy FREQINFO.DAT/HESSFREQ.DAT back + SciPy-bundle in MSU site modules + a callback import pre-check",
+    "source": "Marcus, 2026-11-11, the seventy-eighth round of rulings, item R6 (answer \"R6 a\")"
+  },
+  "golden": {
+    "item_04": [
+      "array@other@scf",
+      "array@owner@scf",
+      "run_local@ws@CPHF",
+      "run_local@ws@ELASTIC",
+      "run_local@ws@EOS",
+      "run_local@ws@FREQ",
+      "run_local@ws@OPT",
+      "run_local@ws@QHA",
+      "run_local@ws@SP",
+      "run_local@ws_site@CPHF",
+      "run_local@ws_site@ELASTIC",
+      "run_local@ws_site@EOS",
+      "run_local@ws_site@FREQ",
+      "run_local@ws_site@OPT",
+      "run_local@ws_site@QHA",
+      "run_local@ws_site@SP",
+      "submit@other@CPHF",
+      "submit@other@ELASTIC",
+      "submit@other@EOS",
+      "submit@other@FREQ",
+      "submit@other@OPT",
+      "submit@other@QHA",
+      "submit@other@SP",
+      "submit@owner@CPHF",
+      "submit@owner@ELASTIC",
+      "submit@owner@EOS",
+      "submit@owner@FREQ",
+      "submit@owner@OPT",
+      "submit@owner@QHA",
+      "submit@owner@SP",
+      "submit@ws@CPHF",
+      "submit@ws@ELASTIC",
+      "submit@ws@EOS",
+      "submit@ws@FREQ",
+      "submit@ws@OPT",
+      "submit@ws@QHA",
+      "submit@ws@SP",
+      "submit@ws_res@CPHF",
+      "submit@ws_res@ELASTIC",
+      "submit@ws_res@EOS",
+      "submit@ws_res@FREQ",
+      "submit@ws_res@OPT",
+      "submit@ws_res@QHA",
+      "submit@ws_res@SP",
+      "submit@ws_site@CPHF",
+      "submit@ws_site@ELASTIC",
+      "submit@ws_site@EOS",
+      "submit@ws_site@FREQ",
+      "submit@ws_site@OPT",
+      "submit@ws_site@QHA",
+      "submit@ws_site@SP",
+      "submit_i@other@scf",
+      "submit_i@owner@scf",
+      "submit_i@ws_site@scf",
+      "submit_walltime@other@scf",
+      "submit_walltime@owner@scf",
+      "submit_walltime@ws_site@scf"
+    ],
+    "item_05": [
+      "basic_opt-cif@launch",
+      "basic_opt-d12@launch",
+      "basic_opt-d12@plan",
+      "charge_analysis-cif@launch",
+      "charge_analysis-d12@launch",
+      "charge_analysis-d12@plan",
+      "combined_analysis-cif@launch",
+      "combined_analysis-d12@launch",
+      "combined_analysis-d12@plan",
+      "complete-cif@launch",
+      "complete-d12@launch",
+      "complete-d12@plan",
+      "double_opt-cif@launch",
+      "double_opt-d12@launch",
+      "double_opt-d12@plan",
+      "full_electronic-cif@launch",
+      "full_electronic-d12@launch",
+      "full_electronic-d12@plan",
+      "opt_sp-cif@launch",
+      "opt_sp-d12@launch",
+      "opt_sp-d12@plan",
+      "opt_sp_freq-cif@launch",
+      "opt_sp_freq-d12@launch",
+      "opt_sp_freq-d12@plan",
+      "transport_analysis-cif@launch",
+      "transport_analysis-d12@launch",
+      "transport_analysis-d12@plan"
+    ],
+    "item_16": [
+      "charge_analysis-EC@cif",
+      "charge_analysis-EC@d12",
+      "charge_analysis-diamond@cif",
+      "charge_analysis-diamond@d12",
+      "charge_analysis-hBN@cif",
+      "charge_analysis-hBN@d12",
+      "charge_analysis-polyacetylene@cif",
+      "charge_analysis-polyacetylene@d12",
+      "combined_analysis-EC@cif",
+      "combined_analysis-EC@d12",
+      "combined_analysis-diamond@cif",
+      "combined_analysis-diamond@d12",
+      "combined_analysis-hBN@cif",
+      "combined_analysis-hBN@d12",
+      "combined_analysis-polyacetylene@cif",
+      "combined_analysis-polyacetylene@d12",
+      "complete-EC@cif",
+      "complete-EC@d12",
+      "complete-diamond@cif",
+      "complete-diamond@d12",
+      "complete-hBN@cif",
+      "complete-hBN@d12",
+      "complete-polyacetylene@cif",
+      "complete-polyacetylene@d12",
+      "custom__after-props-EC@d12",
+      "custom__after-props-diamond@d12",
+      "custom__after-props-hBN@d12",
+      "custom__after-props-polyacetylene@d12",
+      "custom__modules-EC@d12",
+      "custom__modules-diamond@d12",
+      "custom__modules-hBN@d12",
+      "custom__modules-polyacetylene@d12",
+      "custom__numbered-EC@d12",
+      "custom__numbered-diamond@d12",
+      "custom__numbered-hBN@d12",
+      "custom__numbered-polyacetylene@d12",
+      "custom__orbitals-sp-EC@d12",
+      "custom__orbitals-sp-diamond@d12",
+      "custom__orbitals-sp-hBN@d12",
+      "custom__orbitals-sp-polyacetylene@d12",
+      "custom__tau-diamond@d12",
+      "double_opt-EC@cif",
+      "double_opt-EC@d12",
+      "double_opt-diamond@cif",
+      "double_opt-diamond@d12",
+      "double_opt-hBN@cif",
+      "double_opt-hBN@d12",
+      "double_opt-polyacetylene@cif",
+      "double_opt-polyacetylene@d12",
+      "full_electronic-EC@d12",
+      "full_electronic-diamond@d12",
+      "full_electronic-hBN@d12",
+      "full_electronic-polyacetylene@d12",
+      "opt_sp-EC@d12",
+      "opt_sp-diamond@d12",
+      "opt_sp-hBN@d12",
+      "opt_sp-polyacetylene@d12",
+      "opt_sp_freq-EC@d12",
+      "opt_sp_freq-diamond@d12",
+      "opt_sp_freq-hBN@d12",
+      "opt_sp_freq-polyacetylene@d12",
+      "transport_analysis-EC@d12",
+      "transport_analysis-diamond@d12",
+      "transport_analysis-hBN@d12",
+      "transport_analysis-polyacetylene@d12"
+    ]
+  },
+  "cases": [
+    {
+      "id": "copy-back-loop",
+      "kind": "repo",
+      "call": "test_bug1_job_template:listed_template_lines",
+      "text": "submitcrystal23.sh",
+      "text_file": null,
+      "args": [
+        "for MACE_F in"
+      ],
+      "kwargs": {},
+      "before": [
+        "for MACE_F in ELASINFO.DAT EOSINFO.DAT; do"
+      ],
+      "expect": [
+        "for MACE_F in ELASINFO.DAT EOSINFO.DAT FREQINFO.DAT HESSFREQ.DAT; do"
+      ]
+    },
+    {
+      "id": "restart-staging-loop",
+      "kind": "repo",
+      "call": "test_bug1_job_template:listed_template_lines",
+      "text": "submitcrystal23.sh",
+      "text_file": null,
+      "args": [
+        "  for MACE_F in"
+      ],
+      "kwargs": {},
+      "before": [
+        "  for MACE_F in OPTINFO.DAT fort.20 fort.9; do",
+        "  for MACE_F in ELASINFO.DAT EOSINFO.DAT; do"
+      ],
+      "expect": [
+        "  for MACE_F in OPTINFO.DAT fort.20 fort.9; do",
+        "  for MACE_F in ELASINFO.DAT EOSINFO.DAT FREQINFO.DAT; do"
+      ]
+    },
+    {
+      "id": "freqcalc-restart-run",
+      "kind": "constructed",
+      "call": "test_bug1_job_template:listed_freq_run",
+      "text": "diamond\nCRYSTAL\n0 0 0\n227\n3.567\n1\n6 0.125 0.125 0.125\nFREQCALC\nRESTART\nINTENS\nEND\nEND\n6 0\nEND\nDFT\nPBE\nEND\nSHRINK\n4 4\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "read": {
+          "FREQINFO": "missing",
+          "HESSFREQ": "missing"
+        },
+        "beside_output": {
+          "j.FREQINFO.DAT": "parent freqinfo",
+          "j.HESSFREQ.DAT": "parent hessian"
+        }
+      },
+      "expect": {
+        "read": {
+          "FREQINFO": "parent freqinfo",
+          "HESSFREQ": "missing"
+        },
+        "beside_output": {
+          "j.FREQINFO.DAT": "freqinfo of this run",
+          "j.HESSFREQ.DAT": "hessian of this run"
+        }
+      },
+      "note": "the rendered job runs with stub mpirun and python in a temporary folder; the stub run writes both files"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/submission/submit_prop.sh",
+      "why": "the properties script runs no FREQCALC"
+    },
+    {
+      "site": "submitcrystal23.sh, the IRSPEC.DAT, RAMSPEC.DAT, PHONBANDS.DAT, PHONDOS.DAT and fort.25 copy-back",
+      "why": "unchanged; a FREQ run's other outputs were already copied back"
+    },
+    {
+      "site": "staging HESSFREQ.DAT for an OPTGEOM HESSFREQ deck",
+      "why": "not part of the approved change"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "manual": "CRYSTAL23 manual p. 214 (8.1.4) and p. 219 (8.2)",
+    "corpus_restart": "test/FREQ/EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out:178 'FREQUENCY CALCULATION RESTART(DATA FROM FREQINFO.DAT)', :638 'THE FIRST POINT IS RESTORED FROM THE FREQINFO.DAT'"
+  }
+}

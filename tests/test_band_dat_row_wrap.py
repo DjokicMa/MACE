@@ -11,6 +11,8 @@ import importlib.util
 import numpy as np
 import pytest
 
+from mace.constants import HARTREE_TO_EV
+
 from conftest import REPO_ROOT
 
 NKPT = 3
@@ -47,7 +49,7 @@ def test_plotting_reader_stitches_wrapped_rows(tmp_path, nbnd):
     _write_band_dat(f, nbnd)
     E, BANDS = ip.read_band_data(str(f))[:2]
     assert len(E) == NKPT
-    np.testing.assert_allclose(BANDS, _expected(nbnd) * 27.2114, atol=1e-6)
+    np.testing.assert_allclose(BANDS, _expected(nbnd) * HARTREE_TO_EV, atol=1e-6)
 
 
 @pytest.mark.parametrize("nbnd", [999, 1000, 1500, 2100])

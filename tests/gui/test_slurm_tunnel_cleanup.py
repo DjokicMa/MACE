@@ -61,6 +61,21 @@ def _pids(path, n, timeout=30):
     raise AssertionError(f"the fake ssh wrote {path.read_text() if path.exists() else 'nothing'}")
 
 
+def _why(run):
+    """What the pid file, each pid and the session said, for an assertion that a tunnel pid is not running (F2-TUNNEL:
+    red once in CI's py311 job, ci3 at a8069fc76, with no more than "assert False")."""
+    lines = [f"pid file: {run.pidfile.read_text() if run.pidfile.exists() else None!r}"]
+    for pid in run.pids:
+        try:
+            st = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[:3]
+            cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")[:160]
+            lines.append(f"{pid}: state {st[0]}, parent {st[1]}, group {st[2]}: {cmd}")
+        except OSError as exc:
+            lines.append(f"{pid}: {type(exc).__name__}")
+    lines += [f"session {run.p.pid}: exit {run.p.poll()}", f"events: {run.events}", "stderr: " + "".join(run.err)[-2000:]]
+    return "\n".join(lines)
+
+
 def _all_gone(pids, timeout=15):
     end = time.time() + timeout
     while time.time() < end:
@@ -95,7 +110,7 @@ class Run(Slurm):
         threading.Thread(target=lambda: [self.err.append(x) for x in self.p.stderr], daemon=True).start()
         self.ready = self.wait("MACE_GUI_READY")
         self.pids = _pids(self.pidfile, 2 if child else 1)
-        assert all(_running(p) for p in self.pids)
+        assert all(_running(p) for p in self.pids), _why(self)
 
 
 @pytest.mark.parametrize("how", ["shutdown-api", "stop-line", "sigint"])

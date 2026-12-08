@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-import CRYSTALOptToD12 as M
-from d12_parsers import CrystalOutputParser
+from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
 from conftest import find_data
 

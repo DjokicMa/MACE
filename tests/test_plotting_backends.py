@@ -50,7 +50,7 @@ def _png_size(path):
 
 @plotly_ok
 def test_plotly_band_dos_and_combined(fe):
-    p, out = _run(fe, "--band")
+    p, out = _run(fe, "--band", "--no-band-dos")        # the bands alone (fe_doss.DOSS.DAT is beside it)
     assert p.returncode == 0, out
     assert (fe / "fe.BANDS.png").is_file() and (fe / "fe.BANDS.svg").is_file()
     w, h = _png_size(fe / "fe.BANDS.png")
@@ -86,7 +86,7 @@ def test_all_writes_the_combined_figure(fe):
 
 
 def test_matplotlib_backend_flag_folder_and_env(fe):
-    p, out = _run(fe, "--band", "--backend", "matplotlib", "--format", "svg")
+    p, out = _run(fe, "--band", "--no-band-dos", "--backend", "matplotlib", "--format", "svg")
     assert p.returncode == 0 and "Saved:" in out, out             # ipBANDS_V2's own line
     assert "<!-- Created with matplotlib" in (fe / "fe.BANDS.svg").read_text() or \
         "matplotlib" in (fe / "fe.BANDS.svg").read_text()[:2000]
@@ -109,7 +109,7 @@ def test_falls_back_to_matplotlib_without_kaleido(fe, tmp_path_factory):
     (shim / "kaleido").mkdir()
     (shim / "kaleido" / "__init__.py").write_text("raise ImportError('no kaleido here')\n")
     env = {"PYTHONPATH": str(shim) + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    p, out = _run(fe, "--band", "--format", "svg", env=env)
+    p, out = _run(fe, "--band", "--no-band-dos", "--format", "svg", env=env)
     assert p.returncode == 0, out
     assert out.count("drawn with matplotlib") == 1 and "Saved:" in out, out
     # without plotly (CI's base jobs) the import of plotly.io stops it first; the fallback is the same

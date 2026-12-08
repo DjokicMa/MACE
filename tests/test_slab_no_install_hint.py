@@ -8,7 +8,7 @@ the static path was asked for, and then keeps the hint.
 """
 import pytest
 
-import d3_kpoints
+from mace.codes.crystal.d3 import d3_kpoints
 
 
 def _out(tmp_path, slab):

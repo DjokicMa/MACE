@@ -30,10 +30,15 @@ MOL = CORPUS / "1LiFSI-1DEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSE
 # ---------------------------------------------------------------- the switches themselves
 @pytest.mark.parametrize("module", ["NewCifToD12.py", "CRYSTALOptToD12.py"])
 def test_every_switch_is_the_clis(module):
-    """Each switch Setup passes is one of the command's own, with the same choices."""
-    src = (H.REPO_ROOT / "Crystal_d12" / module).read_text()
+    """Each switch Setup passes is one of the command's own, with the same choices; a switch of one mode only
+    (convert's --atomspin) is not the other command's."""
+    src = (H.REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / module).read_text()
+    mode = "cif2d12" if module == "NewCifToD12.py" else "opt2d12"
     for key, switch, kind, choices, _, _ in S.CHARGE_FLAGS:
         m = re.search(r'charged\.add_argument\(\s*"' + re.escape(switch) + r'"([^)]*)\)', src)
+        if mode not in S.CHARGE_ROW_MODES.get(key, S.CHARGE_MODES):
+            assert not m, f"{module} has {switch}, which Setup passes only in {S.CHARGE_ROW_MODES[key]}"
+            continue
         assert m, f"{module} has no {switch}"
         if choices:
             assert re.search(r"choices=\[" + ", ".join(f'"{c}"' for c in choices) + r"\]", m.group(1)), (switch, m.group(1))

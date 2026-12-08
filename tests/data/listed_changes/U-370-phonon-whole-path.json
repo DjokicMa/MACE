@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "id": "U-370-phonon-whole-path",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-aa",
+ "title": "A phonon dispersion run's lowest and highest frequency come from the whole path; a polymer leaves out four zero modes",
+ "what_changes": "The lowest and highest frequency (and the mode list and imaginary count) of a PHONON_BAND or PHONON_DOS run were read from the first printed k point with three modes dropped (diamond PHONON_BAND 1120.8383 / 1258.7111 cm-1), and a polymer's fourth zero mode was kept as a vibration (polyacetylene FREQ lowest 0.0). They are now taken over every k point, rigid-body modes left out at Gamma only, the mode list being the Gamma table (diamond PHONON_BAND 12.9348 / 1387.8592), and a chain leaves out four zero modes (three when every atom is on its axis): polyacetylene FREQ lowest 339.6797.",
+ "upgrading": "The lowest and highest frequency of a phonon dispersion run are now taken over the whole path, and a polymer's four zero modes are all left out; 1.1.6 read both from the first printed k point and kept a polymer's fourth zero mode as a vibration.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-07)"
+ },
+ "golden": {
+  "item_06": [
+   "suite__2-dense-3d__diamond@db",
+   "suite__2-dense-3d__diamond__PHONON_BAND__diamond_phonon_band.out@json",
+   "suite__2-dense-3d__diamond__PHONON_DOS__diamond_phonon_dos.out@json",
+   "suite__3-slab-2d__hBN@db",
+   "suite__3-slab-2d__hBN__PHONON_BAND__hBN_phonon_band.out@json",
+   "suite__3-slab-2d__hBN__PHONON_DOS__hBN_phonon_dos.out@json",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__4-polymer-1d__polyacetylene__FREQ__polyacetylene_freq.out@json",
+   "suite__4-polymer-1d__polyacetylene__PHONON_BAND__polyacetylene_phonon_band.out@json",
+   "suite__4-polymer-1d__polyacetylene__PHONON_DOS__polyacetylene_phonon_dos.out@json"
+  ],
+  "item_18": [
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "diamond-phonon-band",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/PHONON_BAND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "diamond_phonon_band.out",
+    "keys": [
+     "lowest_frequency_cm",
+     "highest_frequency_cm"
+    ],
+    "digits": 4
+   },
+   "before": {
+    "props": {
+     "lowest_frequency_cm": 1120.8383,
+     "highest_frequency_cm": 1258.7111
+    }
+   },
+   "expect": {
+    "props": {
+     "lowest_frequency_cm": 12.9348,
+     "highest_frequency_cm": 1387.8592
+    }
+   }
+  },
+  {
+   "id": "polyacetylene-freq",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "4-polymer-1d/polyacetylene/FREQ",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "polyacetylene_freq.out",
+    "keys": [
+     "lowest_frequency_cm"
+    ],
+    "digits": 4
+   },
+   "before": {
+    "props": {
+     "lowest_frequency_cm": 0.0
+    }
+   },
+   "expect": {
+    "props": {
+     "lowest_frequency_cm": 339.6797
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a crystal's or molecule's FREQ run",
+   "why": "read as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base stores the before values of both cases (measured at 7bd38de21), as 1.1.6",
+  "commits": "test fa537b645, fix 3e8d91298 (U-370); test 39350a8fe, fix 2186bfa80 (U-375) (UXR2-aa), merged in 98c04156c",
+  "tests": [
+   "tests/test_uxr2_aa_dispersion.py",
+   "tests/test_uxr2_aa_polymer_modes.py"
+  ],
+  "output_lines": "diamond_phonon_band.out:2323, :2585; polyacetylene_freq.out:2241-2245",
+  "golden_note": "aa's golden lists (gdiff-r13, gdiff-r14 of its run), split by the keys this change moves",
+  "sentence": "S-07"
+ }
+}

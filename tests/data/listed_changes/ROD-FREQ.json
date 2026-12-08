@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "ROD-FREQ",
+  "status": "listed",
+  "phase": "FIX-P456",
+  "wp": "FIX-P456k",
+  "title": "a chain's FREQ and QHA decks are written in rod group 1 with every atom, also after a chain that ran in a rod group",
+  "what_changes": "mace opt2d12 (and every route that writes a CRYSTAL follow-up through it: mace next, a workflow's FREQ or QHA step, Setup, MCP) wrote the FREQ and QHA follow-up of a chain that ran in a rod group in that group, with its unique atoms. It now writes rod group 1 with every atom (the unique atoms expanded by the group's operations), with one line, as mace convert does for a chain's frequency deck since 1.1.7: CRYSTAL23's frequency calculation gave wrong modes in rod groups 21 and 30, both with a screw axis along the chain (tests/data/lowdim_groups/freq_chains/README.md). freq_rod_group: KEEP (--freq-rod-group keep, Setup's row Symmetry of the frequency deck, asked for such a parent) keeps the group, with a line saying what was measured for it. Every other follow-up is written as before.",
+  "upgrading": "A chain's FREQ and QHA decks are written in rod group 1 with every atom, also after a chain that ran in a rod group (1.1.6 kept the group): CRYSTAL23 gave wrong modes in rod groups with a screw axis. `freq_rod_group: KEEP` keeps the group.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-20",
+    "quote": "17a",
+    "answered_at": "2026-11-20T14:40:00Z",
+    "question": "QUESTIONS_FOR_MARCUS_20261120.md item 17 (Q13): the Upgrading sentence for a chain's frequency decks after a chain that ran in a rod group",
+    "option": "(a) recommended: \"A chain's FREQ and QHA decks are written in rod group 1 with every atom, also after a chain that ran in a rod group (1.1.6 kept the group): CRYSTAL23 gave wrong modes in rod groups with a screw axis. <option> keeps the group.\" (the package fixes the option's name)",
+    "source": "MARCUS_RULINGS.md round 206 (2026-11-20 ~14:40Z, machine W session; the answer time read to the minute as 14:40Z)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "pa14-freq",
+      "kind": "repo",
+      "call": "listed_fix_p456k:freq_follow_up",
+      "text": null,
+      "text_file": "tests/data/lowdim_groups/parents/c2_polyacetylene14_opt.deck",
+      "args": [
+        "FREQ"
+      ],
+      "kwargs": {},
+      "note": "reviewer A's 1.1.6 run (REVIEW-P456-A R456-A-1, rerun by CRT-FIX-P456-rev M3): POLYMER / 14 / 2 atoms",
+      "before": [
+        "14",
+        "2"
+      ],
+      "expect": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "pa14-qha",
+      "kind": "repo",
+      "call": "listed_fix_p456k:freq_follow_up",
+      "text": null,
+      "text_file": "tests/data/lowdim_groups/parents/c2_polyacetylene14_opt.deck",
+      "args": [
+        "QHA"
+      ],
+      "kwargs": {},
+      "note": "the same parent, QHA (the same rule, NewCifToD12.ROD_FREQ_TYPES)",
+      "before": [
+        "14",
+        "2"
+      ],
+      "expect": [
+        "1",
+        "4"
+      ]
+    },
+    {
+      "id": "pa14-freq-keep",
+      "kind": "repo",
+      "call": "listed_fix_p456k:freq_follow_up",
+      "text": null,
+      "text_file": "tests/data/lowdim_groups/parents/c2_polyacetylene14_opt.deck",
+      "args": [
+        "FREQ",
+        "--freq-rod-group",
+        "keep"
+      ],
+      "kwargs": {},
+      "note": "the option keeps the group: 1.1.6's deck",
+      "before": [
+        "14",
+        "2"
+      ],
+      "expect": [
+        "14",
+        "2"
+      ]
+    },
+    {
+      "id": "pa14-sp",
+      "kind": "repo",
+      "call": "listed_fix_p456k:freq_follow_up",
+      "text": null,
+      "text_file": "tests/data/lowdim_groups/parents/c2_polyacetylene14_opt.deck",
+      "args": [
+        "SP"
+      ],
+      "kwargs": {},
+      "note": "an SP follow-up keeps the group, as in 1.1.6",
+      "before": [
+        "14",
+        "2"
+      ],
+      "expect": [
+        "14",
+        "2"
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace convert of a CIF",
+      "why": "a chain written from a CIF in a rod group is new in 1.1.7"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "REVIEW-P456-A R456-A-1 and CRT-FIX-P456-rev M3: mace opt2d12 --non-interactive --calc-type FREQ on c2_polyacetylene14_opt: v1.1.6 POLYMER / 14 / 2 atoms",
+    "manual": "CRYSTAL23 manual Appendix A.3: rod groups 14 (P 1 2/m 1), 21 (P 21 a m), 30 (P 21/m 2/m 2/a)",
+    "golden": "golden items 01, 02, 03, 09, 10, 12 in check mode (FIX-P456k hand-off)",
+    "tests": "tests/test_fix_p456k_symmetry.py, tests/test_lowdim_followups.py"
+  }
+}

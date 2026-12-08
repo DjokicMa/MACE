@@ -97,12 +97,27 @@ def click_el(drv, css):
     time.sleep(0.25)
 
 
+def settle(drv):
+    """Until the viewport has kept its W x HT size for 0.3 s. Headless Chromium lays a page it has just loaded out
+    at the whole window's size first (1500x1005, then 1500x953 here) and at the page's own size some 20-40 ms
+    after the load event: a position read in between is 52 or 105 px too low once the page settles."""
+    drv.execute_script("window.__viewAt = performance.now(); if (!window.__viewWatch) { window.__viewWatch = true;"
+                       " addEventListener('resize', (e) => { if (e.isTrusted) window.__viewAt = performance.now(); }); }")
+    H.wait(drv, "return innerWidth === arguments[0] && innerHeight === arguments[1] && performance.now() - window.__viewAt > 300",
+           5, W, HT)
+
+
 def toasts(drv):
     return drv.execute_script("return [...document.querySelectorAll('#toasts .toast2 .msg')].map((m) => m.textContent)")
 
 
 def test_each_panel_hides_and_comes_back_by_every_path(fresh):
     drv, name, scale = fresh
+    # every hint toast as it appears: a toast lives 10 s, and the paths below can take longer on a loaded machine
+    drv.execute_script("""window.__hints = []; const box = document.getElementById('toasts');
+      new MutationObserver(() => box.querySelectorAll('.toast2 .msg').forEach((m) => {
+        if (!m.__seen && /bring it back/.test(m.textContent)) { m.__seen = true; window.__hints.push(m.textContent); }
+      })).observe(box, {childList: true, subtree: true, characterData: true});""")
     for n in PANELS:
         # the header's x hides it; the edge tab (aria-expanded false, labeled with the key) brings it back
         click_el(drv, f'.panel-hide[data-panel="{n}"]')
@@ -128,8 +143,8 @@ def test_each_panel_hides_and_comes_back_by_every_path(fresh):
         U.keys(drv, *combo)
         wait_shown(drv, n, True)
     # the toast came once, for the first panel hidden
-    hints = [t for t in toasts(drv) if "bring it back" in t]
-    assert len(hints) == 1 and hints[0].startswith("Explorer hidden"), toasts(drv)
+    hints = drv.execute_script("return window.__hints")
+    assert len(hints) == 1 and hints[0].startswith("Explorer hidden"), (hints, toasts(drv))
     assert not H.errors(drv), H.errors(drv)
 
 
@@ -222,6 +237,7 @@ def test_hide_all_panels_round_trip_and_reload(fresh):
     time.sleep(1.5)
     drv.refresh()
     H.wait(drv, "return document.documentElement.dataset.appReady === '1'", 60)
+    settle(drv)
     for n in PANELS:
         wait_shown(drv, n, False)
     assert drv.execute_script("return !document.getElementById('panels-exit').hidden")

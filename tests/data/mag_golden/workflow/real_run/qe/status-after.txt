@@ -1,0 +1,13 @@
+Workflow workflow_20261205_005733_5bd6 (NiO-orderings-real-qe)
+  State:    completed
+  Sequence: SP -> OPT
+  Plan:     <run>/workflow_configs/workflow_plan_20261205_005733_5bd6.json
+  Database: <run>/archived_workflows/workflow_20261205_005733_5bd6_20261205_012241/materials.db
+
+  Material  SP                       OPT                    
+  NiO       completed 4/4 orderings  completed 1/1 orderings
+
+  Hand-offs:
+    NiO OPT_2#AFM-2: geometry from QE SP
+
+  completed: 2

@@ -30,8 +30,7 @@ from mace.workflow.spec import SpecError, build_plan, load_spec, resolve_default
 MACE_CLI = REPO_ROOT / "mace_cli"
 AGBR = REPO_ROOT / "tests" / "data" / "opt_restart" / "tqc_agbr"          # R-3c (167), SHRINK 5 10
 LOW_DIM = REPO_ROOT / "tests" / "data" / "low_dim_groups"                  # real CRYSTAL slab/polymer runs
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
-import d12_constants as C  # noqa: E402
+from mace.codes.crystal.d12 import d12_constants as C  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -221,6 +220,7 @@ def test_the_planners_advanced_setup_asks_for_the_mesh(tmp_path, monkeypatch):
     monkeypatch.setattr(planner, "_get_basic_sp_config", lambda: {})
     monkeypatch.setattr("mace.workflow.planner.yes_no_prompt", lambda *a, **k: False)
     monkeypatch.setattr(planner, "_ask_step_spin", lambda config, **k: None)
+    monkeypatch.setattr(planner, "_ask_step_ppan", lambda config, **k: None)
     monkeypatch.setattr("builtins.input", lambda prompt="": "4 8")
     assert planner._get_advanced_sp_config()["kpoint_modifications"] == {"new_k_points": "4 8"}
 

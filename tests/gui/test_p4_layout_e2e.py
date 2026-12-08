@@ -39,7 +39,8 @@ def dialog_open(drv, id_):
 @pytest.mark.parametrize("size", [(1280, 800), (1920, 1080)])
 def test_explorer_names_keep_their_end_beside_details(fresh, size):
     """A long name loses its middle, never its end, when the formula and atom
-    count sit beside it: the last part is drawn whole, inside the row."""
+    count sit beside it (or on the row's second line, when both do not fit one):
+    the last part is drawn whole, inside the row, never under the details."""
     drv = fresh[0]
     U.reset(drv, *size)
     H.wait(drv, "return document.querySelectorAll('#file-list .file .file-det').length > 0", 30)
@@ -49,7 +50,7 @@ def test_explorer_names_keep_their_end_beside_details(fresh, size):
         const r = b.getBoundingClientRect(), t = last.getBoundingClientRect();
         const det = b.querySelector('.file-det'), d = det ? det.getBoundingClientRect() : null;
         return {name: b.dataset.path, tail: tail.textContent, ok: t.width > 0 && last.scrollWidth <= Math.ceil(t.width) + 1
-          && t.right <= r.right + 0.5 && (!d || d.width === 0 || t.right <= d.left + 0.5)};
+          && t.right <= r.right + 0.5 && (!d || d.width === 0 || t.right <= d.left + 0.5 || d.top >= t.bottom - 0.5)};
       }).filter((x) => !x.ok)""")
     assert not bad, bad
     # the details show whole or not at all (no "Ag2Br3 · 3…", no lone "A")

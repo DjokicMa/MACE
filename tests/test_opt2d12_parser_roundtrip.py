@@ -22,11 +22,11 @@ import textwrap
 
 import pytest
 
-import d12_calc_basic
-import d12_interactive
-import menu_nav
+from mace.codes.crystal.d12 import d12_calc_basic
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT, TEST_DATA
-from d12_parsers import CrystalInputParser, CrystalOutputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser, CrystalOutputParser
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 
@@ -178,12 +178,12 @@ def test_parent_optimization_type_is_the_menu_default(monkeypatch, opt_type):
 
 
 def test_every_menu_type_is_read_back():
-    from d12_constants import OPTGEOM_TYPE_KEYWORDS
+    from mace.codes.crystal.d12.d12_constants import OPTGEOM_TYPE_KEYWORDS
     assert set(d12_calc_basic.OPT_TYPES.values()) <= set(OPTGEOM_TYPE_KEYWORDS)
 
 
 def test_non_interactive_keeps_the_parent_type_and_honors_opt_type():
-    from CRYSTALOptToD12 import _keep_extracted_settings
+    from mace.codes.crystal.d12.CRYSTALOptToD12 import _keep_extracted_settings
 
     parent = {"optimization_settings": {"type": "ITATOCEL", "MAXCYCLE": 800},
               "spacegroup": 227, "functional": "B3LYP"}
@@ -204,7 +204,7 @@ def test_no_to_maxtradius_is_recorded(monkeypatch):
 
 
 def test_recorded_no_overrides_the_parent_maxtradius():
-    from CRYSTALOptToD12 import merge_optimization_settings
+    from mace.codes.crystal.d12.CRYSTALOptToD12 import merge_optimization_settings
 
     merged = merge_optimization_settings({"type": "FULLOPTG", "MAXTRADIUS": 0.25},
                                          {"maxtradius": None})

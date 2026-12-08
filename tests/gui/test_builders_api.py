@@ -3,6 +3,7 @@ checked against an independent ase or spglib result, through /api/build/*
 (previews, new documents as sessions or held view-only structures, pool
 tasks above 2000 atoms) and the matching in-place editor ops (one history
 entry each). Nothing is ever written into the served folder."""
+import os
 import time
 import warnings
 
@@ -592,7 +593,11 @@ def test_clean_preview_accept_and_discard(served):
     r = clean_req(base, s["session"], s["rev"])
     assert r["proposal_id"] and r["proposal"]["packed"] == 1 and r["before"]["packed"] == 1
     assert r["summary"].startswith("max shift ") and " · RMS " in r["summary"] and "group " in r["summary"], r["summary"]
-    assert r["report"]["worker_pid"] != U.req(base, "api/test/pool")[2]["server_pid"] and r["report"]["worker_nice"] == 10
+    # the worker runs at niceness 10 or at the server's own, if that is higher (a dev node runs everything at 19):
+    # pool_worker.py raises it to resources.WORKER_NICENESS and can never lower it
+    server = U.req(base, "api/test/pool")[2]["server_pid"]
+    assert r["report"]["worker_pid"] != server
+    assert r["report"]["worker_nice"] == max(10, os.getpriority(os.PRIO_PROCESS, server))
     state = U.req(base, f"api/edit/state?session={s['session']}")[2]
     assert state["rev"] == s["rev"] and len(state["history"]) == 1             # nothing committed
     st, _, d = U.post(base, "api/edit/clean_discard", {"session": s["session"], "proposal_id": r["proposal_id"]})

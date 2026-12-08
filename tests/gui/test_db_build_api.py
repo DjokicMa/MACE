@@ -5,6 +5,7 @@ cancelable task holding the one GUI writer lock of that database, the
 Database view's "building" answer, and the refusals. Real outputs copied
 from the corpus; nothing of it is committed."""
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -49,6 +50,11 @@ def _cli(cwd, *args):
                        text=True, env=_env(), cwd=str(cwd), timeout=900)
     assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
     return p
+
+
+def tmp_path_factory_dir(root: Path) -> Path:
+    """A folder beside the served root (not served, not listed in its runs)."""
+    return root.parent
 
 
 def _q(db, sql):
@@ -153,7 +159,18 @@ def test_build_creates_then_updates_with_a_backup(served):
     argv = [x["db_build_argv"] for x in (log.get("log") if isinstance(log, dict) else log) if "db_build_argv" in x][-1]
     assert "mace " + " ".join(argv[:-1]) == res["command"] and argv[-1] == "--progress-json"
     mats = _q(db, "SELECT material_id, formula FROM materials")
-    assert mats and all(f != "Unknown" for _, f in mats)
+    if importlib.util.find_spec("ase") is not None:
+        assert mats and all(f != "Unknown" for _, f in mats)
+    else:
+        # an install without ASE (5.3 b: the interpreter's packages): the killed run prints its cell but has no deck,
+        # so its formula stays unknown, and the build says which reader is missing (the CLI's own line, below)
+        assert mats and [m for m, f in mats if f == "Unknown"] == ["3_dia3"], mats
+        one = tmp_path_factory_dir(root) / "noase"
+        RC.copy_into(one, RC.CORPUS / "FAILED_QA/3_dia3_opt_killed_signal9_oom.out")
+        cmd = res["command"].split()[1:]                         # the GUI's own command, on that one output
+        cmd[cmd.index("--extract-properties") + 1], cmd[cmd.index("--db-path") + 1] = str(one), str(one / "m.db")
+        out = _cli(one, *cmd).stdout
+        assert "   ⚠️  3_dia3: formula unknown: No module named 'ase' (the reader needs it)" in out.splitlines(), out
     assert not (root / "runs" / "backups").exists()            # nothing to back up on create
     n_props = _q(db, "SELECT count(*) FROM properties")[0][0]
     # change one output's content: the preview says 1 changed, the update backs up first
@@ -260,6 +277,15 @@ def test_cancel_keeps_the_database_whole(slow):
     backup, and the folder changed only in the database files and backups/."""
     base, root = slow
     before = _md5_tree(root / "many", skip=("materials.db", "backups", "structures.db", ".materials.db.building"))
+    rec = _cancel_a_build(base)
+    assert rec["state"] == "canceled"
+    assert "the backup is many/backups/materials_backup_" in rec["log"], rec["log"]
+    assert _q(root / "many" / "materials.db", "PRAGMA integrity_check")[0][0] == "ok"
+    assert _md5_tree(root / "many", skip=("materials.db", "backups", "structures.db", ".materials.db.building")) == before
+
+
+def _cancel_a_build(base):
+    """A full build of many/ canceled once it is past 5 %: the canceled task's record."""
     st, _, r = _post(base, "db/build", {"folder": "many", "confirm": True, "skip_unchanged": False, "wait": 0})
     tid = r["task"]["id"]
     end = time.time() + 300
@@ -271,18 +297,18 @@ def test_cancel_keeps_the_database_whole(slow):
         time.sleep(0.2)
     U.req(base, f"api/tasks/{tid}/cancel", {})
     rec, _ = _wait(base, (202, {}, {"task": {"id": tid}}))
-    assert rec["state"] == "canceled"
-    assert "the backup is many/backups/materials_backup_" in rec["log"], rec["log"]
-    assert _q(root / "many" / "materials.db", "PRAGMA integrity_check")[0][0] == "ok"
-    assert _md5_tree(root / "many", skip=("materials.db", "backups", "structures.db", ".materials.db.building")) == before
+    return rec
 
 
 def test_the_next_build_continues_a_stopped_one(slow):
-    """1.1.6: the canceled build above left its marker; the next build with
+    """1.1.6: a canceled build leaves its marker; the next build with
     'Only new and changed files' skips what it committed and says so, in its
-    progress and in its summary (the CLI's own message); then the marker goes."""
+    progress and in its summary (the CLI's own message); then the marker goes.
+    The test stops the build it continues itself (F456-217: under -n 3 the
+    cancel test above may run in another process)."""
     base, root = slow
     marker = root / "many" / ".materials.db.building"
+    assert _cancel_a_build(base)["state"] == "canceled"
     assert marker.is_file()
     rec, res = _wait(base, _post(base, "db/build", {"folder": "many", "confirm": True, "skip_unchanged": True}), timeout=900)
     assert rec["state"] == "done", rec

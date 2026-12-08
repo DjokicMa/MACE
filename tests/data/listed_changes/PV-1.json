@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "id": "PV-1",
+  "status": "listed",
+  "phase": "P3-A",
+  "wp": "PV-B",
+  "title": "A CRYSTAL17 ECH3/POT3 run is read as a CHARGE+POTENTIAL run",
+  "what_changes": "The property extractor recognizes an ECH3/POT3 (CHARGE+POTENTIAL) properties run by its ECH3/POT3 lines. CRYSTAL23 prints 'ECH3 START', 'ECH3 END' and the 'ECH3 TELAPSE' timing line (the same for POT3); CRYSTAL17 prints only the timing lines, so a CRYSTAL17 run was not read as one: no grid, no cube files, no computed properties, no CHARGE+POTENTIAL calculation type (28 keys against the CRYSTAL23 twin's 85). The timing line now counts as well; every CRYSTAL23 output prints START/END too, so CRYSTAL23 results are unchanged.",
+  "upgrading": "A CRYSTAL17 ECH3/POT3 run is now read as a CHARGE+POTENTIAL run (its grid, cube files and computed properties are stored, as for CRYSTAL23); CRYSTAL17 prints only the ECH3/POT3 timing lines, without CRYSTAL23's START and END lines.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-14",
+    "quote": "4 a",
+    "answered_at": "2026-11-14T06:05:52Z",
+    "question": "4 Q-PVB, CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged ((a) approve as a class, each listed in CHANGELOG with its pin, recommended; (b) per fix)",
+    "option": "(a) approve as a class, each listed in CHANGELOG with its pin",
+    "source": "Marcus, 2026-11-14 (about 06:05Z), round 98 of his rulings: answer \"4 a\" to question 4 (Q-PVB) of the eight open questions; CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged are approved as a class"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "crystal17-ech3-pot3",
+      "kind": "repo",
+      "call": "listed_pv_b:charge_potential",
+      "text": " 3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D\n 3D DENSITY, GRID IS 100*100*100\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT CHARGE      TELAPSE       32.49 TCPU       31.89\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT ECH3        TELAPSE       32.49 TCPU       31.89\n PLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPL\n\n  MULTIPOLAR EXPANSION UP TO L=  4\n  MULTIPOLE SIGN CONVENTION : ELECTRON CHARGE = +1\n\n PLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPL\n\n\n MULTIPOLE ANALYSIS BY SHELLS\n L=  0 M=  0   8.532E-01  1.120E+00  7.542E-01  3.912E-01  1.353E+00 -3.473E-02\n               1.517E+00  4.497E-02  8.532E-01  1.120E+00  7.542E-01  3.912E-01\n               1.353E+00 -3.473E-02  1.517E+00  4.497E-02\n\n MULTIPOLE ANALYSIS BY ATOMS (L=0: NET CHARGE)\n L=  0 M=  0   0.000E+00  0.000E+00\n\n NET ATOMIC CHARGE AND SPHEROPOLE (A.U.)\n ATOM N.          Q           QR2       ATOM N.          Q           QR2\n     1     6  2.92127E-15  1.02303E+01     2     6  2.67147E-15  1.02303E+01\n\n 3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D\n 3D DENSITY, GRID IS 100*100*100\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT POT3        TELAPSE      106.65 TCPU      104.41\n ENDPROP   \n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      106.65 TCPU      104.41\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "tests/data/crystal17 diamond_charge+potential.out (CRYSTAL17 1.0.2), from its first ECH3 grid line to the END timing line: 'ECH3        TELAPSE' and 'POT3        TELAPSE' are the only ECH3/POT3 lines; '3D DENSITY, GRID IS 100*100*100'",
+      "before": {},
+      "expect": {
+        "chargepot_has_ech3": true,
+        "chargepot_has_pot3": true,
+        "chargepot_grid_dims": "100x100x100",
+        "chargepot_computed_properties": "charge_density,electrostatic_potential"
+      }
+    },
+    {
+      "id": "crystal23-unchanged",
+      "kind": "suite",
+      "call": "listed_pv_b:charge_potential",
+      "text": " 3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D\n 3D DENSITY, GRID IS 100*100*100\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT CHARGE      TELAPSE      132.17 TCPU      131.49\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT ECH3 END    TELAPSE      132.17 TCPU      131.49\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT ECH3        TELAPSE      132.17 TCPU      131.49\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT POT3 START  TELAPSE      132.17 TCPU      131.49\n PLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPL\n\n  MULTIPOLAR EXPANSION UP TO L=  4\n  MULTIPOLE SIGN CONVENTION : ELECTRON CHARGE = +1\n\n PLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPLPL\n\n\n MULTIPOLE ANALYSIS BY SHELLS\n L=  0 M=  0   8.532E-01  1.120E+00  7.542E-01  3.912E-01  1.353E+00 -3.473E-02\n               1.517E+00  4.497E-02  8.532E-01  1.120E+00  7.542E-01  3.912E-01\n               1.353E+00 -3.473E-02  1.517E+00  4.497E-02\n\n MULTIPOLE ANALYSIS BY ATOMS (L=0: NET CHARGE)\n L=  0 M=  0   0.000E+00  0.000E+00\n\n NET ATOMIC CHARGE AND SPHEROPOLE (A.U.)\n ATOM N.          Q           QR2       ATOM N.          Q           QR2\n     1     6  4.44089E-16  1.02303E+01     2     6 -3.24740E-15  1.02303E+01\n\n 3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D3D\n 3D DENSITY, GRID IS 100*100*100\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT POT3 END    TELAPSE      204.55 TCPU      203.85\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT POT3        TELAPSE      204.55 TCPU      203.85\n ENDPROP   \n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      204.55 TCPU      203.85\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite diamond_charge+potential.out (CRYSTAL23 1.0.1), the same lines: 'ECH3 START', 'ECH3 END', 'POT3 START', 'POT3 END' besides the timing lines; read as before",
+      "before": {
+        "chargepot_has_ech3": true,
+        "chargepot_has_pot3": true,
+        "chargepot_grid_dims": "100x100x100",
+        "chargepot_computed_properties": "charge_density,electrostatic_potential"
+      },
+      "expect": {
+        "chargepot_has_ech3": true,
+        "chargepot_has_pot3": true,
+        "chargepot_grid_dims": "100x100x100",
+        "chargepot_computed_properties": "charge_density,electrostatic_potential"
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace.codes.crystal.detect.is_charge_potential_output and the completion checker",
+      "why": "they already read a CRYSTAL17 ECH3/POT3 output as CHARGE+POTENTIAL (tests/test_crystal17_outputs.py: the classification readers agree with the CRYSTAL23 twin)"
+    },
+    {
+      "site": "every CRYSTAL23 output",
+      "why": "each prints ECH3/POT3 START and END besides the timing line; golden items 6, 7, 13 and 17 are the same for every CRYSTAL23 output"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "crystal17": "tests/data/crystal17 diamond_charge+potential.out: CRYSTAL17 1.0.2, the suite's deck unchanged, on the suite's SP wavefunction made by CRYSTAL17 (README.md there)",
+    "parity": "tests/test_crystal17_outputs.py: the CHARGE+POTENTIAL row reads the same as the CRYSTAL23 twin"
+  }
+}

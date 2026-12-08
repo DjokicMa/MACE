@@ -8,7 +8,9 @@ one bin, against about 30 elsewhere).
 """
 import numpy as np
 
-HA = 27.2114
+from mace.constants import HARTREE_TO_EV
+
+HA = HARTREE_TO_EV                 # the plotters' hartree (CODATA 2018)
 
 
 def write_doss_spin(directory, material="gra", n_e=80, pileup=True, magnetic=False):

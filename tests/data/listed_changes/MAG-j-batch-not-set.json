@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "id": "MAG-j-batch-not-set",
+ "status": "listed",
+ "phase": "MAG",
+ "wp": "MAG-j",
+ "title": "Batch Setup's commands pass --magnetic-order not-set when no magnetic order is set",
+ "what_changes": "1.1.6's Batch Setup wrote each CRYSTAL line of commands.sh and batch.json's commands as `mace convert --batch --options_file ... --cif_dir ... --output_dir ...`. With the magnetic order of 1.2.0-preview each such line passes the order right after --batch: `--magnetic-order not-set` when no magnetic order is set in \"Settings for all files\", else the order's flags. The decks and settings files written without an order are unchanged.",
+ "upgrading": "Batch Setup's commands.sh now passes `--magnetic-order not-set` on each CRYSTAL line when no magnetic order is set, so running it again never asks about a magnetic order; the decks it writes are unchanged.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the change itself as MAG-SPEC 6.2 (Batch Setup passes --magnetic-order not-set or a value)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "batch-commands-pass-the-order",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/batch.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "cmds.append([\"convert\", \"--batch\", *magnetic_form.flags(items[0].get(\"magnetic_values\") or {}),"
+    ]
+   },
+   "before": [
+    false
+   ],
+   "expect": [
+    true
+   ],
+   "note": "the not-set and the rule's flags on the written commands: tests/gui/test_mag_j_batch_api.py"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the decks and settings files of a batch without a magnetic order",
+   "why": "byte for byte as before (diamond's deck compared)"
+  },
+  {
+   "site": "follow-up and deck batches (opt2d12, opt2d3) and another code's batch",
+   "why": "their commands take no magnetic flag"
+  }
+ ],
+ "parity_pins_moved": [
+  "tests/gui/test_batch_api.py:224 (test_commands_sh_reproduces_cif_groups)",
+  "tests/gui/test_submit_batch_e2e.py:388"
+ ],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/batch.py writes [\"convert\", \"--batch\", \"--options_file\", ...] (no magnetic flag); the marker measured at the head",
+  "commits": "MAG-j (H1 866065af982e)",
+  "tests": [
+   "tests/gui/test_mag_j_batch_api.py",
+   "tests/gui/test_batch_api.py"
+  ],
+  "sentence": "MAG-j (no S-id)"
+ }
+}

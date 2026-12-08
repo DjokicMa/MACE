@@ -1,0 +1,160 @@
+{
+ "schema": 1,
+ "id": "UXR2-S40b-run-and-submit-record",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "TRK1",
+ "title": "mace run and mace submit record each run and job in ./materials.db by default (the record only)",
+ "what_changes": "1.1.6 recorded a run or a job only with --track (the queue manager's route). mace run and mace submit now record each run and job in ./materials.db of the working folder (created if absent; status, job id, run_mode submitted), and the queue's lock folder .queue_locks/ (its lock file inside) is made beside it, the record only: the job scripts, the SLURM calls and the scratch folders are those of 1.1.6's untracked route, and no automatic recovery acts on such a job without --track. --no-track records nothing; a workflow's folder and a phonopy displacement set record nothing and say so in one line (S-40c). MCP's job_submit takes record (default true). The GUI's two boxes (Record in materials.db; Let the queue manager resubmit failed jobs) are TRK2's (wave 12): until then the GUI's Run and Submit record through this default under a box still labeled Track in materials.db.",
+ "upgrading": "`mace run`, `mace submit` and the GUI's Run on This Node and Submit now record each run in `./materials.db` (1.1.6 did only with `--track`); `--no-track`, or clearing \"Record in materials.db\", turns this off, and a failed job is still resubmitted only with `--track`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 i think doing a in preview then full release would do b?\n2 a\n3 a\n4 i agree i and ii here then iii in the full release",
+  "answered_at": "2026-11-25T14:29:00Z",
+  "question": "P1 to P4 of the UI/UX step: P1, track by default",
+  "source": "Marcus Djokic, 2026-11-25 14:29Z, round 227 (MARCUS_RULINGS.md), item 1: record by default in the preview (a), the queue-managed route in the full release (b); with round 247 (2026-11-26 04:02Z) item 7 \"a\" (the two boxes, TRK2) and round 253 (2026-11-26 04:40Z) item 1 \"i think b then c for full makes sense for 1\" (a phonopy displacement set is not recorded, S-40c); the wording delegated by round 238 (S-40b, S-40c)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "submit-plain-records-the-job",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:submit",
+   "text": "plain",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "jobs": 1,
+    "db": false,
+    "rows": [],
+    "said": 0
+   },
+   "expect": {
+    "exit": 0,
+    "jobs": 1,
+    "db": true,
+    "rows": [
+     [
+      "submitted",
+      "5000",
+      "submitted"
+     ]
+    ],
+    "said": 0
+   }
+  },
+  {
+   "id": "submit-no-track-records-nothing",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:submit",
+   "text": "no-track",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 1,
+    "jobs": 0,
+    "db": false,
+    "rows": [],
+    "said": 0
+   },
+   "expect": {
+    "exit": 0,
+    "jobs": 1,
+    "db": false,
+    "rows": [],
+    "said": 0
+   },
+   "note": "before: $BASE has no --no-track (exit 1, nothing submitted); 1.1.6's untracked route is the plain submit's before"
+  },
+  {
+   "id": "submit-phonopy-set-not-recorded",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:submit",
+   "text": "phonopy",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "jobs": 2,
+    "db": false,
+    "rows": [],
+    "said": 0
+   },
+   "expect": {
+    "exit": 0,
+    "jobs": 2,
+    "db": false,
+    "rows": [],
+    "said": 1
+   }
+  },
+  {
+   "id": "submit-plain-leaves-the-lock-folder",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:locks",
+   "text": "submit",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "locks": false,
+    "db": false
+   },
+   "expect": {
+    "exit": 0,
+    "locks": true,
+    "db": true
+   }
+  },
+  {
+   "id": "run-plain-leaves-the-lock-folder",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:locks",
+   "text": "run",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 1,
+    "locks": false,
+    "db": false
+   },
+   "expect": {
+    "exit": 1,
+    "locks": true,
+    "db": true
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace submit --track and mace run --track",
+   "why": "the queue manager's route, its scripts and resubmission as in 1.1.6"
+  },
+  {
+   "site": "the job scripts, SLURM calls and scratch folders of a plain mace submit",
+   "why": "those of 1.1.6's untracked route (TRK1's test compares them with --no-track's)"
+  },
+  {
+   "site": "mace run --no-track and mace submit --no-track",
+   "why": "no materials.db and no .queue_locks/ (the record's own cases and tests/test_uxr2_TRK1_submit.py)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 recorded only with --track (b2eb67b9e: mace_cli submit and run branches); $BASE's plain submit wrote no database (probe-base.json, 2026-11-29 14:13Z); the lock folder: plain mace submit and mace run at b2eb67b9e (1.1.6) leave no .queue_locks/ (run with the tip's tests/listed_uxr2_w8.py, fake_slurm.py, RunBox: {\"exit\": 0, \"locks\": false, \"db\": false}, {\"exit\": 1, \"locks\": false, \"db\": false})",
+  "commits": "TRK1 9cf18c5b5 (tests fb70cd3f3 and the package's test commits), merged in a6ce6f0df",
+  "tests": [
+   "tests/test_uxr2_TRK1_submit.py",
+   "tests/test_uxr2_TRK1_run.py"
+  ],
+  "sentence": "S-40b, S-40c"
+ }
+}

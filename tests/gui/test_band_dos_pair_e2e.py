@@ -66,6 +66,14 @@ def open_plot(drv, path):
     time.sleep(0.4)
 
 
+def alone(drv):
+    """Plot options › Band structure + DOS off (UX-PAIR): the plot's own half alone, as before the sibling
+    folders paired by themselves, so Add DOS… / Add Band… pick the other half."""
+    H.wait(drv, "return !!document.querySelector('#po-autopair')", 30)     # the plot options are drawn after the plot
+    if drv.execute_script("const s = document.querySelector('#po-autopair'); if (s.checked) { s.click(); return true; } return false"):
+        H.wait(drv, "const l = window.__mace.plotView.el().layout; return window.__mace.plotView.state().drawn && l && !l.xaxis2", 60)
+
+
 def buttons(drv):
     return drv.execute_script("return [...document.querySelectorAll('#plot-host .pv-acts > button')].map((b) => b.textContent.trim())")
 
@@ -86,6 +94,7 @@ def pick(drv, path):
 def test_add_dos_from_another_folder(app):
     drv = app
     open_plot(drv, BAND)
+    alone(drv)
     assert "Add DOS…" in buttons(drv) and not two_axes(drv)
     own(drv)
     H.wait(drv, "const d = document.getElementById('plot-pair'); return !!(d && d.open)", 10)
@@ -123,6 +132,7 @@ def test_add_dos_from_another_folder(app):
 def test_add_band_to_a_dos_plot(app):
     drv = app
     open_plot(drv, DOS)
+    alone(drv)
     assert "Add Band…" in buttons(drv) and "Log Y" in buttons(drv)
     own(drv)
     H.wait(drv, "const d = document.getElementById('plot-pair'); return !!(d && d.open)", 10)

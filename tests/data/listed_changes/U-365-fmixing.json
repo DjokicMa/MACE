@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "id": "U-365-fmixing",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-aa",
+ "title": "scf_fmixing_percentage holds the run's own Fock mixing",
+ "what_changes": "The extractor read FMIXING from the output's banner, whose last match is CRYSTAL's default 30, so every CRYSTAL23 run stored 30. It now reads the run's own \"WEIGHT OF F(I) IN F(I+1) NN%\" line (the suite's diamond decks 50, graphene 80).",
+ "upgrading": "`scf_fmixing_percentage` now holds the run's own Fock mixing; 1.1.6 stored 30 for every run. Extract again to correct stored rows.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-04)"
+ },
+ "golden": {
+  "item_06": [
+   "FREQ@db",
+   "FREQ__Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out@json",
+   "OPT@db",
+   "OPT__1_dia_opt_BULK_OPTGEOM.out@json",
+   "OPT__1_dia_opt_rev1.out@json",
+   "OPT__2_dia2_opt_BULK_OPTGEOM.out@json",
+   "OPT__2_dia2_opt_rev1.out@json",
+   "OPT__3.4_2T137_BULK_OPTGEOM_TZ.out@json",
+   "OPT__3.4_2T137_rev1.out@json",
+   "OPT__3.4_9T2_BULK_OPTGEOM_TZ.out@json",
+   "OPT__3.4_9T2_BULK_OPTGEOM_TZ_opt_B3LYP-D3-D3_optimized_rev1.out@json",
+   "OPT__3_4_2T1-CA_BULK_OPTGEOM_TZ.out@json",
+   "OPT__3_dia3_opt_BULK_OPTGEOM.out@json",
+   "OPT__3_dia3_opt_rev1.out@json",
+   "suite__2-dense-3d__diamond@db",
+   "suite__2-dense-3d__diamond__CPHF__diamond_cphf.out@json",
+   "suite__2-dense-3d__diamond__ELASTIC__diamond_elastic.out@json",
+   "suite__2-dense-3d__diamond__EOS__diamond_eos.out@json",
+   "suite__2-dense-3d__diamond__FREQ__diamond_freq.out@json",
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.out@json",
+   "suite__2-dense-3d__diamond__PHONON_BAND__diamond_phonon_band.out@json",
+   "suite__2-dense-3d__diamond__PHONON_DOS__diamond_phonon_dos.out@json",
+   "suite__2-dense-3d__diamond__QHA__diamond_qha.out@json",
+   "suite__2-dense-3d__diamond__SP__diamond_sp.out@json",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__graphene__OPT__graphene_opt.out@json",
+   "suite__3-slab-2d__graphene__SP__graphene_sp.out@json"
+  ],
+  "item_18": [
+   "FREQ@sweep",
+   "OPT@sweep",
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "diamond-sp",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "diamond_sp.out",
+    "keys": [
+     "scf_fmixing_percentage"
+    ]
+   },
+   "before": {
+    "props": {
+     "scf_fmixing_percentage": 30.0
+    }
+   },
+   "expect": {
+    "props": {
+     "scf_fmixing_percentage": 50.0
+    }
+   }
+  },
+  {
+   "id": "graphene-sp",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/graphene/SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "graphene_sp.out",
+    "keys": [
+     "scf_fmixing_percentage"
+    ]
+   },
+   "before": {
+    "props": {
+     "scf_fmixing_percentage": 30.0
+    }
+   },
+   "expect": {
+    "props": {
+     "scf_fmixing_percentage": 80.0
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a run whose deck leaves FMIXING at 30",
+   "why": "it stores 30 as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base stores 30 for both cases (measured at 7bd38de21), as 1.1.6",
+  "commits": "test 352191fd6, fix 8c32740de (UXR2-aa), merged in 98c04156c",
+  "tests": [
+   "tests/test_uxr2_aa_fmixing.py"
+  ],
+  "output_lines": "diamond_sp.out:239, :293; graphene_sp.out:262",
+  "golden_note": "aa's golden lists (gdiff-r13, gdiff-r14 of its run), split by the keys this change moves",
+  "sentence": "S-04"
+ }
+}

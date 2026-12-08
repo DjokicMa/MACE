@@ -11,8 +11,8 @@ The output's layout is copied from that HPCC output.
 import pytest
 
 np = pytest.importorskip("numpy")
-d3_kpoints = pytest.importorskip("d3_kpoints")
-si = pytest.importorskip("seekpath_interface")
+d3_kpoints = pytest.importorskip("mace.codes.crystal.d3.d3_kpoints")
+si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
 
 import crystal_out_text as cot  # noqa: E402
 

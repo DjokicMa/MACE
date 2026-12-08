@@ -23,8 +23,8 @@ OPT2D3_BAND_NSUB = 1000
 
 
 def _opt2d3_defaults():
-    import CRYSTALOptToD3
-    import d3_interactive
+    from mace.codes.crystal.d3 import CRYSTALOptToD3
+    from mace.codes.crystal.d3 import d3_interactive
     # the computed path's deck (an edited path, band_path, is written from it)
     writer = inspect.getsource(CRYSTALOptToD3.D3Generator._write_computed_band_d3)
     prompt = inspect.getsource(d3_interactive)
@@ -57,8 +57,8 @@ def test_workflow_band_defaults_match_opt2d3(tmp_path, monkeypatch):
 
 
 def test_opt2d3_doss_default_is_the_standard_resolution():
-    import CRYSTALOptToD3
-    import d3_interactive
+    from mace.codes.crystal.d3 import CRYSTALOptToD3
+    from mace.codes.crystal.d3 import d3_interactive
     writer = inspect.getsource(CRYSTALOptToD3.D3Generator._write_doss_d3)
     prompt = inspect.getsource(d3_interactive._doss_resolution_menu)
     assert 'config.get("n_points"' not in writer and "doss_npts(" in writer

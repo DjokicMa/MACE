@@ -16,12 +16,12 @@ import textwrap
 
 import pytest
 
-from d12_constants import (
+from mace.codes.crystal.d12.d12_constants import (
     CRYSTAL_INPUT_SPACEGROUP_SYMBOLS,
     SPACEGROUP_SYMBOLS,
     spacegroup_number_from_symbol,
 )
-from d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
 
 def test_one_accepted_spelling_per_space_group():

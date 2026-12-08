@@ -1,0 +1,130 @@
+{
+ "schema": 1,
+ "id": "U-009-manager-dry-run",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-b",
+ "title": "mace manager --dry-run is refused with exit status 2",
+ "what_changes": "1.1.6's mace manager accepted --dry-run, printed \"Note: --dry-run is not supported by the queue manager; ignoring.\" and then ran the manager for real: it submitted every deck of the folder and created materials.db, with exit status 0. The flag is now refused before the queue budget is read or a manager is made, with \"mace manager: there is no dry run; --status shows the queue without submitting.\" on stderr and exit status 2, whatever other flags are given; the two help lines and the docs/cli.md row of the flag are gone. mace manager --status is unchanged.",
+ "upgrading": "`mace manager --dry-run` is refused (exit status 2): the queue manager has no dry run. 1.1.6 printed a note and submitted the jobs. `mace manager --status` shows the queue without submitting.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-02)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "dry-run",
+   "kind": "constructed",
+   "call": "listed_uxr2_b:manager",
+   "text": "--dry-run",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a folder with two SP decks and a fake SLURM: 1.1.6 submitted both",
+   "before": {
+    "exit": 0,
+    "refused": false,
+    "sbatch_calls": 2,
+    "materials_db": true
+   },
+   "expect": {
+    "exit": 2,
+    "refused": true,
+    "sbatch_calls": 0,
+    "materials_db": false
+   }
+  },
+  {
+   "id": "dry-run-with-d12-dir",
+   "kind": "constructed",
+   "call": "listed_uxr2_b:manager",
+   "text": "--d12-dir . --dry-run",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "refused": false,
+    "sbatch_calls": 2,
+    "materials_db": true
+   },
+   "expect": {
+    "exit": 2,
+    "refused": true,
+    "sbatch_calls": 0,
+    "materials_db": false
+   }
+  },
+  {
+   "id": "status-with-dry-run",
+   "kind": "constructed",
+   "call": "listed_uxr2_b:manager",
+   "text": "--status --dry-run",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "refused": false,
+    "sbatch_calls": 0,
+    "materials_db": true
+   },
+   "expect": {
+    "exit": 2,
+    "refused": true,
+    "sbatch_calls": 0,
+    "materials_db": false
+   }
+  },
+  {
+   "id": "status-unchanged",
+   "kind": "constructed",
+   "call": "listed_uxr2_b:manager",
+   "text": "--status",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "with_db": true
+   },
+   "note": "mace manager --status submits nothing, as before; the folder's materials.db is made first, since --status reads an existing database only now (S-21, UXR2-s row 13: its own record)",
+   "before": {
+    "exit": 0,
+    "refused": false,
+    "sbatch_calls": 0,
+    "materials_db": true
+   },
+   "expect": {
+    "exit": 0,
+    "refused": false,
+    "sbatch_calls": 0,
+    "materials_db": true
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace manager --status and every other flag of mace manager",
+   "why": "only the --dry-run arm of the argument loop changed"
+  },
+  {
+   "site": "mace/queue/manager.py (the manager itself)",
+   "why": "it never had a dry run; nothing there changed"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace_cli:1702 (the help) and :3618 (the note), the same lines as at e1dea1418; the cases' before values are e1dea1418's (UXR2-b step 0, the audit's fake-scheduler run: \"! Note: --dry-run is not supported by the queue manager; ignoring.\" then two submissions, exit 0)",
+  "commits": "test 2cb11ef3a, fix 243196154 (UXR2-b), merged in 8b9b3aa38",
+  "tests": [
+   "tests/test_uxr2_b_manager_dry_run.py",
+   "tests/test_cli_reference_docs.py"
+  ],
+  "exit_status": "briefs/UXR2/S20-TABLE.md row 49: 1.1.6 0 with the jobs submitted, after 2 (its own sentence S-02, not one of S-20a to S-20f); not measured in 1.1.6 there because it would submit; here measured at e1dea1418 against the fake SLURM"
+ }
+}

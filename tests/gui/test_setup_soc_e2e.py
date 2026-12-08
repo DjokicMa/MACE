@@ -11,6 +11,7 @@ import pytest
 
 import guiharness as H
 import p4util as U
+import setup_dom as D
 import setup_routes as R
 from test_setup_e2e import READY, printed_deck, set_field, state
 from test_setup_soc_api import HFO_CIF, INAS_CIF, PBTE_CIF
@@ -23,7 +24,7 @@ pytest.importorskip("selenium.webdriver")
 pytest.importorskip("ase")
 from selenium.webdriver.common.keys import Keys  # noqa: E402
 
-SOC = '#inspector .su-sec[data-sec="Spin-orbit coupling"]'
+SOC = D.section("soc")
 
 
 @pytest.fixture(scope="module")
@@ -75,15 +76,15 @@ def pick_calc(drv, calc):
 def answer(drv, answers):
     """The form's rows set one at a time, as a user changes them (each runs the CLI)."""
     for fid, v in answers.items():
-        H.wait(drv, "return !!document.querySelector(`#inspector .su-row[data-field='${arguments[0]}'] select, #inspector .su-row[data-field='${arguments[0]}'] input`)", 30, fid)
+        H.wait(drv, "return !!document.querySelector(arguments[0])", 30, D.control(fid))
         set_field(drv, fid, v)
         wait_ready(drv)
-        assert state(drv)["answers"].get(fid) == v or json.loads(state(drv)["json"]).get(fid) is not None, fid
+        assert fid in state(drv)["answers"] or json.loads(state(drv)["json"]).get(fid) is not None, fid
 
 
 def soc_switch(drv):
     """A real click on the SOC switch (scrolled into view first)."""
-    sw = drv.find_element("css selector", "#su-soc-on")
+    sw = drv.find_element("css selector", D.control("soc"))
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", sw)
     sw.click()
     wait_ready(drv)
@@ -118,30 +119,31 @@ def test_pbte_sp_soc_deck_is_the_saved_files_deck(fresh, tmp_path):
     open_setup(drv, "soc/PbTe.cif")
     pick_calc(drv, "SP")
     answer(drv, SOC_READY)
-    assert drv.execute_script("return document.querySelector('#su-soc-on').checked") is False
+    assert drv.execute_script(D.VALUE, "soc") is False
     soc_on(drv)
     st = state(drv)
     lines = st["deck"].splitlines()
     assert "TWOCOMPON" in lines and "INPSOC" in lines, st["deck"]
     assert json.loads(st["json"])["soc"] is True
-    sw = drv.execute_script("const s = document.querySelector('#su-soc-on'); return [s.checked, s.getAttribute('aria-checked'), s.disabled]")
+    sw = drv.execute_script("const s = document.querySelector(arguments[0]); return [s.checked, s.getAttribute('aria-checked'), s.disabled]", D.control("soc"))
     assert sw == [True, "true", False]
     # the CLI's "SOC deck:" lines, verbatim
     changes = drv.execute_script("return [...document.querySelectorAll('#su-soc-notes .su-soc-changes li')].map((l) => l.textContent)")
     assert changes and changes == drv.execute_script("return window.__mace.setup.state().result.soc.changes"), changes
     assert "What the CLI changed" in notes_text(drv)
-    assert drv.execute_script("return document.querySelector('#su-soc-route-inpsoc').checked")
+    # the ECP: INPSOC, the CLI's default (no soc_ecp key written)
+    assert "soc_ecp" not in drv.execute_script("return window.__mace.setup.state().patches")
+    assert drv.execute_script("return document.querySelector(arguments[0]).textContent", D.meta("soc_ecp")) == "Not set: INPSOC"
     assert not fits(drv), fits(drv)
     # the Deck document is the preview's deck
     drv.execute_script("window.__mace.run('calc.preview')")
     H.wait(drv, "const d = window.__mace.activeDoc(); return d && d.deck", 120)
     assert drv.execute_script("return window.__mace.activeDoc().text") == st["deck"]
-    # Save with Write decks now: the deck on disk is the preview's
+    # Write Input (the settings file and the deck): the deck on disk is the preview's
     drv.execute_script("window.__mace.run('calc.saveJson')")
-    H.wait(drv, "return !!document.querySelector('#su-write')", 10)
-    drv.execute_script("const w = document.querySelector('#su-write'); if (!w.checked) w.click();")
+    H.wait(drv, "return !!document.querySelector('#su-over')", 10)
     drv.execute_script("const o = document.querySelector('#su-over'); if (!o.checked) o.click();")
-    drv.execute_script("window.__mace.run('calc.saveJson')")
+    drv.execute_script("document.querySelector('#inspector [data-act=writeNow]').click()")
     H.wait(drv, "const s = window.__mace.setup.state(); return s && s.saved", 180)
     saved = drv.execute_script("return window.__mace.setup.state().saved")
     assert (root / saved["json"]).read_text() == st["json"]
@@ -178,10 +180,11 @@ def test_opt_switch_is_off_with_the_clis_reason(fresh):
     open_setup(drv, "soc/PbTe.cif")
     st = state(drv)
     assert st["calc"] == "OPT"
-    why = schema_soc(drv)["not_for"]["OPT"]
-    sw = drv.execute_script("""const s = document.querySelector('#su-soc-on');
-        return [s.disabled, s.getAttribute('aria-disabled'), document.getElementById(s.getAttribute('aria-describedby')).textContent]""")
-    assert sw[0] is True and sw[1] == "true" and why in sw[2], sw
+    # no switch where SOC does not apply: the section's note (the form document's), the reason in short words
+    why = next(s for s in drv.execute_script("return window.__mace.setup.state().result.optionform.sections") if s["id"] == "soc")["note"]
+    sw = drv.execute_script("""const s = document.querySelector(arguments[0]);
+        return [!!document.querySelector(arguments[1]), s ? s.querySelector('.sf-note').textContent : null]""", SOC, D.field("soc"))
+    assert sw == [False, why] and why.startswith("Spin-orbit coupling is not offered for an optimization"), sw
 
 
 def test_hf_grays_out_stutsc_with_the_clis_reason(fresh):
@@ -190,10 +193,10 @@ def test_hf_grays_out_stutsc_with_the_clis_reason(fresh):
     pick_calc(drv, "SP")
     soc_on(drv)
     why = schema_soc(drv)["stutsc_refused"]["72"]
-    r = drv.execute_script("""const s = document.querySelector('#su-soc-route-stutsc'); const id = s.getAttribute('aria-describedby');
-        return [s.disabled, s.getAttribute('aria-disabled'), id, id && document.getElementById(id) ? document.getElementById(id).textContent : null,
-                !!document.querySelector('#su-soc-route-inpsoc:not([disabled])')]""")
-    assert r[0] is True and r[1] == "true" and r[2] == "su-soc-why-stutsc" and why in r[3] and r[4], r
+    # the ECP list's STUTSC entry disabled with the reason as its title, the reason in the row's "Grayed:" line
+    r = drv.execute_script("""const row = document.querySelector(arguments[0]), o = (t) => [...row.querySelectorAll('option')].find((x) => x.textContent.startsWith(t));
+        return [o('STUTSC').disabled, o('STUTSC').title, (row.querySelector(':scope > .sf-grayed') || {}).textContent || null, !o('INPSOC').disabled]""", D.field("soc_ecp"))
+    assert r[0] is True and why in r[1] and r[2].startswith("Grayed: ") and why in r[2] and r[3], r
     assert not fits(drv), fits(drv)
 
 
@@ -208,13 +211,13 @@ def test_undo_and_the_problems_show_action(fresh):
     drv.execute_script("""const rows = [...document.querySelectorAll('.bottom-pane.problems *')].filter((e) => e.querySelector && e.textContent.includes('The CLI wrote no deck:') && [...e.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Show'));
         const row = rows[rows.length - 1]; [...row.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Show').click();""")
     H.wait(drv, f"return !!document.activeElement.closest('{SOC}')", 10)
-    assert drv.execute_script("return document.activeElement.id") == "su-soc-on"
+    assert drv.execute_script("return document.activeElement === document.querySelector(arguments[0])", D.control("soc"))
     # Mod+Z: SOC back off (the settings' own undo)
     U.keys(drv, Keys.CONTROL, "z")
     wait_ready(drv)
     H.wait(drv, "const s = window.__mace.setup.state(); return !('soc' in s.patches) && s.result.soc.values.soc !== true", 60)
     wait_ready(drv)
-    assert drv.execute_script("return document.querySelector('#su-soc-on').checked") is False
+    assert drv.execute_script(D.VALUE, "soc") is False
     assert "TWOCOMPON" not in state(drv)["deck"].splitlines()
     # and redo through the panel's own path
     drv.execute_script("window.__mace.setup.redo()")
@@ -238,15 +241,16 @@ def test_inas_shows_the_all_electron_warning(fresh):
 
 def test_follow_up_badges_name_where_soc_comes_from(fresh):
     """An SP from an .out (opt2d12): the switch is on offer and its value is the parent's;
-    BAND (opt2d3) starts from its own defaults, so its off switch is "default", never "from parent"."""
+    BAND (opt2d3) follows its parent run: the section's note, no switch."""
     drv = fresh[0]
     open_setup(drv, "outputs/Si_sp.out")
     pick_calc(drv, "SP")
-    sw = drv.execute_script("""const r = document.querySelector('[data-soc-row=soc]');
-        return [document.querySelector('#su-soc-on').disabled, r.querySelector('.su-badge').textContent]""")
-    assert sw == [False, "from parent .out"], sw
+    sw = drv.execute_script("return [document.querySelector(arguments[0]).disabled, document.querySelector(arguments[1]).textContent]",
+                            D.control("soc"), D.meta("soc"))
+    assert sw == [False, "Default No · parent deck"], sw
     pick_calc(drv, "BAND")
-    why = schema_soc(drv)["not_for"]["BAND"]
-    sw = drv.execute_script("""const r = document.querySelector('[data-soc-row=soc]');
-        return [document.querySelector('#su-soc-on').disabled, r.querySelector('.su-badge').textContent, r.querySelector('.su-h').textContent]""")
-    assert sw[0] is True and sw[1] == "default" and why in sw[2], sw
+    # BAND follows its parent run: no switch, the section's note says so
+    why = next(s for s in drv.execute_script("return window.__mace.setup.state().result.optionform.sections") if s["id"] == "soc")["note"]
+    sw = drv.execute_script("""const s = document.querySelector(arguments[0]);
+        return [!!document.querySelector(arguments[1]), s ? s.querySelector('.sf-note').textContent : null]""", SOC, D.field("soc"))
+    assert sw == [False, why] and why == "Spin-orbit coupling follows the parent run.", sw

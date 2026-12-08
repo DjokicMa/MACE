@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "id": "P4-god",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "GUI Setup's k-path dimensionality and SHRINK read through the one reader",
+  "what_changes": "mace.gui.setup._kpath_dimensionality reads the parent output through mace.codes.crystal.dimensionality.of_output (3 when the reader has no answer, and for no output), not through Crystal_d3/d3_kpoints.output_dimensionality's banner search; mace.gui.setup._shrink_of reads the SHRINK record through mace.codes.crystal.shrink.shrink_record. The k-path dimensionality changes for edited runs (SLABCUT, CLUSTER, NANOTUBE: the banner names the input geometry) and for properties outputs of slabs and polymers (no banner; the primitive cell shows the non-periodic directions). _shrink_of gives the same string on every deck of the suite, tests and corpus (step 0).",
+  "upgrading": "Outputs of runs that edit the geometry (SLABCUT, CLUSTER, NANOTUBE and the other geometry-editing keywords) are now read with the dimensionality CRYSTAL prints for the edited system, and properties outputs (BAND, DOSS) of slabs and polymers with the one their lattice vectors show; earlier versions read the input geometry's banner, so a SLABCUT slab counted as 3D.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "go with c",
+    "question": "Shall I run the check and then rewrite P4-C4 in the plan as C?",
+    "option": "option C: one shared CRYSTAL dimensionality reader that the scripts and mace both use … Otherwise, read the output: … 3. then the 500 Å cell vectors, for properties runs, which print neither. … The existing readers then call it. Any answer that changes, such as `HELIX` or edited runs, becomes a listed change with an Upgrading note.",
+    "answered_at": "2026-10-28T23:32:27Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row D23; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {
+    "item_11": [
+      "BAND__4LG_2x2_AA_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_2x2_ABAB_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@out",
+      "BAND__4LG_FSI_TopMiddleBottom_2x2_ABAB_band.out@out",
+      "BAND__4LG_FSI_TopMiddle_2x2_ABAB_band.out@out",
+      "DOSS__4LG_2x2_AA_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_2x2_ABAB_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_doss.out@out",
+      "DOSS__4LG_FSI_TopMiddleBottom_2x2_ABAB_doss.out@out",
+      "DOSS__4LG_FSI_TopMiddle_2x2_ABAB_doss.out@out",
+      "ECH3POT3__4LG_FSI_TopMiddleBottom_2x2_ABAB_charge+potential.out@out",
+      "ECH3POT3__4LG_FSI_TopMiddle_2x2_ABAB_charge+potential.out@out",
+      "suite__3-slab-2d__4LG_AA__DOSS__4LG_AA_doss.out@out",
+      "suite__3-slab-2d__graphene__BAND__graphene_band.out@out",
+      "suite__3-slab-2d__graphene__CHARGE+POTENTIAL__graphene_charge+potential.out@out",
+      "suite__3-slab-2d__graphene__DOSS__graphene_doss.out@out",
+      "suite__3-slab-2d__graphene__TRANSPORT__graphene_transport.out@out",
+      "suite__3-slab-2d__hBN__BAND__hBN_band.out@out",
+      "suite__3-slab-2d__hBN__CHARGE+POTENTIAL__hBN_charge+potential.out@out",
+      "suite__3-slab-2d__hBN__DOSS__hBN_doss.out@out",
+      "suite__3-slab-2d__hBN__ORBITALS__hBN_orbitals.out@out",
+      "suite__3-slab-2d__hBN__TRANSPORT__hBN_transport.out@out",
+      "suite__4-polymer-1d__polyacetylene__BAND__polyacetylene_band.out@out",
+      "suite__4-polymer-1d__polyacetylene__CHARGE+POTENTIAL__polyacetylene_charge+potential.out@out",
+      "suite__4-polymer-1d__polyacetylene__DOSS__polyacetylene_doss.out@out",
+      "suite__4-polymer-1d__polyacetylene__ORBITALS__polyacetylene_orbitals.out@out",
+      "suite__4-polymer-1d__polyacetylene__TRANSPORT__polyacetylene_transport.out@out"
+    ]
+  },
+  "cases": [
+    {
+      "id": "kpath-c1-slabcut",
+      "kind": "repo",
+      "call": "listed_p4_god:kpath_dimensionality_of",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut.out",
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 2,
+      "note": "SLABCUT of a 3D input: CRYSTAL CALCULATION banner, DIMENSIONALITY OF THE SYSTEM 2"
+    },
+    {
+      "id": "kpath-c3-nanotube",
+      "kind": "repo",
+      "call": "listed_p4_god:kpath_dimensionality_of",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c3_nanotube.out",
+      "args": [],
+      "kwargs": {},
+      "before": 2,
+      "expect": 1,
+      "note": "NANOTUBE of a slab: SLAB CALCULATION banner, DIMENSIONALITY OF THE SYSTEM 1"
+    },
+    {
+      "id": "kpath-corpus-slab-band",
+      "kind": "corpus",
+      "call": "listed_p4_god:kpath_dimensionality_of",
+      "text": " CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL\n LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL\n       A          B          C         ALPHA      BETA     GAMMA        VOLUME\n    8.49692    8.49666  500.00000     90.0000   90.0000  119.9988      62.52382\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 2,
+      "note": "test/BAND/4LG_2x2_AA_opt_HSESOL3C_optimized_band.out:106,126-128 (a properties output prints no banner; c = 500 A)"
+    },
+    {
+      "id": "kpath-3d-sp",
+      "kind": "constructed",
+      "call": "listed_p4_god:kpath_dimensionality_of",
+      "text": " CRYSTAL CALCULATION\n DIMENSIONALITY OF THE SYSTEM      3\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 3
+    },
+    {
+      "id": "kpath-unknown",
+      "kind": "constructed",
+      "call": "listed_p4_god:kpath_dimensionality_of",
+      "text": "no geometry here\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": 3,
+      "expect": 3,
+      "note": "neither reader has an answer: 3, as before"
+    },
+    {
+      "id": "shrink-plain",
+      "kind": "constructed",
+      "call": "mace.gui.setup:_shrink_of",
+      "text": "title\nCRYSTAL\nSHRINK\n8 16\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "8 16",
+      "expect": "8 16"
+    },
+    {
+      "id": "shrink-anisotropic",
+      "kind": "constructed",
+      "call": "mace.gui.setup:_shrink_of",
+      "text": "title\nSLAB\nSHRINK\n0 16\n8 8 1\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "0 16 / 8 8 1",
+      "expect": "0 16 / 8 8 1"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d3/d3_kpoints.output_dimensionality",
+      "why": "P4-C4's reader (Crystal_d3 scripts); this pin covers only the GUI Setup caller"
+    },
+    {
+      "site": "mace.gui.setup outside _shrink_of and _kpath_dimensionality",
+      "why": "the frozen CODES §12 items stay byte-identical (golden items 9, 10)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "kpath_moves_step0": "suite 15, corpus 18, tests/data 8 (41 of 846 outputs; 3->2: 33, 3->1: 6, 3->0: 1, 2->1: 1)",
+    "shrink_step0": "511 decks (examples, tests, corpus): 240 with a SHRINK record; the routed _shrink_of gives the same string on every one (no difference, so no SHRINK case changes)",
+    "golden_check": "item 11 changed 33 cases (suite 15, corpus 18), each only in mace.gui.setup._kpath_dimensionality; items 9, 10 same"
+  }
+}

@@ -20,8 +20,8 @@ from pathlib import Path
 import pytest
 
 from conftest import REPO_ROOT
-from charge_records import carry_charge_records, library_basis_end
-from ion_charges import apply_charge_setup, plan_for_deck, IonChargeError
+from mace.codes.crystal.d12.charge_records import carry_charge_records, library_basis_end
+from mace.codes.crystal.d12.ion_charges import apply_charge_setup, plan_for_deck, IonChargeError
 from ion_fixtures import cluster, ec, fsi, li_near, molecule_cif, molecule_deck, synth_out
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -161,8 +161,8 @@ def test_the_measured_failure_shape_is_found_with_the_label_on_its_own_line():
 
 
 def test_a_two_line_chemod_record_is_read_and_stripped_whole():
-    from charge_records import extract_charge_records
-    from ion_charges import strip_charge_records
+    from mace.codes.crystal.d12.charge_records import extract_charge_records
+    from mace.codes.crystal.d12.ion_charges import strip_charge_records
     rec = extract_charge_records(BAD_PARENT_TWO_LINE)
     assert rec["CHEMOD"] == CHEMOD_LI_TWO_LINE.splitlines()
     stripped = strip_charge_records(BAD_PARENT_TWO_LINE)

@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "U-339-no-reduced-question",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "No reduced-structure question for a cell without symmetry-equivalent atoms",
+ "what_changes": "mace convert warned \"Asymmetric unit contains all or almost all atoms\" and asked \"Use the 'reduced' structure anyway? [Y/n]\" for a cell whose every atom is its own orbit (a P1 molecule such as EC, a two-atom cell such as hBN), where the answer changes nothing. Neither is printed or asked now; piped answers for such CIFs are one line shorter and the deck is the one --batch writes.",
+ "upgrading": "`mace convert` no longer asks \"Use the 'reduced' structure anyway?\" when the asymmetric unit holds every atom of a cell without symmetry-equivalent atoms (a P1 molecule, a two-atom cell): piped answers for such CIFs are one line shorter.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-24)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "ec-molecule",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/5-molecule-0d/EC/OPT/EC_opt.cif",
+      "EC_opt.cif"
+     ]
+    ],
+    "enters": 300,
+    "look": [
+     "Use the 'reduced' structure anyway?"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     true
+    ],
+    "files": [
+     "EC_opt_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "EC_opt_MOLECULE_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  },
+  {
+   "id": "hbn-two-atoms",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/3-slab-2d/hBN/structure/hBN.cif",
+      "hBN.cif"
+     ]
+    ],
+    "enters": 300,
+    "look": [
+     "Use the 'reduced' structure anyway?"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     true
+    ],
+    "files": [
+     "hBN_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "hBN_SLAB_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a cell with symmetry-equivalent atoms",
+   "why": "the reduced structure is used as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base ask the question (the cases' before, a9e0e6654)",
+  "commits": "test a91063d07, fix 2d9753985 (UXR2-y), merged in 98ef3e8b3",
+  "tests": [
+   "tests/test_uxr2_y_reduced_question.py"
+  ],
+  "sentence": "S-24"
+ }
+}

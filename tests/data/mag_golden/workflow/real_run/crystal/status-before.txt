@@ -1,0 +1,10 @@
+Workflow workflow_20261205_012338_7a72 (NiO-orderings-real-crystal)
+  State:    running
+  Sequence: SP -> SP2
+  Plan:     <run>/workflow_configs/workflow_plan_20261205_012338_7a72.json
+  Database: <run>/.mace_context_workflow_20261205_012338_7a72/materials.db
+
+  Material  SP                     SP2        
+  NiO       running 0/4 orderings  waiting 0/0
+
+  queued: 3, running: 1, waiting: 1

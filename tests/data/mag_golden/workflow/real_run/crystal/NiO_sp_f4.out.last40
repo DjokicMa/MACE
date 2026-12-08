@@ -1,0 +1,40 @@
+                    0.000 -0.000 -0.000  0.000 -0.000  0.000  0.000  0.000
+                    0.000  0.000  0.000  0.000  0.000  0.000  0.000
+   2 O    8  0.000  0.000 -0.000  0.000  0.000  0.000  0.000  0.000  0.000
+                    0.000  0.000  0.000 -0.000 -0.000  0.000 -0.000
+
+  ATOM    Z CHARGE  SHELL POPULATION
+
+   1 NI  28  0.000 -0.000 -0.000 -0.000 -0.000  0.000  0.000  0.000  0.000
+                    0.000  0.000  0.000
+   2 O    8  0.000  0.000 -0.000  0.000  0.000  0.000  0.000  0.000
+
+ OVERLAP POPULATION CONDENSED TO ATOMS FOR FIRST   6 NEIGHBORS
+
+ ATOM A   1 NI   ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  2 O    ( -1  0  0)     3.940     2.085    -0.000
+                  1 NI   ( -1  0  0)     5.572     2.949     0.000
+                  2 O    (  0  0  0)     6.824     3.611     0.000
+                  1 NI   ( -1 -1  1)     7.880     4.170     0.000
+                  2 O    (  1  0 -1)     8.810     4.662     0.000
+                  1 NI   ( -2  0  1)     9.651     5.107    -0.000
+
+ ATOM A   2 O    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 NI   (  1  0  0)     3.940     2.085    -0.000
+                  2 O    ( -1  0  0)     5.572     2.949    -0.000
+                  1 NI   (  0  0  0)     6.824     3.611     0.000
+                  2 O    ( -1 -1  1)     7.880     4.170    -0.000
+                  1 NI   ( -1  0  1)     8.810     4.662     0.000
+                  2 O    ( -2  0  1)     9.651     5.107    -0.000
+ EIGENVECTORS IN FORTRAN UNIT 10
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      105.66 TCPU      104.84
+ EEEEEEEEEE TERMINATION  DATE 05 12 2026 TIME 01:41:08.1
+NODE    0 CPU TIME =       104.835
+NODE    1 CPU TIME =       104.926
+NODE    2 CPU TIME =       104.915
+NODE    3 CPU TIME =       104.916
+NODE    4 CPU TIME =       104.862
+NODE    5 CPU TIME =       104.926
+NODE    6 CPU TIME =       104.920
+NODE    7 CPU TIME =       104.906
+    TOTAL CPU TIME =       839.206

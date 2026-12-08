@@ -1,0 +1,148 @@
+{
+ "ra1_pnma": {
+  "cif": "pnma_std_ops",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "ra2_p21c": {
+  "cif": "p21c_std_ops",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "ra3_c2c": {
+  "cif": "c2c_b1",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "ra4_calcite_hex": {
+  "cif": "calcite_H_ops",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "ra5_calcite_rho": {
+  "cif": "calcite_R_ops",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "ra6_spinel_o1": {
+  "cif": "spinel_o1_ops",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "ra7_spinel_o2": {
+  "cif": "spinel_o2_ops",
+  "deck": "the base converter's deck",
+  "fix": true
+ },
+ "rb_pbnm_fix": {
+  "cif": "pbnm_ops",
+  "deck": "by hand: the CIF's records as (y, z, x) in the cell 5.4405 7.6436 5.3812",
+  "fix": true,
+  "matrix": [
+   [
+    0,
+    1,
+    0
+   ],
+   [
+    0,
+    0,
+    1
+   ],
+   [
+    1,
+    0,
+    0
+   ]
+  ],
+  "shift": [
+   0,
+   0,
+   0
+  ]
+ },
+ "rc_pbnm_116": {
+  "cif": "pbnm_ops",
+  "deck": "1.1.6's deck: No. 62 with the CIF's own cell and records",
+  "fix": false
+ },
+ "rd1_p21n_fix": {
+  "cif": "p21n_ops",
+  "deck": "by hand: the records carried by spglib's (P, p) for cell choice 2 -> 1",
+  "fix": true,
+  "matrix": [
+   [
+    0.9999999999999999,
+    0.0,
+    -0.9999999999999999
+   ],
+   [
+    0.0,
+    -1.0,
+    -0.0
+   ],
+   [
+    0.0,
+    0.0,
+    -0.9999999999999998
+   ]
+  ],
+  "shift": [
+   -5.551115123125783e-17,
+   0.0,
+   -5.551115123125783e-17
+  ]
+ },
+ "rd2_p21n_116": {
+  "cif": "p21n_ops",
+  "deck": "1.1.6's deck",
+  "fix": false
+ },
+ "rd3_calrev_fix": {
+  "cif": "calcite_rev",
+  "deck": "by hand: the records carried by spglib's (P, p)",
+  "fix": true,
+  "matrix": [
+   [
+    0.0,
+    1.0,
+    1.0276353701448572e-16
+   ],
+   [
+    -0.9999999999999999,
+    1.0000000000000002,
+    -1.2660989876733134e-16
+   ],
+   [
+    0.0,
+    0.0,
+    1.0000000000000002
+   ]
+  ],
+  "shift": [
+   -1.8503717077085938e-17,
+   3.700743415417189e-17,
+   0.5
+  ]
+ },
+ "rd4_calrev_116": {
+  "cif": "calcite_rev",
+  "deck": "1.1.6's deck",
+  "fix": false
+ },
+ "rf1_n3_fix": {
+  "cif": "n3_supercell",
+  "deck": "by hand: three records in the cell 4.0 10.0",
+  "fix": true
+ },
+ "rf2_n3_116": {
+  "cif": "n3_supercell",
+  "deck": "1.1.6's deck: two records",
+  "fix": false
+ },
+ "rf3_n2_fix": {
+  "cif": "n2_c4mmm",
+  "deck": "by hand: three records in the cell 4.2426 4.0",
+  "fix": true
+ }
+}

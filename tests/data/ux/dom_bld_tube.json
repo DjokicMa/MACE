@@ -1,0 +1,97 @@
+[
+ {
+  "heading": "Structure",
+  "id": "structure",
+  "more": "1 more in Advanced",
+  "rows": [
+   {
+    "changed": false,
+    "control": "input",
+    "key": "tube.element",
+    "label": "Element",
+    "line": [],
+    "options": null,
+    "shown": true,
+    "switch": null,
+    "tier": "basic"
+   },
+   {
+    "changed": false,
+    "control": "span.segment.sf-seg",
+    "key": "tube.kind",
+    "label": "Type",
+    "line": [],
+    "options": null,
+    "shown": true,
+    "switch": null,
+    "tier": "basic"
+   },
+   {
+    "changed": false,
+    "control": "input",
+    "key": "tube.n",
+    "label": "n",
+    "line": [],
+    "options": null,
+    "shown": true,
+    "switch": null,
+    "tier": "basic"
+   },
+   {
+    "changed": false,
+    "control": "input",
+    "key": "tube.m",
+    "label": "m",
+    "line": [],
+    "options": null,
+    "shown": false,
+    "switch": null,
+    "tier": "basic"
+   },
+   {
+    "changed": false,
+    "control": "input",
+    "key": "tube.bond",
+    "label": "Bond length (Å)",
+    "line": [],
+    "options": null,
+    "shown": false,
+    "switch": null,
+    "tier": "advanced"
+   }
+  ],
+  "switch": [
+   [
+    "Basic",
+    "true"
+   ],
+   [
+    "Advanced",
+    "false"
+   ]
+  ],
+  "switchLabel": "Structure detail",
+  "tier": "basic"
+ },
+ {
+  "heading": "Size",
+  "id": "size",
+  "more": null,
+  "rows": [
+   {
+    "changed": false,
+    "control": "input",
+    "key": "tube.length",
+    "label": "Length (unit cells)",
+    "line": [],
+    "options": null,
+    "shown": true,
+    "switch": null,
+    "tier": "basic"
+   }
+  ],
+  "switch": [],
+  "switchLabel": null,
+  "tier": null
+ }
+]

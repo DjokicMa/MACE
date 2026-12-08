@@ -114,6 +114,6 @@ def test_opt2d3_echg_reads_the_piped_map_plane(tmp_path):
 def test_opt2d3_echg_without_the_plane_answers_writes_nothing(tmp_path):
     r = _opt2d3(tmp_path, "2\n0\n50\n")
     log = r.stdout + r.stderr
-    assert r.returncode == 1, log[-3000:]
+    assert r.returncode == 2, log[-3000:]
     assert "Traceback" not in log
     assert not list(tmp_path.glob("*.d3"))

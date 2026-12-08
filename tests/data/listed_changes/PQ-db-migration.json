@@ -1,0 +1,145 @@
+{
+ "schema": 1,
+ "id": "PQ-db-migration",
+ "status": "listed",
+ "phase": "PQ",
+ "wp": "PQ-G",
+ "title": "The one 1.1.7 materials.db migration: six run columns in calculations and an empty property_arrays table",
+ "what_changes": "The first 1.1.7 command that opens `materials.db` adds six columns to `calculations` and the empty `property_arrays` table; existing rows read as CRYSTAL; 1.1.6 still reads the file. MaterialDatabase._migrate_117 (mace/database/materials.py) runs on every open, after the existing column steps: ALTER TABLE calculations ADD COLUMN code TEXT DEFAULT 'crystal', code_version TEXT, method_json TEXT, method_fingerprint TEXT, geometry_source_calc_id TEXT, flags_json TEXT (contracts/QE.md Q17), each only when absent, appended after input_settings_json on a fresh and an upgraded file alike; then CREATE TABLE IF NOT EXISTS property_arrays (array_id, material_id, calc_id, property_name, dtype, shape, codec, precision, bound, sha256, data) and its unique index on (material_id, ifnull(calc_id, ''), property_name) (DB_ARRAYS.md §5, place S3). PRAGMA user_version stays 1, no row is rewritten (no backup), and nothing is printed: a fresh database prints nothing either (no column line for a file the open has just made). The presence check is repeated inside one BEGIN IMMEDIATE transaction, so two processes opening an old file add the columns once; an up-to-date file is only read, and a read-only file is read as it is. No CRYSTAL path writes the new columns; code_of reads 'crystal' for every existing row. The golden item 6 artifacts of the 1.1.6 columns do not move; its schema case and the extra-column artifacts (calculations.extra.json, property_arrays.extra.json) do (the ids below, after V1 acceptance).",
+ "upgrading": "The first 1.2.0 command that opens `materials.db` adds six columns to `calculations` and an empty table for stored arrays; existing rows read as CRYSTAL; 1.1.6 still reads the file.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-29",
+  "answered_at": "2026-10-29T01:07:22.142Z",
+  "quote": "2 a",
+  "source": "decision 31 (SPEC_1_1_7.md:50, the one additive six-column calculations migration ships in 1.1.7; ~/scratch/mace-claude-scratch/audit/marcus_messages_117.md:927); the property_arrays table by gate DBA, Marcus 2026-11-01T19:40:19.284Z, verbatim \"DBA a\" (MARCUS_RULINGS.md twentieth round, :287 and :294; DB_ARRAYS.md option a)"
+ },
+ "golden": {
+  "item_06": [
+   "BAND@db",
+   "DOSS@db",
+   "ECH3POT3@db",
+   "FAILED_QA@db",
+   "FREQ@db",
+   "OPT@db",
+   "SP@db",
+   "TRANSPORT@db",
+   "fresh@schema",
+   "suite__1-porous__SOD@db",
+   "suite__2-dense-3d__C1-RCSR-bcu-f@db",
+   "suite__2-dense-3d__diamond@db",
+   "suite__3-slab-2d__4LG_AA@db",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__hBN@db",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__5-molecule-0d__EC@db"
+  ],
+  "item_18": [
+   "BAND@sweep",
+   "DOSS@sweep",
+   "ECH3POT3@sweep",
+   "FAILED_QA@sweep",
+   "FREQ@sweep",
+   "OPT@sweep",
+   "SP@sweep",
+   "TRANSPORT@sweep",
+   "suite__1-porous__SOD@job",
+   "suite__1-porous__SOD@sweep",
+   "suite__2-dense-3d__C1-RCSR-bcu-f@job",
+   "suite__2-dense-3d__C1-RCSR-bcu-f@sweep",
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep",
+   "suite__3-slab-2d__4LG_AA@job",
+   "suite__3-slab-2d__4LG_AA@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep",
+   "suite__5-molecule-0d__EC@job",
+   "suite__5-molecule-0d__EC@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "new-columns",
+   "kind": "repo",
+   "call": "test_db_migration_117:listed_case",
+   "text": "tests/data/db_116",
+   "text_file": null,
+   "args": ["new_columns"],
+   "kwargs": {},
+   "note": "a database MACE 1.1.6 wrote (tests/data/db_116), opened by 1.1.7: the columns after input_settings_json",
+   "before": [],
+   "expect": ["code", "code_version", "method_json", "method_fingerprint", "geometry_source_calc_id", "flags_json"]
+  },
+  {
+   "id": "new-tables",
+   "kind": "repo",
+   "call": "test_db_migration_117:listed_case",
+   "text": "tests/data/db_116",
+   "text_file": null,
+   "args": ["new_tables"],
+   "kwargs": {},
+   "before": [],
+   "expect": ["property_arrays"]
+  },
+  {
+   "id": "user-version",
+   "kind": "repo",
+   "call": "test_db_migration_117:listed_case",
+   "text": "tests/data/db_116",
+   "text_file": null,
+   "args": ["user_version"],
+   "kwargs": {},
+   "note": "1.1.6 compares user_version with < (QE.md O12): it stays 1",
+   "before": 1,
+   "expect": 1
+  },
+  {
+   "id": "old-rows-read-crystal",
+   "kind": "repo",
+   "call": "test_db_migration_117:listed_case",
+   "text": "tests/data/db_116",
+   "text_file": null,
+   "args": ["old_rows_code"],
+   "kwargs": {},
+   "note": "before: code_of's default for a row without the column; after: the column default",
+   "before": ["crystal"],
+   "expect": ["crystal"]
+  },
+  {
+   "id": "fresh-database-stdout",
+   "kind": "constructed",
+   "call": "test_db_migration_117:listed_case",
+   "text": "tests/data/db_116",
+   "text_file": null,
+   "args": ["fresh_stdout"],
+   "kwargs": {},
+   "note": "the new steps print nothing (CRT-W16 F5): a new database prints only the base's one line",
+   "before": "Adding input_settings_json column to calculations table...\n",
+   "expect": ""
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/database/materials.py CREATE TABLE calculations",
+   "why": "the 1.1.6 text stays; the migration adds the six columns on every open, so a fresh and an upgraded file get the same table_xinfo (one code path)"
+  },
+  {
+   "site": "mace/database/materials.py _migrate_properties_116 and the three earlier column steps",
+   "why": "unchanged, prints included"
+  },
+  {
+   "site": "every CRYSTAL path that writes calculations rows",
+   "why": "writes none of the new columns in 1.1.7's W16; its rows read code 'crystal' through the column default"
+  }
+ ],
+ "parity_pins_moved": ["tests/test_p6b_engine_facade.py CHAIN_AT_BASE[\"<rows>\"]: 8f0e7ca4d590cb17d6fc9591bd03532c4c6fba1aded9f6dfefdd20310cbad0d1 -> 7f2e8386d03d7b0476c392220bfbe84edead9f00d4099884fc7503298b053531 (each of the chain's 4 calculations rows gains the six run columns: code \"crystal\" and five nulls; FIX-W16b, REV-W16 finding 4)"],
+ "evidence": {
+  "fixture": "tests/data/db_116/INDEX.json: written by v1.1.6's own MaterialDatabase (python tests/test_db_migration_117.py --regen --mace-116 <worktree at v1.1.6> --work <folder>)",
+  "tests": "tests/test_db_migration_117.py (1.1.6 reader on the migrated file when MACE_116_WORKTREE is set)"
+ }
+}

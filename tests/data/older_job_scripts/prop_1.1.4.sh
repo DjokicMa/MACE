@@ -3,7 +3,7 @@
 #SBATCH -o x_band-%J.o
 #SBATCH --cpus-per-task=1
 #SBATCH --ntasks=28
-#SBATCH -A mendoza_q
+#SBATCH -A lab_q
 #SBATCH -N 1
 #SBATCH -t 2:00:00
 #SBATCH --mem=80G

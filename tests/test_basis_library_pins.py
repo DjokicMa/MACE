@@ -29,9 +29,11 @@ def test_record_bytes_match_pins(family):
 
 
 def test_stuttgart_pins_cover_the_odd_records():
-    """The SDF record and the records without a final newline are pinned too."""
+    """The records without a final newline are pinned too. Tl (281) and 231.SDF, which matched no published
+    source, are no longer shipped (Marcus, 2026-11-11, on the two untraced legacy records: "Q3 recc", keep the
+    traced files labeled with their sources and drop these two)."""
     stut = PINS["files"]["stuttgart"]
-    assert "231.SDF" in stut and len(stut) == 119
+    assert "231.SDF" not in stut and "281" not in stut and len(stut) == 117
     records = pins_mod.record_bytes("stuttgart")
     assert not records["1"].endswith(b"\n")
     assert records["231"].endswith(b"\n")
@@ -58,7 +60,8 @@ def test_opt2d12_external_tz_deck_matches_pin(tmp_path, monkeypatch):
 
 def test_cif2d12_decks_match_pins(tmp_path):
     pytest.importorskip("ase", reason="NewCifToD12 imports ase.io")
-    got = pins_mod.pin_cif_decks(tmp_path)
+    got = {k: v for k, v in pins_mod.pin_cif_decks(tmp_path).items()
+           if k.rsplit("/", 1)[-1] not in (".mace_names.json", ".mace_names.json.lock")}
     want = {k: v for k, v in PINS["decks"].items() if k.startswith("cif2d12/")}
     assert sorted(got) == sorted(want), "deck filenames changed"
     assert got == want

@@ -134,7 +134,7 @@ def test_queue_manager_rewrites_template_walltime(tmp_path, template_name):
     assert emitted == ["echo '#SBATCH -t 2:00:00' >> $1.sh"], emitted
 
     # untouched directives survive
-    assert "#SBATCH -N 1" in text and "#SBATCH -A mendoza_q" in text
+    assert "#SBATCH -N 1" in text and "# MACE writes the account line here" in text   # the marker
 
 
 def test_queue_manager_without_override_uses_original_template(tmp_path):
@@ -166,7 +166,7 @@ def test_manual_path_writes_walltime_directive(tmp_path, monkeypatch, mod_name,
         "echo '#SBATCH --ntasks=32' >> $1.sh\n"
         f"echo '#SBATCH -t {default}' >> $1.sh\n"
         "echo '#SBATCH --mem-per-cpu=5G' >> $1.sh\n"
-        "echo '#SBATCH -A mendoza_q' >> $1.sh\n")
+        "echo '#SBATCH -A lab_q' >> $1.sh\n")
 
     get_defaults = (mod.get_default_d12_resources
                     if hasattr(mod, "get_default_d12_resources")

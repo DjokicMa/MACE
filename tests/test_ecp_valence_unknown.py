@@ -10,7 +10,7 @@ parent deck, a wrong DOPING). Now the charge is left unset and flagged.
 """
 import pytest
 
-from charge_records import charge_from_parent_out, out_electron_offset
+from mace.codes.crystal.d12.charge_records import charge_from_parent_out, out_electron_offset
 from mace.utils.ion_fragments import fragment_charges, valence_of
 
 # Ag+ and a Cl- far apart, in CRYSTAL23's Mulliken layout; the
@@ -81,7 +81,7 @@ def test_processor_flags_the_atom():
             {"atom_number": 1, "element": "AG", "atomic_number": 247, "mulliken_charge": 18.1},
             {"atom_number": 2, "element": "Cl", "atomic_number": 17, "mulliken_charge": 17.9}]}})
     ag, cl = res["atomic_charges"]
-    assert ag["mulliken_charge"] is None and ag["formal_charge"] is None
+    assert ag["mulliken_charge"] is None and "formal_charge" not in ag and "oxidation_state" not in ag   # S-08
     assert "valence charge" in ag["flag"]
     assert cl["mulliken_charge"] == pytest.approx(-0.9) and "flag" not in cl
 

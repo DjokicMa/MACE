@@ -25,7 +25,7 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT
-from d12_constants import (
+from mace.codes.crystal.d12.d12_constants import (
     CENTRED_RECTANGULAR_LAYER_GROUPS,
     LAYER_GROUP_ROWS,
     slab_k_points,
@@ -134,7 +134,7 @@ C4 C 0.5 0.166667 0.0 1.0
 def test_cif2d12_centered_rectangular_slab_mesh(tmp_path):
     """cif2d12 wrote 18 9 1 for this layer group 47 slab (refused by CRYSTAL)."""
     pytest.importorskip("ase", reason="NewCifToD12 imports ase.io")
-    import NewCifToD12 as writer
+    from mace.codes.crystal.d12 import NewCifToD12 as writer
 
     cif_dir = tmp_path / "cif"
     cif_dir.mkdir()

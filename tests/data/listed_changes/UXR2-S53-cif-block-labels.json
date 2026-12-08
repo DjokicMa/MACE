@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "UXR2-S53-cif-block-labels",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-p3",
+ "title": "A CIF the GUI writes names its data block after the document and labels atoms as the screen does",
+ "what_changes": "File > Export Structure (P1 and Symmetrized), Save, Save As and the editor's Save as CIF wrote data_image0 and numbered the labels per element (1.1.6 and the base); now data_<document> and the Atoms table's labels (the file's site labels, else element and atom number). A label that repeats gets a running number (Mg1_1 to Mg1_4; FIX6a row 4).",
+ "upgrading": "A CIF the GUI writes (File › Export Structure, Save, Save As) names its data block after the document (`data_MgO`) and labels its atoms as the screen does, a label that repeats with a running number (`Mg1_1`); 1.1.6 wrote `data_image0` and numbered the labels per element.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1 opt is the least accurate and useful for band gap, so SP is a better backup for BAND\n2 is there a way to have P1 for the unsymmetrized and for the symmetrized ones by default can specify the sym in the file name like if we want to distinguish between highly symm options from less symm options?\n3 a\n4 idk and idc, up to you\n5 b but can 1.2,0 full release fix this so we can properly export things?\n6 a\n7 a\n8 a\n9 b",
+  "answered_at": "2026-11-26T04:02:00Z",
+  "question": "Item 8: the data block and the labels of a CIF the GUI writes",
+  "source": "Marcus Djokic, 2026-11-26 04:02Z, round 247 (MARCUS_RULINGS.md), item 8: (a); the wording delegated in round 238 item 2 (S-53)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "export-mgo-p1",
+   "kind": "repo",
+   "call": "listed_uxr2_w6:cif_export",
+   "text": "examples/gui/structures/MgO.cif",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "block": "data_image0",
+    "labels": [
+     "Mg1",
+     "Mg2",
+     "Mg3",
+     "Mg4",
+     "O1",
+     "O2",
+     "O3",
+     "O4"
+    ]
+   },
+   "expect": {
+    "block": "data_MgO",
+    "labels": [
+     "Mg1_1",
+     "Mg1_2",
+     "Mg1_3",
+     "Mg1_4",
+     "O2_1",
+     "O2_2",
+     "O2_3",
+     "O2_4"
+    ]
+   }
+  },
+  {
+   "id": "export-nio-mcif-p1",
+   "kind": "repo",
+   "call": "listed_uxr2_w6:cif_export",
+   "text": "tests/data/mcif/NiO_afm_R-3m.mcif",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "block": "data_image0",
+    "labels": [
+     "Ni1",
+     "Ni2",
+     "Ni3",
+     "Ni4",
+     "Ni5",
+     "Ni6",
+     "O1",
+     "O2",
+     "O3",
+     "O4",
+     "O5",
+     "O6"
+    ]
+   },
+   "expect": {
+    "block": "data_NiO_afm_R-3m",
+    "labels": [
+     "Ni1_1",
+     "Ni1_2",
+     "Ni1_3",
+     "Ni2_1",
+     "Ni2_2",
+     "Ni2_3",
+     "O1_1",
+     "O1_2",
+     "O1_3",
+     "O1_4",
+     "O1_5",
+     "O1_6"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "Setup's CIF and the deck preview",
+   "why": "they pass nothing: no deck changes"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "UXR2-p3 row 11: 1.1.6 wrote data_image0 (MgO Export, NiO Save As)",
+  "commits": "fix 971c827c2 (UXR2-p3 row 11), merged in f21b17212; the running number: FIX6a row 4, merged in 0b6920d52",
+  "tests": [
+   "tests/gui/test_uxr2_p3_cif_names_api.py"
+  ],
+  "sentence": "S-53"
+ }
+}

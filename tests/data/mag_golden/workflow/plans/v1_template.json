@@ -1,0 +1,99 @@
+{
+ "plan": {
+  "cif_conversion_config": {
+   "basis_set": "POB-TZVP-REV2",
+   "basis_set_type": "INTERNAL",
+   "calculation_type": "OPT",
+   "dft_functional": "HSE06",
+   "dft_grid": "XLGRID",
+   "fmixing": 30,
+   "is_spin_polarized": true,
+   "method": "DFT",
+   "optimization_settings": {
+    "MAXCYCLE": 800,
+    "TOLDEE": 7,
+    "TOLDEG": 0.0003,
+    "TOLDEX": 0.0012
+   },
+   "optimization_type": "FULLOPTG",
+   "scf_maxcycle": 800,
+   "scf_method": "DIIS",
+   "symmetry_handling": "CIF",
+   "tolerances": {
+    "TOLDEE": 7,
+    "TOLINTEG": "7 7 7 7 14"
+   },
+   "use_dispersion": true,
+   "use_smearing": false,
+   "write_only_unique": true
+  },
+  "execution_settings": {
+   "auto_progression": true,
+   "enable_material_tracking": true,
+   "max_concurrent_jobs": null
+  },
+  "input_directory": "TMP/wf",
+  "input_files": {
+   "cif": [
+    "TMP/wf/NiO.cif"
+   ],
+   "d12": []
+  },
+  "input_type": "cif",
+  "mode": "quick_start",
+  "spec": {
+   "label": null,
+   "source": "TMP/wf/spec.json",
+   "spec_version": 1,
+   "template": "basic_opt"
+  },
+  "step_configurations": {
+   "OPT_1": {
+    "slurm_config": {
+     "modules": {},
+     "resources": {
+      "account": null,
+      "account_source": "none",
+      "memory_per_cpu": "5G",
+      "ntasks": 32,
+      "walltime": "7-00:00:00"
+     },
+     "scripts": {
+      "submitcrystal23.sh": {
+       "calculation_type": "OPT",
+       "resources": {
+        "account": null,
+        "account_source": "none",
+        "memory_per_cpu": "5G",
+        "ntasks": 32,
+        "walltime": "7-00:00:00"
+       },
+       "source_script": "submitcrystal23.sh",
+       "step_specific_name": "submitcrystal23_opt_1.sh",
+       "workflow_id": null
+      }
+     }
+    },
+    "source": "cif_conversion"
+   }
+  },
+  "workflow_id": "WID",
+  "workflow_sequence": [
+   "OPT"
+  ]
+ },
+ "spec": {
+  "execution": {
+   "auto_progression": true
+  },
+  "inputs": {
+   "files": [
+    "TMP/wf/NiO.cif"
+   ],
+   "type": "cif"
+  },
+  "steps": {},
+  "template": "basic_opt",
+  "version": 1
+ }
+}

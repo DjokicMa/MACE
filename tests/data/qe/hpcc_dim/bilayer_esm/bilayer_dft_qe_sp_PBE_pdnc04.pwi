@@ -1,0 +1,42 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'pwscf'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  disk_io = 'low'
+  tprnfor = .true.
+  tstress = .true.
+/
+&SYSTEM
+  ibrav = 0
+  nat = 4
+  ntyp = 2
+  ecutwfc = 84
+  ecutrho = 336
+  nspin = 2
+  starting_magnetization(1) = 0.1
+  starting_magnetization(2) = 0.1
+  occupations = 'smearing'
+  smearing = 'gaussian'
+  degauss = 0.005
+  assume_isolated = 'esm'
+  esm_bc = 'bc1'
+/
+&ELECTRONS
+  conv_thr = 1e-07
+  electron_maxstep = 300
+/
+ATOMIC_SPECIES
+  B 10.810000 B_std.upf
+  N 14.007000 N_std.upf
+CELL_PARAMETERS angstrom
+  2.504 0 0
+  -1.252 2.16852761107623 0
+  0 0 23.33
+ATOMIC_POSITIONS crystal
+  B 0.333333333333334 0.666666666666667 -0.0713673381911702
+  N 0.666666666666667 0.333333333333334 -0.0713673381911702
+  N 0.333333333333334 0.666666666666667 0.0713673381911701
+  B 0.666666666666667 0.333333333333334 0.0713673381911701
+K_POINTS automatic
+  16 16 1 0 0 0

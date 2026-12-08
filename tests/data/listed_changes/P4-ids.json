@@ -1,0 +1,348 @@
+{
+ "schema": 1,
+ "id": "P4-ids",
+ "status": "recorded",
+ "phase": "P4",
+ "wp": "P4-D",
+ "title": "the three material-id naming rules on the names gate I shows Marcus",
+ "what_changes": "records the three naming rules on the names gate I shows Marcus; no id changes. The canonical rule (mace.database.materials.create_material_id_from_file, the id the queue stores), WorkflowPlanner.create_clean_material_id (names the copied first-step deck '<id>_opt.d12') and WorkflowEngine.extract_core_material_name (names step folders and finds existing ones) on six names, three per rule where it differs from the canonical rule, one per main cause. An approved delegation (gate I) flips this pin to listed with Marcus's quote; until then both rules stay as they are.",
+ "upgrading": null,
+ "needs_approval": false,
+ "approval": null,
+ "golden": {},
+ "cases": [
+  {
+   "id": "p4-ids-planner1-canonical",
+   "kind": "repo",
+   "call": "listed_p4_ids:canonical_id",
+   "text": "4LG_AA_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; planner: opt after a name of two or more parts (the planner lacks the calc-type line)",
+   "before": "4LG_AA",
+   "expect": "4LG_AA"
+  },
+  {
+   "id": "p4-ids-planner1-planner",
+   "kind": "repo",
+   "call": "listed_p4_ids:planner_id",
+   "text": "4LG_AA_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; planner: opt after a name of two or more parts (the planner lacks the calc-type line)",
+   "before": "4LG_AA_opt",
+   "expect": "4LG_AA_opt"
+  },
+  {
+   "id": "p4-ids-planner1-engine",
+   "kind": "repo",
+   "call": "listed_p4_ids:engine_id",
+   "text": "4LG_AA_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; planner: opt after a name of two or more parts (the planner lacks the calc-type line)",
+   "before": "4LG_AA",
+   "expect": "4LG_AA"
+  },
+  {
+   "id": "p4-ids-planner2-canonical",
+   "kind": "repo",
+   "call": "listed_p4_ids:canonical_id",
+   "text": "EC_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; planner: opt after a one-part name not ending in a digit",
+   "before": "EC",
+   "expect": "EC"
+  },
+  {
+   "id": "p4-ids-planner2-planner",
+   "kind": "repo",
+   "call": "listed_p4_ids:planner_id",
+   "text": "EC_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; planner: opt after a one-part name not ending in a digit",
+   "before": "EC_opt",
+   "expect": "EC_opt"
+  },
+  {
+   "id": "p4-ids-planner2-engine",
+   "kind": "repo",
+   "call": "listed_p4_ids:engine_id",
+   "text": "EC_opt.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; planner: opt after a one-part name not ending in a digit",
+   "before": "EC",
+   "expect": "EC"
+  },
+  {
+   "id": "p4-ids-planner3-canonical",
+   "kind": "corpus",
+   "call": "listed_p4_ids:canonical_id",
+   "text": "1_dia_opt_rev1_freq_B3LYP-D3-D3_optimized_supercel222.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case FREQ@ids; planner: opt after a name of two or more parts (the planner lacks the calc-type line)",
+   "before": "1_dia",
+   "expect": "1_dia"
+  },
+  {
+   "id": "p4-ids-planner3-planner",
+   "kind": "corpus",
+   "call": "listed_p4_ids:planner_id",
+   "text": "1_dia_opt_rev1_freq_B3LYP-D3-D3_optimized_supercel222.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case FREQ@ids; planner: opt after a name of two or more parts (the planner lacks the calc-type line)",
+   "before": "1_dia_opt_rev1",
+   "expect": "1_dia_opt_rev1"
+  },
+  {
+   "id": "p4-ids-planner3-engine",
+   "kind": "corpus",
+   "call": "listed_p4_ids:engine_id",
+   "text": "1_dia_opt_rev1_freq_B3LYP-D3-D3_optimized_supercel222.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case FREQ@ids; planner: opt after a name of two or more parts (the planner lacks the calc-type line)",
+   "before": "1_dia_opt_rev1_freq",
+   "expect": "1_dia_opt_rev1_freq"
+  },
+  {
+   "id": "p4-ids-engine1-canonical",
+   "kind": "corpus",
+   "call": "listed_p4_ids:canonical_id",
+   "text": "1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case BAND@ids; engine: technical parts without BULK/OPTGEOM/CRYSTAL/PBE/B3LYP (its keyword cut does not run)",
+   "before": "1LiFSI-1DEC-conf1",
+   "expect": "1LiFSI-1DEC-conf1"
+  },
+  {
+   "id": "p4-ids-engine1-planner",
+   "kind": "corpus",
+   "call": "listed_p4_ids:planner_id",
+   "text": "1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case BAND@ids; engine: technical parts without BULK/OPTGEOM/CRYSTAL/PBE/B3LYP (its keyword cut does not run)",
+   "before": "1LiFSI-1DEC-conf1",
+   "expect": "1LiFSI-1DEC-conf1"
+  },
+  {
+   "id": "p4-ids-engine1-engine",
+   "kind": "corpus",
+   "call": "listed_p4_ids:engine_id",
+   "text": "1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case BAND@ids; engine: technical parts without BULK/OPTGEOM/CRYSTAL/PBE/B3LYP (its keyword cut does not run)",
+   "before": "1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized",
+   "expect": "1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized"
+  },
+  {
+   "id": "p4-ids-engine2-canonical",
+   "kind": "corpus",
+   "call": "listed_p4_ids:canonical_id",
+   "text": "1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized_band.d3",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case BAND@ids; engine: a calc part that is not the last part (it strips one suffix from the end only)",
+   "before": "1_dia",
+   "expect": "1_dia"
+  },
+  {
+   "id": "p4-ids-engine2-planner",
+   "kind": "corpus",
+   "call": "listed_p4_ids:planner_id",
+   "text": "1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized_band.d3",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case BAND@ids; engine: a calc part that is not the last part (it strips one suffix from the end only)",
+   "before": "1_dia_opt_rev1",
+   "expect": "1_dia_opt_rev1"
+  },
+  {
+   "id": "p4-ids-engine2-engine",
+   "kind": "corpus",
+   "call": "listed_p4_ids:engine_id",
+   "text": "1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized_band.d3",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case BAND@ids; engine: a calc part that is not the last part (it strips one suffix from the end only)",
+   "before": "1_dia_opt_rev1_sp",
+   "expect": "1_dia_opt_rev1_sp"
+  },
+  {
+   "id": "p4-ids-engine3-canonical",
+   "kind": "repo",
+   "call": "listed_p4_ids:canonical_id",
+   "text": "4LG_AA_doss.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; engine: the .out/.cif extension stays (it strips only .d12/.d3)",
+   "before": "4LG_AA",
+   "expect": "4LG_AA"
+  },
+  {
+   "id": "p4-ids-engine3-planner",
+   "kind": "repo",
+   "call": "listed_p4_ids:planner_id",
+   "text": "4LG_AA_doss.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; engine: the .out/.cif extension stays (it strips only .d12/.d3)",
+   "before": "4LG_AA",
+   "expect": "4LG_AA"
+  },
+  {
+   "id": "p4-ids-engine3-engine",
+   "kind": "repo",
+   "call": "listed_p4_ids:engine_id",
+   "text": "4LG_AA_doss.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "item 8 case suite@ids; engine: the .out/.cif extension stays (it strips only .d12/.d3)",
+   "before": "4LG_AA_doss.out",
+   "expect": "4LG_AA_doss.out"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/workflow/planner.py WorkflowPlanner.create_clean_material_id",
+   "why": "differs from the canonical rule on 41 of 437 .d12 names (its only input); its value names the copied deck, the stored id is equal for all 437; gate I (Marcus) decides delegate or keep"
+  },
+  {
+   "site": "mace/workflow/engine.py WorkflowEngine.extract_core_material_name",
+   "why": "differs from the canonical rule on 1,236 of 1,805 file names, but its input in the code is a stored canonical id, which it returns unchanged for all item-8 ids; gate I (Marcus) decides delegate or keep"
+  },
+  {
+   "site": "mace/database/populate_completed_jobs.py distinct_material_id",
+   "why": "the path-hash fallback id; B18, W11 P4-D2 after gate I"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "c2060029 (refactor/117-int, W10 base)",
+  "source": "golden item 8 artifacts of P4-D's check run (equal to INT-W9 run1); P4-D's gate I script (gen_gate_i.py, not committed)",
+  "names": 1805,
+  "rule_errors": 0,
+  "planner_unequal": 204,
+  "planner_unequal_d12": 41,
+  "d12_names": 437,
+  "engine_unequal": 1236,
+  "planner_causes": {
+   "P1": 146,
+   "P3": 44,
+   "P2": 14
+  },
+  "engine_causes": {
+   "E2": 941,
+   "E1": 183,
+   "E3": 68,
+   "E4": 44
+  },
+  "composed_id_probe": "canonical(planner(n)+'_opt.d12') == canonical(canonical(n)+'_opt.d12') == canonical(n) for all 437 .d12 names (unequal 0, 0)",
+  "d12_copy_collisions_planner_vs_canonical": {
+   "BAND": [
+    0,
+    0
+   ],
+   "FREQ": [
+    0,
+    0
+   ],
+   "OPT": [
+    1,
+    5
+   ],
+   "SP": [
+    4,
+    5
+   ],
+   "suite": [
+    5,
+    11
+   ]
+  },
+  "engine_on_canonical_ids_changed": "0 of 218 distinct item-8 canonical ids",
+  "canonical_on_canonical_ids_changed": [
+   [
+    "3.4^2T137",
+    "3"
+   ],
+   [
+    "3.4^2T137_rev1",
+    "3"
+   ],
+   [
+    "3.4^9T2",
+    "3"
+   ]
+  ],
+  "corpus_and_example_db_ids": [
+   [
+    "test/BAND/materials.db",
+    66,
+    0,
+    []
+   ],
+   [
+    "test/SP/materials.db",
+    66,
+    0,
+    []
+   ],
+   [
+    "test/FREQ/materials.db",
+    66,
+    0,
+    []
+   ],
+   [
+    "test/OPT/materials.db",
+    65,
+    0,
+    []
+   ],
+   [
+    "test/ECH3POT3/materials.db",
+    0,
+    0,
+    []
+   ],
+   [
+    "examples/gui/materials.db",
+    5,
+    0,
+    [
+     [
+      "graphene_slab",
+      "graphene"
+     ]
+    ]
+   ]
+  ]
+ }
+}

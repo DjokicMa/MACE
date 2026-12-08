@@ -1,0 +1,22 @@
+data_ammonia
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 15.000000
+_cell_length_b 15.000000
+_cell_length_c 15.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+N1 N 0.486666666667 0.506666666667 0.473333333333
+H1 H 0.452519047496 0.549188309596 0.513094626471
+H2 H 0.443781137615 0.486384809175 0.425327207692
+H3 H 0.534406841756 0.543087315243 0.442519010622

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "id": "P5-mem",
+  "status": "listed",
+  "phase": "P5",
+  "wp": "P5-B",
+  "title": "a step's memory key is written in its own form",
+  "what_changes": "mace.submission.site.memory_line, which all four job-script editors call first for the template's memory line (the workflow executor, the workflow planner, and mace submit -i for .d12 and .d3), answered only when the resources carry mem_form; without it each editor kept the template line's own form. So a step whose resources hold the other memory key and no mem_form lost it (audit RW6-09; site.py:1500-1512, executor.py:290-291, planner.py:4636-4646, properties.py:360-368, crystal.py:366-372 at a5c55bbe, the same lines at b2eb67b9): on the properties template a BAND/DOSS step's memory_per_cpu 3G was written as the template's --mem=80G by the executor (the planner kept the template line; properties.create_custom_slurm_script raised KeyError 'memory'), and on the SCF template an OPT/SP step's memory 9G became --mem-per-cpu=5G (crystal.create_custom_slurm_script raised KeyError 'memory_per_cpu'). Now, without mem_form, a step holding exactly one of memory / memory_per_cpu gets that key's directive (--mem=<memory> or --mem-per-cpu=<memory_per_cpu>); with mem_form, or with both or neither key, the answer is as before. The reachable path is `mace workflow --execute` on a plan whose step resources were edited by hand (P5-B step 0: no MACE version writes the other key without mem_form; mace workflow --spec, the GUI and the site's [resources] set mem_form). Plans the planner writes carry the template's own key, whose line is unchanged.",
+  "upgrading": "Workflow and `mace submit -i` job scripts now use the memory setting a step carries: a properties step with a per-CPU memory value gets `--mem-per-cpu`, and a calculation step with a total memory value gets `--mem`, where both used the template's own form and value before.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-31",
+    "quote": "Fix both (Recommended)",
+    "question": "Memory setting bug (P5-B). In older or hand-edited workflow plans, a step's memory setting is silently replaced when it's written in the other form than the job template uses. Example: a BAND/DOSS step set to '3G per CPU' is submitted with the template's '80G total'; an OPT/SP step set to '9G total' gets '5G per CPU'. Plans made by `mace workflow --spec` or the GUI are not affected. What should MACE do?",
+    "option": "Fix both (Recommended): Each step keeps its own memory form and value. Listed as a behavior change with an Upgrading note. (Other options as sent: \"Fix BAND/DOSS only\": Only the properties (D3) steps keep their own setting; OPT/SP stay as today. \"Keep as is\": No change in 1.1.7.)",
+    "answered_at": "2026-10-31T19:37:57Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md thirteenth round, P5-mem (AskUserQuestion asked 2026-10-31T19:34:22Z, machine W session 19e80dac); briefs/W11/CRT-W11.md section 4"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "prop-line-per-cpu-only",
+      "kind": "constructed",
+      "call": "listed_p5_mem:mem_line",
+      "text": "{\"line\": \"echo '#SBATCH --mem=80G' >> $1.sh\", \"resources\": {\"ntasks\": 4, \"memory_per_cpu\": \"3G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "submit_prop.sh's memory line, memory_per_cpu only, no mem_form",
+      "before": null,
+      "expect": "echo '#SBATCH --mem-per-cpu=3G' >> $1.sh"
+    },
+    {
+      "id": "prop-line-memory-only",
+      "kind": "constructed",
+      "call": "listed_p5_mem:mem_line",
+      "text": "{\"line\": \"echo '#SBATCH --mem=80G' >> $1.sh\", \"resources\": {\"ntasks\": 4, \"memory\": \"40G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "submit_prop.sh's memory line, memory only (a planner plan's key): the same line every editor wrote before",
+      "before": null,
+      "expect": "echo '#SBATCH --mem=40G' >> $1.sh"
+    },
+    {
+      "id": "scf-line-memory-only",
+      "kind": "constructed",
+      "call": "listed_p5_mem:mem_line",
+      "text": "{\"line\": \"echo '#SBATCH --mem-per-cpu=5G' >> $1.sh\", \"resources\": {\"ntasks\": 4, \"memory\": \"9G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "submitcrystal23.sh's memory line, memory only, no mem_form",
+      "before": null,
+      "expect": "echo '#SBATCH --mem=9G' >> $1.sh"
+    },
+    {
+      "id": "scf-line-per-cpu-only",
+      "kind": "constructed",
+      "call": "listed_p5_mem:mem_line",
+      "text": "{\"line\": \"echo '#SBATCH --mem-per-cpu=5G' >> $1.sh\", \"resources\": {\"ntasks\": 4, \"memory_per_cpu\": \"3G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "submitcrystal23.sh's memory line, memory_per_cpu only (a planner plan's key): the same line every editor wrote before",
+      "before": null,
+      "expect": "echo '#SBATCH --mem-per-cpu=3G' >> $1.sh"
+    },
+    {
+      "id": "both-keys-unchanged",
+      "kind": "constructed",
+      "call": "listed_p5_mem:mem_line",
+      "text": "{\"line\": \"echo '#SBATCH --mem=80G' >> $1.sh\", \"resources\": {\"memory\": \"40G\", \"memory_per_cpu\": \"3G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "both keys, no mem_form: unchanged (the editor's own rule)",
+      "before": null,
+      "expect": null
+    },
+    {
+      "id": "mem-form-unchanged",
+      "kind": "constructed",
+      "call": "listed_p5_mem:mem_line",
+      "text": "{\"line\": \"echo '#SBATCH --mem=80G' >> $1.sh\", \"resources\": {\"memory\": \"40G\", \"memory_per_cpu\": \"3G\", \"mem_form\": \"mem_per_cpu\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "mem_form set (a spec, the GUI or the site's [resources]): unchanged",
+      "before": "echo '#SBATCH --mem-per-cpu=3G' >> $1.sh",
+      "expect": "echo '#SBATCH --mem-per-cpu=3G' >> $1.sh"
+    },
+    {
+      "id": "executor-band-per-cpu",
+      "kind": "constructed",
+      "call": "listed_p5_mem:executor_mem",
+      "text": "{\"kind\": \"prop\", \"resources\": {\"ntasks\": 4, \"walltime\": \"1:00:00\", \"memory_per_cpu\": \"3G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the workflow executor's copy of submit_prop.sh for a step with memory_per_cpu 3G and no mem_form",
+      "before": "echo '#SBATCH --mem=80G' >> $1.sh",
+      "expect": "echo '#SBATCH --mem-per-cpu=3G' >> $1.sh"
+    },
+    {
+      "id": "executor-scf-total",
+      "kind": "constructed",
+      "call": "listed_p5_mem:executor_mem",
+      "text": "{\"kind\": \"scf\", \"resources\": {\"ntasks\": 4, \"walltime\": \"1:00:00\", \"memory\": \"9G\"}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the mirror case: the executor's copy of submitcrystal23.sh for a step with memory 9G and no mem_form",
+      "before": "echo '#SBATCH --mem-per-cpu=5G' >> $1.sh",
+      "expect": "echo '#SBATCH --mem=9G' >> $1.sh"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "the editors' other #SBATCH branches (ntasks, nodes, walltime, account, constraint): planner.apply_script_customizations, executor.apply_script_customizations and apply_constraint, crystal/properties.create_custom_slurm_script, queue/manager.py's walltime line",
+      "why": "not memory directives; their single owner is P5-E's (W19)"
+    },
+    {
+      "site": "mace/workflow/common/constants.py SLURM_RESOURCE_DEFAULTS",
+      "why": "per-type sizes, each in its template's own form; no value changes"
+    },
+    {
+      "site": "mace/run_mace.py:316-335",
+      "why": "per-type defaults in the SCF template's own form (memory_per_cpu); no value changes"
+    },
+    {
+      "site": "a double-quoted echo \"#SBATCH --mem...\" line and a bare #SBATCH line",
+      "why": "memory_line answers only for the shipped templates' single-quoted lines, as before"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "defect": "P5-B step 0 (machine W, job 20200129, wsbox py3.12): executor.apply_script_customizations on the shipped templates at a5c55bbe and at b2eb67b9 (identical answers): prop template + {ntasks 4, walltime 1:00:00, memory_per_cpu 3G} -> echo '#SBATCH --mem=80G' >> $1.sh, properties.create_custom_slurm_script -> KeyError 'memory'; scf template + {memory 9G} -> --mem-per-cpu=5G, crystal.create_custom_slurm_script -> KeyError 'memory_per_cpu'; with mem_form set both give the step's own line",
+    "real_path": "mace workflow --quick-start --workflow full_electronic, the plan's BAND_3 step edited to memory_per_cpu 3G and OPT_1 to memory 9G (no mem_form), then mace workflow --execute (fake SLURM): at a5c55bbe workflow_scripts/submit_prop_band_3.sh kept --mem=80G and the submitted OPT job script had #SBATCH --mem-per-cpu=5G (tests/test_p5b_site_owners.py::test_hand_edited_plan_through_workflow_execute). No MACE version writes the other key without mem_form: the planner's submit_prop.sh default is memory (v1.1.1-v1.1.6 and a5c55bbe), its -i editor keeps the template's key, and spec.py/_set_resources and site.overlay_resources set mem_form (since 1.1.5).",
+    "golden": "items 4 and 10: every case same with this change (repo-only items; item 4's ws_res cases set mem_form)",
+    "corpus": "none: no plan or job script in test/ is read (the corpus holds outputs and decks)"
+  }
+}

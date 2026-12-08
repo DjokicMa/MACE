@@ -1,0 +1,211 @@
+{
+ "schema": 1,
+ "id": "P6-PH-phonon-supercell",
+ "status": "listed",
+ "phase": "P6",
+ "wp": "P6-PH",
+ "title": "A \"High-symmetry points only\" phonon deck's supercell is a choice: auto (the smallest that makes the path's points exact), 1 1 1 (the default until a diamond run) or any",
+ "what_changes": "After \"High-symmetry points only\" (opt2d12 template 8, phonon dispersion, band structure type 2; the planner's FREQ \"3. High-symmetry points only\"), opt2d12 and the planner ask \"Supercell [auto: the smallest that makes the path's points exact; 1 1 1: Γ only; or n1 n2 n3] [1 1 1]\"; Calculation Setup answers it with its Phonon supercell row (freq_settings.scelphono), the workflow builder offers a Phonon supercell field on a FREQ step with the phonon band structure template (the spec's frequency_settings.scelphono), and a plan's or settings file's frequency_settings.scelphono takes \"auto\", [n1, n2, n3] or a 3x3 matrix. Every surface stores the choice; \"auto\" is resolved when the deck is written (d12_calc_freq.exact_path_supercell: per periodic axis the lcm of the reduced denominators of the BANDS path's primitive fractional coordinates, CRYSTAL23 manual p. 73 and eq. 8.24 p. 233), the deck carries the matrix, and the CLI prints it with the supercell's atom count (\"auto → 2 4 4 (64 atoms)\" for diamond). A supercell choice is offered (auto computes the smallest exact one); 1 1 1 stays the default until a diamond run (P6-HPCC, job 20398058): with Enter, and in every non-interactive, --config-file and --shared-settings run, the deck is unchanged (B4's). A 1.1.6/W13 settings file with scelphono [1, 1, 1] keeps 1x1x1. The default flip to auto is a later one-line follow-up after the run passes.",
+ "upgrading": "opt2d12 and the workflow planner ask one more question after \"High-symmetry points only\": the phonon supercell (auto, the smallest that makes the path's points exact, e.g. 2×4×4 = 64 atoms for diamond; or n1 n2 n3). Enter keeps 1 1 1 and today's Γ-only deck; scripted answers need one more line.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-03",
+  "answered_at": "2026-11-03T18:01:35.053Z",
+  "quote": "Round 27 item 12 (2026-11-03T17:22:12.810Z): \"b should be default\". Round 28 item 2 (2026-11-03T18:01:35.053Z): \"we should always be able to adjust everything, so what the heck are you even asking me, of course people should be able to modify the default behavior in the job or workflow, whether it automatically creates the minimum supercell to get meaninfugl results or keeps it as is is up to the user.\"",
+  "source": "MARCUS_RULINGS.md twenty-seventh round, row 12 (option (b) of briefs/W13/REVIEW.md:221, \"after one diamond test run\") and twenty-eighth round, item 2 and its high-symmetry row; workstation session c540d610, uuids e0101dab-0e51-40fd-80c0-9a0999693b2e and a5819f43-e6a8-4530-b614-57ea790565bf. The diamond run was approved on a buy-in account in the thirtieth round and is pending, so this pin is P6-PH's fallback (c): the choice without the default flip"
+ },
+ "golden": {
+  "item_09": [
+   "known__cif2d12@exclusive",
+   "known__opt2d12@exclusive",
+   "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_High-symmetry_points_only__quick_check_=2"
+  ],
+  "item_10": [
+   "schema@json",
+   "setup_tables@json"
+  ]
+ },
+ "cases": [
+  {
+   "id": "rule-diamond",
+   "kind": "constructed",
+   "call": "test_p6ph_phonon_supercell:pin_auto_supercell",
+   "text": "BANDS\n4 1\n4\n2 0 2 0 0 0\n0 0 0 2 2 2\n2 2 2 2 1 3\n2 1 3 0 0 0\nENDFREQ",
+   "text_file": null,
+   "args": [
+    "CRYSTAL"
+   ],
+   "kwargs": {},
+   "note": "B4 opt2d12-3d-high-symmetry's BANDS: X (1/2,0,1/2), L (1/2,1/2,1/2), W (1/2,1/4,3/4) -> diag(2,4,4), 32 cells, 64 atoms (hand calculation, P6-PH.md §0.6)",
+   "before": null,
+   "expect": [
+    2,
+    0,
+    0,
+    0,
+    4,
+    0,
+    0,
+    0,
+    4
+   ]
+  },
+  {
+   "id": "rule-hbn-slab",
+   "kind": "constructed",
+   "call": "test_p6ph_phonon_supercell:pin_auto_supercell",
+   "text": "BANDS\n6 1\n2\n3 0 0 0\n0 0 2 2\nENDFREQ",
+   "text_file": null,
+   "args": [
+    "SLAB"
+   ],
+   "kwargs": {},
+   "note": "B4 opt2d12-2d-high-symmetry's BANDS 6 1: M (1/2,0), K (1/3,1/3) -> 6 and 3 in the plane",
+   "before": null,
+   "expect": [
+    6,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "rule-polyacetylene-polymer",
+   "kind": "constructed",
+   "call": "test_p6ph_phonon_supercell:pin_auto_supercell",
+   "text": "BANDS\n2 1\n1\n0 1\nENDFREQ",
+   "text_file": null,
+   "args": [
+    "POLYMER"
+   ],
+   "kwargs": {},
+   "note": "B4 opt2d12-1d-high-symmetry's BANDS 2 1: X = 1/2 along the chain -> 2",
+   "before": null,
+   "expect": [
+    2,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "opt2d12-3d-enter",
+   "kind": "suite",
+   "call": "test_p6ph_phonon_supercell:pin_opt2d12_high_symmetry",
+   "text": "",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "Enter: the default stays 1 1 1 (fallback (c)); B4's deck",
+   "before": [
+    "SCELPHONO",
+    "1 0 0",
+    "0 1 0",
+    "0 0 1",
+    "FREQCALC",
+    "NOINTENS",
+    "DISPERSION",
+    "BANDS",
+    "4 1",
+    "4",
+    "2 0 2 0 0 0",
+    "0 0 0 2 2 2",
+    "2 2 2 2 1 3",
+    "2 1 3 0 0 0",
+    "ENDFREQ"
+   ],
+   "expect": [
+    "SCELPHONO",
+    "1 0 0",
+    "0 1 0",
+    "0 0 1",
+    "FREQCALC",
+    "NOINTENS",
+    "DISPERSION",
+    "BANDS",
+    "4 1",
+    "4",
+    "2 0 2 0 0 0",
+    "0 0 0 2 2 2",
+    "2 2 2 2 1 3",
+    "2 1 3 0 0 0",
+    "ENDFREQ"
+   ]
+  },
+  {
+   "id": "opt2d12-3d-auto",
+   "kind": "suite",
+   "call": "test_p6ph_phonon_supercell:pin_opt2d12_high_symmetry",
+   "text": "auto",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "auto: B4's deck with only the SCELPHONO rows changed (byte-identical to P6-HPCC's run deck, sha256 8d592f9a…, by the planner route)",
+   "before": [
+    "SCELPHONO",
+    "1 0 0",
+    "0 1 0",
+    "0 0 1",
+    "FREQCALC",
+    "NOINTENS",
+    "DISPERSION",
+    "BANDS",
+    "4 1",
+    "4",
+    "2 0 2 0 0 0",
+    "0 0 0 2 2 2",
+    "2 2 2 2 1 3",
+    "2 1 3 0 0 0",
+    "ENDFREQ"
+   ],
+   "expect": [
+    "SCELPHONO",
+    "2 0 0",
+    "0 4 0",
+    "0 0 4",
+    "FREQCALC",
+    "NOINTENS",
+    "DISPERSION",
+    "BANDS",
+    "4 1",
+    "4",
+    "2 0 2 0 0 0",
+    "0 0 0 2 2 2",
+    "2 2 2 2 1 3",
+    "2 1 3 0 0 0",
+    "ENDFREQ"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "d12_calc_freq.get_advanced_frequency_settings, the full-dispersion branches (templates 6, 7, custom mode 2's \"Select supercell method\")",
+   "why": "their [2, 2, 2] default was not ruled; unchanged"
+  },
+  {
+   "site": "tests/data/listed_changes/B4.json",
+   "why": "its what_changes stays the W13 record; this pin supersedes it for the high-symmetry supercell only"
+  },
+  {
+   "site": "d12_calc_freq.phonon_dispersion_refusal (MOLECULE, slab in-plane, polymer chain)",
+   "why": "the dimension rules stand; auto honors them (a slab's matrix is in-plane, a polymer's along the chain)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "step0_archetypes": "~/scratch/mace-claude-scratch/p6-ph/step0_archetypes.txt: SOD diag(4,4,4) 1,152 atoms; diamond diag(2,4,4) 64; hBN diag(6,3) 36; polyacetylene 2, 8 atoms; EC refused",
+  "hpcc_deck": "the branch's planner auto deck through the workflow engine equals P6-HPCC's submitted run deck m117p6_dia_hs.d12 byte for byte (sha256 8d592f9acc0a000c48e86474f6f85ecaede6f88969b7b1b9a536eaf593a618c0)",
+  "diamond_run": "P6-HPCC job 20398058 on a buy-in account (round 30), pending; the flip waits for its verdict"
+ }
+}

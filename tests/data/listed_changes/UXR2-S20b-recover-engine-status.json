@@ -1,0 +1,143 @@
+{
+ "schema": 1,
+ "id": "UXR2-S20b-recover-engine-status",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-u2",
+ "title": "mace recover and mace engine --action status end with 2 for what they do not know; mace workflow --cancel answered no ends with 0",
+ "what_changes": "mace recover --calc-id or --errors naming a calculation or error class it does not know, or a calculation that has not failed, printed \"No failed calculations to recover.\" and ended with 0; mace engine --action status --material-id <unknown> ended with 1 and a traceback; mace workflow --cancel answered no ended with 1. Each now says what it did not find in one sentence and ends with 2, and answering no ends with 0. mace workflow --spec with a step key past the sequence (a TRANSPORT step with relaxation_time: auto and SP_7 in a five-step workflow) ended with 1 and an IndexError traceback (1.1.6 the same); it is refused with 2 and one line naming the key.",
+ "upgrading": "`mace recover` and `mace engine --action status`: 2 for a calculation, an error class or a material they do not know, and for a calculation that has not failed. Answering no to `mace workflow --cancel`: 0. `mace workflow --spec` naming a step past the last one: 2.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the six groups of exit-status changes accepted, the wording delegated (S-20b; its bracketed clause on `mace workflow --spec` stays: UXR2-z's step 0 measured 1.1.6's exit 1)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "recover-unknown-calc",
+   "kind": "constructed",
+   "call": "listed_uxr2_w3:recover_unknown",
+   "text": "nope",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    0,
+    true
+   ],
+   "expect": [
+    2,
+    false
+   ]
+  },
+  {
+   "id": "engine-unknown-material",
+   "kind": "constructed",
+   "call": "listed_uxr2_w3:engine_unknown",
+   "text": "diamond",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    1,
+    true
+   ],
+   "expect": [
+    2,
+    false
+   ]
+  },
+  {
+   "id": "workflow-spec-step-past-the-last",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "workflow --spec spec.json",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif",
+      "diamond_opt.cif"
+     ]
+    ],
+    "write": {
+     "spec.json": "{\"version\": 1, \"inputs\": {\"type\": \"cif\", \"files\": [\"diamond_opt.cif\"]}, \"sequence\": [\"OPT\", \"SP\", \"TRANSPORT\", \"BAND\", \"DOSS\"], \"steps\": {\"TRANSPORT_3\": {\"overrides\": {\"relaxation_time\": \"auto\"}}, \"SP_7\": {}}}"
+    },
+    "look": [
+     "Traceback",
+     "steps.SP_7: names step 7; the workflow has 5 steps"
+    ]
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     false,
+     true
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace recover on a database with no failed row",
+   "why": "\"No failed calculations to recover.\" and 0 as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 20, 21, 23, 25 (measured); row 51 measured by UXR2-z's step 0 (1.1.6: 1, an IndexError traceback)",
+  "commits": "test f3c12ec99, fix 1a0079033 (UXR2-u2), merged in 75ee933a5; mace workflow --spec: test 38055df33, fix c33be6f5c (UXR2-z row 8), merged in 8585999dd (UXR2-z)",
+  "tests": [
+   "tests/test_uxr2_u2_recover.py",
+   "tests/test_uxr2_u2_engine.py",
+   "tests/test_uxr2_u2_workflow.py",
+   "tests/test_uxr2_z_spec_keys.py"
+  ],
+  "exit_status": [
+   {
+    "command": "mace recover --calc-id nope; --errors bogus",
+    "case": "unknown calculation or class",
+    "1.1.6": 0,
+    "after": 2
+   },
+   {
+    "command": "mace recover --calc-id <an id that is not failed>",
+    "case": "a row that has not failed",
+    "1.1.6": 0,
+    "after": 2
+   },
+   {
+    "command": "mace workflow --cancel ID",
+    "case": "answered n",
+    "1.1.6": 1,
+    "after": 0
+   },
+   {
+    "command": "mace engine --action status --material-id <unknown>",
+    "case": "unknown material",
+    "1.1.6": 1,
+    "after": 2
+   },
+   {
+    "command": "mace workflow --spec FILE",
+    "case": "a step key past the sequence (SP_7 in five steps)",
+    "1.1.6": 1,
+    "after": 2
+   }
+  ],
+  "sentence": "S-20b"
+ }
+}

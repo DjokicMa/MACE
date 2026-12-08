@@ -1,7 +1,7 @@
 """The charged-system config keys reach the options cif2d12 and opt2d12 read, and bad values stop early."""
 import pytest
 
-from d12_config import apply_config_to_options, config_to_cif_options, validate_d12_config
+from mace.codes.crystal.d12.d12_config import apply_config_to_options, config_to_cif_options, validate_d12_config
 
 BASE = {"calculation_type": "SP", "method": "DFT", "functional": "HSESOL3C", "basis_set": "SOLDEF2MSVP",
         "basis_set_type": "INTERNAL", "dimensionality": "MOLECULE",

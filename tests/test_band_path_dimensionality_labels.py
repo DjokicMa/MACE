@@ -21,7 +21,7 @@ import pytest
 from conftest import REPO_ROOT
 
 sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-import d3_band_path as kp  # noqa: E402
+from mace.codes.crystal.d3 import d3_band_path as kp  # noqa: E402
 
 SLAB = REPO_ROOT / "examples" / "gui" / "outputs" / "graphene_slab_sp.out"
 POLY = REPO_ROOT / "tests" / "data" / "low_dim_groups" / "polyyne_rg4.out"

@@ -1,0 +1,331 @@
+{
+ "l11_higher": {
+  "cif": "l11_higher",
+  "deck": "layer group 11 named on a slab that is layer group 23 (p m m 2), the CIF listing group 11's two operators; written the same before and now",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": true
+ },
+ "l11_ok": {
+  "cif": "l11_ok",
+  "deck": "layer group 11 named",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": true
+ },
+ "l11_shift": {
+  "cif": "l11_shift",
+  "deck": "layer group 11 named",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": false
+ },
+ "l11_turned": {
+  "cif": "l11_turned",
+  "deck": "layer group 11 named",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": false
+ },
+ "l20_cry": {
+  "cif": "l20_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 111); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l20_std": {
+  "cif": "l20_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l27_cry": {
+  "cif": "l27_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 126); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l27_std": {
+  "cif": "l27_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l28_cry": {
+  "cif": "l28_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 131); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l28_std": {
+  "cif": "l28_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l29_cry": {
+  "cif": "l29_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 130); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l29_std": {
+  "cif": "l29_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l30_cry": {
+  "cif": "l30_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 139); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l30_std": {
+  "cif": "l30_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l31_cry": {
+  "cif": "l31_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 157); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l31_std": {
+  "cif": "l31_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l32_cry": {
+  "cif": "l32_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 135); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l32_std": {
+  "cif": "l32_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l33_cry": {
+  "cif": "l33_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 145); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l33_std": {
+  "cif": "l33_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l34_cry": {
+  "cif": "l34_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 152); local orbit check True",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": true
+ },
+ "l34_std": {
+  "cif": "l34_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 12,
+  "source_atoms": 12,
+  "is_source": false
+ },
+ "l35_cry": {
+  "cif": "l35_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 188); local orbit check True",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": true
+ },
+ "l35_std": {
+  "cif": "l35_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": false
+ },
+ "l36_cry": {
+  "cif": "l36_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 194); local orbit check True",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": true
+ },
+ "l36_std": {
+  "cif": "l36_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": false
+ },
+ "l52_cry": {
+  "cif": "l52_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 360); local orbit check True",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": true
+ },
+ "l52_std": {
+  "cif": "l52_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": false
+ },
+ "l54_cry": {
+  "cif": "l54_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 367); local orbit check True",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": true
+ },
+ "l54_std": {
+  "cif": "l54_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": false
+ },
+ "l61_half": {
+  "cif": "l61_half",
+  "deck": "layer group 61 named; layer centered at z = 0.5",
+  "built": 48,
+  "source_atoms": 48,
+  "is_source": true
+ },
+ "l61_z03": {
+  "cif": "l61_z03",
+  "deck": "layer group 61 named; layer centered at z = 0.3",
+  "built": 48,
+  "source_atoms": 48,
+  "is_source": false
+ },
+ "l62_cry": {
+  "cif": "l62_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 403); local orbit check True",
+  "built": 48,
+  "source_atoms": 48,
+  "is_source": true
+ },
+ "l62_std": {
+  "cif": "l62_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 48,
+  "source_atoms": 48,
+  "is_source": false
+ },
+ "l64_cry": {
+  "cif": "l64_cry",
+  "deck": "carried into CRYSTAL's axes (Hall 409); local orbit check True",
+  "built": 48,
+  "source_atoms": 48,
+  "is_source": true
+ },
+ "l64_std": {
+  "cif": "l64_std",
+  "deck": "spglib's standard layer setting, as the base writes it under the named group",
+  "built": 48,
+  "source_atoms": 48,
+  "is_source": false
+ },
+ "mol_cno_116": {
+  "cif": "mol_cno",
+  "deck": "as the base (and 1.1.6) writes it",
+  "built": 3,
+  "source_atoms": 24,
+  "is_source": false
+ },
+ "mol_cno_fix": {
+  "cif": "mol_cno",
+  "deck": "every atom of the cell (the base's P1 route: what the fix writes)",
+  "built": 24,
+  "source_atoms": 24,
+  "is_source": true
+ },
+ "mol_oh2_116": {
+  "cif": "mol_oh2",
+  "deck": "as the base (and 1.1.6) writes it",
+  "built": 2,
+  "source_atoms": 3,
+  "is_source": false
+ },
+ "mol_oh2_fix": {
+  "cif": "mol_oh2",
+  "deck": "every atom of the cell (the base's P1 route: what the fix writes)",
+  "built": 3,
+  "source_atoms": 3,
+  "is_source": true
+ },
+ "rod1_116": {
+  "cif": "rod3",
+  "deck": "rod group 1 named, as the base writes it",
+  "built": 3,
+  "source_atoms": 6,
+  "is_source": false
+ },
+ "rod1_fix": {
+  "cif": "rod3",
+  "deck": "every atom (P1 route)",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": true
+ },
+ "rod3_116": {
+  "cif": "rod3",
+  "deck": "as the base (and 1.1.6) writes it",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": false
+ },
+ "rod3_fix": {
+  "cif": "rod3",
+  "deck": "hand edit of the base's deck: y and z as the minimum image about the origin",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": true
+ },
+ "rod3_half_116": {
+  "cif": "rod3_half",
+  "deck": "the same chain on y = z = 1/2, as the base writes it (the fix refuses it)",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": false
+ },
+ "slab1_116": {
+  "cif": "l11_ok",
+  "deck": "layer group 1 named, as the base writes it",
+  "built": 3,
+  "source_atoms": 6,
+  "is_source": false
+ },
+ "slab1_fix": {
+  "cif": "l11_ok",
+  "deck": "every atom (P1 route)",
+  "built": 6,
+  "source_atoms": 6,
+  "is_source": true
+ }
+}

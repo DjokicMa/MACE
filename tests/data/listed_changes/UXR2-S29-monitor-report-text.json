@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "id": "UXR2-S29-monitor-report-text",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-u1",
+ "title": "mace monitor --action report prints text and writes a file only with --output",
+ "what_changes": "mace monitor --action report printed a Python dictionary and always wrote system_report_<time>.json into the current folder. It now prints a text summary (the dashboard's rows, the overall state, each recommendation with its cause) and writes the report as JSON only to the file --output names; exit status 0 as before.",
+ "upgrading": "`mace monitor --action report` prints its summary as text and writes a file only with `--output FILE`; 1.1.6 printed a Python dictionary and always wrote `system_report_<time>.json`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-29)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "report-in-a-folder",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "monitor --action report",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "{'"
+    ],
+    "glob": "system_report_*"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     true
+    ],
+    "files": [
+     "system_report_20261126_171606.json"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace monitor --action report --output FILE",
+   "why": "it writes the JSON report there"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/queue/monitor.py:1066-1071, as at the wave base (the case's before, measured at 7bd38de21: a dictionary printed and one system_report_<time>.json written)",
+  "commits": "test c25bda96e, fix c7d74ff35 (UXR2-u1), merged in 257d4cac0",
+  "tests": [
+   "tests/test_uxr2_u1_monitor_report.py"
+  ],
+  "before_note": "the file name in the case's before carries the time it was measured",
+  "sentence": "S-29"
+ }
+}

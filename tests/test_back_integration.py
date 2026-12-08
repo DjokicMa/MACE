@@ -7,15 +7,11 @@ Run under pytest (collected as ``test_back_integration``) or standalone:
 import sys
 from pathlib import Path
 
-# Make Crystal_d12/ importable whether run via pytest or standalone (python tests/test_back_integration.py).
-_D12 = str(Path(__file__).resolve().parent.parent / "Crystal_d12")
-if _D12 not in sys.path:
-    sys.path.insert(0, _D12)
 
-import menu_nav
-from menu_nav import run_with_back
-import d12_constants
-from d12_constants import get_user_input, yes_no_prompt, get_valid_input
+from mace.codes.crystal.d12 import menu_nav
+from mace.codes.crystal.d12.menu_nav import run_with_back
+from mace.codes.crystal.d12 import d12_constants
+from mace.codes.crystal.d12.d12_constants import get_user_input, yes_no_prompt, get_valid_input
 
 menu_nav._FORCE_ENABLE = True
 _fail = []
@@ -82,9 +78,9 @@ def _run_checks():
 
     # I6: imports of the wrapped modules succeed and wrappers are installed
     try:
-        import d12_calc_basic
-        import d12_calc_freq
-        import d12_interactive  # noqa: F401
+        from mace.codes.crystal.d12 import d12_calc_basic
+        from mace.codes.crystal.d12 import d12_calc_freq
+        from mace.codes.crystal.d12 import d12_interactive  # noqa: F401
         imported = True
         has_impl = (hasattr(d12_calc_basic, "_configure_optimization_impl")
                     and hasattr(d12_calc_basic, "_configure_single_point_impl")

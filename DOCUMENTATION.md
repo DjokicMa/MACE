@@ -72,7 +72,7 @@ MACE/
 │   ├── phonopy_bridge/        # phonons through phonopy (opt2d12 PHONOPY, `mace analyze phonopy`)
 │   └── utils/                 # Analysis, themed terminal UI, utility tools
 │
-├── docs/                      # Guides (gui.md, cli.md, preopt.md, defects/, citations.md) and the logo (logo/)
+├── docs/                      # Guides (gui.md, cli.md, builder.md, QE.md, LAMMPS.md, workflows.md, schedulers.md, versions.md, preopt.md, defects/, citations.md, developer/) and the logo (logo/)
 ├── examples/gui/              # The MACE GUI's example folder
 ├── scripts/                   # mace gui connect for computers without MACE (bash, PowerShell)
 ├── tests/                     # The test suite (pytest)
@@ -92,7 +92,6 @@ MACE/
 └── code/                      # Legacy scripts (preserved for compatibility)
     ├── Check_Scripts/         # Status checking utilities
     ├── Post_Processing_Scripts/ # Analysis utilities
-    ├── OldSLURMTemplates/     # Original SLURM submission templates
     └── Band_Alignment/        # Band alignment calculations
 ```
 
@@ -133,7 +132,7 @@ mace manager --status
 mace analyze --extract-properties .
 
 # Convert CIF files
-mace convert --cif_dir ./cifs
+mace convert --cif-dir ./cifs
 
 # Plot outputs (band/DOS/structure/cube/FREQ/IR/Raman)
 mace plotting
@@ -306,7 +305,7 @@ mace opt2d12 --directory opts --config-file sp_template.json --output-dir sp
 mace opt2d12 --out-file opts/*.out --config-file sp_template.json --output-dir sp --yes
 ```
 - `--out-file` takes one or more paths; with `--out-file`, `--directory` is ignored. Without either, the current directory is used. Each `.out` is read with the `.d12` of the same name beside it, if there is one
-- `--config-file` is a settings JSON: one saved with `--save-options`, or a file from `Crystal_d12/example_configs/`. Each structure keeps its own geometry and symmetry. It is read once before any file, and an unreadable one stops the run
+- `--config-file` is a settings JSON: one saved with `--save-options`, or a file from `mace/codes/crystal/d12/example_configs/`. Each structure keeps its own geometry and symmetry. It is read once before any file, and an unreadable one stops the run
 - With several files, the plan is printed and asked about once (`Apply to all N files?`), only when run at a terminal; `--yes` (`-y`) skips that question. No per-file questions are asked: a file that would need an answer fails with the reason and the others carry on
 - `--output-dir` is created if missing (default: beside each `.out`). The run exits non-zero if any file failed or nothing was written
 
@@ -539,7 +538,7 @@ mace analyze elastic mat_opt_elastcon_PBE0_optimized.out [--json]
   by its components, never rounded to integers.
 - In the GUI: **Calculation Setup › 4 ELASTIC, 5 EOS, 6 QHA, 7 CPHF** on the
   parent output writes the deck (also **Calculation › Regular
-  Calculations › 4-7**); **Analysis › Mechanical Properties Results…** shows the
+  Calculations › 4-7**); **Analysis › Results…** shows the
   tensors, moduli and E(V).
 
 Measured on HPCC (CRYSTAL23, diamond, B3LYP-D3): ELASTCON gives C11 1150.4,
@@ -589,7 +588,7 @@ mace tau fit mat_sp_dp_x_*.out --carrier electron --c-from mat_elastcon.out --sa
 ### Job Management (Direct Script Access)
 ```bash
 # Enhanced queue management with material tracking
-python mace/enhanced_queue_manager.py --d12-dir /path/to/materials --max-jobs 200
+mace manager --d12-dir /path/to/materials --max-jobs 200
 
 # Submit all .d12 files in directory
 ./mace/submission/submitcrystal23.sh
@@ -609,10 +608,10 @@ mace recover --max-recoveries 10
 mace recover --action stats
 
 # Workflow automation and progression
-python mace/workflow/engine.py --action process
+mace engine --action process
 
 # Check workflow status for specific material
-python mace/workflow/engine.py --action status --material-id material_name
+mace engine --action status --material-id material_name
 
 # Material monitoring dashboard
 mace monitor --action dashboard --interval 30
@@ -626,25 +625,25 @@ mace analyze --list-properties --calc-type FREQ
 mace analyze --list-properties --gui
 
 # File organization and management
-python mace/utils/file_manager.py --action organize --material-id material_name
+python -m mace.utils.file_manager --action organize --material-id material_name   # from the MACE checkout
 ```
 
 ### Workflow Manager
 ```bash
 # Interactive workflow planning (recommended for first use)
-python mace/run_workflow.py --interactive
+mace workflow --interactive
 
 # Quick start with predefined templates
-python mace/run_workflow.py --quick-start --cif-dir ./cifs --workflow full_electronic
+mace workflow --quick-start --cif-dir ./cifs --workflow full_electronic
 
 # Execute a saved workflow plan
-python mace/run_workflow.py --execute workflow_plan_20250618_145837.json
+mace workflow --execute workflow_plan_20250618_145837.json
 
 # Check workflow status
-python mace/run_workflow.py --status
+mace workflow --status
 
 # Show available templates
-python mace/run_workflow.py --show-templates
+mace workflow --show-templates
 ```
 
 ### Dependency Installation
@@ -654,7 +653,7 @@ python mace/run_workflow.py --show-templates
 # Scientific computing stack
 pip install 'numpy>=1.21.0' 'matplotlib>=3.5.0' 'ase>=3.22.0' 'spglib>=1.16.0' 'seekpath>=2.1,<3'
 
-# Material tracking system dependencies (Phase 2)
+# Material tracking system dependencies
 pip install 'pyyaml>=6.0' 'pandas>=1.3.0'
 
 # Plots: cube and FREQ rendering, static image export, cube grid interpolation
@@ -687,7 +686,7 @@ pip install 'phonopy<5'
 ```
 
 #### Package Purposes (Optional)
-- **scikit-image**: Isosurface extraction for cube plots
+- **scikit-image**: Isosurface extraction for cube plots (in requirements-optional.txt); without it an isosurface picture is refused and `--view slice` still works
 - **phonopy**: `mace opt2d12 --calc-type PHONOPY` and `mace analyze phonopy` (finite-displacement phonons, NAC); 4.7.2 tested
 
 #### Installation Verification
@@ -710,9 +709,9 @@ The codebase is organized into distinct workflow stages:
    - SLURM-based queue management with fault tolerance
    - Automated job submission, monitoring, and recovery
    - Resource allocation and scratch space management
-   - **Material tracking database** (Phase 2) - SQLite + ASE integration
-   - **Automated error recovery** (Phase 2) - Configurable fixes for common errors
-   - **Workflow automation** (Phase 2) - OPT → SP → BAND/DOSS/TRANSPORT/CHARGE+POTENTIAL progression
+   - **Material tracking database** - SQLite + ASE integration
+   - **Automated error recovery** - Configurable fixes for common errors
+   - **Workflow automation** - OPT → SP → BAND/DOSS/TRANSPORT/CHARGE+POTENTIAL progression
 
 3. **Status Monitoring** (`Check_Scripts/`)
    - Categorize job completion status based on CRYSTAL error patterns
@@ -761,8 +760,8 @@ The codebase is organized into distinct workflow stages:
 - **.band**: Band structure template files for different crystal systems
 - **.param**: Parameter files for different calculation types (1c, 2c, opt, soc)
 - **CSV files**: Analysis results, job status tracking, and RCSR structure data
-- **SQLite database**: Material tracking, calculation history, and workflow state (Phase 2)
-- **YAML files**: Configuration for error recovery and workflow automation (Phase 2)
+- **SQLite database**: Material tracking, calculation history, and workflow state
+- **YAML files**: Configuration for error recovery and workflow automation
 
 ### CRYSTAL-Specific Keywords
 
@@ -776,14 +775,14 @@ The scripts recognize specific CRYSTAL output patterns:
 
 ### Bundled Basis Sets
 
-MACE's external basis sets live in `Crystal_d12/basis_sets/`, one library file
-per family, read by `Crystal_d12/basis_library.py`:
+MACE's external basis sets live in `mace/codes/crystal/d12/basis_sets/`, one
+library file per family, read by `mace/codes/crystal/d12/basis_library.py`:
 
 | family | menu (external basis) | what it is |
 |---|---|---|
 | `full.basis.doublezeta` | 1: DZVP-REV2 | pob-DZVP-rev2 (H-Br), pob-DZVP 2018 (Rb-I), shared ERD / rev2 records for Tc, Cs-Bi and Ac-Es |
 | `full.basis.triplezeta` | 2: TZVP-REV2 (default) | pob-TZVP-rev2 (H-Br, Cs, Ba, Hf-Bi), pob-TZVP 2018 (Rb-I), ERD 2017 (Tc, La-Lu small-core with 4f in the valence, Ac-Es) |
-| `full.basis.triplezeta.rev2022` | 4: TZVP-REV2 (2022 update: Rb-I, La-Lu) | triplezeta with X_POB_TZVP_rev2 for Rb-I (not Tc) and X_pob_TZVP_rev2 for La-Lu; La has a 46-electron core here |
+| `full.basis.triplezeta.rev2022` | 4: TZVP-REV2 (2022 update) - Rb-I, La-Lu | triplezeta with X_POB_TZVP_rev2 for Rb-I (not Tc) and X_pob_TZVP_rev2 for La-Lu; La has a 46-electron core here |
 | `stuttgart` | - | legacy Stuttgart-type records used by the SOC tooling |
 | `pob-tzvp-rev2-soc` | - | X_pob_TZVP_rev2_SOC (STUTSC) records for two-component SOC decks; data only, `basis_library.soc_basis_record(z)` |
 
@@ -831,7 +830,7 @@ Scripts implement multiple layers of fault tolerance:
 - Atomic file operations for data integrity
 - Multiple backup locations for critical status files
 
-## Workflow Manager (Phase 3)
+## Workflow Manager
 
 The workflow manager (`mace/run_workflow.py`) provides a unified interface for planning and executing complex CRYSTAL calculation workflows. It integrates all existing tools into a cohesive, user-friendly system.
 
@@ -930,16 +929,16 @@ The workflow manager (`mace/run_workflow.py`) provides a unified interface for p
 #### **Intelligent Resource Defaults**
 ```bash
 # Optimization calculations
-Cores: 32, Memory: 5G, Walltime: 7-00:00:00, Account: mendoza_q
+Cores: 32, Memory: 5G, Walltime: 7-00:00:00, Account: my_account
 
 # Single point calculations  
-Cores: 32, Memory: 4G, Walltime: 3-00:00:00, Account: mendoza_q
+Cores: 32, Memory: 4G, Walltime: 3-00:00:00, Account: my_account
 
 # Properties calculations (BAND/DOSS/TRANSPORT/CHARGE+POTENTIAL)
-Cores: 8, Memory: 80G, Walltime: 2:00:00, Account: mendoza_q
+Cores: 8, Memory: 80G, Walltime: 2:00:00, Account: my_account
 
 # Frequency calculations
-Cores: 32, Memory: 7G, Walltime: 7-00:00:00, Account: mendoza_q
+Cores: 32, Memory: 7G, Walltime: 7-00:00:00, Account: my_account
 ```
 
 #### **Dynamic Script Generation**
@@ -1022,7 +1021,7 @@ CIF → OPT.d12 → OPT.out/.gui → SP.d12 → SP.out/.f9 → BAND.d3/DOSS.d3
 
 #### **Interactive Planning**
 ```bash
-python mace/run_workflow.py --interactive
+mace workflow --interactive
 # 1. Select input type (CIF/D12/Mixed)
 # 2. Choose CIF customization level (Basic/Advanced/Expert)  
 # 3. Select workflow template or design custom
@@ -1033,19 +1032,19 @@ python mace/run_workflow.py --interactive
 #### **Quick Start**
 ```bash
 # Process CIFs with full electronic workflow
-python mace/run_workflow.py --quick-start --cif-dir ./cifs --workflow full_electronic
+mace workflow --quick-start --cif-dir ./cifs --workflow full_electronic
 
 # Use existing D12s for optimization only
-python mace/run_workflow.py --quick-start --d12-dir ./d12s --workflow basic_opt
+mace workflow --quick-start --d12-dir ./d12s --workflow basic_opt
 ```
 
 #### **Batch Execution**
 ```bash
 # Execute saved workflow plan
-python mace/run_workflow.py --execute workflow_plan_20250618_145837.json
+mace workflow --execute workflow_plan_20250618_145837.json
 
 # Monitor progress
-python mace/run_workflow.py --status
+mace workflow --status
 ```
 
 ### Error Handling and Recovery
@@ -1128,7 +1127,7 @@ Each material gets its own isolated calculation environment:
 
 The workflow manager ties the CRYSTAL automation tools together behind one interface for complex calculation workflows while keeping the flexibility of the underlying components.
 
-### Material Tracking System (Phase 2 - IMPLEMENTED)
+### Material Tracking System
 
 The enhanced system provides material lifecycle tracking:
 
@@ -1335,7 +1334,7 @@ working_directory/
 #### Using Workflow Isolation
 
 ##### Interactive Mode
-When using `mace workflow --interactive`, you'll be prompted to select an isolation mode during workflow planning (Step 4.5).
+In `mace workflow --interactive`, answer y to "Advanced workflow options (isolation, clean-up, queue)?" in Step 5 to choose an isolation mode; otherwise the workflow is isolated.
 
 ##### Running Multiple Workflows Safely
 ```bash
@@ -1380,7 +1379,7 @@ For technical details, see the implementation in `mace/workflow/context.py` and
 - All file paths should be absolute, not relative
 - Scripts designed for batch processing of hundreds of calculations
 - Job queue manager implements intelligent throttling and resource management
-- External basis sets are one library file per family in `Crystal_d12/basis_sets/` (see Bundled Basis Sets); records are keyed by atomic number (200 + Z for ECP records)
+- External basis sets are one library file per family in `mace/codes/crystal/d12/basis_sets/` (see Bundled Basis Sets); records are keyed by atomic number (200 + Z for ECP records)
 - RCSR database provides extensive 2P and 3P periodic structure templates with symmetry data
 - Phonon calculations supported with automatic band structure plotting from f25 files
 - Crystal symmetry analysis integrated for automated structure classification

@@ -32,7 +32,15 @@ def _command_help():
     loader = importlib.machinery.SourceFileLoader("mace_cli_help_mod", str(MACE_CLI))
     spec = importlib.util.spec_from_loader("mace_cli_help_mod", loader)
     mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
+    # mace_cli pins MACE_HOME when it is imported (mace_cli:33-34): for its own children, not for this test process
+    home = os.environ.get("MACE_HOME")
+    try:
+        loader.exec_module(mod)
+    finally:
+        if home is None:
+            os.environ.pop("MACE_HOME", None)
+        else:
+            os.environ["MACE_HOME"] = home
     return mod.COMMAND_HELP
 
 

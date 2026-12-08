@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "FR-ROWS",
+  "status": "listed",
+  "phase": "FIX-P456",
+  "wp": "FIX-P456c",
+  "title": "Update from Folder… records runs that failed or did not finish",
+  "what_changes": "A folder build with registration (Update from Folder…, mace analyze --extract-properties DIR --register) now records a CRYSTAL, Quantum ESPRESSO or LAMMPS run that failed or did not finish and that no calculation records: one calculation row with status failed, the error class and message the queue's classifier gives the same output (analyze_calculation_error), the dates the output gives, settings_json.run_mode \"recorded\" and no property rows. 1.1.6 skipped such a run (\"a failed or unfinished run with no calculation record\"), so it was in no view. A second build updates the same row; a rerun to its normal end completes it. The dry run lists such a run as \"incomplete\" (recorded as failed); an output with no verdict changed in the last 60 minutes is skipped with its reason, and so is a Quantum ESPRESSO or LAMMPS output with no input beside it (a CRYSTAL output without its deck is recorded). No recovery sweep, queue drain or workflow step acts on a recorded row (mace recover --calc-id ID previews one). The build summary counts a recorded run as new.",
+  "upgrading": "Update from Folder… (and `mace analyze --extract-properties --register`) now records runs that failed or did not finish, with the reason; 1.1.6 skipped them.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-20",
+    "quote": "12a",
+    "answered_at": "2026-11-20T14:40:00Z",
+    "question": "12. The Upgrading sentence for failed runs in Update from Folder… (listed change FR-ROWS, package c; Q9 of the fix round)",
+    "option": "(a) recommended: \"Update from Folder… (and `mace analyze --extract-properties --register`) now records runs that failed or did not finish, with the reason; 1.1.6 skipped them.\"",
+    "source": "Marcus Djokic, 2026-11-20 (about 14:40Z), answer \"12a\" to the questions of 2026-11-20, question 12 (round 206)"
+  },
+  "golden": {
+    "item_06": [
+      "FAILED_QA@db"
+    ]
+  },
+  "cases": [
+    {
+      "id": "qe-failed-run",
+      "kind": "repo",
+      "call": "listed_fix_p456c:build_row",
+      "text": "qe",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "F03's pw.x input with F13a's output (PQ-H0 F13a: convergence NOT achieved)",
+      "before": [
+        [
+          "skipped"
+        ],
+        [],
+        0
+      ],
+      "expect": [
+        [
+          "incomplete"
+        ],
+        [
+          [
+            "failed",
+            "SCF_NOT_CONVERGED"
+          ]
+        ],
+        0
+      ]
+    },
+    {
+      "id": "lammps-failed-run",
+      "kind": "repo",
+      "call": "listed_fix_p456c:build_row",
+      "text": "lammps",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the HPCC run opt-SOD-boxrelax-maxiter10 (its README: failed / MIN_MAXITER)",
+      "before": [
+        [
+          "skipped"
+        ],
+        [],
+        0
+      ],
+      "expect": [
+        [
+          "incomplete"
+        ],
+        [
+          [
+            "failed",
+            "MIN_MAXITER"
+          ]
+        ],
+        0
+      ]
+    },
+    {
+      "id": "crystal-failed-run",
+      "kind": "repo",
+      "call": "listed_fix_p456c:build_row",
+      "text": "crystal",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "box_not_neutral_serial.out (ERROR **** INPBAS **** UNIT CELL NOT NEUTRAL)",
+      "before": [
+        [
+          "skipped"
+        ],
+        [],
+        0
+      ],
+      "expect": [
+        [
+          "incomplete"
+        ],
+        [
+          [
+            "failed",
+            "unknown_error"
+          ]
+        ],
+        0
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "a build without --register (the GUI's Register off)",
+      "why": "a failed output is extracted as a plain run extracts it, as before"
+    },
+    {
+      "site": "mace run without --track",
+      "why": "records nothing (its default is 1.2.0's, round 171 item 8); it now says so after a failed run"
+    },
+    {
+      "site": "a failed run a calculation already records (mace submit --track, mace run --track)",
+      "why": "read as before; never a second row"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "red_first": "tests/test_db_build_failed_runs.py and tests/test_recorded_rows_not_recovered.py, red at 85a721519",
+    "goldens": "corpus_golden check mode, items 05 06 16 18 19, the base 85a721519 against the change on the same node"
+  }
+}

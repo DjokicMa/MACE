@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "id": "PLOT-potc-fermi",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "FIX-PLOT",
+ "title": "The vacuum scale's Fermi energy is read by the one Fermi reader",
+ "what_changes": "Plotting/ipBANDS_V2.read_band_data and Plotting/ipDOS_V2.vacuum_shift take the POTC run's Fermi energy (the vacuum scale's maxV, the dotted line and the payload's \"fermi\") from mace.codes.crystal.properties.fermi_level.output_fermi(<material>_POTC.out) when it knows one: the most precise value the output prints (EFERMI(AU), the final SCF's valence-band maximum, the ENERGY RANGE line's EFERMI, then FERMI ENERGY). Only when it gives none do they read the last FERMI ENERGY line as before (ipBANDS_V2's placeholder fallback to the band file's own Fermi level stays). The readout and the band + DOS pair check (results._fermi_ev) already read output_fermi, so the line and the readout now agree; they differed by up to 13.6 meV (half of the 3-digit line's last digit).",
+ "upgrading": "On the vacuum scale, `mace plotting` and the GUI place the Fermi energy with MACE's one Fermi reader (the most precise value the POTC output prints) instead of its 3-decimal line, so the dotted line and the readout agree; it can move by up to 13.6 meV.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "go with recc",
+  "answered_at": "2026-10-30T15:03:05Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A8 (applied as: one shared Fermi reader (W10/W11), molecules labeled \"HOMO\"); REV-W11b finding 4; briefs/W11c/README.md sec. 9 decision 15"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "potc-efermi-au",
+   "kind": "constructed",
+   "call": "listed_fix_plot:potc_fermi",
+   "text": " POSSIBLY CONDUCTING STATE - EFERMI(AU)  -1.4951593E-01\n N. OF SCF CYCLES  0  LAST DEE    0.000E+00 FERMI ENERGY             -0.150E+00\n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a conducting POTC output: EFERMI(AU) to 8 digits beside its 3-digit FERMI ENERGY line (13.2 meV apart); the planar potential starts at 0",
+   "before": {
+    "fermi_ev": -4.0817,
+    "same_in_bands": true,
+    "source": "the last FERMI ENERGY line"
+   },
+   "expect": {
+    "fermi_ev": -4.0685,
+    "same_in_bands": true,
+    "source": "output_fermi"
+   }
+  },
+  {
+   "id": "potc-three-digits",
+   "kind": "constructed",
+   "call": "listed_fix_plot:potc_fermi",
+   "text": " N. OF SCF CYCLES  0  LAST DEE    0.000E+00 FERMI ENERGY             -0.297E+00\n",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an output that prints only the 3-digit line: the same value as before",
+   "before": {
+    "fermi_ev": -8.0818,
+    "same_in_bands": true,
+    "source": "output_fermi"
+   },
+   "expect": {
+    "fermi_ev": -8.0818,
+    "same_in_bands": true,
+    "source": "output_fermi"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "Plotting/ipBANDS_V2.read_band_data's placeholder fallback (CRYSTAL's -1.0: the band file's own Fermi level)",
+   "why": "output_fermi knows no value for a POTC output that prints the placeholder and has no band data, so the old path runs"
+  },
+  {
+   "site": "mace.gui.results._fermi_ev and pair_check",
+   "why": "already output_fermi (P4-fermi)"
+  },
+  {
+   "site": "mace/codes/crystal/properties/fermi_level.py",
+   "why": "P4-J's: called, not edited"
+  },
+  {
+   "site": "the energy scale without POTC files (E - E_F)",
+   "why": "maxV is 0 there"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "corpus": "step 0: no *_POTC.out in the corpus or the repo, so no golden id and no corpus case; the constructed cases carry the two forms",
+  "bound": "the 3-digit FERMI ENERGY line is within 5e-4 Ha (13.6 meV) of the value it rounds",
+  "guard": "tests/test_fix_plot.py: no Plotting/ip*_V2.py reads \"FERMI ENERGY\" outside the fallback after output_fermi (tests/test_fermi_shared.py's scan sees regex literals in mace/ only)"
+ }
+}

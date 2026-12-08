@@ -1,0 +1,7 @@
+{"version": 2, "label": "NiO-orderings-real-crystal",
+ "inputs": {"type": "cif", "files": ["NiO.cif"],
+            "magnetic": {"order": "antiferromagnetic", "cell": "2x", "pick": "first:2", "with_fm": true}},
+ "sequence": ["SP", "OPT"],
+ "steps": {"SP_1": {"settings_file": "cif2d12_options.json", "magnetic_choice": {"rule": "lowest"},
+                    "resources": {"ntasks": 8, "walltime": "1:00:00"}},
+           "OPT_2": {"resources": {"ntasks": 8, "walltime": "1:00:00"}}}}

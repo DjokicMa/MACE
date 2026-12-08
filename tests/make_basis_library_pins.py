@@ -55,11 +55,11 @@ def family_path(family):
 def record_bytes(family):
     """{key: bytes} for every record of a bundled family: from the old
     per-element directory when it is there, else from the library."""
-    directory = REPO_ROOT / "Crystal_d12" / "basis_sets" / family
+    directory = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / family
     if directory.is_dir():
         return {p.name: p.read_bytes() for p in sorted(directory.iterdir())
                 if p.is_file() and p.name != "__init__.py"}
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
 
     return {key: body for key, body in basis_library.iter_records(family)}
 
@@ -83,8 +83,8 @@ def pin_files():
 
 
 def pin_read_basis_file():
-    from basis_file_check import BasisFileError
-    from d12_constants import read_basis_file
+    from mace.codes.crystal.d12.basis_file_check import BasisFileError
+    from mace.codes.crystal.d12.d12_constants import read_basis_file
 
     out = {}
     for fam in EXTERNAL_FAMILIES:
@@ -109,7 +109,7 @@ def pin_read_basis_file():
 
 
 def pin_compatibility():
-    from d12_constants import check_basis_set_compatibility
+    from mace.codes.crystal.d12.d12_constants import check_basis_set_compatibility
 
     return {f"{fam}/{z}": list(check_basis_set_compatibility(family_path(fam), [z], "EXTERNAL"))
             for fam in EXTERNAL_FAMILIES for z in range(1, 101)}
@@ -145,7 +145,7 @@ loop_
 
 
 def _cif_options(family):
-    from d12_constants import DEFAULT_TOLERANCES
+    from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES
 
     return dict(
         dimensionality="CRYSTAL", calculation_type="SP", basis_set_type="EXTERNAL",
@@ -165,8 +165,8 @@ def pin_cif_decks(workdir):
     """cif2d12 decks: one single-atom cell per element of each external family
     plus one mixed-element cell. Keyed by output filename, so the filename
     (which carries the basis family name) is pinned as well."""
-    import NewCifToD12
-    from d12_constants import ATOMIC_NUMBER_TO_SYMBOL
+    from mace.codes.crystal.d12 import NewCifToD12
+    from mace.codes.crystal.d12.d12_constants import ATOMIC_NUMBER_TO_SYMBOL
 
     out = {}
     for fam in EXTERNAL_FAMILIES:
@@ -196,8 +196,8 @@ def pin_cif_decks(workdir):
 
 def pin_writer_blocks():
     """d12_writer.write_basis_block for the mixed set and each family."""
-    import d12_writer
-    from d12_constants import SYMBOL_TO_NUMBER
+    from mace.codes.crystal.d12 import d12_writer
+    from mace.codes.crystal.d12.d12_constants import SYMBOL_TO_NUMBER
 
     zs = [SYMBOL_TO_NUMBER[s] for s in MIXED]
     out = {}

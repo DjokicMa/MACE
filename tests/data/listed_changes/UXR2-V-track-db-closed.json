@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "id": "UXR2-V-track-db-closed",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-v",
+ "title": "mace run --track runs when materials.db cannot be opened",
+ "what_changes": "mace run --track refused to start when materials.db could not be opened (\"mace run: --track: cannot open materials.db: ...\", exit status 2, nothing run). It now says once that the database cannot be opened, runs every input, tries the database again as each input ends (a run that can then be recorded is recorded with its real start), and for one that still cannot be recorded prints the \"not recorded\" lines with the command that records it afterwards; the exit status is the run's own (mace/submission/local_run.py LateTracker).",
+ "upgrading": "`mace run --track` no longer refuses to start when `materials.db` cannot be opened: the inputs run, recording is tried again as each one ends, and a run that still cannot be recorded says so with the command that records it afterwards. 1.1.6 ended with exit status 2 and ran nothing.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 3: the run is not refused; it runs, recording is tried again when it ends, and a run that still cannot be recorded says so with the command that records it afterwards (the reading told to him, standing unless he says otherwise); item 2: the wording delegated (S-48)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "not-a-database",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:track_db_closed",
+   "text": "--track -n 1 --timeout 2m dia.d12",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 2,
+    "ran": 0,
+    "refused": true
+   },
+   "expect": {
+    "exit": 1,
+    "ran": 1,
+    "refused": false
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a database that opens",
+   "why": "mace run --track records as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/submission/local_run.py:1177-1184 (refused, exit 2), as at the wave base (the case's before, measured at a9e0e6654)",
+  "commits": "test 6c2d6054a, fix 135828605, test-side 4133d59e7 (UXR2-v), merged in f670a0329",
+  "tests": [
+   "tests/test_uxr2_v_track_db_closed.py"
+  ],
+  "exit_status": "briefs/UXR2/S20-TABLE.md row 47 (a deck that cannot be recorded: the run's own status)",
+  "sentence": "S-48"
+ }
+}

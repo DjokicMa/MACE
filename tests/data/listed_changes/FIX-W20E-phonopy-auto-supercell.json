@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "id": "FIX-W20E-phonopy-auto-supercell",
+  "status": "listed",
+  "phase": "FIX-W20",
+  "wp": "FIX-W20E",
+  "title": "the GUI's Phonopy setup defaults to opt2d12's automatic supercell (each lattice vector at least 10 Å) instead of 2×2×2",
+  "what_changes": "Calculation Setup › 8 Phonopy (mace/gui/static/js/setup/modules.js phonopyForm) prefilled its three Supercell boxes with 2 and always posted dim \"2 2 2\", and POST phonopy/generate (mace/gui/phonopy_routes.py generate_argv) refused a request without a dim; the GUI therefore always ran mace opt2d12 --calc-type PHONOPY --dim 2 2 2, while the CLI without --dim takes the suggested supercell (d12_calc_phonopy.suggest_dim: each lattice vector at least SUGGESTED_LENGTH = 10 Å). Now the boxes start empty (placeholder \"auto\") under the default line \"Default Automatic (each lattice vector ≥ 10 Å) · MACE\", the request carries a dim only when a size is typed, and the route builds the command without --dim when none is given, so the GUI and the CLI write the same set for the same parent. A typed size is sent as before (\"N N N\"); the route still refuses a malformed one.",
+  "upgrading": "Calculation Setup's Phonopy step now uses the same automatic supercell as `mace opt2d12 --calc-type PHONOPY` (each lattice vector at least 10 Å) unless you type a size; it no longer always uses 2×2×2, so a small cell gets a larger supercell and a large cell a smaller one. Type 2 2 2 to keep the old set.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-07",
+    "quote": "4a",
+    "answered_at": "2026-11-07T02:25:00Z",
+    "question": "4. Phonopy supercell default in the GUI: the CLI (opt2d12 Phonopy) defaults to an automatic supercell with each lattice vector ≥ 10 Å; the GUI always sends --dim 2 2 2. Options: (a) the GUI shows and uses the CLI's automatic size as its default (user can still type a size); (b) keep 2×2×2. Recommend (a).",
+    "option": "(a) the GUI shows and uses the CLI's automatic size as its default (user can still type a size)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md seventieth round (Q4: 4a); audit/QUESTIONS_AUDITS_20261106.md §4",
+    "answered_at_note": "the ruling is recorded as \"2026-11-07 ~02:25Z, machine W\"; the minute is the record's, the seconds are not known"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "route-without-dim",
+      "kind": "constructed",
+      "call": "listed_fix_w20e:generate_tail",
+      "text": "{\"parent\": \"parent.out\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "before: generate_argv refused a body without dim",
+      "before": "refused: dim is \"N N N\" or 9 integers",
+      "expect": [
+        "--pm",
+        "auto"
+      ]
+    },
+    {
+      "id": "route-typed-dim",
+      "kind": "constructed",
+      "call": "listed_fix_w20e:generate_tail",
+      "text": "{\"parent\": \"parent.out\", \"dim\": \"2 2 2\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a typed size is passed as before",
+      "before": [
+        "--dim",
+        "2",
+        "2",
+        "2",
+        "--pm",
+        "auto"
+      ],
+      "expect": [
+        "--dim",
+        "2",
+        "2",
+        "2",
+        "--pm",
+        "auto"
+      ]
+    },
+    {
+      "id": "gui-form-default",
+      "kind": "repo",
+      "call": "listed_fix_w20e:supercell_form",
+      "text": null,
+      "text_file": "mace/gui/static/js/setup/modules.js",
+      "args": [],
+      "kwargs": {},
+      "note": "before: 92f0f5dd's modules.js",
+      "before": {
+        "prefilled": "2",
+        "default_line": null,
+        "dim_always_sent": true
+      },
+      "expect": {
+        "prefilled": null,
+        "default_line": "Default Automatic (each lattice vector ≥ 10 Å) · MACE",
+        "dim_always_sent": false
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/codes/crystal/d12/CRYSTALOptToD12.py --dim and d12_calc_phonopy.suggest_dim",
+      "why": "the CLI's flag, its default and the suggestion rule are unchanged; the GUI now uses them"
+    },
+    {
+      "site": "workflow plans and opt2d12 options files (phonopy_settings)",
+      "why": "they carry their own dim; nothing they store is read differently"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "tests": "tests/gui/test_mechanics_dialogs_e2e.py::test_setup_phonopy_runs_opt2d12_choice_8 (no --dim untyped; --dim 2 2 2 typed); tests/gui/test_fixw20_e_phonopy.py",
+    "base": "92f0f5dd",
+    "golden": "golden {}: Phonopy decks of the CLI are unchanged; no golden item records the GUI's Phonopy request"
+  }
+}

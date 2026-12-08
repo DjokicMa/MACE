@@ -187,7 +187,7 @@ def test_cif_first_step_settings_file_is_the_conversion_config(tmp_path):
 
 
 @pytest.mark.parametrize("body,msg", [
-    ({"version": 2}, "version"),
+    ({"version": 3}, "version"),
     ({"inputs": {"type": "d12", "files": ["mat_opt.d12"]}, "template": "nope"}, "unknown template"),
     ({"inputs": {"type": "d12", "files": ["missing.d12"]}, "template": "opt_sp"}, "not found"),
     ({"inputs": {"type": "d12", "files": ["mat_opt.d12"]}, "sequence": ["OPT", "BOGUS"]}, "unknown calculation"),
@@ -274,7 +274,7 @@ def test_resolve_defaults_names_the_account_the_job_scripts_get(tmp_path, monkey
     from conftest import find_data
     from fake_slurm import FakeSlurm
     from mace.submission import site
-    accounts = {"member": ["mendoza_q", "general"], "not_member": ["physics"], "env": ["physics"],
+    accounts = {"member": ["lab_q", "open_q"], "not_member": ["physics"], "env": ["physics"],
                 "site": ["chem"]}[case]
     fake = FakeSlurm(tmp_path / "fs", {"assoc": accounts, "default_account": accounts[0]})
     monkeypatch.setenv("PATH", fake.env["PATH"])
@@ -299,7 +299,7 @@ def test_resolve_defaults_names_the_account_the_job_scripts_get(tmp_path, monkey
         files = ["A.cif"]
     spec = load_spec(_spec(tmp_path, {"version": 1, "inputs": {"type": kind, "files": files},
                                       "template": "opt_sp"}))
-    want = {"member": "mendoza_q", "not_member": None, "env": "physics", "site": "chem"}[case]
+    want = {"member": None, "not_member": None, "env": "physics", "site": "chem"}[case]
     steps = resolve_defaults(spec, tmp_path)
     assert {k: v["resources"].get("account", "<absent>") for k, v in steps.items()} == \
         {"OPT_1": want, "SP_2": want}
@@ -309,8 +309,7 @@ def test_resolve_defaults_names_the_account_the_job_scripts_get(tmp_path, monkey
     if kind == "d12":                  # a deck plan writes its job scripts now
         assert set(_account_lines(tmp_path, wid).values()) == {want}
     else:                              # a CIF plan's scripts come from these resources at --execute
-        from mace.submission.site import DEFAULTS
-        got = {k: c["slurm_config"]["resources"].get("account", DEFAULTS["account"])
+        got = {k: c["slurm_config"]["resources"].get("account")
                for k, c in plan["step_configurations"].items()}
         assert set(got.values()) == {want}
 
@@ -321,7 +320,7 @@ def test_resolve_defaults_names_the_account_the_job_scripts_get(tmp_path, monkey
 # them to opt2d12 (_build_numbered_calc_config), and opt2d12 writes the SOC deck.
 import sys as _sys  # noqa: E402
 _sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Crystal_d12"))
-import soc_ecp as _E  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp as _E  # noqa: E402
 
 SOC_ON = {"soc": True, "soc_ecp": "stutsc", "soc_basis": "pob-tzvp-rev2-soc", "smear": 0.005}
 

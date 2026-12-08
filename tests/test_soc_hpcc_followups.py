@@ -12,9 +12,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import soc_ecp as S  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp as S  # noqa: E402
 from test_soc_decks import PB, TE, _deck, cif2d12, opt2d12  # noqa: E402,F401
 
 PBTE = _deck(PB + TE)

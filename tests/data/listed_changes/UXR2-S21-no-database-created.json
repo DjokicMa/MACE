@@ -1,0 +1,125 @@
+{
+ "schema": 1,
+ "id": "UXR2-S21-no-database-created",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-v, UXR2-u2, UXR2-s",
+ "title": "Commands that only read a database no longer create one (record started with the provider)",
+ "what_changes": "MaterialDatabase.open_existing(path, ase_db_path=None) opens a materials database that exists and refuses one that does not (FileNotFoundError, nothing created). mace database, mace manager --status, mace recover --action stats and mace engine open their database through it in later commits of this step (the record's commit list is extended at each); in 1.1.6 each of them created an empty materials.db where none existed (exit 0; mace manager --status also .queue_locks). Inside a workflow folder they read the workflow's own database as before.",
+ "upgrading": "`mace database`, `mace manager --status`, `mace recover --action stats` and `mace engine` no longer create a `materials.db` where none exists: they say so and end with exit status 2. Inside a workflow folder they read the workflow's own database as before.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-21)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "open-existing-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:open_existing",
+   "text": "materials.db",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "refused": false,
+    "created": true
+   },
+   "expect": {
+    "refused": true,
+    "created": false
+   }
+  },
+  {
+   "id": "manager-status-no-database",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "manager --status",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace manager: no materials.db in this folder"
+    ],
+    "glob": "*"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     ".queue_locks",
+     "materials.db"
+    ]
+   },
+   "expect": {
+    "exit": 2,
+    "seen": [
+     true
+    ],
+    "files": []
+   }
+  },
+  {
+   "id": "database-stats-no-database",
+   "kind": "constructed",
+   "call": "listed_uxr2_w6:steps",
+   "text": "database --action stats",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "look": [
+     "mace database: no materials.db here (give --db-path)"
+    ],
+    "glob": "*"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ],
+    "files": [
+     "materials.db"
+    ]
+   },
+   "expect": {
+    "exit": [
+     2
+    ],
+    "seen": [
+     true
+    ],
+    "files": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "MaterialDatabase(path) (the creating open)",
+   "why": "it creates a database as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 17 and 48 (measured: exit 0 and an empty materials.db)",
+  "commits": "provider: test 41a310d57, fix eea51b2ac (UXR2-v), merged in f670a0329; the four callers follow (u2 rows 2 and 2b, s row 13, t1 row 8); mace engine: test 3579434b2, fix 97e4b877f; mace recover --action stats: test 18bc9558f, fix b38eabea9 (UXR2-u2), merged in 75ee933a5; mace manager --status: test 49ab3a1a6, fix 5e06e50dc (UXR2-s, on u1's status_only), merged in 97c72d81c; mace database: fix f75617a7b (UXR2-t1 row 8), merged in ca25c0c1e: the four commands are in, complete",
+  "tests": [
+   "tests/test_uxr2_v_open_existing.py",
+   "tests/test_uxr2_u2_engine.py",
+   "tests/test_uxr2_u2_recover.py",
+   "tests/test_uxr2_s_status.py",
+   "tests/test_uxr2_t1_no_database.py"
+  ],
+  "before_note": "the case's before is the creating open's behavior at the wave base, where open_existing does not exist",
+  "sentence": "S-21",
+  "changelog": "the Upgrading line is complete at wave 7: until then it stands in CHANGELOG.md's Upgrading section inside a comment marked so"
+ }
+}

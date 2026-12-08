@@ -1,0 +1,171 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "mace.optionform/1 (CODES contract section 11)",
+  "type": "object",
+  "required": ["schema", "host", "subject", "selection", "sections", "fields", "refusals", "substitutions", "values",
+               "values_display"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "mace.optionform/1"},
+    "host": {"enum": ["setup", "builder", "next", "workflow"]},
+    "subject": {
+      "type": "object",
+      "required": ["code", "calc_type", "kind"],
+      "properties": {
+        "code": {"type": ["string", "null"]},
+        "calc_type": {"type": ["string", "null"]},
+        "kind": {"type": ["string", "null"]}
+      }
+    },
+    "selection": {
+      "type": "object",
+      "required": ["axis:code", "axis:method", "axis:method_class", "axis:calc_type", "axis:dimensionality",
+                   "axis:ensemble"],
+      "propertyNames": {"pattern": "^axis:[a-z_]+$"}
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "label": {"type": "string", "minLength": 1},
+          "advanced": {"type": "boolean"}
+        }
+      }
+    },
+    "fields": {"type": "array", "items": {"$ref": "#/definitions/field"}},
+    "refusals": {"type": "array", "items": {"$ref": "#/definitions/refusal"}},
+    "substitutions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["part", "source", "target", "step", "reason"],
+        "properties": {
+          "part": {"type": "string"},
+          "source": {"type": "string"},
+          "target": {"type": ["string", "null"]},
+          "step": {"type": "string"},
+          "reason": {"type": "string"},
+          "warning": {"type": "boolean"}
+        }
+      }
+    },
+    "values": {"type": "object"},
+    "values_display": {"type": "object", "additionalProperties": {"type": "string"}},
+    "axis_rows": {"type": "array", "items": {"type": "object",
+                                             "required": ["axis", "section", "label", "groups", "choices", "default"]}}
+  },
+  "definitions": {
+    "when": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"enum": ["eq", "in", "not", "all", "any", "set", "true", "lt", "le", "gt", "ge"]},
+        "ref": {"type": "string", "pattern": "^(axis:|field:|ctx:).+"},
+        "value": {},
+        "parts": {"type": "array", "items": {"$ref": "#/definitions/when"}}
+      }
+    },
+    "choice": {
+      "type": "object",
+      "required": ["value", "label", "offered", "reason", "status", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {},
+        "label": {"type": "string"},
+        "offered": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "status": {"enum": ["supported", "experimental", "unsupported"]},
+        "note": {"type": "string"},
+        "short": {"type": "string"},
+        "later": {"type": "boolean"},
+        "num": {"type": "integer"}
+      }
+    },
+    "refusal": {
+      "type": "object",
+      "required": ["reason", "axis", "value", "code", "category", "fix"],
+      "additionalProperties": false,
+      "properties": {
+        "reason": {"type": "string", "minLength": 1},
+        "axis": {"type": "string"},
+        "value": {},
+        "code": {"type": "string"},
+        "category": {"type": "string"},
+        "fix": {"type": "string"}
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["key", "type", "label", "section", "scope", "units", "help", "required", "advanced", "default",
+                   "choices", "constraints", "visible_when", "depends_on", "refresh_on", "cli_flag", "dynamic"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {"type": "string", "minLength": 1},
+        "type": {"enum": ["bool", "int", "float", "str", "choice", "dynamic_choice", "matrix3i", "triple_i", "vec3f",
+                          "elements", "text", "file", "material", "refs", "atoms", "element_map", "site_map", "orderings",
+                          "seed", "range"]},
+        "label": {"type": "string", "minLength": 1},
+        "section": {"type": "string"},
+        "scope": {"enum": ["generic", "method", "code", "builder"]},
+        "units": {"type": ["string", "null"]},
+        "help": {"type": "string"},
+        "required": {"type": "boolean"},
+        "advanced": {"type": "boolean"},
+        "default": {
+          "type": "object",
+          "required": ["value", "origin", "note"],
+          "additionalProperties": false,
+          "properties": {
+            "value": {},
+            "origin": {"enum": ["user", "parent", "parent-mapped", "deviation", "manual", "policy", "none"]},
+            "note": {"type": "string"},
+            "display": {"type": "string"},
+            "line": {"type": "string"}
+          }
+        },
+        "choices": {"oneOf": [{"type": "null"}, {"type": "array", "items": {"$ref": "#/definitions/choice"}}]},
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": {"type": "number"}, "max": {"type": "number"}, "step": {"type": "number"},
+            "min_items": {"type": "integer"}, "max_items": {"type": "integer"}, "max_length": {"type": "integer"},
+            "syntax": {"type": "string"}, "suffixes": {"type": "array", "items": {"type": "string"}},
+            "item_type": {"enum": ["int", "float"]}
+          }
+        },
+        "visible_when": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/when"}]},
+        "depends_on": {"type": "array", "items": {"type": "string"}},
+        "refresh_on": {"type": "array", "items": {"type": "string"}},
+        "cli_flag": {"type": "string", "pattern": "^--[a-z0-9]+(-[a-z0-9]+)*$"},
+        "dynamic": {"type": "boolean"},
+        "source": {"type": "string", "minLength": 1},
+        "grayed": {"type": "string", "minLength": 1},
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "values"],
+            "additionalProperties": false,
+            "properties": {"label": {"type": "string"}, "values": {"type": "array"}}
+          }
+        },
+        "sites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "element"],
+            "additionalProperties": false,
+            "properties": {"label": {"type": "string", "minLength": 1}, "element": {"type": "string", "minLength": 1},
+                           "moment": {"type": "number"}}
+          }
+        }
+      }
+    }
+  }
+}

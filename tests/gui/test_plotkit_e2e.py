@@ -136,7 +136,7 @@ def test_band_toolbar_every_control(app):
     drv.find_element("css selector", ".pk-menu [data-v=tsv]").click()
     H.wait(drv, "return [...document.querySelectorAll('#toasts .msg')].some((m) => /Copied \\d+ rows/.test(m.textContent))", 10)
     text = paste(drv)
-    assert text.split("\n")[0].startswith("path\tband1"), text[:200]
+    assert text.split("\n")[0].startswith("k_distance_bohr-1\tband1"), text[:200]
     U.no_errors(drv)
 
 

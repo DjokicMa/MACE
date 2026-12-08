@@ -11,6 +11,7 @@ import ast
 import contextlib
 import io
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -19,12 +20,13 @@ from conftest import TEST_DATA
 from mace.utils import property_keys as PK
 from mace.utils.property_extractor import CrystalPropertyExtractor
 
-SRC = Path(PK.__file__).with_name("property_extractor.py")
+SRC = Path(sys.modules[CrystalPropertyExtractor.__module__].__file__)
 DATA = Path(__file__).parent / "data"
 
 # dicts whose keys become property names (the JSON summaries' own fields are
 # not names: summary, detail, entry, rec, ...)
-_TARGETS = {"props", "properties", "advanced_props", "classification", "components", "extra_scalars", "total"}
+_TARGETS = {"props", "properties", "advanced_props", "classification", "components", "extra_scalars", "total",
+            "out"}                  # out: qha_reference_values, whose dict the extractor puts into props (m1)
 
 # names built by f-strings, expanded by hand (the source line in a comment)
 _AXES = ("xx", "yy", "zz")
@@ -86,7 +88,8 @@ def _source_names():
 SOURCE = _source_names()
 # fields of JSON values in those dicts, not names (a Mulliken section's
 # {'total_electrons', 'atoms'}, a peak's {'temperature_k', 'mu_ev'})
-_NOT_NAMES = {"atoms", "total_electrons", "temperature_k", "mu_ev"}
+_NOT_NAMES = {"atoms", "total_electrons", "temperature_k", "mu_ev",
+              "alpha_per_k", "source"}      # qha_expansion's table {source, temperature_k, alpha_per_k} (m1)
 
 
 def _initial_copies(names):
@@ -115,6 +118,24 @@ def test_entries_are_well_formed():
             assert k.unit == "boolean", name
         if k.type == "text":
             assert k.unit in ("category", "code"), name
+
+
+#: the Builder pre-screen's five keys as the screening brief hands them to the registry (category, unit, type,
+#: label); the volume change is stored in percent, so its unit is "%"
+SCREEN = {"mlip_energy_per_atom": ("energy", "eV/atom", "float", "E<sub>MLIP</sub> per atom"),
+          "mlip_rank": ("computational", "dimensionless", "int", "MLIP rank"),
+          "mlip_volume_change": ("structural", "%", "float", "ΔV<sub>MLIP</sub> (%)"),
+          "mlip_max_force": ("optimization", "eV/Å", "float", "F<sub>max, MLIP</sub>"),
+          "screen_deduped_as": ("computational", "category", "text", "Deduplicated by")}
+
+
+def test_the_screening_keys():
+    from mace.properties import display
+    for name, (cat, unit, typ, label) in SCREEN.items():
+        k = PK.key(name)
+        assert (k.category, k.unit, k.type) == (cat, unit, typ), name
+        assert display.describe(name)["label"] == label, name
+    assert display.unit_text("%") == "%"
 
 
 def test_mulliken_rows_stay_population_analysis():
@@ -153,7 +174,7 @@ def test_canonical_notes_an_old_name_once():
     PK._warned.discard("total_cpu_time")
     assert PK.canonical("total_cpu_time", out=said.append) == "cpu_time_total_s"
     assert PK.canonical("total_cpu_time", out=said.append) == "cpu_time_total_s"
-    assert len(said) == 1 and "1.1.7" in said[0]
+    assert len(said) == 1 and said[0].endswith("the old name is still read; use the new one")
 
 
 def test_classify_gap_is_one_scheme():

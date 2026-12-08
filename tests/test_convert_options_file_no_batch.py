@@ -17,7 +17,7 @@ from conftest import REPO_ROOT
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 CIF = REPO_ROOT / "tests" / "data" / "1_dia_opt_BULK_OPTGEOM_symm.cif"
-CONFIG = REPO_ROOT / "Crystal_d12" / "example_configs" / "standard_dft_opt.json"
+CONFIG = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "standard_dft_opt.json"
 
 
 def _env():
@@ -41,7 +41,7 @@ def test_options_file_without_batch_and_no_answers(tmp_path, stdin):
                        env=_env(), **kw)
     out = r.stdout + r.stderr
     assert "Traceback" not in out and "EOFError" not in out, out[-3000:]
-    assert r.returncode == 1, out[-3000:]
+    assert r.returncode == 2, out[-3000:]
     assert "--batch" in out, out[-3000:]
     assert not list(tmp_path.glob("out/*.d12"))
     assert json.loads(opts.read_text()) == json.loads(CONFIG.read_text())  # untouched

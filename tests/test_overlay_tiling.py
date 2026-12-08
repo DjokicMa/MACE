@@ -15,6 +15,7 @@ along a slab's open axis, built once, the pockets' colors shared by every copy,
 the channels joined across the cell faces (also the wireframe's coarsened
 vertices), and no pocket face doubled.
 """
+import base64
 import json
 import lzma
 import shutil
@@ -263,7 +264,7 @@ def _sod_primitive():
     return structure.Structure(P, f[keep], st.numbers[keep], (True, True, True))
 
 
-@pytest.mark.parametrize("which", ["LTA N2", "SOD primitive, r = 1 A"])
+@pytest.mark.parametrize("which", ["LTA N2", "SOD primitive, r = 1 A", "SOD primitive, r = 1 A, +-1e-17 for 0"])
 def test_channels_join_across_the_cell_faces(tmp_path, which):
     pytest.importorskip("scipy")
     pytest.importorskip("ase")
@@ -272,6 +273,14 @@ def test_channels_join_across_the_cell_faces(tmp_path, which):
     st, probe = (_structures(), "N2") if which == "LTA N2" else (_sod_primitive(), 1.0)
     rd = porosity.analyze(st, probe=probe, spacing=0.25, render=True)["render"]
     assert rd["meshes"]["accessible"]
+    if which.endswith("+-1e-17 for 0"):
+        # the coordinates of 0 as OpenBLAS's matrix product leaves them (MKL's: 0). Before, the wireframe merged
+        # a face's vertices on both sides of its grid line at 0, unlike the next cell's copy: 10 missed
+        m = rd["meshes"]["accessible"]
+        p = np.frombuffer(base64.b64decode(m["positions"]), "<f4").copy()
+        zero = np.flatnonzero(np.abs(p) < 1e-12)
+        p[zero] = np.where(np.arange(len(zero)) % 2, 1e-17, -1e-17)
+        m["positions"] = base64.b64encode(p.tobytes()).decode()
     cell = st.cell.tolist()
     box = {"lo": [0, 0, 0], "hi": [2, 2, 2]}
     cases = [{"name": n, "kind": "pores", "data": rd, "opts": {"inaccessible": False, **o}, "cell": cell, "pbc": [True] * 3, "box": box,

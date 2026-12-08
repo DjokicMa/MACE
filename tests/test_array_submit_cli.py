@@ -237,7 +237,7 @@ def test_a_refused_array_holds_its_tasks_and_keeps_the_rest(tmp_path):
 
 def test_untracked_wave_larger_than_the_budget_submits_what_fits(tmp_path):
     fake, env, d = _setup(tmp_path, ["m0", "m1", "m2"], state={
-        "assoc_mgr": "Account=mendoza_q UserName=tester(1)\n MaxSubmitJobs=1000(898)"})
+        "assoc_mgr": "Account=lab_q UserName=tester(1)\n MaxSubmitJobs=1000(898)"})
     for i in range(898):
         fake.add_record(id=str(900000 + i), state="RUNNING", user="tester", name=f"other{i}")
     p = _mace(tmp_path, env, "submit", "--array", "decks")
@@ -403,14 +403,19 @@ def test_untracked_array_id_is_protected_too(tmp_path, monkeypatch):
     assert not fake.calls("scancel")
 
 
-@pytest.mark.parametrize("task, canceled", [("1", True), ("0", False)])
-def test_zombie_removal_cancels_the_task(tmp_path, task, canceled):
-    """A real `mace submit --array`: X is task 1 (its record in
-    submitted.json). X's finished output with a running task log: task 1 is
-    canceled, never the array. A log naming task 0 (Y's task) is not X's
-    job and is left alone."""
+@pytest.mark.parametrize("which, canceled", [("own", True), ("other", False)])
+def test_zombie_removal_cancels_the_task(tmp_path, which, canceled):
+    """A real `mace submit --array`: X's task is its record in
+    submitted.json. X's finished output with a running task log: X's task is
+    canceled, never the array. A log naming the other task (Y's) is not X's
+    job and is left alone. (The task order itself is pinned in
+    tests/test_fix_m10a.py.)"""
     fake, env, d = _setup(tmp_path, ["X", "Y"])
     _ok(_mace(tmp_path, env, "submit", "--array", "decks"))
+    (w,) = _wrappers(d)
+    members = json.loads((w.parent / "submitted.json").read_text())["members"]
+    own = next(m["task"] for m in members if m["job"] == "X")
+    task = str(own if which == "own" else 1 - own)
     for t in (0, 1):
         fake.set_record(f"4242_{t}", state="RUNNING")
     (d / "X.out").write_text(SP_DONE)

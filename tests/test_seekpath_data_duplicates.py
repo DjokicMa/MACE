@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-import d3_kpoints
+from mace.codes.crystal.d3 import d3_kpoints
 
 SOURCE = Path(d3_kpoints.__file__).read_text()
 
@@ -65,7 +65,7 @@ def test_centered_groups_take_the_path_for_their_inversion(monkeypatch, sg, latt
 def test_centrosymmetric_static_path_is_the_library_path(monkeypatch):
     """C2/m from an output: the static route writes the library route's deck."""
     pytest.importorskip("seekpath")
-    si = pytest.importorskip("seekpath_interface")
+    si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
     import numpy as np
     a, b, c, beta = 11.0, 4.0, 6.0, 105.0
     br = np.radians(beta)

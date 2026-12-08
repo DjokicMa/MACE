@@ -38,9 +38,9 @@ _D3 = str(Path(__file__).resolve().parent.parent / "Crystal_d3")
 if _D3 not in sys.path:
     sys.path.insert(0, _D3)
 
-import CRYSTALOptToD3 as d3gen
-import d3_config
-import d3_interactive as d3int
+from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
+from mace.codes.crystal.d3 import d3_config
+from mace.codes.crystal.d3 import d3_interactive as d3int
 
 
 # ---------------------------------------------------------------- helpers ---
@@ -174,7 +174,7 @@ def test_single_file_run_exits_nonzero_when_no_deck_is_written(tmp_path, monkeyp
     stdin even without a terminal (answers may be piped, as in 1.1.1); here
     stdin is empty, so the question meets the end of input.
     """
-    import menu_nav
+    from mace.codes.crystal.d12 import menu_nav
 
     def eof(prompt=""):
         raise EOFError
@@ -191,7 +191,7 @@ def test_single_file_run_exits_nonzero_when_no_deck_is_written(tmp_path, monkeyp
     with pytest.raises(SystemExit) as exc:
         d3gen.main()
 
-    assert exc.value.code == 1
+    assert exc.value.code == 2          # the end of piped input (S-20f)
     assert not list(tmp_path.glob("*.d3")), "no deck must be left behind"
 
 

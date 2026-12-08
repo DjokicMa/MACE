@@ -249,7 +249,7 @@ def test_single_sp_runs_through_the_job_script_and_copies_back(box):
     assert "mace run: no completion callback" in local_o
     assert (box.work / "x.sh").read_text() == "#!/bin/bash\n# my own job script\n"
     assert (box.work / ".mace_local" / "x.sh").is_file()
-    assert not (box.work / "materials.db").exists()
+    assert (box.work / "materials.db").exists()        # recorded by default (UXR2-TRK1)
     assert "python " not in box.stub_log()             # no completion callback
     assert "sbatch" not in box.stub_log()
 

@@ -52,7 +52,7 @@ folder](#what-the-gui-writes-into-your-folder) lists everything, and where.
 - [Keys, the command search, settings and context menus](#keys-the-command-search-settings-and-context-menus)
 - [What it shows](#what-it-shows)
 - [Editing](#editing)
-- [The classic editor panel](#the-classic-editor-panel)
+- [Where the classic editor's controls are](#where-the-classic-editors-controls-are)
 - [Building structures](#building-structures)
 - [Files](#files)
 - [Calculation Setup](#calculation-setup)
@@ -109,9 +109,10 @@ explains them in full; in short:
 - **A local install alone (no cluster)** is for getting things ready and
   looking at results: building structures, writing decks and settings,
   plotting and browsing outputs you copied from the cluster, and the
-  database. It cannot submit jobs or run workflows, and it runs CRYSTAL only
-  if CRYSTAL is installed on your computer too. You copy the inputs it
-  writes to the cluster yourself.
+  database. It cannot submit jobs or run workflows, and it runs a
+  calculation only where its code (CRYSTAL, Quantum ESPRESSO or LAMMPS) is
+  installed on your computer too. You copy the inputs it writes to the
+  cluster yourself.
 
 ## Choose your setup
 
@@ -208,7 +209,9 @@ Pitfalls:
   and `mpirun` are installed on your computer (`mace run`; see
   [INSTALLATION.md](../INSTALLATION.md#where-to-install)).
 - **A used link** shows the sign-in page: run `mace gui login-url` for a new
-  one, or paste the token. All options, the sign-in link and the token:
+  one, or paste the token. The sign-in page asks for the token from the
+  terminal where MACE started; "Where is my link?" says where the sign-in
+  link is. All options, the sign-in link and the token:
   [`mace gui` options and sign-in links](#mace-gui-options-and-sign-in-links).
 
 To try it on the example folder shipped with MACE:
@@ -304,10 +307,11 @@ Prompt, or with Anaconda's `python.exe` on PATH); with the python.org
 installer `py <MACE>\mace_cli gui connect ...` works too. The flags, the
 profile and the messages are the same as below.
 
-- **The first run** with no profile asks for the gateway, a jump host (blank
-  for none), the node (blank runs on the gateway itself, which is shared: a
-  dev node is better), the folder, setup lines (e.g. `module load Python`),
-  the `mace` command on the node and a profile name, and saves them in
+- **The first run** with no profile asks for the gateway, the node (blank
+  runs on the gateway itself, which is shared: a dev node is better), a jump
+  host (blank for none; most clusters need none), the folder, setup lines
+  (e.g. `module load Python`), the `mace` command on the node and a profile
+  name, and saves them in
   `~/.config/mace/connect.toml` (Windows: `%APPDATA%\mace\connect.toml`), with
   no passwords. On Linux and macOS only you can read it (mode 0600); on
   Windows it has the access rights of your AppData folder, which only you
@@ -371,10 +375,11 @@ line, and `mace-gui-connect.ps1 -DryRun` adds the same `ssh --% ...` line.
 You do not need MACE on your own computer: the standalone scripts
 `mace-gui-connect.sh` (bash: Linux, macOS, Git Bash, MobaXterm's local
 terminal) and `mace-gui-connect.ps1` (Windows PowerShell) need only ssh, and
-no Python. They take the same flags as `mace gui connect` and read the same
-`connect.toml` profiles, but they cannot save a profile (`--save` needs
-`mace gui connect`), and they have no `--slurm`. So either type the flags each
-time (keep the line in a small text file), or make a copy with your settings
+no Python. They take the same flags as `mace gui connect`, read and write the
+same `connect.toml` profiles (`mace-gui-connect.sh --save [NAME]`,
+`mace-gui-connect.ps1 -Save` or `-SaveAs NAME`; run with no profile in a
+terminal, they ask the first-run questions and save the answers), and they
+have no `--slurm`. So save a profile once, or make a copy with your settings
 filled in, on the cluster:
 
 ```
@@ -436,15 +441,15 @@ and bash (macOS's bash 3.2 is enough). In MobaXterm, see
    2FA prompts ([First use of a node](#first-use-of-a-node-with---hop-jump)).
    Your browser opens signed in.
 4. **Every day:** the same line (or `./mace-gui-connect.sh` alone, with a
-   copy made by `--export-script`, or a profile `mace gui connect --save`
-   wrote). `--update-remote release` updates the cluster's MACE first.
+   copy made by `--export-script`, or a profile saved by adding `--save` to
+   the line of step 3). `--update-remote release` updates the cluster's MACE first.
 5. **Stop it:** Ctrl+C in that terminal, or File › Sign Out and Stop
    Server… in the browser. Closing the tab does not stop it.
 
 Pitfalls: the same as for `mace gui connect` ([Troubleshooting](#troubleshooting));
 in Git Bash, the script reads `%APPDATA%\mace\connect.toml` (the profile
 Windows' `mace gui connect --save` writes) when its own home has none, and
-says which file it read.
+says which file it read; `--save` then writes that file too.
 
 ### Windows (PowerShell)
 
@@ -485,7 +490,8 @@ powershell -ExecutionPolicy Bypass -File .\mace-gui-connect.ps1 -Gateway me@hpcc
 
 The parameters match the flags of `mace gui connect` (`-Jump`, `-Hop`,
 `-Mace`, `-Setup`, `-Conda`, `-LocalPort`, `-SshOption`, `-Root`, `-NoOpen`,
-`-Browser app|tab`, `-DryRun`), and it reads the same `connect.toml`. Two differences: it has
+`-Browser app|tab`, `-DryRun`), and it reads the same `connect.toml` (`-Save`, or
+`-SaveAs NAME`, writes it). Two differences: it has
 no `--slurm`, and `-Hop auto` (the default of a saved profile) works as
 `jump`: it does not retry with `nested` by itself when the node refuses the
 login (it says to pass `-Hop nested`). For either, run `mace gui connect`
@@ -976,7 +982,7 @@ updates**, **Update channel** release, preview or latest, release by
 default, and the interval). Offline, the check fails quietly. **Help › Check
 for Updates…** looks at once, whatever the setting.
 
-An available update shows a quiet **MACE 1.1.7 available** in the status
+An available update shows a quiet **MACE 1.2.1 available** in the status
 bar. Its dialog shows the installed and the new version, the CHANGELOG
 sections in between, and what to know first:
 
@@ -1034,12 +1040,15 @@ tunnel: run `firefox` on the dev node (if it is installed there) over
 
 The page is laid out like a desktop structure editor:
 
-- a **menu bar** (File, Edit, View, Select, Build, Tools, Calculation,
-  Analysis, Help) with a command search (**F1** or **Ctrl+Alt+K**; ⌥⌘K on a Mac), the
+- a **menu bar** (File, Edit, View, Window, Select, Build, Tools, Calculation,
+  Analysis, Help; in a narrow window the menus that do not fit move into
+  **⋯** (More menus) after them) with a command search (**F1** or **Ctrl+Alt+K**; ⌥⌘K on a Mac), the
   theme switch and the settings;
 - a **toolbar** with the tools, the view toggles (cell, bonds, labels,
   boundary atoms, axes, projection), view along a/b/c, the display range,
-  the P1/Sym switch, Clean and Calculation Setup;
+  the P1/Sym switch, Clean and Calculation Setup; in a narrow window or at a
+  large UI scale the groups that do not fit move into **⋯** (More tools) at
+  its right end. Save, Clean and Setup always stay in the bar;
 - the **Explorer** on the left (open documents, the folder grouped into
   outputs, results, structures and this folder; long names lose their middle,
   and the tooltip shows the full path). Its sections (Open Editors, Files,
@@ -1047,28 +1056,31 @@ The page is laid out like a desktop structure editor:
   sections to resize them, or focus it and use the arrow keys; double-click
   it to reset. Drag a heading, or press Alt+Up or Alt+Down on it, to move a
   section. Right-click a heading for Move Up, Move Down, the sections to
-  show and Reset Sidebar Layout (also under View › Explorer Sections);
+  show and Reset Sidebar Layout (also under Window › Explorer Sections);
 - **document tabs** in the middle: each file you open is a tab. A `.cif`,
   `.d12` or single-point `.out` opens as a structure, an OPT `.out` as a
   trajectory, a BAND/DOSS file as a plot and `materials.db` as a database;
-- the **Inspector** on the right (selection, structure, cell, symmetry and
-  display for a structure; the selected material for a database), which the
+- the **Inspector** on the right (selection, structure, cell, symmetry,
+  display, range and rendering for a structure; the selected material for a
+  database), which the
   **Calculation Setup** panel (the old Deck tab) replaces while it is open.
   Click a section's heading to open or shut it. The two buttons at the top
   right of the Inspector (when it has more than one section) and of
-  Calculation Setup open or shut every section at once (View › Inspector
+  Calculation Setup open or shut every section at once (Window › Inspector
   Sections › Expand All, **Ctrl+Alt+]**, and Collapse All, **Ctrl+Alt+[**);
   **Shift-click** on a heading does the same (Alt-click too, but many Linux
   desktops, KDE and Xfce among them, take Alt-drag to move the window).
   Which sections are open is remembered. The × at the end of the
-  Inspector's header hides the whole Inspector (View › Inspector brings it
+  Inspector's header hides the whole Inspector (Window › Inspector brings it
   back).
   In a window narrower than 1100 px it is a drawer over the viewport, shut
-  until you ask for it (View › Inspector, **Ctrl+Alt+B**);
+  until you ask for it (Window › Inspector, **Ctrl+Alt+B**);
 - a **bottom panel** with Atoms, Measurements, History, Timeline (the OPT
   energy chart and the cell, bond and displacement tables), Modes,
-  Coordination, Tasks, Jobs and Problems (see
-  [What the side panels show](#what-the-side-panels-show));
+  Coordination, Analysis, Properties, Build, Tasks, Jobs and Problems (see
+  [What the side panels show](#what-the-side-panels-show)). When its tabs do
+  not fit, the tab strip scrolls (the mouse wheel scrolls it sideways) and
+  **⋯** (All tabs) beside its × lists every tab, the shown one checked;
 - a **status bar**: the connection to the server, the selection, the space
   group, the cell parameters, the atom under the pointer and whether the
   document is modified.
@@ -1082,7 +1094,7 @@ while you type in a field. **Ctrl+,** opens the settings; they are kept in
 served folder, with the rest of your profile (see
 [Settings and your profile](#settings-and-your-profile)).
 
-**Zen Mode** (View › Zen Mode, **Ctrl+Alt+Z**) hides the menu bar, toolbar,
+**Zen Mode** (Window › Zen Mode, **Ctrl+Alt+Z**) hides the menu bar, toolbar,
 activity bar and status bar. To leave it, click **Exit Zen Mode** at the top
 right (it fades after a few seconds and comes back when you move the pointer
 to the top), press **Esc** (when no dialog, menu, field, tool or selection
@@ -1111,18 +1123,20 @@ names it in its header, for example **Inspector · NaCl.cif** and
 
 | Panel | Follows | What it shows |
 |---|---|---|
-| Inspector | the document | its own sections (Selection, Nudge, Structure, Cell and Symmetry for a structure; Plot Options for a plot; Mode for normal modes; the volume's controls; the selected material); a plot, spectrum, volume or properties file adds its run's Structure and Cell, read-only |
+| Inspector | the document | its own sections (Selection, Nudge, Structure, Cell, Symmetry, Display, Range & boundary and Rendering for a structure; Plot Options for a plot; Mode for normal modes; the volume's controls; the selected material); a plot, spectrum, volume or properties file adds its run's Structure and Cell, read-only |
 | Atoms, Coordination | the document | the structure, or the run's frame on screen; for a plot, spectrum, volume, `.d3` or job log, the structure of the run it came from, read-only |
 | Measurements | the document | a structure's or a run's measurements |
 | History | the document | a structure's undo steps (and its Calculation Setup history) |
 | Timeline | the document | an optimization run's energy chart and its cell, bond and displacement tables |
 | Modes | the document | a FREQ output's normal modes |
+| Analysis | the document | a structure's Structure Analysis results ([The Analysis tab](#the-analysis-tab)) |
+| Build | the document | the Builder's record of a structure made with it ([docs/builder.md](builder.md)) |
 | Properties | the document's run | what materials.db holds for the run the document came from (an output, or a plot, spectrum, volume or deck it wrote), or the same values computed on the fly |
 | Tasks, Problems | every document | the session's tasks, and the problems of every open output and deck |
 | Jobs | the folder | the SLURM jobs of the served folder |
 
 When a panel has nothing for the document in focus, it shows a short note
-instead, such as "No timeline: mgo_doss.DOSS.DAT is a DOS plot. The
+instead, such as "No timeline: this is a DOS plot. The
 Timeline tab applies to optimization runs.", often with a button such as
 **Open mgo_doss.out**. Its tab is dimmed but stays where it is and can
 still be clicked. Screen readers read the note, and Tab reaches it.
@@ -1164,26 +1178,27 @@ from that one list. **?** (or **Ctrl+/**) shows the sheet in four columns:
 Global, File and Edit, Select and Tools, and View. Its **Print** button
 prints it as one landscape page.
 
-To change a key, open **Settings › Keyboard** (or **Edit keybindings…** on
+To change a key, open **Settings › Keyboard** (or **Edit Shortcuts…** on
 the sheet). Click a binding and press the new keys; **+** adds a second
 key. The change applies at once, everywhere the key is shown.
 
 - **Esc** cancels the recording and **Backspace** removes the binding. To
-  bind Esc or Backspace themselves, use **Enter as text…** and type `Esc` or
+  bind Esc or Backspace themselves, use **Enter as Text…** and type `Esc` or
   `Backspace` (any chord, such as `Mod+Shift+K`, can be typed there).
 - If another command already uses the key, the editor names it and asks
   before it takes the key over ("Ctrl+D is also Duplicate. Replace it?").
   **Pick another key** keeps recording.
 - Enter and Space on the recorder's buttons press them. To bind Enter or
   Space, press it with the recorder panel itself focused, or type it.
-- **Reset** on a row, **Reset all keybindings**, and **Export / Import
+- **Reset** on a row, **Reset All Shortcuts**, and **Export / Import
   keymap.json** are on the same page. Only your changes are saved: a list of
   `{"command": id, "keys": [...], "remove": true?}` entries, in Settings'
   `keymap`.
 
 `Mod` means Ctrl on Linux and Windows and ⌘ on a Mac. Keys are matched by
 their position on the keyboard (`event.code`), so they work with any
-layout.
+layout. The activity bar, the toolbar, the file list and Recent are one Tab
+stop each; the arrow keys, Home and End move inside them.
 
 **Keys the browser owns.** These are refused, with the reason, because a
 page cannot reliably use them: Ctrl+N, Ctrl+T, Ctrl+W, Ctrl+Shift+N/T/W,
@@ -1251,9 +1266,12 @@ soon"); Settings › Advanced › Show command ids adds each command's id.
 
 ### Settings (Ctrl+,)
 
-Fourteen sections: Appearance, Viewport, Units and numbers, Plots, Editor,
-Keyboard, Files and data, MACE defaults, Server, ML potentials, Cluster, This
-folder, Advanced and Advanced: cluster defaults, with a search over all of them.
+Seventeen pages: Appearance, Viewport, Units and numbers, Plots, Editor,
+Keyboard, Files and data, Calculation defaults, Server, Cluster and
+scheduler, This folder and Advanced, then the last five grouped under
+**Install and set up** (ML potentials, Builder tools, Python packages,
+Programs and codes, Data access and licenses), with a search over all of
+them.
 Changes apply at once; a **Reset** link shows next to anything you changed.
 Rows marked "Not used in this version yet" are kept for a later version.
 
@@ -1268,9 +1286,17 @@ Rows marked "Not used in this version yet" are kept for a later version.
   the cell and the boundary atoms; and (1.1.6) every surface's **Mesh
   quality** (Draft, Standard, High, Publication: see [Mesh
   quality](#mesh-quality)) and the pore surfaces' style, shading and walls.
-- **MACE defaults** show what the CLI does when you leave a value blank
-  (for example "CLI default: HSE06"), read from the CLI's own code. A blank
-  GUI value means "use the CLI default".
+- **Default lines** show what is used when you leave a value blank, read
+  from the CLI's own code: under a Calculation Setup field as
+  `Default <value> <unit> · <source>` (for example "Default 2 - Cell and
+  atoms · MACE (pw.x: no default)"), and in **Calculation defaults** as
+  "CLI default: HSE06". A blank GUI value means "use the default".
+  Under **Quantum ESPRESSO** and **LAMMPS**, **Functional** and **Force field**
+  list the code's own methods, numbered with MACE's default first: an input
+  made from a CIF (Calculation Setup's code pane, `mace convert --code`) starts
+  with the one you pick (`MACE_SETUP_QE_FUNCTIONAL`,
+  `MACE_SETUP_LAMMPS_FORCE_FIELD`, or the folder's `[setup] qe_functional`,
+  `lammps_force_field` on the command line); a follow-up keeps its parent's.
 - **ML potentials** (also **Calculation › ML Potentials…** and the **ML
   Potentials…** button in Clean and the Calculators) shows the ML
   environment MACE uses and where it came from, and each model with its code
@@ -1301,9 +1327,45 @@ Rows marked "Not used in this version yet" are kept for a later version.
   you will use it for academic, non-commercial work; the date is recorded,
   and only then does it appear in the Calculators and Clean, its results
   labeled "(academic license)".
+- The other four pages of **Install and set up** show each item with what
+  uses it, its status in words and its action; **Recheck** looks again
+  without a restart, and `mace setup list --page PAGE` prints the same rows.
+  Nothing is installed until you press **Start** under its plan, and
+  academic-only components are offered one at a time, after you acknowledge
+  their license.
+- **Builder tools** lists every component of the Builder: its Python
+  packages (**Install…** opens the Python packages installer with that row
+  and the kinds' other packages ticked), its own environments and downloads
+  (**Set Up PORMAKE…**, **Set Up Ketcher…**; EPINET's **Acknowledge and
+  Download…**), each with its plan first, and the programs you install
+  yourself, with a line to copy or their page. A missing one affects only
+  the kinds that name it.
+- **Python packages** lists the optional packages of
+  `requirements-optional.txt` with their versions and licenses, installed
+  into the Python that runs MACE. **Install Missing…** and each row's
+  **Install…** open the plan: what pip installs, the line MACE runs, the
+  size, the file count against your quota and the free space; **Start**
+  runs it with a live log, and **Cancel** removes what the run had added. In
+  a writable conda environment the conda-forge packages are a line for you
+  to run in a terminal.
+- **Programs and codes** shows where MACE finds CRYSTAL23, Quantum ESPRESSO
+  and LAMMPS (version, module or folder, and the date of the last `mace site
+  check`), and the programs xtb, DFTB+ (with its Slater-Koster sets), Zeo++
+  and ffmpeg; MACE installs none of them. **Check** runs `mace site check`
+  for the codes, without a test job; **Set Module or Folder…** sets a code's
+  module or folder (`mace site set`). The Quantum ESPRESSO pseudopotential
+  families are listed with where they are; MACE never downloads one.
+- **Data access and licenses** shows whether a Materials Project API key is
+  set (never its value) and whether Hugging Face has your sign-in, the
+  academic acknowledgments you gave, with their dates, and the licenses you
+  accepted. **Withdraw…** says what it does before it does it: it takes the
+  acknowledgment back and deletes nothing (a download stays, and results
+  already made keep their tag).
+- A Build menu entry marked "(needs setup)" opens a dialog whose **Open in
+  Settings** goes to that item's row on these pages.
 - **Advanced** exports, imports and resets the settings (the file is a
   browser download; nothing is written into the served folder).
-- **Advanced: cluster defaults** shows the site settings MACE writes into
+- **Cluster and scheduler › Advanced** shows the site settings MACE writes into
   every job script as `mace site` prints them, with where each value comes
   from (built-in, site.toml, a group file or `env MACE_...`). **Set** and
   **Unset** run `mace site set KEY VALUE` and `mace site unset KEY` (the key
@@ -1321,7 +1383,7 @@ saved.
 
 ### Themes and element colors
 
-**Themes.** Settings › Appearance, View › Theme and **Color Theme…** in the
+**Themes.** Settings › Appearance, Window › Theme and **Color Theme…** in the
 command search show the 18 themes in three groups:
 
 - **Light & Dark**: System (the default: light or dark, as your computer is
@@ -1370,7 +1432,7 @@ shown (with Follow theme they keep a see-through background, as before).
 `mace plotting` figures are made by the CLI and do not depend on the GUI
 theme.
 
-**Plot style.** Settings › Appearance › **Plot style** sets the look of every
+**Plot style.** Settings › Plots › **Plot style** sets the look of every
 plot, and **Band & DOS style**, **Spectra style**, **Maps & volumes style** and
 **SCF & run charts style** below it can each take a preset of their own ("Same
 as Plot style" follows it). The presets (`mace/plotting/presets.py`, the same
@@ -1388,7 +1450,9 @@ for `mace plotting --style`):
 The band, DOS, run (SCF, optimization), IR/Raman and transport plots, volume
 slices and isosurfaces, 2D maps, the Gallery and the FREQ stick spectrum all
 follow their family's preset. PNG and SVG exports from the GUI are the figure
-as shown, and Export › Publication Figure… passes the same style, DOS projections
+as shown, on the theme's plot surface (white in a light theme); Export › In Another
+Style writes one file in another Plot style, and Export › Publication Figure passes
+the same style, DOS projections
 and spin styling to `mace plotting`. A folder's `mace-folder.toml` can set
 `[plots] style`, `spin_colors`, `spin_up_color`, `spin_down_color`,
 `band_color`, `band_style`, `spin_down_style`, `dos_colors`, `dos_spin`, `dos_total` and `dos_smooth` for the GUI and the
@@ -1424,14 +1488,17 @@ one color on both sides, dashed on the spin down side. A closed-shell DOS is
 one-sided: the total as a light fill under a line in the color pair's first color (the band color), the
 projections on top. The legend has two titled groups: **Spin** (neutral keys,
 spin up solid and spin down dashed, or "α = β (closed shell)") and
-**Projections** (color swatches). A band plot alone has it on one line above
+**Projections** (color swatches) (a COOP or COHP: **Interactions**, its spin keys
+line styles in the curve's own color, or one line "α = β (non-magnetic)" when
+the two spins are the same). A band plot alone has it on one line above
 the frame, a DOS alone inside the plot where it covers no curve (else right of
 it), band + DOS right of the plot. E<sub>F</sub> is dotted (a dash means spin
 down). Energies the DOS run did not compute are shaded and, on a DOS alone,
-labeled "outside the DOS window (no data)". **DOS smoothing** (Settings ›
+labeled "outside the DOS window (no data)" (beside a phonon dispersion: in a
+note under the DOS axis title). **DOS smoothing** (Settings ›
 Plots, a plot's Style section and Style ▾; `mace plotting --dos-smooth EV`,
 `[plots] dos_smooth`) applies a Gaussian of σ = 0.05 eV (or the σ given) to
-the drawn curves only, and the plot says so; it is off by default.
+the drawn curves only, and a note under the DOS axis title says so; it is off by default.
 
 **Colors and spin.** Settings › Plots › **Color pair** picks the pair the bands
 and the DOS share: spin up / spin down of a spin-polarized run, and a closed-shell
@@ -1455,8 +1522,10 @@ Plots, the Style section, `--band-color`); **Overlay**, that line with a dashed
 line in the second color on top, the look of a spin-polarized plot; **Ink**, the
 neutral ink color (the plot's text color, or the Publication, Print grayscale and
 Colorblind safe style's own). **Auto** (the default) is
-Single when the bands have a gap at E<sub>F</sub> and Overlay for a metal (a band
-reaching 0.01 eV above and below E<sub>F</sub>). The one-sided DOS total takes the
+Single when the bands have a gap and Overlay for a metal: an occupied and an empty
+band meeting within 1 meV, by the run's electron count (a band file with no output
+beside it: a band reaching 0.01 eV above and below E<sub>F</sub>). Overlay's dashed
+line has its own legend entry, "same bands: no gap at E<sub>F</sub>". The one-sided DOS total takes the
 band color (Ink: ink). The legend key reads "α = β (closed shell)". A spin-polarized
 run always draws spin up solid in the first color and spin down dashed in the second,
 whatever the Band style. **Spin down line**
@@ -1503,7 +1572,9 @@ equal to `mace plotting`'s defaults (`--style=default`, `--spin-colors=auto`, `-
 any default left out. Run in the data's folder it draws the same figure.
 
 *White figures* for a paper or slides: Plot style **Publication** with Plot
-background **Light** gives black-on-white plots in any theme; for the 3D
+background **Light** gives black-on-white plots in any theme (for one file in
+that look without changing the plot: Export ▾ › In Another Style ›
+Publication); for the 3D
 view add Settings › Viewport › Lighting preset **Publication** (white
 background, outlines, ambient occlusion). For the 3D view, Settings › Viewport › **Background** (or Inspector ›
 Display) White or Black keeps it light or dark in any theme: when it is the
@@ -1512,8 +1583,8 @@ cell lines and selection switch to that lightness's colors, so they stay
 legible (a background of the theme's own lightness changes nothing).
 
 **Atom sizes.** Settings › Viewport › **Radii** picks the radius every view
-draws an atom at, times **Atom scale**: **Atomic** (the default: VESTA's atomic
-radii, so Atom scale 0.4 is VESTA's ball and stick, 40 % of the radius: Na
+draws an atom at, times **Atom size**: **Atomic** (the default: VESTA's atomic
+radii, so Atom size 0.4 is VESTA's ball and stick, 40 % of the radius: Na
 0.76, Ti 0.59, Fe 0.50, O 0.30 Å), **Covalent** (Cordero 2008), **Ionic**
 (Shannon, six-coordinate) or **van der Waals** (the sizes drawn before 1.1.6:
 0.28 × the van der Waals radius, every transition metal the same size).
@@ -1573,6 +1644,9 @@ give the same file for the same choices.
 
 **Export Image…** has an **Element legend** option that puts the legend
 in a corner of the PNG or SVG (in the SVG as its own editable group).
+The axis triad is checked for PNG and unchecked for SVG (SVG can include it
+too); it sits at the picture's lower left, sized by its shorter side, and
+switching the format switches the box until you change it.
 
 ### Settings and your profile
 
@@ -1612,15 +1686,15 @@ first save of this version keeps a copy of the older file as
 
 Settings › Advanced:
 
-- **Export settings…** downloads your profile as `mace-gui-profile-<date>.json`.
+- **Export Settings…** downloads your profile as `mace-gui-profile-<date>.json`.
   Choose what goes in: Settings, Layout and panels, Remembered choices (on by
   default), and Recent files and folders and Per-document view options (off
   by default: they hold paths on this computer; leave them off when sharing
   the file).
-- **Import settings…** reads such a file (or a settings file from an earlier
+- **Import Settings…** reads such a file (or a settings file from an earlier
   version), says what it will replace, and merges it after you confirm; a
   value the server refuses is named and the others are applied.
-- **Reset all…** asks which parts to reset (Settings and keybindings, Layout
+- **Reset All…** asks which parts to reset (Settings and keybindings, Layout
   and Remembered choices by default) and first saves a copy of your profile
   next to it (`gui.json.before-reset-<time>.json`; the newest 3 are kept).
 
@@ -1634,7 +1708,7 @@ a `mace-folder.toml` in the folder (or in a parent folder below your home).
 While `mace gui` serves that folder, its values override your own defaults;
 the CLI commands run inside it read the same file for the settings they
 have (below). The file is commented TOML, holds data only and is safe to
-keep in git or share with your group. Settings > Save to this folder writes
+keep in git or share with your group. Settings > Save to This Folder writes
 it, and so does `mace site set --folder [DIR] KEY VALUE` from the shell
 (docs/cli.md, "Folder settings from the shell"), with the same checks:
 
@@ -1658,7 +1732,13 @@ functional = "HSE06"
 basis_set = "POB-TZVP-REV2"
 opt2d12_config = "presets/sp.json"    # mace opt2d12 --config-file, when none is given
 opt2d3_config = "presets/band.json"   # mace opt2d3 --config-file, when none is given
-cif2d12_options = "presets/cif.json"  # mace convert --batch --options_file, when none is given
+cif2d12_options = "presets/cif.json"  # mace convert --batch --options-file, when none is given
+qe_options = "presets/qe.json"        # mace convert --code qe --batch --options-file, when none is given
+lammps_options = "presets/lmp.json"   # the same for --code lammps
+qe_functional = "PBESOL"              # QE's functional for an input made from a CIF
+lammps_force_field = "UFF"            # LAMMPS's force field for an input made from a CIF
+rejoin = "touching"                   # a molecule's or chain's atoms across a cell boundary: touching, nearest or off
+rejoin_margin = 2.5                   # touching: in contact up to the covalent radii plus this many Å
 [database]
 columns = ["material_id", "formula", "space_group", "status", "updated_at"]
 [submit]                      # within what site.toml's [folders] table allows
@@ -1689,18 +1769,20 @@ session*. A change you make to a value the folder sets stays in this
 session (it is not written to your `gui.json` or to the folder's file)
 until you choose:
 
-- **Save to this folder** writes the value into the folder's
+- **Save to This Folder** writes the value into the folder's
   `mace-folder.toml` (it creates the file, commented, the first time). It
   shows next to any such setting when you point at it.
-- **Save as my default** keeps the value as your own default. Here the
+- **Save as My Default** keeps the value as your own default. Here the
   folder's value still applies; elsewhere yours does.
-- **Reset to my default** removes the folder's value from its file (or
+- **Reset to My Default** removes the folder's value from its file (or
   forgets the session's change), so your own default applies.
 
 **Calculation Setup** starts a deck made from a CIF with Settings'
 Functional and Basis set (from this session, the folder's file or your own
 settings, in that order) and says where its default came from; a
 follow-up deck keeps its parent's method. Blank means the CLI's own default.
+Its Quantum ESPRESSO and LAMMPS panes start an input made from a CIF with
+Settings' Functional or Force field the same way.
 
 Settings › **This folder** shows the file, anything in it MACE ignored and
 why, the GUI values it sets and its command-line values. The previous
@@ -1716,7 +1798,9 @@ change it), and so is a file MACE refuses (below).
 | `mace convert` (cif2d12) | `[setup] functional` and `basis_set` as the defaults of a deck made from a CIF (a name with `-D3`, such as `PBE0-D3`, turns D3 on; without it D3 follows the built-in default) |
 | `mace opt2d12` | the same `functional`, only where the parent's functional cannot be used (instead of HSE06); a follow-up otherwise keeps its parent's method |
 | `mace opt2d12`, `mace opt2d3` | `[setup] opt2d12_config` / `opt2d3_config` as `--config-file` when none is given (and no `--save-options` / `--save-config`). GUI Calculation Setup does not start from these presets (its command names its own file); it says so above its form |
-| `mace convert --batch` | `[setup] cif2d12_options` as `--options_file` when none is given (never with `--save_options`) |
+| `mace convert --batch` | `[setup] cif2d12_options` as `--options-file` when none is given (never with `--save-options`) |
+| `mace convert`, `mace next`, GUI Setup, MCP, workflows | `[setup] rejoin` / `rejoin_margin` after a flag, the options file and `MACE_REJOIN` / `MACE_REJOIN_MARGIN`; a value that is not allowed is refused, naming the key and the file |
+| `mace convert --code qe`, `--code lammps` | `[setup] qe_options` / `lammps_options` as `--options-file` with `--batch` when none is given (never with `--save-options`); `[setup] qe_functional` / `lammps_force_field` as the method of an input made from a CIF when no method is given (`MACE_SETUP_QE_FUNCTIONAL` / `MACE_SETUP_LAMMPS_FORCE_FIELD` win, even blank) |
 | `mace submit`, GUI Submit | `[submit]` job size and walltime per job kind (CRYSTAL; properties), and a partition, within `site.toml`'s `[folders]` rules; `--walltime`, `-i` answers and `MACE_SLURM_*` still win |
 | `mace workflow` plans | the same `[submit]` job size and walltime, stored in the plan (a folder's walltime is not scaled by calculation type) |
 
@@ -1747,7 +1831,7 @@ Right-click (or press the Menu key or Shift+F10):
 - **a file** in the Explorer: Open, Open to the Side, Open as Text (a
   read-only text tab), Open as Structure (an ELASTIC, EOS, QHA or CPHF
   output, which Open shows as its results), Compare With Active, Plot, Copy
-  Path, Reveal in Folder, Set Up Calculation;
+  Path, Reveal in Explorer, Calculation Setup…;
 - **a tab**: Close, Close Others, Close to the Right, Copy Path, Reveal in
   Explorer.
 
@@ -1775,7 +1859,10 @@ budget with the server's own symmetry threads, so the two never add up to
 more than the cap. A job answers at once when it takes under 0.3 s;
 otherwise it becomes a task: the dialog shows its progress, and closing the
 dialog hands it to the **Tasks** panel (bottom), where it can be canceled
-(it stops within 2.5 s), retried, or its error copied. Opened files, built
+(it stops within 2.5 s), retried, or its error copied. Setup's questions as
+you edit the form, a Builder dialog's preview as you type and Find in a text
+file are listed only when one runs 2 s or more, or fails with a reason to act
+on; a running task's time counts up. Opened files, built
 structures that are too big to edit and the server's cache share the one
 cache-memory budget above.
 
@@ -1816,7 +1903,7 @@ writes. **Save Settings JSON** then writes that same JSON, so the printed
 command (for example
 
 ```
-mace convert --batch --options_file gui_options.json --cif_dir structures --output_dir decks/
+mace convert --batch --options-file gui_options.json --cif-dir structures --output-dir decks/
 ```
 
 ) writes the deck you previewed, byte for byte. `tests/gui/test_setup_routes.py`
@@ -1862,7 +1949,7 @@ Blender:
 - the left button belongs to the tool. With **Select** (V) a click picks an
   atom, Shift+click adds, Ctrl+click toggles, a drag draws a box, a
   double-click selects the symmetry orbit and a triple-click the bonded
-  fragment. **Lasso** (L) draws a free polygon; **Orbit** (O), **Pan** (H) and
+  fragment. **Lasso** (L) draws a free polygon (a click on empty space clears the selection, as in Select); **Orbit** (O), **Pan** (H) and
   **Zoom** (Z) turn the left button into that motion.
 
 **Rotation.** Settings › Viewport › **Rotation** and **Angle snap** (also
@@ -1983,8 +2070,6 @@ the [resource limits](#how-much-of-the-machine-it-uses) allow.
 - **Save All** (Ctrl+Alt+S) saves every modified document and stops at the
   first that needs Save As. **Revert File** asks, then reopens the file and
   drops the unsaved changes and the undo history.
-- The classic panel's **Save CIF** button opens the same Save As, with its
-  name and CIF kind filled in.
 
 A modified document has a dot on its tab, "● " in the window title,
 "Modified" in the status bar and an accent on the Save button. Closing it or
@@ -2053,49 +2138,34 @@ first. Closing a tab lets the server drop its session at once.
 
 ### The classic panel
 
-The first editor is still in the inspector under "More editing (classic)"
-([below](#the-classic-editor-panel)): typed coordinates, supercell,
-primitive cell, bond display limits, Clean and Preview deck. It acts on the
-active document through the same requests, history and save path. The Build
-menu's dialogs (supercell, slab, defects, transform, Clean) do the same with
-more options.
+The 1.1.x editor card "More editing (classic)" is no longer in the Inspector:
+each of its controls has a newer home
+([below](#where-the-classic-editors-controls-are)).
 
-## The classic editor panel
+## Where the classic editor's controls are
 
-Open a structure with **Edit this structure** on the Structure tab (3D
-crystals only), or expand **New cell from lattice parameters**. Every edit
-runs on a session on the server, which keeps the full undo/redo history
-(**Undo**/**Redo**, Ctrl+Z/Ctrl+Y).
-
-- **Select** atoms by clicking them; Shift+click adds to the selection, Esc
-  clears it.
-- **Add** an atom at typed fractional or Cartesian coordinates (**From
-  selection** fills in the center of the selected atoms). Type the element;
-  the field suggests every symbol.
-- **Delete**, **Replace** (with the typed element) and **Move** the selection.
-  The arrow keys nudge it along x and y and PgUp/PgDn along z, by the step you
-  set. They do nothing while a text field has focus.
-- **Cell**: change a, b, c, α, β, γ, with or without scaling the atoms; make a
-  supercell; reduce to the primitive cell; **Symmetrize** (spglib refine at the
-  tolerance you set). The space group is recomputed after every edit.
-- **Bond display** limits a pair's bonds to a length you choose. This changes
-  the drawing only.
-- **Symmetry-aware** editing captures the space group operations when you
-  switch it on. An edit then acts on the whole orbit: adding an atom adds all
-  its symmetry images, and deleting or replacing an atom does the same to all
-  its equivalents. Moving an atom moves each equivalent atom by the image of the
-  displacement. If a move takes an atom off a special position, its orbit grows
-  (4a → 32f in Fm-3m) and the composition changes, so the editor asks first.
-  Supercell, primitive, symmetrize, a cell change and Clean can change the
-  operations (stretching cubic MgO to a ≠ b ≠ c leaves Fmmm), so the group is
-  captured again afterwards, and the status line says so.
-- **Save CIF** opens Save As (above) with the name and the CIF kind (a
-  symmetrized CIF: spglib's refined cell, space group and asymmetric unit; or a
-  P1 CIF with every atom) filled in, in the document's folder. It then selects
-  that file in the Deck tab. **Preview deck** runs cif2d12 on the edited
-  structure with the Deck tab's JSON, using the CIF name you typed, so the
-  preview is the deck the saved CIF gives. A P1 CIF gives a P1 deck unless the
-  JSON's `symmetry_handling` is SPGLIB.
+- **Undo**, **Redo**: the Edit menu (Ctrl+Z, Ctrl+Shift+Z).
+- **Symmetry-aware**: Build › Symmetry-Aware Editing, the toolbar's P1/Sym,
+  Inspector › Symmetry › Editing.
+- **Boundary**: Inspector › Range & boundary › Boundary atoms.
+- **Element**, **Replace**, **Delete**: Edit › Replace Element… (E), Edit ›
+  Delete (Del).
+- **Add Atom**: Build › Add Atom (the Add tool: click in the view), then the
+  Selection's x, y, z.
+- **Move by**: the Move tool's (G) Move by panel (Δx Δy Δz, Apply) or the
+  Selection's Apply Δ.
+- **The cell**: Inspector › Cell, Edit › Edit Cell….
+- **Supercell**, **Primitive**, **Symmetrize**: Build › Supercell…,
+  Transform Cell…, Symmetrize….
+- **Reduce Symmetry**: Inspector › Symmetry › Reduce Symmetry….
+- **spglib tolerance**: Inspector › Symmetry › Tolerance (Advanced).
+- **Bond display**: Build › Calculate Bonds… › Element pairs (Max).
+- **Clean**: Build › Clean Geometry… (Ctrl+Alt+G), the toolbar's Clean….
+- **Save CIF**: File › Export Structure › CIF (P1) or CIF (Symmetrized);
+  File › Save As….
+- **Preview Deck**: Calculation › Calculation Setup…, then Preview Input
+  (Ctrl+Enter).
+- **New cell from lattice parameters**: File › New Structure… (Alt+N).
 
 `tests/test_gui_editor.py` saves symmetrized CIFs of MgO (225), Si (227), hBN
 (194), the R-3c Ag2Br3 cell (hexagonal setting) and a P21/c cell, writes their
@@ -2116,7 +2186,7 @@ structure. It is a periodic spring model in ase (`mace/gui/clean.py`):
   **Build › Calculate Bonds…** (tolerance, shortest bond, pair rules) applies
   too. A bond stretched past the tolerance is not drawn and is not held either:
   raise the tolerance in Calculate Bonds… first, or pick another **Bonds held**
-  in the panel (remembered for the next Clean, the classic Clean too):
+  in the panel (remembered for the next Clean):
   **As shown** (the default, the rule above), **Lenient** (1.2 × the sum of the
   bond radii at the default criteria, metal-metal pairs again in a structure of
   metals only: it also holds bonds stretched a little past what the view draws,
@@ -2127,16 +2197,16 @@ structure. It is a periodic spring model in ase (`mace/gui/clean.py`):
 - other pairs closer than 1.8 × the sum of the radii repel softly. Bond springs
   alone leave zero-energy motions (6 in conventional Si, 9 in conventional MgO
   or NaCl, by the rank of the rigidity matrix), and the repulsion removes them;
-- FIRE moves the atoms; **keep the space group** adds ase's `FixSymmetry`.
+- FIRE moves the atoms; **Keep the space group** adds ase's `FixSymmetry`.
   **Relax the cell** is off by default: covalent radii underestimate ionic
   bonds (Na-Cl 2.68 Å against 2.82 Å measured), so an ionic cell shrinks by
   about 5 %. The cell responds to the bond springs only.
 
-**Build › Clean Geometry…** (Ctrl+Alt+G, and the classic panel's **Clean**)
+**Build › Clean Geometry…** (Ctrl+Alt+G, and the toolbar's **Clean…**)
 opens a panel that runs Clean in the process pool and shows a **preview**:
 the cleaned structure as a ghost, an arrow per moved atom, and a summary
 (maximum and RMS shift, the space group after). Nothing changes until
-**Accept**, which is one History entry "Clean Geometry"; **Discard** (or Esc,
+**Apply**, which is one History entry "Clean Geometry"; **Discard** (or Esc,
 or Ctrl+Z while the preview shows) adds nothing. While a preview shows, the
 document can't be edited (the status bar says why); switching tabs keeps the
 proposal. The time limit stops it with a "not converged" note, and Cancel
@@ -2160,7 +2230,7 @@ document opened from a CHARGED/CHEMOD/DOPING deck), **Symmetrize first** (off;
 it can raise the space group, which CRYSTAL then keeps) and, under Advanced,
 fmax and steps. The readout says which method ran, why another was refused or
 rejected (the spring result is then kept), that the result is a starting
-geometry for a CRYSTAL OPT, and offers **Copy citation**. A document from a
+geometry for a CRYSTAL OPT, and offers **Copy Citation**. A document from a
 deck whose records edit its geometry (SUPERCEL, ATOMREMO, ...) is the host
 geometry: Clean offers the springs only and says so. The same pipeline is the
 CLI's `mace preopt`; see [preopt.md](preopt.md) for the methods, their limits,
@@ -2169,14 +2239,19 @@ Any of them would be an optional ase calculator.
 
 ## Building structures
 
-The **Build** menu (and the Inspector's Cell section, the atom menu, and the
-classic panel's Make/Primitive/Symmetrize buttons) opens a dialog with a live
-preview in the viewport. Each dialog has a **Result** control: **New tab**
+The **Build** menu (and the Inspector's Cell section and the atom menu) opens
+a dialog with a live preview in the viewport. Each dialog has a **Result** control: **New tab**
 opens the result as a new, unsaved document named for what it is
 (`MgO_2x2x2`, `MgO_001_5L`, `MgO_2x2x2_V_O_4b`) that remembers where it came
 from; **This structure** applies it to the open document as one History entry.
 The choice is remembered per dialog. A slab is always a new tab (it never
 replaces its bulk).
+
+These five classic dialogs are below. The rest of the Build menu (molecules,
+fetched crystals, fragments, frameworks, enumerations, generated crystals,
+surfaces, nanostructures, packing, polymers, biomolecules and screening),
+Build Crystal…, Strain/Deform Cell…, Reduce Symmetry… and the Build tab are
+the Builder's, described in [docs/builder.md](builder.md).
 
 - **Supercell…** (Ctrl+Alt+P): n1 × n2 × n3, or a 3 × 3 integer matrix with
   its determinant (entries within ±30), and presets (2×2×2, √2×√2×1 R45°, and
@@ -2191,14 +2266,29 @@ replaces its bulk).
   the dialog leaves free; the bulk's own view is unchanged. The vacuum only matters
   for a 3D periodic cell: CRYSTAL's SLAB keyword (2D) ignores it, and the
   dialog says so.
-- **Point Defect…**: vacancy, substitution, interstitial and antisite, on a
+- **Point Defect** (a submenu: **Vacancy…**, **Substitution…**,
+  **Interstitial…**, **Antisite…**, each the defect dialog on its tab): on a
   site picked in the list (or from an atom's context menu), in a supercell
   searched so the defect's periodic images are at least Settings › Defect
   image distance apart (10 Å by default). Interstitials are found on a grid
   and snapped to their site symmetry, with Wyckoff letters. "One structure per
   site" makes one document per inequivalent site. A charge is kept with the
   document as a hint for Setup.
-- **Transform Cell…**: primitive, conventional, or Niggli-reduced.
+- **Transform Cell…**: primitive, conventional, or Niggli-reduced, or
+  **Setting or origin**: the same structure in another setting, origin choice
+  or axes of its space group (P b n m, P 1 21/n 1, origin choice 1,
+  rhombohedral axes), every atom kept where it is; a slab moves onto
+  CRYSTAL's axes and origin of its layer group, every z kept. CRYSTAL decks are
+  always written in the standard setting. The Inspector's Symmetry section
+  shows the cell's own setting ("P b n m (cab)", beside "No. 62, P n m a") and
+  what a CRYSTAL deck declares ("CRYSTAL reads No. 62 as P n m a"); for a chain
+  or a molecule, the rod or point group and what MACE writes. A symmetrized CIF
+  keeps the setting. **Read this file as…**, below, builds the atoms again from
+  a CIF that lists no symmetry operators, in the setting you choose (the ones
+  that fit first, the current reading marked "(as read now)"); one undo step,
+  only before the document is edited. A CIF whose setting cannot be told opens
+  with a Read as… button on the error; Setup's "Setting the CIF's coordinates
+  are in" row is the same choice for a deck.
 - **Symmetrize…**: the space group found at each of 13 tolerances from 10⁻⁵
   to 0.1 Å, and spglib's refined structure at the one picked, with arrows
   showing how far each atom moves. The result is the group's conventional
@@ -2224,7 +2314,8 @@ group's smaller cell, so Save As says to save P1, which keeps every atom.
   already has that name), marked "Not saved in the folder yet"; the server
   reads it from a temporary file it deletes at once, and nothing is written
   into the folder until you Save As. Folders, other extensions and bigger
-  files are refused with a message.
+  files are refused with a message; a dropped Quantum ESPRESSO or LAMMPS file
+  (`.pwi`, `.pwo`, `.lmp`) says to open it from the Explorer.
 - **Import from Clipboard** (Ctrl+Shift+V, or File menu): the text of a
   POSCAR, CIF, XYZ or extXYZ, with its format detected as you type ("Looks
   like POSCAR, 8 atoms") and, for a plain XYZ, a box with 10 Å of vacuum or a
@@ -2238,7 +2329,16 @@ group's smaller cell, so Save As says to save P1, which keeps every atom.
   window opens Import from Clipboard.
 - **Export Structure** (File menu) downloads CIF (P1 or symmetrized), POSCAR,
   XYZ or extXYZ to this computer (over a tunnel: the laptop); **Save As**
-  writes into the served folder. Export never writes into the folder.
+  writes into the served folder. Export never writes into the folder. A
+  CIF's name says its form: `<name>_P1.cif` with every atom,
+  `<name>_<space group>_<number>.cif` for the symmetrized cell
+  (`MgO_Fm-3m_225.cif`). A CIF it writes (and Save, Save As) names its data
+  block after the document (`data_MgO`) and labels its atoms as the Atoms
+  table does. Calculation's
+  **Set Up Quantum ESPRESSO Input…** and **Set Up LAMMPS Input…** open Calculation Setup with
+  that code on the open structure, which writes the input into the served
+  folder; each is grayed with Setup's reason where that code cannot set the
+  structure up.
 - **Recent files** are kept per folder: File › Open Recent, the welcome
   screen and the explorer's collapsible RECENT section. Right-click one to
   open, pin (pinned files stay on top and don't count toward the limit),
@@ -2300,7 +2400,7 @@ wave functions.
 | `.xyz`, `.extxyz`, POSCAR/CONTCAR/`.vasp`, `.mol`, `.sdf`, `.pdb`, `.gen`, `fort.34` | a structure (a file with no cell is a molecule, drawn with no cell, view only) |
 | CRYSTAL `.out` (crystal, Pcrystal), also when named `.o` or `.log` | OPT: the optimization trajectory; SP: the structure; FREQ: **Normal modes** (Settings › Open FREQ outputs as: Structure brings back the structure); molecules too (their Angstrom geometry tables) |
 | a CRYSTAL `.out` that stopped before printing a geometry | its text, with a Problems row saying so |
-| properties `.out` (Pproperties: BAND, DOSS, CHARGE+POTENTIAL, TRANSPORT, ORBITALS) | a properties document: the run's type and status, its data files (each opens its plot or volume), and the structure from the SCF output beside it |
+| properties `.out` (Pproperties: BAND, DOSS, CHARGE+POTENTIAL, TRANSPORT, ORBITALS, COOP) | a properties document: the run's type and status, its data files (each opens its plot or volume), and the structure from the SCF output beside it |
 | SLURM job logs (`<job>-<id>.o`, `<job>.o<id>`, array logs `<tag>-<A>_<T>.o`, `slurm-<id>.out`, `.e`, `.err`) | read-only text with a header naming the job and its calculation (**Open**); a `.e`/`.err` adds its first line to Problems. A log is never parsed for geometry |
 | `.d3` | text |
 | `*.BAND.DAT`, `*.DOSS.DAT`, `*_IRSPEC.DAT`, `*_RAMSPEC.DAT` | plots |
@@ -2308,19 +2408,120 @@ wave functions.
 | cube files: `*_DENS.CUBE`, `*_POT.CUBE`, `*_SPIN.CUBE`, `.cube`, and CRYSTAL's own names `DENS_CUBE.DAT`, `POT_CUBE.DAT`, `SPIN_CUBE.DAT`, `<input>_WAN_CUBE.DAT` | the Volume document (below) |
 | `fort.25` / `.f25` | a 2D map (ECHG charge density, POTM potential: the MAPN block) opens as a contour plot of the A-B-C plane with its corners labeled, a log scale for a positive map, and the spin density as a second map; the colors span the 1st to 99th percentile of the map (symmetric about zero for a signed map), so the spikes at the nuclei do not take the whole scale (Plot options › **Color range**: Auto, Full min to max, or Custom from/to); a POTM or CLAS potential is drawn in Settings › Viewport › Potential colors (chemistry, the default: red = negative); each map is named by the properties output of the same name beside it (CRYSTAL's fort.25 does not say whether a block is a density or a potential), else "2D map"; a BAND or DOSS fort.25 plots like the `BAND.DAT` or `DOSS.DAT` of its run (see Plot viewers, 1.1.6, below) |
 | BOLTZTRA `*.SEEBECK.dat`, `*.SIGMA.dat`, `*.SIGMAS.dat`, `*.KAPPA.dat`, `*.TDF.dat` (`.DAT` too) | a transport plot of any quantity the run's files beside it give |
-| `FREQINFO.DAT`, `BORN.DAT`, `HESSOPT.DAT`, `OPTINFO.DAT`, `SCFOUT.LOG`, ...; `.f9`, `.f98` | a note on what the file is (MACE uses wave functions for GUESSP restarts and properties runs), with **Reveal the run's output**; never read past 4 KB |
+| `FREQINFO.DAT`, `BORN.DAT`, `HESSOPT.DAT`, `OPTINFO.DAT`, `SCFOUT.LOG`, ...; `.f9`, `.f98` | a note on what the file is (MACE uses wave functions for GUESSP restarts and properties runs), with **Reveal the Run's Output**; never read past 4 KB |
 | `.sh` job scripts | text |
+
+A workflow's own database is listed in its workflow's folder as "<name>
+(workflow database)" and opens read-only. The Explorer lists four folder
+levels; a deeper file opens from the Workflow and Job views, and File › Open
+Folder… serves a deeper folder. A phonon run's `.PHONBANDS.DAT` and
+`.PHONDOS.DAT` are not opened; MACE plots the run from its `.f25`, which the
+message offers to open when it is in the same folder. A LAMMPS dump without
+MACE's run record opens in the Timeline when its atoms carry an element
+column (energies and times are not shown); without that column it opens as
+text.
+
+A long LAMMPS dump opens with every frame on the slider. A frame not among
+those read first comes from the file when you step to it, and a dump that a
+running job is still writing is read from where it last ended. A
+trajectory's Play (a LAMMPS dump, a multi-frame extended XYZ) has a
+**Speed** in the Inspector's **Playback** section, from ×¼ to ×1024; ×1 shows
+10 frames a second. Above 30 frames a second Play steps over frames, and the
+Playback line says how many frames it draws a second, how many it steps
+over, and when it skips a frame not read yet. Like FREQ's mode animation,
+Play waits while the window is hidden or not focused. **Go to**, beside the
+Step buttons, goes to a frame by its number or, for a LAMMPS dump, to the
+frame nearest a timestep; frame k is `--frame k-1` on the command line.
+
+When the shown frame stops, the Timeline's tables compare it with the
+reference frame: the cell, the bond lengths, the space group and each
+atom's displacement (the 1,000 largest are listed; Copy as TSV copies every
+atom). Two frames are compared atom by atom using the dump's id column.
+Positions are taken as written when the dump has image flags or unwrapped
+coordinates; otherwise each atom is compared at its nearest image, at most
+half the cell away, and the legend says so. For a trajectory with energies,
+the energy card plots the energy of each frame it opened with against its
+timestep, relative to the first frame, the last frame or the pinned
+reference; a click on a point shows that frame. Settings › Files and data
+holds the trajectory's own rows:
+
+- **Trajectory playback speed**: how fast Play moves through a trajectory;
+  ×1 shows 10 frames a second, faster speeds skip frames to keep 30 drawn a
+  second.
+- **Trajectory reference**: the frame a trajectory's comparison starts from,
+  the first or the last (**Compare with This Step** pins another).
+- **Arrows while a trajectory plays**: above this many atoms, displacement
+  arrows show only when the trajectory is paused.
+- **Frames asked ahead**: how many frames Play asks for before it shows them.
 
 Ctrl-click (or Shift-click a range of) outputs to pick several without
 opening them; right-click › **Compare Convergence** plots each run's energy
 per atom at every printed geometry, above the lowest final energy of the
 set, with each run's OPT END line in the legend.
 
+### File operations and the Trash
+
+Right-click a file or a folder row in the Explorer, or use the keys on a
+focused row:
+
+- **New Folder…** makes a folder in the folder you right-clicked (from the
+  Files section's menu: in the served folder). A folder that holds no file the
+  Explorer lists has a row of its own, marked "empty".
+- **Rename…** (F2) renames one file or folder where it is. A name cannot
+  contain `/` or `\` or start with a dot, and a name that exists is refused
+  ("MgO.cif already exists in structures").
+- **Move to…** moves the files into another folder of the served folder (a
+  folder list with a filter); or drag them, or a folder row, onto a folder row
+  ("this folder" too). A folder never moves into itself, a name that exists
+  where it goes is refused, and a link moves as a link, never followed. A move
+  to another filesystem copies first and removes the original only once the
+  copy is whole; above 100 MB it runs as a task with progress.
+- **Move to Trash** (Delete) puts them in MACE's Trash. One item goes at once,
+  with **Undo** in the notice; more ask first ("Move 3 items to Trash?").
+  Open documents follow a rename or a move.
+- **Files a job uses** are not renamed, moved or trashed: the files of a
+  queued or running job's name in its working folder (its deck, output and
+  log), a folder that holds that working folder, and the input of a
+  submitted, pending, running or held row of the folder's databases. The
+  answer names the job: "MgO_opt.d12 is used by job 4242 (running); wait
+  until it ends or cancel it" (five lines at most, then "… and 2 more").
+  Where the job list cannot be read (no scheduler here), only the databases
+  are checked, and the answer says "Running jobs could not be checked here".
+- **Picking.** Ctrl/Cmd-click and Shift-click pick files; while the Explorer
+  has the focus, Shift+Up/Down extends the picks, Ctrl/Cmd+A picks every
+  listed file, and Delete and F2 act on its rows (in the 3D view Delete still
+  deletes atoms). Move to…, Move to Trash, Submit… and Run on This Node… take
+  the picks when the file you right-click is one of them (Plot Gallery and
+  Compare Convergence take the picks with it); Submit… and Run on This Node…
+  take every code's input (`.d12`, `.d3`, `.pwi`, `.lmp`).
+
+**File › Trash…** (also the Files section's menu) lists what Move to Trash put
+away, from every folder you served: there is one Trash per user, not one per
+folder, so an item from another folder shows "from" that folder and restores
+once you open it (File › Open Folder…). **Restore** puts an item back where it
+was (a name taken there offers another), **Delete Forever** deletes one, and
+**Empty Trash…** (also in the File menu) deletes them all after "Delete 3
+items forever? This cannot be undone." Where the Trash is and when it empties
+are settings (Settings › Files and data, or `[gui]` in `site.toml`):
+
+| Setting | site.toml | Default |
+|---|---|---|
+| Trash folder | `trash_dir` | `$SCRATCH/.mace-trash` when `$SCRATCH` is a folder, else `$XDG_DATA_HOME/mace-tool/trash` (`~/.local/share/mace-tool/trash`) |
+| Empty the trash | `trash_retention`: `"days:N"` (N from 1 to 365), `"on-stop"` or `"manual"` | items older than 7 days go when a `mace gui` server starts (also one `mace gui connect` starts; reconnecting to a running server does not empty it) |
+| Custom number of days | (the N of `"days:N"`) | 7 |
+
+A choice in Settings wins over `site.toml`, which wins over the default; each
+row names where its default comes from. A Trash in `$SCRATCH` counts against
+your scratch file quota (the Trash and the confirmation say so). The Trash
+folder is made with mode 0700 on the first Move to Trash and lists only your
+own items; a request names them by id, never by a path.
+
 ### Notifications
 
 Information and success notices close after Settings › Info notices stay (6 s
 by default; a notice under the pointer or the keyboard stays). Warnings and
-errors stay until you close them (the ×, Esc on the notice, or Dismiss All).
+errors stay until you close them (the ×, Esc on the notice, or Dismiss All)
+or use their button.
 The same notice shown again counts up ("×3") instead of stacking, and more
 than three fold into "+N more". Nothing is lost: every notice of the session
 is in **Problems › All Notifications** (the bell in the status bar shows how
@@ -2338,29 +2539,135 @@ menu: 1 SP, 2 OPT, 3 FREQ, 4 ELASTIC, 5 EOS, 6 QHA, 7 CPHF, 8 Phonopy; see [Phon
 properties and the relaxation
 time](#phonons-mechanical-properties-and-the-relaxation-time-116)) above
 **Properties Calculations** (opt2d3's menu: 1 BAND, 2 DOSS, 3 TRANSPORT, 4
-CHARGE, 5 POTENTIAL, 6 CHARGE+POTENTIAL, 7 ORBITALS); the arrow keys move
+CHARGE, 5 POTENTIAL, 6 CHARGE+POTENTIAL, 7 ORBITALS, 8 COOP, 9 XFAC, 10 SPOLBP); the arrow keys move
 through them. A type the file cannot have is grayed, with the reason as its
 tooltip: everything but SP, OPT and FREQ needs a finished OPT or SP output
 (not a CIF, a deck, a FREQ run or an optimization without `OPT END -
 CONVERGED`), as the workflow's step prerequisites say. **Calculation › Regular
 Calculations** and **Properties Calculations** list the same types, numbers
 and reasons, and open Setup at the one you pick. Right-click a CIF, an `.out`
-or a `.d12` in the Explorer: **Set Up Calculation**; or open the file (Ctrl+O)
+or a `.d12` in the Explorer: **Calculation Setup…**; or open the file (Ctrl+O)
 with Setup open.
+
+- **Bonding populations (COOP, type 8).** From a finished OPT or SP run of a
+  periodic structure: **Quantity** (COOP and COHP in one run, or one of them)
+  and **Interactions** (the symmetry-distinct bonded pairs, every bonded
+  pair, or your own list: atoms `1-2`, elements `C-H` or orbitals
+  `1 s / 2 p`, in the **Interaction list** row) are Basic rows; the energy
+  range (bands by index, or a window around E<sub>F</sub>), the number of
+  energy points and the polynomial order are Advanced rows. The deck is the
+  one `mace opt2d3 -t COOP` writes. For a molecule `mace opt2d3` writes no
+  deck and Setup shows its reason (CRYSTAL computes no COOP or COHP for a
+  molecule).
+- **X-ray structure factors (XFAC, type 9).** From a finished OPT or SP run of
+  a periodic structure: **Reflections** (generated: every reflection of the
+  pattern's 2θ range at the wavelength; or your own list in the **Reflection
+  list** row, `1 1 1, 2 2 0`) and **Wavelength** are Basic rows; **Miller
+  indices** (the conventional or the primitive cell), **Isotropic B**,
+  **Density** (the SCF density, or the superposition of atomic densities)
+  and **CRYSTAL's XRD table** (XRDSPEC, off; its row says its intensities
+  are 0 for a spin-polarized parent) are Advanced rows. The deck is the one
+  `mace opt2d3 -t XFAC` writes; a molecule is refused with its reason.
+- **Spontaneous polarization (SPOLBP, type 10).** From a finished OPT or SP
+  run (the structure, λ = 1): **Reference structure** (Basic) names the
+  reference structure's SCF output, a file of the served folder with its
+  `.f9` beside it; **NEWK mesh** (the parents' mesh, or IS and ISP of your
+  own) is Advanced. Setup shows the three decks `mace opt2d3 -t SPOLBP
+  --reference FILE` writes, or its reason when the pair does not match.
+- **POTENTIAL's POTM type.** POTENTIAL's type menu has **3: POTM - 2D
+  potential map**: the derivative order, ITOL and the number of points are
+  rows, and the plane's points are asked as ECHG asks them.
+- **The charge density's Density row.** CHARGE has the Advanced row
+  **Density**: *Total (the SCF density)*, the default, writes the one deck as
+  before; *Difference from the atomic superposition (PATO; a second deck)*
+  also writes `<name>_charge_pato.d3`, the same grid for the superposition
+  of atomic densities. The difference of the two runs' density cubes is the
+  deformation density.
+
+- **The Code row: Quantum ESPRESSO and LAMMPS.** With more than one code
+  available, the Code row above step 1 picks the code (CRYSTAL first). Another
+  code draws its own pane in the same frame: 1 Structure (the file, the
+  Dimensionality list and the code's Structure section), 2 Settings (the
+  numbered calculation grid, then each of the code's sections with its Basic /
+  Advanced switch, every field's default line naming where its value comes
+  from) and 3 Save: the command the pane runs (`mace convert --code <code>
+  --batch <file>` with the flags of the values you changed), with Preview,
+  Write Input, Run on This Node… and Submit…. A grayed choice keeps its reason.
+  A number is typed in the unit its field shows (Ry for Quantum ESPRESSO's
+  energies) and written as typed. Beside the Code row, **What This Build
+  Runs…** opens a table of what the installed build of that code runs, the
+  same table `mace codes CODE` prints: Calculation types, Methods and
+  Keywords, each with its status here: validated, checked or untested (how
+  far MACE has tested it on this version), needs <code> <version> (the
+  installed version is older than the feature needs) or not in this build
+  (the recorded build lacks a package it needs). For a finished run the table
+  is for the version the run's output names. Batch Setup and each step of the
+  workflow builder have the same button.
+- **Options file (JSON) and Settings' method.** After 2 Settings the code pane
+  has CRYSTAL's **Options file (JSON)** section, closed until you open it: it
+  shows the file `mace convert --code <code> --save-options` writes for the
+  form; **Save…** writes it in the CIF's folder (`<code>_options.json`, the file
+  `--batch` reads, or the name you give; tick Overwrite to replace one), and
+  **Load…** fills the form from such a file, each value's line ending "· from
+  <file>" (a key the code does not know is refused with the CLI's text). With
+  Settings › Calculation defaults' Functional (Quantum ESPRESSO) or Force field
+  (LAMMPS) set, an input made from a CIF starts with that method, its line
+  ending "· from your settings", and the command writes it as its flag; a
+  follow-up keeps its parent's.
+- **A follow-up from a finished Quantum ESPRESSO or LAMMPS run.** Right-click
+  the run's output (a `.pwo`, a LAMMPS `.log`), or its input when the output
+  is beside it (a `.pwi`, a `.lmp`), and choose **Calculation Setup…**: the
+  run's own code pane opens on the run's final structure ("Geometry and
+  settings from the parent run …", as CRYSTAL's follow-up says), and every value `mace convert --code <code> <run>` takes from the
+  run is the default, its line ending "· from the parent". The command is
+  `mace convert --code <code> --batch <run>` with the flags of what you
+  changed, and Write Input writes beside the run what that command writes; the
+  new run's `.mace.json` names its parent (`run.parent`: the path, the sha256
+  of the output and the calc id the queue's database knows). A run the CLI
+  cannot start from (no run record beside it, no final structure) shows the
+  CLI's reason in step 1, and nothing is written. A LAMMPS parent whose
+  supercell you set, read as a supercell already, asks "Supercell from" as
+  `mace convert` does. A CRYSTAL output named `.log` keeps CRYSTAL's opt2d12
+  follow-up; a scheduler log has no Calculation Setup. On any finished run
+  (a CRYSTAL `.out` too) the Code select lists what `mace next --list` lists:
+  the parent's code first, each code's calculations grayed with `mace next`'s
+  reason where they cannot follow the run, another code's handoff questions
+  (Frame, MD supercell, FREQ geometry) as rows of step 1 with the CLI's
+  defaults, and CRYSTAL after another code's run as the `mace next --code
+  crystal` command to run (Setup writes CRYSTAL decks from a CIF or a CRYSTAL
+  output).
+- **Starting magnetization per site (an antiferromagnet).** In the Quantum
+  ESPRESSO pane, Starting magnetization (spin advanced) has one row per
+  element of the open structure; an element whose CIF sites carry more than
+  one label (`_atom_site_label`) gets one row per site instead, "Ni1 (Ni)" and
+  "Ni2 (Ni)" for NiO's two sublattices. Values of opposite sign there write an
+  antiferromagnet: one species per distinct value, in the cell the values
+  allow, named after your sites. The command shows one
+  `--qe-starting-magnetization Ni1=0.6` flag per row you set, and the rows
+  refuse what `mace convert` refuses, in its words. A magnetic CIF (`.mcif`)
+  opens as a structure (the cell its magnetic operations expand) and sets up
+  as a CIF does: its rows show the file's moments where nothing is typed
+  ("From the structure: 1.9 μB"), and those moments are written. To set an
+  ordering without typing per-site values, use
+  [Magnetic order](#magnetic-order).
 
 - **No CIF needed: start from a finished run or a deck.** Step 1 names the
   parent and the command: an `.out` is `mace opt2d12 --out-file` (the run's
   geometry, the settings of the `.d12` beside it) or `mace opt2d3 -i`; a
   `.d12` is `mace opt2d12 --d12-file` (the deck's own geometry records and
   settings; the new deck is named `<deck>_<calc>_<functional>.d12`). The
-  fields say "from parent .out" or "from parent .d12". The preview, the
+  rows the parent fills say so on their default line ("Default B3LYP · parent
+  deck", or "· parent output" for an `.out` with no `.d12` beside it). The preview, the
   saved settings and the written deck are the CLI's own, byte for byte.
   - A deck offers SP, OPT and FREQ only: BAND, DOSS and the other properties
     read a finished run's wavefunction, so set them up from its `.out`.
   - SLAB, POLYMER and MOLECULE outputs keep their dimensionality. The GUI
-    draws no SLAB, POLYMER or MOLECULE deck (it names the run's `.out`
-    instead), so Set Up Calculation on such a deck says the same; Batch
-    Setup's *Decks* filter takes them (`mace opt2d12 --d12-file` writes them).
+    draws a SLAB, POLYMER or MOLECULE deck in group 1, and a POLYMER or
+    MOLECULE deck in a rod or point group whose operations MACE has checked
+    against CRYSTAL. For any other such deck (a SLAB in a layer group above
+    1, say) it names the run's `.out` instead, so Calculation Setup on that
+    deck says the same; Batch Setup's *Decks* filter takes them all (`mace
+    opt2d12 --d12-file` writes them).
   - A deck with no geometry of its own (EXTERNAL or DLVINPUT read fort.34),
     or one that edits its geometry after the atoms (SUPERCEL, ATOMSUBS,
     SLABCUT, ...), shows the CLI's refusal: set up from its run's `.out`,
@@ -2374,16 +2681,40 @@ with Setup open.
 - **The CLI is the source of the defaults.** The form lists the CLI's own
   questions, its menus and its defaults, read from the CLI at the moment you
   open Setup. A follow-up starts from the parent's settings (functional, basis,
-  SPIN, tolerances), as `opt2d12` does on the command line, and its fields say
-  "from parent .out" (or ".d12"); opt2d3's fields start from opt2d3's own
-  defaults and say "default". TRANSPORT, CHARGE, POTENTIAL and
-  CHARGE+POTENTIAL list every question opt2d3 asks under "Other questions"
-  (a menu by its heading, such as "Charge density type"); a question asked
-  in both CHARGE+POTENTIAL blocks is a row for each, named after its block
+  SPIN, tolerances), as `opt2d12` does on the command line, and its default
+  lines name each value's source: "· parent deck" (or "· parent output") for
+  the parent's, "· MACE" or "· CRYSTAL default" for the rest (GUESSP's restart
+  reads "Default No · CRYSTAL default"); opt2d3's fields start from opt2d3's own
+  defaults. Every question the CLI asks on these routes is a
+  named row in its section: the ones it asks on its main flow are Basic, the
+  ones it asks past a gate or after a non-default answer are in the section's
+  Advanced (k-points and SCF: SCF history (HISTDIIS), the integral buffer
+  sizes (BIPOSIZE/EXCHSIZE), Direct SCF; Optimization: the maximum step
+  (MAXTRADIUS); Structure: atom writing, symmetry validation, trigonal axes and
+  origin; Frequencies: the template's spectrum, temperature, supercell,
+  phonon-path, INS, anharmonic and print settings; TRANSPORT: the temperature,
+  μ and energy ranges, the relaxation time and smearing; CHARGE/POTENTIAL: the
+  non-periodic range, ITOL, the POTC mode and the derivative order). A row
+  behind a Yes or a Custom choice (the custom SCF and optimization thresholds,
+  the buffer sizes, a custom spectral range) appears once the run asks it. A
+  question with no row keeps the CLI's default (Enter) and is listed under
+  "Other questions" after a run (a menu by its heading); a question asked in
+  both CHARGE+POTENTIAL blocks is a row for each, named after its block
   ("(charge density)", "(electrostatic potential)"), and a change applies to
-  that block only. Each changed field says what it was and has a Reset. Fields the CLI
-  ignores for a choice are read-only and say why ("auto from the cell: SHRINK
-  12 24" for cif2d12's mesh).
+  that block only. The ELASTIC, EOS, QHA and CPHF forms show the module's own
+  questions (mace opt2d12's) in Basic and the rest of its keywords in
+  Advanced, with the form's own Basic / Advanced switch; the
+  `--elastic-settings` they send are the same. Each changed field says what it was and has a Reset. Fields the CLI
+  ignores for a choice are read-only and say why. The k-point mesh is the first
+  row of k-points and SCF, a numbered list as QE's: "1 - From the structure
+  (12 24)" (the mesh the CLI writes) or "2 - Custom…", which shows the field
+  for your own mesh. The basis set's "3 - Your own basis folder…" opens a list
+  of the folders inside the served folder that hold numbered basis files (one
+  per element, as `mace convert` reads them); the folder you pick is the CLI's
+  custom basis directory, and the CLI checks its files. A folder elsewhere:
+  copy it into the served folder or use `mace convert`. Target pressure is
+  grayed outside 3D (CRYSTAL23 runs EXTPRESS only for 3D structures), and an
+  empty Fixed atoms row reads "Not set: every atom moves".
 - **Preview While Editing** (`setupAutoPreview`, on by default) previews after
   each change; Ctrl+Enter previews by hand. A newer edit cancels the older
   preview. **Run Preflight on Preview** (`runPreflightOnPreview`, off by
@@ -2403,15 +2734,20 @@ with Setup open.
   structure built in the GUI and saved with every atom), Problems says so and
   offers **Save Symmetrized Copy…**. cif2d12 keeps P1 otherwise; nothing changes
   silently.
-- **Saving.** *Own folder* writes the JSON and the command in a new folder,
-  *In place* writes them beside the input, and *Write decks now* also runs the
-  printed command (after checking the disk space; on a tmpfs it warns about
-  RAM).
+- **Saving.** *Own folder* writes the JSON and a copy of the CIF in a new
+  folder, *In place* writes them beside the input. **Save Settings JSON…**
+  (Ctrl+Alt+J) writes the settings file only; the footer's **Write Input**
+  also runs the printed command (after checking the disk space; on a tmpfs it
+  warns about RAM). *Own folder* writes `setup/<name>/`; when that folder already holds the
+  files of a different structure of the same name, it writes
+  `setup/<name>_<folder>/` (for example `setup/NiO_B/`) and says so. The own
+  folder also holds `.mace_names.json`, MACE's record of which file it was
+  written from, and its `.lock` file.
 - **Undo.** Setup has its own history (the History panel's **Settings** chip);
   Reset All Settings goes back to the CLI's defaults in one undo step.
 - **Copy CLI Command** (Ctrl+Alt+C) copies the printed command.
 - **Submit…** (the sidebar, under Preview) writes the deck these settings
-  make (Save with *Write decks now*, under Save's own rules) unless Setup
+  make (as **Write Input** does, under Save's own rules) unless Setup
   already wrote it, then opens the [Submit dialog](#submit-and-jobs) on it:
   nothing is submitted until the dialog's own Submit. While MACE GUI listens
   on the network it says that submitting is off and writes nothing.
@@ -2454,7 +2790,7 @@ with Setup open.
   has no optimization or frequencies in a two-component run, manual p. 166;
   properties of a SOC run are limited to what manual sec. 6.4 lists). A
   follow-up of a SOC run is a SOC deck too, as `opt2d12` writes it ("from
-  parent"). With a GUESSPNOSO or GUESSPSO restart, **Write decks now** also
+  parent"). With a GUESSPNOSO or GUESSPSO restart, **Write Input** also
   copies the parent's `.f9` as `<deck>.f20`: it needs room for the copy and
   never replaces a different `.f20`.
 - **Run Preflight** without a serial `crystal` on the machine runs MACE's
@@ -2477,7 +2813,171 @@ with Setup open.
   electron count. The refusal shows in Problems and no deck is written.
   opt2d3 (BAND, DOSS and the other properties) takes none of these switches.
   The defect builder's **Apply** for its charge hint sets the net charge
-  here.
+  here. **Starting spins** (`--atomspin`; cif2d12, and opt2d12 for a follow-up) has one select per
+  site once Setup has read the structure, as Quantum ESPRESSO's starting
+  magnetization rows ("Ni1 (Ni)", "Ni2 (Ni)"): 1 (alpha), -1 (beta) or 0;
+  the deck keeps the symmetry those spins allow and carries ATOMSPIN. A
+  magnetic CIF (`.mcif`) sets up from its own path, its rows naming the
+  file's spins ("Not set: +1 from the structure"), which the deck carries
+  unless you set others. To set an ordering without typing per-site values,
+  use [Magnetic order](#magnetic-order).
+
+### Magnetic order
+
+For a new CRYSTAL or Quantum ESPRESSO calculation from a CIF or a magnetic CIF
+(`.mcif`), Settings' Method section has a **Magnetic order** row directly
+after **Spin polarized**. It sets the starting pattern of collinear spins:
+Setup lists the symmetry-distinct up/down orderings of the cell and writes
+one input per ordering you tick, each in its own folder, in the highest
+symmetry that keeps it. It is `mace convert`'s Magnetic order, run as the
+command Setup shows (`--magnetic-order not-set` while the row is unset, which
+writes the input of 1.1.6); [cli.md](cli.md#magnetic-orderings) has the
+command line, the elements MACE asks about and a NiO example.
+
+- **The six values.** Not set (the default), Nonmagnetic, Ferromagnetic,
+  Antiferromagnetic, Ferrimagnetic and Custom; the chosen value's sentence
+  shows under the row ("Moments start up and down and cancel."). While unset,
+  the row's line says what the run starts from: for CRYSTAL "Not set:
+  spin-polarized, no starting pattern; the run starts without moments on the
+  atoms", for Quantum ESPRESSO "...; the run starts with the same small moment
+  on every atom", for a magnetic CIF "Not set: the file's own moments (Ni1
+  +1.9 μB, …)". The hint under it: "Not sure whether it is magnetic? Write
+  Ferromagnetic and Nonmagnetic and compare their energies in the Database."
+  For LAMMPS the row is grayed: "LAMMPS runs force fields and machine-learned
+  potentials here, which carry no spin, so magnetic order does not apply."
+- **The rows an order brings.** **Search in** (This cell, Cells up to 2× the
+  primitive cell, Cells up to 4× the primitive cell, A supercell… with its
+  **Supercell** row) under Antiferromagnetic, Ferrimagnetic and Custom; the
+  **Orderings** list under Antiferromagnetic and Ferrimagnetic; **Also write
+  the ferromagnetic state** under those three; **Also write the nonmagnetic
+  calculation** under every order but Nonmagnetic. Advanced: **Starting
+  moments** (μB per element, site label or atom), **Symmetry tolerance** (Å)
+  and, for CRYSTAL, **Hold the starting net spin** (the SCF cycles of
+  SPINLOCK for an ordering with a net moment; without your own moments it is
+  off: "No spin lock without explicit moments: give each magnetic element's
+  moment under Starting moments.").
+- **The list.** "Numbers are the order in this list." Each entry shows its id,
+  the up and down arrows of its first sites and its pattern in words
+  ("ferromagnetic (111) planes, alternating (type II)"), the net starting
+  moment ("0 μB (by symmetry)" when a symmetry of the structure swaps the up
+  and down sites, "0 μB (at the start only)" otherwise), the symmetry it
+  leaves ("R-3m (166)", or the count of operations of a slab, chain or
+  molecule), its magnetic sites ("2 Ni") and its cell ("2×"). A click or
+  Space ticks an entry; the arrow keys, Home and End move through the list,
+  and the 3D view shows the entry under the pointer or the keyboard; **Select
+  all** (Ctrl+A) ticks up to 24, the most one Write Input writes for one
+  structure; Enter never writes. A list of one entry is ticked by itself.
+  Under the list: "These are starting patterns. A run can end in another
+  state, and the true order may need a larger cell.", "Cells up to 2× the
+  primitive cell hold N more." with **Show them**, and "Tick at least one
+  ordering." while none is ticked. When nothing fits, the list says why, with
+  a button: "No antiferromagnetic ordering fits this cell: it holds one Ni
+  site, and one site cannot point both ways. Search larger cells?" (**Search
+  cells up to 2×**), or the ferrimagnetic sentence with **Search cells up to
+  4×**.
+- **Edit as Custom.** Under Ferromagnetic, Antiferromagnetic and
+  Ferrimagnetic, **Edit as Custom** sets Custom with the pattern shown, one
+  Starting moments row per magnetic atom (one entry of Setup's history). An
+  ordering whose cell is larger than the open structure's cannot be: "This
+  ordering needs a larger cell than the open structure, so it cannot be
+  edited as Custom here."
+- **Custom.** Starting moments take your own value for each element, CIF site
+  label or atom number, signed. Under Custom it is a Basic row with one row
+  per element; **Per site…** shows one row per set of symmetry-equivalent
+  atoms ("Ni ×4 (4a)"), and a set of several atoms has **Set atoms
+  separately…**. Equivalent atoms cannot take different moments, so it warns
+  first, in place: for two atoms "In <group> both <element> sites are
+  equivalent, so they cannot take opposite moments. Reduce the symmetry to
+  <lower group>?" (**Reduce symmetry to <lower group>** sets the two atoms up
+  and down), for more "In <group> the <n> <element> sites are equivalent, so
+  they cannot take different moments. Set them separately? MACE then writes
+  the input in the highest symmetry that keeps your moments." (**Set
+  separately**). The set then has one row per
+  atom (Ni1, Ni2, …, its position as the tooltip; hovering or focusing a row
+  marks the atom on the 3D view), and **Make equivalent again** puts it back
+  at the first atom's value ("Ni: 4 atoms made equivalent again at 2 μB (was
+  2, 2, −2, −2)"). Under the rows: "Symmetry with these moments: P4/mmm (123),
+  lowered from Fm-3m (225)." (or "unchanged"), and "The pattern was flipped as
+  a whole so that the first magnetic atom is up; it is the same state." when
+  that applies.
+- **Flip selected.** Under Custom, **Flip selected** turns over the starting
+  moment of each selected atom that has one (select atoms on the 3D view or in
+  the Atoms table); it is grayed with "Select atoms that have a starting
+  moment." otherwise. When the selection holds only some atoms of a set of
+  equivalent atoms, the dialog "Flip Spin of Selected Atoms" shows the "Set
+  them separately?" warning first (**Set separately** or **Cancel**). Each flip
+  is one entry of Setup's history ("Flip spin: Ni2").
+- **Spin polarized follows it.** Turning Spin polarized off by hand on a
+  structure with a magnetic element sets Magnetic order to Nonmagnetic, and on
+  again back to Not set; with Nonmagnetic chosen in the order's row, Spin
+  polarized reads No and cannot be changed ("Set by Magnetic order:
+  Nonmagnetic"). Every other order needs Spin polarized on.
+- **Spins on the 3D view.** Arrows show (1) while a magnetic order is set, the
+  pattern Setup sets: the list's entry under the pointer or the keyboard, else
+  the first ticked one, the ferromagnetic state, or Custom's moments (legend
+  "AFM-2 · starting pattern. Arrows show the sign only: MACE sets no spin
+  direction."); when the ordering's cell does not repeat onto the open cell,
+  the structure is dimmed and the magnetic cell is drawn as ghost atoms with
+  its edges, the arrows on them; (2) the spins a file carries: a magnetic
+  CIF's moments, a CRYSTAL deck's ATOMSPIN or a pw.x input's starting
+  magnetization ("starting moments (μB), largest 1.9. Arrows show sign and
+  size, not direction."); (3) the computed moments of a finished
+  spin-polarized run, 0.1 μB and larger ("Computed moments (μB), largest
+  1.38."), the atoms whose moment changed from the starting pattern ringed and
+  named ("Changed from the starting pattern: Ni2."). An arrow runs along the
+  cell's c axis (z for a molecule) through the atom, 1.8 Å long, or the drawn
+  atom's diameter plus 0.7 Å when that is longer, so it stands outside the
+  atom in every style, and up to 1.2/0.7 times that by the moment's size.
+  **Spin arrows**, under Atom size in Inspector › Rendering › Style, turns them
+  off for a document (on by default); it is grayed with "No spins to show: set
+  Magnetic order, or open a magnetic structure or a spin-polarized run." An
+  edit that rebuilds the atoms replaces a file's arrows with "The structure was
+  edited: the file's spins no longer apply." SVG export leaves the arrows out
+  and says so ("Spin arrows are not part of the SVG export."); PNG keeps them.
+- **What is written and where.** Write Input with an order set writes a study:
+  *Own folder* writes `setup/<name>/magnetic_orderings.json` and one folder per
+  ordering, `setup/<name>/<ID>/`, with the ordering's magnetic CIF and its
+  input (`setup/NiO/AFM-2/NiO.mcif` and the deck beside it); *In place* writes
+  the same in `<name>/` beside the file. The nonmagnetic calculation's folder
+  is `NM`, without a magnetic CIF; Spin polarized turned off by hand writes the
+  same deck as before, now into `setup/<name>/NM/`. The runs of every ordering
+  are runs of one material in the Database, whatever their cells.
+- **Follow-ups.** A follow-up keeps its parent's cell and symmetry, so
+  Ferromagnetic, Antiferromagnetic and Ferrimagnetic are grayed with "A
+  follow-up keeps its parent's cell and symmetry. To try another ordering, set
+  it up from the structure." The row's line names the parent ("Not set: as the
+  parent (AFM-2, antiferromagnetic)", "Not set: the parent's starting spins"
+  or "Not set: as the parent (no spin)"); Nonmagnetic after a spin-polarized
+  parent says "Nonmagnetic changes the spin state, so this input cannot restart
+  from the parent's density matrix."; Custom's rows are the parent's atoms
+  and write `--atomspin` for a CRYSTAL follow-up.
+- **An input without its run, and Save Structure as Magnetic CIF….** Setup
+  opens on a Quantum ESPRESSO input, or a LAMMPS input MACE wrote, whose run is
+  not beside it as a new calculation of its structure ("Geometry and settings
+  from the input <file> (no run): …"), with `mace convert`'s Note lines, and
+  Magnetic order is a new calculation's row. When the input sets starting
+  spins, its **Save Structure as Magnetic CIF…** button, and **File › Save
+  Structure as Magnetic CIF…** for any document with starting spins, saves its
+  structure and spins as `<name>.mcif` beside it ("The input's other settings
+  are not saved in a magnetic CIF.") and opens Setup on the new file.
+
+**Limits.** Magnetic order is collinear only: every moment is up or down along
+one axis, with no spin-orbit coupling. It sets starting patterns, not results:
+a run can end in another state. The list is complete only within the cells
+searched; the true order may need a larger cell. The symmetry shown is the
+ordinary space group with up and down sites as different atoms, not the
+magnetic space group. The energy order of magnetic states depends on the
+functional, and no Hubbard U is set. CRYSTAL runs a slab, chain or molecule
+with starting spins without symmetry. For CRYSTAL, "Not set" starts without
+spin on the atoms and normally ends nonmagnetic. With the f electrons in the
+core of a pseudopotential or an effective core potential, a 4f or 5f starting
+moment has no effect. Magnetism that no element announces (O₂, radicals,
+defects) is never asked about automatically. A Quantum ESPRESSO follow-up
+starts from the moments its parent reached, so its "kept" is measured against
+them, while a CRYSTAL follow-up starts again from the pattern that was set. In
+a workflow that tries several orderings the choice is made once, after the
+first step, between cells of different size, and a fitted relaxation time
+cannot be part of it. LAMMPS: not applicable.
 
 ## Submit and Jobs
 
@@ -2500,9 +3000,14 @@ Enter never submits.
   the preview says it used default cluster limits.
 - **Options** map to `mace submit` flags: *Submit as job arrays* and *Max
   running at once* (`--array --max-running N`, a folder only: Batch Setup
-  collects decks into one), *Track in materials.db* (`--track`, enables
-  `mace status`), *Then run the rest of a workflow* (`--progress TEMPLATE`;
-  only templates that contain your decks' calculation type, never
+  collects decks into one), *Record in materials.db* (ticked: the jobs are
+  recorded in the folder's `materials.db`, as a plain `mace submit` records
+  them; cleared: `--no-track`), *Let the queue manager resubmit failed jobs*
+  (cleared; ticked: `--track`: the queue manager writes the job scripts,
+  resubmits a failed job and enables `mace status`; *Scratch directory* and
+  *No scratch folder* are grayed with it), *Then run the rest of a workflow*
+  (`--progress TEMPLATE`; it ticks and grays the queue manager's box; CRYSTAL
+  decks only; only templates that contain your decks' calculation type, never
   `interactive` or `custom`; each deck then runs in its workflow's step
   folder, so a finished output beside it is not overwritten but starts its
   next step, and *Regenerate job scripts* and *Overwrite finished results*
@@ -2521,12 +3026,16 @@ Enter never submits.
   settings or CRYSTAL module changed since (409, "preview again"; the dialog
   then offers **Update preview**). While a submit runs, the dialog cannot be
   closed.
-- **Site** shows the SLURM account and the CRYSTAL module the job scripts
-  load, and where each comes from (see [Site settings](cli.md#site-settings-mace-site-sitetoml)),
-  then one line each for the job size (Resources), the MPI launch, the
-  scratch order, QOS, constraint and the CRYSTAL executables, with the
-  source of each value (the values `mace site --json` prints). **Check** runs
-  `mace site check` on the machine the server runs on, with the environment
+- **Site** shows the SLURM account ("Account: <name> (<source>) · Change…";
+  Change… offers your accounts when you have several, else says where the
+  account is set) and the modules the job scripts load (see [Site settings](cli.md#site-settings-mace-site-sitetoml)),
+  then, folded under "Site settings (N, …)", one line each for the job size
+  (Resources), the MPI launch, the scratch order, QOS, constraint and the
+  CRYSTAL executables, with the source of each value (the values `mace site
+  --json` prints); for another code's inputs CRYSTAL's job sizes and node
+  types are left out, and on PBS or MACE's local queue the rows that
+  scheduler does not use are left out with one line saying so. **Check** runs
+  `mace site check` for the codes of the inputs on the machine the server runs on, with the environment
   a submit gets, and lists each item with its fix; it asks `sbatch
   --test-only` and submits nothing. The GUI never edits `site.toml`.
 - **The real run** is the same argv, in the same folder, with the environment
@@ -2539,17 +3048,25 @@ Enter never submits.
   difference (the cluster changed in between) is reported.
 - **Run on This Node** previews with `mace run --dry-run` on the selected
   decks; where it cannot run (a login node, inside a SLURM job, no CRYSTAL)
-  the reason is `mace run`'s own. The run is a task in Tasks; Cancel sends
-  one SIGTERM and waits for `mace run` to stop its job (up to 25 s) before
-  anything is killed. The run stops when MACE GUI stops.
+  the reason is `mace run`'s own. *Record in materials.db* is ticked: `mace
+  run` records each run in the folder's `materials.db`, a failed one too, so
+  it shows in the Database view; cleared, `--no-track`. The run is a task in
+  Tasks; Cancel sends one SIGTERM and waits for `mace run` to stop its job
+  (up to 25 s) before anything is killed. The run stops when MACE GUI stops.
+  When it ends, the Problems panel has one entry per input ("a.d12 finished
+  in 6.7 s", or "b.d12 failed: <cause>") with **Open Output**, and one notice
+  offers **Open Output** and **Reveal in Explorer**.
 - **Submitting, canceling and recovering jobs are off while MACE GUI listens
   on the network** (`--insecure-network`).
 
-**Jobs** (bottom panel, **View › Jobs**, or the status bar's "Jobs: 2 running
+**Jobs** (bottom panel, **Calculation › Jobs**, or the status bar's "Jobs: 2 running
 · 1 pending") lists your own SLURM jobs: *This folder* (their working folder
 is inside the served folder) or *All my jobs*, job arrays grouped as "Array
-A: 1 running, 2 pending". Each row has **Open Output** (the job's
-`<deck>.out`), **Show Log** and **Cancel**; *Finished (last 2 days)* lists
+A: 1 running, 2 pending". Each row is one line, its actions icon buttons
+(hover for the name): **Details**, **Open Output** (the job's
+`<deck>.out`), **Show Log**, **Release** (a job you hold) and **Cancel**; with
+the Explorer and the Inspector open the Input, CPUs and Reason or Node columns
+move into the Name and State tooltips. *Finished (last 2 days)* lists
 ended jobs from `sacct`. Above the table a line shows your queue budget
 ("Queue budget: 120 of 940 in use (limit 1040, reserve 100) · 15 held"), and
 *Held* lists the jobs MACE holds for a free slot (calculation, material,
@@ -2559,19 +3076,25 @@ when MACE runs one, is one of your SLURM jobs (see `mace queue`). It asks SLURM 
 `cluster.pollSeconds` (Settings › Cluster › Job poll interval, 60 s, 30 to
 300) while it is shown or while a job this session submitted is pending or
 running, through the same cached answer as the Cluster view and `mace
-cluster` (Refresh asks again at most once per 15 s); a job that leaves the
+cluster` (Refresh asks again at most once per 15 s; a job you submit from this
+window shows at once); a job that leaves the
 queue gives one toast with its `sacct` state (and a Problems entry unless it
-completed), once, however many views noticed it.
+completed), once, however many views noticed it. A poll that reads the queue
+also settles the jobs `mace submit` recorded in the folder's own
+`materials.db` whose job left the queue without its completion step (a
+walltime kill, `scancel`): their rows get the end state, shown in *Finished*
+as any finished job is.
 **Cancel** runs `scancel <id>` after a confirmation that names the command,
 for your own single jobs and array tasks only: a whole array (whether MACE
 submitted it or not), a task range, another user's job and the job MACE GUI
 runs in are refused with the reason.
-**Recover…** (a failed tracked job under *Finished*) and **Recover Failed…**
+**Recover…** (a failed recorded job under *Finished*) and **Recover Failed…**
 (every failed tracked calculation in the folder) run `mace recover`, the CLI
-itself: first `mace recover --dry-run`, whose text (the table of error class,
-proposed fix and retries, the diff of every file a fix would write and the
-`sbatch` command) the confirmation shows with the command it will run; then,
-once confirmed, that command (`mace recover ... --yes`). Jobs that ended more
+itself: first `mace recover --dry-run`, shown as the cause and the change of
+each calculation and how many jobs it resubmits, with the command it will run
+and the dry run's own text (the diff of every file a fix would write and the
+`sbatch` command) under **Details**; when nothing can be resubmitted
+**Resubmit** is grayed and says why; then, once confirmed, that command (`mace recover ... --yes`). Jobs that ended more
 than `MACE_RECOVER_MAX_AGE_DAYS` (default 3) days ago get a second question
 (`--include-stale`). Like Submit and Cancel, Recover is off while MACE GUI
 listens on the network.
@@ -2579,8 +3102,8 @@ listens on the network.
 **Runtime estimate.** Once the preview is in, the dialog shows `mace
 cluster estimate DECK --cores N` for the first three `.d12` decks: the
 median and the 10 to 90 % range from similar finished runs in the deck's
-folder, or why it cannot say (no similar runs, an unknown core count, a
-history too scattered to trust). **Details** shows the CLI's own text and
+folder, or why it cannot say ("No estimate yet: 0 similar runs found, 3
+needed.", an unknown core count, a history too scattered to trust). **Details** shows the CLI's own text and
 the command. The estimate is advisory: it changes nothing in the job and
 never holds the **Submit** button back. While MACE GUI listens on the
 network it says it cannot estimate.
@@ -2593,7 +3116,7 @@ four steps:
 
 1. **Pick files:** the folder's *CIF files*, *Completed runs needing a
    follow-up* (SP, OPT, FREQ, BAND, DOSS, TRANSPORT, CHARGE, POTENTIAL,
-   ORBITALS),
+   ORBITALS, COOP),
    *Decks (.d12) as parents* (SP, OPT or FREQ through `mace opt2d12
    --d12-file`; an EXTERNAL deck or one that edits its geometry says why
    not), or *Failed runs*, optionally with subfolders. A file that is not offered
@@ -2625,10 +3148,15 @@ four steps:
    STUTSC batch, say), also for a file the CLI refused. **Batch
    Prepare + Submit…** in Calculation Setup brings the charged-system
    switches and the SOC choices along.
-3. **Preview:** each file's deck, how many lines differ from its default,
-   **Diff**, and **Override...** for one file only. Files the CLI refuses are
-   shown with its words and left out.
-4. **Write and submit:** a folder `batch_<calc>_<date>/` (name it as you
+3. **Preview:** each file's deck, how many lines differ from its default (or
+   "same as the default deck"), **Diff**, and **Override...** for one file
+   only. Files that share a name run under a name of their own: **Runs as**
+   shows it (the folder after the name, `NiO_A`, or `NiO-slab` where `_slab`
+   would be read as part of the calculation; a follow-up keeps its parent's
+   file name) and **Why** says why; you can type another one, and a name
+   MACE would read as another material is refused under its cell. Files the
+   CLI refuses are shown with its words and left out.
+4. **Write:** a folder `batch_<calc>_<date>/` (name it as you
    like) with `options/` (the CLI's settings files, one per CIF group or per
    parent, and `template.json`), `inputs/` (cif2d12's CIF groups), `decks/`,
    `commands.sh` and `batch.json`. `bash commands.sh` in that folder's parent
@@ -2640,16 +3168,138 @@ four steps:
    the parents' `materials.db` there (`mace status` in that folder lists
    them; a `--progress` workflow keeps its records in
    `batch_*/decks/.mace_context_<id>/`, so run `mace status` there for it).
+   Writing over a batch folder of an earlier MACE is refused; write the new
+   batch into a new folder.
+
+**Magnetic order for all files.** Step 2's form has Calculation Setup's
+[Magnetic order](#magnetic-order) rows as one rule for every structure: the
+order, Search in (this cell, 2× or 4×), **Orderings** as **All** or **The
+first N for each structure** (never one structure's ids), the two "also write"
+switches and Starting moments by element; Custom and A supercell… are grayed
+("For one structure: use Calculation Setup."). Preview states the rule
+("Magnetic order for 3 structures: Antiferromagnetic, this cell, all for each,
+with the ferromagnetic state."), shows three columns for each file instead of
+the deck: **Magnetic** (the elements asked about, or none), **Writes** (the
+orderings, "as usual (no magnetic element)", "the file's own moments" for a
+magnetic CIF, or why nothing is written) and **Symmetry left**, and ends with
+the count ("This writes 5 inputs for 3 structures: 2 with orderings (4
+inputs), 1 as usual."); step 4's button counts the same inputs ("Write 5
+Inputs"). Each settings file keeps the rule, every command of `commands.sh`
+carries its flags (`--magnetic-order not-set` without a rule), the studies
+land in `decks/<name>/<ID>/`, and `batch.json` records the rule. A file's
+**Override…** can give it a rule of its own.
+
+**Quantum ESPRESSO and LAMMPS.** The QE and LAMMPS Setup panes' launch row
+ends with **Batch Prepare + Submit…** (after Submit…, CRYSTAL's order). It
+opens Batch Setup on the CIF's folder for that code, with the pane's
+calculation, method and the values you set; the tab reads "Batch: <folder> ·
+Quantum ESPRESSO". The four steps are the same:
+
+1. **Pick files** lists the folder's CIF files. The follow-up, deck and
+   failed-run lists are CRYSTAL's and are grayed with the reason: a follow-up
+   of a QE or LAMMPS run is set up one at a time, in Calculation Setup on the
+   run.
+2. **Settings for all files** is the code pane's form for the representative
+   CIF. Each file keeps its own detected dimensionality, unless you picked
+   another in the pane. With Settings › Calculation defaults' Functional
+   (Quantum ESPRESSO) or Force field (LAMMPS) set, every file is written with
+   that method, as the pane writes one CIF.
+3. **Preview** shows each file's input through `mace convert --code <code>
+   --preview`, how many lines differ from the code's defaults, **Diff** and
+   **Input**. A file the code refuses (a charged slab, which QE does not run,
+   say) is shown with the code's reason and left out. **Override…** is CRYSTAL's
+   only: one options file writes every file of another code's batch.
+4. **Write** makes `batch_<code>_<calc>_<date>/` with
+   `options/template.json` (the file `mace convert --code <code>
+   --save-options` writes for that form), `inputs/` (the CIFs), the inputs
+   themselves, `commands.sh` (one `mace convert --code <code> --batch
+   --options-file ... --cif-dir ... --output-dir ...` line that writes them
+   again) and `batch.json`. **Submit…** opens the Submit dialog on the batch
+   folder, which submits its inputs as `mace submit <folder>` does.
 
 ## The Database document
+
+The Database document is an explorer of everything a `materials.db` holds.
+A breadcrumb at the top says where you are (`materials.db › diamond › Band
+structure (BAND) · diamond_band.out`); **Back** and **Forward** (Alt+Left,
+Alt+Right, or Backspace outside a text field) walk the views you opened:
+
+- **Materials** (the landing view) and **Calculations** (every calculation of
+  the database, with its material, type, code, method, status, finished date,
+  wall time and key result; Ctrl-click two to six of them for **Compare**);
+- the **Material page** (double-click a material, or Enter on the selected
+  one): its formula (Hill order), dimensionality (3D (bulk), 2D (slab), 1D
+  (polymer), 0D (molecule)), symmetry (the space group of a 3D material,
+  "SG 227 (Fd-3m)"; the layer group of a slab, "LG 78 (p-6m2)"; the rod or
+  point group, or "—" with the reason), codes and runs, and an Input row
+  that lists the files the material was recorded from; its **Key results**,
+  each value from the newest finished calculation of the material's primary
+  method and naming that calculation (other methods' values listed apart:
+  `mace database --action calculations --summary` prints the same rows); and
+  its calculations as a **Lineage** tree (each under its parent; a parent a
+  folder build inferred from matching geometry is a dashed edge), a
+  **Timeline** of the runs' own dates, or a **Table**. A material with many
+  calculations shows the newest of each type and method ("SP × 3 (newest
+  shown)") until **Show All N**;
+- the **Calculation page** (click a calculation): its type in words, its
+  code and version, method (an academic-license model's with an Academic
+  chip), the run's dates from its output, parent and children (an inferred
+  lineage says how it was found), and the tabs
+  **Results** (every stored value in the Properties tab's table, read from the
+  database: the output need not be in the folder, under the tab's tool bar:
+  Filter, the units, Copy, CSV, JSON, Add Reference… and Extract Again
+  (grayed when the output is not in the folder); a run whose values come from
+  one file says so once above the table, and **Keys** shows each database key
+  under its label), **Plots** (its band
+  structure and DOS (phonon bands and DOS for a phonon run) drawn as their
+  plot document draws them, its transport (the SEEBECK data at the first
+  temperature, as the transport plot draws it) and its normal modes (the
+  FREQ viewer's mode table), from the run's files, or from the arrays the
+  database stored when the files are gone, labeled "from the database"; each
+  figure has **Open as Plot**, which opens the plot document of the run's
+  file (grayed when the figure is drawn from the database); a run with no
+  plot says "This calculation has no plot. Its values are in the Results
+  tab.", and an ELASTIC, EOS, QHA or CPHF run offers **Open Results**, an OPT
+  or SP run **Open Run Analysis**, an MD run **Open Thermo**, a FREQ run with
+  stored spectra **Open IR Spectrum** and **Open Raman Spectrum**;
+  `mace plotting --transport` and `--freq --list-modes` draw the same from
+  the database; a run with cube files lists them under **Volume**, each
+  opened as a Volume document, and an MD run or a relaxation plays its
+  frames under **Frames**, from the trajectory file or, when it is gone,
+  from every frame the database stored), **Settings**,
+  **Provenance** and **Files** (present here, missing, stored in the
+  database);
+- **Compare** (two to six calculations): their values side by side under
+  heads naming each run, its code, its method and its kind of cell; the
+  energies only between runs of one method (otherwise one line says the runs
+  use different methods, as `mace database --action compare --calcs` prints
+  it); their band structures and DOS overlaid, one color per run, each panel
+  with its own axes, bands over DOS in a narrow window, phonons in cm⁻¹; their
+  lattices.
+
+**Help › Open Example Database** (also in the command search) opens
+the example suite's database, which MACE builds the first time with its own
+folder build (about half a minute; [Example suite](#example-suite-examplessuite)).
 
 Opening a `materials.db` (or **Analysis › Open Materials Database**) shows a
 table that the server sorts, filters and pages: the page holds only the rows
 on screen, so 100,000 materials scroll at the display's frame rate (the bench
 measures 13 ms to the first page and at most 45 row nodes). The filter row
-searches material ids and formulas and narrows by dimensionality, calculation
-type and status, a space-group range, and a property the material has. Selecting a row shows its calculations and properties in
-the inspector, with links that open the input and output files; a property
+searches material ids and formulas and narrows by dimensionality, code,
+calculation type and status, method, finish date, record, a group-number
+range, a property the material has, and **+ Property Filter** rows in the
+grammar of `mace database --action query --filter` (`band_gap > 3`; the
+command is shown below them and lists the same materials). The columns are
+Material, Formula, Dimensionality, Symmetry, Codes, Runs ("8 of 8
+finished"), Band gap (eV) (the Key results rule) and Finished. The line
+above them counts the materials, the calculations (with their statuses), the
+stored values and the arrays, the large JSON values included; **By Type ▾**
+lists the calculations by type, and a window too narrow for every default
+column names the ones it hides there ("3 columns hidden at this width: ...";
+Settings › Database columns shows any columns you name). Selecting a row shows its summary in
+the inspector (Key results, calculations by type, Open Material Page), its
+calculations with links that open the input and output files, and its stored
+rows as stored; a property
 that several of the material's calculations have names its calculation, as
 in `cpu_time_total_s (OPT)`. **Export
 Table** (CSV, JSON, Excel, LaTeX or HTML) writes the filtered, sorted rows
@@ -2669,6 +3319,34 @@ file every 30 s (Settings › Files and data › Refresh the Database view: Off,
 reloads the page in place, keeping the sort, the filters and the selection
 ("Updated 4 s ago · 3 new calculations").
 
+**Magnetic orderings.** The Material page of a material with runs of a
+magnetic study has a **Magnetic orderings** card ([cli.md](cli.md#magnetic-orderings)
+has the same table from `mace database --action orderings`). One table per
+group of runs that can be compared (one code, method, set of numerical
+settings and calculation type, named in its caption with a **Compare**
+button), sorted by energy: **Ordering**, **Set**, **ΔE vs lowest** and **E −
+E(FM)** (meV per formula unit), **State reached**, **Kept**, **Net moment**
+(μB per formula unit), **Largest site moment** (μB), **Symmetry**, **Cell**
+and **From** (the run, which opens its Calculation page). The lowest row is
+in bold; a row within 5 meV of it says "within 5 meV of the lowest"; a run
+that did not keep its order has a warning mark ("Order changed"), Kept reads
+Changed and its sentence is under the row ("AFM-1 ended ferromagnetic, not
+antiferromagnetic as it started."). Under each table: the k-point warning and
+"The lowest listed ordering is the lowest of those run, not necessarily the
+ground state." On a narrow page Symmetry, Cell and From, then Set and the two
+moments, fold under their row. A material a workflow chose from also says so
+under the tables ("Workflow NiO-orderings-real-qe continued with AFM-2.").
+**Continue With…** copies the orderings to go on with, as `mace database
+--action orderings --select … --copy-to` does: a **Folder** (beside the
+database, `magnetic-orderings-<material>`), an optional **Sequence** (OPT,SP:
+a workflow spec is written beside the files), and the lowest ordering with
+every near-degenerate one as tick boxes, the lowest ticked (**All Orderings**
+ticks them all); **Copy**, then **Open in Batch Setup** or **Plan a
+Workflow…** on the folder. For a material run in more than one code, a
+**Code** select comes first ("NiO was run in 2 codes; their energies are never
+ranked together. Choose the code whose table to go on with."), and nothing is
+ticked until a code is chosen.
+
 ### Building a database from a folder
 
 **Create or Update Database…** reads a folder's CRYSTAL outputs into a
@@ -2683,8 +3361,9 @@ mace analyze --extract-properties runs --db-path runs/materials.db --register --
 ```
 
 - **Folder** and **Database**: the database is the open one, else the
-  folder's `materials.db`, else the workflow's own database (one
-  `.mace_context_*` folder), else a new `<folder>/materials.db`. The dialog
+  folder's `materials.db`, else a new `<folder>/materials.db`; a workflow's
+  own database (its `.mace_context_*` folder) is the workflow's record and
+  the GUI does not write it. The dialog
   says "Will update runs/materials.db (1,240 property rows)" or "Will create
   runs/materials.db". A database outside the served folder is not written
   from the GUI: the dialog shows the command to run in a terminal instead.
@@ -2707,7 +3386,7 @@ mace analyze --extract-properties runs --db-path runs/materials.db --register --
 - **Run**: a task with progress, the current file, the elapsed time and
   Cancel. Extraction commits file by file, so a canceled build keeps what it
   wrote and names the backup. When it ends: "Database updated: 12 new, 3
-  changed, 0 failed outputs; 9 materials (4 new); 2 skipped · Open
+  changed, 0 could not be read; 9 materials (4 new); 2 skipped · Open
   Database" (the CLI's last line is the same sentence); outputs that gave no
   properties are listed under Problems.
 - While a build runs, an open Database view of that database shows
@@ -2722,7 +3401,11 @@ The bottom panel's **Properties** tab shows everything the database holds for
 the run of the document in focus: an output, or a plot, spectrum, volume or
 deck that run wrote (a `diamond_band.BAND.DAT` shows `diamond_band.out`'s
 rows). The header names the run, its calculation type, its calculation id and
-the database. Rows are grouped (Energy, Electronic, Band structure, Effective
+the database. A run whose geometry came from another run (a workflow step
+after a Quantum ESPRESSO, LAMMPS or MD step) also lists its hand-off record
+under the header: the frame, what was substituted or not carried, the k mesh,
+the answers and the notes, the same lines as `mace workflow --status`.
+Rows are grouped (Energy, Electronic, Band structure, Effective
 masses, Thermodynamics, ...), each with its label, value, unit, database key
 and source: the file, the extractor or the GUI's Save to Database, a derived
 property's name and version; the tooltip adds when it was extracted and the
@@ -2780,12 +3463,17 @@ listed in [docs/properties.md](properties.md) (`mace analyze --list-properties -
 ## Analyzing a run
 
 Opening an optimization or single-point `.out` shows the run in the 3D view
-with the Timeline (the energy card and the frame slider) in the bottom panel,
-and a **Run** card first in the inspector:
+with the Timeline (the energy card) in the bottom panel and the Step slider
+with First, Previous, Play, Next and Last under the 3D view (icon buttons;
+their tooltips name them with their keys); the steps are counted as the
+`.out` counts its points (the first geometry reads "Initial geometry", the
+last step of an unfinished run is the point it stopped after). The readout
+says "Step 3 of 6"; its tooltip (or the slider's value) gives the step's
+energy. A **Run** card comes first in the inspector:
 
 - **How the run stopped**, in one line with an icon (green: converged or a
   normal end; amber: CRYSTAL stopped with a warning; red: failed). The words
-  are those of `mace status`/`mace check`, refined by how the optimization
+  are those of `mace status`, refined by how the optimization
   ended: "Converged: all four criteria met at point 4 (CRYSTAL23 manual
   p.188)", "Stopped after the first point: the gradients were already below
   threshold", "Stopped with a warning: gradients converged and the energy
@@ -2795,11 +3483,10 @@ and a **Run** card first in the inspector:
   functional, basis, SHRINK, TOLINTEG, spin, MPI processes, start and end,
   wall and CPU time, file size, SCF cycles per point and the final energy in
   eV and eV/atom: what the database would store for this output.
-- **Copy CLI** copies the two terminal commands that print the same:
+- **Copy CLI** copies the terminal command that prints the same:
 
   ```bash
   mace analyze --convergence runs/mat1_opt.out      # add --json for the numbers
-  mace check runs/mat1_opt.out
   ```
 
 **The energy card** counts CRYSTAL's optimization points (the x axis is the
@@ -2808,11 +3495,11 @@ surface as the others: CRYSTAL prints point 1's `TOTAL ENERGY(DFT)` without
 its D3/gCP correction and compares later points with the corrected value, so
 the card uses the corrected one (the energy table's tooltip shows both). Its
 row has Log |ΔE|, Relative to (First or Final), Units, Segments (for a run
-with FINALRUN restarts), Copy TSV and **Open as Plot**. **Segments:
+with FINALRUN restarts), Copy as TSV and **Open as Plot**. **Segments:
 Continuous** (the default, Settings › Plots › FINALRUN segments) draws every
 point as one curve relative to the run's first or final point, with a dotted
 line at each FINALRUN restart; **Separate** takes each FINALRUN segment
-relative to its own first or final point. Copy TSV (point, segment, frame,
+relative to its own first or final point. Copy as TSV (point, segment, frame,
 E in Ha, ΔE) and Open as Plot use the same choice, and so does the terminal:
 
 ```bash
@@ -2834,7 +3521,7 @@ to `SCFOUT.LOG` in the job's scratch directory, which a MACE job copies
 back next to the output as `<job>.SCFOUT.LOG` (only the one this run
 wrote). With it there, Step lists every point (each SCF matched to its
 point by the energy it ended with) and Latest is the last point; `mace
-analyze --convergence FILE --scf --step point:N` reads it too. Units, Copy TSV (cycle, E in Ha, ΔE, the spin density of a
+analyze --convergence FILE --scf --step point:N` reads it too. Units, Copy as TSV (cycle, E in Ha, ΔE, the spin density of a
 spin-polarized run, the events) and **Open as Plot** (Run Analysis › SCF)
 work as on the energy card. A single-point output (which opens as a
 structure, without the run view) shows the same card as the inspector's
@@ -2847,7 +3534,7 @@ the same:
 mace analyze --convergence runs/mat1_sp.out --scf --unit meV        # --step first|N|point:N, --json
 ```
 
-**Run Analysis** (Open as Plot, or Analysis › Run) is a plot document with
+**Run Analysis** (Open as Plot, or Analysis › Run Results) is a plot document with
 five tabs:
 
 | Tab | Shows |
@@ -2866,7 +3553,10 @@ same composition.
 
 **The Atoms, Coordination and Measurements panels** of a run show the frame
 on screen, read-only, under "Frame 3 of 4 · POINT 4 (read-only). Use Edit This
-Step to change it." Moving the slider updates them. In Measurements, pick 2
+Step to change it." Moving the slider updates them. The POINT is CRYSTAL's
+own number, also for a restart (a run that starts at POINT 3 shows POINT 3 on
+its first step); the frame before a restart's first point reads "Initial
+geometry". In Measurements, pick 2
 to 4 atoms in the Atoms table (Ctrl+click) and **Measure Selected**, or type
 the atom numbers; **Track Along the Run** adds the distance or angle to Run
 Analysis › Tracked, followed across cell faces (an atom that leaves through one
@@ -2899,15 +3589,15 @@ for a running job's wavefunction (`.f9`) before it writes decks that need it.
 
 The strip of buttons at the far left opens the views: **Explorer** (shows or
 hides the side bar), **Database**, **Search files** (Go to File), **Tasks**,
-**Jobs** (the bottom panel's Jobs tab, as View › Jobs), **Workflows** (the
-Workflows view, as View › Workflows) and, on a cluster, **Cluster**; Settings
+**Jobs** (the bottom panel's Jobs tab, as Calculation › Jobs), **Workflows** (the
+Workflows view, as Window › Workflows) and, on a cluster, **Cluster**; Settings
 sits at the bottom. Each button names its view and shortcut on hover and is
 reachable with Tab (Enter or Space opens it).
 
 ## The Cluster view
 
 On a cluster (where `sinfo` or a quota tool exists) the activity bar has a
-**Cluster** button (also **View › Cluster** and the command search; Settings ›
+**Cluster** button (also **Window › Cluster** and the command search; Settings ›
 Cluster › Cluster view turns it on or off). It opens one document with five
 tabs (six where a module system exists), all read-only and served from the
 same rate-limited cache as [`mace cluster`](cli.md#mace-cluster):
@@ -2974,13 +3664,22 @@ opens the job. The browser asks for permission first; it works on
 
 ## Workflows
 
-**View › Workflows** (also **Calculation › Workflows** and the command search:
+**Window › Workflows** (also **Calculation › Workflows** and the command search:
 "workflow") lists the workflows under the folder: every plan in a
 `workflow_configs/` folder here or up to two levels down, whether it was
 started from the command line (`mace submit --progress`, `mace workflow
 --execute`, `mace submit --progress-plan`) or written by MACE 1.1.4 or 1.1.5.
 It shows the same states as `mace workflow --status ID`, and its buttons run
-the CLI's own commands (see **Actions** below).
+the CLI's own commands (see **Actions** below). Each listed workflow shows
+its state and, under it, the steps that need you (Failed, Not submitted,
+Held). A failed step says its cause in words ("out of memory") and has
+**Open Calculation**, its page in the workflow's database; **Open Database**
+in the workflow's details opens that database (the line under the name says
+which one: the workflow's own, the copy archived with it, read-only, or the
+folder's materials.db of a 1.1.4 or 1.1.5 plan). A TRANSPORT inside
+sampled-frame branches shows the DOSS MACE adds for it as a step of its own,
+one entry per frame.
+Steps in different codes: [Workflows across codes](workflows.md).
 
 Pick a workflow on the left. The grid has one row per material and one
 column per step; each cell is the step's state in plain words:
@@ -3015,6 +3714,40 @@ The TRANSPORT cell's details show the τ it ran with. While the TAU step
 runs, TRANSPORT shows **Starting** ("waiting for its relaxation time").
 **What the states mean** under the grid repeats this table.
 
+A workflow with steps in Quantum ESPRESSO or LAMMPS (`mace workflow --spec`
+with a version 2 spec, or New Workflow… with another code on a step) shows
+each step's code in its cell, as the Setup pane names it. A step's details
+add where its geometry came from (Geometry: "from LAMMPS NVT, frame 100",
+"from QE OPT") and its handoff record (the frame, the substitutions, what
+was not carried, the k mesh, each answer in words such as "FREQ geometry: as
+read (no reoptimization)", the notes; a FREQ run directly on another code's
+geometry is flagged "not a stationary point"). A
+step that could not follow its parent is **Blocked** with the reason, and
+its details give the fix ("add SP@crystal before BAND_2"). A step with
+`sample:K` frames (and every step after it in those branches) shows one
+entry per frame under its cell, in the order of the frame index (for
+example SP (step 2), frame 40); the cell counts the frames completed
+(2/3), and each frame has its own state, attempts and details.
+`mace workflow --status ID` shows the same: each column's code when the plan
+has several (`OPT (QE)`), `completed 3/3` for a sampled step, and a
+**Hand-offs** block with these lines per step and per frame.
+
+**Magnetic orderings in a workflow.** A structure the workflow runs in
+several magnetic orderings ([Several orderings in one
+workflow](workflows.md#several-orderings-in-one-workflow)) has one entry per
+ordering in each step, its badge the ordering's id, its name "SP (step 1),
+ordering AFM-2"; the step's cell counts them ("Orderings completed"), and its
+details have the row **Orderings** ("3 of 3 completed") with "Select an
+ordering for its job and files." When the workflow chooses among them after
+the first step, an **Orderings** section under the steps shows each
+structure's choice with its state (**Chosen**, **Waiting**, **On hold**): "NiO
+SP: chose AFM-2 of 4 (FM +265.3, AFM-1 +305.6, Nonmagnetic +774.5 meV per
+formula unit)", its warnings marked as such, or what the choice waits for with
+the command to type and a Copy button ("AFM-2's job is no longer in the queue:
+mace workflow --resume <id> records how it ended"); later steps show the
+chosen orderings only. `mace workflow --status ID` prints the same under
+"Orderings:".
+
 All your workflows and manual submissions share one queue budget (your SLURM
 submit limit minus a reserve, `[queue]` in site.toml; see `mace queue` in
 docs/cli.md). A job that does not fit is held, not lost: the list shows a
@@ -3040,8 +3773,8 @@ would type; the GUI changes nothing itself.
 |---|---|---|
 | **Pause** | `mace workflow --pause ID` | Completions are still recorded; no next step and no recovery job is submitted. Queued and running jobs go on. |
 | **Resume** | `mace workflow --resume ID` | Lifts a pause or a cancel and submits the steps held meanwhile. |
-| **Cancel Workflow…** | `mace workflow --cancel ID`, then `--yes` | First lists the workflow's own queued and running jobs (job id, step, material, state) and asks; **Cancel Workflow and N Jobs** stops progression and cancels exactly those jobs with `scancel`. If the list changed meanwhile (a job ended, a step was submitted), nothing is canceled and you are asked to look again. |
-| **Recover…** (a Failed step) | `mace recover --db DB --calc-id ID --dry-run`, then `--yes` | Shows the error class, the fix and the diff of every file it writes; **Resubmit** applies it and resubmits that one step, which stays in the workflow (the cell counts the attempts). Off while the workflow is paused or canceled. |
+| **Cancel Workflow…** | `mace workflow --cancel ID`, then `--yes` | First lists the workflow's own queued and running jobs (job id, step, material, state) and asks "Cancel this workflow?", naming how the jobs are canceled (`scancel`, the site scheduler's own command, or MACE's local queue), with the command it runs under Details; **Cancel Workflow and N Jobs** stops progression and cancels exactly those jobs; **Resume** starts the workflow again later. If the list changed meanwhile (a job ended, a step was submitted), nothing is canceled and you are asked to look again. |
+| **Recover…** (a Failed step) | `mace recover --db DB --calc-id ID --dry-run`, then `--yes` | Shows the cause and the change, and the diff of every file it writes under **Details**; **Resubmit** applies it and resubmits that one step, which stays in the workflow (the cell counts the attempts). Off while the workflow is paused or canceled. |
 | **Process Now** (a Not submitted step) | `mace workflow --process ID` | Submits the steps whose completion step did not run, the way the finished job's callback would have, for this workflow only. Off while it is paused or canceled (Resume does it). |
 | **Clone…** | (reads only) | Opens New Workflow… with the same structures, steps, settings and resources (see below). |
 
@@ -3069,7 +3802,14 @@ list on the left, move between the sections.
 
 1. **Structures.** Pick CIF files (MACE writes each first deck) or `.d12`
    decks you already made (the first step runs them as they are), from one
-   folder. Each file shows the name it gets in MACE. The workflow's files
+   folder. A magnetic CIF (`.mcif`) is a CIF here: its site moments become
+   the first step's starting spins (CRYSTAL's ATOMSPIN, QE's per-site
+   moments), as `mace convert` writes them. Each file shows the name it gets in MACE.
+   Files that give one material name are both used: each runs under a name of
+   its own (Runs as, with the reason under Why; a CIF's name can be typed),
+   and an OPT deck with an SP deck of the same structure runs as that
+   material's two steps. A pair MACE cannot show to be one structure is named
+   in a sentence and the workflow is not submitted. The workflow's files
    (plan, inputs, outputs) are written in that folder; every step, the
    first one too, runs in its own folder under
    `workflow_outputs/<id>/step_NNN_<TYPE>/<material>/`, so the decks,
@@ -3079,7 +3819,30 @@ list on the left, move between the sections.
 2. **Steps.** Pick a ready-made chain (OPT → SP → BAND → DOSS and the
    others), or add and remove steps; only the steps that can follow are
    offered (BAND needs an SP or OPT before it; OPT2 and SP2 repeat a step;
-   ELASTIC, EOS, QHA and CPHF come after an OPT or SP, once each).
+   ELASTIC, EOS, QHA and CPHF come after an OPT or SP, once each). A step
+   runs in CRYSTAL unless you give it another code your site has set up
+   (Quantum ESPRESSO or LAMMPS, named as in Calculation Setup's Code row);
+   each code offers only the steps it runs (MD in LAMMPS). Such a step's
+   settings are that code's form, with the method of the step before
+   carried over where the codes share it ("from the parent"), and every
+   edge between two codes shows its check: refused (with its fix, for
+   example an SP in CRYSTAL before a CRYSTAL BAND after a QE step), carried
+   with substitutions, or geometry only.
+   Each step of the chain has a **Code** select; a code that cannot run the
+   step is grayed with that reason ("QE (does not run BAND)"), and changing a
+   step's code starts that step's settings again (the other steps keep
+   theirs). Between two steps a chip gives the link's check (OK, Geometry
+   only, Question, Refused); under the chain, **Links between steps** says
+   it in words: the reason and its fix, the substitutions (for example the
+   functional QE runs for the parent's), what is not carried, and the link's
+   questions with their choices and the CLI's default marked: the frame of
+   an MD run the next step starts from (`--frame`), whether a step runs on
+   an MD supercell (`--md-supercell`), whether a FREQ after another code
+   reoptimizes first (`--freq-geometry`). Your answer is the step's
+   `handoff` in the spec. Where the check names a step to put in (an SP in
+   CRYSTAL before a CRYSTAL BAND, the OPT a FREQ reoptimizes with),
+   **Insert …** puts it there with its code. A refused link turns Submit
+   off with the same reason `mace workflow --spec` gives.
    Each step type is explained under the chain. The name is optional (it
    is shown in the Workflows view; it starts as the folder and the chain).
 3. **Settings.** Each step's settings in Calculation Setup's form: the
@@ -3088,18 +3851,40 @@ list on the left, move between the sections.
      CIF with. These are the workflow's own defaults (B3LYP-D3,
      POB-TZVP-REV2, ...), not `mace convert`'s; what you change is all that
      differs, and **Reset** goes back.
+   - A CIF start's first step also has the [Magnetic order](#magnetic-order)
+     rows, as one rule for every structure (Batch Setup's: All or the first
+     N, no Custom, no supercell); the rule goes into the spec's
+     `inputs.magnetic`. When it gives a structure several orderings,
+     **Continue with** asks what goes on after the first step: **The lowest
+     ordering** (the default), **Every ordering within 5 meV of the lowest**
+     (the window is yours) or **Every ordering**; a TAU step and a fitted
+     relaxation time are then grayed "(not with several orderings)", and the
+     last section says how many jobs run.
    - A later SP, OPT2 or FREQ starts from each structure's own result of the
      step it is built from and keeps its settings. Each row says "inherited
      from …" with the parent step's value (for a deck start, the first
      structure's; every structure keeps its own). Change a row to override it
      for this step only; **Reset** goes back to the inherited value. You can
-     change the functional (3c methods get their basis) and D3, the basis
-     set, the DFT grid, the SCF tolerances, MAXCYCLE, FMIXING, the mixing
-     method, level shifting, SPINLOCK, smearing, spin polarization and the
-     k-point mesh, OPT2's optimization settings and FREQ's frequency
-     settings; the rest stays the parent's. A FREQ step left at the inherited MAXCYCLE gets at
+     change the method as Calculation Setup's follow-up does: **Method type**
+     (Hartree-Fock or DFT), the functional (Hartree-Fock's RHF and UHF, with
+     the composite 3c methods as their own group, UHF when spin is on; 3c
+     methods get their basis) and D3, the **D3 form** and **gCP correction**
+     (shown when the method has them, grayed with the reason where CRYSTAL23
+     has no parameters); the basis set, the DFT grid, the SCF tolerances,
+     MAXCYCLE, FMIXING, the mixing method, level shifting, SPINLOCK, smearing,
+     spin polarization, direct SCF (No writes NODIRECT) and the k-point mesh,
+     OPT2's optimization settings and FREQ's frequency settings; the rest
+     stays the parent's. They are written as the planner writes the same
+     answers: a Hartree-Fock method by its name (`new_functional`), the D3
+     form and gCP as the step's `dispersion_form` and `gcp`, direct SCF as
+     `scf_modifications` `SCFDIR`. A FREQ step left at the inherited MAXCYCLE gets at
      least 200 cycles; a value set on the step is written as set (under 200
      with a warning).
+   - **Restart from parent density (GUESSP)** is one setting for the whole
+     workflow, shown on every later SCF step: Yes on one step is Yes on all
+     (the spec's `execution.guessp_restart`), and each SCF step then starts
+     from its parent step's wavefunction. Unlike Calculation Setup's follow-up,
+     No does not remove a GUESSP the parent's own deck has.
    - **Spin polarized** shows the step before's spin treatment ("inherited
      from OPT (step 1) (spin-polarized)"); spin-polarized stays the default.
      Switch it for one step, for example a closed-shell OPT to get a tough
@@ -3115,7 +3900,7 @@ list on the left, move between the sections.
      do (a SPINLOCK only where you set one). An SP step with spin-orbit
      coupling treats spin itself: its row stays inherited.
    - **k-point mesh (SHRINK)** shows the step before's SHRINK record
-     ("inherited from OPT (step 1) (SHRINK 12 24)") and takes this step's
+     ("SHRINK 12 24 · inherited from OPT (step 1)") and takes this step's
      own: `IS ISP` ("8 16"), per-axis factors `IS1 IS2 IS3` ("8 8 4"; a
      slab's third factor is 1, a polymer's second and third), or `auto`,
      MACE's mesh from each structure's cell (the field offers `auto` and the
@@ -3155,7 +3940,7 @@ list on the left, move between the sections.
      in a two-component run, manual p. 166), and a step that cannot start
      from a SOC run (OPT, FREQ, TRANSPORT or CHARGE+POTENTIAL after it) is
      flagged in the check.
-   - BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL and ORBITALS show opt2d3's form, worked
+   - BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS and COOP show opt2d3's form, worked
      out on a stand-in of the parent output (no step has run yet); the same
      settings apply to every structure. A step left as it is runs with the
      workflow's defaults for it; a changed one runs opt2d3's settings file
@@ -3221,7 +4006,10 @@ list on the left, move between the sections.
 How it runs: the GUI writes only a workflow spec,
 `<folder>/workflow_configs/gui_specs/<name>_<time>/spec.json` (and the
 BAND/DOSS settings files beside it), then runs the CLI in the folder,
-exactly as you would:
+exactly as you would. The spec is version 1 when every step runs in
+CRYSTAL, and version 2 when a step names another code (its `code`,
+`options` and edge answers, `handoff`); **Clone** on a workflow keeps
+each step's code and settings:
 
 ```
 cd <folder> && mace workflow --spec workflow_configs/gui_specs/<name>_<time>/spec.json --write-plan
@@ -3240,6 +4028,21 @@ still have queued, held or running steps in a workflow in that folder are refuse
 while MACE GUI is open to the network. After Submit the new workflow opens
 in the Workflows view.
 
+**Open Workflow Spec…** in the builder's head loads a saved workflow spec,
+the file `mace workflow --spec` runs, to check, change and submit. Pick the
+folder and the `.json` file; MACE reads it as the command line does, so a
+spec the command line refuses is refused here with the same reason (shown
+under the list; nothing changes), and a spec whose link is refused opens
+with that link refused. A spec that names a structure or a settings file
+outside the served folder is refused, and that file is never read. The
+builder then holds the spec's structures, steps (each with its code and
+its links' answers), settings, resources and name, under "Opened from
+<file>". What the forms do not hold (a step's own overrides or settings
+file, the spec's description, `execution.walltime`) is written back as the
+spec has it until you change that step's settings here; Review then says
+what was not copied. If you changed the workflow you were building, MACE
+asks before it replaces it.
+
 ## Plots: band, DOS, IR, Raman and FREQ modes
 
 Plots are documents with their own options (with their own undo) in the
@@ -3253,7 +4056,7 @@ opens, once; nothing loads from another site.
 | IR spectrum | `*_IRSPEC.DAT`, Analysis › IR Spectrum | wavenumber window, normalize to the highest peak, **average** the conformers beside it (as `mace plotting --spectra --average`); the main peaks are labeled |
 | Raman spectrum | `*_RAMSPEC.DAT`, Analysis › Raman Spectrum | as IR, plus the component: total, parallel, perpendicular or one of the six tensor components, or all |
 | Vibrational modes | a FREQ `.out`, Analysis › Vibrational Modes | the mode table (Modes panel), amplitude, speed, Arrow length, Play, Export Mode as XYZ |
-| IR/Raman from the modes | Modes › IR or Raman (or Analysis › IR/Raman Spectrum) on a FREQ output with intensities but no SPEC.DAT | peak width (FWHM), line shape (IR Lorentzian or Gaussian; Raman Lorentzian share η) |
+| IR/Raman from the modes | Modes › IR or Raman (or Analysis › IR Spectrum or Raman Spectrum) on a FREQ output with intensities but no SPEC.DAT | peak width (FWHM), line shape (IR Lorentzian or Gaussian; Raman Lorentzian share η) |
 | Transport | any of a BOLTZTRA run's `.SEEBECK`, `.SIGMA`, `.SIGMAS`, `.KAPPA`, `.TDF` `.dat` files (`.DAT` too) | **Quantity**: the run's files and what they give (power factor, κₑ, ZT, Lorenz number, σ/τ, PF/τ); temperature (one, or all); tensor component (average of the diagonal, xx, yy, zz, or all three); against μ or the carrier concentration; for ZT the lattice κ_L, for PF, κₑ and ZT the relaxation time τ; line width; see below |
 | Convergence | Explorer › Compare Convergence | line width, logarithmic axis |
 
@@ -3358,8 +4161,8 @@ The rest of the band and DOS notes:
   Advanced) is drawn there too; a point under the pointer in the zone is
   marked in the editor's strip and on the plot.
 - A band plot and a DOS plot of one run are drawn together when the other half
-  sits beside the file. When it is in another folder (a workflow's `BAND/` and
-  `DOSS/` folders), **Add DOS…** on a band plot or **Add Band…** on a DOS plot
+  sits beside the file or in a sibling step folder (`BAND/` and `DOSS/`, below).
+  When it is in another folder, **Add DOS…** on a band plot or **Add Band…** on a DOS plot
   (next to Log Y) lists the folder's DOS or band files, the same material and
   the nearest folders first, and draws the band + DOS figure. The pair is
   checked from the runs' outputs: a different formula is refused, and a
@@ -3371,6 +4174,36 @@ The rest of the band and DOS notes:
   **Remove Band** undo it. Copy CLI Command and Publication Figure pass it
   as `mace plotting --band-dos FILE --partner OTHER`, with OTHER relative to
   FILE's folder.
+- The other half is also found by itself in a sibling step folder of the same
+  material: the example suite's `BAND/` and `DOSS/` (or `DOS/`),
+  `PHONON_BAND/` and `PHONON_DOS/`, a workflow's `<core>_band<n>/` and
+  `<core>_doss<n>/` (the same `<n>`, else the folder without one), and the
+  engine's `step_<NNN>_BAND/<material_id>/` with the nearest
+  `step_<MMM>_DOSS/<material_id>/` after it, else before it. Every pair, found
+  or chosen, is checked the same way: a refused one draws the opened plot
+  alone, with the reason in the note line under the title, where the warnings
+  of a pair drawn show too. Plot options › **Band structure + DOS** (**Phonon
+  bands + DOS** for a phonon run; on by default) draws the opened half alone
+  when switched off; the plot remembers it, and undo and Reset Plot Options
+  undo it. A pair found beside the file or in a sibling folder is passed as
+  `mace plotting --band-dos FILE`, which finds it the same way; with the switch
+  off, or no DOS shown, Copy CLI Command and Publication Figure pass
+  `mace plotting --band FILE --no-band-dos`, so an exported figure never gains
+  a DOS the plot did not show.
+- **Bonding populations.** The fort.25 of a COOP run (`<job>.f25`) opens in
+  the DOS figure: one curve per interaction against E − E<sub>F</sub>, named
+  as the deck names them (`C1-C2`), both spins for a spin-polarized run whose α and β curves differ (once when
+  they are the same). The
+  axis is COOP (1/eV), or −COHP when the run
+  computed COHP only; positive is bonding, negative antibonding. These are
+  the curves `mace plotting --coop` draws. The Database document's
+  Calculation page draws them under **Bonding populations (COOP/COHP)**,
+  from the file or, when it is gone, from the database, and its Results tab
+  lists each run's largest ICOOP and most negative ICOHP.
+- **2D maps from the database.** The Database document's Calculation page
+  draws a run's stored 2D maps (ECHG, POTM) under **2D maps**, from its
+  `<job>.f25` or, when the file is gone, from the map arrays of
+  `materials.db`; `mace plotting --map` draws the same maps.
 - A phonon run's plots pair the same way. A phonon dispersion (the fort.25 of
   a `PHONON_BAND` run) has **Add Phonon DOS…** and a phonon DOS (the fort.25
   of a `PHONON_DOS` run) **Add Phonon Bands…**. The picker lists only the
@@ -3391,7 +4224,7 @@ The rest of the band and DOS notes:
 - Only bands within 25 eV of the Fermi level are sent, at most 400 per spin;
   the plot says when bands were left out.
 - `api/plot` still makes `mace plotting`'s static PNG/SVG, for scripts.
-- **Export › Publication Figure…** is `mace plotting --band` / `--dos`, or
+- **Export › Publication Figure** is `mace plotting --band --no-band-dos` / `--dos`, or
   `--band-dos` when the plot shows the band structure and its DOS
   (`--phonon-band-dos` for a phonon dispersion and its DOS), run on
   the data. `mace plotting` draws it with plotly from the same figure code as
@@ -3442,14 +4275,16 @@ The IR and Raman notes:
 
 Every plot (band, DOS, IR, Raman, FREQ modes, the run card and Run Analysis)
 has the same toolbar: **Log Y**, **Units** (eV, meV, Ha, kJ/mol, kcal/mol for
-energies; cm⁻¹, meV, THz for frequencies), **Export** (PNG, SVG, Image… at a size and
-DPI, CSV, Copy as TSV, Publication Figure…, Copy CLI Command), **Style ▾** (the plot's own style,
+energies; cm⁻¹, meV, THz for frequencies), **Export** (PNG, SVG, In Another Style, Image… at a size and
+DPI, CSV, Copy as TSV, Publication Figure, Copy CLI Command), **Style ▾** (the plot's own style,
 above) and **Plot Options**: Log X, Relative to, Per (cell,
 atom, formula unit), the axis ranges, the line width and Reset Zoom. A log
 axis of values that are zero or negative plots |value| and says so. Each plot
 document remembers its own choices; new plots start from Settings › Units and
 numbers › Energy unit and Settings › Plots. Copy as TSV copies exactly what is
-plotted (units, normalization, reference and range), with a header row.
+plotted (units, normalization, reference and range), with a header row; each
+column names its quantity and unit (k_distance_bohr-1, band1_up_E-EF_eV), and a
+band structure's DOS follows after an empty line.
 
 Log Y is a DOS axis on band and DOS plots: band energies are signed, so a band
 plot alone has no Log Y, and on a band + DOS plot the button reads **Log DOS**
@@ -3465,7 +4300,10 @@ from a grid the server cut to Settings › Volume quality (Low 0.25 M, Medium
 1 M, High 2 M points; the chip says "100×100×792 → 50×50×396 shown"). The
 server reads the cube with `mace plotting --cube`'s own reader (`CubeFile`),
 crops the vacuum as it does, and sends the voxel vectors as they are, so a
-skewed (hexagonal) cell's surface sits on its atoms.
+skewed (hexagonal) cell's surface sits on its atoms. A cube whose file is gone
+opens from the grid materials.db stored when the run was extracted (the
+Calculation page's **Volume** list opens it), read the same way;
+`mace plotting --cube` and `mace slice` draw it from there too.
 
 - **Surface**: level (a log slider for a density; ± for a signed volume), the
   + and − lobes (spin up and down, an orbital's two phases), opacity, style,
@@ -3489,7 +4327,7 @@ skewed (hexagonal) cell's surface sits on its atoms.
   (and the Inspector's Cell box is the same setting as **Show Unit Cell**):
   **Display Range** (the supercell: 2×2×2, Cycle Display Range, Custom), **Show
   Unit Cell**, **Show Bonds**, **Labels** (Element, Index, Element+Index;
-  Wyckoff is drawn as Element+Index, a cube has no symmetry), **Boundary
+  Wyckoff is drawn as Element+Index, a cube has no symmetry), **Show Boundary
   Atoms**, **Show Axes**, **View Along** a, b, c (and a\*, b\*, c\*), Reset
   View, the 90° turns and Orthographic / Perspective. A supercell draws every
   cell's atoms and, for a cube, the isosurface again in each cell (the grid
@@ -3497,14 +4335,17 @@ skewed (hexagonal) cell's surface sits on its atoms.
   drawn for the first 27 cells of a larger range, and the atoms and cell for
   all, with a message). The range is per document, like a structure's, and a
   periodic axis only: a slab's vacuum axis stays one cell. A volume of a
-  molecule has no cell, so Display Range, Boundary Atoms and View Along are
+  molecule has no cell, so Display Range, Show Boundary Atoms and View Along are
   grayed out with that reason; bonds and labels still work, and Show Axes has
   nothing to draw.
   The atoms keep the volume's own look (the atom style options are for
   structures).
 - **Slice**: a lattice plane (a, b or c) at full resolution as a contour map
   under the 3D view, resampled on Cartesian in-plane axes for a skewed cell,
-  drawn as a plane in 3D; the arrow keys step it.
+  drawn as a plane in 3D; its color range is the 1st to 99th percentile of
+  the plane (a density in log₁₀, as `mace plotting`'s slices), the color bar
+  labeled with values; the arrow keys step it. On a short window the
+  document scrolls: the map stays below the 3D view.
 - **Statistics** come from the full grid: min, max and, for a density, the
   *integrated density on this grid*. With effective core potentials the core
   electrons are not in the density, so that number is the valence count; it is
@@ -3544,10 +4385,16 @@ skewed (hexagonal) cell's surface sits on its atoms.
   manual's own example uses); ECHG and POTM → 2D maps (fort.25 MAPN, opened as
   contour plots). A WAN cube is recognized and drawn, but no real one has been
   tested yet.
-- **Bonded minus superposed atoms** (the deformation density): run ECH3 on the
-  SCF wave function, then PATO + ECH3 with the same grid records (PATO builds
-  the density from superposed atomic densities), and take SCF − PATO with
-  Difference. opt2d3 does not write a PATO deck yet.
+- **Bonded minus superposed atoms** (the difference, or deformation, density):
+  the charge density's *Density* choice *Difference from the atomic
+  superposition (PATO; a second deck)* writes two decks, ECH3 on the SCF wave
+  function and PATO + ECH3 with the same grid records (PATO builds the density
+  from superposed atomic densities). When both cubes are in the folder
+  (`<base>_charge_DENS.CUBE` or `<base>_charge+potential_DENS.CUBE`, and
+  `<base>_charge_pato_DENS.CUBE`), either one opens with a line in the
+  inspector that names the other, and **Difference…** starts from SCF − PATO.
+  The PATO run's Properties tab holds the difference's minimum and maximum and
+  the electrons it moves (½ ∫|Δρ| dV).
 - **Render with mace plotting** runs `mace plotting --cube` on the file, for the
   CLI's own figure (a difference made in the GUI has no file, so it is not
   offered there).
@@ -3616,7 +4463,8 @@ tools and are not offered on an orbital.
   it is edited in P1, and Inspector › Display › Vacuum picks the box drawn
   around it (see [Slabs, polymers and molecules](#slabs-polymers-and-molecules-116)).
 - A periodic cell that holds a molecule, a slab or a polymer in vacuum (at
-  least Settings › Vacuum gap, 8 Å, along one, two or three of its vectors)
+  least Settings › Editor › Vacuum for dimensionality, 5 Å, along one, two or
+  three of its vectors)
   says so under the structure's badges ("Looks like a slab (vacuum 19.6 Å along
   c)"); a molecular crystal with no vacuum does not.
 - Calculation Setup asks the CLI's dimensionality question (CRYSTAL, SLAB,
@@ -3682,7 +4530,9 @@ One document for every before and after:
   frame, which is that deck as CRYSTAL read it (checked: same formula, volume
   per atom and space group).
 - **Tools › Compare Two Structures**, or **Compare With Active** on a file's
-  context menu in the explorer.
+  context menu in the explorer. Tools › Compare Two Structures… shows the
+  page **Compare two structures** (lists A and B, and **Back to <file>** to
+  return to the document you came from).
 
 The frames of one run (every OPT frame, and Clean) are paired by index. Two
 files are paired by position: each atom with the nearest atom of its element
@@ -3717,7 +4567,7 @@ starts where the largest arrow is 1.5 Å long.
 
 The Timeline panel's sub-tabs hold the energy chart, Δcell, Δbond,
 displacements and Δsymmetry ("Fm-3m (225) → Fm-3m (225)"). Click a header to
-sort; **Copy TSV** copies the shown table; **Analysis › Export Table** writes it
+sort; **Copy as TSV** copies the shown table; **Analysis › Export Table** writes it
 as CSV or JSON. Analysis › Energy Along the Run, Bond Length Table and
 Displacement Table open their sub-tab.
 
@@ -3728,11 +4578,11 @@ two structures, two outputs, two volumes, two runs' plots, a database beside
 a plot. Every document kind works in either group, with all its controls, and
 either group can edit.
 
-- **View › Editor Groups › Split Editor Right** (**Ctrl+\\**): a second group
+- **Window › Editor Groups › Split Editor Right** (**Ctrl+\\**): a second group
   to the right with the active document (moved, so a file is edited in one
   place); with only one document open, the right group starts empty.
 - **Open to the Side** on a file's context menu in the Explorer, **Move to
-  Other Group** on a tab's context menu, **View › Editor Groups › Move
+  Other Group** on a tab's context menu, **Window › Editor Groups › Move
   Document to Other Group** (**Ctrl+Shift+\\**), or drag a tab onto the right
   group (with one group, onto the right half of the editor) to split.
   A document with unsaved changes moves after Save; one without a file (a
@@ -3747,13 +4597,13 @@ either group can edit.
   that group has the focus. Each group has its own bottom panel (atoms,
   timeline, modes, ...) under it. In a window narrower than 1100 px, where the
   Inspector is a drawer, the drawer shows the left group's document.
-- **Link Cameras** (View › Editor Groups): two 3D views (structures, runs,
+- **Link Cameras** (Window › Editor Groups): two 3D views (structures, runs,
   volumes, modes) turn together; each keeps its own zoom and center.
 - **Combined analyses** read the other group: a peak clicked in an IR or Raman
   spectrum opens its mode in the other group; **Color Density by Potential**
   takes the other group's volume as the potential without asking, and
   **Volume Difference** starts with the two groups' volumes; **Analysis ›
-  Compare the Two Groups' Structures** compares them (as Compare With Active).
+  Compare Groups** compares them (as Compare With Active).
 - Drag the line between the groups to resize them (or focus it and use the
   arrow keys). The split, its width, Link Cameras and the right group's
   documents are kept per folder in your profile and come back after a reload
@@ -3774,19 +4624,21 @@ style and colors) stays the same for all documents ("All documents").
   least 0.05 above the start). **Unit Cell** is 0 to 1, **Cell + 10%** is −0.1
   to 1.1 on each periodic axis, and **2×2×2** and **3×3×3** repeat the cell.
   An axis that is not periodic (a slab's c, a molecule) says so and ignores
-  the range. The estimate below says how many atoms that draws; a range of
-  more than 200 000 atoms is refused. View › Display Range › Custom… (and the
+  the range. The line below says how many atoms the view draws and how many
+  the cell holds (an estimate before the first draw and for a large structure
+  drawn simplified); a range of
+  more than 200 000 atoms is refused. View › Display Range › Custom Range… (fractions) (and the
   toolbar's range menu) takes the same from and to values.
   A custom range of more than one cell along a non-periodic axis repeats it at the document's Vacuum mode (Inspector › Display › Vacuum; Settings › Viewport › **Vacuum spacing** is the default; display only): **Bounding box** (the atoms + 1 Å each side), **Open** (no repeats), **File-defined** (a CRYSTAL output's 500 Å, an extended XYZ's or a cube's box), **CRYSTAL 500 Å** or **Custom** (the atoms + **Custom vacuum gap**, 10 Å); a molecule repeats along x, y and z.
-- **Boundary Atoms**: also draw the atoms on the faces, edges and corners of
+- **Boundary atoms**: also draw the atoms on the faces, edges and corners of
   the range (Shift+A).
-- **Bonded Atoms Outside**: **Bonded Neighbors** adds the atoms bonded to the
+- **Bonded atoms outside**: **Bonded Neighbors** adds the atoms bonded to the
   drawn ones (one shell); **Whole Molecules** completes every discrete
   molecule that crosses the range. A chain, layer or 3D network is never
   grown: the group says the structure is an extended network (with its
   dimension, from the bonds MACE draws) and only completes discrete molecules.
   At most 50 000 atoms are drawn.
-- **Polyhedra** (Shift+P), **Atom Size** and **Bond Radius** moved to
+- **Polyhedra** (Shift+P), **Atom size** and **Bond radius** moved to
   Rendering › Style (below).
 
 **Rendering** has two dropdowns that combine freely (Space-filling with
@@ -3801,24 +4653,26 @@ value, Custom starts from the current view and says so.
 
 | Style | What it draws |
 |---|---|
-| Default | Ball and stick with the Display section's atom style, Settings' color scheme and radii (the look of earlier versions) |
+| Default | Ball and stick in the chosen Atom style (Inspector › Rendering), Settings' color scheme and radii (the look of earlier versions) |
 | VESTA-like | VESTA's ball and stick whatever Settings choose: VESTA's atomic radii at 40 %, VESTA's colors, 0.12 Å bonds |
 | Space-filling | van der Waals spheres, no bonds |
 | Wireframe / sticks | Thin sticks only (0.06 Å), for big cells, frameworks and supercells |
 | Grayscale print | Each element color as the gray of the same lightness, with outlines whatever the lighting |
 | Polyhedral | Coordination polyhedra around the cations, translucent in the cation's color, with smaller balls and sticks. A center is a cation with 4 to 12 anion ligands (bonded neighbors more electronegative, Pauling): the Ti–O octahedra in TiPbO3, Mg in MgO, S in a sulfate; a perovskite's A site stays a ball. Each polyhedron is drawn once, around the center inside the drawn cells (Inspector › Rendering › Polyhedra sets the centers, opacity, edges and center atom) |
 | Magnetic (spin-colored) | Each atom by its Mulliken spin moment on a diverging scale centered at 0: blue for excess spin down, white for none, red for excess spin up, full color at the largest moment. A small legend in the corner gives the scale in μB |
+| Cartoon (proteins) | A protein as a cartoon: ribbons for helices, arrows for strands and tubes for the coil, colored by secondary structure, with ligands, ions and the selected residues as balls and sticks. Only a document with chain and residue names (a PDB or mmCIF file, a fetched or built protein) offers it (Inspector › Biomolecule › Cartoon sets its shape, widths, arrows, opacity and smoothness) |
 | Custom | Your own style |
 
 Magnetic reads the moments from the final "ALPHA-BETA ELECTRONS" Mulliken
 analysis of the run: the output itself, or for a CIF, deck or cube the output
 of the same name beside it. The moments must be for the drawn atoms (same
-count and elements). When there is no such output, the run is closed-shell
-(every moment zero) or the counts differ, Magnetic is grayed out and its
-tooltip, and the note under the dropdown, say why. Polyhedral is grayed out
+count and elements). When there is no such output or block, the run is
+closed-shell (RESTRICTED CLOSED SHELL in its output, or every moment zero) or
+the counts differ, Magnetic is grayed out and its tooltip says why in one
+sentence. Polyhedral is grayed out
 in the optimization, mode and volume views (polyhedra are drawn in the
-structure view only). **Polyhedra** (Shift+P), **Atom Size** and **Bond
-Radius** are part of the style: changing them makes it Custom.
+structure view only). **Polyhedra** (Shift+P), **Atom size** and **Bond
+radius** are part of the style: changing them makes it Custom.
 
 **Lighting**:
 
@@ -3836,13 +4690,13 @@ with any lighting (Publication for a white page).
 
 The lighting values:
 
-- **Depth Cueing**: how much the farthest atoms fade toward the background
-  (15% by default; 0 is off).
-- **Light Strength**, **Light Direction** (Front, Upper Left, Top; an
-  off-axis light raises Ambient Light to 15% so the shaded side stays
-  visible) and **Ambient Light** (light from all directions).
+- **Depth cueing**: how much the farthest atoms fade toward the background
+  (15 % by default; 0 is off), in Settings › Viewport too.
+- **Light strength**, **Light direction** (Front, Upper Left, Top; an
+  off-axis light raises Ambient light to 15% so the shaded side stays
+  visible) and **Ambient light** (light from all directions).
 - **Shininess**: a glossy highlight on every atom (Glossy dark).
-- **Ambient Occlusion** (darkens creases between atoms; off on very large
+- **Ambient occlusion** (darkens creases between atoms; off on very large
   structures), **Outline** with its width and color (Theme: the theme's
   text color, or black or white, whichever stands out on a white, black or
   custom background), and **Background**.
@@ -3859,7 +4713,7 @@ them. Export Image (PNG) draws the document's look; Export SVG draws flat
 colors (no lighting, depth cueing or outline).
 
 In VESTA terms: VESTA's default boundary is 0 to 1 on each axis with the
-atoms on the boundary included (here: Unit Cell with Boundary Atoms on, the
+atoms on the boundary included (here: Unit Cell with Boundary atoms on, the
 default); −0.1 to 1.1 is a common choice; "Search molecules" is Whole
 Molecules.
 
@@ -3868,7 +4722,7 @@ range change, a pan or a zoom.
 
 ## Coordination and polyhedra
 
-**Tools › Coordination Analysis** opens the Coordination panel: for the
+**Analysis › Coordination Analysis** opens the Coordination panel: for the
 selected atoms, or for each symmetry-unique site (with its Wyckoff letter)
 when nothing is selected, the coordination number, Hoppe's effective
 coordination number (ECoN), the nearest and mean bond lengths, the neighbors
@@ -3893,7 +4747,7 @@ center's copies on the far faces of the range draw none and are left out, and
 so is an anion at no drawn corner unless it has a bond to a drawn atom, while
 a corner outside the cells gets its atom, in the Atom style. Inspector › Rendering › Polyhedra (under the
 checkbox): **Centers** (the candidate elements of this structure; checked ones
-are drawn), **Face Opacity**, **Edges** and **Center Atom** (Small, Hidden,
+are drawn), **Face opacity**, **Edges** and **Center atom** (Small, Hidden,
 Full Size), per document; Settings › Viewport holds the defaults. The geometry
 worker builds them. Above 2000 drawn atoms they stay off and the viewport
 banner says why. PNG export draws them as the view does; SVG export draws the
@@ -4164,12 +5018,12 @@ GUI port for other tunnels.
 
 | What | Where | Notes |
 |---|---|---|
-| Save, Save As, Save All, the classic Save CIF | inside `--dir` (subfolders too) | a temporary file, then a rename; `<file>.bak` the first time a file is overwritten; never through a symbolic link |
+| Save, Save As, Save All | inside `--dir` (subfolders too) | a temporary file, then a rename; `<file>.bak` the first time a file is overwritten; never through a symbolic link |
 | Save JSON (deck settings) | `--dir` | the same rules |
-| Calculation Setup's settings file, its CIF copy (`setup/<name>/`) and, when you ask, the decks | inside `--dir` | the same rules; the decks are written by the CLI command it shows, into a new private folder first, then moved in (a deck already there keeps a `.bak`) |
+| Calculation Setup's settings file, its CIF copy (`setup/<name>/`, or `setup/<name>_<folder>/` for a second structure of that name; with `.mace_names.json` and its `.lock`) and, when you ask, the decks | inside `--dir` | the same rules; the decks are written by the CLI command it shows, into a new private folder first, then moved in (a deck already there keeps a `.bak`) |
 | Batch Setup › Write | a new `batch_*/` folder inside `--dir`, nothing outside it | a replaced deck keeps a `.bak` |
 | Submit | exactly the files `mace submit` writes (`<deck>.sh`, `.mace_arrays/`, `workflow_configs/`, `.mace_context_*`, `materials.db` rows; with a workflow, the decks' copies and job scripts in `workflow_outputs/`) | for a tracked submit, one backup of the folder's `materials.db` in `backups/` (the newest three are kept) and File History copies of the files the submit replaces; the jobs then write their `<deck>.out`, `<deck>.f9` and logs |
-| Run on This Node | what `mace run` writes (`.mace_local/`, the outputs) | |
+| Run on This Node | what `mace run` writes (`.mace_local/`, the outputs, and `materials.db` unless Record in materials.db is cleared) | |
 | New Workflow… › Submit | the workflow spec in `<folder>/workflow_configs/gui_specs/<name>_<time>/` (and the properties steps' settings files and the builder's `builder_draft.json` beside it), then exactly what `mace workflow --spec … --write-plan` and the launch command write (the plan, `workflow_configs/spec_<id>/`, `workflow_scripts/`, `.mace_context_<id>/`, `workflow_outputs/`, the first step's decks and job scripts) | a lock file `workflow_configs/.gui_launch.lock` while the launch runs; the review writes nothing in the folder (it runs in a staged copy) |
 | Workflows view: Pause, Resume, Cancel, Recover, Process Now | what `mace workflow --pause/--resume/--cancel/--process ID` and `mace recover --calc-id ID` write (the control file `workflow_configs/workflow_control_<id>.json`, the next steps' or the recovered step's decks and job scripts, database rows) | the CLI runs in the workflow's folder; Recover's preview and Cancel's job list change nothing |
 | Create or Update Database from a Folder | the database you choose inside `--dir` (its `-wal`/`-journal` while it is written, `structures.db` beside it) and `backups/` beside it | written by the `mace analyze --extract-properties` command the dialog shows; a consistent backup first (the last 3 kept); nothing is deleted from the database |
@@ -4217,7 +5071,9 @@ No new packages. The server uses only the Python standard library
 spglib, and plots use plotly, all three from MACE's `requirements.txt`. If
 one is missing (an install that never ran `pip install -r requirements.txt`
 again), the feature that needs it answers with the `pip install` line
-instead of failing, and the rest works. The process pool relies on two
+instead of failing, and the rest works. The Builder's optional packages and
+tools gray out only their own Build menu entries
+([docs/builder.md](builder.md#what-each-kind-needs)). The process pool relies on two
 internals of Python's `multiprocessing`; it is tested on Python 3.11 and
 3.12, and on another version it falls back to the standard start method
 with one warning.
@@ -4281,7 +5137,7 @@ mace gui --dir examples/suite --open
 Real CRYSTAL23 inputs and outputs for five material archetypes (porous
 framework, dense 3D crystal, 2D slab, 1D polymer, 0D molecule) across the
 calculation types OPT, SP, FREQ, BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL,
-ORBITALS, PHONON_BAND, PHONON_DOS, ELASTIC, EOS, QHA and CPHF, laid out as
+ORBITALS, COOP, PHONON_BAND, PHONON_DOS, ELASTIC, EOS, QHA and CPHF, laid out as
 `<archetype>/<system>/<calculation type>/`. Diamond (3D), h-BN (2D),
 polyacetylene (1D) and EC (0D) carry every type: OPT, then SP at its geometry,
 then every other run from that SP, with the decks `mace opt2d12` and `mace
@@ -4295,7 +5151,13 @@ the line CRYSTAL stopped on in the manifest. Large text
 files are stored compressed and unpacked in place the first time the Explorer
 lists the folder (or with `mace examples hydrate`); on a read-only install
 `mace examples copy DEST` makes a writable copy. `MANIFEST.json` records every
-file's origin and SHA-256. `examples/gui/build_examples.py --suite --corpus
+file's origin and SHA-256. The example database (`materials.db`, the suite's
+18 materials and 102 calculations with their lineage, dates and arrays) is built
+by MACE's own folder build, never shipped: `mace examples hydrate` builds it
+in the suite (in `~/.local/share/mace/examples/` for a read-only install)
+with paths relative to the suite, so a copy keeps working, and builds it
+again only when the suite or the installed MACE changes (`--rebuild-db`
+forces it); **Help › Open Example Database** does the same. `examples/gui/build_examples.py --suite --corpus
 PATH` rebuilds it.
 
 ## Limitations
@@ -4316,8 +5178,10 @@ PATH` rebuilds it.
   again by itself; start it again with "Only new and changed files" and it
   continues where it stopped ("Resumed: N of M already done").
 - Editing stops at 5000 atoms (viewing does not).
-- The structure readers cover CIF, 3D `.d12` and CRYSTAL `.out`. SLAB, POLYMER
-  and MOLECULE geometry is read from the `.out`. spglib symmetry is reported for
+- The structure readers cover CIF, `.d12` and CRYSTAL `.out`. A SLAB, POLYMER
+  or MOLECULE deck is drawn in group 1, and a POLYMER or MOLECULE deck in a rod
+  or point group MACE has checked against CRYSTAL; any other such geometry is
+  read from the `.out`. spglib symmetry is reported for
   3D cells only, because layer and rod groups come from CRYSTAL itself.
 - The before/after arrows show r_final − r_initial with the cell's change
   included (**With cell change**, the default when the cell changed); **Relative
@@ -4340,9 +5204,14 @@ PATH` rebuilds it.
   optimization, frequencies or response properties in a two-component run,
   manual p. 166). In the workflow builder a SOC step starts from scratch; a
   GUESSPNOSO or GUESSPSO restart is set in a workflow spec by hand.
-- MACE drives CRYSTAL only. Export Structure lists a Quantum ESPRESSO input
-  but disables it ("Needs the Quantum ESPRESSO backend"); there is no Quantum
-  ESPRESSO support yet.
+- Calculation Setup writes CRYSTAL, Quantum ESPRESSO and LAMMPS inputs, and
+  sets up a Quantum ESPRESSO or LAMMPS follow-up from a finished run of any
+  code, as `mace next` writes it (a run of another code through the cross-code
+  handoff with its questions at their defaults: the representative MD frame,
+  and an MD frame that is a supercell stops the write).
+  Calculation › Set Up Quantum ESPRESSO Input… and Set Up LAMMPS Input… open
+  Calculation Setup with that code on the open structure (grayed with Setup's
+  reason where the code cannot set it up).
 - The page follows its theme and reduced motion, and every theme's colors
   meet WCAG 2.1 AA contrast (the two high-contrast themes AAA). The OS
   setting `prefers-contrast: more` does not pick a high-contrast theme by
@@ -4800,9 +5669,8 @@ non-periodic vector is the drawing box). Clean keeps no space group there
 (the result says so) and **Relax the cell** relaxes only the periodic
 directions; a molecule keeps its box. Saving as CIF or POSCAR, which have no
 periodicity flags, puts the structure in a box with 15 Å of vacuum along each
-non-periodic direction; extended XYZ keeps `pbc`. A SLAB/POLYMER deck in a
-layer or rod group other than 1 is still drawn from the `.out` of its run
-(MACE has no layer/rod group tables).
+non-periodic direction; extended XYZ keeps `pbc`. A SLAB, POLYMER or MOLECULE
+deck in a layer, rod or point group is drawn with every atom.
 
 **Vacuum (Inspector › Display).** The old Vacuum checkbox (which padded only
 the classic views) is a five-way choice for a structure with at least one
@@ -4859,7 +5727,7 @@ bond (**Rule…** starts a rule for that pair at its longest bond + 0.05 Å).
 document, as its display range is); **Save as Default** writes them to
 Settings › Viewport for every structure without its own; **Reset to Defaults**
 makes this structure follow Settings again. The same rule draws the bonds,
-finds Bonded atoms outside, Select › Bonded Neighbors and fragments, the
+finds Bonded atoms outside, Select › Select Bonded Neighbors and fragments, the
 coordination numbers and the polyhedra (`geom/core.js bondRule`), and Clean
 Geometry holds the bonds it makes. Bonds added or removed by hand with the Bond
 tool (B) stay on top of the criteria; the dialog counts them and **Clear Hand
@@ -4924,15 +5792,15 @@ again. The palette's **Show Inspector** does the same.
 Basic keeps the settings most runs need. Advanced adds the niche ones: fractional range bounds,
 Cell + 10%, bonded atoms outside, the finer lighting (light strength and direction, ambient light,
 shininess, ambient occlusion, outline), the symmetry tolerance, the Hall symbol and operation count,
-Scale atoms with cell, the FREQ arrow length and XYZ export, and the classic editing forms. A
+Scale atoms with cell, the FREQ arrow length and XYZ export. A
 section that hides settings in Basic ends with an **N more in Advanced** button. The choice is kept
 per kind of view (structure, optimization, modes, volume, plot, and so on) in Settings
-(`inspector.tier`). View › **Advanced Inspector** toggles it. To start every view in Advanced, set
+(`inspector.tier`). Window › **Advanced Inspector** toggles it. To start every view in Advanced, set
 `MACE_GUI_INSPECTOR_TIER=advanced` in the server's environment.
 
 **Inspector detail.** Settings › Appearance › **Inspector detail** picks how a view starts.
 **Remember per view** (the default) keeps the choice per kind of view as above. **Always Basic**
-and **Always Advanced** open every view in that tier. The Basic | Advanced switch, View ›
+and **Always Advanced** open every view in that tier. The Basic | Advanced switch, Window ›
 **Advanced Inspector** and **N more in Advanced** still work there, but only for the view on
 screen: showing another view brings back the chosen tier. They leave the setting and the
 per-view choices alone, so switching back to Remember per view restores those choices. The
@@ -4940,9 +5808,9 @@ setting wins over the per-view choices, and both win over `MACE_GUI_INSPECTOR_TI
 fills in for kinds of view you have not picked a tier for.
 
 **Display cells (N × M × L).** Inspector › Range & boundary starts with a **Cells** picker: 1 to 10
-cells along a, b and c. The **=** button links the periodic directions, and **Presets** offers
+cells along a, b and c. **Same on All Axes** links the periodic directions, and **Presets** offers
 1×1×1, 2×2×2, 3×3×3, 2×2×1, 3×3×1 and 4×4×1. The same picker appears in the FREQ Mode section, which
-replaces its old 2×2×2 checkbox, and under View › Display Range › **N × M × L…**. The optimization
+replaces its old 2×2×2 checkbox, and under View › Display Range › **N × M × L… (whole cells)**. The optimization
 view now repeats whole cells too, moving each image with its atom. Only the drawing changes. To
 build a real supercell, use Build › Supercell…, which the picker's **Build…** button opens.
 
@@ -4966,7 +5834,7 @@ for the 0.5 Å fit), and File › Export Animation… from the file uses the vie
 
 **Activity bar.** Right-click the activity bar to hide a view, move it up or down, show hidden
 views again, reset the bar or hide the whole bar. You can also drag a button onto another to
-reorder them. View › **Activity Bar** brings a hidden bar back.
+reorder them. Window › **Activity Bar** brings a hidden bar back.
 
 ## Rotate and Move gizmos (1.1.6)
 
@@ -4990,7 +5858,7 @@ views, or View › Rotate 90°, Alt+arrows), and a Rotate tool left on goes back
   (≈88°, ≈43° → 90°, 45°); **Alt** keeps only the larger turn, snapped (→ 90°, 0°), and pressing **Alt again**
   (or **Tab**) switches to the other one (→ 0°, 45°); **Shift+Alt** turns in-plane only. Press Alt after the button goes down
   (Alt+drag from the start orbits, as in every tool). **Esc** or a right click cancels; letting go applies.
-- **Pivot** (the panel): what the selected atoms turn about. **Selection centroid** (the default),
+- **Pivot** (the panel): what the selected atoms turn about. With the view as the target it reads **View center**, grayed: the view turns about its center. **Selection centroid** (the default),
   **Center of mass** (standard atomic masses), both of the atoms made whole across the cell's faces;
   **Cell center**, the middle of the unit cell, (½, ½, ½), and for a slab, polymer or molecule the middle of
   the box drawn along its open directions (Inspector › Display › Vacuum); **Origin**; or **Picked atom**:
@@ -5051,7 +5919,7 @@ molecule) its points. The same plane on the command line: `mace slice CUBE --hkl
 [--tilt 10 --twist -5] -o plane.png` (or `.svg`, `.pdf`, `.csv`), `--uvw U V W`, or
 `--axis c --index 40` for a grid plane.
 
-The volume view's atoms now follow the Inspector's Display section (Atom size, Bond radius,
+The volume view's atoms now follow the Inspector's Rendering section (Atom size, Bond radius,
 radii, colors, style), as the structure view's do.
 
 ### Contrast on any background
@@ -5077,7 +5945,8 @@ swatch. `mace animate --grayscale --patterns auto` does the same headless.
 server machine has `ffmpeg` on PATH, or `MACE_FFMPEG`; the dialog says when it does not):
 
 - **This view**: the FREQ document's normal mode (one cycle, 24 frames; the still view's arrows are
-  left out) or an optimization's steps, drawn by the view itself at the chosen size.
+  left out), an optimization's steps, or a trajectory's frames (a LAMMPS dump, a multi-frame
+  extended XYZ), drawn by the view itself at the chosen size.
 - **Rendered by MACE**: the document's file drawn on the server exactly as `mace animate` draws
   it: CRYSTAL FREQ and OPT outputs, and MD or NEB trajectories (.xyz, .extxyz, .traj via ASE).
   The bonds are the ones the view draws, by the same rule and the document's Calculate Bonds…
@@ -5111,7 +5980,11 @@ inside the window when the window gets smaller or the panel opens again.
   Zeo++ run alongside when Zeo++ is installed.
 - **Powder Pattern:** the simulated pattern and peak list for any X-ray
   source, compared with a measured pattern if you pick one; download the
-  pattern (.xy) and the peaks (.csv).
+  pattern (.xy) and the peaks (.csv). **Structure factors:** atomic form
+  factors (the default), computed (an XFAC run's, its `.out` in the **XFAC
+  run** box, filled in when the open document is one), or both, the atomic
+  pattern drawn as the second line; the same as `mace analyze pxrd
+  --factors`.
 - **Peaks & Fit:** peak search, indexing (from scratch, or with the open
   structure's cell), and Pawley or Rietveld fits against a measured pattern
   from this computer or the served folder, with the fit, difference curve and
@@ -5167,14 +6040,14 @@ the session of the page.
 ### 3D Overlays in the Inspector
 
 Once Structure Analysis has drawn something, the Inspector of a structure has
-a **3D Overlays** section: one row per overlay on that structure (pores, a
+a **3D overlays** section: one row per overlay on that structure (pores, a
 net, a crystal shape, Miller planes), each with its eye (show or hide) and
 Delete (the overlay and its mesh data go; the result stays in the Analysis
 tab). Click a row to edit it: for pores the accessible channels and the closed
 pockets apart (each with its color), Color pockets individually, Solid or
 Wireframe, the opacity, and every channel and pocket on its own (show it, or
 highlight and frame it); for a net, a shape or planes their color, style and
-opacity. Pores start from Settings › Viewport › Pore surfaces; what you change
+opacity. Pores start from Settings › Viewport › Pores; what you change
 here stays with that structure's overlay (in bold), and Reset takes it back to
 the Settings. The controls under the Porosity results change the Settings.
 
@@ -5206,7 +6079,7 @@ triangles a frame, and brings them back when you let go.
 Every surface the 3D view draws has a **Mesh quality** (1.1.6): pore surfaces,
 volume isosurfaces and a net's spheres (a crystal shape and Miller planes are
 flat polygons, exact at any quality). Settings › Viewport › Mesh quality is
-the default for new results; the Inspector's 3D Overlays section (and the
+the default for new results; the Inspector's 3D overlays section (and the
 Volume view's Surface section) changes one overlay, and only that one is made
 again.
 
@@ -5272,7 +6145,7 @@ not finished, and Open opens a file, whose result is then listed with it.
 
 - **Explorer chips.** Plot data is outlined: `BAND` and `DOS` on the `.BAND.DAT`/`.DOSS.DAT` files and on a fort.25
   (`*.f25`, `fort.25`) of BAND or DOSS blocks, `MAP` on a fort.25 map; the text output of a properties run (BAND,
-  DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS) is a dashed `out` (log text only: its tooltip names the calculation,
+  DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS, COOP) is a dashed `out` (log text only: its tooltip names the calculation,
   and the data file beside it plots).
 - **fort.25 band and DOS plots.** A fort.25 opens as the plot of its run and draws what the `.DAT` draws (checked
   against the 76 BAND and 80 DOSS fort.25 of the test corpus). CRYSTAL appends to fort.25, so a file that holds
@@ -5281,7 +6154,8 @@ not finished, and Open opens a file, whose result is then listed with it.
   fort.25 holds, `--f25-domain phonon`) plots frequencies in cm-1, THz or meV with no Fermi level. The phonon
   layout is the manual's (Appendix D); the corpus has no phonon fort.25 to check it against.
 - **Toolbar menus of a band or DOS plot.** `Style ▾` (plot style, background, color pair), `Traces ▾` (band
-  style, β line, DOS projections, spin layout, total, smoothing), `Axes & Ranges ▾` (energy window, axis ranges,
+  style, β line, DOS projections, spin layout, total, smoothing), ⋯ Plot Options (Axes & Ranges: the energy
+  window; Zoom: the axis ranges,
   line width, Reset Zoom), `Reference ▾` (Fermi shift, energy zero: Auto, Fermi level or Vacuum, the dotted Fermi
   line) and `Labels ▾` (k-point labels, the "up"/"down" words). Plot options in the Inspector has the same
   sections; niche rows are Advanced. CLI: `--energy-reference`, `--fermi-shift`, `--no-fermi-line`,
@@ -5328,7 +6202,7 @@ the parent's folder), so the GUI and the terminal write the same files.
   folder or one of its files (`mace_phonopy.json`, `band.yaml`, ...) in the
   Explorer: **Phonons with Phonopy…** opens it there. **Open Setup ›
   Phonopy** goes to the deck step.
-- **Analysis › Mechanical Properties Results…** (`mace analyze elastic`):
+- **Analysis › Results…** (`mace analyze elastic`):
   reads a finished run (opened on one, it reads it at once): the stiffness
   and compliance tensors, Voigt/Reuss/Hill moduli with Born stability, sound
   velocities and Debye temperature, seismic velocities, piezoelectric,
@@ -5385,7 +6259,7 @@ the parent's folder), so the GUI and the terminal write the same files.
     fitted curves), **P(V)**, **B(P)** (B = −V dP/dV of each fit),
     **V/V0(P)**, **Residuals** (E_computed − E_fit of each point and fit) and
     **Enthalpy** (H = E + PV per formula unit). On the Enthalpy tab, **Add
-    phase…** takes another EOS output of the same composition (type its path
+    Phase…** takes another EOS output of the same composition (type its path
     or pick it from the list of the folder's EOS runs): the plot becomes ΔH =
     H − H_ref of each added phase, per formula unit, with the transition
     pressure P_t marked where the curves cross (within the pressures both

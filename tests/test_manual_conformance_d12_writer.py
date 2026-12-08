@@ -22,7 +22,7 @@ import io
 
 import pytest
 
-from d12_writer import write_dft_section, write_scf_section
+from mace.codes.crystal.d12.d12_writer import write_dft_section, write_scf_section
 
 from conftest import find_data
 
@@ -83,7 +83,7 @@ def test_exchange_only_functionals_emit_a_valid_pair(functional, exchange, corre
 def test_exchange_correlat_pair_round_trips_through_the_input_parser(functional, tmp_path):
     """A deck MACE writes must be a deck MACE can read back, or the planned
     ingest/modify flow silently loses the functional."""
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
     deck = tmp_path / "rt.d12"
     deck.write_text(
@@ -142,7 +142,7 @@ def test_methods_taking_no_record_stay_bare(scf_method):
 def test_diis_scf_tail_matches_real_reference_deck():
     """The DIIS path is untouched: re-emitting a real deck's own SCF settings
     must reproduce its SCFDIR..PPAN tail exactly, HISTDIIS/100 included."""
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
     src = _real_diis_d12()
     real = src.read_text().splitlines()

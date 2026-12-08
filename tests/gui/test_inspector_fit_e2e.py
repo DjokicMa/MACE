@@ -154,7 +154,7 @@ def test_every_inspector_has_a_header_bar_and_the_x_covers_nothing(app):
     assert open_path(drv, "structures/Si.cif") == "structure"
     drv.execute_script("window.__mace.run('calc.setup')")
     H.wait(drv, "return !!document.querySelector('#inspector .su-head .panel-hide')", 30)
-    H.wait(drv, "return document.querySelectorAll('#inspector .su-sec').length >= 3", 30)
+    H.wait(drv, "return document.querySelectorAll('#inspector .su-sec, #inspector .sf-sec').length >= 3", 30)
     check_x(drv, "setup")
     assert drv.execute_script("return window.__mace.menuReason('view.expandSections')") == ""
     drv.execute_script("window.__mace.run('calc.setup')")
@@ -205,4 +205,62 @@ def test_transport_quantities_fit_and_the_csv_beside_the_run(app):
     assert "kappa.csv" in (z["kappa_l_source"] or ""), z
     hint = drv.execute_script("return document.querySelector('#po-kl').getAttribute('placeholder') + ' ' + document.querySelector('#po-kl').title")
     assert "beside the run" in hint, hint
+    assert not H.errors(drv), H.errors(drv)
+
+
+# ---------------------------------------------------------------- U-006 (UXR-116b 116b-03): the run card's table
+SUITE = H.REPO_ROOT / "examples" / "suite"
+RUN_CARDS = {"hBN_sp.out": SUITE / "3-slab-2d" / "hBN" / "SP" / "hBN_sp.out.xz",
+             "SOD_opt.out": SUITE / "1-porous" / "SOD" / "OPT" / "SOD_opt.out.xz",
+             "diamond_cphf.out": SUITE / "2-dense-3d" / "diamond" / "CPHF" / "diamond_cphf.out.xz"}
+# a table no wider than its box, and no first cell (a label) cut
+TABLE_FITS = """const t = document.querySelector(arguments[0]); if (!t) return null;
+const box = t.parentElement.getBoundingClientRect(), r = t.getBoundingClientRect();
+return {wide: r.width - box.width, cut: [...t.querySelectorAll('tr > td:first-child')].filter((c) => c.scrollWidth > c.clientWidth + 1)
+          .map((c) => c.textContent), text: t.innerText};"""
+
+
+def _size(drv, name, w, h):
+    if name == "chromium":
+        drv.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
+    else:
+        H.set_viewport(drv, w, h)
+    H.wait(drv, "return Math.abs(innerWidth - arguments[0]) <= 1", 10, w)
+    # the layout after the resize: two animation frames
+    drv.execute_async_script("const done = arguments[0]; requestAnimationFrame(() => requestAnimationFrame(() => done(1)))")
+
+
+def test_the_run_card_and_the_settings_table_fit_the_inspector(app, request):
+    """hBN_sp.out and SOD_opt.out (an energy with D3/gCP and the energy without them): the Inspector never scrolls
+    sideways and "without D3/gCP/SRB" is said once; the CPHF results document's Calculation settings table (the
+    other user of the run card's table rule) is no wider than its box and cuts no label. 1280x800 and 1920x1080."""
+    import lzma
+    drv, root, _, _ = app
+    name = request.node.callspec.params["app"][0]
+    if request.node.callspec.params["app"][1] != 1.0:
+        pytest.skip("the default zoom only: the sizes are this row's")
+    (root / "suite").mkdir(exist_ok=True)
+    for n, src in RUN_CARDS.items():
+        if not (root / "suite" / n).exists():
+            (root / "suite" / n).write_bytes(lzma.decompress(src.read_bytes()))
+    # the Explorer's listing, read again: a file opens only when the listing knows it (app.js openFile)
+    drv.execute_async_script("const done = arguments[0]; window.MACE.loadFiles().then(() => done(1), () => done(0))")
+    try:
+        for w, h in ((1280, 800), (1920, 1080)):
+            _size(drv, name, w, h)
+            for n in ("hBN_sp.out", "SOD_opt.out"):
+                open_path(drv, f"suite/{n}")
+                H.wait(drv, "return /Calculation/.test((document.querySelector('#inspector .rc-kv') || {}).textContent || '')", 60)
+                card = drv.execute_script(TABLE_FITS, "#inspector .rc-kv")
+                assert card["text"].lower().count("without d3/gcp/srb") == 1, (n, w, card["text"])
+                assert card["wide"] <= 0.5 and not card["cut"], (n, w, card)
+                assert not drv.execute_script("const i = document.getElementById('inspector'); return i.scrollWidth > i.clientWidth"), (n, w)
+            open_path(drv, "suite/diamond_cphf.out")
+            sel = "#inspector table.rc-kv[aria-label='Calculation settings']"
+            H.wait(drv, f"return !!document.querySelector(\"{sel}\")", 180)
+            t = drv.execute_script(TABLE_FITS, sel)
+            assert t["wide"] <= 0.5 and not t["cut"], (w, t)
+            assert not drv.execute_script("const i = document.getElementById('inspector'); return i.scrollWidth > i.clientWidth"), w
+    finally:
+        _size(drv, name, round(W), round(HT))
     assert not H.errors(drv), H.errors(drv)

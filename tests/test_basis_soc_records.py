@@ -9,7 +9,7 @@ basis_library.soc_basis_record(z). The SOC deck code uses them.
 """
 import pytest
 
-import basis_library as BL
+from mace.codes.crystal.d12 import basis_library as BL
 from conftest import REPO_ROOT
 
 STATED = list(range(37, 43)) + list(range(44, 54)) + [55, 56] + list(range(72, 84))
@@ -51,9 +51,9 @@ def test_the_valence_shells_are_the_rev2_ones_on_stutsc():
 
 def test_it_is_never_an_ordinary_external_basis():
     import mace_config
-    from d12_config import EXTERNAL_BASIS_FAMILIES
+    from mace.codes.crystal.d12.d12_config import EXTERNAL_BASIS_FAMILIES
 
-    path = str(REPO_ROOT / "Crystal_d12" / "basis_sets" / BL.SOC_FAMILY)
+    path = str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / BL.SOC_FAMILY)
     assert BL.bundled_family_for(path) is None
     assert BL.SOC_FAMILY not in BL.FAMILIES
     assert not BL.path_exists(path)

@@ -91,7 +91,7 @@ def test_excel_export_of_a_material_with_metadata(tmp_path):
     from openpyxl import load_workbook
     ws = load_workbook(tmp_path / "c.xlsx")["Materials Data"]
     header, row = [c.value for c in ws[1]], [c.value for c in ws[2]]
-    assert json.loads(row[header.index("metadata")]) == {"cell_formula": "C2"}
+    assert json.loads(row[header.index("metadata_json")]) == {"cell_formula": "C2"}
 
 
 def test_html_export_escapes_the_filter_text(workdir):

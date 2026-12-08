@@ -1,0 +1,109 @@
+{
+ "nio_afm_label": {
+  "files": {
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.mace.json": {
+    "bytes": 5088,
+    "trim": null,
+    "untrimmed_bytes": 5112,
+    "untrimmed_sha256": "d5f2eaa05b31df7fa8fd87164fe43fae4a842efeb9d052f1e162919ebc3e5037"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.pseudo.sha256": {
+    "bytes": 153,
+    "trim": null,
+    "untrimmed_bytes": 153,
+    "untrimmed_sha256": "367338a4da72fa6dc97f667ca8ce3d51e9fa176e9c7e91a1caa43720d9f45baf"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.pwi": {
+    "bytes": 838,
+    "trim": null,
+    "untrimmed_bytes": 838,
+    "untrimmed_sha256": "5b5fc1c9bddf22fa306b97385b1e10e516510a2e26faa4f5d9d70b439c047a8f"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.pwo": {
+    "bytes": 16018,
+    "trim": null,
+    "untrimmed_bytes": 16035,
+    "untrimmed_sha256": "4c62782e9d82a5a6c0cf01c7aeacf3a189d89e61ddc4e11188a1157ed9630c81"
+   }
+  },
+  "run_folder": "nio_afm_label",
+  "xml_left_out": {
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.xml": {
+    "gz_bytes": 114782,
+    "untrimmed_bytes": 577543,
+    "untrimmed_sha256": "61a128e4ad173e62f20613d07f2a09c51001b3b9ad14f1a8004924ead75934ed"
+   }
+  }
+ },
+ "nio_afm_mcif": {
+  "files": {
+   "NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.mace.json": {
+    "bytes": 4808,
+    "trim": null,
+    "untrimmed_bytes": 4820,
+    "untrimmed_sha256": "845b731f2d6a55c16336841a4e2263deb9622bf24de48b2d903079448bba2633"
+   },
+   "NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.pseudo.sha256": {
+    "bytes": 153,
+    "trim": null,
+    "untrimmed_bytes": 153,
+    "untrimmed_sha256": "367338a4da72fa6dc97f667ca8ce3d51e9fa176e9c7e91a1caa43720d9f45baf"
+   },
+   "NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.pwi": {
+    "bytes": 854,
+    "trim": null,
+    "untrimmed_bytes": 854,
+    "untrimmed_sha256": "5a60066abfd9e3509e7efa69acb46f720c0682db893b9f5070ef349a816db0fc"
+   },
+   "NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.pwo": {
+    "bytes": 15448,
+    "trim": null,
+    "untrimmed_bytes": 15465,
+    "untrimmed_sha256": "05a56179b26b195a0719df85703bf955b8abfeb9088d1ff3d2a6a7175e42004f"
+   }
+  },
+  "run_folder": "nio_afm_mcif",
+  "xml_left_out": {
+   "NiO_afm_R-3m_dft_qe_sp_PBE_pdnc04.xml": {
+    "gz_bytes": 112966,
+    "untrimmed_bytes": 577546,
+    "untrimmed_sha256": "d2e2d21dfae72b8fd108cab2f96e187110b4da143f4b8472afe3624a0dd77389"
+   }
+  }
+ },
+ "nio_fm_label": {
+  "files": {
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.mace.json": {
+    "bytes": 4761,
+    "trim": null,
+    "untrimmed_bytes": 4773,
+    "untrimmed_sha256": "1bd956397b917d97ae23665a9464a1901153ca6054f97f09001896e1f25397a6"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.pseudo.sha256": {
+    "bytes": 153,
+    "trim": null,
+    "untrimmed_bytes": 153,
+    "untrimmed_sha256": "367338a4da72fa6dc97f667ca8ce3d51e9fa176e9c7e91a1caa43720d9f45baf"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.pwi": {
+    "bytes": 725,
+    "trim": null,
+    "untrimmed_bytes": 725,
+    "untrimmed_sha256": "2fed88df7156e5ce16e43c0b6b2bb4221f486be05ce5617353fc77c25c7b23fd"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.pwo": {
+    "bytes": 38138,
+    "trim": null,
+    "untrimmed_bytes": 38155,
+    "untrimmed_sha256": "c461ae31d69323a0c11369089c52eb6aa51455acc66947762cb0c1d0d09985a8"
+   },
+   "NiO_afm_dft_qe_sp_PBE_pdnc04.xml.gz": {
+    "bytes": 22300,
+    "trim": "gzip",
+    "untrimmed_bytes": 128285,
+    "untrimmed_sha256": "aee756099fbd48160b9e200cc9460e4595c851fc7ab0a0463d27b03c926140c0"
+   }
+  },
+  "run_folder": "nio_fm_label"
+ }
+}

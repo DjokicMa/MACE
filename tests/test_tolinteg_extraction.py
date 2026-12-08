@@ -16,7 +16,7 @@ varied, format untouched).
 """
 from pathlib import Path
 
-from d12_parsers import CrystalOutputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
 from conftest import find_data
 

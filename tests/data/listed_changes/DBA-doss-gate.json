@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "DBA-doss-gate",
+  "status": "listed",
+  "phase": "P2-A",
+  "wp": "DBA-1",
+  "title": "An output is stored as a DOSS run only when it is one",
+  "what_changes": "_extract_dos_properties set calculation_type DOSS (and has_dos) for any output that mentions DOSS or DENSITY OF STATES and prints a Fermi energy, or has a DOSS.DAT beside it: a BAND output with a comment that names the DOSS run was stored as a DOSS run (1.1.6 did the same). The type is now set only for a DOSS run's output (its TOTAL AND PROJECTED DENSITY OF STATES block or its DOSS timing line, codes/crystal/detect.is_doss_output); every other output keeps its own type. No suite or corpus output reaches the old rule (golden item 7 same).",
+  "upgrading": "An output that mentions DOSS and prints a Fermi energy is no longer stored as a DOSS run unless it is one; re-extract such a run to correct its type.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-12",
+    "quote": "Q-B2 a",
+    "answered_at": "2026-11-12T14:36:30Z",
+    "option": "(a) fix the DOSS classification gate in 1.1.7",
+    "source": "Marcus, 2026-11-12T14:36:30Z (message 391ea63d-34a8-487e-97d3-c6e4faf904ba), item Q-B2: \"Q-B2 a\""
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "band-output-mentioning-doss",
+      "kind": "suite",
+      "call": "listed_dba1:doss_type",
+      "text": " N. OF SCF CYCLES                6  FERMI ENERGY              -0.100E+01\n *  BAND STRUCTURE                                                             *\n COMMENT see the doss run of this material\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT BAND        TELAPSE        2.06 TCPU        0.86\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the deciding lines of examples/suite diamond_band.out (its FERMI ENERGY row, the BAND STRUCTURE banner and the BAND timing line) with a comment line naming the DOSS run",
+      "before": "DOSS",
+      "expect": null
+    },
+    {
+      "id": "doss-output",
+      "kind": "suite",
+      "call": "listed_dba1:doss_type",
+      "text": " N. OF SCF CYCLES                6  FERMI ENERGY              -0.100E+01\n TOTAL AND PROJECTED DENSITY OF STATES - FOURIER LEGENDRE METHOD\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DOSS        TELAPSE        1.56 TCPU        0.92\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the deciding lines of examples/suite diamond_doss.out: still a DOSS run",
+      "before": "DOSS",
+      "expect": "DOSS"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace.codes.crystal.classify and completion_checker",
+      "why": "they already decide by is_doss_output; only the extractor's own type used the looser rule"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "probe": "a copy of a BAND output with a line \" COMMENT see the doss run of this material\": DOSS at the base and in 1.1.6, BAND now (tests/test_db_arrays.py)",
+    "corpus": "no corpus or suite output reaches the old rule (golden item 7 same)"
+  }
+}

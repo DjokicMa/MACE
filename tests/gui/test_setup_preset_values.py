@@ -21,9 +21,8 @@ import guiharness as H
 pytest.importorskip("numpy")
 
 sys.path.insert(0, str(H.REPO_ROOT))
-sys.path.insert(0, str(H.REPO_ROOT / "Crystal_d12"))
 from mace.gui import setup as S  # noqa: E402
-import d12_constants as C  # noqa: E402
+from mace.codes.crystal.d12 import d12_constants as C  # noqa: E402
 
 
 def _run(work, path, rel, mode, calc, answers=None):

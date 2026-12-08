@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "id": "P4-dim-threshold",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C1b",
+  "title": "--vacuum-threshold and the recorded dimensionality vacuum",
+  "what_changes": "Decision 4 (one detector, user-overridable, the value recorded per run) with C12 (every value adjustable): mace preopt and mace calc <task> take --vacuum-threshold A (float; default None, resolved to mace.core.dimensionality.DIM_VACUUM_A = 5 after parsing; a value <= 0, nan or inf exits 2 with detect's message). The GUI gains the setting structure.dimVacuum (Settings › Editor › Vacuum for dimensionality, 0.5-100 A, default 5): the hint, Setup, the Calculate panel's runs (calc_routes.run_job, when the panel's spec has none) and Clean (builders.clean_job) use it. The value reaches detect through preopt.core.vacuum_axes, preoptimize (and its refusal check), calculators.tasks.periodicity and DFTB+'s k-points (CalcSpec.dimensionality_vacuum_A), and is recorded in every report: mace calc's JSON settings.dimensionality_vacuum_A (always set to the resolved number, the default included) and mace preopt's provenance dimensionality_vacuum_A (after pbc; preoptimize's params vacuum_A). The default verdicts are unchanged.",
+  "upgrading": "`mace preopt` and `mace calc` take `--vacuum-threshold` (Å of empty space between atom surfaces that makes an axis non-periodic; default 5, the rule they already used), and each report records the value as `dimensionality_vacuum_A`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it",
+    "question": "C12. Hard-coded MD values. NPT thermostat and barostat times are hard-coded in `mace calc`, which violates decision 58.",
+    "option": "Recommendation: make them adjustable before the final release.",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round C12; .planning/1.1.7/briefs/W10/README.md §0 row C12"
+  },
+  "golden": {
+    "item_20": [
+      "SP__4LG_FSI_2x2_AA_graphene_opt_sp.cif@charges",
+      "SP__4LG_FSI_2x2_AA_graphene_opt_sp.cif@opt",
+      "SP__4LG_FSI_2x2_AA_graphene_opt_sp.cif@preopt",
+      "SP__4LG_FSI_2x2_AA_graphene_opt_sp.cif@sp",
+      "SP__4LG_FSI_2x2_ABAB_graphene_opt_sp.cif@charges",
+      "SP__4LG_FSI_2x2_ABAB_graphene_opt_sp.cif@opt",
+      "SP__4LG_FSI_2x2_ABAB_graphene_opt_sp.cif@preopt",
+      "SP__4LG_FSI_2x2_ABAB_graphene_opt_sp.cif@sp",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.cif@charges",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.cif@opt",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.cif@preopt",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.cif@sp",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.cif@charges",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.cif@opt",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.cif@preopt",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.cif@sp",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.cif@charges",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.cif@opt",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.cif@preopt",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.cif@sp",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.cif@charges",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.cif@opt",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.cif@preopt",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.cif@sp",
+      "suite__1-porous__SOD__structure__SOD.cif@charges",
+      "suite__1-porous__SOD__structure__SOD.cif@opt",
+      "suite__1-porous__SOD__structure__SOD.cif@preopt",
+      "suite__1-porous__SOD__structure__SOD.cif@sp",
+      "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@charges",
+      "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@opt",
+      "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@preopt",
+      "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@sp",
+      "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.cif@charges",
+      "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.cif@opt",
+      "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.cif@preopt",
+      "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.cif@sp",
+      "suite__3-slab-2d__hBN__structure__hBN.cif@charges",
+      "suite__3-slab-2d__hBN__structure__hBN.cif@opt",
+      "suite__3-slab-2d__hBN__structure__hBN.cif@preopt",
+      "suite__3-slab-2d__hBN__structure__hBN.cif@sp",
+      "suite__4-polymer-1d__polyacetylene__structure__polyacetylene.cif@charges",
+      "suite__4-polymer-1d__polyacetylene__structure__polyacetylene.cif@opt",
+      "suite__4-polymer-1d__polyacetylene__structure__polyacetylene.cif@preopt",
+      "suite__4-polymer-1d__polyacetylene__structure__polyacetylene.cif@sp",
+      "suite__5-molecule-0d__EC__OPT__EC_opt.cif@charges",
+      "suite__5-molecule-0d__EC__OPT__EC_opt.cif@opt",
+      "suite__5-molecule-0d__EC__OPT__EC_opt.cif@preopt",
+      "suite__5-molecule-0d__EC__OPT__EC_opt.cif@sp"
+    ]
+  },
+  "cases": [
+    {
+      "id": "preopt-zero",
+      "kind": "constructed",
+      "call": "listed_p4_dim_geom:cli_refusal",
+      "text": "data_water\n_cell_length_a       10.0\n_cell_length_b       10.0\n_cell_length_c       10.0\n_cell_angle_alpha    90.0\n_cell_angle_beta     90.0\n_cell_angle_gamma    90.0\n_space_group_name_H-M_alt    \"P 1\"\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  O   O1   0.5    0.5    0.5\n  H   H1   0.596  0.5    0.5\n  H   H2   0.476  0.593  0.5\n",
+      "text_file": null,
+      "args": [
+        "preopt",
+        "{cif}",
+        "--vacuum-threshold",
+        "0"
+      ],
+      "kwargs": {},
+      "before": [
+        2,
+        "mace preopt: error: unrecognized arguments: --vacuum-threshold 0"
+      ],
+      "expect": [
+        2,
+        "mace preopt: error: --vacuum-threshold: vacuum_A must be a finite number > 0, got 0.0"
+      ]
+    },
+    {
+      "id": "calc-nan",
+      "kind": "constructed",
+      "call": "listed_p4_dim_geom:cli_refusal",
+      "text": "data_water\n_cell_length_a       10.0\n_cell_length_b       10.0\n_cell_length_c       10.0\n_cell_angle_alpha    90.0\n_cell_angle_beta     90.0\n_cell_angle_gamma    90.0\n_space_group_name_H-M_alt    \"P 1\"\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  O   O1   0.5    0.5    0.5\n  H   H1   0.596  0.5    0.5\n  H   H2   0.476  0.593  0.5\n",
+      "text_file": null,
+      "args": [
+        "calc",
+        "sp",
+        "{cif}",
+        "-b",
+        "uff",
+        "--vacuum-threshold",
+        "nan"
+      ],
+      "kwargs": {},
+      "before": [
+        2,
+        "mace calc: error: unrecognized arguments: --vacuum-threshold nan"
+      ],
+      "expect": [
+        2,
+        "mace calc: error: --vacuum-threshold: vacuum_A must be a finite number > 0, got nan"
+      ]
+    },
+    {
+      "id": "calc-report-default",
+      "kind": "constructed",
+      "call": "listed_p4_dim_geom:calc_report_vacuum",
+      "text": "data_water\n_cell_length_a       10.0\n_cell_length_b       10.0\n_cell_length_c       10.0\n_cell_angle_alpha    90.0\n_cell_angle_beta     90.0\n_cell_angle_gamma    90.0\n_space_group_name_H-M_alt    \"P 1\"\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  O   O1   0.5    0.5    0.5\n  H   H1   0.596  0.5    0.5\n  H   H2   0.476  0.593  0.5\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": null,
+      "expect": 5.0,
+      "note": "before: the report had no dimensionality_vacuum_A"
+    },
+    {
+      "id": "calc-report-flag",
+      "kind": "constructed",
+      "call": "listed_p4_dim_geom:calc_report_vacuum",
+      "text": "data_water\n_cell_length_a       10.0\n_cell_length_b       10.0\n_cell_length_c       10.0\n_cell_angle_alpha    90.0\n_cell_angle_beta     90.0\n_cell_angle_gamma    90.0\n_space_group_name_H-M_alt    \"P 1\"\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  O   O1   0.5    0.5    0.5\n  H   H1   0.596  0.5    0.5\n  H   H2   0.476  0.593  0.5\n",
+      "text_file": null,
+      "args": [
+        "--vacuum-threshold",
+        "3"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": 3.0,
+      "note": "before: no --vacuum-threshold (exit 2)"
+    },
+    {
+      "id": "preopt-report-default",
+      "kind": "constructed",
+      "call": "listed_p4_dim_geom:preopt_report_vacuum",
+      "text": "data_water\n_cell_length_a       10.0\n_cell_length_b       10.0\n_cell_length_c       10.0\n_cell_angle_alpha    90.0\n_cell_angle_beta     90.0\n_cell_angle_gamma    90.0\n_space_group_name_H-M_alt    \"P 1\"\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  O   O1   0.5    0.5    0.5\n  H   H1   0.596  0.5    0.5\n  H   H2   0.476  0.593  0.5\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": null,
+      "expect": 5.0,
+      "note": "before: the provenance had no dimensionality_vacuum_A"
+    },
+    {
+      "id": "preopt-report-flag",
+      "kind": "constructed",
+      "call": "listed_p4_dim_geom:preopt_report_vacuum",
+      "text": "data_water\n_cell_length_a       10.0\n_cell_length_b       10.0\n_cell_length_c       10.0\n_cell_angle_alpha    90.0\n_cell_angle_beta     90.0\n_cell_angle_gamma    90.0\n_space_group_name_H-M_alt    \"P 1\"\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  O   O1   0.5    0.5    0.5\n  H   H1   0.596  0.5    0.5\n  H   H2   0.476  0.593  0.5\n",
+      "text_file": null,
+      "args": [
+        "--vacuum-threshold",
+        "3"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": 3.0,
+      "note": "before: no --vacuum-threshold (exit 2)"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "the default verdicts of mace calc, mace preopt and DFTB+'s k-points",
+      "why": "5 A between atom surfaces, as before (0 changes on the 273 CIFs)"
+    },
+    {
+      "site": "mace/calculators/xtb.py periodicity(atoms) and mace/calculators/dftb.py periodicity(atoms) in DFTBBackend.calculator",
+      "why": "outside this change's write set: they pass no value and use the default 5 A (recorded for the orchestrator)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "c2060029",
+    "applied_as": "C12 is Marcus's general rule ('Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it'), applied to this threshold as a general rule; the question it answered was about the NPT times",
+    "decision_4": "SPEC decision 4: one detector, user-overridable, the value recorded per run; its measure and value superseded by A3 (2026-10-30): the record is dimensionality_vacuum_A in every mace calc and mace preopt report, the default included",
+    "flags": "type=float, default=None, metavar Å; the parsers do not import mace.core (tests/test_p4_dim_geom.py part 7)",
+    "golden": "check at HEAD against INT-W9's barrier run1: item 20, all 48 cases changed, each only by the added key: dimensionality_vacuum_A (5.0) in mace calc's provenance.settings (report.json and the written <stem>_<backend>-<method>_<task>.json, 36 cases) and at the top level of mace preopt's provenance (report.json and <stem>_preopt.json, 12 cases)"
+  }
+}

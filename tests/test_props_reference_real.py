@@ -58,13 +58,20 @@ def _rows(db, calc_id):
     return rows, prov
 
 
-def _calc(db, material, calc_type):
+def _calc(db, material, calc_type, out=None):
+    """The calc_id of the material's calc_type run; ``out``: the one whose output file is named ``out`` (a
+    material with several runs of the type, e.g. diamond's FREQ, PHONON_BAND and PHONON_DOS runs)."""
     conn = sqlite3.connect(db)
     try:
-        return conn.execute("SELECT calc_id FROM calculations WHERE material_id = ? AND calc_type = ?",
-                            (material, calc_type)).fetchone()[0]
+        rows = conn.execute("SELECT calc_id, output_file FROM calculations WHERE material_id = ? AND calc_type = ?",
+                            (material, calc_type)).fetchall()
     finally:
         conn.close()
+    if out is None:
+        return rows[0][0]
+    got = [cid for cid, path in rows if Path(path or "").name == out]
+    assert len(got) == 1, (material, calc_type, out, rows)
+    return got[0]
 
 
 def _extract(path, refs=None):
@@ -142,7 +149,7 @@ def test_the_pickers_data_and_command(suite):
     assert v["state"] == "db" and v["formula"] == "C96" and v["dim"] == 2 and v["functional"] == "HSESOL3C"
     props = {p["name"]: p for p in v["properties"]}
     assert set(props) == {"formation_energy", "cohesive_energy", "surface_energy", "adsorption_energy",
-                          "reaction_energy"}
+                          "reaction_energy", "magnetic_energy_vs_fm"}     # MAG-g: E - E(FM), its "ferromagnetic" role
     assert [r["name"] for r in props["reaction_energy"]["roles"]] == ["reactants", "products"]
     assert props["reaction_energy"]["roles"][0]["weighted"] and not props["surface_energy"]["roles"][0]["weighted"]
     cands = {c["label"]: c for c in v["candidates"]}
@@ -175,14 +182,16 @@ def test_a_phonon_supercell_is_the_structure_of_its_cell(suite):
     are scaled to its supercell."""
     from mace.properties import reference as Ref
     db = suite / "suite" / "materials.db"
-    for name in ("hBN_phonon", "hBN_phonon_dos"):
-        rows, prov = _rows(db, _calc(db, name, "FREQ"))
+    # each run by its output file, filed under its material (the phonon and CPHF runs are hBN's and diamond's)
+    for out in ("hBN_phonon_band.out", "hBN_phonon_dos.out"):
+        rows, prov = _rows(db, _calc(db, "hBN", "FREQ", out))
         assert "adsorption_energy_ev" not in rows and "in the same cell" in prov["adsorption_energy"]["reason"]
-    for material, ct in (("diamond", "SP"), ("diamond", "OPT"), ("diamond", "FREQ"), ("diamond_cphf", "CPHF"),
-                         ("diamond_phonon", "FREQ"), ("diamond_phonon_dos", "FREQ")):
-        rows, prov = _rows(db, _calc(db, material, ct))
-        assert "formation_energy_ev_per_atom" not in rows, material
-        assert "lowest-energy C run" in prov["formation_energy"]["reason"], (material, prov["formation_energy"])
+    for ct, out in (("SP", "diamond_sp.out"), ("OPT", "diamond_opt.out"), ("FREQ", "diamond_freq.out"),
+                    ("CPHF", "diamond_cphf.out"), ("FREQ", "diamond_phonon_band.out"),
+                    ("FREQ", "diamond_phonon_dos.out")):
+        rows, prov = _rows(db, _calc(db, "diamond", ct, out))
+        assert "formation_energy_ev_per_atom" not in rows, out
+        assert "lowest-energy C run" in prov["formation_energy"]["reason"], (out, prov["formation_energy"])
     parts = {}
     for stem in ("diamond_phonon_dos", "diamond_freq", "hBN_phonon_band"):
         out = next((suite / "suite").rglob(f"{stem}.out"))

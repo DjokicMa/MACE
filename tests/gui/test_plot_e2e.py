@@ -90,7 +90,8 @@ def test_band_document_ticks_fermi_and_readout(fresh):
     assert lay["ticks"][0] == "Γ" and "Γ" in lay["ticks"]
     fermi = drv.execute_script("return window.__mace.plotView.figure().layout.shapes[0].y0")
     assert lay["y2"]                                     # the DOS partner on the same energy axis
-    assert len([n for n in lay["names"] if n in ("bands", "spin up (α)")]) == 1 and "spin down (β)" not in lay["names"]
+    # one set of bands and its Spin key, both "α = β (non-magnetic)" (mgo_band's two equal spin blocks, B16)
+    assert lay["names"].count("α = β (non-magnetic)") == 2 and not {"bands", "spin up (α)", "spin down (β)"} & set(lay["names"])
     # a real pointer over a band point (Plotly.Fx.hover sets the hover data without the event)
     xy = drv.execute_script("""const p = document.querySelector('#plot-host .pv-plot'), L = p._fullLayout, t = p.data[0];
         const r = p.getBoundingClientRect();

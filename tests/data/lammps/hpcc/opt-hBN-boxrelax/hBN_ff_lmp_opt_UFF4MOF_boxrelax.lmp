@@ -1,0 +1,43 @@
+# MACE 1.1.6 LAMMPS input: hBN_ff_lmp_opt_UFF4MOF_boxrelax (OPT, UFF4MOF, 2D, supercell 5 5 1)
+units           metal
+atom_style      full
+boundary        p p m
+read_data       hBN_ff_lmp_opt_UFF4MOF_boxrelax.data
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.00780553876352417 3.63753946616701
+pair_coeff      1 2 0.00483271492700912 3.44396371150897
+pair_coeff      2 2 0.00299212319268426 3.26068930839364
+bond_style      harmonic
+bond_coeff      1 21.7125652742802 1.43596331393685
+angle_style     cosine/periodic
+angle_coeff     1 7.57145340755395 -1 3
+angle_coeff     2 3.60329054267554 -1 3
+dihedral_style  harmonic
+dihedral_coeff  1 0.146074378397572 -1 2
+improper_style  fourier
+improper_coeff  1 0.0867282084836019 1 -1 0 1
+special_bonds   lj 0.0 0.0 1.0
+min_style       cg
+min_modify      norm two
+fix             mace_relax all box/relax x 0.0 y 0.0 xy 0.0 couple none
+thermo_style    custom step pe evdwl ebond eangle edihed eimp fmax fnorm press vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname fmax fmax colname fnorm fnorm colname press press colname vol vol
+thermo          10
+dump            mace_traj all custom 10 hBN_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj id type element x y z ix iy iz fx fy fz
+dump_modify     mace_traj sort id element B N format float %.15g
+minimize        0 0.02 500 5000
+variable        mace_dx equal abs(pxx)
+variable        mace_dy equal abs(pyy)
+variable        mace_dev equal (v_mace_dx>=v_mace_dy)*v_mace_dx+(v_mace_dx<v_mace_dy)*v_mace_dy
+print           "MACE box relax: max deviation ${mace_dev} bar"
+if              "${mace_dev} > 500" then "minimize 0 0.02 500 5000"
+print           "MACE box relax: max deviation ${mace_dev} bar"
+undump          mace_traj
+unfix           mace_relax
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+write_dump      all custom hBN_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element B N format float %.15g
+write_data      hBN_ff_lmp_opt_UFF4MOF_boxrelax_final.data nocoeff

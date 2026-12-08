@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "id": "PV-2",
+  "status": "listed",
+  "phase": "P3-A",
+  "wp": "PV-B",
+  "title": "No crystallographic cell from a row cut at the 5000th character",
+  "what_changes": "The property extractor reads the starting conventional cell (crystallographic_a ... gamma, kept as initial_crystallographic_* by an EOS, ELASTIC or QHA run) from the first 5000 characters of an output. CRYSTAL17's banner is shorter than CRYSTAL23's, so the row '3.54481 3.54481 3.54481 90.00000 90.00000 90.00000' of a diamond run ends the window after '3.5448', and the cut row was read as c 3.5, alpha 4, beta 4, gamma 8. Only a whole row (up to its line end) is read now: a CRYSTAL17 SP, CPHF, ELASTIC, EOS or QHA run stores no starting crystallographic cell, as the same CRYSTAL23 run (whose row lies past the window) never did.",
+  "upgrading": "A CRYSTAL17 output whose conventional-cell row is cut by the 5000-character window of the starting-geometry reader no longer stores wrong crystallographic cell parameters (diamond: c 3.5, alpha 4, beta 4, gamma 8); it stores none, as CRYSTAL23 outputs of the same run.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-14",
+    "quote": "4 a",
+    "answered_at": "2026-11-14T06:05:52Z",
+    "question": "4 Q-PVB, CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged ((a) approve as a class, each listed in CHANGELOG with its pin, recommended; (b) per fix)",
+    "option": "(a) approve as a class, each listed in CHANGELOG with its pin",
+    "source": "Marcus, 2026-11-14 (about 06:05Z), round 98 of his rulings: answer \"4 a\" to question 4 (Q-PVB) of the eight open questions; CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged are approved as a class"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "crystal17-row-cut-at-5000",
+      "kind": "repo",
+      "call": "listed_pv_b:initial_cell",
+      "text": "MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\n PROCESS            1  OF            8  WORKING\n PROCESS            2  OF            8  WORKING\n PROCESS            0  OF            8  WORKING\n PROCESS            3  OF            8  WORKING\n\n         \n *******************************************************************************\n *                                                                             *\n *                               CRYSTAL17                                     *\n *                      public : 1.0.2 - March 1st, 2018                       *\n *                       HTTP://WWW.CRYSTAL.UNITO.IT                           *\n *                                                                             *\n *                              MAIN AUTHORS                                   *\n *                                                                             *\n *  R. DOVESI(1,11), V.R. SAUNDERS(2), C. ROETTI(1,11), R. ORLANDO(1,11),      *\n *  C.M. ZICOVICH-WILSON(1,3), F. PASCALE(4), B. CIVALLERI(1,11),              *\n *  K. DOLL(5), N.M. HARRISON(2,6), I.J. BUSH(7), Ph. D'ARCO(8),               *\n *  M. LLUNELL(9), M. CAUSA'(10), Y. NOEL(8), L. MASCHIO(1,11), A. ERBA(1,11)  *\n *  M. RE'RAT(14), S. CASASSA(1,11)                                            *\n *                                                                             *\n *        CONTRIBUTIONS TO THE CODE HAVE ALSO BEEN GIVEN BY                    *\n *                                                                             *\n *  M. FERRABONE(1,11), M. DE LA PIERRE(1,11), M. FERRERO(1,11),               *\n *  J. BAIMA(1,11), E. ALBANESE(1,11), M.F. PEINTINGER(12), R. BAST(13),       *\n *  B. KIRTMAN(15), V. LACIVITA(1,11), R. DEMICHELIS(1,16)                     *\n *  G. BRANDEBURG(17), S. SALUSTRO(1,11), G. SANSONE(1,11)                     *\n *  M.T. RUGGIERO(18)                                                          *\n *                                                                             *\n * (1) THEORETICAL CHEMISTRY GROUP - UNIVERSITA' DI TORINO - TORINO (ITALY)    *\n * (2) COMPUTATIONAL SCIENCE & ENGINEERING DEPARTMENT - STFC DARESBURY (UK)    *\n * (3) UNIVERSIDAD AUTONOMA DEL ESTADO DE MORELOS - CUERNAVACA (MEXICO)        *\n * (4) UNIVERSITE' DE LORRAINE - NANCY (FRANCE)                                *\n * (5) UNIVERSITAET STUTTGART- STUTTGART (GERMANY)                             *\n * (6) IMPERIAL COLLEGE - LONDON (UK)                                          *\n * (7) OXFORD E-RESEARCH CENTRE - OXFORD (UK)                                  *\n * (8) UPMC - SORBONNE UNIVERSITES - PARIS (FRANCE)                            *\n * (9) UNIVERSIDAD DE BARCELONA - BARCELONA (SPAIN)                            *\n *(10) UNIVERSITA' DI NAPOLI \"FEDERICO II\" - NAPOLI (ITALY)                    *\n *(11) NIS - NANOSTRUCTURED INTERFACES AND SURFACES - TORINO (ITALY)           *\n *(12) MPI FUER CHEMISCHE ENERGIEKONVERSION - MUELHEIM AN DER RUHR (GERMANY)   *\n *(13) UNIVERSITY OF TROMSO - TROMSO (NORWAY)                                  *\n *(14) UNIVERSITE' DE PAU ET DES PAYS DE L'ADOUR - PAU (FRANCE)                *\n *(15) UNIVERSITY OF CALIFORNIA SANTA BARBARA - SANTA BARBARA (USA)            *\n *(16) CURTIN UNIVERSITY - PERTH (AUSTRALIA)                                   *\n *(17) UNIVERSITY COLLEGE LONDON - LONDON (UK)                                 *\n *(18) CAMBRIDGE UNIVERSITY - CAMBRIDGE (UK)                                   *\n *                                                                             *\n *******************************************************************************\n EEEEEEEEEE STARTING  DATE 14 11 2026 TIME 01:12:40.8\n diamond_sp_cphf_B3LYP-D3_optimized                                              \n\n CRYSTAL CALCULATION\n (INPUT ACCORDING TO THE INTERNATIONAL TABLES FOR X-RAY CRYSTALLOGRAPHY)\n CRYSTAL FAMILY                       :  CUBIC       \n CRYSTAL CLASS  (GROTH - 1921)        :  CUBIC HEXAKISOCTAHEDRAL              \n\n SPACE GROUP (CENTROSYMMETRIC)        :  F D 3 M         \n\n LATTICE PARAMETERS  (ANGSTROMS AND DEGREES) - CONVENTIONAL CELL\n        A           B           C        ALPHA        BETA       GAMMA\n     3.54481     3.54481     3.54481    90.00000    90.00000    90.00000\n\n\n NUMBER OF IRREDUCIBLE ATOMS IN THE CONVENTIONAL CELL:    1\n\n INPUT COORDINATES\n\n ATOM AT. N.              COORDINATES\n   1   6     1.250000000000E-01  1.250000",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the first 5200 characters of tests/data/crystal17 diamond_cphf.out (CRYSTAL17 1.0.2): the reader looks at the first 5000, which end inside the row '     3.54481     3.54481     3.54481    90.00000    90.00000    90.00000' (after '3.5448'); the cut row was read as c 3.5, alpha 4, beta 4, gamma 8",
+      "before": {
+        "crystallographic_a": 3.54481,
+        "crystallographic_alpha": 4.0,
+        "crystallographic_b": 3.54481,
+        "crystallographic_beta": 4.0,
+        "crystallographic_c": 3.5,
+        "crystallographic_gamma": 8.0
+      },
+      "expect": {}
+    },
+    {
+      "id": "crystal23-row-past-5000",
+      "kind": "suite",
+      "call": "listed_pv_b:initial_cell",
+      "text": "MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\nMPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found\n PROCESS           15  OF           16  WORKING\n PROCESS            8  OF           16  WORKING\n PROCESS            6  OF           16  WORKING\n PROCESS            7  OF           16  WORKING\n PROCESS           11  OF           16  WORKING\n PROCESS            3  OF           16  WORKING\n PROCESS            4  OF           16  WORKING\n PROCESS            2  OF           16  WORKING\n PROCESS           13  OF           16  WORKING\n PROCESS           12  OF           16  WORKING\n PROCESS           10  OF           16  WORKING\n PROCESS           14  OF           16  WORKING\n PROCESS            0  OF           16  WORKING\n PROCESS            5  OF           16  WORKING\n PROCESS            9  OF           16  WORKING\n PROCESS            1  OF           16  WORKING\n\n         \n *******************************************************************************\n *                                                                             *\n *                               CRYSTAL23                                     *\n *                      public : 1.0.1 - October 2022                          *\n *                       HTTP://WWW.CRYSTAL.UNITO.IT                           *\n *                                                                             *\n *                              MAIN AUTHORS                                   *\n *                                                                             *\n *  R. DOVESI(1,11), V.R. SAUNDERS(2), C. ROETTI(1,11), R. ORLANDO(1,11),      *\n *  C.M. ZICOVICH-WILSON(1,3), F. PASCALE(4), B. CIVALLERI(1,11),              *\n *  K. DOLL(5), N.M. HARRISON(6), I.J. BUSH(7), Ph. D'ARCO(8),                 *\n *  M. LLUNELL(9), M. CAUSA'(10), Y. NOEL(8), L. MASCHIO(1,11), A. ERBA(1,11)  *\n *  M. RE'RAT(14), S. CASASSA(1,11), B.G. SEARLE(2), J.K. DESMARAIS(1)         *\n *                                                                             *\n *        CONTRIBUTIONS TO THE CODE HAVE ALSO BEEN GIVEN BY                    *\n *                                                                             *\n *  M. FERRABONE(1,11), M. DE LA PIERRE(1,11), M. FERRERO(1,11),               *\n *  J. BAIMA(1,11), E. ALBANESE(1,11), M.F. PEINTINGER(12), R. BAST(13),       *\n *  B. KIRTMAN(15), V. LACIVITA(1,11), R. DEMICHELIS(1,16)                     *\n *  G. BRANDEBURG(17), S. SALUSTRO(1,11), G. SANSONE(1,11)                     *\n *  M.T. RUGGIERO(18), L.E. DAGA(1), L. DONA'(1), A. COSSARD(1)                *\n *                                                                             *\n * (1) THEORETICAL CHEMISTRY GROUP - UNIVERSITA' DI TORINO - TORINO (ITALY)    *\n * (2) SCIENTIFIC COMPUTING DEPARTMENT - STFC DARESBURY (UK)                   *\n * (3) UNIVERSIDAD AUTONOMA DEL ESTADO DE MORELOS - CUERNAVACA (MEXICO)        *\n * (4) UNIVERSITE' DE LORRAINE - NANCY (FRANCE)                                *\n * (5) UNIVERSITAET STUTTGART- STUTTGART (GERMANY)                             *\n * (6) IMPERIAL COLLEGE - LONDON (UK)                                          *\n * (7) SCIENTIFIC COMPUTING DEPARTMENT - STFC RAL (UK)                         *\n * (8) UPMC - SORBONNE UNIVERSITES - PARIS (FRANCE)                            *\n * (9) UNIVERSIDAD DE BARCELONA - BARCELONA (SPAIN)                            *\n *(10) UNIVERSITA' DI NAPOLI \"FEDERICO II\" - NAPOLI (ITALY)                    *\n *(11) NIS - NANOSTRUCTURED INTERFACES AND SURFACES - TORINO (ITALY)           *\n *(12) MPI FUER CHEMISCHE ENERGIEKONVERSION - MUELHEIM AN DER RUHR (GERMANY)   *\n *(13) UNIVERSITY OF TROMSO - TROMSO (NORWAY)                      ",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the first 5200 characters of examples/suite diamond_cphf.out (CRYSTAL23 1.0.1): its longer banner puts the row past the first 5000 characters, so nothing is read, as before",
+      "before": {},
+      "expect": {}
+    },
+    {
+      "id": "whole-row",
+      "kind": "constructed",
+      "call": "listed_pv_b:initial_cell",
+      "text": "\n LATTICE PARAMETERS  (ANGSTROMS AND DEGREES) - CONVENTIONAL CELL\n        A           B           C        ALPHA        BETA       GAMMA\n     3.54430     3.54430     3.54430    90.00000    90.00000    90.00000\n\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a whole row inside the window (as in the corpus's CRYSTAL17 diamond OPT outputs, 3.5443 Angstrom) is read as before",
+      "before": {
+        "crystallographic_a": 3.5443,
+        "crystallographic_alpha": 90.0,
+        "crystallographic_b": 3.5443,
+        "crystallographic_beta": 90.0,
+        "crystallographic_c": 3.5443,
+        "crystallographic_gamma": 90.0
+      },
+      "expect": {
+        "crystallographic_a": 3.5443,
+        "crystallographic_alpha": 90.0,
+        "crystallographic_b": 3.5443,
+        "crystallographic_beta": 90.0,
+        "crystallographic_c": 3.5443,
+        "crystallographic_gamma": 90.0
+      }
+    },
+    {
+      "id": "whole-row-crlf",
+      "kind": "constructed",
+      "call": "listed_pv_b:initial_cell",
+      "text": "\r\n LATTICE PARAMETERS  (ANGSTROMS AND DEGREES) - CONVENTIONAL CELL\r\n        A           B           C        ALPHA        BETA       GAMMA\r\n     3.54430     3.54430     3.54430    90.00000    90.00000    90.00000\r\n\r\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the same row with CRLF line ends, read as before",
+      "before": {
+        "crystallographic_a": 3.5443,
+        "crystallographic_alpha": 90.0,
+        "crystallographic_b": 3.5443,
+        "crystallographic_beta": 90.0,
+        "crystallographic_c": 3.5443,
+        "crystallographic_gamma": 90.0
+      },
+      "expect": {
+        "crystallographic_a": 3.5443,
+        "crystallographic_alpha": 90.0,
+        "crystallographic_b": 3.5443,
+        "crystallographic_beta": 90.0,
+        "crystallographic_c": 3.5443,
+        "crystallographic_gamma": 90.0
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "a whole conventional-cell row inside the window",
+      "why": "read as before (the corpus's CRYSTAL17 diamond OPT outputs: 3.5443 Angstrom)"
+    },
+    {
+      "site": "the final cell of an optimization (FINAL OPTIMIZED GEOMETRY)",
+      "why": "read from the whole output by its own pattern, unchanged"
+    },
+    {
+      "site": "every CRYSTAL23 output",
+      "why": "its banner puts the row past the window; golden items 6, 7, 13 and 17 are the same for every CRYSTAL23 output"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "crystal17": "tests/data/crystal17 diamond_cphf.out, diamond_sp.out, diamond_eos.out: CRYSTAL17 1.0.2, the suite's decks unchanged (README.md there)",
+    "parity": "tests/test_crystal17_outputs.py: the SP, CPHF and EOS rows have no crystallographic_* key, as their CRYSTAL23 twins"
+  }
+}

@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "id": "U-118-export-as-shown",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-j",
+ "title": "A plot's Export writes the figure as shown and names each CSV column",
+ "what_changes": "A plot document's Export \u25be \u203a PNG and SVG wrote a transparent page in every theme (Plotly.toImage with the see-through paper). They now write the figure as shown: with Background \"Theme\" the page is the surface the figure is shown on (white in a light theme, the dark surface in a dark one); an own background or a forced plot surface as before; Image\u2026 is still see-through. A band, DOS or band + DOS CSV (and Copy as TSV) named its columns path, band1_<unit>, ... with full float digits and no DOS block; it now names k_distance_bohr-1 and band<k>[_up|_down]_E-<EF|Evac|EHOMO>_<unit> (phonons mode<k>_<unit>), rounds to 6 decimals and adds the DOS as a second block after an empty line; a 2D map's CSV names its value column (potential_Ha_per_e) instead of value.",
+ "upgrading": "A plot's Export writes PNG and SVG on a white page in a light theme (1.1.6: a transparent page) and names each CSV column with its quantity and unit; a band structure's DOS follows as a second block of the file.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I prefer a export what you see as default with option to force it to be publication or presentation formatting seperately?",
+  "answered_at": "2026-11-25T16:17:00Z",
+  "question": "What an exported figure looks like (the page and look of a plot's exported PNG and SVG)",
+  "source": "Marcus Djokic, 2026-11-25 16:17Z, round 239 (MARCUS_RULINGS.md): the export is the figure as shown, a white page in a light theme; round 238 item 2: the wording of the sentence delegated (S-46)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "plot-js-csv-columns",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/static/js/docs/plot.js",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "\"k_distance_bohr-1\"",
+     "[\"x_A\", \"y_A\", \"value\"]",
+     "\"path\", ...band.up"
+    ]
+   },
+   "before": [
+    false,
+    true,
+    true
+   ],
+   "expect": [
+    true,
+    false,
+    false
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "Image\u2026 (its own dialog)",
+   "why": "still a see-through page"
+  },
+  {
+   "site": "transport, spectrum and convergence CSVs",
+   "why": "unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/static/js/docs/plot.js:1393 (Plotly.toImage, the transparent paper of app.js:201-204), :1522 (path,band1...), :1493 (x_A,y_A,value)",
+  "commits": "row 10 cff648f42, row 12 6f8cc5d8d, row 19 874c9c6f3 (UXR2-j, each with its test commit), merged in 5d608ecd9",
+  "tests": [
+   "tests/gui/test_uxr2_j_export_as_shown_e2e.py",
+   "tests/gui/test_uxr2_j_band_csv_e2e.py",
+   "tests/gui/test_uxr2_j_map_e2e.py",
+   "tests/gui/test_plotkit_e2e.py"
+  ],
+  "case_note": "the case reads the CSV column templates of plot.js; the page of the exported files is checked in both browsers by test_uxr2_j_export_as_shown_e2e.py",
+  "sentence": "S-46"
+ }
+}

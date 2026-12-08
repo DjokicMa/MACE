@@ -307,12 +307,12 @@ def test_the_generated_job_script_stages_the_predecessors_matrix(tmp_path):
 # ---------------------------------------------------------------------------
 # The comparison on decks the real CRYSTALOptToD12 writes
 # ---------------------------------------------------------------------------
-def _real_child(tmp_path, name, calc_type):
+def _real_child(tmp_path, name, calc_type, *more):
     shutil.copy(LOW_DIM / f"{name}.out", tmp_path)
     shutil.copy(LOW_DIM / f"{name}.d12", tmp_path)
     args = [sys.executable, str(REPO_ROOT / "mace_cli"), "opt2d12", "--out-file",
             f"{name}.out", "--d12-file", f"{name}.d12", "--non-interactive",
-            "--calc-type", calc_type]
+            "--calc-type", calc_type, *more]
     result = subprocess.run(args, cwd=tmp_path, input="", capture_output=True,
                             text=True, timeout=300)
     assert result.returncode == 0, (result.stdout + result.stderr)[-1500:]
@@ -325,7 +325,11 @@ def _real_child(tmp_path, name, calc_type):
 @pytest.mark.parametrize("calc_type", ["SP", "FREQ"])
 def test_real_follow_up_decks_are_recognized_as_the_same_system(tmp_path, name, calc_type):
     parent = (LOW_DIM / f"{name}.d12").read_text()
-    child = _real_child(tmp_path, name, calc_type)
+    # a chain's FREQ deck is in rod group 1 with every atom by default (NewCifToD12.ROD_FREQ_GROUP1, ruled
+    # 2026-11-19 and kept by MARCUS_RULINGS round 206, 17 a): the polyyne's in rod group 51 needs --freq-rod-group
+    # keep to be the parent's system; its default deck is the next test's
+    keep = ("--freq-rod-group", "keep") if (name, calc_type) == ("polyyne_rg51", "FREQ") else ()
+    child = _real_child(tmp_path, name, calc_type, *keep)
     assert guessp_chain.refusal(parent, child) is None
     with_guessp = guessp_chain.add_guessp(child).splitlines()
     assert with_guessp.count("GUESSP") == 1
@@ -397,3 +401,19 @@ def test_the_legacy_executor_path_says_it_does_not_add_guessp(tmp_path, capsys):
     ex.generate_inputs_with_crystal_opt(WF_ID, 1, "SP", {})
     out = capsys.readouterr()
     assert "guessp_restart" not in out.out + out.err
+
+
+def test_a_chain_frequency_deck_in_rod_group_1_starts_from_atomic_densities(tmp_path):
+    """F456-192: the polyyne (rod group 51) gets a FREQ deck in rod group 1 by default, which is not the parent's
+    symmetry, so GUESSP is not used (CRYSTAL23 manual p. 114: "must have same symmetry"), and the reason names the
+    case and the option that keeps the group."""
+    parent = (LOW_DIM / "polyyne_rg51.d12").read_text()
+    child = _real_child(tmp_path, "polyyne_rg51", "FREQ")
+    assert parent.splitlines()[1:3] == ["POLYMER", "51"] and child.splitlines()[1:3] == ["POLYMER", "1"]
+    src, tgt = guessp_chain.geometry_frame(parent), guessp_chain.geometry_frame(child)
+    assert src[1] != tgt[1]                     # the group record: the only part of the frame the option changes
+    assert guessp_chain.refusal(parent, child) == guessp_chain.ROD_FREQ_FRESH.format(n=51)
+    assert "p. 114" in guessp_chain.ROD_FREQ_FRESH and "freq_rod_group: KEEP" in guessp_chain.ROD_FREQ_FRESH
+    # an SP deck in another symmetry keeps the general sentence
+    sp_child = child.replace("FREQCALC", "XFREQCALC")
+    assert guessp_chain.refusal(parent, sp_child) == "the symmetry or the atom list differs from the previous step"

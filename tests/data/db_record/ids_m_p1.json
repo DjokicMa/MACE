@@ -1,0 +1,503 @@
+{
+ "materials": {
+  "4LG_AA": {
+   "calculations": [
+    {
+     "calc_type": "DOSS",
+     "input_file": null,
+     "output_file": "3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "3-slab-2d/4LG_AA/OPT/4LG_AA_opt.d12",
+     "output_file": "3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "C",
+   "space_group": 1
+  },
+  "EC": {
+   "calculations": [
+    {
+     "calc_type": "CHARGE+POTENTIAL",
+     "input_file": null,
+     "output_file": "5-molecule-0d/EC/CHARGE+POTENTIAL/EC_charge+potential.out"
+    },
+    {
+     "calc_type": "FREQ",
+     "input_file": "5-molecule-0d/EC/FREQ/EC_freq.d12",
+     "output_file": "5-molecule-0d/EC/FREQ/EC_freq.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "5-molecule-0d/EC/OPT/EC_opt.d12",
+     "output_file": "5-molecule-0d/EC/OPT/EC_opt.out"
+    },
+    {
+     "calc_type": "ORBITALS",
+     "input_file": null,
+     "output_file": "5-molecule-0d/EC/ORBITALS/EC_orbitals.out"
+    },
+    {
+     "calc_type": "SP",
+     "input_file": "5-molecule-0d/EC/SP/EC_sp.d12",
+     "output_file": "5-molecule-0d/EC/SP/EC_sp.out"
+    }
+   ],
+   "dimensionality": "MOLECULE",
+   "formula": "C3H4O3",
+   "space_group": 1
+  },
+  "EC_cphf": {
+   "calculations": [
+    {
+     "calc_type": "CPHF",
+     "input_file": "5-molecule-0d/EC/CPHF/EC_cphf.d12",
+     "output_file": "5-molecule-0d/EC/CPHF/EC_cphf.out"
+    }
+   ],
+   "dimensionality": "MOLECULE",
+   "formula": "C3H4O3",
+   "space_group": 1
+  },
+  "EC_phonon_dos": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "5-molecule-0d/EC/PHONON_DOS/EC_phonon_dos.d12",
+     "output_file": "5-molecule-0d/EC/PHONON_DOS/EC_phonon_dos.out"
+    }
+   ],
+   "dimensionality": "MOLECULE",
+   "formula": "C3H4O3",
+   "space_group": 1
+  },
+  "SOD": {
+   "calculations": [
+    {
+     "calc_type": "BAND",
+     "input_file": null,
+     "output_file": "1-porous/SOD/BAND/SOD_band.out"
+    },
+    {
+     "calc_type": "CHARGE+POTENTIAL",
+     "input_file": null,
+     "output_file": "1-porous/SOD/CHARGE+POTENTIAL/SOD_charge+potential.out"
+    },
+    {
+     "calc_type": "DOSS",
+     "input_file": null,
+     "output_file": "1-porous/SOD/DOSS/SOD_doss.out"
+    },
+    {
+     "calc_type": "FREQ",
+     "input_file": "1-porous/SOD/FREQ/SOD_freq.d12",
+     "output_file": "1-porous/SOD/FREQ/SOD_freq.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "1-porous/SOD/OPT/SOD_opt.d12",
+     "output_file": "1-porous/SOD/OPT/SOD_opt.out"
+    },
+    {
+     "calc_type": "SP",
+     "input_file": "1-porous/SOD/SP/SOD_sp.d12",
+     "output_file": "1-porous/SOD/SP/SOD_sp.out"
+    },
+    {
+     "calc_type": "TRANSPORT",
+     "input_file": null,
+     "output_file": "1-porous/SOD/TRANSPORT/SOD_transport.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "SiO2",
+   "space_group": 217
+  },
+  "bcu-f": {
+   "calculations": [
+    {
+     "calc_type": "TRANSPORT",
+     "input_file": null,
+     "output_file": "2-dense-3d/C1-RCSR-bcu-f/TRANSPORT/bcu-f_transport.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "Unknown",
+   "space_group": 1
+  },
+  "diamond": {
+   "calculations": [
+    {
+     "calc_type": "BAND",
+     "input_file": null,
+     "output_file": "2-dense-3d/diamond/BAND/diamond_band.out"
+    },
+    {
+     "calc_type": "CHARGE+POTENTIAL",
+     "input_file": null,
+     "output_file": "2-dense-3d/diamond/CHARGE+POTENTIAL/diamond_charge+potential.out"
+    },
+    {
+     "calc_type": "DOSS",
+     "input_file": null,
+     "output_file": "2-dense-3d/diamond/DOSS/diamond_doss.out"
+    },
+    {
+     "calc_type": "FREQ",
+     "input_file": "2-dense-3d/diamond/FREQ/diamond_freq.d12",
+     "output_file": "2-dense-3d/diamond/FREQ/diamond_freq.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "2-dense-3d/diamond/OPT/diamond_opt.d12",
+     "output_file": "2-dense-3d/diamond/OPT/diamond_opt.out"
+    },
+    {
+     "calc_type": "ORBITALS",
+     "input_file": null,
+     "output_file": "2-dense-3d/diamond/ORBITALS/diamond_orbitals.out"
+    },
+    {
+     "calc_type": "SP",
+     "input_file": "2-dense-3d/diamond/SP/diamond_sp.d12",
+     "output_file": "2-dense-3d/diamond/SP/diamond_sp.out"
+    },
+    {
+     "calc_type": "TRANSPORT",
+     "input_file": null,
+     "output_file": "2-dense-3d/diamond/TRANSPORT/diamond_transport.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "diamond_cphf": {
+   "calculations": [
+    {
+     "calc_type": "CPHF",
+     "input_file": "2-dense-3d/diamond/CPHF/diamond_cphf.d12",
+     "output_file": "2-dense-3d/diamond/CPHF/diamond_cphf.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "diamond_elastic": {
+   "calculations": [
+    {
+     "calc_type": "ELASTIC",
+     "input_file": "2-dense-3d/diamond/ELASTIC/diamond_elastic.d12",
+     "output_file": "2-dense-3d/diamond/ELASTIC/diamond_elastic.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "diamond_eos": {
+   "calculations": [
+    {
+     "calc_type": "EOS",
+     "input_file": "2-dense-3d/diamond/EOS/diamond_eos.d12",
+     "output_file": "2-dense-3d/diamond/EOS/diamond_eos.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "diamond_phonon": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.d12",
+     "output_file": "2-dense-3d/diamond/PHONON_BAND/diamond_phonon_band.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "diamond_phonon_dos": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.d12",
+     "output_file": "2-dense-3d/diamond/PHONON_DOS/diamond_phonon_dos.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "diamond_qha": {
+   "calculations": [
+    {
+     "calc_type": "QHA",
+     "input_file": "2-dense-3d/diamond/QHA/diamond_qha.d12",
+     "output_file": "2-dense-3d/diamond/QHA/diamond_qha.out"
+    }
+   ],
+   "dimensionality": "CRYSTAL",
+   "formula": "C",
+   "space_group": 227
+  },
+  "graphene": {
+   "calculations": [
+    {
+     "calc_type": "BAND",
+     "input_file": null,
+     "output_file": "3-slab-2d/graphene/BAND/graphene_band.out"
+    },
+    {
+     "calc_type": "CHARGE+POTENTIAL",
+     "input_file": null,
+     "output_file": "3-slab-2d/graphene/CHARGE+POTENTIAL/graphene_charge+potential.out"
+    },
+    {
+     "calc_type": "DOSS",
+     "input_file": null,
+     "output_file": "3-slab-2d/graphene/DOSS/graphene_doss.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "3-slab-2d/graphene/OPT/graphene_opt.d12",
+     "output_file": "3-slab-2d/graphene/OPT/graphene_opt.out"
+    },
+    {
+     "calc_type": "SP",
+     "input_file": "3-slab-2d/graphene/SP/graphene_sp.d12",
+     "output_file": "3-slab-2d/graphene/SP/graphene_sp.out"
+    },
+    {
+     "calc_type": "TRANSPORT",
+     "input_file": null,
+     "output_file": "3-slab-2d/graphene/TRANSPORT/graphene_transport.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "C",
+   "space_group": 1
+  },
+  "hBN": {
+   "calculations": [
+    {
+     "calc_type": "BAND",
+     "input_file": null,
+     "output_file": "3-slab-2d/hBN/BAND/hBN_band.out"
+    },
+    {
+     "calc_type": "CHARGE+POTENTIAL",
+     "input_file": null,
+     "output_file": "3-slab-2d/hBN/CHARGE+POTENTIAL/hBN_charge+potential.out"
+    },
+    {
+     "calc_type": "DOSS",
+     "input_file": null,
+     "output_file": "3-slab-2d/hBN/DOSS/hBN_doss.out"
+    },
+    {
+     "calc_type": "FREQ",
+     "input_file": "3-slab-2d/hBN/FREQ/hBN_freq.d12",
+     "output_file": "3-slab-2d/hBN/FREQ/hBN_freq.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "3-slab-2d/hBN/OPT/hBN_opt.d12",
+     "output_file": "3-slab-2d/hBN/OPT/hBN_opt.out"
+    },
+    {
+     "calc_type": "ORBITALS",
+     "input_file": null,
+     "output_file": "3-slab-2d/hBN/ORBITALS/hBN_orbitals.out"
+    },
+    {
+     "calc_type": "SP",
+     "input_file": "3-slab-2d/hBN/SP/hBN_sp.d12",
+     "output_file": "3-slab-2d/hBN/SP/hBN_sp.out"
+    },
+    {
+     "calc_type": "TRANSPORT",
+     "input_file": null,
+     "output_file": "3-slab-2d/hBN/TRANSPORT/hBN_transport.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "BN",
+   "space_group": 1
+  },
+  "hBN_cphf": {
+   "calculations": [
+    {
+     "calc_type": "CPHF",
+     "input_file": "3-slab-2d/hBN/CPHF/hBN_cphf.d12",
+     "output_file": "3-slab-2d/hBN/CPHF/hBN_cphf.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "BN",
+   "space_group": 1
+  },
+  "hBN_elastic": {
+   "calculations": [
+    {
+     "calc_type": "ELASTIC",
+     "input_file": "3-slab-2d/hBN/ELASTIC/hBN_elastic.d12",
+     "output_file": "3-slab-2d/hBN/ELASTIC/hBN_elastic.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "BN",
+   "space_group": 1
+  },
+  "hBN_phonon": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.d12",
+     "output_file": "3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "BN",
+   "space_group": 1
+  },
+  "hBN_phonon_dos": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.d12",
+     "output_file": "3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "BN",
+   "space_group": 1
+  },
+  "hBN_qha": {
+   "calculations": [
+    {
+     "calc_type": "QHA",
+     "input_file": "3-slab-2d/hBN/QHA/hBN_qha.d12",
+     "output_file": "3-slab-2d/hBN/QHA/hBN_qha.out"
+    }
+   ],
+   "dimensionality": "SLAB",
+   "formula": "BN",
+   "space_group": 1
+  },
+  "polyacetylene": {
+   "calculations": [
+    {
+     "calc_type": "BAND",
+     "input_file": null,
+     "output_file": "4-polymer-1d/polyacetylene/BAND/polyacetylene_band.out"
+    },
+    {
+     "calc_type": "CHARGE+POTENTIAL",
+     "input_file": null,
+     "output_file": "4-polymer-1d/polyacetylene/CHARGE+POTENTIAL/polyacetylene_charge+potential.out"
+    },
+    {
+     "calc_type": "DOSS",
+     "input_file": null,
+     "output_file": "4-polymer-1d/polyacetylene/DOSS/polyacetylene_doss.out"
+    },
+    {
+     "calc_type": "FREQ",
+     "input_file": "4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.d12",
+     "output_file": "4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.out"
+    },
+    {
+     "calc_type": "OPT",
+     "input_file": "4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.d12",
+     "output_file": "4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out"
+    },
+    {
+     "calc_type": "ORBITALS",
+     "input_file": null,
+     "output_file": "4-polymer-1d/polyacetylene/ORBITALS/polyacetylene_orbitals.out"
+    },
+    {
+     "calc_type": "SP",
+     "input_file": "4-polymer-1d/polyacetylene/SP/polyacetylene_sp.d12",
+     "output_file": "4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out"
+    },
+    {
+     "calc_type": "TRANSPORT",
+     "input_file": null,
+     "output_file": "4-polymer-1d/polyacetylene/TRANSPORT/polyacetylene_transport.out"
+    }
+   ],
+   "dimensionality": "POLYMER",
+   "formula": "CH",
+   "space_group": 1
+  },
+  "polyacetylene_cphf": {
+   "calculations": [
+    {
+     "calc_type": "CPHF",
+     "input_file": "4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.d12",
+     "output_file": "4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.out"
+    }
+   ],
+   "dimensionality": "POLYMER",
+   "formula": "CH",
+   "space_group": 1
+  },
+  "polyacetylene_elastic": {
+   "calculations": [
+    {
+     "calc_type": "ELASTIC",
+     "input_file": "4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.d12",
+     "output_file": "4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.out"
+    }
+   ],
+   "dimensionality": "POLYMER",
+   "formula": "CH",
+   "space_group": 1
+  },
+  "polyacetylene_phonon": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.d12",
+     "output_file": "4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.out"
+    }
+   ],
+   "dimensionality": "POLYMER",
+   "formula": "CH",
+   "space_group": 1
+  },
+  "polyacetylene_phonon_dos": {
+   "calculations": [
+    {
+     "calc_type": "FREQ",
+     "input_file": "4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.d12",
+     "output_file": "4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.out"
+    }
+   ],
+   "dimensionality": "POLYMER",
+   "formula": "CH",
+   "space_group": 1
+  },
+  "polyacetylene_qha": {
+   "calculations": [
+    {
+     "calc_type": "QHA",
+     "input_file": "4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.d12",
+     "output_file": "4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.out"
+    }
+   ],
+   "dimensionality": "POLYMER",
+   "formula": "CH",
+   "space_group": 1
+  }
+ },
+ "schema": 1,
+ "source": "mace analyze --extract-properties suite --db-path dbbuild/materials.db --register --skip-unchanged on a copy of examples/suite (mace examples copy), MACE 1.1.7 development tree before the material-id fix"
+}

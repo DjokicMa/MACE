@@ -1,0 +1,2779 @@
+{
+ "schema": 1,
+ "about": "Quantum ESPRESSO feature checks of 7.3.1, 7.3 and 7.2 against the 7.4.1 reference (decision 50: the newest version on HPCC is the 100% reference; older versions get feature checks derived from it; the version table offer() consults is generated from them). One row per (feature, case, build): the input MACE wrote once with the reference site file, run unchanged by mace run --track on that build and on 7.4.1 (the twin), compared by tests/test_qe_version_outputs.py. supported: the run ends (JOB DONE.); the energy (the last '!' line, '!!' for a hybrid, 'Final energy' / 'Final enthalpy' for a relaxation) within 10 x conv_thr of the twin's (within etot_conv_thr when the BFGS counts differ); final positions within 1e-4 Angstrom; vc-relax lattice lengths within the case's bound (diamond 1e-3, hBN 2e-3 Angstrom, c unchanged in 2Dxy); total and absolute magnetization equal as printed; the feature's marker lines present; and every value mace.codes.qe.read.extract reads equal to the twin's or a float within the bound of its quantity. A difference is recorded with its class and a reason naming the build; refused and untested rows are named, never guessed.",
+ "columns": {
+  "feature": "the calculation type (calc_type:<feature> in mace/codes/qe/versions.json)",
+  "material": "the structure and what the case covers; feature/material is the row's evidence id",
+  "case": "the folder under <build>/ (PV-HQE's V1-V9)",
+  "version": "the build the output's banner names (detect_version)",
+  "output": "the build's pw.x output, relative to this folder (.xz)",
+  "twin": "the 7.4.1 output of the same input",
+  "axes": "the offer axes the case exercises besides the calculation type (information; no code reads it)",
+  "verdict": "supported | difference (with reason) | refused | untested",
+  "reason": "a difference's reason, its first clause naming the build ('QE 7.2 ...'); empty when supported",
+  "checks": "input (byte-identical to the twin's), job_done, energy, positions, lattice, magnetization, markers",
+  "measured": "the pw.x lines the checks read, build and twin",
+  "differences": "reader path, kind (value | only_build | only_twin), class (numerical | not_printed | misread): the values outside their bound or not read alike",
+  "numerical": "reader key pattern -> [values that differ, largest difference, its bound]: floats within bound, as read on Python 3.12 (which last digits differ depends on the platform's numpy and spglib)"
+ },
+ "common": [
+  {
+   "path": "extract.wall_time_s",
+   "kind": "value",
+   "class": "run",
+   "reason": "the run's elapsed time"
+  }
+ ],
+ "common_without_ase": [],
+ "rows": [
+  {
+   "feature": "SP",
+   "material": "diamond, PBE-D3BJ",
+   "case": "d_sp",
+   "version": "7.3.1",
+   "output": "7.3.1/d_sp/diamond_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_sp/diamond_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.10386714,
+    "twin_energy_ry": -24.10386714,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     1.1546319456101628e-14,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     1.3322676295501878e-14,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     1.3322676295501878e-14,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     3.3306690738754696e-16,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     3.654594801696248e-15,
+     0.005
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     1.7457235657047931e-10,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     9,
+     1.7457280065968916e-10,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     5.719200341178926e-16,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.0484912634292633e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     3.410605131648481e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond, relax",
+   "case": "d_relax",
+   "version": "7.3.1",
+   "output": "7.3.1/d_relax/diamondf04_dft_qe_opt_PBE-D3_pdnc04_atomonly.pwo.xz",
+   "twin": "7.4.1/d_relax/diamondf04_dft_qe_opt_PBE-D3_pdnc04_atomonly.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "opt:atoms"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.1039326409,
+    "twin_energy_ry": -24.1039326409,
+    "bfgs": [
+     4,
+     3
+    ],
+    "twin_bfgs": [
+     4,
+     3
+    ],
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond, vc-relax",
+   "case": "d_vcrelax",
+   "version": "7.3.1",
+   "output": "7.3.1/d_vcrelax/diamondf04_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_vcrelax/diamondf04_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "opt:cell"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "lattice": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.1040003802,
+    "twin_energy_ry": -24.1040003802,
+    "bfgs": [
+     7,
+     6
+    ],
+    "twin_bfgs": [
+     7,
+     6
+    ],
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "lattice_A": [
+     2.5156285021151072,
+     2.5156285021151072,
+     2.5156285021151072
+    ],
+    "twin_lattice_A": [
+     2.5156285021151072,
+     2.5156285021151072,
+     2.5156285021151072
+    ],
+    "lattice_bound_A": 0.001,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "SP",
+   "material": "diamond, HSE06-D3BJ",
+   "case": "d_hse",
+   "version": "7.3.1",
+   "output": "7.3.1/d_hse/diamond_dft_qe_sp_HSE06-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_hse/diamond_dft_qe_sp_HSE06-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:HSE06-D3BJ"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -23.75215049,
+    "twin_energy_ry": -23.75215049,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     5.329070518200751e-15,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     2.398081733190338e-14,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     2.398081733190338e-14,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     3.3306690738754696e-16,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     3.7750040291593544e-16,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     4.225506114344833e-31,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     4.438884815272104e-10,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     9,
+     4.438893697056301e-10,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     7.573105190952455e-17,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     7.863207357942153e-17,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "hBN monolayer, vc-relax 2Dxy",
+   "case": "hbn_vc",
+   "version": "7.3.1",
+   "output": "7.3.1/hbn_vc/hBN_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/hbn_vc/hBN_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:2",
+    "method:PBE-D3BJ",
+    "opt:cell"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "lattice": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -26.8280725148,
+    "twin_energy_ry": -26.8280725148,
+    "bfgs": [
+     4,
+     3
+    ],
+    "twin_bfgs": [
+     4,
+     3
+    ],
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "lattice_A": [
+     2.50753306,
+     2.5075330601824466,
+     20.0
+    ],
+    "twin_lattice_A": [
+     2.50753306,
+     2.5075330601824466,
+     20.0
+    ],
+    "lattice_bound_A": 0.002,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     5.966960259229381e-11,
+     0.013605693122993999
+    ],
+    "atomic_positions[].x": [
+     2,
+     2.602718041089247e-11,
+     0.0001
+    ],
+    "atomic_positions[].y": [
+     2,
+     3.005595772265224e-11,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     6.021672049882909e-11,
+     0.013605693122993999
+    ],
+    "beta_band_gap": [
+     1,
+     6.021672049882909e-11,
+     0.013605693122993999
+    ],
+    "d3_dispersion_energy_au": [
+     1,
+     2.400865964369281e-13,
+     4.9999999999999996e-06
+    ],
+    "d3_dispersion_energy_ev": [
+     1,
+     6.533107388406734e-12,
+     0.00013605693122994
+    ],
+    "fermi_energy_au": [
+     1,
+     7.902012377769552e-12,
+     0.0005
+    ],
+    "primitive_a": [
+     1,
+     5.205524900020464e-11,
+     0.002
+    ],
+    "primitive_b": [
+     1,
+     5.205791353546374e-11,
+     0.002
+    ],
+    "primitive_cell_area": [
+     1,
+     4.152054066156588e-11,
+     0.0024000000000000002
+    ],
+    "primitive_gamma": [
+     1,
+     2.842170943040401e-14,
+     0.04583662361046586
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     1.9745952699405092e-13,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     4.1777090463523335e-30,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     3.698928607853702e-09,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     4,
+     3.69892862173149e-09,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     8.068577595198847e-14,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.2734923309775672e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     3.469224907348689e-12,
+     4.9999999999999996e-06
+    ],
+    "total_energy_corrected_au": [
+     1,
+     3.2294167340296553e-12,
+     4.9999999999999996e-06
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     8.787992555880919e-11,
+     0.00013605693122994
+    ],
+    "total_energy_ev": [
+     1,
+     9.441691872780211e-11,
+     0.00013605693122994
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     3.2294167340296553e-12,
+     4.9999999999999996e-06
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     8.787992555880919e-11,
+     0.00013605693122994
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "trans-polyacetylene, 1D",
+   "case": "pa_sp",
+   "version": "7.3.1",
+   "output": "7.3.1/pa_sp/polyacetylene_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/pa_sp/polyacetylene_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:1",
+    "method:PBE-D3BJ"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -26.43205061,
+    "twin_energy_ry": -26.43205061,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     3.1086244689504383e-15,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     2.9976021664879227e-15,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     5.662137425588298e-15,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     7.022160630754115e-15,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     1.0189874118105013e-15,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     8.443246102274315e-14,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     1.7551932129933334e-12,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     5,
+     6.318223721990535e-12,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     4,
+     2.9046115014065566e-16,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     8.190151709975262e-17,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     9.947598300641403e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     9.947598300641403e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     2.6716406864579767e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     2.6716406864579767e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     9.947598300641403e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     2.6716406864579767e-12,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "ethylene carbonate, 0D",
+   "case": "ec_0d",
+   "version": "7.3.1",
+   "output": "7.3.1/ec_0d/EC_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/ec_0d/EC_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:0",
+    "method:PBE"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -139.9712376,
+    "twin_energy_ry": -139.9712376,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     1.3322676295501878e-13,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     1.3855583347321954e-13,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     9.947598300641403e-14,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     2.9976021664879227e-15,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     2.0387337651417425e-15,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     1.6409096303959814e-13,
+     0.02571104309541616
+    ],
+    "qe_site_magnetic_moments[]": [
+     10,
+     1.2096172587877652e-15,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     3.3278908058084763e-15,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     3.410605131648481e-13,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     3.410605131648481e-13,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     9.322320693172514e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     9.322320693172514e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     3.410605131648481e-13,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     9.322320693172514e-12,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "bcc Fe, ferromagnetic",
+   "case": "fe_sp",
+   "version": "7.3.1",
+   "output": "7.3.1/fe_sp/Fe_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/fe_sp/Fe_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -250.67797848,
+    "twin_energy_ry": -250.67797848,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "2.29",
+     "2.45"
+    ],
+    "twin_magnetization": [
+     "2.29",
+     "2.45"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "SP",
+   "material": "NiO, antiferromagnetic",
+   "case": "nio_follow",
+   "version": "7.3.1",
+   "output": "7.3.1/nio_follow/NiO_afm_hand_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/nio_follow/NiO_afm_hand_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -737.18119701,
+    "twin_energy_ry": -737.18119701,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "3.06"
+    ],
+    "twin_magnetization": [
+     "-0.00",
+     "3.06"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "SP",
+   "material": "diamond, PBE-D3BJ",
+   "case": "d_sp",
+   "version": "7.3",
+   "output": "7.3/d_sp/diamond_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_sp/diamond_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.10386714,
+    "twin_energy_ry": -24.10386714,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     2.6645352591003757e-15,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     8.881784197001252e-15,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     8.881784197001252e-15,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     8.881784197001252e-16,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     3.448704809141251e-15,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     1.608549078326886e-30,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     1.103050983886078e-10,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     9,
+     1.1030554247781765e-10,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     6.364402277761472e-16,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     2.451906272417017e-17,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     3.410605131648481e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond, relax",
+   "case": "d_relax",
+   "version": "7.3",
+   "output": "7.3/d_relax/diamondf04_dft_qe_opt_PBE-D3_pdnc04_atomonly.pwo.xz",
+   "twin": "7.4.1/d_relax/diamondf04_dft_qe_opt_PBE-D3_pdnc04_atomonly.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "opt:atoms"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.1039326409,
+    "twin_energy_ry": -24.1039326409,
+    "bfgs": [
+     4,
+     3
+    ],
+    "twin_bfgs": [
+     4,
+     3
+    ],
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond, vc-relax",
+   "case": "d_vcrelax",
+   "version": "7.3",
+   "output": "7.3/d_vcrelax/diamondf04_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_vcrelax/diamondf04_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "opt:cell"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "lattice": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.1040003802,
+    "twin_energy_ry": -24.1040003802,
+    "bfgs": [
+     7,
+     6
+    ],
+    "twin_bfgs": [
+     7,
+     6
+    ],
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "lattice_A": [
+     2.5156285021151072,
+     2.5156285021151072,
+     2.5156285021151072
+    ],
+    "twin_lattice_A": [
+     2.5156285021151072,
+     2.5156285021151072,
+     2.5156285021151072
+    ],
+    "lattice_bound_A": 0.001,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "SP",
+   "material": "diamond, HSE06-D3BJ",
+   "case": "d_hse",
+   "version": "7.3",
+   "output": "7.3/d_hse/diamond_dft_qe_sp_HSE06-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_hse/diamond_dft_qe_sp_HSE06-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:HSE06-D3BJ"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -23.75215049,
+    "twin_energy_ry": -23.75215049,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     7.283063041541027e-14,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     2.220446049250313e-14,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     2.220446049250313e-14,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     6.661338147750939e-16,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     4.598852890553916e-16,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     1.2376220869463826e-31,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     4.416320642519622e-10,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     9,
+     4.4163250834117207e-10,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     1.483983591790507e-16,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.6591277706678307e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.0658141036401503e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     2.8421709430404007e-13,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "hBN monolayer, vc-relax 2Dxy",
+   "case": "hbn_vc",
+   "version": "7.3",
+   "output": "7.3/hbn_vc/hBN_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/hbn_vc/hBN_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:2",
+    "method:PBE-D3BJ",
+    "opt:cell"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "lattice": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -26.8280725148,
+    "twin_energy_ry": -26.8280725148,
+    "bfgs": [
+     4,
+     3
+    ],
+    "twin_bfgs": [
+     4,
+     3
+    ],
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "lattice_A": [
+     2.50753306,
+     2.5075330601824466,
+     20.0
+    ],
+    "twin_lattice_A": [
+     2.50753306,
+     2.5075330601824466,
+     20.0
+    ],
+    "lattice_bound_A": 0.002,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     3.26396687455599e-11,
+     0.013605693122993999
+    ],
+    "atomic_positions[].x": [
+     2,
+     1.496891499641606e-11,
+     0.0001
+    ],
+    "atomic_positions[].y": [
+     2,
+     1.7288170894858013e-11,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     3.2245317527213047e-11,
+     0.013605693122993999
+    ],
+    "beta_band_gap": [
+     1,
+     3.2245317527213047e-11,
+     0.013605693122993999
+    ],
+    "d3_dispersion_energy_au": [
+     1,
+     1.3805623311213822e-13,
+     4.9999999999999996e-06
+    ],
+    "d3_dispersion_energy_ev": [
+     1,
+     3.7567171595753734e-12,
+     0.00013605693122994
+    ],
+    "fermi_energy_au": [
+     1,
+     4.573799672336065e-12,
+     0.0005
+    ],
+    "primitive_a": [
+     1,
+     2.993960634967152e-11,
+     0.002
+    ],
+    "primitive_b": [
+     1,
+     2.994227088493062e-11,
+     0.002
+    ],
+    "primitive_cell_area": [
+     1,
+     2.3881022789860008e-11,
+     0.0024000000000000002
+    ],
+    "primitive_gamma": [
+     1,
+     2.842170943040401e-14,
+     0.04583662361046586
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     4.995349701377924e-14,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     1.141371337191975e-29,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     2.0869496408781885e-09,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     4,
+     2.0869496582254232e-09,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     2.8197115044549504e-14,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     6.682396511785314e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     2.9896085607106215e-12,
+     4.9999999999999996e-06
+    ],
+    "total_energy_corrected_au": [
+     1,
+     2.851052727237402e-12,
+     4.9999999999999996e-06
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     7.759126674500294e-11,
+     0.00013605693122994
+    ],
+    "total_energy_ev": [
+     1,
+     8.134293238981627e-11,
+     0.00013605693122994
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     2.851052727237402e-12,
+     4.9999999999999996e-06
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     7.759126674500294e-11,
+     0.00013605693122994
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "trans-polyacetylene, 1D",
+   "case": "pa_sp",
+   "version": "7.3",
+   "output": "7.3/pa_sp/polyacetylene_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/pa_sp/polyacetylene_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:1",
+    "method:PBE-D3BJ"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -26.43205061,
+    "twin_energy_ry": -26.43205061,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     2.6645352591003757e-15,
+     0.004302497941395048
+    ],
+    "atomic_positions[].y": [
+     1,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     3.3306690738754696e-16,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     2.6645352591003757e-15,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     2.914335439641036e-15,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     4.916043700592398e-16,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     1.9317880628477724e-14,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     1.7699453014330402e-12,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     5,
+     6.296296817254188e-12,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     4,
+     1.9793804724617392e-16,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.8551730810207442e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     4.085620730620576e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     4.085620730620576e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     1.0800249583553523e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     1.0800249583553523e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     4.085620730620576e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     1.0800249583553523e-12,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "ethylene carbonate, 0D",
+   "case": "ec_0d",
+   "version": "7.3",
+   "output": "7.3/ec_0d/EC_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/ec_0d/EC_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:0",
+    "method:PBE"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -139.9712376,
+    "twin_energy_ry": -139.9712376,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     3.6415315207705135e-14,
+     0.004302497941395048
+    ],
+    "atomic_positions[].x": [
+     2,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "atomic_positions[].z": [
+     1,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     2.1316282072803006e-14,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     1.7763568394002505e-14,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     9.992007221626409e-16,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     3.796008646306248e-15,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     7.30526750203353e-14,
+     0.02571104309541616
+    ],
+    "qe_site_magnetic_moments[]": [
+     10,
+     2.3546567256768625e-15,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.296434747749542e-15,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     5.684341886080802e-14,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     5.684341886080802e-14,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     1.5916157281026244e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     1.5916157281026244e-12,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     5.684341886080802e-14,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     1.5916157281026244e-12,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "bcc Fe, ferromagnetic",
+   "case": "fe_sp",
+   "version": "7.3",
+   "output": "7.3/fe_sp/Fe_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/fe_sp/Fe_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -250.67797848,
+    "twin_energy_ry": -250.67797848,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "2.29",
+     "2.45"
+    ],
+    "twin_magnetization": [
+     "2.29",
+     "2.45"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "SP",
+   "material": "NiO, antiferromagnetic",
+   "case": "nio_follow",
+   "version": "7.3",
+   "output": "7.3/nio_follow/NiO_afm_hand_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/nio_follow/NiO_afm_hand_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -737.18119701,
+    "twin_energy_ry": -737.18119701,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "3.06"
+    ],
+    "twin_magnetization": [
+     "-0.00",
+     "3.06"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {}
+  },
+  {
+   "feature": "SP",
+   "material": "diamond, PBE-D3BJ",
+   "case": "d_sp",
+   "version": "7.2",
+   "output": "7.2/d_sp/diamond_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_sp/diamond_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.10386714,
+    "twin_energy_ry": -24.10386714,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     2.8701219179083637e-10,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     2.816920030568326e-10,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     2.816920030568326e-10,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     3.6918468282465255e-11,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     6.080229093645417e-13,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     2.9878840273984504e-31,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     7.983165432801087e-05,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     9,
+     7.98316543311195e-05,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     1.699202200656797e-13,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.197679176429163e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.8700063719734317e-10,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.8700063719734317e-10,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     5.088566013000673e-09,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     5.088566013000673e-09,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.8700063719734317e-10,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     5.088566013000673e-09,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond, relax",
+   "case": "d_relax",
+   "version": "7.2",
+   "output": "7.2/d_relax/diamondf04_dft_qe_opt_PBE-D3_pdnc04_atomonly.pwo.xz",
+   "twin": "7.4.1/d_relax/diamondf04_dft_qe_opt_PBE-D3_pdnc04_atomonly.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "opt:atoms"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.1039326413,
+    "twin_energy_ry": -24.1039326409,
+    "bfgs": [
+     4,
+     3
+    ],
+    "twin_bfgs": [
+     4,
+     3
+    ],
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 0.0,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "qe_final_pressure_gpa": [
+     1,
+     9.807005232209676e-05,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     2,
+     0.000147105078482479,
+     0.05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "diamond, vc-relax",
+   "case": "d_vcrelax",
+   "version": "7.2",
+   "output": "7.2/d_vcrelax/diamondf04_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_vcrelax/diamondf04_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE-D3BJ",
+    "opt:cell"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "lattice": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -24.1040003804,
+    "twin_energy_ry": -24.1040003802,
+    "bfgs": [
+     7,
+     6
+    ],
+    "twin_bfgs": [
+     7,
+     6
+    ],
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 1.0217490248043428e-05,
+    "lattice_A": [
+     2.5156176570489333,
+     2.5156176570489333,
+     2.5156176570489333
+    ],
+    "twin_lattice_A": [
+     2.5156285021151072,
+     2.5156285021151072,
+     2.5156285021151072
+    ],
+    "lattice_bound_A": 0.001,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "atomic_positions[].x": [
+     2,
+     8.505000000047502e-06,
+     0.0001
+    ],
+    "atomic_positions[].y": [
+     2,
+     4.029000000072003e-06,
+     0.0001
+    ],
+    "atomic_positions[].z": [
+     2,
+     5.5007665800133054e-06,
+     0.0001
+    ],
+    "d3_dispersion_energy_au": [
+     1,
+     1.8000000000066574e-07,
+     4.9999999999999996e-06
+    ],
+    "d3_dispersion_energy_ev": [
+     1,
+     4.898049524304504e-06,
+     0.00013605693122994
+    ],
+    "density": [
+     1,
+     1.3070843125762723e-05,
+     0.0012000000000000001
+    ],
+    "fermi_energy_au": [
+     1,
+     1.1024796652603364e-05,
+     0.0005
+    ],
+    "primitive_a": [
+     1,
+     1.084506617399228e-05,
+     0.001
+    ],
+    "primitive_alpha": [
+     1,
+     0.00016213384895991112,
+     0.02291831180523293
+    ],
+    "primitive_b": [
+     1,
+     1.084506617399228e-05,
+     0.001
+    ],
+    "primitive_beta": [
+     1,
+     0.0001439379308436628,
+     0.02291831180523293
+    ],
+    "primitive_c": [
+     1,
+     1.084506617399228e-05,
+     0.001
+    ],
+    "primitive_cell_volume": [
+     1,
+     1.307067228121033e-05,
+     0.0012000000000000001
+    ],
+    "primitive_gamma": [
+     1,
+     1.575845713830404e-05,
+     0.02291831180523293
+    ],
+    "qe_basis_drift_mev_per_atom": [
+     1,
+     1.3605694248741695e-06,
+     0.13605693122993998
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     1.0798634170028449e-05,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     0.005884203139304413,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     3,
+     0.008679199630474008,
+     0.05
+    ],
+    "total_energy_au": [
+     1,
+     1.7999999890605523e-07,
+     4.9999999999999996e-06
+    ],
+    "total_energy_ev": [
+     1,
+     4.898049496659951e-06,
+     0.00013605693122994
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "diamond, HSE06-D3BJ",
+   "case": "d_hse",
+   "version": "7.2",
+   "output": "7.2/d_hse/diamond_dft_qe_sp_HSE06-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/d_hse/diamond_dft_qe_sp_HSE06-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:HSE06-D3BJ"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -23.75215049,
+    "twin_energy_ry": -23.75215049,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     2.4357316164014264e-10,
+     0.004302497941395048
+    ],
+    "band_gap": [
+     1,
+     2.4358026706750024e-10,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     2.4358026706750024e-10,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     3.669931025740425e-11,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     5.055468208916433e-15,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     4.225506114344833e-31,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     7.900241599712032e-05,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     8,
+     7.900241599845259e-05,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     1.0560918952057679e-15,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     1.37101553553414e-16,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.8044055138943804e-10,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.8044055138943804e-10,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     4.9100776777777355e-09,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     4.910020834358875e-09,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.8044055138943804e-10,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     4.9100776777777355e-09,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "OPT",
+   "material": "hBN monolayer, vc-relax 2Dxy",
+   "case": "hbn_vc",
+   "version": "7.2",
+   "output": "7.2/hbn_vc/hBN_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/hbn_vc/hBN_dft_qe_opt_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:2",
+    "method:PBE-D3BJ",
+    "opt:cell"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "positions": true,
+    "lattice": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -26.8280725088,
+    "twin_energy_ry": -26.8280725148,
+    "bfgs": [
+     4,
+     3
+    ],
+    "twin_bfgs": [
+     4,
+     3
+    ],
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 9.999999999999999e-06,
+    "positions_max_A": 6.762688781796462e-06,
+    "lattice_A": [
+     2.507521347,
+     2.5075213472207505,
+     20.0
+    ],
+    "twin_lattice_A": [
+     2.50753306,
+     2.5075330601824466,
+     20.0
+    ],
+    "lattice_bound_A": 0.002,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     1.5521748607305597e-05,
+     0.013605693122993999
+    ],
+    "atomic_positions[].x": [
+     1,
+     5.856310071550297e-06,
+     0.0001
+    ],
+    "atomic_positions[].y": [
+     2,
+     6.762284394223883e-06,
+     0.0001
+    ],
+    "atomic_positions[].z": [
+     2,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     1.6810360693675364e-05,
+     0.013605693122993999
+    ],
+    "beta_band_gap": [
+     1,
+     1.6810360693675364e-05,
+     0.013605693122993999
+    ],
+    "d3_dispersion_energy_au": [
+     1,
+     5.401120648299007e-08,
+     4.9999999999999996e-06
+    ],
+    "d3_dispersion_energy_ev": [
+     1,
+     1.4697198012225687e-06,
+     0.00013605693122994
+    ],
+    "fermi_energy_au": [
+     1,
+     1.826377801009138e-06,
+     0.0005
+    ],
+    "primitive_a": [
+     1,
+     1.1712620144432861e-05,
+     0.002
+    ],
+    "primitive_b": [
+     1,
+     1.1712620146653308e-05,
+     0.002
+    ],
+    "primitive_cell_area": [
+     1,
+     9.341924920094774e-06,
+     0.0024000000000000002
+    ],
+    "primitive_gamma": [
+     1,
+     2.842170943040401e-14,
+     0.04583662361046586
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     1.6212984894422198e-06,
+     0.005
+    ],
+    "qe_basis_drift_mev_per_atom": [
+     1,
+     2.7211388497468646e-05,
+     0.13605693122993998
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     2.70051357899168e-29,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     0.0006953365263259546,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     4,
+     0.0006953365263259702,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     2,
+     7.66613337197303e-07,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     5.769519590725099e-17,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     5.639063616058593e-08,
+     4.9999999999999996e-06
+    ],
+    "total_energy_corrected_au": [
+     1,
+     2.3794299863766355e-09,
+     4.9999999999999996e-06
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     6.474760994024109e-08,
+     0.00013605693122994
+    ],
+    "total_energy_ev": [
+     1,
+     1.534467401143047e-06,
+     0.00013605693122994
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     2.3794299863766355e-09,
+     4.9999999999999996e-06
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     6.474760994024109e-08,
+     0.00013605693122994
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "trans-polyacetylene, 1D",
+   "case": "pa_sp",
+   "version": "7.2",
+   "output": "7.2/pa_sp/polyacetylene_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "twin": "7.4.1/pa_sp/polyacetylene_dft_qe_sp_PBE-D3_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:1",
+    "method:PBE-D3BJ"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -26.43205061,
+    "twin_energy_ry": -26.43205061,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     5.7622795424094875e-11,
+     0.004302497941395048
+    ],
+    "atomic_positions[].y": [
+     1,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     5.418865356432434e-11,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     2.2533752641606952e-11,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     1.3611961557913332e-10,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     2.156323816878379e-10,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     8.826401276529339e-10,
+     0.02571104309541616
+    ],
+    "qe_final_pressure_gpa": [
+     1,
+     2.0247644500343e-06,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     5,
+     8.450997844272612e-06,
+     0.05
+    ],
+    "qe_site_magnetic_moments[]": [
+     4,
+     6.238827593850103e-11,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     4.958138133041713e-17,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     1.332978172285948e-11,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     1.332978172285948e-11,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     3.6271785575081594e-10,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     3.6271785575081594e-10,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     1.332978172285948e-11,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     3.6271785575081594e-10,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "ethylene carbonate, 0D",
+   "case": "ec_0d",
+   "version": "7.2",
+   "output": "7.2/ec_0d/EC_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/ec_0d/EC_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:0",
+    "method:PBE"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -139.9712376,
+    "twin_energy_ry": -139.9712376,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "0.00"
+    ],
+    "twin_magnetization": [
+     "0.00",
+     "0.00"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "alpha_band_gap": [
+     1,
+     1.9158985509193371e-10,
+     0.004302497941395048
+    ],
+    "atomic_positions[].x": [
+     2,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "atomic_positions[].z": [
+     1,
+     5.329070518200751e-15,
+     0.0001
+    ],
+    "band_gap": [
+     1,
+     1.879811861726921e-10,
+     0.004302497941395048
+    ],
+    "beta_band_gap": [
+     1,
+     5.95834492855829e-11,
+     0.004302497941395048
+    ],
+    "fermi_energy_au": [
+     1,
+     2.18549067731999e-11,
+     0.00015811388300841897
+    ],
+    "qe_absolute_magnetization_mub": [
+     1,
+     3.317461930163468e-11,
+     0.005
+    ],
+    "qe_final_max_force_ev_per_a": [
+     1,
+     3.3494540474521273e-09,
+     0.02571104309541616
+    ],
+    "qe_site_magnetic_moments[]": [
+     10,
+     1.2127781499329457e-11,
+     0.005
+    ],
+    "qe_total_magnetization_mub": [
+     1,
+     3.332749386793926e-15,
+     0.005
+    ],
+    "total_energy_au": [
+     1,
+     9.69066604739055e-10,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     9.69066604739055e-10,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     2.6369662009528838e-08,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     2.6369662009528838e-08,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     9.69066604739055e-10,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     2.6369662009528838e-08,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "bcc Fe, ferromagnetic",
+   "case": "fe_sp",
+   "version": "7.2",
+   "output": "7.2/fe_sp/Fe_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/fe_sp/Fe_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -250.67797849,
+    "twin_energy_ry": -250.67797848,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "2.29",
+     "2.45"
+    ],
+    "twin_magnetization": [
+     "2.29",
+     "2.45"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "qe_final_pressure_gpa": [
+     1,
+     0.0007355253924137273,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     3,
+     0.0007355253924137273,
+     0.05
+    ],
+    "total_energy_au": [
+     1,
+     4.999989755560819e-09,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     4.999989755560819e-09,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     1.3605676940642297e-07,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     1.3605676940642297e-07,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     4.999989755560819e-09,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     1.3605676940642297e-07,
+     1.3605693122993999e-05
+    ]
+   }
+  },
+  {
+   "feature": "SP",
+   "material": "NiO, antiferromagnetic",
+   "case": "nio_follow",
+   "version": "7.2",
+   "output": "7.2/nio_follow/NiO_afm_hand_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "twin": "7.4.1/nio_follow/NiO_afm_hand_dft_qe_sp_PBE_pdnc04.pwo.xz",
+   "axes": [
+    "dimensionality:3",
+    "method:PBE",
+    "spin_mode:collinear"
+   ],
+   "verdict": "supported",
+   "reason": "",
+   "checks": {
+    "input": true,
+    "job_done": true,
+    "energy": true,
+    "magnetization": true,
+    "markers": true
+   },
+   "measured": {
+    "energy_ry": -737.18119705,
+    "twin_energy_ry": -737.18119701,
+    "bfgs": null,
+    "twin_bfgs": null,
+    "magnetization": [
+     "-0.00",
+     "3.06"
+    ],
+    "twin_magnetization": [
+     "-0.00",
+     "3.06"
+    ],
+    "energy_bound_ry": 1e-06,
+    "markers_missing": []
+   },
+   "differences": [],
+   "numerical": {
+    "qe_final_pressure_gpa": [
+     1,
+     0.0002942101569645139,
+     0.05
+    ],
+    "qe_final_stress_gpa[][]": [
+     3,
+     0.000294210156964958,
+     0.05
+    ],
+    "total_energy_au": [
+     1,
+     2.0000015865662135e-08,
+     5e-07
+    ],
+    "total_energy_corrected_au": [
+     1,
+     2.0000015865662135e-08,
+     5e-07
+    ],
+    "total_energy_corrected_ev": [
+     1,
+     5.442288966150954e-07,
+     1.3605693122993999e-05
+    ],
+    "total_energy_ev": [
+     1,
+     5.442288966150954e-07,
+     1.3605693122993999e-05
+    ],
+    "total_energy_plus_d3_au": [
+     1,
+     2.0000015865662135e-08,
+     5e-07
+    ],
+    "total_energy_plus_d3_ev": [
+     1,
+     5.442288966150954e-07,
+     1.3605693122993999e-05
+    ]
+   }
+  }
+ ]
+}

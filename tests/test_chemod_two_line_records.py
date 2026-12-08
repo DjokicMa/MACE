@@ -10,7 +10,7 @@ the record sets, carried as DOPING when the CHEMOD cannot be) came out wrong.
 """
 from decimal import Decimal
 
-from charge_records import chemod_entries, chemod_labels, explicit_chemod_deficit
+from mace.codes.crystal.d12.charge_records import chemod_entries, chemod_labels, explicit_chemod_deficit
 
 # Two atoms (Li, F) with explicit 3-shell bases; CHEMOD makes Li+ (2 0 0) and
 # F- (2 8 0 vs a neutral 2 7 0): no net charge.

@@ -136,8 +136,12 @@ CASES = {
     # alpha = beta bands with a mirrored DOS: the spin pair's keys; a closed-shell run: one key
     "identical": ("gr/gra_band.BAND.DAT", ["spin up (α)", "spin down (β)"], ["C s", "C p", "Total"], True),
     "magnetic": ("mag/fe_band.BAND.DAT", ["spin up (α)", "spin down (β)"], ["C s", "C p", "Total"], True),
-    "closed": ("cl/mgo_band.BAND.DAT", ["α = β (closed shell)"], ["Total"], False),
+    # (write_band's two equal spin blocks: a spin-polarized run with identical spins, B16)
+    "closed": ("cl/mgo_band.BAND.DAT", ["α = β (non-magnetic)"], ["Total"], False),
 }
+#: the dotted E_F line's own entry in every case (each draws a DOS), as mace plotting's figure has it: E<sub>F</sub>,
+#: which plotly writes with zero-width spaces around the subscript
+FERMI_KEY = "E\u200bF\u200b"
 
 
 def _settle(drv):
@@ -161,10 +165,10 @@ def test_legends_stay_out_of_the_data_at_every_size(fresh, case):
             st = drv.execute_script(BOXES)
             texts = [t for lg in st["legends"] for t in lg["texts"]]
             # each projection once; the spin direction is one shared key, only for a spin-polarized DOS
-            for n in band_names + dos_names + ["Spin", "Projections"]:
+            for n in band_names + dos_names + ["Spin", "Projections", FERMI_KEY]:
                 if texts.count(n) != 1:
                     failures.append(f"{scale}% {width}px: {n!r} shown {texts.count(n)} times in {texts}")
-            if len(texts) != len(set(texts)) or not 4 <= len(texts) - len(band_names) <= 7:
+            if len(texts) != len(set(texts)) or not 4 <= len(texts) - len(band_names) - 1 <= 7:
                 failures.append(f"{scale}% {width}px: the legend's entries {texts}")
             if any(t.endswith((" ↑", " ↓")) for t in texts):
                 failures.append(f"{scale}% {width}px: a projection per spin in {texts}")

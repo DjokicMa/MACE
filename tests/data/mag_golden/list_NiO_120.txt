@@ -1,0 +1,6 @@
+Magnetic orderings of NiO.cif (Fm-3m, Ni 2 μB), cells up to 2x the primitive cell.
+Numbers are the order in this list.
+  1: FM     1 Ni up            2 μB   Fm-3m (225)    1x
+  2: AFM-1  1 up 1 down        0 μB   P4/mmm (123)   2x  ferromagnetic (001) planes, alternating (type I)
+  3: AFM-2  1 up 1 down        0 μB   R-3m (166)     2x  ferromagnetic (111) planes, alternating (type II)
+Note: these are starting patterns; a run can end in another state, and the true order may need a larger cell.

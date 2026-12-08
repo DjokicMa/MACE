@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "template": "opt_sp_freq",
+  "steps": {
+    "SP_2": {
+      "overrides": {
+        "method_modifications": {
+          "new_functional": "HSE06"
+        },
+        "tolerance_modifications": {
+          "custom_tolerances": {
+            "TOLINTEG": "8 8 8 8 16"
+          }
+        }
+      }
+    }
+  }
+}

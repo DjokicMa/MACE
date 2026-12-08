@@ -130,8 +130,18 @@ def test_ml_runs_only_on_run_and_loads_the_model_once(fresh):
     set_field(drv, "fmax", "0.05")
     time.sleep(1.5)                                          # past the 400 ms debounce
     assert clean_posts(drv) == 0
+    host = U.req(fresh[1], "api/test/mlip")[2]
+    loaded, loads0 = host["running"], host["loads"]
     drv.execute_script("document.querySelector('.builder-dialog [data-k=\"run\"]').click()")
     H.wait(drv, "return performance.getEntriesByType('resource').filter((r) => /api\\/clean$/.test(r.name)).length === 1", 30)
+    # replacing a run cancels it, and a cancel during the model load kills the worker by
+    # design (tests/preopt/test_mlip_protocol.py): replace once the first run has the model, as the server's ML host
+    # counts it (its hellos seen). F2-CLEAN-TIERS: the worker writes hello.log before its hello reaches the host, so a
+    # replace sent on the log line alone could land in the load and start a second worker (common §5.3 b: the test
+    # waits for the state it means; every assertion kept)
+    end = time.time() + 30
+    while not loaded and U.req(fresh[1], "api/test/mlip")[2]["loads"] == loads0 and time.time() < end:
+        time.sleep(0.1)
     drv.execute_script("document.querySelector('.builder-dialog [data-k=\"run\"]').click()")   # replaces the first
     H.wait(drv, "const f = window.__mace.builderFrame(); return f && !f.goDisabled", 90)
     assert clean_posts(drv) == 2
@@ -139,7 +149,7 @@ def test_ml_runs_only_on_run_and_loads_the_model_once(fresh):
     font = drv.execute_script("""const p = document.querySelector('.builder-dialog [data-k="ran"]');
         return getComputedStyle(p.firstElementChild || p).fontFamily""")
     assert "mono" not in font.lower(), font                    # a sentence, not a number
-    assert "Ran: ML potential: CHGNet 0.3.0" in ro and "Starting geometry only" in ro and "Copy citation" in ro, ro
+    assert "Ran: ML potential: CHGNet 0.3.0" in ro and "Starting geometry only" in ro and "Copy Citation" in ro, ro
     assert hellos(tmp) - n0 <= 1
     drv.execute_script("document.querySelector('.builder-dialog [data-k=\"copy-cite\"]').click()")
     copied = drv.execute_script("return document.querySelector('.builder-dialog').dataset.copied")
@@ -202,15 +212,18 @@ def test_closing_the_dialog_cancels_the_job(fresh):
     set_field(drv, "method", "mlip:chgnet-0.3.0")
     (tmp / "mode").write_text("hang")
     try:
+        # the dialog's own preview is a clean task too, and it can register a few ms after Run (F456-204: the last
+        # task was then the preview, done): the job Run started is the new task that ends canceled, none left running
+        before = {t["id"] for t in U.req(base, "api/tasks")[2]["tasks"] if t["kind"] == "clean"}
         drv.execute_script("document.querySelector('.builder-dialog [data-k=\"run\"]').click()")
         H.wait(drv, "return /Cleaning/.test(document.querySelector('.builder-dialog .bld-readout').textContent)", 30)
         U.keys(drv, Keys.ESCAPE)
         end = time.time() + 30
         while time.time() < end:
-            ts = [t for t in U.req(base, "api/tasks")[2]["tasks"] if t["kind"] == "clean"]
-            if ts and ts[-1]["state"] in ("canceled", "done", "failed"):
+            ts = [t for t in U.req(base, "api/tasks")[2]["tasks"] if t["kind"] == "clean" and t["id"] not in before]
+            if ts and all(t["state"] in ("canceled", "done", "failed") for t in ts):
                 break
             time.sleep(0.2)
-        assert ts[-1]["state"] == "canceled", ts[-1]
+        assert [t for t in ts if t["state"] == "canceled"], ts
     finally:
         (tmp / "mode").write_text("")

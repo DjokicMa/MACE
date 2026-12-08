@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "F456-92-opt2d12-questions",
+  "status": "listed",
+  "phase": "FIX-P456",
+  "wp": "FIX-P456b",
+  "title": "mace opt2d12 asks new questions: the target pressure and fixed atoms after MAXTRADIUS, the dispersion form and gCP after Direct SCF",
+  "what_changes": "MACE 1.2.0's mace opt2d12 asks questions 1.1.6 did not: on an optimization \"Target pressure (GPa, 0 = none)\" (3D cells) and \"Keep some atoms fixed (FRAGMENT)?\" right after the MAXTRADIUS question, and on a DFT deck \"Select dispersion form\" (when D3 is on) and \"Select gCP correction\" right after \"Direct SCF (SCFDIR)?\" (itself new after HISTDIIS: CRY-SET1a-scf-direct). Enter at each writes the deck 1.1.6 wrote, but a script that pipes 1.1.6's answers falls out of step (SXS R2: on the diamond suite's optimization 1.1.6's first answer n is read as 1.1.6 read it (UXR2-Q1), the seventh, 1.1.6's method DFT, becomes 2 GPa at the target pressure, the fixed-atoms question refuses the next two, and the session stops with exit status 2 and no deck). Marcus kept the new order (question 5, option b): the order is not changed for piped input; this pin records it with its Upgrading sentence; and a follow-up whose parent left its `.f9` beside its output then asks \"Restart from parent density (GUESSP)?\" (RF456-R2-1, Marcus round 212 item 1, option A).",
+  "upgrading": "`mace opt2d12` asks new questions (Target pressure and FRAGMENT after MAXTRADIUS; the dispersion form, gCP and, with the parent's .f9 beside the output, GUESSP after Direct SCF (SCFDIR)) where Enter keeps the 1.1.6 deck, so a piped 1.1.6 answer script needs an answer at each, or use `--save-options` and `--options-file`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-23",
+    "quote": "for 2 why the fuck are you worrying about this before fixing the cpu independent stuff? / the other ones can go with recc",
+    "answered_at": "2026-11-23T00:50:00Z",
+    "question": "1. RF456-R2-1: the approved mace opt2d12 sentence names five new questions; with the parent's .f9 beside the output the session also asks \"Restart from parent density (GUESSP)?\", so 24 + 5 piped answers end with no deck",
+    "option": "A (recommended): the sentence gains the clause , then \"Restart from parent density (GUESSP)?\" when the parent's .f9 file lies beside the output",
+    "source": "Marcus Djokic, 2026-11-23 (about 00:50Z), round 212 (MARCUS_RULINGS.md), item 1: \"the other ones can go with recc\"; the sentence before the clause was approved on 2026-11-21, answer \"2a\" (round 209 item 2)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "opt-route-order",
+      "kind": "suite",
+      "call": "listed_fix_p456b:questions",
+      "text": "n\n2",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the diamond suite's OPT parent, a new optimization, Enter at every question; before: 1.1.6's questions among these (SXS triage R2, triage/q3/ans-old/log.json)",
+      "before": ["Set maximum step size (MAXTRADIUS) for geometry optimization?", "Select method type", "Use HISTDIIS (keep more SCF history)?"],
+      "expect": ["Set maximum step size (MAXTRADIUS) for geometry optimization?", "Target pressure (GPa, 0 = none)", "Keep some atoms fixed (FRAGMENT)?", "Select method type", "Use HISTDIIS (keep more SCF history)?", "Direct SCF (SCFDIR)?", "Select dispersion form", "Select gCP correction"]
+    },
+    {
+      "id": "sp-route-order",
+      "kind": "suite",
+      "call": "listed_fix_p456b:questions",
+      "text": "n\n1",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a single point from the same parent: no pressure or fixed-atoms question",
+      "before": ["Select method type", "Use HISTDIIS (keep more SCF history)?"],
+      "expect": ["Select method type", "Use HISTDIIS (keep more SCF history)?", "Direct SCF (SCFDIR)?", "Select dispersion form", "Select gCP correction"]
+    },
+    {
+      "id": "116-answers-fall-out-of-step",
+      "kind": "suite",
+      "call": "listed_fix_p456b:deck_method",
+      "text": "n\n2\n1\n\ny\n0.25\n2\n3\n1\ny",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "1.1.6's answers up to the D3 question (SXS R2: no; OPT; FULLOPTG; Enter; MAXTRADIUS yes, 0.25; DFT; hybrid, 3 in 1.1.6; B3LYP; D3 yes), Enter after: with the calculation type asked first (S-42) and the n read as 1.1.6's first answer (Q1), the answers stay in step up to the target pressure, which takes the 2 meant for the method; the fixed-atoms question refuses 3 and 1, and the three-in-a-row stop at \"Fixed atoms\" ends the run: no deck (before Q1: a deck with CELLONLY and the Very Tight tolerances, exit 0)",
+      "before": [0, "B3LYP-D3", true],
+      "expect": [2, null, null]
+    },
+    {
+      "id": "the-same-answers-in-the-new-order",
+      "kind": "suite",
+      "call": "listed_fix_p456b:deck_method",
+      "text": "2\nn\n1\n\ny\n0.25\n0\nn\n2\n4\n1\ny",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the sentence's remedy: 0 at the pressure, n at the fixed atoms, and hybrid as 4 (UX-CRY-method-type), after the calculation type answered first (2, OPT; S-42): the 1.1.6 deck's method",
+      "before": [0, "B3LYP-D3", true],
+      "expect": [0, "B3LYP-D3", true]
+    }
+  ],
+  "not_changed": [
+    {"site": "mace opt2d12 at a terminal and with Enter at every question", "why": "the decks are 1.1.6's (SXS R2, U2: all-Enter decks identical)"},
+    {"site": "--save-options, --options-file, --config-file", "why": "they do not depend on the question order"},
+    {"site": "a piped session that runs out of answers", "why": "F456-93: it ends with the stdin-ran-out line and no deck (the same in every order); exit 2 since UXR2-w1 (S-20f)"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "source": "briefs/P7/SXS-TRIAGE-bdd06059c.md R2, U2, D2; FIX-BRF-P456.notes.md Q2 (question 5); Marcus's answer of round 206: 5 b",
+    "measured": "FIX-P456b b2, HPCC dev-intel18, the four cases above at the head before this pin",
+    "commits": "d65b00b09 (fixed atoms), ab44d5bf0 (target pressure), 688aba5d3 (D3 form), d1a760935 (gCP), 189d48370 (Direct SCF)",
+    "q1": "UXR2-Q1 (merged in a6762b2de): Rule A 8bde69f89, Rule B 59af90a38; the case's expect measured by the strict test at the wave 4 tip"
+  }
+}

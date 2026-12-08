@@ -241,7 +241,8 @@ def test_named_effects(app):
 
 
 def test_keyboard_activation(app):
-    """Tab to each button, then Enter, then Space: the same command runs."""
+    """Tab to each button (an activity bar button: Tab to the bar's one stop, then ArrowDown to it, p3 (e)), then
+    Enter, then Space: the same command runs."""
     drv = app[0]
     layout(drv, "welcome")
     for sel in ("#palette-btn", "#theme-btn", "#settings-btn", '#activity [data-cmd="view.tasks"]',
@@ -253,11 +254,18 @@ def test_keyboard_activation(app):
             drv.execute_script("""const all = [...document.querySelectorAll('button, [tabindex="0"], input, a[href]')]
                 .filter((x) => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length);
                 const k = all.indexOf(arguments[0]); (k > 0 ? all[k - 1] : document.body).focus();""", el)
-            ActionChains(drv).send_keys(Keys.TAB).perform()
+            if sel.startswith("#activity"):
+                drv.execute_script("document.querySelector('#activity button[tabindex=\"0\"]').focus()")
+                for _ in range(12):
+                    if drv.execute_script("return document.activeElement === arguments[0]", el):
+                        break
+                    ActionChains(drv).send_keys(Keys.ARROW_DOWN).perform()
+            else:
+                ActionChains(drv).send_keys(Keys.TAB).perform()
             assert drv.execute_script("return document.activeElement === arguments[0]", el), sel
             before = now(drv)
             ActionChains(drv).send_keys(key).perform()
-            wait_ran(drv, before, cmd, 2)
+            wait_ran(drv, before, cmd, 30)          # the harness default: the mark comes late under -n 8
             dismiss(drv)
 
 
@@ -376,12 +384,11 @@ def test_menus_real_click_sample(app):
     H.wait(drv, "return window.__mace.docs().some((d) => d.dirty)", 10)
     open_top(drv, 0, real=True)
     menu_click(drv, drv.find_element("css selector", '.menu [data-cmd-id="file.closeAll"]'))
-    from selenium.webdriver.support import expected_conditions as EC
-    from selenium.webdriver.support.ui import WebDriverWait
-    alert = WebDriverWait(drv, 5).until(EC.alert_is_present())
-    assert "unsaved changes" in alert.text
-    alert.dismiss()                       # Cancel
-    time.sleep(0.3)
+    # the app's own dialog (U-188), not the browser's box
+    text = H.wait(drv, "const d = document.querySelector('dialog#close-unsaved[open]'); return d && d.textContent", 5)
+    assert "unsaved changes" in text
+    drv.find_element("css selector", '#close-unsaved [data-r="cancel"]').click()       # Cancel
+    H.wait(drv, "return !document.querySelector('dialog#close-unsaved[open]')", 5)
     assert drv.execute_script("return window.__mace.docs().length") >= 1
     drv.execute_script("window.__mace.closeAll()")
 

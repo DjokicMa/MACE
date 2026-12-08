@@ -87,7 +87,9 @@ const S = {json.dumps(SAMPLES)};
 console.log(JSON.stringify({{ minus: L.MINUS, symbols: L.SYMBOLS, units: L.UNITS, plain: S.map(L.plain),
   unit: ["cm-1", "W/(m K)", "furlong"].map(L.unit), withUnit: [L.withUnit("Wavenumber", "cm-1"), L.withUnit("ZT", "")],
   energy: [[null, 0], ["vacuum", 0], [null, 0.5], ["vacuum", -0.25]].map(([r, s]) => L.energyTitle(r, s)),
-  fermi: [0, 0.5, -1.5].map(L.fermiKey), html: L.html("<sub>F</sub> & <script>"), svg: L.svgText("cm<sup>−1</sup> & x") }}));
+  fermi: [0, 0.5, -1.5].map(L.fermiKey),
+  homo: [L.energyTitle(null, 0, "HOMO"), L.energyTitle("fermi", 0.5, "HOMO"), L.energyTitle("vacuum", 0, "HOMO"),
+         L.fermiKey(0, "HOMO"), L.fermiKey(-0.25, "HOMO"), L.energyTitle(null, 0, "E_F")], html: L.html("<sub>F</sub> & <script>"), svg: L.svgText("cm<sup>−1</sup> & x") }}));
 """)
     r = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-2000:]
@@ -100,6 +102,11 @@ console.log(JSON.stringify({{ minus: L.MINUS, symbols: L.SYMBOLS, units: L.UNITS
     assert js["energy"] == [L.energy_title(None, 0), L.energy_title("vacuum", 0), L.energy_title(None, 0.5),
                             L.energy_title("vacuum", -0.25)]
     assert js["fermi"] == [L.fermi_key(0), L.fermi_key(0.5), L.fermi_key(-1.5)]
+    # a molecule's (the payload's fermi_label "HOMO", P4-J): E − HOMO and the HOMO key, in both twins
+    assert js["homo"] == [L.energy_title(None, 0, "HOMO"), L.energy_title("fermi", 0.5, "HOMO"),
+                          L.energy_title("vacuum", 0, "HOMO"), L.fermi_key(0, "HOMO"), L.fermi_key(-0.25, "HOMO"),
+                          L.energy_title(None, 0, "E_F")]
+    assert js["homo"][:2] == ["E − HOMO", "E − (HOMO + 0.50 eV)"] and js["homo"][3:5] == ["HOMO", "HOMO − 0.25 eV"]
     # innerHTML: the sub/sup kept, everything else escaped; a hand-drawn SVG: tspans, no tag as text
     assert js["html"] == "<sub>F</sub> &amp; &lt;script&gt;"
     assert "<sup>" not in js["svg"] and 'dy="-0.6em" font-size="75%">−1</tspan>' in js["svg"] and "&amp; x" in js["svg"]
@@ -108,6 +115,8 @@ console.log(JSON.stringify({{ minus: L.MINUS, symbols: L.SYMBOLS, units: L.UNITS
 def test_the_labels_read_as_marcus_asked():
     assert L.energy_title(None) == "E − E<sub>F</sub>" and L.energy_title("vacuum") == "E − E<sub>vac</sub>"
     assert L.energy_title("fermi", 0.5) == "E − (E<sub>F</sub> + 0.50 eV)"
+    assert L.SYMBOLS["HOMO"] == "HOMO" and L.energy_title(None, 0, "HOMO") == "E − HOMO"     # a molecule (P4-J)
+    assert L.fermi_key(0, "HOMO") == "HOMO" and L.energy_title("vacuum", 0, "HOMO") == "E − E<sub>vac</sub>"
     assert L.SYMBOLS["E_min"] == "E<sub>min</sub>" and L.SYMBOLS["kappa_L"] == "κ<sub>L</sub>"
     assert L.with_unit("Power factor", "uW/(cm K2)") == "Power factor (µW cm<sup>−1</sup> K<sup>−2</sup>)"
     assert L.unit("1e18 1/(Ohm m s)") == "10<sup>18</sup> Ω<sup>−1</sup> m<sup>−1</sup> s<sup>−1</sup>"
@@ -269,7 +278,7 @@ def test_cube_slice_figures(tmp_path):
         svg = SC.write(res, tmp_path / "s.svg", name="t").read_text()
         assert "sup>" not in svg and "sub>" not in svg and r"bohr$^{\mathregular{−3}}$" in svg
         csv = SC.write(res, tmp_path / "s.csv", name="t").read_text().splitlines()
-        assert csv[1] == "# x_A,y_A,value" and "<" not in csv[0]
+        assert csv[1] == "# x_A,y_A,density_e_per_bohr3" and "<" not in csv[0]
     assert SC.plane_of(str(f), axis="c")["xlabel"] == "Along a (Å)"
 
 
@@ -288,6 +297,38 @@ def test_gallery_panes(tmp_path):
     assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
     svg = out.read_text()
     assert "sub>" not in svg and r"E$_{\mathregular{F}}$" in svg
+
+
+def test_a_molecules_band_and_dos_read_homo(tmp_path):
+    """P4-J (A8): a molecule's E_F is its HOMO. The band and DOS payloads carry fermi_label "HOMO" (only
+    then), and the GUI's figure, the gallery and mace plotting --band title the axis E − HOMO."""
+    from mace.gui import results
+    from mace.plotting import gallery as G
+    from mace.plotting import plotly_bands as PB
+    band, dos = _band_dos(tmp_path)
+    assert "fermi_label" not in band and "fermi_label" not in dos
+    for name in ("mgo_band.out", "mgo_doss.out"):
+        (tmp_path / name).write_text(" MOLECULAR CALCULATION\n")
+    band, dos = results.band_data(tmp_path / "mgo_band.BAND.DAT"), results.dos_data(tmp_path / "mgo_doss.DOSS.DAT")
+    assert band["fermi_label"] == dos["fermi_label"] == "HOMO"
+    env = PB.env_for({}, 756)
+    env["fermiKey"] = True
+    fig = PB.band_figure(band, dos, PB.opts_for(), env)
+    assert fig["layout"]["yaxis"]["title"]["text"] == "E − HOMO (eV)"
+    assert "HOMO" in [t.get("name") for t in fig["traces"] if t.get("meta") == "key-fermi"]
+    assert G.pane(tmp_path / "mgo_band.BAND.DAT", "band")["panels"][0]["ylabel"] == "E − HOMO (eV)"
+    assert G.pane(tmp_path / "mgo_doss.DOSS.DAT", "dos")["panels"][0]["xlabel"] == "E − HOMO (eV)"
+    # the --format html page is drawn with plotly (requirements.txt); CI installs only requirements-test.txt,
+    # where mace plotting draws a matplotlib PNG instead and says so
+    pytest.importorskip("plotly")
+    work = tmp_path / "cli"
+    work.mkdir()
+    p = subprocess.run([sys.executable, str(REPO_ROOT / "mace_cli"), "--no-banner", "plotting", "--band",
+                        str(tmp_path / "mgo_band.BAND.DAT"), "--format", "html"], capture_output=True, text=True,
+                       timeout=600, cwd=work)
+    assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
+    pages = [f.read_text(encoding="utf-8") for f in list(work.rglob("*.html")) + list(tmp_path.glob("*.html"))]
+    assert any("E − HOMO" in t or "E \\u2212 HOMO" in t for t in pages), [f.name for f in work.rglob("*")]
 
 
 def test_fort25_map_units():

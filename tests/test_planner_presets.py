@@ -14,7 +14,7 @@ import builtins
 import pytest
 
 import test_numbered_calc_keeps_parent_method as base
-from d12_constants import opt_convergence, scf_tolerances
+from mace.codes.crystal.d12.d12_constants import opt_convergence, scf_tolerances
 from mace.workflow.planner import WorkflowPlanner
 
 
@@ -38,7 +38,7 @@ def _answers(monkeypatch, replies):
 
 def test_default_cif_config_is_standard(planner):
     cfg = planner.get_default_cif_config("OPT")
-    assert cfg["optimization_settings"] == opt_convergence("1", upper=True)
+    assert cfg["optimization_settings"] == dict(type="FULLOPTG", convergence="Standard", **opt_convergence("1"))  # mace convert's spelling
     assert cfg["tolerances"] == scf_tolerances("1")
 
 

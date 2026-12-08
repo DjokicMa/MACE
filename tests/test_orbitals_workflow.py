@@ -58,7 +58,7 @@ def test_registries_list_orbitals():
     assert batch.BUCKET_TYPE["completeorbitals"] == "ORBITALS"
     assert workflow_build.calc_kind("ORBITALS2") == "d3" and "ORBITALS" in workflow_build.CALC_HELP
     js = (REPO_ROOT / "mace" / "gui" / "static" / "js" / "batch" / "panel.js").read_text()
-    assert '"POTENTIAL", "ORBITALS"]' in js
+    assert '"POTENTIAL", "ORBITALS", "COOP", "XFAC", "SPOLBP"]' in js
     assert 'ORBITALS: "ORB"' in (REPO_ROOT / "mace" / "gui" / "static" / "app.js").read_text()
 
 
@@ -71,7 +71,7 @@ def test_engine_and_planner_basic_configs_are_opt2d3s_default():
     assert eng._get_default_d3_config("ORBITALS2") == default
     planner = WorkflowPlanner.__new__(WorkflowPlanner)
     assert planner._get_basic_d3_config("ORBITALS") == default
-    import d3_config
+    from mace.codes.crystal.d3 import d3_config
     assert d3_config.get_default_d3_config("ORBITALS") == default
     from mace.run_mace import _get_basic_d3_config_for_quick_start
     assert _get_basic_d3_config_for_quick_start("ORBITALS") == default

@@ -26,10 +26,11 @@ def test_every_menu_choice_has_a_label():
         assert set(menu) <= set(EXCLUSION_CHOICES)
 
 
-def test_default_is_amd20_in_both_menus():
-    assert DEFAULT_EXCLUSION_CHOICE == "amd20"
-    assert menu_default_answer(MANAGER_MENU) == menu_default_answer(PLANNER_MENU) == "2"
-    assert menu_choice(MANAGER_MENU, "") == menu_choice(PLANNER_MENU, "  ") == "amd20"
+def test_default_is_none_in_both_menus():
+    # no exclusion by default since 1.1.7 (FIX-W12-AMD20); 1.1.6's default was amd20, option 2
+    assert DEFAULT_EXCLUSION_CHOICE == "none"
+    assert menu_default_answer(MANAGER_MENU) == menu_default_answer(PLANNER_MENU) == "1"
+    assert menu_choice(MANAGER_MENU, "") == menu_choice(PLANNER_MENU, "  ") == "none"
 
 
 def test_only_exact_option_numbers_select_a_choice():

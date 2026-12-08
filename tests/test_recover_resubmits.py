@@ -101,7 +101,7 @@ def test_each_recoverable_corpus_class_is_fixed_and_resubmitted(tmp_path, case):
     out = _ok(_recover(env, work, "--yes"))
     expected = CASES[case][4]
     klass = {"memory_error": "oom", "convergence_error": "scf"}[expected]
-    assert re.search(rf"{cid}\s+{klass} \({expected}\)\s+0/2, total 0/3", out), out
+    assert re.search(rf"{cid}  \[resubmit\]\n\s+.+ \({klass}\); retries 0/2, total 0/3; fix: ", out), out
     assert "Resubmitted 1 of 1 calculation(s)." in out, out
     (sb,) = fake.calls("sbatch")
     db = rows(work / "materials.db")
@@ -133,8 +133,8 @@ def test_non_recoverable_class_is_reported_with_its_reason(tmp_path):
     work = tmp_path / "w"
     cid = _seed(work, "close")
     out = _ok(_recover(env, work, "--yes"))
-    assert re.search(rf"{cid}\s+atoms_too_close \(geometry_error\)\s+-\s+no automatic recovery: the geometry "
-                     r"has to be fixed \(or SMALLDIST set\) by a person\s+\[skip: needs a person\]", out), out
+    assert re.search(rf"{cid}  \[skip: needs a person\]\n\s+two atoms are too close \(atoms_too_close\); no "
+                     r"automatic recovery: the geometry has to be fixed \(or SMALLDIST set\) by a person", out), out
     assert "0 to resubmit; 1 without automatic recovery." in out
     assert not fake.calls("sbatch")
     assert _row(work / "materials.db", cid)["status"] == "failed"
@@ -150,12 +150,12 @@ def test_dry_run_shows_the_diffs_and_the_sbatch_command_and_changes_nothing(tmp_
     out = _ok(_recover(env, work, "--dry-run"))
     assert "Dry run: nothing is changed or submitted." in out
     # the OOM fix: a new job script, with the memory line diffed
-    assert re.search(rf"would write {re.escape(str(work))}/3_dia3_opt_rev1_recovery_\d{{8}}_\d{{6}}\.sh", out), out
+    assert re.search(r"would write 3_dia3_opt_rev1_recovery_\d{8}_\d{6}\.sh", out), out
     assert "      -#SBATCH --mem-per-cpu=5G\n      +#SBATCH --mem-per-cpu=7GB\n" in out
     assert re.search(rf"would run: cd {re.escape(str(work))} && sbatch {re.escape(str(work))}/"
                      r"3_dia3_opt_rev1_recovery_\d{8}_\d{6}\.sh", out), out
     # the SCF fix: a new deck diffed against the old, its script from the template, then sbatch
-    assert re.search(rf"would write {re.escape(str(work))}/dia_sp_recovery_\d{{8}}_\d{{6}}\.d12", out), out
+    assert re.search(r"would write dia_sp_recovery_\d{8}_\d{6}\.d12", out), out
     assert "       MAXCYCLE\n      -1600\n      +2600\n       FMIXING\n      -30\n      +20\n" in out
     assert re.search(r"would run: cd \S+ && bash \S+/mace/submission/submitcrystal23\.sh "
                      r"dia_sp_recovery_\d{8}_\d{6}   \(writes dia_sp_recovery_\d{8}_\d{6}\.sh\)", out), out
@@ -261,7 +261,7 @@ def test_retry_limit_is_honored_and_reported(tmp_path):
     con.commit()
     con.close()
     out = _ok(_recover(env, work, "--yes"))
-    assert re.search(rf"{cid}\s+oom \(memory_error\)\s+2/2, total 2/3\s+.*\[skip: retry limit reached\]", out), out
+    assert re.search(rf"{cid}  \[skip: retry limit reached\]\n\s+out of memory \(oom\); retries 2/2, total 2/3", out), out
     assert "0 to resubmit; 1 at the retry limit." in out
     assert not fake.calls("sbatch")
     # a lower lineage limit binds first
@@ -319,7 +319,7 @@ def test_the_existing_job_script_is_reused_unless_overwrite_sh(tmp_path):
     out_file = work / "3_dia3_opt_rev1.out"
     out_file.write_text(" forrtl: severe (38): error during write, unit 9, file fort.9\n")
     out = _ok(_recover(env, work, "--dry-run"))
-    assert "disk (disk_space_error)" in out, out
+    assert "the disk is full or over its quota (disk)" in out, out
     assert f"sbatch {sh}   (the existing job script, reused)" in out
     _ok(_recover(env, work, "--yes"))
     (sb,) = fake.calls("sbatch")

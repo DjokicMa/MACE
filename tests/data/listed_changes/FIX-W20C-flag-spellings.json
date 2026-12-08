@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "id": "FIX-W20C-flag-spellings",
+  "status": "listed",
+  "phase": "FIX-W20",
+  "wp": "FIX-W20C",
+  "title": "Setup commands read every multi-word flag in both spellings; mace convert's help and docs show the hyphen form",
+  "what_changes": "mace convert took only --cif_dir, --output_dir, --save_options and --options_file, while opt2d12 and opt2d3 took only the hyphen form (--out-file, --output-dir, --options-file, --non-interactive, ...) and mace convert --code took --options_file. Now every multi-word flag that mace convert, mace convert --code (--options-file, --calc-type, --opt-type, --explain-defaults), mace opt2d12 and mace opt2d3 define reads in either spelling, and an abbreviation of either (one helper, mace.utils.folder_settings.both_spellings, rewrites the command line before argparse reads it, so an abbreviation such as --out stays unambiguous). mace convert's help, its examples and docs/cli.md show the hyphen form (--cif-dir, --output-dir, --save-options, --options-file); opt2d12's and opt2d3's help bytes are unchanged. A folder preset (mace-folder.toml [setup]) is not added when the command names its own file in either spelling. The generated per-setting flags of --code are not given a second spelling.",
+  "upgrading": "mace convert's flags are written --cif-dir, --output-dir, --save-options and --options-file in its help and the docs; the old --cif_dir, --output_dir, --save_options and --options_file keep working, and every multi-word flag of mace convert, opt2d12 and opt2d3 also reads with underscores (--out_file, --non_interactive, --config_file).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-07",
+    "quote": "9a but im curious does mace convert now work for QE and LAMMPS to setup things straight from a cif like how crystal23 does?",
+    "answered_at": "2026-11-07T02:25:00Z",
+    "question": "9. Command-line flag spellings: (a) accept both spellings on every setup command (no breaking change), docs show the hyphen form; (b) leave as is.",
+    "option": "(a) accept both spellings on every setup command (no breaking change), docs show the hyphen form",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md seventieth round (about 02:25Z; questions in audit/QUESTIONS_AUDITS_20261106.md §9)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "underscore-and-hyphen",
+      "kind": "constructed",
+      "call": "test_fixw20_c_flag_spellings:listed_parse",
+      "text": "--cif_dir cifs --options-file o.json --out x.out",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "flags": [
+          "--cif-dir",
+          "--options-file",
+          "--out-file"
+        ]
+      },
+      "before": "error: unrecognized arguments: --cif_dir cifs --options-file o.json (each command took one spelling)",
+      "expect": {
+        "cif_dir": "cifs",
+        "options_file": "o.json",
+        "out_file": "x.out"
+      }
+    },
+    {
+      "id": "convert-help",
+      "kind": "repo",
+      "call": "test_fixw20_c_flag_spellings:listed_help_flags",
+      "text": "convert",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "flags": [
+          "--cif-dir",
+          "--cif_dir",
+          "--output-dir",
+          "--output_dir",
+          "--save-options",
+          "--save_options",
+          "--options-file",
+          "--options_file"
+        ]
+      },
+      "before": [
+        "--cif_dir",
+        "--output_dir",
+        "--save_options",
+        "--options_file"
+      ],
+      "expect": [
+        "--cif-dir",
+        "--output-dir",
+        "--save-options",
+        "--options-file"
+      ]
+    },
+    {
+      "id": "opt2d12-help",
+      "kind": "repo",
+      "call": "test_fixw20_c_flag_spellings:listed_help_flags",
+      "text": "opt2d12",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "flags": [
+          "--out-file",
+          "--out_file",
+          "--options-file",
+          "--options_file",
+          "--non-interactive",
+          "--non_interactive"
+        ]
+      },
+      "before": [
+        "--out-file",
+        "--options-file",
+        "--non-interactive"
+      ],
+      "expect": [
+        "--out-file",
+        "--options-file",
+        "--non-interactive"
+      ],
+      "note": "opt2d12's help bytes are unchanged (tests/test_p6a_parsers_split.py HELP_SHA256)"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "the generated per-setting flags of mace convert --code (mace.codes.schema.add_arguments)",
+      "why": "round 70 Q9 a covers the setup commands' own flags; the generated flags keep one spelling (FIX-W20 scope, orchestrator 2026-11-07)"
+    },
+    {
+      "site": "--save_options for mace convert --code",
+      "why": "a new flag, not a second spelling (U21 rest, REPACK v2 CODE-OPTS)"
+    },
+    {
+      "site": "docs/gui.md, docs/preopt.md, README.md and mace convert --code's 'Saved the options ... --options_file' line",
+      "why": "both spellings work; their spelling is left for INT-FIX-W20 as optional doc consistency"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "argparse": "plain aliases (add_argument('--out-file', '--out_file')) make '--out' ambiguous on Python 3.12 ('ambiguous option: --out could match --out-file, --out_file'); the helper keeps one option string per flag"
+  }
+}

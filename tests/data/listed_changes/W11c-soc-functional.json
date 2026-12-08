@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "W11c-soc-functional",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "FIX-W11c",
+  "title": "a spin-orbit step after a CIF start uses PBE0-D3, since CRYSTAL23's two-component SCF cannot run HSE06",
+  "what_changes": "C8 made every CIF start HSE06-D3 (mace/run_mace.py create_quick_workflow_plan), and a follow-up deck keeps its parent's method, so a spin-orbit (two-component) SP step after a CIF start inherited HSE06-D3, which CRYSTAL23's 2c-SCF does not take (manual ch. 6; Crystal_d12/soc_ecp.py TWOC_FUNCTIONALS, TWOC_D3_FUNCTIONALS): opt2d12 refused the SOC deck, so `mace workflow --spec` with CIF inputs and a SOC step, a quick start followed by opt2d12 with a SOC template, and the GUI workflow builder's SOC step all stopped there. Crystal_d12/soc_ecp.py TWOC_SUBSTITUTE now maps HSE06 to PBE0 and HSE06-D3 to PBE0-D3 (the global hybrid closest to HSE06, which is PBE0 with screened long-range exchange). The one rule, soc_ecp.two_component_functional, is applied where opt2d12 writes a SOC deck (Crystal_d12/CRYSTALOptToD12.py _write_d12_file, which the workflow engine and the builder's preview run too) and in the builder's SOC step form (mace/gui/workflow_build.py soc_problems, a warning in place of the refusal); both say: \"HSE06 has no two-component form in CRYSTAL23, so this spin-orbit step uses PBE0-D3, the closest global hybrid; the steps before it keep HSE06-D3.\" Only a SOC deck changes: the CIF start's own step and every non-SOC step keep HSE06-D3. mace convert (cif2d12) with \"soc\": true and HSE06 still refuses (a functional the user named for that deck).",
+  "upgrading": "A spin-orbit step after a CIF start (whose steps use HSE06-D3) now uses PBE0-D3, because CRYSTAL23's two-component SCF cannot run HSE06; the steps before it keep HSE06-D3, and MACE says so. Before, such a step was refused.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-01",
+    "answered_at": "2026-11-01T19:40:19.284Z",
+    "quote": "SOC a",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md twentieth round (:293); Marcus's message in machine W's session 19e80dac, uuid 157c07d2-fdaa-4a9b-91ab-ba2a33431aeb: option (a) of the QUESTIONS entry \"Spin-orbit after a CIF start\" (PBE0-D3 by one rule in the builder and the CLI)"
+  },
+  "golden": {},
+  "cases": [
+    {"id": "spec-cif-soc-sp2", "kind": "constructed", "call": "listed_fix_w11c:soc_step_functional", "text": "spec",
+     "text_file": null, "args": [], "kwargs": {},
+     "note": "mace workflow --spec: PbTe CIF, OPT then SP_2 with soc, the bundled triple-zeta library and pob-TZVP-rev2-SOC; SP_2 written by the engine from a stand-in OPT output; opt2d12 prints the note, which the engine does not pass on when the generator succeeds (engine.py, not FIX-W11c's)",
+     "before": {"functional": null, "note": null, "refused": true},
+     "expect": {"functional": "PBE0-D3", "note": null, "refused": false}},
+    {"id": "quick-start-then-soc", "kind": "constructed", "call": "listed_fix_w11c:soc_step_functional",
+     "text": "quick start", "text_file": null, "args": [], "kwargs": {},
+     "note": "mace workflow --quick-start --workflow basic_opt on the PbTe CIF, then mace opt2d12 with a SOC template on its deck",
+     "before": {"functional": null, "note": null, "refused": true},
+     "expect": {"functional": "PBE0-D3", "note": "HSE06 has no two-component form in CRYSTAL23, so this spin-orbit step uses PBE0-D3, the closest global hybrid; the steps before it keep HSE06-D3.", "refused": false}},
+    {"id": "builder-soc-step", "kind": "constructed", "call": "listed_fix_w11c:soc_step_functional", "text": "builder",
+     "text_file": null, "args": [], "kwargs": {},
+     "note": "the builder's SOC step form inheriting HSE06 with D3: a warning, no error",
+     "before": {"functional": null, "note": null, "refused": true},
+     "expect": {"functional": "PBE0-D3", "note": "HSE06 has no two-component form in CRYSTAL23, so this spin-orbit step uses PBE0-D3, the closest global hybrid; the steps before it keep HSE06-D3.", "refused": false}}
+  ],
+  "not_changed": [
+    {"site": "mace/run_mace.py:427 (the CIF start's HSE06-D3)", "why": "C8: the first step keeps HSE06-D3; the method is never downgraded for convenience"},
+    {"site": "Crystal_d12/soc_ecp.py _block3_problems, soc_deck", "why": "validated refusal logic; a deck that still names HSE06 is refused as before"},
+    {"site": "mace convert / NewCifToD12 with \"soc\": true and HSE06", "why": "the functional is the user's own choice for that deck, not one inherited from a parent; refused, naming the list (tests/test_soc_one_refusal.py)"},
+    {"site": "every non-SOC deck", "why": "only a two-component deck takes the substitute"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "question": "QUESTIONS_FOR_MARCUS.md (2026-11-01) \"Spin-orbit after a CIF start, now that CIF starts use HSE06-D3\", option (a) recommended; C8 (MARCUS_RULINGS.md:84); REV-W11b finding 1, CRT-B(W11c) NEW-1",
+    "held": "released 2026-11-01: Marcus answered option (a) (MARCUS_RULINGS.md twentieth round)",
+    "measured": "FIX-W11c step 0 at 680ef743 (dev-amd24): both CLI routes refuse at the SOC deck naming HSE06-D3; the two builder tests fail (test_workflow_builder_soc_basis_api.py::test_the_suggested_choices_write_the_soc_deck, _e2e.py::test_soc_on_picks_a_basis_the_soc_deck_can_take)",
+    "hpcc": "PBE0-D3 2c runs printed DFT-D3(BJ) with automatic parameters and a D3 energy (soc_ecp.py TWOC_D3_FUNCTIONALS comment)"
+  }
+}

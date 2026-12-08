@@ -20,7 +20,7 @@ _D3 = str(Path(__file__).resolve().parent.parent / "Crystal_d3")
 if _D3 not in sys.path:
     sys.path.insert(0, _D3)
 
-from d3_kpoints import get_seekpath_full_kpath, seekpath_data  # noqa: E402
+from mace.codes.crystal.d3.d3_kpoints import get_seekpath_full_kpath, seekpath_data  # noqa: E402
 
 
 def _points(entry):

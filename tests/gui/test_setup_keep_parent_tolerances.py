@@ -60,7 +60,7 @@ def test_tolerance_select_defaults_to_the_parents_values(tmp_path, si):
     r = _run(tmp_path, si, "SP", cache=cache)
     row = _row(r, "tolerance")
     heads = [o["head"] for o in row["options"]]
-    assert heads == ["Standard", "Tight", "Very tight", "Custom", KEEP]
+    assert heads == ["Loose", "Standard", "Tight", "Very tight", "Custom", KEEP]
     assert row["value"] == KEEP and row["default"] == KEEP
     keep = row["options"][-1]
     assert keep["num"] == "5" and keep["values"] == "TOLINTEG: 8 8 8 8 16, TOLDEE: 9"

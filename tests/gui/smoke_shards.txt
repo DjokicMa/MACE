@@ -1,0 +1,16 @@
+# Shard 1 of CI's gui-smoke job (.github/workflows/tests.yml): these test files.
+# Shard 2 runs every other guismoke test, so a new smoke file runs there until
+# it is listed here. One repo path per line; lines starting with # are comments.
+# Balanced by the per-file times of one serial run of the whole smoke set in the
+# job's form (Firefox and Chromium, xvfb-run) on 2026-11-14: 1,508 s of tests,
+# this list 770 s (accessibility 730 s), shard 2 738 s plus collecting the tree.
+# Rebalanced from the mean of three such runs on 2026-11-20 (2,228 s of tests:
+# this list 802 s, shard 2 1,426 s, 25 minutes with collecting): the split-drag
+# and themes files (180 s and 91 s) moved here, so this list is about 1,073 s and
+# shard 2 about 1,155 s, which held two failing builder cases' waits then.
+# Rebalance when either shard passes 18 minutes.
+tests/gui/test_a11y_e2e.py
+tests/gui/test_setup_code_switch.py
+tests/gui/test_setup_renderer.py
+tests/gui/test_split_drag_e2e.py
+tests/gui/test_themes_palettes_e2e.py

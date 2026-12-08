@@ -61,8 +61,8 @@ def test_no_module_keeps_its_own_formula_tables():
     from mace.utils import formula as F
     from mace.utils import formula_extractor as fe
     assert fe._NONMETAL_ORDER is F.NONMETAL_ORDER
-    for mod in ("mace/gui/structures.py", "mace/gui/builders.py", "mace/utils/formula_extractor.py",
-                "mace/utils/ion_fragments.py"):
+    for mod in ("mace/gui/structures.py", "mace/gui/builders.py", "mace/codes/crystal/formula_extractor.py",
+                "mace/utils/ion_fragments.py", "mace/builder/cell.py"):
         text = (REPO_ROOT / mod).read_text()
         assert "_PAULING = " not in text and "from ase.formula import" not in text, mod
         assert "def _reduce(" not in text, mod

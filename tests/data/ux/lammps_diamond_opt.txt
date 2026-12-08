@@ -1,0 +1,52 @@
+$ mace convert --code lammps --calc-type OPT diamond_opt.cif
+Type b to go back
+  1: 3D (bulk) (detected)
+  2: 2D (slab)
+  3: 1D (polymer)
+  4: 0D (molecule)
+Select LAMMPS dimensionality (1-4) [3D (bulk) (detected)]: 
+  Classical force fields:
+  1: UFF4MOF
+  2: UFF
+Select LAMMPS force field (1-2) [UFF4MOF]: 
+LAMMPS structure: diamond_opt.cif, 8 atoms, 3D (detected 3D)
+LAMMPS settings MACE sets or you changed:
+  Method:
+    vdW cutoff: 12.5 Å · MACE
+    vdW switching width: 1.5 Å · MACE
+  Optimization:
+    Convergence: Standard (forces 0.02 eV/Å) · MACE
+    Max optimization steps: 500 · MACE
+LAMMPS keep these default settings? [Y/n] n
+LAMMPS Structure advanced settings? [y/N] y
+LAMMPS supercell [Not set: the smallest the force field's bonded terms need]: 
+LAMMPS supercell bond stretch [Not set: 1.1]: 
+LAMMPS Method advanced settings? [y/N] y
+LAMMPS vdW cutoff (Å) [12.5]: 
+LAMMPS vdW switching width (Å) [1.5]: 
+  1: Atoms only
+  2: Cell and atoms
+Select LAMMPS what to optimize (1-2) [Atoms only]: 
+  1: Conjugate gradient (cg)
+  2: Steepest descent (sd)
+Select LAMMPS minimizer (1-2) [Conjugate gradient (cg)]: 
+  0: Loose (forces 0.06 eV/Å)
+  1: Standard (forces 0.02 eV/Å)
+  2: Tight (forces 0.006 eV/Å)
+  3: Very tight (forces 0.002 eV/Å)
+  4: Custom…
+Select LAMMPS convergence (0-4) [Standard (forces 0.02 eV/Å)]: 
+  1: Whole-system 2-norm
+  2: Largest atom force
+  3: Largest component
+Select LAMMPS force norm (1-3) [Whole-system 2-norm]: 
+LAMMPS max optimization steps [500]: 
+LAMMPS Optimization advanced settings? [y/N] y
+LAMMPS max force evaluations [Not set: 10 × max steps]: 
+LAMMPS save path every (iterations) [Not set: about 50 frames]: 
+LAMMPS run: diamond_ff_lmp_opt_UFF4MOF
+  Later --batch runs in this folder read lammps_options.json.
+LAMMPS save these options to lammps_options.json? [Y/n] n
+Wrote diamond_ff_lmp_opt_UFF4MOF.lmp
+Wrote diamond_ff_lmp_opt_UFF4MOF.data
+Wrote diamond_ff_lmp_opt_UFF4MOF.mace.json

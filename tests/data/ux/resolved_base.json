@@ -1,0 +1,4937 @@
+{
+ "lammps|MD|0": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "md.analysis.mser_batch": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 5
+  },
+  "md.analysis.mser_min_batches": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 4
+  },
+  "md.frame_stride": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 10
+  },
+  "md.friction": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.01
+  },
+  "md.seed": {
+   "note": "a new seed is drawn and recorded when the run is written",
+   "origin": "policy",
+   "value": null
+  },
+  "md.steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1000
+  },
+  "md.temperature": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 298.15
+  },
+  "md.thermostat": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "langevin"
+  },
+  "md.timestep": {
+   "note": "LAMMPS manual default (doc timestep (Default: 0.001 ps for units metal))",
+   "origin": "manual",
+   "value": 1.0
+  },
+  "md.velocity_init": {
+   "note": "MACE's setting (LAMMPS's manual default is uniform)",
+   "origin": "deviation",
+   "value": "maxwell-boltzmann"
+  }
+ },
+ "lammps|MD|1": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "md.analysis.mser_batch": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 5
+  },
+  "md.analysis.mser_min_batches": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 4
+  },
+  "md.frame_stride": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 10
+  },
+  "md.friction": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.01
+  },
+  "md.seed": {
+   "note": "a new seed is drawn and recorded when the run is written",
+   "origin": "policy",
+   "value": null
+  },
+  "md.steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1000
+  },
+  "md.temperature": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 298.15
+  },
+  "md.thermostat": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "langevin"
+  },
+  "md.timestep": {
+   "note": "LAMMPS manual default (doc timestep (Default: 0.001 ps for units metal))",
+   "origin": "manual",
+   "value": 1.0
+  },
+  "md.velocity_init": {
+   "note": "MACE's setting (LAMMPS's manual default is uniform)",
+   "origin": "deviation",
+   "value": "maxwell-boltzmann"
+  }
+ },
+ "lammps|MD|2": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "md.analysis.mser_batch": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 5
+  },
+  "md.analysis.mser_min_batches": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 4
+  },
+  "md.frame_stride": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 10
+  },
+  "md.friction": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.01
+  },
+  "md.seed": {
+   "note": "a new seed is drawn and recorded when the run is written",
+   "origin": "policy",
+   "value": null
+  },
+  "md.steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1000
+  },
+  "md.temperature": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 298.15
+  },
+  "md.thermostat": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "langevin"
+  },
+  "md.timestep": {
+   "note": "LAMMPS manual default (doc timestep (Default: 0.001 ps for units metal))",
+   "origin": "manual",
+   "value": 1.0
+  },
+  "md.velocity_init": {
+   "note": "MACE's setting (LAMMPS's manual default is uniform)",
+   "origin": "deviation",
+   "value": "maxwell-boltzmann"
+  }
+ },
+ "lammps|MD|3": {
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "md.analysis.mser_batch": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 5
+  },
+  "md.analysis.mser_min_batches": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 4
+  },
+  "md.frame_stride": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 10
+  },
+  "md.friction": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.01
+  },
+  "md.seed": {
+   "note": "a new seed is drawn and recorded when the run is written",
+   "origin": "policy",
+   "value": null
+  },
+  "md.steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1000
+  },
+  "md.temperature": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 298.15
+  },
+  "md.thermostat": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "langevin"
+  },
+  "md.timestep": {
+   "note": "LAMMPS manual default (doc timestep (Default: 0.001 ps for units metal))",
+   "origin": "manual",
+   "value": 1.0
+  },
+  "md.velocity_init": {
+   "note": "MACE's setting (LAMMPS's manual default is uniform)",
+   "origin": "deviation",
+   "value": "maxwell-boltzmann"
+  }
+ },
+ "lammps|OPT|0": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.maxeval": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.min_dump_every": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "min.algorithm": {
+   "note": "LAMMPS manual default (doc min_style (Default: min_style cg))",
+   "origin": "manual",
+   "value": "cg"
+  },
+  "min.energy_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.0
+  },
+  "min.force_norm": {
+   "note": "LAMMPS manual default (doc min_modify (Default: norm = two))",
+   "origin": "manual",
+   "value": "two"
+  },
+  "min.force_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.02
+  },
+  "min.max_steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 500
+  }
+ },
+ "lammps|OPT|1": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.maxeval": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.min_dump_every": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "min.algorithm": {
+   "note": "LAMMPS manual default (doc min_style (Default: min_style cg))",
+   "origin": "manual",
+   "value": "cg"
+  },
+  "min.energy_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.0
+  },
+  "min.force_norm": {
+   "note": "LAMMPS manual default (doc min_modify (Default: norm = two))",
+   "origin": "manual",
+   "value": "two"
+  },
+  "min.force_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.02
+  },
+  "min.max_steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 500
+  }
+ },
+ "lammps|OPT|2": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.box_relax": {
+   "note": "LAMMPS manual default (doc fix_box_relax (no box relaxation unless the fix is given))",
+   "origin": "manual",
+   "value": false
+  },
+  "lammps.maxeval": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.min_dump_every": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "min.algorithm": {
+   "note": "LAMMPS manual default (doc min_style (Default: min_style cg))",
+   "origin": "manual",
+   "value": "cg"
+  },
+  "min.energy_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.0
+  },
+  "min.force_norm": {
+   "note": "LAMMPS manual default (doc min_modify (Default: norm = two))",
+   "origin": "manual",
+   "value": "two"
+  },
+  "min.force_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.02
+  },
+  "min.max_steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 500
+  }
+ },
+ "lammps|OPT|3": {
+  "lammps.box_relax": {
+   "note": "LAMMPS manual default (doc fix_box_relax (no box relaxation unless the fix is given))",
+   "origin": "manual",
+   "value": false
+  },
+  "lammps.maxeval": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.min_dump_every": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "min.algorithm": {
+   "note": "LAMMPS manual default (doc min_style (Default: min_style cg))",
+   "origin": "manual",
+   "value": "cg"
+  },
+  "min.energy_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.0
+  },
+  "min.force_norm": {
+   "note": "LAMMPS manual default (doc min_modify (Default: norm = two))",
+   "origin": "manual",
+   "value": "two"
+  },
+  "min.force_tol": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 0.02
+  },
+  "min.max_steps": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 500
+  }
+ },
+ "lammps|SP|0": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  }
+ },
+ "lammps|SP|1": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  }
+ },
+ "lammps|SP|2": {
+  "lammps.box_margin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  }
+ },
+ "lammps|SP|3": {
+  "lammps.supercell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.supercell_stretch": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "lammps.vdw_cutoff": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 12.5
+  },
+  "lammps.vdw_switch_width": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 1.5
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  }
+ },
+ "qe|OPT|0": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "opt.cell_relax": {
+   "note": "QE manual default (INPUT_PW has no default between relax and vc-relax; MACE's FULLOPTG analogue)",
+   "origin": "manual",
+   "value": true
+  },
+  "opt.energy_tol": {
+   "note": "QE manual default (INPUT_PW etot_conv_thr)",
+   "origin": "manual",
+   "value": 0.0013605693122994
+  },
+  "opt.grad_rms_tol": {
+   "note": "QE manual default (INPUT_PW forc_conv_thr)",
+   "origin": "manual",
+   "value": 0.02571103373816294
+  },
+  "opt.max_steps": {
+   "note": "nstep default 50 × MACE's factor 8.0",
+   "origin": "deviation",
+   "value": 400
+  },
+  "opt.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "opt.trust_radius_max": {
+   "note": "QE manual default (INPUT_PW trust_radius_max)",
+   "origin": "manual",
+   "value": 0.4233417687224
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.bfgs_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_dofree": {
+   "note": "set from the structure's dimensionality",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.cell_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_factor": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_only": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's high cutoff hint",
+   "origin": "deviation",
+   "value": "hint:high"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_alpha_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_dtmax": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_dec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_inc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_falpha": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_nmin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fixed_atoms": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ion_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pot_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press_conv_thr": {
+   "note": "QE manual default (INPUT_PW press_conv_thr)",
+   "origin": "manual",
+   "value": 0.5
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.refold_pos": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.remove_rigid_rot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tgdiis_step": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_ini": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_min": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.upscale": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.vacuum": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 20.0
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wfc_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wmass": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "QE manual default (INPUT_PW conv_thr)",
+   "origin": "manual",
+   "value": 1.3605693122993999e-05
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|OPT|1": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "opt.cell_relax": {
+   "note": "QE manual default (INPUT_PW has no default between relax and vc-relax; MACE's FULLOPTG analogue)",
+   "origin": "manual",
+   "value": true
+  },
+  "opt.energy_tol": {
+   "note": "QE manual default (INPUT_PW etot_conv_thr)",
+   "origin": "manual",
+   "value": 0.0013605693122994
+  },
+  "opt.grad_rms_tol": {
+   "note": "QE manual default (INPUT_PW forc_conv_thr)",
+   "origin": "manual",
+   "value": 0.02571103373816294
+  },
+  "opt.max_steps": {
+   "note": "nstep default 50 × MACE's factor 8.0",
+   "origin": "deviation",
+   "value": 400
+  },
+  "opt.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "opt.trust_radius_max": {
+   "note": "QE manual default (INPUT_PW trust_radius_max)",
+   "origin": "manual",
+   "value": 0.4233417687224
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.bfgs_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_dofree": {
+   "note": "set from the structure's dimensionality",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.cell_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_factor": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_only": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's high cutoff hint",
+   "origin": "deviation",
+   "value": "hint:high"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_alpha_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_dtmax": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_dec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_inc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_falpha": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_nmin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fixed_atoms": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ion_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pot_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press_conv_thr": {
+   "note": "QE manual default (INPUT_PW press_conv_thr)",
+   "origin": "manual",
+   "value": 0.5
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.refold_pos": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.remove_rigid_rot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tgdiis_step": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_ini": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_min": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.upscale": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.vacuum": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 20.0
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wfc_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wmass": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "QE manual default (INPUT_PW conv_thr)",
+   "origin": "manual",
+   "value": 1.3605693122993999e-05
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|OPT|2": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "opt.cell_relax": {
+   "note": "QE manual default (INPUT_PW has no default between relax and vc-relax; MACE's FULLOPTG analogue)",
+   "origin": "manual",
+   "value": true
+  },
+  "opt.energy_tol": {
+   "note": "QE manual default (INPUT_PW etot_conv_thr)",
+   "origin": "manual",
+   "value": 0.0013605693122994
+  },
+  "opt.grad_rms_tol": {
+   "note": "QE manual default (INPUT_PW forc_conv_thr)",
+   "origin": "manual",
+   "value": 0.02571103373816294
+  },
+  "opt.max_steps": {
+   "note": "nstep default 50 × MACE's factor 8.0",
+   "origin": "deviation",
+   "value": 400
+  },
+  "opt.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "opt.trust_radius_max": {
+   "note": "QE manual default (INPUT_PW trust_radius_max)",
+   "origin": "manual",
+   "value": 0.4233417687224
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.bfgs_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_dofree": {
+   "note": "set from the structure's dimensionality",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.cell_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_factor": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_only": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's high cutoff hint",
+   "origin": "deviation",
+   "value": "hint:high"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_alpha_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_dtmax": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_dec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_inc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_falpha": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_nmin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fixed_atoms": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ion_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pot_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press_conv_thr": {
+   "note": "QE manual default (INPUT_PW press_conv_thr)",
+   "origin": "manual",
+   "value": 0.5
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.refold_pos": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.remove_rigid_rot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tgdiis_step": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_ini": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_min": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.upscale": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.vacuum": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 20.0
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wfc_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wmass": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "QE manual default (INPUT_PW conv_thr)",
+   "origin": "manual",
+   "value": 1.3605693122993999e-05
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|OPT|3": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "opt.cell_relax": {
+   "note": "QE manual default (INPUT_PW has no default between relax and vc-relax; MACE's FULLOPTG analogue)",
+   "origin": "manual",
+   "value": true
+  },
+  "opt.energy_tol": {
+   "note": "QE manual default (INPUT_PW etot_conv_thr)",
+   "origin": "manual",
+   "value": 0.0013605693122994
+  },
+  "opt.grad_rms_tol": {
+   "note": "QE manual default (INPUT_PW forc_conv_thr)",
+   "origin": "manual",
+   "value": 0.02571103373816294
+  },
+  "opt.max_steps": {
+   "note": "nstep default 50 × MACE's factor 8.0",
+   "origin": "deviation",
+   "value": 400
+  },
+  "opt.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "opt.trust_radius_max": {
+   "note": "QE manual default (INPUT_PW trust_radius_max)",
+   "origin": "manual",
+   "value": 0.4233417687224
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.bfgs_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_dofree": {
+   "note": "set from the structure's dimensionality",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.cell_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_factor": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell_only": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's high cutoff hint",
+   "origin": "deviation",
+   "value": "hint:high"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_alpha_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_dtmax": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_dec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_f_inc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_falpha": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fire_nmin": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.fixed_atoms": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ion_dynamics": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pot_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.press_conv_thr": {
+   "note": "QE manual default (INPUT_PW press_conv_thr)",
+   "origin": "manual",
+   "value": 0.5
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.refold_pos": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.remove_rigid_rot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tgdiis_step": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_ini": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.trust_radius_min": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.upscale": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.w_2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wfc_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.wmass": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "QE manual default (INPUT_PW conv_thr)",
+   "origin": "manual",
+   "value": 1.3605693122993999e-05
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|SP|0": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's normal cutoff hint",
+   "origin": "deviation",
+   "value": "hint:normal"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.vacuum": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 20.0
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "conv_thr default 1e-06 Ry × MACE's factor 0.1",
+   "origin": "deviation",
+   "value": 1.3605693122994e-06
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|SP|1": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's normal cutoff hint",
+   "origin": "deviation",
+   "value": "hint:normal"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.vacuum": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 20.0
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "conv_thr default 1e-06 Ry × MACE's factor 0.1",
+   "origin": "deviation",
+   "value": 1.3605693122994e-06
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|SP|2": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's normal cutoff hint",
+   "origin": "deviation",
+   "value": "hint:normal"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.vacuum": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": 20.0
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "conv_thr default 1e-06 Ry × MACE's factor 0.1",
+   "origin": "deviation",
+   "value": 1.3605693122994e-06
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ },
+ "qe|SP|3": {
+  "calc_type": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "kmesh.grid": {
+   "note": "SCF mesh from a real-space window on the cell lengths; set from the structure",
+   "origin": "policy",
+   "value": null
+  },
+  "kmesh.spacing": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "magnetic.order": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "method.dispersion": {
+   "note": "",
+   "origin": "manual",
+   "value": "D3BJ"
+  },
+  "method.functional": {
+   "note": "",
+   "origin": "manual",
+   "value": "HSE06"
+  },
+  "qe.ace": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.adaptive_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.assume_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cell": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.conv_thr_multi": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.cutoff_hint": {
+   "note": "the pseudopotential family's normal cutoff hint",
+   "origin": "deviation",
+   "value": "hint:normal"
+  },
+  "qe.dftd3_threebody": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_cg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_david_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_full_acc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_gs_nblock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_ppcg_maxiter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_conv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_rmm_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diago_thr_init": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.diagonalization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.disk_io": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.dt": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecfixed": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutfock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutrho": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutvcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ecutwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ensemble_energies": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_bc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_efield": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_nfit": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.esm_w": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_fraction": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exx_maxstep": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.exxdiv_treatment": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.float_smearing": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.068028
+  },
+  "qe.force_symmorphic": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.localization_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_c6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rcut": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_rvdw": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.london_s6": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.max_seconds": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_beta": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_mode": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.mixing_ndim": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nbnd": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.no_t_rev": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.noinv": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nosym_evc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nqx": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.nrs": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.periodicity": {
+   "note": "detected when a structure is given",
+   "origin": "policy",
+   "value": null
+  },
+  "qe.pseudo_family": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.q2sigma": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.qcutz": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.real_space": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.scf_must_converge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_cb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.sci_vb": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.screening_parameter": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.starting_magnetization": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingpot": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.startingwfc": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symmetry": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.symprec": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.title": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tot_charge": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.tqr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_econv_thr": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.ts_vdw_isolated": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.use_all_frac": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.verbosity": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.x_gamma_extrapolation": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a1": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "qe.xdm_a2": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "scf.energy_tol": {
+   "note": "conv_thr default 1e-06 Ry × MACE's factor 0.1",
+   "origin": "deviation",
+   "value": 1.3605693122994e-06
+  },
+  "scf.max_cycles": {
+   "note": "electron_maxstep default 100 × MACE's factor 3.0",
+   "origin": "deviation",
+   "value": 300
+  },
+  "scf.smearing": {
+   "note": "QE manual default (INPUT_PW occupations (fixed, read_namelists.f90:183))",
+   "origin": "manual",
+   "value": false
+  },
+  "scf.smearing_width": {
+   "note": "MACE's setting (QE's manual default is 0.0 Ry)",
+   "origin": "deviation",
+   "value": 0.272114
+  },
+  "scf.tier": {
+   "note": "MACE's choice",
+   "origin": "deviation",
+   "value": "Standard"
+  },
+  "spin.initial_moment": {
+   "note": "MACE's setting (QE's manual default is 0.0)",
+   "origin": "deviation",
+   "value": 0.1
+  },
+  "spin.lock": {
+   "note": "",
+   "origin": "none",
+   "value": null
+  },
+  "spin.polarized": {
+   "note": "MACE's setting (QE's manual default is False)",
+   "origin": "deviation",
+   "value": true
+  }
+ }
+}

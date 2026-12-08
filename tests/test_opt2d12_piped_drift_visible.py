@@ -20,7 +20,7 @@ import sys
 
 import pytest
 
-import d12_interactive
+from mace.codes.crystal.d12 import d12_interactive
 from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -41,7 +41,9 @@ def _opt2d12(tmp_path, answers):
 
 
 def test_a_1_1_1_answer_file_says_what_it_changed(tmp_path):
-    r, log = _opt2d12(tmp_path, "\n" * 11 + "3\n" + "\n" * 80)
+    # 1.1.7 asks the target pressure and fixed atoms after MAXTRADIUS (CRY-KW1), two questions before the
+    # grid menu, so the file's "3" lands on the grid menu after thirteen blanks (its fourteenth answer)
+    r, log = _opt2d12(tmp_path, "\n" * 13 + "3\n" + "\n" * 80)
     assert r.returncode == 0, log[-3000:]
     deck = next(tmp_path.glob("*_optimized.d12")).read_text()
     assert "LGRID" in deck.split()
@@ -78,7 +80,7 @@ def test_levshift_stops_a_piped_run_out_of_step(monkeypatch):
     _feed(monkeypatch, ["5", "10", "y", ""])
     with pytest.raises(SystemExit) as exc:
         d12_interactive._ask_levshift((5, 1))
-    assert "not a terminal" in str(exc.value)
+    assert "the piped answers are out of step with the questions" in str(exc.value)
 
 
 def test_histdiis_size_is_checked(monkeypatch):
@@ -102,12 +104,12 @@ def _deck(toldee=9, opt=None):
 
 def test_optgeom_toldee_is_not_the_scf_toldee():
     """An OPT deck from an SP parent: OPTGEOM TOLDEE 7 is not "TOLDEE: 9 -> 7"."""
-    import CRYSTALOptToD12 as C
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as C
     assert C.settings_changed_from_parent(_deck(9), _deck(9, opt=7)) == []
 
 
 def test_each_toldee_is_compared_with_its_own_and_named():
-    import CRYSTALOptToD12 as C
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as C
     assert C.settings_changed_from_parent(_deck(9, opt=8), _deck(9, opt=7)) == [("OPTGEOM TOLDEE", "8", "7")]
     assert C.settings_changed_from_parent(_deck(9, opt=7), _deck(11, opt=7)) == [("TOLDEE", "9", "11")]
 

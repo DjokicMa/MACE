@@ -9,9 +9,9 @@ number alone and that the output-based detection was not reached.
 import io
 from pathlib import Path
 
-from d12_calc_freq import write_frequency_section
+from mace.codes.crystal.d12.d12_calc_freq import write_frequency_section
 
-README = Path(__file__).resolve().parent.parent / "Crystal_d12" / "README.md"
+README = Path(__file__).resolve().parent.parent / "mace" / "codes" / "crystal" / "d12" / "README.md"
 
 # F-43m by number (non-centrosymmetric), but the output calls it
 # centrosymmetric: which one the path follows shows who decides.

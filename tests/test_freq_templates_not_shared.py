@@ -11,8 +11,8 @@ import io
 
 import pytest
 
-import d12_calc_freq
-import menu_nav
+from mace.codes.crystal.d12 import d12_calc_freq
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT
 
 PARENT = REPO_ROOT / "tests" / "data" / "opt_restart" / "tqc_agbr.out"   # R -3 C

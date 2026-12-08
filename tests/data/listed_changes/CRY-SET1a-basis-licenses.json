@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "id": "CRY-SET1a-basis-licenses",
+  "status": "listed",
+  "phase": "P2-B",
+  "wp": "CRY-SET1a",
+  "title": "The bundled CRYSTAL basis libraries carry license records; two untraced legacy records are removed",
+  "what_changes": "CRYSTAL's model listed no license record. It now lists one per bundled family, built from the libraries' own metadata (each record's DOI or source names its family; the citations are the records' references): crystal-basis:pob-rev2-2019, pob-2018, pob-rev2-6th-2021, pob-rev2-5th-2022, pob-rev2-soc, pob-rev2-ln-2023, erd-2017, stuttgart-legacy and crystal-ecp:stuttgart-cologne, each \"no terms stated\", commercial, source bundled; the three articles under Creative Commons licenses (jcc.26521 CC BY 4.0, jcc.26839 CC BY-NC-ND 4.0, jcc.27097 CC BY-NC 4.0) are quoted in the statement with \"no source states that it covers the basis-set data\". The stuttgart family's records name their sources, PROVENANCE.md lists the spin-orbit ECP files' Stuttgart/Cologne ECPs, doublezeta Si is labeled pob-DZVP-rev2, and Tl (281) and 231.SDF, which matched no published source and which no product code reads, are no longer shipped (117 stuttgart records). No other record's bytes change.",
+  "upgrading": "CRYSTAL's bundled basis libraries carry license records (no terms stated by any source; citations shown; the article licenses quoted), and the legacy `stuttgart` library no longer ships Tl (281) or `231.SDF`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-11",
+    "quote": "Q1 a\nQ2 yes\nQ3 recc",
+    "answered_at": "2026-11-11T16:23:49Z",
+    "source": "the eightieth round of rulings, Marcus, 2026-11-11 (the bundled basis files: Q1 (a) keep shipping with source and citations shown; Q2 a source with no stated terms counts as commercial-safe; Q3 the recommendation: keep the traced legacy files labeled with their sources, drop the two untraced records after checking nothing reads them): \"Q1 a / Q2 yes / Q3 recc\""
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "records",
+      "kind": "repo",
+      "call": "listed_cry_set1a:licenses",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the nine records: component, license, commercial",
+      "before": [],
+      "expect": [
+        [
+          "crystal-basis:pob-rev2-2019",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:pob-2018",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:pob-rev2-6th-2021",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:pob-rev2-5th-2022",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:pob-rev2-soc",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:pob-rev2-ln-2023",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:erd-2017",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-basis:stuttgart-legacy",
+          "no terms stated",
+          true
+        ],
+        [
+          "crystal-ecp:stuttgart-cologne",
+          "no terms stated",
+          true
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "LicenseRecord.commercial's field comment (codes/base.py)",
+      "why": "still reads \"True only with a commercial grant\"; the eightieth-round answer Q2 supersedes it (the contract's file)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "sources": "the CRYSTAL basis-set library, the Basis Set Exchange and the Stuttgart/Cologne pseudopotential pages state no terms (read 2026-11-11); the Crossref license fields of the six articles (2026-11-11)",
+    "readers": "git grep at 50ac057f4: 281 and 231.SDF are read by the basis pins only"
+  }
+}

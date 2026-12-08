@@ -1,0 +1,133 @@
+{
+ "schema": 1,
+ "id": "NAMES-S66-completion-organize",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-d1b",
+ "title": "mace completion keeps a file it would move onto another of its name",
+ "what_changes": "1.1.6 moved a second NiO.out onto sorted/<category>/NiO.out, replacing the first; now the run is left where it is and listed as not moved, and with -r outputs of one name are listed with their folders.",
+ "upgrading": "`mace completion --organize` does not move a file onto a different file of the same name in `sorted/`: it leaves it and lists it. With `-r`, outputs of one name in different folders are listed with their folders.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 stop bugging me with this, dont have a cap just get it done\n2 c\n3 please deeply think of a solution, we dont want things dropping or missing",
+  "answered_at": "2026-11-25T19:00:00Z",
+  "question": "Item 3: a workflow file listing two structure files of one name",
+  "source": "Marcus Djokic, 2026-11-25 19:00Z, round 242 (MARCUS_RULINGS.md), item 3: nothing is dropped or goes missing, the design delegated; a correction, the wording delegated by round 238 (S-66)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "organize-onto-another-file-of-the-name",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:steps",
+   "text": "completion --organize",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "NiO.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "sorted/completesp/NiO.out"
+     ]
+    ],
+    "sub": [
+     [
+      "sorted/completesp/NiO.out",
+      "EEEEEEEEEE TERMINATION",
+      "EEEEEEEEEE TERMINATION "
+     ]
+    ],
+    "look": [
+     "not moved"
+    ],
+    "glob": "**/NiO.out"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false
+    ],
+    "files": [
+     "sorted/completesp/NiO.out"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     true
+    ],
+    "files": [
+     "NiO.out",
+     "sorted/completesp/NiO.out"
+    ]
+   }
+  },
+  {
+   "id": "recursive-two-folders",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:steps",
+   "text": "completion -r --detailed",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "A/NiO.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "B/NiO.out"
+     ]
+    ],
+    "look": [
+     "A/NiO",
+     "B/NiO"
+    ]
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [
+     true,
+     true
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "A destination of equal bytes",
+   "why": "the source is removed, counted as moved"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-d1b row 1: 1.1.6 identical to the base (2026-11-28 14:39Z)",
+  "commits": "test 8d1b6812a, fix 1b3992129 (NAMES-d1b row 1), merged in bd24a870a",
+  "tests": [
+   "tests/test_names_tools_completion.py"
+  ],
+  "sentence": "S-66"
+ }
+}

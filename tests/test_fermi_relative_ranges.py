@@ -29,8 +29,7 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-import d3_config as C  # noqa: E402
+from mace.codes.crystal.d3 import d3_config as C  # noqa: E402
 
 pytest.importorskip("numpy")
 

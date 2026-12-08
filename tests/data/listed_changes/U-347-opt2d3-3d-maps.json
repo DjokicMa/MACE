@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "id": "U-347-opt2d3-3d-maps",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "mace opt2d3 does not ask a 3D parent for its non-periodic directions",
+ "what_changes": "mace opt2d3 -t CHARGE, POTENTIAL or CHARGE+POTENTIAL asked every parent \"For slabs/polymers/molecules, define non-periodic directions:\" and a scale factor per map. A 3D parent (mace.codes.crystal.dimensionality.of_output) is no longer asked: it takes the Enter answers (no range, scale 3.0), so its decks equal those of the Enter run; a slab, chain or molecule is asked as before.",
+ "upgrading": "`mace opt2d3` no longer asks a 3D parent for its non-periodic directions on CHARGE and POTENTIAL: piped answers for a 3D bulk are two lines shorter per map.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-25)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "diamond-charge",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d3 -i diamond_sp.out -t CHARGE -o out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "diamond_sp.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "diamond_sp.d12"
+     ]
+    ],
+    "write": {
+     "diamond_sp.f9": "fort9 placeholder\n"
+    },
+    "enters": 60,
+    "look": [
+     "For slabs/polymers/molecules, define non-periodic directions:",
+     "Scale factor for non-periodic directions"
+    ],
+    "glob": "out/*.d3"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     true,
+     true
+    ],
+    "files": [
+     "diamond_charge.d3"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false,
+     false
+    ],
+    "files": [
+     "diamond_charge.d3"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "slab, chain and molecule parents",
+   "why": "asked as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base ask both questions (the case's before, a9e0e6654)",
+  "commits": "test f5defe765, fix 36357a0d3 (UXR2-y), merged in 98ef3e8b3",
+  "tests": [
+   "tests/test_uxr2_y_opt2d3_3d_maps.py"
+  ],
+  "sentence": "S-25"
+ }
+}

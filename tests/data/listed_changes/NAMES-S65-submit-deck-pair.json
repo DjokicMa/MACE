@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "id": "NAMES-S65-submit-deck-pair",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-d1b",
+ "title": "mace submit DIR leaves out a .d12 and a .d3 of one name",
+ "what_changes": "1.1.6 submitted NiO.sh twice for NiO.d12 and NiO.d3 with Both chosen (with --track two jobs that wrote one NiO.out). Now the pair is named and left (mace submit: NiO.d12 and NiO.d3 would both write NiO.out ...), every other deck is submitted, and the command ends with exit status 1.",
+ "upgrading": "`mace submit DIR` with a `.d12` and a `.d3` of one name in the folder submits the other inputs, leaves those two, says how to run them and ends with exit status 1. 1.1.6 submitted the SCF job twice, or with `--track` two jobs that wrote one output.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 stop bugging me with this, dont have a cap just get it done\n2 c\n3 please deeply think of a solution, we dont want things dropping or missing",
+  "answered_at": "2026-11-25T19:00:00Z",
+  "question": "Item 3: a workflow file listing two structure files of one name",
+  "source": "Marcus Djokic, 2026-11-25 19:00Z, round 242 (MARCUS_RULINGS.md), item 3: nothing is dropped or goes missing, the design delegated; a correction, the wording delegated by round 238 (S-65)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "submit-both-untracked",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:submit",
+   "text": "submit decks",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "answer": "3\n"
+   },
+   "before": {
+    "exit": 0,
+    "submitted": [
+     "MgO.sh",
+     "NiO.sh",
+     "NiO.sh"
+    ],
+    "pair": false
+   },
+   "expect": {
+    "exit": 1,
+    "submitted": [
+     "MgO.sh"
+    ],
+    "pair": true
+   }
+  },
+  {
+   "id": "submit-both-tracked",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:submit",
+   "text": "submit decks --track",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "answer": "3\n"
+   },
+   "before": {
+    "exit": 0,
+    "submitted": [
+     "MgO.sh",
+     "NiO.sh",
+     "NiO.sh"
+    ],
+    "pair": false
+   },
+   "expect": {
+    "exit": 1,
+    "submitted": [
+     "MgO.sh"
+    ],
+    "pair": true
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "Answer 1 (the .d12 decks) or 2",
+   "why": "submitted as before"
+  },
+  {
+   "site": "submit decks (submit-d12-only)",
+   "why": "the same at both: {\"exit\": 0, \"submitted\": [\"MgO.sh\", \"NiO.sh\"], \"pair\": false}"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-d1b row 3: 1.1.6 identical to the base (fake SLURM, 2026-11-28 14:39Z)",
+  "commits": "test 1f3270149, fix 679455548 (NAMES-d1b row 3), merged in bd24a870a",
+  "tests": [
+   "tests/test_names_tools_submit.py"
+  ],
+  "sentence": "S-65"
+ }
+}

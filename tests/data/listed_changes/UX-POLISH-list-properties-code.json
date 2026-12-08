@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "UX-POLISH-list-properties-code",
+  "status": "listed",
+  "phase": "P2-B",
+  "wp": "UX-POLISH",
+  "title": "mace analyze --list-properties names the code of each key and groups its listing by code; the GUI's property list names each group's code",
+  "what_changes": "Every row of mace analyze --list-properties (text and --json) gains a code field: CRYSTAL23 for the extractor's keys and CRYSTAL's derived properties, LAMMPS for the thermo property and LAMMPS's own keys, Quantum ESPRESSO for QE's own keys (\"all\" for a key every code registers); the text listing prints one table per code. The listing also lists QE's and LAMMPS's own keys (their readers' key tables), which it left out. docs/properties.md's generated part gains the Code column and a section for those keys. The Properties tab's All runs view titles each group with its code (\"CRYSTAL23 · OPT · Energy\"). No stored value changes.",
+  "upgrading": "`mace analyze --list-properties` groups its keys by code and gives each row a `code` (also in `--json`); it now lists Quantum ESPRESSO's and LAMMPS's own keys too.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-10",
+    "quote": "sure",
+    "answered_at": "2026-11-10T05:18:20Z",
+    "source": "Round 73, 2026-11-10: \"`mace analyze --list-properties`: should the listing be grouped or tagged by code, in the CLI and the GUI property list? I recommend yes, added to the P2 UX polish package.\" -> \"sure\""
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "codes",
+      "kind": "repo",
+      "call": "listed_ux_polish:listing_code",
+      "text": "",
+      "text_file": null,
+      "args": ["band_fundamental_gap_ev", "md_mean_temperature_k", "ff_total_energy_ev", "qe_ecutwfc_ry"],
+      "kwargs": {},
+      "note": "an extractor key, the LAMMPS thermo property's, LAMMPS's own and QE's own key",
+      "before": {"band_fundamental_gap_ev": null, "md_mean_temperature_k": null, "ff_total_energy_ev": null, "qe_ecutwfc_ry": null},
+      "expect": {"band_fundamental_gap_ev": "CRYSTAL23", "md_mean_temperature_k": "LAMMPS", "ff_total_energy_ev": "LAMMPS",
+                 "qe_ecutwfc_ry": "Quantum ESPRESSO"}
+    }
+  ],
+  "not_changed": [
+    {"site": "materials.db", "why": "the listing only: no stored row or value changes"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {"before": "Before: rows had no code field; md_mean_temperature_k (LAMMPS only) was listed among CRYSTAL's keys; QE's and LAMMPS's own keys were not listed."}
+}

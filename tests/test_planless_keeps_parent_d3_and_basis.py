@@ -19,7 +19,7 @@ import sys
 
 import pytest
 
-import d12_interactive
+from mace.codes.crystal.d12 import d12_interactive
 from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -96,7 +96,7 @@ def test_hsesol3c_parent_stays_hsesol3c(monkeypatch):
 def test_switching_to_an_unlisted_functional_drops_the_parents_d3(monkeypatch):
     """A user who picks SCAN for a PBE0-D3 parent gets plain SCAN, and the
     dispersion flag (which names the output file) follows."""
-    answers = iter(["2", "4", "1"])      # DFT, meta-GGA, first entry
+    answers = iter(["2", "3", "1"])      # DFT, meta-GGA (3), first entry
 
     def choose(prompt, options, default="1"):
         return next(answers)

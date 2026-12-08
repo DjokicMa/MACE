@@ -103,7 +103,9 @@ def test_mace_submit_track_does_not_submit_it_either(tmp_path, fake_slurm):
 
 def test_mace_submit_submits_a_staged_restart_deck(tmp_path, fake_slurm):
     deck = _deck(tmp_path, GUESSPSO_D12, f20=b"m")
-    proc = _submit(tmp_path, fake_slurm, str(deck))
+    # the backend this test means: its fake sbatch (the fixture has no scontrol, so auto would take the local
+    # queue where one can be made); the local queue's folder below os.devnull, as the suite default
+    proc = _submit(tmp_path, dict(fake_slurm, MACE_LOCAL_QUEUE_DIR="/dev/null/mace-local-queue"), str(deck))
     assert "999001" in proc.stdout + proc.stderr
 
 

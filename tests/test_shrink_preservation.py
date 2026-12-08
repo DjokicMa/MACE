@@ -23,7 +23,7 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
-from d12_writer import write_scf_section
+from mace.codes.crystal.d12.d12_writer import write_scf_section
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 
@@ -145,8 +145,8 @@ def test_two_number_parent_on_p1_or_low_dim_writes_same_mesh(dim, sg, expected):
 # ------------------------------------------------ write_d12_file k-point input
 
 def _k_passed(monkeypatch, tmp_path, settings, parent_k_points):
-    import CRYSTALOptToD12 as M
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
     from conftest import find_data
 
     geo = CrystalOutputParser(str(find_data("OPT/1_dia_opt_rev1.out"))).parse()
@@ -201,8 +201,8 @@ def test_two_number_mesh_not_from_this_parent_is_regenerated(monkeypatch, tmp_pa
     """A two-number 'IS ISP' mesh from a saved config or --shared-settings was
     written onto whatever material it was applied to; it is regenerated from
     this material's cell, as for any mesh that is not the parent's own."""
-    import CRYSTALOptToD12 as M
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
     from conftest import find_data
 
     geo = CrystalOutputParser(str(find_data("OPT/1_dia_opt_rev1.out"))).parse()

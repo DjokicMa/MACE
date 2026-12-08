@@ -1,0 +1,149 @@
+{
+ "schema": 1,
+ "id": "P4-clean-rest-length",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "P4-H",
+ "title": "Clean's spring rest length for heavy-cation bonds",
+ "what_changes": "mace.preopt.clean's spring model held every bond at the sum of the covalent radii, so a bond between a heavy cation and an anion was pulled short (Ag-Cl 2.47 A against 2.775 A in AgCl): with relax_cell an AgCl cell shrank from a = 5.549 to 4.94 A. The new rest_lengths(atoms, bonds) gives each held bond its rest length: for a pair of a heavy cation (structures.BOND_EXTRA: Pd, Ag, Cd, In, Pt, Au, Hg, Tl, Pb, Bi) and a non-metal, the median length of the held bonds of that element pair (ECP numbers folded) in the structure Clean starts from, clamped between the covalent sum and the sum of the bond radii (structures._bond_radii, the radii bond_pairs draws with); every other pair, two metals included, keeps the covalent sum, computed as before (bitwise). clean() passes SpringModel(bonds, rest=rest_lengths(work, bonds)); SpringModel without rest computes the same rule from the atoms of its first calculate. The repulsion, REP_SCALE, floppy_modes, held_bonds, the FIRE loop and the step count are unchanged; GUI Clean (builders.clean_job) and mace preopt --method springs share clean().",
+ "upgrading": "Clean (the GUI's spring relaxation and `mace preopt --method springs`) now relaxes a bond between a heavy cation (Pd, Ag, Cd, In, Pt, Au, Hg, Tl, Pb, Bi) and a non-metal toward its length in the structure instead of pulling it short; other bonds relax as before.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-31",
+  "quote": "Yes, approve",
+  "question": "Clean pulls bonds toward the covalent-radius sum, so heavy-cation bonds are squeezed (Ag–Cl 2.77 Å real vs 2.47 Å sum); the fix rests those pairs at the current bond length, kept between the covalent sum and the bond-radius sum, every other pair unchanged, and cleaned structures for affected materials change with an Upgrading note",
+  "option": "Yes, approve",
+  "answered_at": "2026-10-31T19:37:57Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md thirteenth round (2026-10-31, machine W; options \"Yes, approve\" / \"No / change it\"; asked 2026-10-31T19:34:22Z, answered 19:37:57Z, from machine W's session record); first OK: Marcus 2026-10-23T19:51:26.977Z, \"Yes go ahead with the other things as you described them\", answering the orchestrator's 19:46:52Z list (\"Clean's spring length … Use a better rest length … Recommendation: 1.1.7\"; the workstation's session record, to-windows/2026-10-31b/ANSWERS-2.md A3), kept as the backlog note \"1.1.7 (Marcus OK 2026-10-23): Clean's spring rest length is the covalent sum, so heavy-cation bonds (Ag-Cl 2.77 Å real vs 2.47 Å sum) are pulled short. Fix with the current length or bond-radius-scaled sums; regenerate the Clean hashes plus an Upgrading note.\" (memory project_mace_backlog.md:96; SCHEDULE.md:186)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "agcl-relax-cell",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"rocksalt\", \"symbols\": \"AgCl\", \"a\": 5.549}, \"kwargs\": {\"relax_cell\": true, \"time_limit\": 60}, \"measure\": \"a\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 4.94,
+   "expect": 5.549,
+   "note": "rock-salt AgCl at its measured cell, relax_cell with symmetry: the cell no longer shrinks"
+  },
+  {
+   "id": "agcl-expanded",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"rocksalt\", \"symbols\": \"AgCl\", \"a\": 5.549, \"scale\": 1.08}, \"kwargs\": {\"relax_cell\": true, \"symprec\": 1e-05, \"time_limit\": 60}, \"measure\": \"a\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 4.94,
+   "expect": 5.91,
+   "note": "AgCl x 1.08: Ag-Cl 2.997 A is past the bond-radius sum, so it rests there (a = 2 x (1.935 + 1.02))"
+  },
+  {
+   "id": "agcl-pair-2.60",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"pair\", \"symbols\": \"AgCl\", \"d\": 2.6, \"box\": 15.0}, \"kwargs\": {\"keep_symmetry\": false, \"max_steps\": 3000, \"time_limit\": 60}, \"measure\": \"d\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 2.47,
+   "expect": 2.6,
+   "note": "one Ag-Cl bond in a 15 A box, between the two sums: it stays (0 steps)"
+  },
+  {
+   "id": "agcl-pair-3.20",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"pair\", \"symbols\": \"AgCl\", \"d\": 3.2, \"box\": 15.0}, \"kwargs\": {\"keep_symmetry\": false, \"max_steps\": 3000, \"time_limit\": 60}, \"measure\": \"d\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 2.47,
+   "expect": 2.955,
+   "note": "the same bond stretched past the bond-radius sum: it rests at 1.935 + 1.02"
+  },
+  {
+   "id": "agcl-pair-2.30",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"pair\", \"symbols\": \"AgCl\", \"d\": 2.3, \"box\": 15.0}, \"kwargs\": {\"keep_symmetry\": false, \"max_steps\": 3000, \"time_limit\": 60}, \"measure\": \"d\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 2.47,
+   "expect": 2.47,
+   "note": "unchanged: shorter than the covalent sum, it rests at the covalent sum as before"
+  },
+  {
+   "id": "mgo-expanded",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"rocksalt\", \"symbols\": \"MgO\", \"a\": 4.212, \"scale\": 1.08}, \"kwargs\": {\"relax_cell\": true, \"symprec\": 1e-05, \"time_limit\": 60}, \"measure\": \"a\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 4.14,
+   "expect": 4.14,
+   "note": "unchanged control: no heavy cation, 2 x (1.41 + 0.66) (tests/test_gui_clean.py)"
+  },
+  {
+   "id": "c2-1.4",
+   "kind": "constructed",
+   "call": "listed_p4h:clean_rest",
+   "text": "{\"structure\": {\"kind\": \"molecule\", \"symbols\": \"CC\", \"positions\": [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0]]}, \"kwargs\": {\"time_limit\": 60}, \"measure\": \"d\"}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 1.52,
+   "expect": 1.52,
+   "note": "unchanged control: the P4-clean-steps C2 problem"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/preopt/clean.py SpringModel.calculate repulsion (rep_scale x the covalent sums)",
+   "why": "rest length only (P4.md:40); at the real length the heavy-cation springs are slack, so the repulsion is not balanced by them (the docstring states the limit)"
+  },
+  {
+   "site": "tests/preopt/preopt_fixtures.py T0 (Si, NaCl, MgO, MgO_rattled, FSI_box, Cu)",
+   "why": "no BOND_EXTRA atom: every rest length is the covalent sum, bitwise; steps and hashes unchanged"
+  },
+  {
+   "site": "tests/data/listed_changes/P4-clean-steps.json",
+   "why": "the C2 cases hold no heavy cation: 5, 13 and 13 steps as before"
+  },
+  {
+   "site": "mace/preopt/clean.py floppy_modes, held_bonds, bonded_pairs",
+   "why": "the bonds held and the rigidity check do not depend on the rest length"
+  },
+  {
+   "site": "mace/preopt tiers other than springs (GFN-FF, ML potentials)",
+   "why": "they bring their own calculator; rest_lengths is the spring model's only"
+  },
+  {
+   "site": "mace/gui/structures.py BOND_EXTRA, _bond_radii, bond_pairs",
+   "why": "read, not changed: the rest length's upper bound is the sum of the radii the bonds are drawn with"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "base": "a5c55bbe",
+  "rules": "four rest-length rules through clean()'s own FIRE loop (rest_lengths swapped): covalent sum (before), the current length of each bond, the bond-radius sum (covalent for two metals), and this change (the median current length per element pair, clamped to [covalent sum, bond-radius sum])",
+  "agcl_relax_cell_a": "AgCl a = 5.549, relax_cell + symmetry: covalent 4.94 (42 steps), current 5.549, bond-radius sum 5.91, this change 5.549 (0 steps)",
+  "agcl_expanded_a": "AgCl x 1.08, relax_cell: covalent 4.94, current 5.993, bond-radius sum 5.91, this change 5.91",
+  "agcl_rattled": "AgCl rattled 0.08 A (seed 3), fixed cell, Lenient, bond RMS error from 0.136: covalent 0.0000, current 0.136 (not cleaned), bond-radius sum 0.052, this change 0.0002 (mean Ag-Cl 2.7747)",
+  "agcl_dragged": "AgCl, Ag 0 moved 0.35 A along x, fixed cell, worst offset after removing the mean shift: covalent 0.0002, current 0.186, bond-radius sum 0.458, this change 0.015",
+  "mgo_expanded_a": "MgO x 1.08, relax_cell (tests/test_gui_clean.py expects 4.14): covalent 4.14, current 4.549, bond-radius sum 4.14, this change 4.14",
+  "t0": "T0 (preopt_fixtures.py) under $PY: covalent, bond-radius sum and this change all give T0's steps and hashes exactly (MgO_rattled 42 bdcbbc874a13aecb, FSI_box 119 6513b4dfab90eff7); the current length moves MgO_rattled 42 -> 64 and FSI_box 119 -> 78",
+  "p4_clean_steps": "C2 at 1.4 A: 13 steps, 1.52 A under every rule but the current length (0 steps, 1.4 A)",
+  "agcl_sources": "rock-salt AgCl a = 555 pm (https://www.webqc.org/compound-AgcL-AgcL.html); Ag-Cl 2.775 A (https://www.ucl.ac.uk/~ucapahh/research/crystal/agcl.htm); this pin uses a = 5.549 A",
+  "golden": "item 20's twelve @preopt inputs hold no BOND_EXTRA element: the six corpus SP/4LG_FSI CIFs are C only; the suite CIFs O/Si, C, C, B/N, C/H, C/H/O: golden {}",
+  "measured": "machine W, dev-amd20 in wsbox: $PY (py312, numpy 1.26.4 / ase 3.25.0, the T0 environment) and $POPT give the same values for every row; the drag row: Ag 0 of the cubic cell moved 0.35 A along x",
+  "before": "each case's before is clean_rest run with a5c55bbe's mace/preopt/clean.py (4.94, 4.94, 2.47 x 3, 4.14, 1.52)"
+ }
+}

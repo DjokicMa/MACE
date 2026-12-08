@@ -152,7 +152,7 @@ def test_summary_counts(calc_dir, capsys):
     out = capsys.readouterr().out
     assert "Total files scanned: 6" in out
     assert "COMPLETED: 3 calculation(s)" in out
-    assert "Geometry optimization (OPT END): 1" in out
+    assert "Geometry optimization (OPT): 1" in out
     assert "Single point energy (SP): 1" in out
     assert "Band structure (D3 BAND): 1" in out
     assert "ERRORS: 2 calculation(s)" in out
@@ -351,7 +351,7 @@ def _seed(db_path):
 def test_status_reads_the_database_in_the_current_directory(tmp_path):
     opt, sp = _seed(tmp_path / "materials.db")
     out = _mace(tmp_path, "status")
-    assert "'mace status' has been merged into 'mace monitor --status'" in out
+    assert "mace status is mace monitor --status" in out
     for line in ("Materials: 1", "Calculations: 3", "Pending: 1", "Running: 0",
                  "Completed: 1", "Failed: 1", f"{opt} (tqb_pto): failed",
                  f"{sp} (tqb_pto): completed"):

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "FIX10-band-format",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10",
+  "title": "opt2d3's default band path reads the output through the one dimensionality reader",
+  "what_changes": "Crystal_d3/d3_kpoints.default_band_format (opt2d3's Enter at Select format) answers \"1\" (labels) when output_dimensionality, the one CRYSTAL reader, reads 2 or 1, else \"4\" (SeeK-path), as the workflow's route already does (CRYSTALOptToD3 reads the structure's dimensionality). It searched the first 400 kB for a SLAB/POLYMER CALCULATION banner, so a SLABCUT slab, a properties output of a slab or polymer, and a helix got SeeK-path. On 839 outputs (test/, examples/, tests/data, .xz included) 39 change, all 4 -> 1: slab and polymer outputs without that banner; none 1 -> 4.",
+  "upgrading": "`opt2d3`'s default band path (Enter at \"Select format\") now treats every slab and polymer output as one, as the workflow does: a slab made with SLABCUT, a helix, and properties outputs of slabs and polymers now get the high-symmetry label path, not the SeeK-path one.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "go with c",
+    "question": "Shall I run the check and then rewrite P4-C4 in the plan as C?",
+    "option": "option C: one shared CRYSTAL dimensionality reader that the scripts and mace both use … Otherwise, read the output: … 3. then the 500 Å cell vectors, for properties runs, which print neither. … The existing readers then call it. Any answer that changes, such as `HELIX` or edited runs, becomes a listed change with an Upgrading note.",
+    "answered_at": "2026-10-28T23:32:27Z",
+    "source": ".planning/1.1.7/SPEC_1_1_7.md decision 23; .planning/1.1.7/briefs/W10/README.md §0 row D23; REV-W10 finding 10 / FIX-W10 queue row 10"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "slabcut-scf",
+      "kind": "repo",
+      "call": "listed_fix_w10:band_format",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut.out",
+      "args": [],
+      "kwargs": {},
+      "note": "a SLABCUT slab: banner CRYSTAL, dimensionality 2",
+      "before": "4",
+      "expect": "1"
+    },
+    {
+      "id": "slabcut-doss",
+      "kind": "repo",
+      "call": "listed_fix_w10:band_format",
+      "text": null,
+      "text_file": "tests/data/crystal_dimensionality/c1_slabcut_doss.out",
+      "args": [],
+      "kwargs": {},
+      "note": "its DOSS run: no banner, the 500 Å cell",
+      "before": "4",
+      "expect": "1"
+    }
+  ],
+  "not_changed": [],
+  "parity_pins_moved": [],
+  "evidence": {
+    "corpus_probe": "839 outputs, 39 changed (test/BAND 8, test/DOSS 8, test/ECH3POT3 2, test/data 6, the rest examples/suite and tests/data), every one 4 -> 1"
+  }
+}

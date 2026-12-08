@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "id": "PL-G-thermo-registry",
+  "status": "listed",
+  "phase": "PL",
+  "wp": "PL-G",
+  "title": "the derived-property registry lists thermo, the MD averages of LAMMPS runs",
+  "what_changes": "mace/properties/defs/thermo.py registers the derived property thermo (codes [\"lammps\"], calc_types [\"MD\"], category dynamics, 12 outputs): the MSER-trimmed mean temperature and its population spread, the mean potential energy per atom, the total-energy drift per atom and, under a thermostat, a note on the drift, the 3D mean pressure, volume per input cell and density, the frame count, the frames discarded, whether equilibration was found and the simulated time. Golden item 6's fresh@schema case records every registered definition (registry.json), so it gains the one thermo entry; schema.sql, schema.json and blob_keys are unchanged, and no CRYSTAL or QE run computes or stores anything new (run_derived without a code keeps the default code's list).",
+  "upgrading": "materials.db: the derived-property registry lists `thermo` (LAMMPS MD runs); nothing changes for CRYSTAL or QE rows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-05",
+    "quote": "1 go with recc",
+    "answered_at": "2026-11-06T01:08:52Z",
+    "option": "(a) approve",
+    "question": "1 Q-G1: approve PL-G's `thermo` derived property as a listed change of golden item 6 `fresh@schema` ((a) approve, recommended; (b) decline; (c) covered by the 2026-10-28 LAMMPS approval)",
+    "answered_at_note": "the exact time of Marcus's round-43 answer, from the session record (briefs/W20/README.md, orchestrator decisions after FIX-BRF-W20b)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md forty-third round, item 1 Q-G1"
+  },
+  "golden": {
+    "item_06": [
+      "fresh@schema"
+    ]
+  },
+  "cases": [
+    {
+      "id": "thermo-registered",
+      "kind": "repo",
+      "call": "listed_pl_g:registered",
+      "text": "thermo",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "before: no definition named thermo (registry.get returns None)",
+      "before": null,
+      "expect": {
+        "name": "thermo",
+        "codes": [
+          "lammps"
+        ],
+        "calc_types": [
+          "MD"
+        ],
+        "category": "dynamics",
+        "group": "Molecular dynamics",
+        "version": "1",
+        "requires": [
+          "_md_cell_copies",
+          "_md_input_atoms",
+          "_md_mser_batch",
+          "_md_mser_min_batches"
+        ],
+        "outputs": [
+          "md_equilibration_discarded_count",
+          "md_equilibration_found",
+          "md_etotal_drift_ev_per_atom",
+          "md_etotal_drift_ev_per_atom_note",
+          "md_frames_count",
+          "md_mean_density_g_cm3",
+          "md_mean_potential_energy_ev_per_atom",
+          "md_mean_pressure_gpa",
+          "md_mean_temperature_k",
+          "md_mean_volume_a3",
+          "md_simulated_time_ps",
+          "md_std_temperature_k"
+        ]
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/properties/registry.py properties_for and run_derived without a code",
+      "why": "CRYSTAL's extractor calls run_derived without code=, so its list of definitions is unchanged (items 5, 9, 10 same)"
+    },
+    {
+      "site": "tests/data/corpus_golden/item_06.jsonl json and db cases",
+      "why": "no CRYSTAL run computes thermo; only fresh@schema records the registry"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "item_06": "the fresh@schema check run's diff (PL-G hand-off, briefs/W20/PL-G.handoff.md) shows only the added thermo entry"
+  }
+}

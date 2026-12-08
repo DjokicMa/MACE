@@ -20,8 +20,8 @@ from conftest import REPO_ROOT
 
 import crystal_out_text as cot
 
-d3i = pytest.importorskip("d3_interactive")
-d3k = pytest.importorskip("d3_kpoints")
+d3i = pytest.importorskip("mace.codes.crystal.d3.d3_interactive")
+d3k = pytest.importorskip("mace.codes.crystal.d3.d3_kpoints")
 
 
 @pytest.mark.parametrize("out,expected", [
@@ -39,7 +39,7 @@ def test_custom_label_menu_lists_the_outputs_labels(monkeypatch):
     out = REPO_ROOT / "tests/data/opt_restart/tqc_agbr.out"
     answers = iter(["3", "GAMMA T"])
     monkeypatch.setattr(d3i, "_nav_read", lambda *a, **k: next(answers, ""))
-    import menu_nav
+    from mace.codes.crystal.d12 import menu_nav
     monkeypatch.setattr(menu_nav, "_REAL_INPUT", lambda *a, **k: next(answers, ""))
     monkeypatch.setattr("builtins.input", lambda *a, **k: next(answers, ""))
     with contextlib.redirect_stdout(io.StringIO()) as printed:

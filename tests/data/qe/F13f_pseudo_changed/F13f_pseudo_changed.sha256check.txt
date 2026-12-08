@@ -1,0 +1,3 @@
+C_std.upf: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+sha256 check rc=1

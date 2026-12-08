@@ -1,0 +1,48 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type OPT --method-forcefield UFF4MOF --dimensionality 1 polyacetylene.cif",
+"mace run --track -n 4 --scratch <base>/opt-polyacetylene/scr polyacetylene_ff_lmp_opt_UFF4MOF.lmp"
+],
+"gui": {
+"equal_to_db": 26,
+"rows": 26,
+"state": "db"
+},
+"mace_run_rc": 0,
+"mace_run_wall_s": 7.1,
+"node": "dev-amd24",
+"row": {
+"calc_type": "OPT",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": null,
+"flags_json": "{\"lammps_warnings\":[\"Inconsistent image flags (src/domain.cpp:815)\",\"New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)\",\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\"]}",
+"status": "completed"
+},
+"run": "polyacetylene_ff_lmp_opt_UFF4MOF",
+"test": "opt-polyacetylene",
+"utc": "2026-11-13T22:13:46Z",
+"values": {
+"atoms_in_unit_cell": 4,
+"ff_angle_energy_ev": 0.00750494854969045,
+"ff_bond_energy_ev": 0.01432452993428565,
+"ff_copy_force_spread_ev_per_a": 4.172179464790891e-13,
+"ff_energy_per_atom_ev": 0.01802676464890075,
+"ff_fold_deviation_a": 6.466036496704424e-15,
+"ff_inversion_energy_ev": 0.0,
+"ff_max_force_ev_per_a": 0.002463163628675409,
+"ff_supercell": "4 1 1",
+"ff_torsion_energy_ev": 9.7134643786992e-17,
+"ff_total_energy_ev": 0.072107058595603,
+"ff_vdw_energy_ev": 0.05027758011162675,
+"initial_atoms_count": 4,
+"initial_primitive_a": 2.46,
+"initial_primitive_cell_length": 2.46,
+"lammps_stop_criterion": "force tolerance",
+"optimization_converged": true,
+"optimization_cycles": 9,
+"primitive_a": 2.46,
+"primitive_cell_length": 2.46,
+"wall_time_s": 0.0
+}
+}

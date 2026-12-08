@@ -163,7 +163,7 @@ def test_gui_build_reports_the_resume(monkeypatch, tmp_path):
              {"i": 2, "n": 3, "file": "b.out", "status": "skipped", "class": "unchanged"},
              {"i": 3, "n": 3, "file": "c.out", "status": "extracted", "class": "new", "material": "c"},
              {"done": True, "new": 1, "changed": 0, "resumed": {"already": 2, "total": 3},
-              "message": "Resumed: 2 of 3 already done. Database updated: 1 new, 0 changed, 0 failed outputs; 1 materials (0 new)"}]
+              "message": "Resumed: 2 of 3 already done. Database updated: 1 new, 0 changed, 0 could not be read; 1 material (0 new)"}]
     monkeypatch.setattr(clirun, "run", _fake_run(lines))
     seen = []
     opts = {"register": True, "skip_unchanged": True, "backup": False, "keep": 3}

@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "id": "UXR2-SF3a-batch-grayed-answer",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-SF3a",
+ "title": "Batch Setup refuses an answer Setup grays, once, with the reason",
+ "what_changes": "1.1.6 planned each file of a batch whose answers held a choice Setup shows grayed (Post-HF; D2 with HSE06; gCP with POB-TZVP-REV2) and refused each with Setup's internal message. The plan is now refused once, at the first file whose form grays the answer: \"<label>: <choice> is not available here: <reason>\" (U-051).",
+ "upgrading": "Batch Setup now refuses an option that Setup shows grayed with one message that says why, instead of failing each file.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w8.md D.4"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "batch-refuses-a-grayed-answer-once",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/batch.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "is not available here: ",
+     "_not_offered("
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "an answer every file's form offers",
+   "why": "planned as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/gui/batch.py:352-356 (only the hand-written SOC keys were checked; a Setup refusal per file); the markers measured at b2eb67b9e and at the tip",
+  "commits": "UXR2-SF3a row 2 (a2e096a89, dd3a6866c), merged in wave 8",
+  "tests": [
+   "tests/gui/test_uxr2_SF3a_batch_api.py"
+  ],
+  "sentence": "SF3a (no S-id)"
+ }
+}

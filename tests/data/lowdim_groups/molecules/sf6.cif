@@ -1,0 +1,25 @@
+data_sf6
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 15.000000
+_cell_length_b 15.000000
+_cell_length_c 15.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+S1 S 0.486666666667 0.506666666667 0.473333333333
+F1 F 0.531950971899 0.500960117476 0.566856796203
+F2 F 0.441382361435 0.512373215857 0.379809870464
+F3 F 0.455564456176 0.407767377967 0.482358537400
+F4 F 0.517768877157 0.605565955366 0.464308129267
+F5 F 0.575051367341 0.474788192704 0.428592091782
+F6 F 0.398281965992 0.538545140629 0.518074574885

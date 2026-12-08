@@ -61,7 +61,7 @@ def test_site_config_none_ignores_group_files_too(tmp_path):
     g = _group(tmp_path, '[slurm]\naccount = "grp_group"\n')
     env = _env(tmp_path, MACE_SITE_GROUP_CONFIG=str(g), MACE_SITE_CONFIG="none")
     s = site.load(env)
-    assert s.account == "mendoza_q" and s.sources["account"] == "built-in"
+    assert s.account is None and s.sources["account"] == "built-in"
     assert site.config_layers(env) == []
 
 
@@ -168,7 +168,7 @@ def test_group_writable_user_file_only_warns(tmp_path):
 
 def test_missing_named_group_file_warns(tmp_path):
     s = site.load(_env(tmp_path, MACE_SITE_GROUP_CONFIG=str(tmp_path / "nope.toml")))
-    assert any("does not exist" in w for w in s.warnings) and s.account == "mendoza_q"
+    assert any("does not exist" in w for w in s.warnings) and s.account is None
 
 
 # ---------------------------------------------------------------- D7: no tomllib

@@ -32,10 +32,17 @@ def _stage(d):
     if PARENT.with_suffix(".d12").exists():
         shutil.copy(PARENT.with_suffix(".d12"), d / PARENT.with_suffix(".d12").name)
     (d / PARENT.with_suffix(".f9").name).write_text("wavefunction placeholder\n")
-    # TRANSPORT's ranges are placed around the parent's E_F: an SCF prints its top of the valence bands,
-    # this trimmed fixture does not (without one both routes refuse the deck: test_fermi_relative_ranges)
+    # TRANSPORT's ranges are placed around the parent's E_F: an SCF prints its band-gap block, this trimmed
+    # fixture does not (without one both routes refuse the deck: test_fermi_relative_ranges). The block is
+    # written as CRYSTAL prints it (test/SP/1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out:673-676); E_F is its
+    # TOP OF VALENCE BANDS, -0.2 au, and the gap (-0.1) - (-0.2) = 0.1 au = 2.7211 eV (x 27.211386 eV/au).
+    # Decision 24: the script imports mace, whose one Fermi reader needs the whole block; the TOP line alone
+    # was read only by the standalone fallback that PS-A removed.
     with open(d / PARENT.name, "a") as fh:
-        fh.write("\n TOP OF VALENCE BANDS -    BAND     20; K    1; EIG -2.0000000E-01 AU\n")
+        fh.write("\n INSULATING STATE\n"
+                 " TOP OF VALENCE BANDS -    BAND     20; K    1; EIG -2.0000000E-01 AU\n"
+                 " BOTTOM OF VIRTUAL BANDS - BAND     21; K    1; EIG -1.0000000E-01 AU\n"
+                 " DIRECT ENERGY BAND GAP:   2.7211 eV\n")
     return d / PARENT.name
 
 

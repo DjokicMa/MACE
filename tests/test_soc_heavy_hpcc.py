@@ -25,7 +25,7 @@ from mace.utils.property_extractor import CrystalPropertyExtractor
 
 SOC = REPO_ROOT / "tests" / "data" / "hpcc_116" / "soc"
 MACE_CLI = REPO_ROOT / "mace_cli"
-TZ = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+TZ = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 
 OPTIONS = {"dimensionality": "CRYSTAL", "calculation_type": "SP", "method": "DFT", "is_spin_polarized": True,
            "tolerances": {"TOLINTEG": "7 7 7 7 14", "TOLDEE": 7}, "scf_method": "DIIS", "symmetry_handling": "CIF",

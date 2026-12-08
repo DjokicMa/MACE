@@ -55,7 +55,7 @@ def deck(geom="CRYSTAL", group="227", params="3.5448", atoms=("6 0.125 0.125 0.1
 def test_options_defaults_and_checks():
     o = T.check_options({})
     assert o == {"axes": "auto", "strains": [-0.01, -0.005, 0.005, 0.01], "carrier": "auto", "m_star": "auto",
-                 "strict": False, "fallback_fs": 10.0, "temperature": 300.0}
+                 "strict": False, "fallback_fs": 10.0, "temperature": 298.15}
     assert T.check_options({"axes": "x, z", "strains": "0.01 -0.01", "m_star": "0.3"})["axes"] == ["x", "z"]
     assert T.check_options({"m_star": 0.3})["m_star"] == 0.3
     for bad in ({"axes": ["x", "x"]}, {"axes": ["w"]}, {"strains": [0.0, 0.01]}, {"strains": [0.1, -0.1]},
@@ -329,8 +329,7 @@ def test_relaxtim_goes_into_the_opt2d3_configuration():
     assert p["relaxation_time_fs"] == 2198.0 and p["json"].endswith("step_004_TAU/dia/tau_electron_x.json")
     # the writer: RELAXTIM is written when it is not CRYSTAL's 10 fs
     import sys
-    sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-    from CRYSTALOptToD3 import D3Generator as W
+    from mace.codes.crystal.d3.CRYSTALOptToD3 import D3Generator as W
     w = W.__new__(W)
     w.input_file, w.input_dir, w.base_name = Path("/nonexistent/x.out"), Path("/nonexistent"), "x"
     w._newk_mesh = lambda d12: ["8 8", "16"]

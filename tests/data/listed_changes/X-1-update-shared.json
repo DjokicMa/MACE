@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "X-1-update-shared",
+  "status": "listed",
+  "phase": "X",
+  "wp": "X-1",
+  "title": "mace update tells you to ask the maintainer on a shared or read-only install",
+  "what_changes": "X-1: mace update (plan, --check and --remote, which runs the same plan) refuses a folder that holds a .mace-install.json shared-install marker (written by scripts/install-mace.sh --shared) before it looks at write permissions, because a group-writable shared folder passes the permission test for every group member. The refusal names the version, the maintainer and the contact and says to ask the maintainer to install a newer version, or to use a clone of your own; --check still compares with origin by git ls-remote, writes nothing and exits 0 with a note. The text for a checkout this user cannot write changes from \"Ask whoever installed it to update it\" to \"Ask the maintainer (whoever installed it) to update it\". A folder without a marker, or with a marker this version cannot read (which gets one note line), behaves as before.",
+  "upgrading": "`mace update` now refuses a shared MACE install (a folder installed by `scripts/install-mace.sh --shared`) with a message to ask the maintainer, and its message for a checkout you cannot write now says \"Ask the maintainer (whoever installed it) to update it\".",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Yes to everything else in C10 excep tthe shared shuld be in 1.1.7",
+    "answered_at": "2026-10-30T15:03:05.660Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row C10 (line 86); third-round answer time from from-workstation/2026-11-01b/RECORD-3-4.md:6; SPEC_1_1_7.md decision 2, 2026-10-23"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "x1-read-only-text",
+      "kind": "repo",
+      "call": "mace.update:not_writable",
+      "text": "/shared/MACE",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the one reworded existing text; the shared-install refusal is new and is pinned in tests/test_install_mace.py",
+      "before": "/shared/MACE is not writable by you (its .git folder is read-only or another user's), so mace update cannot fetch or move it. Ask whoever installed it to update it, or use a clone of your own (git clone $(git -C /shared/MACE remote get-url origin) ~/MACE).",
+      "expect": "/shared/MACE is not writable by you (its .git folder is read-only or another user's), so mace update cannot fetch or move it. Ask the maintainer (whoever installed it) to update it, or use a clone of your own (git clone $(git -C /shared/MACE remote get-url origin) ~/MACE)."
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace.update.writable",
+      "why": "permissions are still the test for an install without a marker"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "tests": "tests/test_install_mace.py: a shared marker is refused even when the folder is writable; --check notes and exits 0; an unreadable marker changes nothing but one note line"
+  }
+}

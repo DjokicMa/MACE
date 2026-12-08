@@ -1,0 +1,25 @@
+Found 1 CIF files to process
+Processing <scratch>/smoke-water/water_sp.handoff/structure.cif...
+
+Using CIF symmetry - verifying with spglib and reducing to asymmetric unit...
+
+Symmetry Analysis Results:
+  CIF space group: 1
+  spglib detected: 1 (P1 (1))
+[OK] Space group verification successful!
+
+Asymmetric Unit Analysis:
+  Original atoms: 3
+  Unique atoms: 3
+  Symmetry operations: 1
+  Expected multiplicity: 1.0
+     This suggests the structure may already be in the asymmetric unit,
+     or there's an issue with symmetry detection.
+
+Asymmetric unit atoms (with original indices):
+  1: O at (0.324231, 0.337828, 0.327650) [orig #1, 1 equivalent]
+  2: H at (0.325384, 0.328195, 0.357138) [orig #2, 1 equivalent]
+  3: H at (0.354007, 0.343614, 0.320266) [orig #3, 1 equivalent]
+[OK] Successfully reduced structure to asymmetric unit.
+[OK] Created <scratch>/smoke-water/water_sp.handoff/structure_MOLECULE_SP_symm_PBE-D3_POB-TZVP-REV2.d12
+[WARN] ⚠️  WARNING: Asymmetric unit contains all or almost all atoms.

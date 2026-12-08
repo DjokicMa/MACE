@@ -18,8 +18,8 @@ import pytest
 
 pytest.importorskip("ase", reason="CIF parsing needs ase")
 pytest.importorskip("spglib", reason="origin detection checks the space group with spglib")
-import NewCifToD12  # noqa: E402
-from d12_constants import DEFAULT_TOLERANCES, MULTI_ORIGIN_SPACEGROUPS  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES, MULTI_ORIGIN_SPACEGROUPS  # noqa: E402
 
 from mace.gui import structures  # noqa: E402
 

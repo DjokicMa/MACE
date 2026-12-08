@@ -71,14 +71,24 @@ def real_3c_method_block():
 
 
 def _feed_input(monkeypatch, answers):
-    """Answer successive input() prompts from ``answers``."""
+    """Answer successive input() prompts from ``answers`` (menu_nav's reader too: the planner asks
+    mace convert's method menus, d12_interactive.configure_method, since WF-METHOD)."""
+    from mace.codes.crystal.d12 import menu_nav
     remaining = iter(answers)
-    monkeypatch.setattr(builtins, "input", lambda *a, **k: next(remaining))
+    reader = lambda *a, **k: next(remaining)                                         # noqa: E731
+    monkeypatch.setattr(builtins, "input", reader)
+    monkeypatch.setattr(menu_nav, "_REAL_INPUT", reader)
 
 
-def _choose_custom_functional(planner, monkeypatch, category, index):
-    """Drive _select_custom_functional to category/entry and return the offer."""
-    _feed_input(monkeypatch, [category, str(index)])
+# mace convert's method menus (WF-METHOD): the method type, then the group; entries are numbered as
+# d12_constants.FUNCTIONAL_CATEGORIES lists them
+HF_METHODS, HF_COMPOSITE = ("1", "1"), ("1", "2")
+LDA, GGA, MGGA, HYBRID, DFT_3C = ("2", "1"), ("2", "2"), ("2", "3"), ("2", "4"), ("2", "5")
+
+
+def _choose_custom_functional(planner, monkeypatch, group, index):
+    """Drive _select_custom_functional to group/entry (D3, where asked, answered no) and return the offer."""
+    _feed_input(monkeypatch, [*group, str(index), "n"])
     return planner._select_custom_functional()
 
 
@@ -94,16 +104,15 @@ def test_3c_menu_offers_the_keyword_crystal_accepted(
     """
     _, real_functional = real_3c_method_block
     assert real_functional == "HSESOL3C"          # guards the deck parse itself
-    assert _choose_custom_functional(planner, monkeypatch, "6", 6) == real_functional
+    assert _choose_custom_functional(planner, monkeypatch, DFT_3C, 5) == real_functional
 
 
 @pytest.mark.parametrize("index,expected", [
-    (1, "HF3C"),          # manual 11736
-    (2, "PBEH3C"),        # manual 11810
-    (3, "HSE3C"),         # manual 11866
-    (4, "B973C"),         # manual 11916
-    (5, "PBESOL03C"),     # manual 11996
-    (6, "HSESOL3C"),      # manual 12041
+    (1, "PBEH3C"),        # manual 11810
+    (2, "HSE3C"),         # manual 11866
+    (3, "B973C"),         # manual 11916
+    (4, "PBESOL03C"),     # manual 11996
+    (5, "HSESOL3C"),      # manual 12041
 ])
 def test_every_3c_offer_is_an_input_keyword(planner, monkeypatch, index, expected):
     """Every 3C entry must be the unhyphenated CRYSTAL keyword.
@@ -111,7 +120,7 @@ def test_every_3c_offer_is_an_input_keyword(planner, monkeypatch, index, expecte
     Prevents: the whole 3C category shipping prose names ("HF-3C", "PBEh-3C",
     "B97-3C", ...) that no CRYSTAL input parser accepts.
     """
-    offered = _choose_custom_functional(planner, monkeypatch, "6", index)
+    offered = _choose_custom_functional(planner, monkeypatch, DFT_3C, index)
     assert offered == expected
     assert "-" not in offered
 
@@ -138,6 +147,7 @@ def test_3c_selection_pins_its_parametrized_basis(
     )
     monkeypatch.setattr(planner, "_get_custom_tolerances", lambda: {})
     monkeypatch.setattr(planner, "_ask_step_spin", lambda config, **k: None)
+    monkeypatch.setattr(planner, "_ask_step_ppan", lambda config, **k: None)
     monkeypatch.setattr(planner, "_ask_step_kpoints", lambda config, **k: None)
 
     config = planner._get_advanced_opt_config()
@@ -161,6 +171,7 @@ def test_non_3c_selection_leaves_the_inherited_basis_alone(planner, monkeypatch)
     )
     monkeypatch.setattr(planner, "_get_custom_tolerances", lambda: {})
     monkeypatch.setattr(planner, "_ask_step_spin", lambda config, **k: None)
+    monkeypatch.setattr(planner, "_ask_step_ppan", lambda config, **k: None)
     monkeypatch.setattr(planner, "_ask_step_kpoints", lambda config, **k: None)
 
     config = planner._get_advanced_opt_config()
@@ -171,10 +182,10 @@ def test_non_3c_selection_leaves_the_inherited_basis_alone(planner, monkeypatch)
 # --- Minnesota meta-GGA functionals ---------------------------------------
 
 @pytest.mark.parametrize("index,expected", [
-    (1, "M06"),      # manual 10428
-    (2, "M062X"),    # manual 10431
-    (3, "M06L"),     # manual 10397
-    (4, "M06HF"),    # manual 10433
+    (9, "M06"),      # manual 10428
+    (10, "M062X"),   # manual 10431
+    (12, "M06L"),    # manual 10397
+    (11, "M06HF"),   # manual 10433
 ])
 def test_minnesota_offers_are_input_keywords(planner, monkeypatch, index, expected):
     """The Minnesota entries must be the unhyphenated CRYSTAL keywords.
@@ -182,7 +193,7 @@ def test_minnesota_offers_are_input_keywords(planner, monkeypatch, index, expect
     Prevents: `DFT / M06-2X / ENDDFT` being written verbatim by
     d12_writer.write_dft_section and rejected by CRYSTAL.
     """
-    assert _choose_custom_functional(planner, monkeypatch, "5", index) == expected
+    assert _choose_custom_functional(planner, monkeypatch, MGGA, index) == expected
 
 
 def test_quick_functional_menu_offers_m062x(planner, monkeypatch):
@@ -202,7 +213,7 @@ def test_cif_advanced_metagga_offers_m06l(planner, monkeypatch):
     -> NewCifToD12.py, written verbatim); it carried the same "M06-L" bug.
     """
     # method=DFT, category=meta-GGA, functional=M06L, basis=default, opt=default
-    _feed_input(monkeypatch, ["1", "4", "3", "1", "1"])
+    _feed_input(monkeypatch, [*MGGA, "12", "1", "1"] + [""] * 5)
     monkeypatch.setattr(planner_mod, "yes_no_prompt", lambda *a, **k: False)
 
     cif_config = planner.get_advanced_customization("OPT")
@@ -220,19 +231,19 @@ def test_hf_category_offers_rhf_not_bare_hf(planner, monkeypatch):
     `DFT / HF / ENDDFT` -- a rejected deck for a menu entry labeled
     "Hartree-Fock methods".
     """
-    assert _choose_custom_functional(planner, monkeypatch, "1", 1) == "RHF"
-    assert _choose_custom_functional(planner, monkeypatch, "1", 2) == "UHF"
+    assert _choose_custom_functional(planner, monkeypatch, HF_METHODS, 1) == "RHF"
+    assert _choose_custom_functional(planner, monkeypatch, HF_METHODS, 2) == "UHF"
 
 
 # --- D3 dispersion gate ---------------------------------------------------
 
-@pytest.mark.parametrize("category,index,functional", [
-    ("5", 2, "M062X"),      # Minnesota: not parametrized
-    ("6", 1, "HF3C"),       # 3C: correction already built in
-    ("2", 1, "SVWN"),       # LDA: not parametrized
+@pytest.mark.parametrize("group,index,functional", [
+    (MGGA, 10, "M062X"),        # Minnesota: not parametrized
+    (HF_COMPOSITE, 1, "HF3C"),  # HF-3c (under HF): correction already built in
+    (LDA, 1, "SVWN"),           # LDA: not parametrized
 ])
 def test_no_d3_offer_for_unparametrized_functionals(
-    planner, monkeypatch, category, index, functional
+    planner, monkeypatch, group, index, functional
 ):
     """-D3 must not be offered for functionals CRYSTAL has not parametrized.
 
@@ -240,9 +251,11 @@ def test_no_d3_offer_for_unparametrized_functionals(
     old unconditional suffix from producing "M062X-D3" / "SVWN-D3", which
     CRYSTAL rejects; the guard used to exclude only 3C methods.
     """
-    _feed_input(monkeypatch, ["7", category, str(index)])
+    from mace.codes.crystal.d12 import d12_interactive
+    _feed_input(monkeypatch, ["7", *group, str(index)])
+    # the D3 question is mace convert's (configure_method) since WF-METHOD
     monkeypatch.setattr(
-        planner_mod, "yes_no_prompt",
+        d12_interactive, "yes_no_prompt",
         lambda *a, **k: pytest.fail(f"D3 was offered for {functional}"),
     )
 
@@ -251,21 +264,22 @@ def test_no_d3_offer_for_unparametrized_functionals(
     assert modifications["custom_functional"] == functional
 
 
-@pytest.mark.parametrize("category,index,functional", [
-    ("3", 1, "PBE"),        # manual 11103
-    ("4", 1, "B3LYP"),      # manual 11103, worked deck at 11091-11095
-    ("5", 1, "M06"),        # manual 11104
+@pytest.mark.parametrize("group,index,functional", [
+    (GGA, 2, "PBE"),        # manual 11103
+    (HYBRID, 1, "B3LYP"),   # manual 11103, worked deck at 11091-11095
+    (MGGA, 9, "M06"),       # manual 11104
 ])
 def test_d3_still_offered_for_parametrized_functionals(
-    planner, monkeypatch, category, index, functional
+    planner, monkeypatch, group, index, functional
 ):
     """The D3 offer must survive for the ten functionals that support it.
 
     Prevents the new membership gate from being over-tight and silently
     dropping dispersion for PBE/B3LYP/M06 users.
     """
-    _feed_input(monkeypatch, ["7", category, str(index)])
-    monkeypatch.setattr(planner_mod, "yes_no_prompt", lambda *a, **k: True)
+    from mace.codes.crystal.d12 import d12_interactive
+    _feed_input(monkeypatch, ["7", *group, str(index)])
+    monkeypatch.setattr(d12_interactive, "yes_no_prompt", lambda *a, **k: True)
 
     modifications = planner._get_method_modifications()
 

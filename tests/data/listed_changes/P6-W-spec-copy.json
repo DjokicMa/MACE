@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "id": "P6-W-spec-copy",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "P6-W",
+  "title": "the spec copy saved with a plan can be run again; older copies are accepted",
+  "what_changes": "mace/workflow/spec.py build_plan writes workflow_configs/spec_<id>/spec.json in the form validate_spec reads (template or sequence, execution without null values, label/description only when set); validate_spec reads an older copy's template plus the template's own sequence, and null execution values as not given.",
+  "upgrading": "The copy of a workflow spec MACE saves with each plan (`workflow_configs/spec_<id>/spec.json`) can now be run again with `mace workflow --spec`, and copies saved by older versions are accepted too.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "answered_at": "2026-10-30T15:22:37.622Z",
+    "quote": "B17 isnt there fermi in OPT and SP and so on, so any prior workflow likely has at least a calculation that reports fermi prior, though the preference should be BAND/DOSS then SP then OPT for sourcing that value. Otherwise the other 3 bugs should be fixed",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round B17 (:102); the workstation orchestrator's session c540d610-82ee-4bb1-86f0-4611de001c0d, Marcus's fourth-round answer, uuid 364bdafb-143c-4421-9f94-eb094727c3c6 (RECORD-3-4)"
+  },
+  "golden": {
+    "item_05": [
+      "basic_opt-cif@launch",
+      "basic_opt-cif@plan",
+      "basic_opt-d12@launch",
+      "basic_opt-d12@plan",
+      "charge_analysis-cif@launch",
+      "charge_analysis-cif@plan",
+      "charge_analysis-d12@launch",
+      "charge_analysis-d12@plan",
+      "combined_analysis-cif@launch",
+      "combined_analysis-cif@plan",
+      "combined_analysis-d12@launch",
+      "combined_analysis-d12@plan",
+      "complete-cif@launch",
+      "complete-cif@plan",
+      "complete-d12@launch",
+      "complete-d12@plan",
+      "double_opt-cif@launch",
+      "double_opt-cif@plan",
+      "double_opt-d12@launch",
+      "double_opt-d12@plan",
+      "full_electronic-cif@launch",
+      "full_electronic-cif@plan",
+      "full_electronic-d12@launch",
+      "full_electronic-d12@plan",
+      "opt_sp-cif@launch",
+      "opt_sp-cif@plan",
+      "opt_sp-d12@launch",
+      "opt_sp-d12@plan",
+      "opt_sp_freq-cif@launch",
+      "opt_sp_freq-cif@plan",
+      "opt_sp_freq-d12@launch",
+      "opt_sp_freq-d12@plan",
+      "transport_analysis-cif@launch",
+      "transport_analysis-cif@plan",
+      "transport_analysis-d12@launch",
+      "transport_analysis-d12@plan"
+    ]
+  },
+  "cases": [
+    {
+      "id": "opt-sp",
+      "kind": "constructed",
+      "call": "listed_p6w:respec",
+      "text": "{\"template\": \"opt_sp\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "error": "give template or sequence, not both"
+      },
+      "expect": {
+        "runs_again": true,
+        "error": null
+      }
+    },
+    {
+      "id": "transport-analysis",
+      "kind": "constructed",
+      "call": "listed_p6w:respec",
+      "text": "{\"template\": \"transport_analysis\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "error": "give template or sequence, not both"
+      },
+      "expect": {
+        "runs_again": true,
+        "error": null
+      }
+    },
+    {
+      "id": "sequence",
+      "kind": "constructed",
+      "call": "listed_p6w:respec",
+      "text": "{\"sequence\": [\"OPT\", \"SP\", \"BAND\"]}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "error": "execution.max_jobs must be a whole number of 1 or more"
+      },
+      "expect": {
+        "runs_again": true,
+        "error": null
+      }
+    },
+    {
+      "id": "tau",
+      "kind": "constructed",
+      "call": "listed_p6w:respec",
+      "text": "{\"sequence\": [\"OPT\", \"SP\", \"TRANSPORT\"], \"steps\": {\"TRANSPORT_3\": {\"overrides\": {\"relaxation_time\": \"auto\"}}}}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "error": "execution.max_jobs must be a whole number of 1 or more"
+      },
+      "expect": {
+        "runs_again": true,
+        "error": null
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/database/materials.py create_material_id_from_file; mace/database/populate_completed_jobs.py distinct_material_id",
+      "why": "not touched: the scan takes the step folder's recorded material before them (B17 (c))"
+    },
+    {
+      "site": "mace/workflow/engine.py extract_core_material_name",
+      "why": "not touched (validated name rule)"
+    },
+    {
+      "site": "the CRYSTAL job-script templates (submitcrystal23.sh, submit_prop.sh)",
+      "why": "not touched"
+    },
+    {
+      "site": "Crystal_d3/CRYSTALOptToD3.py (its trusted_fermi_au calls, transport_fermi_or_refuse)",
+      "why": "not touched: both _generate_d3 routes pick up trusted_fermi_au's new reader unchanged"
+    },
+    {
+      "site": "mace/submission/local_run.py workflow_tree",
+      "why": "kept: `mace run --track` still refuses below a folder with workflow folders (the option as sent)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "machine W, dev node, wsbox: cases at 680ef743 (before) and the branch (expect)",
+    "golden": "slot 1, dev-amd24, --only 3,4,5,9,10,12,16 at a7eb1afa and 680ef743 on one node: base changed 0; branch changed 455 (item_03 334, item_05 36, item_09 11, item_10 1, item_16 73), items 4 and 12 same"
+  }
+}

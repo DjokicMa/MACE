@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "sequence": [
+    "OPT",
+    "SP",
+    "ELASTIC"
+  ],
+  "steps": {
+    "ELASTIC_3": {
+      "overrides": {
+        "elastic_settings": {
+          "mode": "ELAPIEZO",
+          "numderiv": 5
+        }
+      }
+    }
+  }
+}

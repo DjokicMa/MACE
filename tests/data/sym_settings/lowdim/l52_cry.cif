@@ -1,0 +1,28 @@
+data_l52_cry
+_cell_length_a 6.1
+_cell_length_b 6.1
+_cell_length_c 20.0
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90.0
+_symmetry_space_group_name_H-M 'P 4/n'
+_symmetry_Int_Tables_number 85
+loop_
+_symmetry_equiv_pos_as_xyz
+'x,y,z'
+'-x,-y,-z'
+'-y+1/2,x,z'
+'y+1/2,-x,-z'
+'-x+1/2,-y+1/2,z'
+'x+1/2,y+1/2,-z'
+'y,-x+1/2,z'
+'-y,x+1/2,-z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.4210000000 0.5430000000 0.5450000000
+N2 N 0.6620000000 0.3170000000 0.4700000000
+O3 O 0.9830000000 0.1210000000 0.5175000000

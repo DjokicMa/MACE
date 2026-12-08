@@ -1,0 +1,10 @@
+ *                               CRYSTAL23                                     *
+ *                      public : 1.0.1 - October 2022                          *
+...
+ TWO-SIDED PLANE GROUP N. 80          :  P 6/M M M       
+...
+ ATOMS IN THE ASYMMETRIC UNIT    1 - ATOMS IN THE UNIT CELL:    2
+     ATOM                 X/A                 Y/B             Z(ANGSTROM)
+ *******************************************************************************
+      1 T   6 C     3.333333333333E-01 -3.333333333333E-01  0.000000000000E+00
+      2 F   6 C    -3.333333333333E-01  3.333333333333E-01  0.000000000000E+00

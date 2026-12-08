@@ -233,6 +233,7 @@ def test_space_group_from_content_matches_reading_the_file(outputs):
 
 def test_detectors_match_their_regex(outputs):
     from mace.phonopy_bridge.parent import output_dimensionality
+    from mace.codes.crystal import dimensionality as crystal_dimensionality
     from mace.utils import calc_detection, crystal_errors, ion_fragments
 
     def old_count(text):
@@ -256,15 +257,6 @@ def test_detectors_match_their_regex(outputs):
                         return cls, pattern, raw.strip()
         return None
 
-    def old_dimensionality(text):
-        for marker, dim in ((" CRYSTAL CALCULATION", 3), (" SLAB CALCULATION", 2),
-                            (" POLYMER CALCULATION", 1), (" MOLECULAR CALCULATION", 0),
-                            (" HELIX CALCULATION", 1)):
-            if re.search(r"^" + marker + r"\s*$", text, re.M):
-                return dim
-        m = re.search(r"^\s*([0-3])D - ", text, re.M)
-        return int(m.group(1)) if m else None
-
     texts = list(outputs) + [(p, p.read_text(errors='ignore')) for p in _corpus("TRANSPORT/*.out")]
     for path, text in texts:
         assert ion_fragments.mulliken_electron_count(text) == old_count(text), path.name
@@ -272,7 +264,8 @@ def test_detectors_match_their_regex(outputs):
             (calc_detection._TRANSPORT_OUTPUT_LINE.search(text) is not None), path.name
         m = crystal_errors.classify(text)
         assert (m and (m.cls, m.pattern, m.line)) == old_classify(text), path.name
-        assert output_dimensionality(text) == old_dimensionality(text), path.name
+        # the one shared reader (P4-C2's listed change: no longer the banner alone)
+        assert output_dimensionality(text) == crystal_dimensionality.from_text(text)[0], path.name
     assert any(calc_detection.is_transport_output(t) for _, t in texts)
 
 

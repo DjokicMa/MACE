@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "id": "NAMES-C2A-build-names",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-c2a",
+ "title": "A database build names the outputs of one name that hold different structures by their folders",
+ "what_changes": "1.1.6 called the first output of a name NiO and filed every later output of that name under it unless the formula or a known space group differed (graphene joined diamond); the others got NiO_<folder>. mace/core/names.py and mace/database/populate_completed_jobs.py now name the outputs of one name in one pass: outputs shown to hold one structure (names_join.same_material) are one material, and outputs of different structures, or not shown to be one, are each named by their folder (NiO_A, NiO_B, NiO_C) whatever order they are found in; mace analyze --extract-properties without --register keeps them apart too. A material already in a database keeps its id.",
+ "upgrading": "A database build now names outputs of one name that hold different structures `NiO_A` and `NiO_B` in any order and keeps apart those not shown to be one structure, where 1.1.6 called the first `NiO` and joined the rest unless the formula or space group differed; existing ids are kept.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.w9.EH.md section F (v), row 4"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "diamond-graphene-hbn",
+   "kind": "repo",
+   "call": "listed_uxr2_w9:build_names",
+   "text": "2-dense-3d/diamond/SP/diamond_sp,3-slab-2d/graphene/SP/graphene_sp,3-slab-2d/hBN/SP/hBN_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "ids": {
+     "A": "NiO",
+     "B": "NiO",
+     "C": "NiO_C"
+    }
+   },
+   "expect": {
+    "exit": 0,
+    "ids": {
+     "A": "NiO_A",
+     "B": "NiO_B",
+     "C": "NiO_C"
+    }
+   }
+  },
+  {
+   "id": "hbn-graphene-diamond",
+   "kind": "repo",
+   "call": "listed_uxr2_w9:build_names",
+   "text": "3-slab-2d/hBN/SP/hBN_sp,3-slab-2d/graphene/SP/graphene_sp,2-dense-3d/diamond/SP/diamond_sp",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "ids": {
+     "A": "NiO",
+     "B": "NiO_B",
+     "C": "NiO_C"
+    }
+   },
+   "expect": {
+    "exit": 0,
+    "ids": {
+     "A": "NiO_A",
+     "B": "NiO_B",
+     "C": "NiO_C"
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a material already in a database",
+   "why": "keeps its id (an incremental build adds to it)"
+  },
+  {
+   "site": "outputs of one name shown to hold one structure",
+   "why": "one material, as in 1.1.6"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "measured by the adapter at b2eb67b9e with the tip's tests/helpers.py and tests/listed_uxr2_w9.py laid over (2026-11-30 19:50Z): {A: NiO, B: NiO, C: NiO_C} and {A: NiO, B: NiO_B, C: NiO_C}; the same as NAMES-c2a's logs/p1-116.txt",
+  "commits": "NAMES-c2a 540d0db08, c24bc0c15, e355c0844, 1456f5156, ad99b437c, 74719c1ab, 5622187b4, merged in wave 9",
+  "tests": [
+   "tests/test_names_records_build.py"
+  ],
+  "sentence": "S-59"
+ }
+}

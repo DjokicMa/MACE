@@ -1,0 +1,15 @@
+Builder asset stub (tests/gui/test_bld_api.py, BUILDER BK86)
+
+A stand-in for a fetched Builder asset bundle such as Ketcher. The test copies these files into its own
+XDG_DATA_HOME as <data dir>/mace-tool/builder/<tool>/ and writes the bundle manifest next to them:
+
+    {"schema": "mace.builder.assets/1", "tool": "<tool>", "version": "<version>",
+     "files": {"<relative path>": "<sha256 hex>"}}
+
+The GUI serves the files at {prefix}builder-assets/<tool>/<cap>/<path> under its asset security policy.
+
+- index.html: the framed page; it loads stub.js only.
+- stub.js: loads stub.wasm through fetch and WebAssembly.instantiateStreaming, starts a Worker from a
+  blob: URL made from worker.js, and reports both to the framing page through postMessage.
+- worker.js: the worker; it posts one message back.
+- stub.wasm: the smallest valid WebAssembly module (8 bytes: the magic "\0asm" and version 1).

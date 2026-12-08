@@ -26,8 +26,7 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-import d3_config as C  # noqa: E402
+from mace.codes.crystal.d3 import d3_config as C  # noqa: E402
 
 pytest.importorskip("numpy")
 
@@ -125,7 +124,9 @@ def test_1d_takes_its_bands_by_index_on_every_route(tmp_path):
     r, rec, window = _opt2d3(sp)
     assert rec == ["1855", "3", "12"] and window is None, (r.stdout + r.stderr)[-2000:]
     assert "the deck covers bands 3 to 12 instead (a 1D material: by band index" in (r.stdout + r.stderr)
-    assert "reach E_F+16.6 eV" in (r.stdout + r.stderr)
+    # E_F -0.14252 Ha, the final SCF block's VBM, which the suite's BAND run prints too
+    # (polyacetylene/BAND/polyacetylene_band.out:142 "ENERGY RANGE (A.U.) ... EFERMI  -0.14252")
+    assert "reach E_F+17.2 eV" in (r.stdout + r.stderr)
     r, enter, _ = _opt2d3(sp, answers="\n" * 40)
     assert enter == rec and "Use bands 3 to 12 by index instead? [Y/n]: " in (r.stdout + r.stderr)
     assert "Conduction bands above the highest occupied band [5]: " in (r.stdout + r.stderr)
@@ -163,12 +164,24 @@ def test_3d_2d_window_moves_into_gaps_with_a_band_run(tmp_path, name):
     r, rec, (bmi, bma) = _opt2d3(sp)
     from mace.utils.fermi_level import sibling_band_extents
     extents = sibling_band_extents(sp)[2]
-    assert "The window's bounds moved outward into band gaps" in (r.stdout + r.stderr)
+    if name == "hBN":
+        # E_F -0.23963 Ha, the final SCF block's VBM, which the suite's BAND run prints too
+        # (hBN/BAND/hBN_band.out:149 "ENERGY RANGE (A.U.) ... EFERMI  -0.23963"): E_F+15 eV lies inside a
+        # continuum with no gap within 5 eV, so the window is kept (the 3D/2D rule)
+        assert "The window's bounds are inside bands, with no gap near" in (r.stdout + r.stderr)
+        assert "kept" in (r.stdout + r.stderr)
+    else:
+        assert "The window's bounds moved outward into band gaps" in (r.stdout + r.stderr)
     assert all(not (lo < bmi < hi or lo < bma < hi) for lo, hi in extents if hi - lo > 0) or "kept" in (r.stdout + r.stderr)
     alone = _run_folder(tmp_path / "solo" / "alone", name, band=False)
     r, rec2, (bmi2, bma2) = _opt2d3(alone)
     assert rec2 == ["1750", "-1", "-1"] and "not checked against the bands" in (r.stdout + r.stderr)
-    assert bmi < bmi2 and bma >= bma2 and int(rec[0]) > 1750                             # never narrowed
+    if name == "hBN":
+        # never narrowed: kept, around the BAND run's 5-decimal EFERMI beside it, the SCF's VBM alone
+        # (-0.23963315 Ha, hBN_sp.out), so the bounds may differ by that rounding (under 1e-5 Ha)
+        assert bmi <= bmi2 + 1e-5 and bma >= bma2 - 1e-5
+    else:
+        assert bmi < bmi2 and bma >= bma2 and int(rec[0]) > 1750                         # never narrowed
     assert "--doss-conduction-bands" not in (r.stdout + r.stderr)
     r, rec3, _ = _opt2d3(alone, "--doss-conduction-bands", "8")
     assert rec3 == rec2 and "does not use it" in (r.stdout + r.stderr)

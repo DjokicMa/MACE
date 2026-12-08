@@ -1,0 +1,167 @@
+{
+ "schema": 1,
+ "id": "NAMES-S56-case-folded-names",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-d1a, NAMES-c1b, NAMES-b1",
+ "title": "File names that differ only in case count as one name",
+ "what_changes": "1.1.6 wrote nio.cif and NiO.cif side by side (one file on a file system that ignores case) and recorded projB/nio.d12 as a material nio beside NiO. Now the names are one: opt2cif and opt2d3 add each one's folder (nio_A.cif, NiO_B.cif), and a tracked run named nio joins NiO only on proof, else nio_projB with one line. mace workflow adds each one's folder too (nio_a, NiO_b; NAMES-b1). The record gains the commits of NAMES-d2 and e1 when they land: complete then.",
+ "upgrading": "File names that differ only in case (`nio.cif`, `NiO.cif`) count as one name: each gets its folder added. 1.1.6 ran them as `nio` and `NiO`, which is one folder on a file system that ignores case.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answer 4; the wording delegated by round 238 (S-56)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "opt2cif-case-folded-names",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "opt2cif . --output-dir cifs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "A/nio.out"
+     ],
+     [
+      "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.out.xz",
+      "B/NiO.out"
+     ]
+    ],
+    "glob": "cifs/*.cif"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "cifs/NiO.cif",
+     "cifs/nio.cif"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "cifs/NiO_B.cif",
+     "cifs/nio_A.cif"
+    ]
+   }
+  },
+  {
+   "id": "submit-track-case-folded-names",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:tracked",
+   "text": "nio.d12 beside a material NiO",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "steps": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "projA/NiO.d12",
+      null
+     ],
+     [
+      "tests/data/handoff_structures/nio_afm.d12",
+      "projB/nio.d12",
+      null
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "projC/nio.d12",
+      null
+     ]
+    ]
+   },
+   "before": {
+    "ids": {
+     "projA/NiO.d12": "NiO",
+     "projB/nio.d12": "nio",
+     "projC/nio.d12": "nio"
+    },
+    "notes": []
+   },
+   "expect": {
+    "ids": {
+     "projA/NiO.d12": "NiO",
+     "projB/nio.d12": "nio_projB",
+     "projC/nio.d12": "NiO"
+    },
+    "notes": [
+     "Note: projB/nio.d12 is not the structure of the material NiO (C, 8 atoms; here NiO, 12 atoms): recorded as nio_projB; its files keep the name nio"
+    ]
+   }
+  },
+  {
+   "id": "workflow-case-folded-names",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:workflow",
+   "text": "case",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "make": [
+     [
+      "a/nio.cif",
+      "rocksalt"
+     ],
+     [
+      "b/NiO.cif",
+      "highP"
+     ]
+    ],
+    "files": [
+     "a/nio.cif",
+     "b/NiO.cif"
+    ]
+   },
+   "before": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "NiO",
+     "nio"
+    ],
+    "jobs": 2
+   },
+   "expect": {
+    "exit": [
+     0,
+     0
+    ],
+    "runs": [
+     "NiO_b",
+     "nio_a"
+    ],
+    "jobs": 2
+   }
+  }
+ ],
+ "not_changed": [],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "round 246 answer 4",
+  "commits": "d1a: the fold in e4b6b2476, fd035c0d4, test b4a71169e, merged in f874bf242; c1b: 762d96c92/c0f057b80, 031455661/7790b7c63, merged in d1a15c248; NAMES-b1's workflow names, merged in e53e0d78f; d2, e1 later",
+  "tests": [
+   "tests/test_names_tools_opt2cif.py",
+   "tests/test_names_tools_opt2d3.py",
+   "tests/test_names_join_routes.py",
+   "tests/test_names_workflow_cif.py"
+  ],
+  "sentence": "S-56"
+ }
+}

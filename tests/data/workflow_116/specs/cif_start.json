@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "cif",
+    "files": [
+      "in/diamond_opt.cif"
+    ]
+  },
+  "sequence": [
+    "OPT",
+    "SP"
+  ],
+  "steps": {
+    "OPT_1": {
+      "settings_file": "cif_start.OPT_1.json",
+      "overrides": {
+        "basis_set": "DEF2-TZVP"
+      }
+    }
+  }
+}

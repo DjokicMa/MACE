@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "UX-POLISH-lammps-vacuum-label",
+  "status": "listed",
+  "phase": "P2-B",
+  "wp": "UX-POLISH",
+  "title": "LAMMPS calls the space between the atoms and a non-periodic box face \"Vacuum\", the word QE and CRYSTAL use",
+  "what_changes": "The LAMMPS setting lammps.box_margin is labeled \"Vacuum\" (it read \"Box margin\") in Calculation Setup, the mace convert --code lammps walk (\"LAMMPS Vacuum (Å) [...]\") and the MCP schema; its flag --lammps-box-margin, its key, its help (\"space between the atoms and each non-periodic box face\") and every written input are unchanged. Settings › Editor's \"Vacuum gap\" row is a different setting (the gap the editor gives a built structure) and keeps its text.",
+  "upgrading": "LAMMPS's box gap setting is labeled \"Vacuum\" (it read \"Box margin\"); its flag --lammps-box-margin is unchanged.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-07",
+    "quote": "Yes, same contract (Recommended)",
+    "answered_at": "2026-11-07T02:04:00Z",
+    "source": "Round 69 item 2, 2026-11-07: \"CRYSTAL default lines and labels: should the CRYSTAL GUI pane read like QE/LAMMPS? CLI and decks stay unchanged either way.\" -> \"Yes, same contract (Recommended)\" (readable labels, one word for one setting across the codes)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "slab-label",
+      "kind": "repo",
+      "call": "listed_ux_polish:lammps_box_gap",
+      "text": "",
+      "text_file": null,
+      "args": [2],
+      "kwargs": {},
+      "note": "hBN-like 2D: the gap is asked for the non-periodic face",
+      "before": {"label": "Box margin", "flag": "--lammps-box-margin", "units": "Å"},
+      "expect": {"label": "Vacuum", "flag": "--lammps-box-margin", "units": "Å"}
+    }
+  ],
+  "not_changed": [
+    {"site": "mace/gui/static/js/lazy/settings_schema.js structure.vacuumGap", "why": "the editor's gap for a built structure, another setting"},
+    {"site": "--lammps-box-margin", "why": "the flag and the key stay, so saved options and scripts read as before"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {"before": "tests/data/ux/lammps_hbn_md.txt and the LAMMPS DOM pins show the label; no LAMMPS golden input folder moves (the label is not written)."}
+}

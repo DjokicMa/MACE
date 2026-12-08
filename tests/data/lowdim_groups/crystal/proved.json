@@ -1,0 +1,888 @@
+{
+"crystal": "CRYSTAL23 public 1.0.1 (October 2022)",
+"date": "2026-11-18",
+"pass_line": "each species' printed atoms number the group's order and are its orbit under lowdim_groups' operations (1e-5 A); lowdim_groups.find on CRYSTAL's printed atoms returns the group with no move",
+"decks": "three species (H, He, Li) at (1.3, 2.9, 4.7), (2.1, -1.7, 3.3), (-3.1, 0.9, 1.9) A; a chain: a = 5.0 A, x = 0.13, 0.29, 0.41 of a",
+"point": {
+"1": {
+"run": "rp_01",
+"order": 1,
+"orbit_misfit": 0.0,
+"find_no_move": true,
+"rerun": "rp_01b",
+"note": "three atoms lie in a plane (C_s for the finder); with a fourth species the finder returns group 1 with no move"
+},
+"2": {
+"run": "rp_02",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"3": {
+"run": "rp_03",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"4": {
+"run": "rp_04",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"5": {
+"run": "rp_05",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"6": {
+"run": "rp_06",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"7": {
+"run": "rp_07",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"8": {
+"run": "rp_08",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"9": {
+"run": "rp_09",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"10": {
+"run": "rp_10",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"11": {
+"run": "rp_11",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"12": {
+"run": "rp_12",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"13": {
+"run": "rp_13",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"14": {
+"run": "rp_14",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"15": {
+"run": "rp_15",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"16": {
+"run": "rp_16",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"17": {
+"run": "rp_17",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"18": {
+"run": "rp_18",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"19": {
+"run": "rp_19",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"20": {
+"run": "rp_20",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"21": {
+"run": "rp_21",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"22": {
+"run": "rp_22",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"23": {
+"run": "rp_23",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"24": {
+"run": "rp_24",
+"order": 16,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"25": {
+"run": "rp_25",
+"order": 3,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"26": {
+"run": "rp_26",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"27": {
+"run": "rp_27",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"28": {
+"run": "rp_28",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"29": {
+"run": "rp_29",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"30": {
+"run": "rp_30",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"31": {
+"run": "rp_31",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"32": {
+"run": "rp_32",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"33": {
+"run": "rp_33",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"34": {
+"run": "rp_34",
+"order": 6,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"35": {
+"run": "rp_35",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"36": {
+"run": "rp_36",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"37": {
+"run": "rp_37",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"38": {
+"run": "rp_38",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"39": {
+"run": "rp_39",
+"order": 12,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"40": {
+"run": "rp_40",
+"order": 24,
+"orbit_misfit": 4.9e-12,
+"find_no_move": true
+},
+"41": {
+"run": "rp_41",
+"order": 12,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"42": {
+"run": "rp_42",
+"order": 24,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"43": {
+"run": "rp_43",
+"order": 24,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"44": {
+"run": "rp_44",
+"order": 24,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"45": {
+"run": "rp_45",
+"order": 48,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"46": {
+"run": "rp_46",
+"order": 60,
+"orbit_misfit": 6.5e-12,
+"find_no_move": true
+},
+"47": {
+"run": "rp_47",
+"order": 120,
+"orbit_misfit": 6.5e-12,
+"find_no_move": true
+}
+},
+"rod": {
+"1": {
+"run": "rr_01",
+"order": 1,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"2": {
+"run": "rr_02",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"3": {
+"run": "rr_03",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"4": {
+"run": "rr_04",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"5": {
+"run": "rr_05",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"6": {
+"run": "rr_06",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"7": {
+"run": "rr_07",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"8": {
+"run": "rr_08",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"9": {
+"run": "rr_09",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"10": {
+"run": "rr_10",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"11": {
+"run": "rr_11",
+"order": 2,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"12": {
+"run": "rr_12",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"13": {
+"run": "rr_13",
+"order": 4,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"14": {
+"run": "rr_14",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"15": {
+"run": "rr_15",
+"order": 4,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"16": {
+"run": "rr_16",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"17": {
+"run": "rr_17",
+"order": 4,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"18": {
+"run": "rr_18",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"19": {
+"run": "rr_19",
+"order": 4,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"20": {
+"run": "rr_20",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"21": {
+"run": "rr_21",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"22": {
+"run": "rr_22",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"23": {
+"run": "rr_23",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"24": {
+"run": "rr_24",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"25": {
+"run": "rr_25",
+"order": 4,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"26": {
+"run": "rr_26",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"27": {
+"run": "rr_27",
+"order": 4,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"28": {
+"run": "rr_28",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"29": {
+"run": "rr_29",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"30": {
+"run": "rr_30",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"31": {
+"run": "rr_31",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"32": {
+"run": "rr_32",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"33": {
+"run": "rr_33",
+"order": 4,
+"orbit_misfit": 2.2e-16,
+"find_no_move": true
+},
+"34": {
+"run": "rr_34",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"35": {
+"run": "rr_35",
+"order": 4,
+"orbit_misfit": 2.2e-16,
+"find_no_move": true
+},
+"36": {
+"run": "rr_36",
+"order": 4,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"37": {
+"run": "rr_37",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"38": {
+"run": "rr_38",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"39": {
+"run": "rr_39",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"40": {
+"run": "rr_40",
+"order": 8,
+"orbit_misfit": 2.2e-16,
+"find_no_move": true
+},
+"41": {
+"run": "rr_41",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"42": {
+"run": "rr_42",
+"order": 8,
+"orbit_misfit": 2.2e-16,
+"find_no_move": true
+},
+"43": {
+"run": "rr_43",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"44": {
+"run": "rr_44",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"45": {
+"run": "rr_45",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"46": {
+"run": "rr_46",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"47": {
+"run": "rr_47",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"48": {
+"run": "rr_48",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"49": {
+"run": "rr_49",
+"order": 8,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"50": {
+"run": "rr_50",
+"order": 8,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"51": {
+"run": "rr_51",
+"order": 16,
+"orbit_misfit": 0.0,
+"find_no_move": true
+},
+"52": {
+"run": "rr_52",
+"order": 16,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"53": {
+"run": "rr_53",
+"order": 16,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"54": {
+"run": "rr_54",
+"order": 16,
+"orbit_misfit": 1.7e-16,
+"find_no_move": true
+},
+"55": {
+"run": "rr_55",
+"order": 3,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"56": {
+"run": "rr_56",
+"order": 3,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"57": {
+"run": "rr_57",
+"order": 3,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"58": {
+"run": "rr_58",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"59": {
+"run": "rr_59",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"60": {
+"run": "rr_60",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"61": {
+"run": "rr_61",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"62": {
+"run": "rr_62",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"63": {
+"run": "rr_63",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"64": {
+"run": "rr_64",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"65": {
+"run": "rr_65",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"66": {
+"run": "rr_66",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"67": {
+"run": "rr_67",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"68": {
+"run": "rr_68",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"69": {
+"run": "rr_69",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"70": {
+"run": "rr_70",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"71": {
+"run": "rr_71",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"72": {
+"run": "rr_72",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"73": {
+"run": "rr_73",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"74": {
+"run": "rr_74",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"75": {
+"run": "rr_75",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"76": {
+"run": "rr_76",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"77": {
+"run": "rr_77",
+"order": 6,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"78": {
+"run": "rr_78",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"79": {
+"run": "rr_79",
+"order": 6,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"80": {
+"run": "rr_80",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"81": {
+"run": "rr_81",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"82": {
+"run": "rr_82",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"83": {
+"run": "rr_83",
+"order": 12,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"84": {
+"run": "rr_84",
+"order": 12,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"85": {
+"run": "rr_85",
+"order": 12,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"86": {
+"run": "rr_86",
+"order": 12,
+"orbit_misfit": 6.7e-12,
+"find_no_move": true
+},
+"87": {
+"run": "rr_87",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"88": {
+"run": "rr_88",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"89": {
+"run": "rr_89",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"90": {
+"run": "rr_90",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"91": {
+"run": "rr_91",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"92": {
+"run": "rr_92",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"93": {
+"run": "rr_93",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"94": {
+"run": "rr_94",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"95": {
+"run": "rr_95",
+"order": 12,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"96": {
+"run": "rr_96",
+"order": 24,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"97": {
+"run": "rr_97",
+"order": 24,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"98": {
+"run": "rr_98",
+"order": 24,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+},
+"99": {
+"run": "rr_99",
+"order": 24,
+"orbit_misfit": 5.8e-12,
+"find_no_move": true
+}
+}
+}

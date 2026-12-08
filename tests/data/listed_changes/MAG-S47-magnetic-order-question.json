@@ -1,0 +1,134 @@
+{
+ "schema": 1,
+ "id": "MAG-S47-magnetic-order-question",
+ "status": "listed",
+ "phase": "MAG",
+ "wp": "MAG-c",
+ "title": "mace convert asks Magnetic order for a structure with an element that can carry a magnetic moment",
+ "what_changes": "1.1.6 did not ask. mace convert (CRYSTAL, interactive) now asks Magnetic order for a structure holding an element of MAG-SPEC section 3.1's list, right after the default settings are taken or after the spin question answered yes; Enter (Not set) writes the deck and options file of 1.1.6, and a script piping answers needs one more empty line there. --magnetic-order not-set, --batch and a saved options file skip the question. The workflow planner's question is MAG-f's (wave 10): the sentence is complete then.",
+ "upgrading": "`mace convert` and the workflow planner now ask \"Magnetic order\" for a structure with an element that can carry a magnetic moment (Enter, \"Not set\", writes the 1.1.6 input), so a piped answer script needs one more empty line there; `--magnetic-order not-set`, `--batch` and a saved options file skip the question.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1a\n2a",
+  "answered_at": "2026-11-25T16:00:00Z",
+  "question": "Item 2 of the magnetic-order set's questions: the Upgrading sentence of the Magnetic order question",
+  "source": "Marcus Djokic, 2026-11-25 16:00Z, round 236 (MARCUS_RULINGS.md), item 2: (a), approved as written (S-47)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "convert-nio-enter-path",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:piped",
+   "text": "",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "answers": 80,
+    "look": [
+     "Select Magnetic order (1-6) [1]: "
+    ],
+    "glob": "**/*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "NiO_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     true
+    ],
+    "files": [
+     "NiO_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  },
+  {
+   "id": "convert-nio-not-set-asks-nothing",
+   "kind": "repo",
+   "call": "listed_uxr2_w7:piped",
+   "text": "--magnetic-order not-set",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "answers": 80,
+    "look": [
+     "Select Magnetic order (1-6) [1]: "
+    ],
+    "glob": "**/*.d12"
+   },
+   "before": {
+    "exit": 2,
+    "seen": [
+     false
+    ],
+    "files": []
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "NiO_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  },
+  {
+   "id": "planner-asks-magnetic-order",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/workflow/planner.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "def ask_magnetic_order(self) -> None:",
+     "self.ask_magnetic_order()"
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ],
+   "note": "the planner asks the question; Enter plans as before: tests/test_mag_f_planner.py, tests/test_names_workflow_steps.py (eleven answers)"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "diamond and every CIF without such an element",
+   "why": "not asked (no transcript case's CIF triggers it)"
+  },
+  {
+   "site": "--batch, --magnetic-order not-set, a saved options file",
+   "why": "ask nothing"
+  },
+  {
+   "site": "Enter (Not set)",
+   "why": "the deck and options file of a run without the question"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "MAG-c step 0 (a): the Enter path at the base writes the same deck and options file and asks nothing (2026-11-28 14:35Z); 1.1.6 had no --magnetic-* flag",
+  "commits": "test 7522bf425, fix 5849a30c3 (MAG-c row 4; the flags 6b0fe7a5c), merged in 6d504f0b4",
+  "tests": [
+   "tests/test_mag_c_question.py",
+   "tests/test_mag_c_convert_cli.py"
+  ],
+  "sentence": "S-47",
+  "planner": "the workflow planner's question: MAG-f, merged in the pair of waves 10 and 11; the planner's transcript tests/data/ux/planner_nio_magnetic.txt"
+ }
+}

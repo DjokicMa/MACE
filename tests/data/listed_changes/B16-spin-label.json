@@ -1,0 +1,607 @@
+{
+ "schema": 1,
+ "id": "B16-spin-label",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "FIX-PLOT",
+ "title": "A spin-polarized run with identical spin-up and spin-down bands reads \"non-magnetic\", never \"closed shell\"",
+ "what_changes": "Plotting/ipBANDS_V2.spin_state: two spin blocks that are bit-equal are (\"identical\", 0.0), a spin-polarized run whose spins agree (non-magnetic), as two blocks within 10 meV already were; \"closed\" is only a run with no beta block read (one spin block, NSPIN 1: CRYSTAL writes one block for a closed-shell run, tests/fixtures/gui_parity/mgo_doss.*). The GUI's band payload (mace.gui.results.band_data) then has spin_identical true, down None (one set drawn, as before), and every label follows: the legend key \"α = β (non-magnetic)\" for one set of bands or a DOS drawn as alpha + beta one-sided (bandfig.js closedWords, plotly_bands.band_figure, gallery._draw_panel/_legend, ipDOS_V2's legend), the GUI's note \"spin-polarized · α = β, identical (non-magnetic)\" when the largest difference is 0 (help: \"α and β are identical\"), mace plotting's lines (ipBANDS_V2.spin_line: \"Spin up and down are identical (non-magnetic): one set drawn\"; bandos_cli._say_spin \"spin-polarized, α = β, identical (non-magnetic): one set drawn\"). \"α = β (closed shell)\" stays for a one-block run (spinKeys/spin_keys fallback). The drawing does not change: the same traces, colors and line styles.",
+ "upgrading": "A spin-polarized run whose spin-up and spin-down bands are identical (MACE's default spin-polarized setting on a non-magnetic material) is labeled 'α = β (non-magnetic)' in the GUI and `mace plotting`, and its note says 'identical (non-magnetic)'. Only a run computed without spin (one spin block) reads 'closed shell'.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "a",
+  "answered_at": "2026-10-30T15:03:05Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md:74 (third round, B16; applied as \"identical (non-magnetic)\"); audit/SUMMARY.md B15"
+ },
+ "golden": {
+  "item_17": [
+   "suite__1-porous__SOD__BAND__SOD_band.BAND.DAT.xz@band",
+   "suite__1-porous__SOD__BAND__SOD_band.f25.xz@band",
+   "suite__2-dense-3d__diamond__BAND__diamond_band.BAND.DAT.xz@band",
+   "suite__2-dense-3d__diamond__BAND__diamond_band.f25.xz@band",
+   "suite__3-slab-2d__graphene__BAND__graphene_band.BAND.DAT.xz@band",
+   "suite__3-slab-2d__graphene__BAND__graphene_band.f25.xz@band",
+   "suite__3-slab-2d__hBN__BAND__hBN_band.BAND.DAT.xz@band",
+   "suite__3-slab-2d__hBN__BAND__hBN_band.f25.xz@band",
+   "suite__4-polymer-1d__polyacetylene__BAND__polyacetylene_band.BAND.DAT.xz@band",
+   "suite__4-polymer-1d__polyacetylene__BAND__polyacetylene_band.f25.xz@band",
+   "BAND__1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1DEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1DEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1DEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1DEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1DEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1DEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1DEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1DEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1DEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-1Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-1Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-2EC-2DEC-1FEC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-3EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-3EMS-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-3EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-3EMS-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-3EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-3EMS-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-3EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-3EMS-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-3EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-3EMS-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4EC-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4EC-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4Sulfolane-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4Sulfolane-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4Sulfolane-conf3_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4Sulfolane-conf4_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-4Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-4Sulfolane-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-6EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-6EC-conf1_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-6EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-6EC-conf2_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1LiFSI-6EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__1LiFSI-6EC-conf5_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__2_dia2_opt_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__2_dia2_opt_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__3_4_2T1-CA_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__3_4_2T1-CA_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__3_4_2T10-CA_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__3_4_2T10-CA_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__3_4_2T11-CA_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__3_4_2T11-CA_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__3_4_2T13-CA_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__3_4_2T15-CA_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__3_4_2T9-CA_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__3_4_2T9-CA_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__3_dia3_opt_rev1_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__3_dia3_opt_rev1_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__4LG_2x2_ABAB_opt_HSESOL3C_optimized_band.BAND.DAT@band",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.BAND.DAT@band",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.f25@band",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.BAND.DAT@band",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.f25@band",
+   "BAND__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.BAND.DAT@band",
+   "BAND__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.f25@band",
+   "BAND__4LG_FSI_TopMiddleBottom_2x2_ABAB_band.BAND.DAT@band",
+   "BAND__4LG_FSI_TopMiddleBottom_2x2_ABAB_band.f25@band",
+   "BAND__4LG_FSI_TopMiddle_2x2_ABAB_band.BAND.DAT@band",
+   "BAND__Ag4Br2S_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__Ag4Br2S_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__Ag4Cl2S_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__Ag4Cl2S_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__Ag4Cl2Se_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__Ag4Cl2Se_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__LiFSI_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__LiFSI_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__PbCuSeCl_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__PbCuSeCl_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.f25@band",
+   "BAND__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.BAND.DAT@band",
+   "BAND__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_CRYSTAL_SP_symm_HSESOL3C_SOLDEF2MSVP_band.f25@band",
+   "BAND__Ti2O4Pb3Se3_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.BAND.DAT@band",
+   "BAND__Ti2O4Pb3Se3_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized_band.f25@band"
+  ]
+ },
+ "cases": [
+  {
+   "id": "suite-band-SOD",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/1-porous/SOD/BAND/SOD_band.BAND.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, UNRESTRICTED OPEN SHELL, the two spin blocks bit-equal",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": null,
+    "cli_line": "Spin up and down are identical (non-magnetic): one set drawn"
+   }
+  },
+  {
+   "id": "suite-band-diamond",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/2-dense-3d/diamond/BAND/diamond_band.BAND.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, UNRESTRICTED OPEN SHELL, the two spin blocks bit-equal",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": null,
+    "cli_line": "Spin up and down are identical (non-magnetic): one set drawn"
+   }
+  },
+  {
+   "id": "suite-band-graphene",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/3-slab-2d/graphene/BAND/graphene_band.BAND.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, UNRESTRICTED OPEN SHELL, the two spin blocks bit-equal",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)",
+     "same bands: no gap at E<sub>F</sub>"
+    ],
+    "mpl_key": null,
+    "cli_line": "Spin up and down are identical (non-magnetic): one set drawn"
+   }
+  },
+  {
+   "id": "suite-band-hBN",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/3-slab-2d/hBN/BAND/hBN_band.BAND.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, UNRESTRICTED OPEN SHELL, the two spin blocks bit-equal",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": null,
+    "cli_line": "Spin up and down are identical (non-magnetic): one set drawn"
+   }
+  },
+  {
+   "id": "suite-band-polyacetylene",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/4-polymer-1d/polyacetylene/BAND/polyacetylene_band.BAND.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, UNRESTRICTED OPEN SHELL, the two spin blocks bit-equal",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": null,
+    "cli_line": "Spin up and down are identical (non-magnetic): one set drawn"
+   }
+  },
+  {
+   "id": "constructed-band-nspin1",
+   "kind": "constructed",
+   "call": "listed_fix_plot:spin_label",
+   "text": "constructed:nspin1",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the suite diamond's BAND.DAT reduced to its first spin block, header NSPIN 1: a run without spin",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   },
+   "expect": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": null,
+    "cli_line": null
+   }
+  },
+  {
+   "id": "suite-dos-SOD",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/1-porous/SOD/DOSS/SOD_doss.DOSS.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, the beta block alpha's mirror: alpha + beta drawn one-sided",
+   "before": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": [
+     "α = β (non-magnetic)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   }
+  },
+  {
+   "id": "suite-dos-diamond",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.DOSS.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, the beta block alpha's mirror: alpha + beta drawn one-sided",
+   "before": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": [
+     "α = β (non-magnetic)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   }
+  },
+  {
+   "id": "suite-dos-4LG_AA",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.DOSS.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a magnetic run: drawn mirrored, its keys unchanged",
+   "before": {
+    "state": "polarized",
+    "spin_identical": false,
+    "legend_key": [
+     "spin up (α)",
+     "spin down (β)"
+    ],
+    "mpl_key": [
+     "spin up (α)",
+     "spin down (β)"
+    ],
+    "cli_line": "Spin: spin-polarized, drawn mirrored"
+   },
+   "expect": {
+    "state": "polarized",
+    "spin_identical": false,
+    "legend_key": [
+     "spin up (α)",
+     "spin down (β)"
+    ],
+    "mpl_key": [
+     "spin up (α)",
+     "spin down (β)"
+    ],
+    "cli_line": "Spin: spin-polarized, drawn mirrored"
+   }
+  },
+  {
+   "id": "suite-dos-graphene",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/3-slab-2d/graphene/DOSS/graphene_doss.DOSS.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, the beta block alpha's mirror: alpha + beta drawn one-sided",
+   "before": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": [
+     "α = β (non-magnetic)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   }
+  },
+  {
+   "id": "suite-dos-hBN",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/3-slab-2d/hBN/DOSS/hBN_doss.DOSS.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, the beta block alpha's mirror: alpha + beta drawn one-sided",
+   "before": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": [
+     "α = β (non-magnetic)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   }
+  },
+  {
+   "id": "suite-dos-polyacetylene",
+   "kind": "suite",
+   "call": "listed_fix_plot:spin_label",
+   "text": "examples/suite/4-polymer-1d/polyacetylene/DOSS/polyacetylene_doss.DOSS.DAT.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "NSPIN 2, the beta block alpha's mirror: alpha + beta drawn one-sided",
+   "before": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   },
+   "expect": {
+    "state": "identical",
+    "spin_identical": true,
+    "legend_key": [
+     "α = β (non-magnetic)"
+    ],
+    "mpl_key": [
+     "α = β (non-magnetic)"
+    ],
+    "cli_line": "Spin: spin-polarized, alpha = beta (non-magnetic), total alpha + beta drawn, drawn one-sided"
+   }
+  },
+  {
+   "id": "repo-dos-mgo-closed-shell",
+   "kind": "repo",
+   "call": "listed_fix_plot:spin_label",
+   "text": "tests/fixtures/gui_parity/mgo_doss.DOSS.DAT.gz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a real CRYSTAL23 RESTRICTED CLOSED SHELL DOSS run: header NSPIN 1, one block",
+   "before": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: closed shell, drawn one-sided"
+   },
+   "expect": {
+    "state": "closed",
+    "spin_identical": false,
+    "legend_key": [
+     "α = β (closed shell)"
+    ],
+    "mpl_key": [
+     "α = β (closed shell)"
+    ],
+    "cli_line": "Spin: closed shell, drawn one-sided"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the drawing (traces, colors, line styles; one set of bands for a non-magnetic run)",
+   "why": "labels only"
+  },
+  {
+   "site": "Plotting/ipBANDS_V2.SPIN_IDENTICAL_EV (10 meV)",
+   "why": "the tolerance for two blocks that differ in CRYSTAL's last digit is unchanged"
+  },
+  {
+   "site": "mace.plotting.presets.dos_spin_polarized",
+   "why": "the DOS already splits by NSPIN and the mirror test"
+  },
+  {
+   "site": "materials.db (the extractor's spin_polarized from UNRESTRICTED OPEN SHELL)",
+   "why": "already says spin-polarized; the labels now agree with it"
+  },
+  {
+   "site": "the band payload's key spin_polarized",
+   "why": "keeps its meaning (alpha differs from beta), spin_identical says a non-magnetic spin-polarized run"
+  },
+  {
+   "site": "item 19",
+   "why": "records transport_data/bz_data/kpath_info, not band or DOS data"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "suite": "the 5 suite BAND runs: NSPIN 2, UNRESTRICTED OPEN SHELL, alpha and beta blocks bit-equal (read 'closed shell' before)",
+  "corpus": "step 0 (dev-amd20, 680ef743): 144 corpus band ids whose GUI payload moves (two bit-equal blocks); no RESTRICTED CLOSED SHELL BAND run with two equal blocks",
+  "closed_shell_layout": "mgo_doss (RESTRICTED CLOSED SHELL): DOSS.DAT header NSPIN 1, one block per projection in its fort.25"
+ }
+}

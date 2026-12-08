@@ -19,9 +19,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-from d12_writer import write_scf_section  # noqa: E402
+from mace.codes.crystal.d12.d12_writer import write_scf_section  # noqa: E402
 
 SUBMIT_SH = REPO_ROOT / "mace" / "submission" / "submitcrystal23.sh"
 

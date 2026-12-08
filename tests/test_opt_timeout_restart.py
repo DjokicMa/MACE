@@ -9,8 +9,8 @@ OPTINFO.DAT and is resubmitted from the start.
 
 Output markers are checked against the real OPT corpus; truncated copies of a
 real output stand in for the two kinds of kill. SLURM is faked with the
-limits measured on MSU HPCC (7 days on mendoza_q, 14 on mendoza_q_long with
--A mendoza_q_long).
+limits measured on MSU HPCC (7 days on lab_q, 14 on lab_q_long with
+-A lab_q_long).
 """
 import re
 import shutil
@@ -155,14 +155,14 @@ def test_scratch_dir_comes_from_the_job_script(monkeypatch, tmp_path):
 
 # ------------------------------------------------------------ fake SLURM
 
-HPCC_PARTITIONS = {"mendoza_q": "7-00:00:00", "mendoza_q_long": "14-00:00:00",
+HPCC_PARTITIONS = {"lab_q": "7-00:00:00", "lab_q_long": "14-00:00:00",
                    "general-long": "7-00:00:00", "general-short": "04:00:00"}
 
 
 class FakeSlurm:
     """sbatch --test-only / scontrol / sacctmgr as measured on MSU HPCC: the
-    account routes the job (-A mendoza_q_long -> mendoza_q_long, otherwise
-    mendoza_q), and a walltime over the partition's MaxTime is refused."""
+    account routes the job (-A lab_q_long -> lab_q_long, otherwise
+    lab_q), and a walltime over the partition's MaxTime is refused."""
 
     def __init__(self, assoc_maxwall=""):
         self.calls = []
@@ -174,7 +174,7 @@ class FakeSlurm:
             t = cmd[cmd.index("-t") + 1]
             script = Path(cmd[-1]).read_text()
             acct = slurm_limits.script_account(script) or "general"
-            part = "mendoza_q_long" if acct == "mendoza_q_long" else "mendoza_q"
+            part = "lab_q_long" if acct == "lab_q_long" else "lab_q"
             if slurm_limits.parse_walltime(t) > slurm_limits.parse_walltime(HPCC_PARTITIONS[part]):
                 return subprocess.CompletedProcess(cmd, 1, "", "allocation failure: Requested "
                                                    "time limit is invalid (missing or exceeds some limit)\n")
@@ -182,7 +182,7 @@ class FakeSlurm:
                 cmd, 0, "", f"sbatch: Job 17781763 to start at 2026-10-10T23:17:35 a using 32 "
                             f"processors on nodes vim-001 in partition {part}\n")
         if cmd[0] == "scontrol":
-            if "-a" not in cmd:     # mendoza_q* are hidden partitions on HPCC
+            if "-a" not in cmd:     # lab_q* are hidden partitions on HPCC
                 return subprocess.CompletedProcess(cmd, 1, "", f"Partition {cmd[-2]} not found\n")
             p = cmd[-2]
             return subprocess.CompletedProcess(
@@ -197,7 +197,7 @@ def unreachable(cmd, cwd=None):
     return None
 
 
-def job_script(tmp_path, walltime, account="mendoza_q # or general", name="job"):
+def job_script(tmp_path, walltime, account="lab_q # or general", name="job"):
     p = tmp_path / f"{name}.sh"
     p.write_text("#!/bin/bash --login\n#SBATCH -J job\n#SBATCH -o job-%J.o\n"
                  f"#SBATCH --ntasks=32\n#SBATCH -A {account}\n#SBATCH -N 1\n"
@@ -229,7 +229,7 @@ def new_time(res):
     return re.search(r"#SBATCH -t (\S+)", res["fixed_job_script"].read_text()).group(1)
 
 
-def test_seven_day_job_on_mendoza_q_stays_at_seven_days(engine, tmp_path, capsys, monkeypatch):
+def test_seven_day_job_on_lab_q_stays_at_seven_days(engine, tmp_path, capsys, monkeypatch):
     # An OPT that can continue (a non-OPT at the limit is not resubmitted at
     # all - see test_opt_restart_abort.py).
     killed = cut_before(corpus(DIA_OUT).read_text(errors="ignore"), "OPTIMIZATION - POINT    3")
@@ -267,18 +267,18 @@ def test_refusal_not_about_time_is_not_read_as_the_limit(engine, tmp_path):
                           runner=qos_refuses_everything)
     assert new_time(res) == "1-00:00:00"
 
-def test_mendoza_q_long_may_go_to_fourteen_days(engine, tmp_path):
+def test_lab_q_long_may_go_to_fourteen_days(engine, tmp_path):
     fake = FakeSlurm()
-    res = recover_timeout(engine, tmp_path, job_script(tmp_path, "7-00:00:00", "mendoza_q_long"),
+    res = recover_timeout(engine, tmp_path, job_script(tmp_path, "7-00:00:00", "lab_q_long"),
                           runner=fake)
     assert new_time(res) == "14-00:00:00"
     # Never moved to another account or partition.
-    assert "#SBATCH -A mendoza_q_long" in res["fixed_job_script"].read_text()
+    assert "#SBATCH -A lab_q_long" in res["fixed_job_script"].read_text()
     assert not any("-p" in c or "-A" in c for c in fake.calls if c[0] == "sbatch")
 
 
-def test_mendoza_q_long_caps_at_fourteen_days(engine, tmp_path):
-    res = recover_timeout(engine, tmp_path, job_script(tmp_path, "10-00:00:00", "mendoza_q_long"))
+def test_lab_q_long_caps_at_fourteen_days(engine, tmp_path):
+    res = recover_timeout(engine, tmp_path, job_script(tmp_path, "10-00:00:00", "lab_q_long"))
     assert new_time(res) == "14-00:00:00"
 
 
@@ -298,10 +298,10 @@ def test_association_maxwall_tightens_the_partition_limit(engine, tmp_path):
 
 
 def test_account_and_partition_directives_parse():
-    s = "#SBATCH -A mendoza_q # or general\n#SBATCH --partition=a,b\n"
-    assert slurm_limits.script_account(s) == "mendoza_q"
+    s = "#SBATCH -A lab_q # or general\n#SBATCH --partition=a,b\n"
+    assert slurm_limits.script_account(s) == "lab_q"
     assert slurm_limits.script_partitions(s) == ["a", "b"]
-    assert slurm_limits.script_account("#SBATCH --account mendoza_q_long\n") == "mendoza_q_long"
+    assert slurm_limits.script_account("#SBATCH --account lab_q_long\n") == "lab_q_long"
     assert slurm_limits.parse_walltime("UNLIMITED") is None
     assert slurm_limits.parse_walltime("14-00:00:00") == 14 * 86400
 

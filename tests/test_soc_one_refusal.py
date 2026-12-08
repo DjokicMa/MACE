@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("ase", reason="CIF parsing needs ase")
-import basis_library  # noqa: E402
-import NewCifToD12  # noqa: E402
-import soc_ecp  # noqa: E402
-from d12_constants import DEFAULT_TOLERANCES  # noqa: E402
+from mace.codes.crystal.d12 import basis_library  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES  # noqa: E402
 
 AGBR = """data_AgBr
 _symmetry_space_group_name_H-M 'F m -3 m'
@@ -95,7 +95,7 @@ def test_saved_settings_store_a_bundled_library_by_name():
 
 
 def test_opt2d12_template_saves_the_library_by_name():
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
     assert M.options_for_template({"basis_set": str(TZ) + "/"})["basis_set"] == \
         "full.basis.triplezeta"
 

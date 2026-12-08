@@ -7,7 +7,7 @@ X and X_1 are equivalent there.
 """
 import pytest
 
-from d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
+from mace.codes.crystal.d3.d3_kpoints import get_extended_bravais, get_seekpath_full_kpath, seekpath_data
 
 P_CUBIC = [195, 198, 200, 201, 205, 207, 208, 212, 213, 215, 218, 221, 222, 223, 224]
 

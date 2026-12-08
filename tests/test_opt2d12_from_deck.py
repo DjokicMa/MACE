@@ -41,7 +41,7 @@ def calc_of(text):
 def geometry(path):
     import contextlib
     import io
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
     with contextlib.redirect_stdout(io.StringIO()):
         p = CrystalInputParser(str(path)).parse()
     cell = {k: round(v, 6) if v is not None else None for k, v in (p.get("cell_parameters") or {}).items()}
@@ -201,7 +201,7 @@ def test_a_line2_kind_used_as_an_edit_is_refused(tmp_path, edit):
 
 
 def test_deck_parent_refusal_keeps_the_line2_kind_and_refuses_its_edit_reuse(tmp_path):
-    import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
     mol = tmp_path / "m.d12"
     mol.write_text("water\nMOLECULE\n1\n2\n8 0 0 0\n1 0.9 0 0\nEND\nBASISSET\nSTO-3G\nEND\n")
     assert M.deck_parent_refusal(str(mol)) is None

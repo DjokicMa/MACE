@@ -45,6 +45,7 @@ def _crystal_0d_cube(path):
 
 
 def test_orbital_cube_is_a_molecule_with_a_blue_red_lobe_pair(h2o_orbital_cube):
+    pytest.importorskip("skimage", reason="isosurfaces need scikit-image")
     cube = ccp.CubeFile(str(h2o_orbital_cube))
     assert cube.is_molecule and cube.structure_label() == "molecule"
     fig = ccp.plot_isosurface_plotly(cube, opacity=0.5)
@@ -60,6 +61,7 @@ def test_orbital_cube_is_a_molecule_with_a_blue_red_lobe_pair(h2o_orbital_cube):
 
 
 def test_crystal_molecule_density_gets_one_surface(tmp_path):
+    pytest.importorskip("skimage", reason="isosurfaces need scikit-image")
     cube = ccp.CubeFile(str(_crystal_0d_cube(tmp_path / "mol_DENS.CUBE")))
     assert cube.is_molecule and not cube.is_2d
     assert len(ccp.default_iso_values(cube)) == 1

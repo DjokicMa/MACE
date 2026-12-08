@@ -39,15 +39,14 @@ import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
 pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
-import NewCifToD12  # noqa: E402
-from d12_constants import DEFAULT_TOLERANCES  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 DIA_CIF = DATA / "1_dia_opt_BULK_OPTGEOM_symm.cif"
-EXTERNAL_BASIS = REPO_ROOT / "Crystal_d12" / "basis_sets" / "full.basis.triplezeta"
+EXTERNAL_BASIS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets" / "full.basis.triplezeta"
 
 # A real deck the user ran on the HPCC: external (full.basis.triplezeta) basis,
 # so it shows the block-1 boundary this writer has to reproduce.
@@ -181,7 +180,7 @@ def test_hf_external_deck_round_trips_through_the_project_parser(tmp_path):
     populated basis block was parsed as empty and any downstream regeneration
     silently dropped it.
     """
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
     lines = write_deck(
         tmp_path,
@@ -214,17 +213,26 @@ def test_spinlock_only_written_with_an_open_shell_hamiltonian(tmp_path):
     "SPINLOCK / <n> <cycles>" with no UHF and no DFT/SPIN anywhere in the deck.
     Manual L1873-1876 requires an open shell Hamiltonian (UHF or DFT/SPIN) for
     a spin-polarized solution, and L9867 rules out ROHF as an alternative.
+    A spin-polarized HF-3c/HFsol-3c deck is written UHF (manual p. 131, as
+    opt2d12 writes it; seventh round "3 fix"), so it keeps its lock.
     """
     spin = dict(is_spin_polarized=True, spinlock=2)
 
-    for hf_method, basis in [("RHF", "POB-TZVP-REV2"), ("HF3C", "MINIX"),
-                             ("HFSOL3C", "SOLMINIX")]:
+    lines = write_deck(tmp_path, "spin_RHF.d12", method="HF", hf_method="RHF",
+                       basis_set="POB-TZVP-REV2", **spin)
+    assert "SPINLOCK" not in lines, "RHF deck locks spin without UHF/SPIN"
+    assert "UHF" not in lines and "SPIN" not in lines
+
+    for hf_method, basis in [("HF3C", "MINIX"), ("HFSOL3C", "SOLMINIX")]:
         lines = write_deck(
             tmp_path, f"spin_{hf_method}.d12",
             method="HF", hf_method=hf_method, basis_set=basis, **spin
         )
-        assert "SPINLOCK" not in lines, f"{hf_method} deck locks spin without UHF/SPIN"
-        assert "UHF" not in lines and "SPIN" not in lines
+        assert lines[lines.index("BASISSET"):lines.index("BASISSET") + 5] == ["BASISSET", basis, "UHF", hf_method, "END"]
+        assert lines.index("UHF") < lines.index("SPINLOCK") and "SPIN" not in lines
+        closed = write_deck(tmp_path, f"closed_{hf_method}.d12", method="HF", hf_method=hf_method,
+                            basis_set=basis, is_spin_polarized=False, spinlock=2)
+        assert "UHF" not in closed and "SPINLOCK" not in closed
 
     # the two Hamiltonians that CAN carry it must be untouched
     uhf = write_deck(tmp_path, "spin_UHF.d12", method="HF", hf_method="UHF", **spin)

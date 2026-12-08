@@ -109,7 +109,7 @@ def _setup_result(base, w, st):
 
 @needs_ase
 def test_write_decks_now_never_writes_through_a_symlink(served):
-    """"Write decks now" runs the printed CLI command. A deck name that is
+    """Write Input (write_decks) runs the printed CLI command. A deck name that is
     already a symbolic link in the output folder (planted by someone else in
     a shared folder) is refused: the file it points to is unchanged, and no
     deck is moved in."""

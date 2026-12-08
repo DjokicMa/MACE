@@ -97,13 +97,16 @@ def test_forces_fc_frequencies_and_thermal_match_phonopy(tmp_path, monkeypatch):
     tp = yaml.safe_load((d / "thermal_properties.yaml").read_text())
     row = [r for r in tp["thermal_properties"] if abs(r["temperature"] - 300) < 1e-9][0]
     ref.run_mesh(100.0)
-    ref.run_thermal_properties(t_min=300, t_max=300)
-    assert abs(row["heat_capacity"] - ref.get_thermal_properties_dict()["heat_capacity"][0]) < 1e-6
-    # Against the CLI number: the symfc-projector symmetrization lands on 47.14695 with
-    # numpy 2.5 and on the unsymmetrized 47.14611 with numpy 2.4 (same phonopy/symfc);
-    # 2e-5 relative, so the CLI value is held to 1e-3 and the same-environment API
-    # oracle above to 1e-6.
-    assert abs(row["heat_capacity"] - REF_CV_300) < 1e-3
+    # The three acoustic modes at Gamma are zero by the acoustic sum rule; computed, they
+    # are +-1e-7 THz of noise whose signs depend on the CPU (F456-223: two positive on
+    # dev-intel18's AVX-512, none on dev-amd20), and phonopy sums a mode above its cutoff.
+    # The oracle leaves them out by a cutoff of 1e-3 THz: every other mode of this
+    # 31x31x31 mesh is above 0.1 THz.
+    ref.run_thermal_properties(t_min=300, t_max=300, cutoff_frequency=1e-3)
+    assert abs(row["heat_capacity"] - ref.thermal_properties.heat_capacity[0]) < 1e-6
+    # Against the CLI number: phonopy's command line counted all three acoustic modes
+    # there (each R/31**3 = 2.791e-4 J/K/mol), so the determined value is 3 R/31**3 below.
+    assert abs(row["heat_capacity"] - (REF_CV_300 - 3 * 8.31446261815324 / 31 ** 3)) < 1e-6
 
 
 def test_force_sets_equal_phonopys(tmp_path, monkeypatch):

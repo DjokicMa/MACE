@@ -1,0 +1,145 @@
+{
+ "schema": 1,
+ "id": "U-351-converter-statuses",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "Exit statuses of CRYSTAL's converters (mace opt2cif, mace opt2d12 --directory, mace convert --batch)",
+ "what_changes": "mace opt2cif ended with 0 when an output failed to convert and when it found none; mace opt2d12 --directory on a missing folder ended with a traceback and 1; mace convert --batch without its options file ended with 1. Now: mace opt2cif 1 when an output that should convert failed, 2 when it finds none, 0 otherwise (a properties output is reported as skipped and does not count); mace opt2d12 --directory on a missing folder 2 with one line; mace convert --batch without its options file 2 with one line.",
+ "upgrading": "`mace opt2cif`: 1 when an output fails to convert, 2 when it finds none; a properties output is skipped and does not count. `mace opt2d12 --directory` on a missing folder and `mace convert --batch` without its options file: 2.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "for 1 im not sure exactly what you mean here and also why dont the figures ands tuff follow the theme and display settings?\nFor 2, i dont really care at all ever about specific wording of this kind of stuff, just make sure its not too verbose but also properly coveys the changes clearly.\nFor 3 i dont see why we cant track a mace run job at the very least when it is done and so on?",
+  "answered_at": "2026-11-25T16:15:00Z",
+  "question": "The plot export question, the exit-status sentences, a typed --track without a database",
+  "source": "Marcus Djokic, 2026-11-25 16:15Z, round 238 (MARCUS_RULINGS.md), item 2: the wording delegated, standing; the six groups of exit-status changes accepted (S-20c)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "opt2cif-none-found",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2cif .",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "seen": []
+   },
+   "expect": {
+    "exit": 2,
+    "seen": []
+   }
+  },
+  {
+   "id": "opt2cif-a-failed-output",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2cif .",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "diamond_sp.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "cut_sp.out",
+      60
+     ]
+    ]
+   },
+   "before": {
+    "exit": 0,
+    "seen": []
+   },
+   "expect": {
+    "exit": 1,
+    "seen": []
+   }
+  },
+  {
+   "id": "convert-batch-no-options",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert --batch",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 1,
+    "seen": []
+   },
+   "expect": {
+    "exit": 2,
+    "seen": []
+   }
+  },
+  {
+   "id": "convert-batch-options-file-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert --batch --options_file nosuch.json",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 1,
+    "seen": []
+   },
+   "expect": {
+    "exit": 2,
+    "seen": []
+   }
+  },
+  {
+   "id": "opt2d12-directory-missing",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d12 --directory missingdir",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 1,
+    "seen": []
+   },
+   "expect": {
+    "exit": 2,
+    "seen": []
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace opt2cif when only properties outputs give no CIF",
+   "why": "0, as before (now \"skipped\")"
+  },
+  {
+   "site": "other load errors of mace convert --batch",
+   "why": "their text and status 1"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "briefs/UXR2/S20-TABLE.md rows 28 to 32 (measured at 1.1.6 and the tip); the cases' before are the wave base's",
+  "commits": "test cfa8a59a2, fix 7aa847f9c; the words 4df1f8351, 362c88c37 (UXR2-y), merged in 98ef3e8b3",
+  "tests": [
+   "tests/test_uxr2_y_converter_statuses.py"
+  ],
+  "exit_status": [
+   "mace opt2cif DIR, an output that should convert failed: 1.1.6 0, after 1 (row 28)",
+   "mace opt2cif DIR, only properties outputs: 1.1.6 0, after 0, now \"skipped\" (row 29)",
+   "mace opt2cif, nothing found: 1.1.6 0, after 2 (row 30)",
+   "mace convert --batch without cif2d12_options.json (an empty folder, a CIF beside it, --cif_dir, --options_file nosuch.json): 1.1.6 1, after 2 (row 31)",
+   "mace opt2d12 --directory <missing>: 1.1.6 1 with a traceback, after 2 (row 32)"
+  ],
+  "sentence": "S-20c"
+ }
+}

@@ -119,7 +119,7 @@ def test_label_with_no_coordinates_writes_no_deck(tmp_path, monkeypatch):
     """A label CRYSTAL23 does not know for the lattice (W is fcc, the parent
     is simple cubic) and MACE has no coordinates for: no deck, rather than
     the old placeholder records '0.000000 0.000000 0.000000' with ISS 0."""
-    import CRYSTALOptToD3 as d3gen
+    from mace.codes.crystal.d3 import CRYSTALOptToD3 as d3gen
     out = _stage(tmp_path, DATA / "opt_restart" / "tqb_pto.out")
     monkeypatch.setattr(d3gen.D3Generator, "_copy_wavefunction", lambda self: True)
     (tmp_path / "o").mkdir()
@@ -132,7 +132,7 @@ def test_label_with_no_coordinates_writes_no_deck(tmp_path, monkeypatch):
 def test_triclinic_labels_are_not_crystal23_labels():
     """The FREQ phonon-band writer asks the same question and turns an
     invalid label path into coordinates."""
-    from d3_kpoints import validate_kpoint_labels_for_crystal23, get_band_path_from_symmetry
+    from mace.codes.crystal.d3.d3_kpoints import validate_kpoint_labels_for_crystal23, get_band_path_from_symmetry
     for sg in (1, 2):
         path = get_band_path_from_symmetry(sg, "P")
         assert validate_kpoint_labels_for_crystal23(path, sg, "P")[0] is False

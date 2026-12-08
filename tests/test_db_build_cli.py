@@ -7,6 +7,7 @@
 The pre-change tree (for the "nothing moved by DELETE" and "unchanged
 without the flags" checks) is `git archive` of the base commit, unpacked in
 tmp at test time; nothing of it is committed."""
+import importlib.util
 import json
 import os
 import re
@@ -30,6 +31,8 @@ NEW_PROPS = ("space_group_number", "raman_intensities", "num_raman_modes",
              "scf_cycles", "scf_fmixing_percentage",
              # 1.1.6's key clean-up: new keys
              "wall_time_s", "layer_group_number", "layer_group_symbol", "transport_tensor_average",
+             # a gap read on a properties run's own k mesh (UXR2-aa row 3)
+             "band_gap_mesh_note",
              # derived properties (mace/properties) and their provenance row
              "extraction_provenance", *sorted({o.name for p in R.load().values() for o in p.outputs}))
 NEW_MARKS = ",".join("?" * len(NEW_PROPS))
@@ -205,8 +208,8 @@ def test_dry_run_classes(tmp_path):
     assert not db.exists() and not (tmp_path / "structures.db").exists() and not (d / "materials.db").exists()
     cls = _by_name(doc)
     failed = "3_dia3_opt_killed_signal9_oom.out"
-    # a failed run no calculation records: listed, not extracted (its rows had no material)
-    assert cls.pop(failed) == "skipped"
+    # a failed run no calculation records: recorded as failed, nothing extracted (FR-ROWS; 1.1.6: skipped)
+    assert cls.pop(failed) == "incomplete"
     assert set(cls.values()) == {"new"}, cls
     # without --register (--no-register; registering is the default for a
     # folder) on a fresh database: not tracked
@@ -215,8 +218,8 @@ def test_dry_run_classes(tmp_path):
                                                               "incomplete"}
     _cli(REPO_ROOT, tmp_path, "--extract-properties", str(d), "--db-path", str(db), "--register")
     cls = _by_name(_dry(tmp_path, d, db, "--no-register"))
-    # without --register a failed run is extracted, as a plain run does
-    assert cls.pop(failed) == "incomplete"
+    # the build recorded the failed run (FR-ROWS): its record is unchanged, as the others'
+    assert cls.pop(failed) == "unchanged"
     assert set(cls.values()) == {"unchanged"}, cls
     opt = d / "1_dia_opt_rev1.out"
     with open(opt, "a") as fh:                     # one byte more
@@ -298,6 +301,9 @@ def test_progress_json_stdout_is_only_json(tmp_path):
     assert "Processing complete" in p.stderr
 
 
+NO_ASE_ARRAYS = re.compile(r"⚠️  no [a-z ]+ arrays in the database: No module named 'ase' [(]the reader needs it[)]")
+
+
 def test_without_the_new_flags_stdout_matches_the_base_tree(tmp_path, base_tree):
     d = _folder(tmp_path, sum(DIA.values(), []))
     a = _cli(base_tree, tmp_path, "--extract-properties", str(d), "--db-path", str(tmp_path / "a.db")).stdout
@@ -319,9 +325,17 @@ def test_without_the_new_flags_stdout_matches_the_base_tree(tmp_path, base_tree)
                       "the accurate m_c / m_d are effective_mass_*")
         # without ase the base tree printed its warning on stdout; it is on stderr now
         # this tree's note on outputs without a calculation record is new
+        # without ase this tree says which arrays the reader could not store (checked below; 5.3 b: the packages)
         return [ln for ln in t.splitlines() if "Materials processed" not in ln and "ASE not available" not in ln
-                and "no calculation record" not in ln]
+                and "no calculation record" not in ln and not NO_ASE_ARRAYS.fullmatch(ln)
+                # the base tree's column line for the database it just made: a new database says nothing now
+                and "Adding input_settings_json column" not in ln]
     assert norm(a) == norm(b)
+    said = [ln for ln in b.splitlines() if NO_ASE_ARRAYS.fullmatch(ln)]
+    if importlib.util.find_spec("ase") is None:
+        assert said == ["⚠️  no geometry arrays in the database: No module named 'ase' (the reader needs it)"], said
+    else:
+        assert said == [], said
     assert "Advanced analysis: insulator classification" in b
     assert "Advanced analysis: semimetal" not in b
     total = lambda t: int(re.search(r"Total properties extracted: (\d+)", t).group(1))   # noqa: E731

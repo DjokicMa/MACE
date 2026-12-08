@@ -1,0 +1,349 @@
+{
+ "grid": [
+  "Regular Calculations",
+  [
+   "1",
+   "SP",
+   false
+  ],
+  [
+   "2",
+   "OPT",
+   false
+  ],
+  [
+   "3",
+   "MD",
+   false
+  ]
+ ],
+ "sections": [
+  {
+   "id": "structure",
+   "label": "Structure",
+   "rows": [
+    {
+     "label": "Atoms across a cell boundary",
+     "line": "Default 1 - touching · MACE",
+     "options": [
+      [
+       null,
+       "1 - touching",
+       false
+      ],
+      [
+       null,
+       "2 - nearest",
+       false
+      ],
+      [
+       null,
+       "3 - off",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Contact margin",
+     "line": "Default 2.5 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Supercell",
+     "line": "Not set: the smallest the force field's bonded terms need",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Supercell bond stretch",
+     "line": "Not set: 1.1",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Vacuum",
+     "line": "Not set: vdW cutoff + 2 Å",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "method",
+   "label": "Method",
+   "rows": [
+    {
+     "label": "Force field",
+     "line": "Default 1 - UFF4MOF · MACE",
+     "options": [
+      [
+       "Classical force fields",
+       "1 - UFF4MOF",
+       false
+      ],
+      [
+       "Classical force fields",
+       "2 - UFF",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Magnetic order",
+     "line": null,
+     "options": [
+      [
+       null,
+       "Not applicable",
+       false
+      ],
+      [
+       null,
+       "1 - Nonmagnetic",
+       false
+      ],
+      [
+       null,
+       "2 - Ferromagnetic",
+       false
+      ],
+      [
+       null,
+       "3 - Antiferromagnetic",
+       false
+      ],
+      [
+       null,
+       "4 - Ferrimagnetic",
+       false
+      ],
+      [
+       null,
+       "5 - Custom",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "vdW cutoff",
+     "line": "Default 12.5 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "vdW switching width",
+     "line": "Default 1.5 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "md",
+   "label": "Molecular dynamics",
+   "rows": [
+    {
+     "label": "Temperature",
+     "line": "Default 298.15 K · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Time step",
+     "line": "Default 1 fs · LAMMPS default",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Steps",
+     "line": "Default 1000 · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Thermostat",
+     "line": "Default 1 - Langevin (stochastic) · MACE",
+     "options": [
+      [
+       null,
+       "1 - Langevin (stochastic)",
+       false
+      ],
+      [
+       null,
+       "2 - Nosé-Hoover",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Damping time",
+     "line": "Default 100 fs · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Initial velocities",
+     "line": "Default 1 - Maxwell-Boltzmann (gaussian) · MACE (LAMMPS: Uniform)",
+     "options": [
+      [
+       null,
+       "1 - Maxwell-Boltzmann (gaussian)",
+       false
+      ],
+      [
+       null,
+       "2 - Uniform",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Random seed",
+     "line": "Not set: a new seed, recorded in the run",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Save every",
+     "line": "Default 10 steps · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "MSER batch size",
+     "line": "Default 5 · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Fewest batches for equilibration",
+     "line": "Default 4 · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "Options file (JSON)",
+   "label": null,
+   "rows": [],
+   "switch": null
+  }
+ ],
+ "steps": [
+  "1Structure",
+  "2Settings",
+  "3Save"
+ ],
+ "top": [
+  {
+   "label": "Code",
+   "options": [
+    [
+     "Gaussian-type orbitals (DFT/HF)",
+     "CRYSTAL23",
+     false
+    ],
+    [
+     "Plane waves (DFT)",
+     "Quantum ESPRESSO",
+     false
+    ],
+    [
+     "Classical force fields (MD)",
+     "LAMMPS",
+     false
+    ]
+   ]
+  },
+  {
+   "label": "Dimensionality",
+   "options": [
+    [
+     null,
+     "1 - 3D (bulk)",
+     false
+    ],
+    [
+     null,
+     "2 - 2D (slab) (detected)",
+     false
+    ],
+    [
+     null,
+     "3 - 1D (polymer)",
+     false
+    ],
+    [
+     null,
+     "4 - 0D (molecule)",
+     false
+    ]
+   ]
+  },
+  {
+   "label": "Ensemble",
+   "options": [
+    [
+     null,
+     "1 - NVE (microcanonical) (not available)",
+     true
+    ],
+    [
+     null,
+     "2 - NVT (canonical)",
+     false
+    ],
+    [
+     null,
+     "3 - NPT (isothermal-isobaric) (not available)",
+     true
+    ],
+    [
+     null,
+     "4 - NPH (isoenthalpic-isobaric) (not available)",
+     true
+    ],
+    [
+     null,
+     "5 - μVT (grand canonical) (not available)",
+     true
+    ],
+    [
+     null,
+     "6 - NμPT (osmotic) (not available)",
+     true
+    ]
+   ]
+  }
+ ]
+}

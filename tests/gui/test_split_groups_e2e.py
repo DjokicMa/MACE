@@ -2,7 +2,7 @@
 a fresh profile, generic CRYSTAL23 fixtures (tests/fixtures/gui_parity) and,
 where the corpus is present, a real density/potential pair:
 
-- E11-a: an IR spectrum and an optimization open; View › Editor Groups ›
+- E11-a: an IR spectrum and an optimization open; Window › Editor Groups ›
   Split Editor Right: the spectrum stays left, the structure goes right, both
   draw; a click on a peak opens that mode in the right group;
 - E11-b: a tab dragged onto the right half of the editor splits it;
@@ -172,9 +172,12 @@ def test_ir_spectrum_beside_its_structure_and_a_peak_opens_the_mode_there(fresh)
         except AssertionError:
             continue
     H.wait(drv, "const s = window.__mace.plotView && window.__mace.plotView.state(); return s && s.drawn && s.peaks > 0", 90)
+    # the Explorer draws its list again when files?details=1 answers (about 2.5 s on this folder since the setting
+    # rows of the symmetry line), and a click in that window landed on the row beside it (F456-205): wait for it
+    H.wait(drv, "const d = window.MACE.state.details; return !!d && Object.keys(d).length > 0", 60)
     click_file(drv, "parity/water_opt.out")
     H.wait(drv, "const d = window.__mace.activeDoc(); return d && d.path === 'parity/water_opt.out'", 60)
-    menu(drv, "View", "Editor Groups", "view.splitRight")
+    menu(drv, "Window", "Editor Groups", "view.splitRight")
     wait_side(drv, "return p && p.docs().some((d) => d.path === 'parity/water_opt.out')")
     assert [d["path"] for d in main_docs(drv)] == ["parity/water_freq_IRSPEC.DAT"]
     assert [d["path"] for d in side_docs(drv)] == ["parity/water_opt.out"]
@@ -238,8 +241,8 @@ def test_link_cameras_turns_both_views(fresh):
     drv.execute_script("window.__maceGroups.openToSide('structures/Si.cif')")
     wait_side(drv, "const a = p.active(); return a && a.path === 'structures/Si.cif' && !!p.viewer()")
     click(drv, drv.find_element(By.CSS_SELECTOR, "#viewer-main"))             # the left group gets the focus
-    menu(drv, "View", "Editor Groups", "view.linkCameras")
-    H.wait(drv, "return window.__maceGroups.linked()", 5)
+    menu(drv, "Window", "Editor Groups", "view.linkCameras")
+    H.wait(drv, "return window.__maceGroups.linked()")              # the harness default: late under load
     q0 = drv.execute_script("return window.MACE.state.viewers['viewer-main'].getView().slice(4)")
     H.drag(drv, H.viewer_canvas(drv), [(150, 150), (210, 150), (270, 160)], button=2)      # a right-drag orbits
     time.sleep(0.5)
@@ -251,8 +254,8 @@ def test_link_cameras_turns_both_views(fresh):
     assert all(abs(a - b) < 1e-6 for a, b in zip(qa, qb)), (qa, qb)
     # each keeps its own zoom: the translations differ where the cells differ
     # unlinked: turning the right view leaves the left one alone
-    menu(drv, "View", "Editor Groups", "view.linkCameras")
-    H.wait(drv, "return !window.__maceGroups.linked()", 5)
+    menu(drv, "Window", "Editor Groups", "view.linkCameras")
+    H.wait(drv, "return !window.__maceGroups.linked()")
     side(drv, "p.setQ([0, 0, 0.3826834, 0.9238795])")
     assert abs(side(drv, "return p.getQ()")[3] - 0.9238795) < 1e-6
     time.sleep(0.4)
@@ -341,7 +344,7 @@ def test_layout_comes_back_and_the_keyboard_moves_and_focuses(fresh):
     wait_side(drv, "return p && p.docs().some((d) => d.path === 'structures/LiF.cif')", 60)
     assert abs(drv.execute_script("return window.__maceGroups.state().ratio") - ratio) < 0.01
     # Close Group from the menu: one group again, and that is remembered too
-    menu(drv, "View", "Editor Groups", "view.closeGroup")
+    menu(drv, "Window", "Editor Groups", "view.closeGroup")
     H.wait(drv, "return !window.__maceGroups.isOpen() && !document.querySelector('.group-frame')", 10)
     no_errors(drv)
 

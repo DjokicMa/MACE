@@ -13,6 +13,7 @@
 
 The token contrast check is tests/gui/test_tokens_contrast.py (no browser).
 """
+import shutil
 import sys
 import time
 
@@ -45,11 +46,30 @@ def app(tmp_path_factory):
         write_band(root / "results")
     except ImportError:
         pass
+    _md_run(root / "md")
+    (root / "bio").mkdir()                       # a protein for the Biomolecule panel (PDB entry 1P9I, CC0 1.0)
+    shutil.copyfile(H.REPO_ROOT / "tests" / "data" / "builder_fetch" / "rcsb" / "1P9I.cif", root / "bio" / "1P9I.cif")
     a = U.start_app(tmp, root=root)
     try:
         yield a
     finally:
         U.stop_app(a)
+
+
+def _md_run(folder):
+    """A LAMMPS MD run (the committed h5-diamond-md fixture) stored in ``folder/materials.db``: the Properties tab's
+    Thermo view (REVIEW-P1-A finding 23 (d): the axe gate opens it)."""
+    import json
+    from test_codes_lammps_read import assemble
+    from mace.codes.lammps import extract, read
+    from mace.database.materials import MaterialDatabase
+    folder.mkdir()
+    log = assemble("h5-diamond-md", folder / "h5-diamond-md")
+    db = MaterialDatabase(str(folder / "materials.db"), str(folder / "structures.db"))
+    mid = json.loads(log.with_suffix(".mace.json").read_text(encoding="utf-8"))["material_id"]
+    db.create_material(mid, "X")
+    cid = db.create_calculation(mid, read.Run(log).kind, input_file=str(log.with_suffix(".lmp")), work_dir=str(log.parent))
+    extract.store(db, log, calc_id=cid)
 
 
 @pytest.fixture
@@ -60,14 +80,20 @@ def fresh(app):
     return app
 
 
-def _axe(drv, label):
+def _axe(drv, label, include=None):
     axe_mod = pytest.importorskip("axe_selenium_python")
     axe = axe_mod.Axe(drv)
     axe.inject()
-    ctx = {"exclude": AXE_EXCLUDE}
-    res = drv.execute_async_script(
-        "const done = arguments[arguments.length - 1];"
-        f"axe.run({__import__('json').dumps(ctx)}, {AXE_OPTIONS}).then((r) => done(r), (e) => done({{error: String(e)}}))")
+    ctx = {"exclude": AXE_EXCLUDE, **({"include": include} if include else {})}
+    # axe over a full page on a loaded node can take longer than WebDriver's default 30 s for a script (F1-94)
+    prev = drv.timeouts.script
+    drv.set_script_timeout(120)
+    try:
+        res = drv.execute_async_script(
+            "const done = arguments[arguments.length - 1];"
+            f"axe.run({__import__('json').dumps(ctx)}, {AXE_OPTIONS}).then((r) => done(r), (e) => done({{error: String(e)}}))")
+    finally:
+        drv.set_script_timeout(prev)
     assert "error" not in res, res
     out = []
     for v in res["violations"]:
@@ -106,6 +132,29 @@ def _theme(drv, theme):
     time.sleep(0.2)
 
 
+# the page's requests in flight and the time of the last start or end (installed once per page)
+NET_WATCH = ("if (!window.__a11yNet) { const n = window.__a11yNet = {busy: 0, t: 0}, f0 = window.fetch;"
+             " window.fetch = (...a) => { n.busy++; n.t = performance.now();"
+             " return f0(...a).finally(() => { n.busy--; n.t = performance.now(); }); }; }"
+             "window.__a11yNet.t = performance.now()")
+# the run: screens that are not a <dialog>: Calculation Setup is a panel, the Plot Gallery a document, Documentation
+# a browser tab (the page's requests settle there)
+NOT_A_DIALOG = {"run:calc.setup": "return !!window.__mace.ctx().setupOpen",
+                "run:analysis.gallery": "const d = window.__mace.activeDoc(); return !!d && d.kind === 'gallery'",
+                "run:help.docs": "return true"}
+
+
+def _ready(drv, how):
+    """The screen a run: step opened is scanned once it is up and settled, never after a fixed time (F456-110: a
+    1 s sleep scanned the Slab dialog before its terminations came, on a loaded node): its dialog is open (or its
+    panel, document or tab), a Builder dialog has drawn its first preview, and no request of the page has been in
+    flight for 0.3 s."""
+    H.wait(drv, NOT_A_DIALOG.get(how, "return !!document.querySelector('dialog[open]')"), 60)
+    H.wait(drv, "const d = document.querySelector('dialog.builder-dialog[open]');"
+                " return !d || 'previewN' in d.dataset || !!(d.querySelector('.bld-error') || {}).textContent", 60)
+    H.wait(drv, "const n = window.__a11yNet; return n.busy === 0 && performance.now() - n.t > 300", 60)
+
+
 def _close_dialogs(drv):
     drv.execute_script("document.querySelectorAll('dialog[open]').forEach((d) => d.close());"
                        "document.querySelectorAll('.menu').forEach((m) => m.remove());"
@@ -130,11 +179,18 @@ SCREENS = [
     ("setup", "run:calc.setup"),
     ("tasks", "bottom:tasks"),
     ("menu", "menu:Build"),
+    ("menu-window", "menu:Window"),
     # 1.1.6's dialogs and pickers
     ("element-colors", "run:view.elementColors"),
     ("legend", "run:file.exportLegend"),
     ("color-theme", "run:view.themePicker"),
     ("gallery", "run:analysis.gallery"),
+    # an MD run's Thermo view in the Properties tab (its plots, the stored values and the frame player)
+    ("md-thermo", "thermo:md/h5-diamond-md/job.log"),
+    # the Biomolecule panel's switches, Edit Cell's radio group, the Trash (empty) (UXR-G3-17)
+    ("biomolecule", "bio:bio/1P9I.cif"),
+    ("edit-cell", "run:edit.editCell"),
+    ("trash", "run:file.trash"),
 ]
 # every theme a user can pick (View › Color Theme…; "system" is light or dark): light and dark on every
 # screen, the others on the screens that show each kind of surface (and 1.1.6's dialogs)
@@ -174,14 +230,37 @@ def test_axe_finds_no_serious_violation(fresh, theme):
         elif how.startswith("run:"):
             if how not in NO_STRUCTURE:
                 U.open_doc(drv, "structures/MgO.cif")
+            drv.execute_script(NET_WATCH)
             drv.execute_script("window.__mace.run(arguments[0])", how[4:])
-            time.sleep(1.0)
+            _ready(drv, how)
             if len(drv.window_handles) > 1:                     # help.docs opened GitHub in a tab
                 main = drv.window_handles[0]
                 for h in drv.window_handles[1:]:
                     drv.switch_to.window(h)
                     drv.close()
                 drv.switch_to.window(main)
+        elif how.startswith("bio:"):
+            path = how[4:]
+            if not (root / path).exists():
+                continue
+            # the Inspector shows the document's sections, not Calculation Setup (opened by the "setup" screen)
+            drv.execute_script("if (window.__mace.ctx().setupOpen) window.__mace.run('calc.setup')")
+            U.open_doc(drv, path)
+            H.wait(drv, "return !!document.querySelector('#inspector .insp-section[data-key=bio] .bio .bio-strip')", 30)
+            drv.execute_script("const s = document.querySelector('#inspector .insp-section[data-key=bio]');"
+                               "if (s.classList.contains('collapsed')) s.querySelector('.insp-head').click();")
+            H.wait(drv, "return !document.querySelector('#inspector .insp-section[data-key=bio]').classList.contains('collapsed')", 10)
+        elif how.startswith("thermo:"):
+            path = how[7:]
+            if not (root / path).exists():
+                continue
+            U.open_doc(drv, path, wait_atoms=False)
+            drv.execute_script("document.querySelector('.bottom-tab[data-bottom=properties]').click()")
+            H.wait(drv, "return !!document.querySelector('.bottom-pane.properties [data-pview=thermo]')", 60)
+            drv.execute_script("document.querySelector('.bottom-pane.properties [data-pview=thermo]').click()")
+            H.wait(drv, "return [...document.querySelectorAll('.bottom-pane.properties .thm-chart')].length > 0 && "
+                        "[...document.querySelectorAll('.bottom-pane.properties .thm-chart')].every((c) => "
+                        "c.querySelector('.main-svg')) && !!document.querySelector('.bottom-pane.properties .thm-play')", 60)
         elif how.startswith("bottom:"):
             drv.execute_script("document.querySelector('.bottom-tab[data-bottom=\"' + arguments[0] + '\"]').click()", how[7:])
             time.sleep(0.3)
@@ -197,6 +276,50 @@ def test_axe_finds_no_serious_violation(fresh, theme):
     if dump:
         with open(f"{dump}_{theme}.json", "w") as fh:
             __import__("json").dump(found, fh, indent=1)
+    assert not found, found
+
+
+# The Builder dialogs' choice lists (role="listbox") while they have nothing to choose (F456-110: axe's "listitem"
+# finding on the Slab dialog's "…" row, seen when the scan ran before the terminations came): the dialog, the list,
+# and how its empty state is reached ("hold": every request of the page waits, so the list stays as it opens)
+EMPTY_LISTS = [
+    ("slab", "build.slab", "[data-k=terms]", "hold"),                   # "…" until the preview brings the terminations
+    ("defect", "build.defect.vacancy", "[data-k=sites]", "hold"),       # "Finding the sites…"
+    ("symmetrize", "build.symmetrize", "[data-k=sweep]", "hold"),       # "Asking spglib…"
+    ("reduce", "build.crystal.reduce", ".br-list", "filter"),           # "No subgroup matches"
+    ("crystal", "build.crystal.build", ".bc-pos", None),                # "Choose a space group"
+]
+HOLD_REQUESTS = ("window.__held = []; const f0 = window.__fetch0 = window.fetch;"
+                 "window.fetch = (...a) => new Promise((ok, no) => window.__held.push(() => f0(...a).then(ok, no)))")
+RELEASE_REQUESTS = "if (window.__fetch0) { window.fetch = window.__fetch0; delete window.__fetch0; (window.__held || []).splice(0).forEach((go) => go()); }"
+
+
+@pytest.mark.guismoke
+@pytest.mark.parametrize("label,command,listsel,how", EMPTY_LISTS, ids=[c[0] for c in EMPTY_LISTS])
+def test_an_empty_choice_list_passes_axe(fresh, label, command, listsel, how):
+    """A choice list with nothing to choose yet (or nothing that matches) shows one row that says so: a screen reader
+    meets it as an unavailable option of the list, and axe finds nothing serious in the list (no list item outside
+    a list)."""
+    drv = fresh[0]
+    _close_dialogs(drv)
+    _theme(drv, "light")
+    if label != "crystal":
+        U.open_doc(drv, "structures/MgO.cif")
+    lst = f"dialog.builder-dialog[open] {listsel}"
+    try:
+        if how == "hold":
+            drv.execute_script(HOLD_REQUESTS)
+        drv.execute_script("window.__mace.run(arguments[0])", command)
+        if how == "filter":
+            H.wait(drv, f"return document.querySelectorAll('{lst} li[data-n]').length > 0", 60)
+            drv.execute_script("const f = document.querySelector('dialog.builder-dialog[open] .br-filter'); f.value = 'no such group';"
+                               "f.dispatchEvent(new Event('input', {bubbles: true}))")
+        H.wait(drv, f"const e = document.querySelector('{lst} .bld-empty'); return !!e && e.textContent.trim().length > 0", 60)
+        U.shot(drv, f"a11y_empty_{label}")
+        found = _axe(drv, label, include=[[lst]])
+    finally:
+        drv.execute_script(RELEASE_REQUESTS)
+        _close_dialogs(drv)
     assert not found, found
 
 
@@ -234,18 +357,18 @@ def test_axe_on_the_spin_orbit_section(fresh, theme):
             ready()
 
     def soc_on():
-        drv.execute_script("const s = document.querySelector('#su-soc-on'); s.scrollIntoView({block: 'center'}); s.click()")
+        drv.execute_script("const s = document.querySelector('#sf-soc'); s.scrollIntoView({block: 'center'}); s.click()")
         H.wait(drv, "const s = window.__mace.setup.state(); return s.patches.soc === true && s.result && !s.busy && !s.pendingRun && s.result.soc.values.soc === true", 180)
         time.sleep(0.3)
 
     found = []
     setup("soc/PbTe.cif", "OPT")
-    assert drv.execute_script("return document.querySelector('#su-soc-on').disabled")
+    assert drv.execute_script("return !document.querySelector('#sf-soc') && !!document.querySelector('#inspector .sf-sec[data-sec=soc] .sf-note')")
     found += _axe(drv, "soc-off-opt")
     setup("soc/PbTe.cif", "SP")
     for fid, v in SOC_READY.items():
-        drv.execute_script("""const c = document.querySelector(`#inspector .su-row[data-field="${arguments[0]}"]`).querySelector('select, input');
-            c.value = arguments[1]; c.dispatchEvent(new Event('change', {bubbles: true}));""", fid, v)
+        import setup_dom as D
+        drv.execute_script(D.SET, fid, v)
         ready()
     soc_on()
     assert drv.execute_script("return document.querySelectorAll('#su-soc-notes .su-soc-changes li').length") > 0
@@ -255,10 +378,10 @@ def test_axe_on_the_spin_orbit_section(fresh, theme):
     drv.execute_script("window.__mace.closeAll()")
     setup("soc/HfO.cif", "SP")
     soc_on()
-    assert drv.execute_script("return document.querySelector('#su-soc-route-stutsc').disabled")
+    assert drv.execute_script("return [...document.querySelectorAll('#sf-soc_ecp option')].find((o) => o.textContent.startsWith('STUTSC')).disabled")
     found += _axe(drv, "soc-stutsc-hf")
     # the CLI's refusal (the defaults: an internal basis) in its tinted box, and the reason under STUTSC
-    for sel in ("#su-soc-notes .su-soc-refusal p", "#su-soc-why-stutsc", ".su-soc .su-opt-sub"):
+    for sel in ("#su-soc-notes .su-soc-refusal p", '.sf-field[data-key="soc_ecp"] > .sf-grayed', '.sf-field[data-key="soc_ecp"] > .sf-help'):
         ratio = _contrast(drv, sel)
         assert ratio is not None and ratio >= 4.5, (theme, sel, ratio)
     drv.execute_script("window.__mace.closeAll()")

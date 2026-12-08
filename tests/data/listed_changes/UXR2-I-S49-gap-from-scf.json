@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "id": "UXR2-I-S49-gap-from-scf",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-i1",
+ "title": "A material without a band-structure run gets its band gap from its single point, else its optimization",
+ "what_changes": "The exported and filtered band_gap of a 3D, 2D or 1D material with no BAND or DOSS run is its primary method's single point's, else its optimization's, marked (SCF mesh) in Key results and mace database --action calculations --summary (the Materials list from UXR2-h, wave 7); 1.1.6 took the last stored band_gap row by (category, name, row id), whichever run or method wrote it. A path gap (BAND, then DOSS) still comes first; a molecule keeps its HOMO-LUMO gap. The example suite's materials export the same values as at the wave base (each that gains a gap has one primary run storing band_gap); from 1.1.6 hBN 5.756573455314787 -> 5.985443730053766 (BAND), diamond 5.378832053438402 -> 5.99113090977918, polyacetylene 1.221728495352306 -> 0.9225263594782414, 4LG_AA 0.0707 -> 0.0363 (DOSS), SOD 8.6206 -> 8.620613694199479 changed before this row (ruling 14a); the single point rule changes none of them.",
+ "upgrading": "A material without a band-structure run now shows a band gap in the Materials list, in Key results and in `mace database --action calculations --summary`, taken from its single point, else its optimization, and marked (SCF mesh). Its exported and filtered `band_gap` is the same value; 1.1.6 exported the last stored `band_gap` row, whichever run wrote it.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1 opt is the least accurate and useful for band gap, so SP is a better backup for BAND",
+  "answered_at": "2026-11-26T04:02:00Z",
+  "question": "CRT3-UXR2 w45 Q1: the band gap of a material without a band run (i1 row 5)",
+  "source": "Marcus Djokic, 2026-11-26 04:02Z, round 247 (MARCUS_RULINGS.md), item 1: the single point first, then the optimization, one rule for the list, Key results, export and filters; the sentence's wording delegated by round 238 (S-49)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "polyacetylene-sp-and-opt",
+   "kind": "suite",
+   "call": "listed_uxr2_w4:export_gap",
+   "text": "polyacetylene",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out.xz",
+      "polyacetylene/SP/polyacetylene_sp.out"
+     ],
+     [
+      "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.d12",
+      "polyacetylene/SP/polyacetylene_sp.d12"
+     ],
+     [
+      "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out.xz",
+      "polyacetylene/OPT/polyacetylene_opt.out"
+     ],
+     [
+      "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.d12",
+      "polyacetylene/OPT/polyacetylene_opt.d12"
+     ]
+    ]
+   },
+   "note": "the suite's polyacetylene SP and OPT only (no BAND or DOSS run), extracted through mace_cli: before the OPT's 0.9226 (\"ALPHA/BETA BAND GAP: 0.9226 eV\"), after the SP's 0.9224 (\"DIRECT ENERGY BAND GAP:   0.9224 eV\")",
+   "before": {
+    "polyacetylene": 0.9226
+   },
+   "expect": {
+    "polyacetylene": 0.9224
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "select.material_values(conn, [\"band_gap\"]) (the stored key asked for by name)",
+   "why": "keeps its own rule, the optimization first (tests/test_select_rule.py)"
+  },
+  {
+   "site": "a material with a BAND or DOSS run",
+   "why": "the path gap comes first, as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "UXR2-i1 step 0 (iii): 1.1.6 (b2eb67b9e) exported the last stored band_gap row, whichever run wrote it; the case's before is F(3)'s (349abde2a)",
+  "commits": "UXR2-i1 row 5: test 5c7615810, fix 8699e08b5 (merged in d6da06f9d)",
+  "tests": [
+   "tests/test_uxr2_i1_gap.py"
+  ],
+  "golden_class": "UXR2-I-GAP: tests/data/select_golden/key_results_suite.json and key_results_mixed.json, 16 Key results added per file (for the verifier, not regenerated); UXR2-I-EXPORT: VAL-ROUTE.json's export-band-gap and filter-band-gap (a pin for the verifier)",
+  "sentence": "S-49",
+  "changelog": "printed at wave 4 without \"in the Materials list\" (U4-V1-4, V1-UXR2.w4.md: mace/gui/db.py:581 copies no (SCF mesh) note and asks no HOMO-LUMO gap until UXR2-h); the clause returns to the line and this record at h's merge (wave 7)"
+ }
+}

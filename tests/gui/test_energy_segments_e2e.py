@@ -3,7 +3,7 @@ browser (MACE_GUI_BROWSER=firefox, the default, or chromium).
 
 1_dia_opt_rev1.out (the corpus) has two FINALRUN segments, points 1-3 and 4.
 Segments: Continuous (the default) is one curve relative to the run's point;
-Separate re-references each segment. Copy TSV is the same as `mace analyze
+Separate re-references each segment. Copy as TSV is the same as `mace analyze
 --convergence FILE --energy` (mace.utils.out_convergence.energy_along_run),
 Open as Plot opens Run Analysis on the card's data, and the choice is kept
 per document across reopening."""

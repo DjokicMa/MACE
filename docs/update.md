@@ -63,6 +63,14 @@ the final is newer than its own preview.
    requirement files are never mentioned.
 6. Checks the result with `mace_cli --version`.
 
+## A shared install
+
+If your cluster's MACE is a shared group install (made with `scripts/install-mace.sh --shared`, loaded with
+`module load mace`), `mace update` does not change it: running workflows use that version, so a version is
+never changed in place. It says so and names the maintainer. `mace update --check` still lists what is
+available. Ask the maintainer to install the newer version, or use a clone of your own. The same applies to
+a checkout whose `.git` folder you cannot write.
+
 ## New requirements: pip or your own environment
 
 When the update changed `requirements.txt`, `mace update` lists the

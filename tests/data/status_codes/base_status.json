@@ -1,0 +1,2374 @@
+{
+ "116/basic_opt-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140010_2e17",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140010_2e17.json",
+  "created": "2026-10-29T14:00:10.067343",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140010_2e17/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140011272",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140011272"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140010_2e17/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:11.429605",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     }
+    ]
+   }
+  ]
+ },
+ "116/basic_opt-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140008_a349",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140008_a349.json",
+  "created": "2026-10-29T14:00:08.646559",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140008_a349/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140009269",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140009269"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140008_a349/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:09.425632",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     }
+    ]
+   }
+  ]
+ },
+ "116/charge_analysis-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140013_2121",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140013_2121.json",
+  "created": "2026-10-29T14:00:13.623522",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP",
+   "CHARGE+POTENTIAL"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140013_2121/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140014768",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140014768"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140013_2121/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:14.931927",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "CHARGE+POTENTIAL_3",
+      "calc_type": "CHARGE+POTENTIAL",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/charge_analysis-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140039_4bb4",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140039_4bb4.json",
+  "created": "2026-10-29T14:00:39.506046",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "CHARGE+POTENTIAL"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140039_4bb4/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 1,
+   "planned": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140040126",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140040126"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140039_4bb4/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:00:40.301641",
+      "completed_at": "2026-10-29T14:00:42.340740",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140042855",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140042855"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140039_4bb4/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:43",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "CHARGE+POTENTIAL_3",
+      "calc_type": "CHARGE+POTENTIAL",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/charge_analysis-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140011_7277",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140011_7277.json",
+  "created": "2026-10-29T14:00:12.115697",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "CHARGE+POTENTIAL"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140011_7277/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140012774",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140012774"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140011_7277/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:12.928816",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "CHARGE+POTENTIAL_3",
+      "calc_type": "CHARGE+POTENTIAL",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/combined_analysis-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140017_a329",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140017_a329.json",
+  "created": "2026-10-29T14:00:17.070682",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS",
+   "TRANSPORT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140017_a329/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 4
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140018230",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140018230"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140017_a329/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:18.388835",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "TRANSPORT_5",
+      "calc_type": "TRANSPORT",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/combined_analysis-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140043_2951",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140043_2951.json",
+  "created": "2026-10-29T14:00:43.701467",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS",
+   "TRANSPORT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140043_2951/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 1,
+   "planned": 3
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140044385",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140044385"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140043_2951/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:00:44.541575",
+      "completed_at": "2026-10-29T14:00:46.993092",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140047465",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140047465"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140043_2951/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:47",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "TRANSPORT_5",
+      "calc_type": "TRANSPORT",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/combined_analysis-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140015_e412",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140015_e412.json",
+  "created": "2026-10-29T14:00:15.607867",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS",
+   "TRANSPORT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140015_e412/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 4
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140016244",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140016244"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140015_e412/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:16.407850",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "TRANSPORT_5",
+      "calc_type": "TRANSPORT",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/complete-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140020_1bc8",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140020_1bc8.json",
+  "created": "2026-10-29T14:00:20.464327",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140020_1bc8/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 4
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140021604",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140021604"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140020_1bc8/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:21.751633",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "FREQ_5",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/complete-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140048_f0eb",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140048_f0eb.json",
+  "created": "2026-10-29T14:00:48.340193",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140048_f0eb/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 2,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140049002",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140049002"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140048_f0eb/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:00:49.198484",
+      "completed_at": "2026-10-29T14:00:51.303416",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140051804",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140051804"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140048_f0eb/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:52",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_FREQ_20261029_140052111",
+      "job_id": "5002",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_FREQ_20261029_140052111"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140048_f0eb/step_005_FREQ/diamond_freq/diamond_freq.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:52",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "FREQ_5",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/complete-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140018_66bc",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140018_66bc.json",
+  "created": "2026-10-29T14:00:19.025620",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140018_66bc/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 4
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140019660",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140019660"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140018_66bc/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:19.822639",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "FREQ_5",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/double_opt-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140023_43bb",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140023_43bb.json",
+  "created": "2026-10-29T14:00:23.792150",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "OPT2",
+   "SP"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140023_43bb/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140024964",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140024964"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140023_43bb/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:25.131693",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "OPT2_2",
+      "calc_type": "OPT2",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_3",
+      "calc_type": "SP",
+      "parent": "OPT2_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/double_opt-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140052_21d9",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140052_21d9.json",
+  "created": "2026-10-29T14:00:53.090319",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "OPT2",
+   "SP"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140052_21d9/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 1,
+   "planned": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140053709",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140053709"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140052_21d9/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:00:53.865435",
+      "completed_at": "2026-10-29T14:00:55.734195",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT2_20261029_140056186",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT2_20261029_140056186"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140052_21d9/step_002_OPT2/diamond_opt2/diamond_opt2.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:56",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT2_2",
+      "calc_type": "OPT2",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_3",
+      "calc_type": "SP",
+      "parent": "OPT2_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/double_opt-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140022_045f",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140022_045f.json",
+  "created": "2026-10-29T14:00:22.396656",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "OPT2",
+   "SP"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140022_045f/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140022997",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140022997"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140022_045f/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:23.152784",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "OPT2_2",
+      "calc_type": "OPT2",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_3",
+      "calc_type": "SP",
+      "parent": "OPT2_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/full_electronic-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140027_8ecf",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140027_8ecf.json",
+  "created": "2026-10-29T14:00:27.224964",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140027_8ecf/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 3
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140028394",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140028394"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140027_8ecf/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:28.546644",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/full_electronic-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140056_8b92",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140056_8b92.json",
+  "created": "2026-10-29T14:00:57.012178",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140056_8b92/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140057603",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140057603"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140056_8b92/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:00:57.764646",
+      "completed_at": "2026-10-29T14:00:59.186544",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140059686",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140059686"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140056_8b92/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:59",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/full_electronic-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140025_3936",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140025_3936.json",
+  "created": "2026-10-29T14:00:25.797078",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140025_3936/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 3
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140026407",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140026407"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140025_3936/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:26.559530",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/opt_sp-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140030_035e",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140030_035e.json",
+  "created": "2026-10-29T14:00:30.595039",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140030_035e/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140031736",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140031736"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140030_035e/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:31.889392",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/opt_sp-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140100_393d",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140100_393d.json",
+  "created": "2026-10-29T14:01:00.479715",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140100_393d/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140101108",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140101108"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140100_393d/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:01:01.260683",
+      "completed_at": "2026-10-29T14:01:02.656608",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140103139",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140103139"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140100_393d/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:01:03",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/opt_sp-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140029_b3e7",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140029_b3e7.json",
+  "created": "2026-10-29T14:00:29.180331",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140029_b3e7/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140029801",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140029801"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140029_b3e7/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:29.956844",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/opt_sp_freq-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140034_1f7c",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140034_1f7c.json",
+  "created": "2026-10-29T14:00:34.038864",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140034_1f7c/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140035188",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140035188"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140034_1f7c/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:35.359528",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "FREQ_3",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/opt_sp_freq-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140103_3b85",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140103_3b85.json",
+  "created": "2026-10-29T14:01:03.937516",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140103_3b85/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140104547",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140104547"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140103_3b85/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:01:04.698410",
+      "completed_at": "2026-10-29T14:01:05.911132",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140106395",
+      "job_id": "5002",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140106395"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140103_3b85/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:01:06",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_FREQ_20261029_140106718",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_FREQ_20261029_140106718"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140103_3b85/step_003_FREQ/diamond_freq/diamond_freq.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:01:06",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "FREQ_3",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/opt_sp_freq-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140032_8f39",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140032_8f39.json",
+  "created": "2026-10-29T14:00:32.569951",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140032_8f39/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140033218",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140033218"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140032_8f39/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:33.383507",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "FREQ_3",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ },
+ "116/transport_analysis-cif-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140037_d0f8",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261029_140037_d0f8.json",
+  "created": "2026-10-29T14:00:37.536267",
+  "mode": "quick_start",
+  "input_type": "cif",
+  "sequence": [
+   "OPT",
+   "SP",
+   "TRANSPORT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261029_140037_d0f8/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140038657",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140038657"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond/diamond.d12",
+      "output_file": "@ROOT@/workflow_outputs/workflow_20261029_140037_d0f8/step_001_OPT/diamond/diamond.out",
+      "submitted_at": "2026-10-29T14:00:38.827400",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "TRANSPORT_3",
+      "calc_type": "TRANSPORT",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/transport_analysis-d12-advanced": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140107_1f70",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140107_1f70.json",
+  "created": "2026-10-29T14:01:07.624469",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "TRANSPORT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140107_1f70/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 1,
+   "queued": 1,
+   "planned": 1
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "diamond_OPT_20261029_140108227",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140108227"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140107_1f70/step_001_OPT/diamond/diamond_opt.out",
+      "submitted_at": "2026-10-29T14:01:08.375172",
+      "completed_at": "2026-10-29T14:01:10.323976",
+      "processed": true,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "queued",
+      "calc_id": "diamond_SP_20261029_140110781",
+      "job_id": "5001",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_SP_20261029_140110781"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140107_1f70/step_002_SP/diamond_sp/diamond_sp.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:01:10",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "TRANSPORT_3",
+      "calc_type": "TRANSPORT",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "116/transport_analysis-d12-launched": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261029_140035_decd",
+  "label": null,
+  "folder": "@ROOT@/in",
+  "plan_file": "@ROOT@/in/workflow_configs/workflow_plan_20261029_140035_decd.json",
+  "created": "2026-10-29T14:00:35.997718",
+  "mode": "quick_start",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "TRANSPORT"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/in/.mace_context_workflow_20261029_140035_decd/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "queued": 1,
+   "planned": 2
+  },
+  "materials": [
+   {
+    "material_id": "diamond",
+    "nodes": [
+     {
+      "state": "queued",
+      "calc_id": "diamond_OPT_20261029_140036711",
+      "job_id": "5000",
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "diamond_OPT_20261029_140036711"
+      ],
+      "db_status": "submitted",
+      "error_type": null,
+      "input_file": "@ROOT@/in/workflow_outputs/workflow_20261029_140035_decd/step_001_OPT/diamond/diamond_opt.d12",
+      "output_file": null,
+      "submitted_at": "2026-10-29T14:00:36.865469",
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "planned",
+      "attempts": 0,
+      "step": "TRANSPORT_3",
+      "calc_type": "TRANSPORT",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "v1/opt_sp_band_doss": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261114_120000_c0de",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261114_120000_c0de.json",
+  "created": "2026-11-14T10:00:00",
+  "mode": "manual_progress",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "BAND",
+   "DOSS"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261114_120000_c0de/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "completed",
+  "counts": {
+   "completed": 4
+  },
+  "materials": [
+   {
+    "material_id": "dia",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "c1",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c1"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": "2026-11-14T11:00:00",
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "completed",
+      "calc_id": "c2",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c2"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": "2026-11-14T11:00:00",
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "completed",
+      "calc_id": "c3",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c3"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": "2026-11-14T11:00:00",
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "BAND_3",
+      "calc_type": "BAND",
+      "parent": "SP_2"
+     },
+     {
+      "state": "completed",
+      "calc_id": "c4",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c4"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": "2026-11-14T11:00:00",
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "DOSS_4",
+      "calc_type": "DOSS",
+      "parent": "SP_2"
+     }
+    ]
+   }
+  ]
+ },
+ "v1/opt_sp_freq": {
+  "held": {},
+  "version": 1,
+  "workflow_id": "workflow_20261114_120000_c0de",
+  "label": null,
+  "folder": "@ROOT@",
+  "plan_file": "@ROOT@/workflow_configs/workflow_plan_20261114_120000_c0de.json",
+  "created": "2026-11-14T10:00:00",
+  "mode": "manual_progress",
+  "input_type": "d12",
+  "sequence": [
+   "OPT",
+   "SP",
+   "FREQ"
+  ],
+  "auto_progression": true,
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "database": "@ROOT@/.mace_context_workflow_20261114_120000_c0de/materials.db",
+  "archived": false,
+  "squeue": {
+   "available": false
+  },
+  "state": "running",
+  "counts": {
+   "completed": 2,
+   "running": 1
+  },
+  "materials": [
+   {
+    "material_id": "dia",
+    "nodes": [
+     {
+      "state": "completed",
+      "calc_id": "c1",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c1"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": "2026-11-14T11:00:00",
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "OPT_1",
+      "calc_type": "OPT",
+      "parent": null
+     },
+     {
+      "state": "completed",
+      "calc_id": "c2",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c2"
+      ],
+      "db_status": "completed",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": "2026-11-14T11:00:00",
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "SP_2",
+      "calc_type": "SP",
+      "parent": "OPT_1"
+     },
+     {
+      "state": "running",
+      "calc_id": "c3",
+      "job_id": null,
+      "squeue_state": null,
+      "attempts": 1,
+      "attempt_ids": [
+       "c3"
+      ],
+      "db_status": "running",
+      "error_type": null,
+      "input_file": null,
+      "output_file": null,
+      "submitted_at": null,
+      "completed_at": null,
+      "processed": false,
+      "elapsed": null,
+      "time_limit": null,
+      "step": "FREQ_3",
+      "calc_type": "FREQ",
+      "parent": "OPT_1"
+     }
+    ]
+   }
+  ]
+ }
+}

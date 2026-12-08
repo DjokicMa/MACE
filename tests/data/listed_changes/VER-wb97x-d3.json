@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "VER-wb97x-d3",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "VER-FIX",
+  "title": "wB97X-D3 is CRYSTAL's own functional; D3 on plain wB97X is refused by the writer",
+  "what_changes": "mace.methods read wB97X-D3 as wB97X plus D3 with BJ damping (descriptor name 'wB97X', dispersion 'D3BJ'). CRYSTAL23 runs DFT / wB97X-D3 / ENDDFT as its own reparametrized functional: RANGE SEPARATION - OMEGA 0.250 (plain wB97X 0.300) and D3 with zero damping (DFT-D V3, s6 1.0000 s8 1.0000 rs6 1.2810 rs18 1.0940; simple-dftd3 [parameter.wb97x] d3.zero, doi 10.1021/ct300715s), and any DFTD3 block on plain wB97X aborts. Now descriptor('wB97X-D3') is the named functional wB97X-D3 (class dft, rung hybrid, dispersion D3ZERO) and mace.methods.canonical_name keeps 'wB97X-D3' (mace/methods/__init__.py no longer appends a second -D3 to a name that ends in it). NewCifToD12 --batch with dft_functional wB97X and use_dispersion now exits 2 with \"wB97X takes no D3 correction in CRYSTAL23 (any DFTD3 block aborts). Choose wB97X-D3, CRYSTAL's own ωB97X-D3 functional, or turn dispersion off.\"; it wrote a plain wB97X deck and dropped the D3 before. On CRYSTAL itself nothing else moves: offer() refused wB97X-D3 before (as D3BJ on wB97X) and still does (the capability record's functionals come from FUNCTIONAL_CATEGORIES, which lists wB97X but not wB97X-D3). The ladder for a foreign parent named wB97X-D3 onto CRYSTAL moves from wB97X + D3BJ (identical; a deck CRYSTAL refuses) to the hybrid rung's pick (B1B95) with D3BJ for D3ZERO (rung and variant steps): the ladder data (FUNCTIONAL_EQUIV, mace/codes/handoff.py) has no entry for wB97X-D3, left to the contract fixer.",
+  "upgrading": "`wB97X-D3` is now treated as CRYSTAL's own ωB97X-D3 functional (range separation 0.25, D3 with zero damping), not as wB97X plus D3(BJ); asking for D3 on plain wB97X is refused by every writer, which used to drop it silently.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "ok for the fix, and optin for epinet",
+    "question": "2. How wB97X-D3 differs from HSE06-D3 … So the \"-D3\" in this name changes the functional itself, not only the dispersion. MACE today records it as \"wB97X + D3(BJ)\", which is wrong on both counts. … The fix is only: correcting the label; having the generator refuse D3 on plain wB97X instead of silently dropping it.",
+    "option": "Recommendation: approve the fix.",
+    "answered_at": "2026-10-30T16:28:37Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md sixth round M-2 / A5 (sent 16:23:19Z; repeated 16:27:47Z: \"wB97X-D3: the HSE06-D3 comparison is in my previous message. Recommendation: approve the label fix.\"); briefs/W10/README.md sec. 0 row M-2 / A5"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "wb97x-d3-descriptor",
+      "kind": "constructed",
+      "call": "listed_ver_fix:method_label",
+      "text": "wB97X-D3",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "name": "wB97X",
+        "dispersion": "D3BJ",
+        "corrections": []
+      },
+      "expect": {
+        "name": "wB97X-D3",
+        "dispersion": "D3ZERO",
+        "corrections": []
+      }
+    },
+    {
+      "id": "wb97x-plain-unchanged",
+      "kind": "constructed",
+      "call": "listed_ver_fix:method_label",
+      "text": "wB97X",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "name": "wB97X",
+        "dispersion": null,
+        "corrections": []
+      },
+      "expect": {
+        "name": "wB97X",
+        "dispersion": null,
+        "corrections": []
+      }
+    },
+    {
+      "id": "wb97x-d3-canonical",
+      "kind": "constructed",
+      "call": "listed_ver_fix:canonical",
+      "text": "wb97x-d3",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "wB97X-D3",
+      "expect": "wB97X-D3"
+    },
+    {
+      "id": "hse06-d3-unchanged",
+      "kind": "constructed",
+      "call": "listed_ver_fix:method_label",
+      "text": "HSE06-D3",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "name": "HSE06",
+        "dispersion": "D3BJ",
+        "corrections": []
+      },
+      "expect": {
+        "name": "HSE06",
+        "dispersion": "D3BJ",
+        "corrections": []
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d12/d12_constants.py D3_FUNCTIONALS, _functional_d3_ok; d12_interactive.py (the TUI)",
+      "why": "wB97X has no D3 entry; the TUI never offers D3 on it (unchanged)"
+    },
+    {
+      "site": "mace/codes/crystal/capabilities.py dispersion_limits",
+      "why": "D3BJ on wB97X stays refused; D3ZERO is not added to DISPERSION: wB97X-D3 is not in the record's functionals, so offer() refuses it by name before any dispersion check (before: by the D3BJ limit)"
+    },
+    {
+      "site": "mace/codes/handoff.py FUNCTIONAL_EQUIV",
+      "why": "README OQ-15 (i): the contract fixer"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "reading_confirmed": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "all are fine",
+      "question": "One quick check, since \"the fix\" could mean either item: I've read it as the wB97X-D3 label fix. For A2 (`periodic_axes`), is one neutral note like \"stored periodic axes for molecules corrected; nothing shown changes\" OK?",
+      "answered_at": "2026-10-30T16:29:14Z",
+      "source": "briefs/W10/README.md sec. 0 row A2-note (sent 16:28:59Z)"
+    },
+    "crystal23": "VER-W10 sec. B (N2, POB-TZVP-REV2, HPCC dev-amd20): wB97X-D3 prints RANGE SEPARATION - OMEGA: 0.250 and DFT-D V3 s6 1.0000 s8 1.0000 rs6 1.2810 rs18 1.0940 (E -109.49176236); plain wB97X 0.300 (E -109.49624787); wB97X with a DFTD3 block (none, zero LCH2013, BJ, VERSION 4, FUNC wb97x-d3) aborts (ERROR IN DFTD3 INPUT / SETFUNCPAR functional name unknown)",
+    "deck_cases": "the cases that run NewCifToD12 (it needs ase, absent in CI's core job) are in tests/test_ver_fix.py with pytest.importorskip('ase'): writer-refuses-d3-on-wb97x: before {\"exit\": 0, \"refused\": false, \"functional\": \"wB97X\"}, now {\"exit\": 2, \"refused\": true, \"functional\": null}; writer-wb97x-d3-kept: before {\"exit\": 0, \"refused\": false, \"functional\": \"wB97X-D3\"}, now {\"exit\": 0, \"refused\": false, \"functional\": \"wB97X-D3\"}"
+  }
+}

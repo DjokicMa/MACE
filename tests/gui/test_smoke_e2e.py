@@ -237,9 +237,9 @@ def test_split_editor_both_groups_draw(tmp_path, browser, request):
 
 
 def test_slab_deck_opens_its_runs_output(tmp_path, request):
-    """The example folder's graphene_slab_sp.d12 (a SLAB deck, which the
-    viewer does not draw) opens graphene_slab_sp.out on the first click,
-    with a note, instead of an error."""
+    """The example folder's graphene_slab_sp.d12 (a SLAB deck in layer
+    group 80, read since LG) opens as its own structure on the first
+    click, with no note and no error."""
     drv, proc, base, root = start(tmp_path, "firefox")
     failed = True
     try:
@@ -248,9 +248,9 @@ def test_slab_deck_opens_its_runs_output(tmp_path, request):
             "const d = arguments[1]; window.__mace.open(arguments[0]).then((x) => d(x ? [x.kind, x.path] : null))",
             "outputs/graphene_slab_sp.d12")
         time.sleep(0.6)
-        assert got and got[1] == "outputs/graphene_slab_sp.out" and got[0] in ("structure", "trajectory"), got
+        assert got == ["structure", "outputs/graphene_slab_sp.d12"], got
         toasts = drv.execute_script("return [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent)")
-        assert any("opening it instead" in t for t in toasts), toasts
+        assert not any("opening it instead" in t for t in toasts), toasts
         assert not any("reads 3D (CRYSTAL) decks" in t for t in toasts), toasts
         failed = False
     finally:

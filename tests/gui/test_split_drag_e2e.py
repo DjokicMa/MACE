@@ -393,3 +393,58 @@ def test_the_right_group_has_the_windows_theme(fresh):
         wait_side(drv, f"return W.document.documentElement.getAttribute('data-theme') === {theme!r}", 10)
     finally:
         drv.execute_script("window.__mace.settings.set('theme', 'light')")
+
+
+HOLD_SETTINGS_SAVE = """
+const real = window.fetch;
+let release;
+window.__maceHeld = { real, n: 0, seen: [], gate: new Promise((r) => { release = r; }) };
+window.__maceHeld.release = release;
+window.fetch = function (url, init) {
+  window.__maceHeld.seen.push(`${(init && init.method) || "GET"} ${url} ${init && typeof init.body === "string" ? init.body.slice(0, 80) : ""}`);
+  try {
+    if (String(url).endsWith("api/profile") && init && init.method === "POST" && "settings" in JSON.parse(init.body)) {
+      window.__maceHeld.n += 1;
+      return window.__maceHeld.gate.then(() => real.call(window, url, init));
+    }
+  } catch (e) { /* not JSON: passes */ }
+  return real.call(window, url, init);
+};
+"""
+RELEASE_SETTINGS_SAVE = """
+const h = window.__maceHeld;
+if (h) { window.fetch = h.real; h.release(); delete window.__maceHeld; }
+"""
+
+
+def test_the_right_group_follows_the_window_when_the_save_lands_during_its_start(fresh):
+    """The window's settings save returns after the right group asked the server and before it merged
+    (here: the save held, and its key taken off the pending list as a returned save does). The group
+    must take the window's theme, not the server's older copy, and keep it."""
+    drv = fresh
+    open_main(drv, "structures/MgO.cif")
+    # the window and the server agree on Light, nothing on its way (an earlier page's last save may not
+    # have reached the server)
+    drv.execute_script("window.__mace.settings.set('theme', 'light')")
+    drv.execute_async_script("const d = arguments[0]; window.__mace.settings.flush().then(() => d(1), () => d(0))")
+    assert drv.execute_script("return window.__mace.settings.get('theme')") == "light"
+    drv.execute_script(HOLD_SETTINGS_SAVE)
+    try:
+        drv.execute_script("window.__mace.settings.set('theme', 'dark')")
+        drv.execute_script("const k = 'mace.gui.settings.pending', p = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => x !== 'theme');"
+                           "if (p.length) localStorage.setItem(k, JSON.stringify(p)); else localStorage.removeItem(k);")
+        try:
+            H.wait(drv, "return window.__maceHeld.n > 0", 10)      # the window's save is on its way
+        except AssertionError:
+            raise AssertionError(drv.execute_script("return {theme: window.__mace.settings.get('theme'), pending: localStorage.getItem("
+                                                    "'mace.gui.settings.pending'), seen: window.__maceHeld.seen.slice(-12)}"))
+        assert drv.execute_script("return document.documentElement.getAttribute('data-theme')") == "dark"
+        open_side(drv, "structures/Si.cif")
+        wait_side(drv, "return W.document.documentElement.getAttribute('data-theme') === 'dark'", 10)
+        drv.execute_async_script("setTimeout(arguments[0], 1000)")           # and keeps it
+        assert side(drv, "return W.document.documentElement.getAttribute('data-theme')") == "dark"
+        assert side(drv, "return M.settings.get('theme')") == "dark"
+    finally:
+        drv.execute_script(RELEASE_SETTINGS_SAVE)
+        drv.execute_script("window.__mace.settings.set('theme', 'light')")
+    no_errors(drv)

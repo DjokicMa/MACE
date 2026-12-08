@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "id": "PS-C-deprecation",
+  "status": "listed",
+  "phase": "PS",
+  "wp": "PS-C",
+  "title": "copy_dependencies prints a deprecation line and its file list is frozen",
+  "what_changes": "Decision 42: copy_dependencies is deprecated in 1.1.7 and will be removed in the MACE 1.2.0 full release. copy_dependencies() (the function, and mace/utils/copy_dependencies.py run as a script) now writes one line to stderr first, \"copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package\", once per call; it still copies the same 57 files and prints the same stdout. Its file list is frozen (tests/test_copy_dependencies.py pins the copied names): a move into mace/ adds no entry, because the old path stays as a re-export shim. The Crystal_d12 and Crystal_d3 scripts import the mace package (decision 24), so a flat copy finds it through MACE_HOME.",
+  "upgrading": "`mace/utils/copy_dependencies.py` is deprecated and will be removed in the MACE 1.2.0 full release: the Crystal_d12 and Crystal_d3 scripts import the mace package (a flat copy finds it through `MACE_HOME`). It still copies its files and now prints a deprecation line; its file list no longer grows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-16",
+    "quote": "From the list of 4 questions\n1a\n2b\n3b\n4a\n\nThem the 2 before that\n1a\n2sure before you need it, you can share the command",
+    "answered_at": "2026-11-16T07:00:36Z",
+    "question": "1 PS-C, `copy_dependencies.py`: a one-line deprecation notice (removed in 1.2.0, decision 42) and a bug fix (a missing target folder is named and exits 1, where 1.1.6 printed \"successfully copied\" and exited 0): (a) approve both, recommended; (b) the deprecation line only; (c) neither.",
+    "option": "(a) approve both",
+    "source": "Marcus, 2026-11-16, round 114, item 1 (answer \"1a\")"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "script-normal-copy",
+      "kind": "constructed",
+      "call": "listed_ps_c:run",
+      "text": "job",
+      "text_file": null,
+      "args": [
+        "script",
+        "empty"
+      ],
+      "kwargs": {},
+      "note": "the script run on an existing empty folder: the same 57 files and stdout, one stderr line first",
+      "before": {
+        "exit": 0,
+        "stderr": [],
+        "success_line": true,
+        "summary": [
+          "  Copied: 57 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      },
+      "expect": {
+        "exit": 0,
+        "stderr": [
+          "copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package"
+        ],
+        "success_line": true,
+        "summary": [
+          "  Copied: 57 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      }
+    },
+    {
+      "id": "function-normal-copy",
+      "kind": "constructed",
+      "call": "listed_ps_c:run",
+      "text": "job",
+      "text_file": null,
+      "args": [
+        "function",
+        "empty"
+      ],
+      "kwargs": {},
+      "note": "the function called from Python: the same return and stdout, one stderr line",
+      "before": {
+        "returned": [
+          57,
+          0
+        ],
+        "stderr": [],
+        "success_line": true,
+        "summary": [
+          "  Copied: 57 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      },
+      "expect": {
+        "returned": [
+          57,
+          0
+        ],
+        "stderr": [
+          "copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; generators import the mace package"
+        ],
+        "success_line": true,
+        "summary": [
+          "  Copied: 57 files",
+          "  Missing: 0 files",
+          "  ✓ All dependencies successfully copied to <tmp>/job",
+          "You can now run workflow operations from <tmp>/job",
+          "  Example: python enhanced_queue_manager.py --callback-mode completion"
+        ]
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/utils/copy_dependencies.py, the file list",
+      "why": "frozen by decision 42: no name added, removed or renamed"
+    },
+    {
+      "site": "tests/listed_ps.py launch (PS-standalone)",
+      "why": "its in-process copy redirects stdout only and reads the launched script's stderr, so the deprecation line does not reach its cases"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "decision": "SPEC decision 42: copy_dependencies deprecated in 1.1.7, removed in 1.2.0",
+    "callers": "no production code calls copy_dependencies (git grep over mace/ and mace_cli: comments only)",
+    "s44": "UXR2-ad row 11 (U-416), commit 67aaa46cf, merged in 8873b560d (UXR2-ad): the release named as \"the MACE 1.2.0 full release\" (round 227 item 3, S-44)"
+  }
+}

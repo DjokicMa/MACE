@@ -1,0 +1,145 @@
+{
+ "schema": 1,
+ "id": "U-384-qha-fits-of-slabs-and-chains",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ab",
+ "title": "The EOS fits of a slab or chain are stored as an area or a length",
+ "what_changes": "The stored eos_fits of a 2D or 1D EOS or QHA run named the fitted size volume_ang3 and the modulus bulk_modulus_gpa although CRYSTAL prints an area (\u00c5\u00b2, GPa\u00b7\u00c5) or a length (\u00c5, GPa\u00b7\u00c5\u00b2). A 2D fit is now stored as area_ang2 and bulk_modulus_gpa_ang, a 1D fit as length_ang and bulk_modulus_gpa_ang2, the values unchanged (mace.elastic.analysis.FIT_KEYS, eos_size); a 3D fit keeps volume_ang3 and bulk_modulus_gpa. The EOS views read the size through eos_size.",
+ "upgrading": "The equation-of-state fits of a slab or chain (`eos_fits`) are stored as `area_ang2` or `length_ang` with the modulus in GPa\u00b7\u00c5 or GPa\u00b7\u00c5\u00b2; 1.1.6 stored them as `volume_ang3` and `bulk_modulus_gpa`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-12)"
+ },
+ "golden": {
+  "item_06": [
+   "suite__3-slab-2d__hBN@db",
+   "suite__3-slab-2d__hBN__QHA__hBN_qha.out@json",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__4-polymer-1d__polyacetylene__QHA__polyacetylene_qha.out@json"
+  ],
+  "item_18": [
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "hbn-qha",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/hBN/QHA",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "hBN_qha.out",
+    "fits": true
+   },
+   "before": {
+    "props": {},
+    "fits": [
+     "bulk_modulus_gpa",
+     "bulk_modulus_prime",
+     "energy_au",
+     "volume_ang3"
+    ]
+   },
+   "expect": {
+    "props": {},
+    "fits": [
+     "area_ang2",
+     "bulk_modulus_gpa_ang",
+     "bulk_modulus_prime",
+     "energy_au"
+    ]
+   }
+  },
+  {
+   "id": "polyacetylene-qha",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "4-polymer-1d/polyacetylene/QHA",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "polyacetylene_qha.out",
+    "fits": true
+   },
+   "before": {
+    "props": {},
+    "fits": [
+     "bulk_modulus_gpa",
+     "bulk_modulus_prime",
+     "energy_au",
+     "volume_ang3"
+    ]
+   },
+   "expect": {
+    "props": {},
+    "fits": [
+     "bulk_modulus_gpa_ang2",
+     "bulk_modulus_prime",
+     "energy_au",
+     "length_ang"
+    ]
+   }
+  },
+  {
+   "id": "diamond-qha-unchanged",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/QHA",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "diamond_qha.out",
+    "fits": true
+   },
+   "before": {
+    "props": {},
+    "fits": [
+     "bulk_modulus_gpa",
+     "bulk_modulus_prime",
+     "energy_au",
+     "volume_ang3"
+    ]
+   },
+   "expect": {
+    "props": {},
+    "fits": [
+     "bulk_modulus_gpa",
+     "bulk_modulus_prime",
+     "energy_au",
+     "volume_ang3"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a 3D fit",
+   "why": "case 3: the same keys"
+  },
+  {
+   "site": "energy_au and bulk_modulus_prime",
+   "why": "unchanged in every fit"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 (b2eb67b9e) stores hBN's QHA fit as {\"volume_ang3\": 5.3905, \"bulk_modulus_gpa\": 1899.36, ...} (the package's step 0); the case's before is the wave base's",
+  "commits": "test 210e7c36a, fix 01a0b72e8 (UXR2-ab), merged in dbbe9c053",
+  "tests": [
+   "tests/test_uxr2_ab_qha_lowdim.py"
+  ],
+  "output_lines": "hBN_qha.out:9081 BIRCH-MURNAGHAN 1947 5.3906 -79.41042191 1899.97 4.22; polyacetylene_qha.out:9676",
+  "sentence": "S-12"
+ }
+}

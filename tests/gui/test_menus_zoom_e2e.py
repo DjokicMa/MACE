@@ -4,7 +4,7 @@ each one opens on top of everything at its own center, inside the window,
 and no label in it (nor on the button that opens it) is cut short, unless
 its whole text is the element's title.
 
-The menus: the nine menu bar menus and each of their submenus, the toolbar's
+The menus: the ten menu bar menus and each of their submenus, the toolbar's
 View Along and Display Range, the 3D view's empty-space and atom menus (also
 opened in the window's bottom right corner, where they must flip), the
 explorer's file and folder menus, the tab menu, Select by Element, the
@@ -38,7 +38,7 @@ SIZES = ((1920, 1080), (1366, 768), (1024, 700))
 CASES = [(z, w, h) for z in ZOOMS for (w, h) in SIZES]
 
 # what must have opened in every case (a menu that silently failed to open would pass the checks)
-EXPECTED = {"File", "Edit", "View", "Select", "Build", "Tools", "Calculation", "Analysis", "Help",
+EXPECTED = {"File", "Edit", "View", "Window", "Select", "Build", "Tools", "Calculation", "Analysis", "Help",
             "View along", "Display range", "Viewport menu", "Viewport menu (corner)", "Atom menu",
             "Atom menu (corner)", "Explorer menu", "Folder menu", "Tab menu", "Select by Element",
             "Pick an element", "Units", "Export", "Plot options", "Explorer menu (over a modal dialog)"}
@@ -132,10 +132,17 @@ async function activate(kind) {
       }
       await closeAll();
     }
-    // the toolbar's drop-downs
-    for (const [id, label] of [['tb-along', 'View along'], ['tb-range', 'Display range']]) {
-      const b = document.getElementById(id);
-      if (b) { b.scrollIntoView({block: 'nearest', inline: 'nearest'}); b.click(); await frames(); }
+    // the toolbar's drop-downs (through "⋯", More tools, when their group has moved there)
+    for (const [id, label, entry] of [['tb-along', 'View along', 'View Along'], ['tb-range', 'Display range', 'Display Range']]) {
+      let b = document.getElementById(id);
+      if (b && !shown(b)) {
+        b = document.querySelector('#toolbar .tb-more');
+        b.click();
+        const m = await waitFor(() => document.querySelector('.menu[aria-label="More tools"]'));
+        const item = m && [...m.querySelectorAll('.menu-item')].find((x) => x.textContent.trim() === entry);
+        if (item) { item.click(); await waitFor(() => document.querySelector(`.menu[aria-label="${label}"]`)); }
+        await frames();
+      } else if (b) { b.scrollIntoView({block: 'nearest', inline: 'nearest'}); b.click(); await frames(); }
       check(label, document.querySelector(`.menu[aria-label="${label}"]`), b);
       await closeAll();
     }
@@ -260,7 +267,7 @@ const narrow = () => innerWidth < 1100;
     }
     // Calculation Setup on it
     M.run('calc.setup', {open: true});
-    if (!await waitFor(() => visible('#inspector .su-row select'), 60000)) problems.push('setup: its form did not appear');
+    if (!await waitFor(() => visible('#inspector .sf-field select'), 60000)) problems.push('setup: its form did not appear');
     await sleep(300);
     scan('setup', document.getElementById('inspector'));
     M.run('calc.setup');

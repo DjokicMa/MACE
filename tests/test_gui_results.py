@@ -217,7 +217,8 @@ def test_seekpath_oa2_path_three_breaks_and_subscripts(tmp_path):
     b = results.band_data(write_band_path(tmp_path))
     assert b["labels"] == ["Γ", "Y", "F<sub>0</sub>|Δ<sub>0</sub>", "Γ", "Z", "B<sub>0</sub>|G<sub>0</sub>",
                            "T", "Y|Γ", "S", "R", "Z", "T"]
-    assert b["spin_polarized"] is False and b["spin_identical"] is False
+    # two equal spin blocks: a spin-polarized run with identical spins, one set sent (B16)
+    assert b["spin_polarized"] is False and b["spin_identical"] is True
     gaps = [i for i, v in enumerate(b["x"]) if v is None]
     assert len(gaps) == 3
     for i, t in zip(gaps, (0.57266, 1.79454, 2.2284)):

@@ -1,0 +1,349 @@
+{
+ "schema": 1,
+ "id": "CF-1",
+ "status": "listed",
+ "phase": "FIX-P456",
+ "wp": "FIX-P456d",
+ "title": "Organic formulas are written in Hill order in the Materials list and the structure viewer",
+ "what_changes": "Round 140 (\"carbon compounds carbon-first now\"), narrowed by CRT-FIX-P456-bcde B1 and built by FIX-P456d (F456-85): the reduced formula that the Materials list (mace.gui.db._add_reduced: the list, the side list and the Material page title) and the structure viewer (mace.gui.structures._payload: the viewer, the editor and the MCP structure read) show comes from one rule, mace.utils.formula.display_reduced: 1.1.6's order (ascending electronegativity), except an organic formula (carbon and hydrogen, no alkali or alkaline-earth metal) in Hill order. Ethylene carbonate shows C3H4O3 where 1.1.6 showed H4C3O3, polyacetylene CH where it showed HC; SiC, CaCO3, NaHCO3, LiFSI, LiF and SiO2 keep their 1.1.6 text, and Z is unchanged. Golden item 19: the viewer payload's reduced_formula of 76 organic structures (the only difference in each).",
+ "upgrading": "Formulas of organic compounds (carbon and hydrogen, without an alkali or alkaline-earth metal) are written in Hill order in the Materials list and the structure viewer: ethylene carbonate is now C3H4O3, not H4C3O3. Other formulas are unchanged.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-20",
+  "quote": "6a",
+  "answered_at": "2026-11-20T14:40:00Z",
+  "question": "6. The CHANGELOG sentence for carbon-first formulas (CF-1)",
+  "option": "(a) recommended: \"Formulas of organic compounds (carbon and hydrogen, without an alkali or alkaline-earth metal) are written in Hill order in the Materials list and the structure viewer: ethylene carbonate is now C3H4O3, not H4C3O3. Other formulas are unchanged.\"",
+  "source": "Marcus Djokic, 2026-11-20 (about 14:40Z), answer \"6a\" to the questions of 2026-11-20, question 6 (round 206); the rule: round 140, Q6 = b"
+ },
+ "golden": {
+  "item_19": [
+   "BAND__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "BAND__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "BAND__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "BAND__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "BAND__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "BAND__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "BAND__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "BAND__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "BAND__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "BAND__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "FREQ__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@outsum",
+   "FREQ__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@readout",
+   "FREQ__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@outsum",
+   "FREQ__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@readout",
+   "FREQ__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@outsum",
+   "FREQ__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@readout",
+   "FREQ__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@outsum",
+   "FREQ__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@readout",
+   "FREQ__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@outsum",
+   "FREQ__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@readout",
+   "FREQ__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@outsum",
+   "FREQ__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@readout",
+   "FREQ__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@outsum",
+   "FREQ__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@readout",
+   "FREQ__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@outsum",
+   "FREQ__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@readout",
+   "FREQ__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@outsum",
+   "FREQ__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized.out@readout",
+   "FREQ__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@outsum",
+   "FREQ__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_freq_HSESOL3C_optimized_temp.out@readout",
+   "OPT__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@outsum",
+   "OPT__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@readout",
+   "OPT__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@outsum",
+   "OPT__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@readout",
+   "OPT__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@outsum",
+   "OPT__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@readout",
+   "OPT__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@outsum",
+   "OPT__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@readout",
+   "OPT__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@outsum",
+   "OPT__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@readout",
+   "SP__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "SP__DEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "SP__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "SP__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "SP__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "SP__EMS_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "SP__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "SP__FEC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "SP__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@outsum",
+   "SP__Suflolane_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out@readout",
+   "suite__4-polymer-1d__polyacetylene__CPHF__polyacetylene_cphf.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__CPHF__polyacetylene_cphf.out@readout",
+   "suite__4-polymer-1d__polyacetylene__ELASTIC__polyacetylene_elastic.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__ELASTIC__polyacetylene_elastic.out@readout",
+   "suite__4-polymer-1d__polyacetylene__FREQ__polyacetylene_freq.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__FREQ__polyacetylene_freq.out@readout",
+   "suite__4-polymer-1d__polyacetylene__OPT__polyacetylene_opt.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__OPT__polyacetylene_opt.out@readout",
+   "suite__4-polymer-1d__polyacetylene__PHONON_BAND__polyacetylene_phonon_band.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__PHONON_BAND__polyacetylene_phonon_band.out@readout",
+   "suite__4-polymer-1d__polyacetylene__PHONON_DOS__polyacetylene_phonon_dos.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__PHONON_DOS__polyacetylene_phonon_dos.out@readout",
+   "suite__4-polymer-1d__polyacetylene__QHA__polyacetylene_qha.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__QHA__polyacetylene_qha.out@readout",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_disp_sp.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_disp_sp.out@readout",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_ref_sp.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__SPOLBP__polyacetylene_ref_sp.out@readout",
+   "suite__4-polymer-1d__polyacetylene__SP__polyacetylene_sp.out@outsum",
+   "suite__4-polymer-1d__polyacetylene__SP__polyacetylene_sp.out@readout",
+   "suite__5-molecule-0d__EC__CPHF__EC_cphf.out@outsum",
+   "suite__5-molecule-0d__EC__CPHF__EC_cphf.out@readout",
+   "suite__5-molecule-0d__EC__FREQ__EC_freq.out@outsum",
+   "suite__5-molecule-0d__EC__FREQ__EC_freq.out@readout",
+   "suite__5-molecule-0d__EC__OPT__EC_opt.out@outsum",
+   "suite__5-molecule-0d__EC__OPT__EC_opt.out@readout",
+   "suite__5-molecule-0d__EC__PHONON_DOS__EC_phonon_dos.out@outsum",
+   "suite__5-molecule-0d__EC__PHONON_DOS__EC_phonon_dos.out@readout",
+   "suite__5-molecule-0d__EC__SPOLBP__EC_disp_sp.out@outsum",
+   "suite__5-molecule-0d__EC__SPOLBP__EC_disp_sp.out@readout",
+   "suite__5-molecule-0d__EC__SPOLBP__EC_ref_sp.out@outsum",
+   "suite__5-molecule-0d__EC__SPOLBP__EC_ref_sp.out@readout",
+   "suite__5-molecule-0d__EC__SP__EC_sp.out@outsum",
+   "suite__5-molecule-0d__EC__SP__EC_sp.out@readout"
+  ]
+ },
+ "cases": [
+  {
+   "id": "list-ec",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "C6H8O6",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "ethylene carbonate",
+   "before": [
+    "H4C3O3",
+    2
+   ],
+   "expect": [
+    "C3H4O3",
+    2
+   ]
+  },
+  {
+   "id": "viewer-ec",
+   "kind": "constructed",
+   "call": "listed_cf1:viewer",
+   "text": "C6H8O6",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "ethylene carbonate",
+   "before": [
+    "H4C3O3",
+    2
+   ],
+   "expect": [
+    "C3H4O3",
+    2
+   ]
+  },
+  {
+   "id": "list-polyacetylene",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "C2H2",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "HC",
+    2
+   ],
+   "expect": [
+    "CH",
+    2
+   ]
+  },
+  {
+   "id": "viewer-polyacetylene",
+   "kind": "constructed",
+   "call": "listed_cf1:viewer",
+   "text": "C2H2",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": [
+    "HC",
+    2
+   ],
+   "expect": [
+    "CH",
+    2
+   ]
+  },
+  {
+   "id": "list-sic",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "C4Si4",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "carbon without hydrogen: unchanged",
+   "before": [
+    "SiC",
+    4
+   ],
+   "expect": [
+    "SiC",
+    4
+   ]
+  },
+  {
+   "id": "viewer-sic",
+   "kind": "constructed",
+   "call": "listed_cf1:viewer",
+   "text": "C4Si4",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "carbon without hydrogen: unchanged",
+   "before": [
+    "SiC",
+    4
+   ],
+   "expect": [
+    "SiC",
+    4
+   ]
+  },
+  {
+   "id": "list-caco3",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "Ca2C2O6",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "no hydrogen: unchanged",
+   "before": [
+    "CaCO3",
+    2
+   ],
+   "expect": [
+    "CaCO3",
+    2
+   ]
+  },
+  {
+   "id": "list-nahco3",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "NaCHO3",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an alkali metal: unchanged",
+   "before": [
+    "NaHCO3",
+    1
+   ],
+   "expect": [
+    "NaHCO3",
+    1
+   ]
+  },
+  {
+   "id": "viewer-nahco3",
+   "kind": "constructed",
+   "call": "listed_cf1:viewer",
+   "text": "NaCHO3",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an alkali metal: unchanged",
+   "before": [
+    "NaHCO3",
+    1
+   ],
+   "expect": [
+    "NaHCO3",
+    1
+   ]
+  },
+  {
+   "id": "list-lifsi",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "LiC2NS2F6O4",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an alkali metal: unchanged",
+   "before": [
+    "LiC2S2NO4F6",
+    1
+   ],
+   "expect": [
+    "LiC2S2NO4F6",
+    1
+   ]
+  },
+  {
+   "id": "list-lif",
+   "kind": "constructed",
+   "call": "listed_cf1:materials_list",
+   "text": "Li4F4",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "no carbon: unchanged",
+   "before": [
+    "LiF",
+    4
+   ],
+   "expect": [
+    "LiF",
+    4
+   ]
+  },
+  {
+   "id": "viewer-sio2",
+   "kind": "constructed",
+   "call": "listed_cf1:viewer",
+   "text": "Si3O6",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "no carbon: unchanged",
+   "before": [
+    "SiO2",
+    3
+   ],
+   "expect": [
+    "SiO2",
+    3
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "materials.db's formula column (the cell formula, e.g. C6H8O6)",
+   "why": "the stored text: only the display changes"
+  },
+  {
+   "site": "mace.utils.formula.reduced_formula and mace.gui.structures.reduced_formula (the builder's candidates and store, elastic and unit labels)",
+   "why": "names and labels outside the two displays keep 1.1.6's order"
+  },
+  {
+   "site": "the MCP structure write tool's reduced_formula (mace/mcp_server/tools/structure.py)",
+   "why": "a tool reply, not one of the two displays; 1.1.6's order"
+  },
+  {
+   "site": "the viewer's full formula (mace.gui.structures._formula)",
+   "why": "already in Hill order in 1.1.6"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "tests": [
+   "tests/test_fix_p456d_formula.py"
+  ],
+  "golden": "item 19 in check mode on dev-amd20: 76 ids changed at FIX-P456d's heads and none at its base; in each the only difference is reduced_formula (class CF-1, FIX-P456d hand-off, parts d2 and d3)"
+ }
+}

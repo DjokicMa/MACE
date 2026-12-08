@@ -133,9 +133,8 @@ def test_mace_opt2d3_enter_writes_the_standard_steps_points(tmp_path, parent):
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     lines = _deck(out.parent).splitlines()
     record = lines[lines.index("DOSS") + 1].split()
-    sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
-    import d3_config as C
-    import d3_interactive
+    from mace.codes.crystal.d3 import d3_config as C
+    from mace.codes.crystal.d3 import d3_interactive
     span = C.doss_span_estimate_ev(C.doss_atomic_numbers(out.read_text()))
     assert C.doss_npts(span) > C.DOSS_WINDOW_OFFER_NPTS
     if d3_interactive.trusted_fermi_au(str(out))[0] is None:

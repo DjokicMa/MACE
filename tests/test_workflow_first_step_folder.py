@@ -19,6 +19,7 @@ The folder (tests/data/existing_calcs, real CRYSTAL23 diamond OPT):
   stopped_opt  an output cut off mid-run
 """
 import hashlib
+import importlib.util
 import json
 import re
 import shutil
@@ -176,14 +177,22 @@ def test_a_plan_launched_in_place_by_an_older_mace_still_progresses(tmp_path):
     assert sp["slurm_job_id"] and len(fake.calls("sbatch")) == 1
 
 
-def test_two_decks_of_one_material_are_refused_before_anything_runs(tmp_path):
+needs_ase = pytest.mark.skipif(importlib.util.find_spec("ase") is None,
+                               reason="two decks are compared by the structures ASE reads")
+
+
+@needs_ase
+def test_two_decks_of_one_material_run_as_its_two_steps(tmp_path):
     fake, env, root = _folder(tmp_path)
-    shutil.copy(root / "fresh_opt.d12", root / "fresh_sp.d12")
+    # the OPT deck and its SP deck (the deck without OPTGEOM): two steps of one material, the OPT deck first
+    text = (root / "fresh_opt.d12").read_text()
+    (root / "fresh_sp.d12").write_text(text[:text.index("OPTGEOM\n")] + text[text.index("ENDOPT\n") + 7:])
     w, p = _launch(root, env, files=["fresh_opt.d12", "fresh_sp.d12"])
-    assert p.returncode != 0
-    assert "same material name fresh" in p.stdout + p.stderr, (p.stdout + p.stderr)[-2000:]
-    assert not fake.calls("sbatch")
-    assert not list((root / "workflow_outputs").rglob("*.d12"))
+    _ok(p)
+    (row,) = rows(root / f".mace_context_{w['workflow_id']}" / "materials.db").values()
+    assert row["material_id"] == "fresh" and row["calc_type"] == "OPT", (p.stdout + p.stderr)[-2000:]
+    assert len(fake.calls("sbatch")) == 1
+    assert [p.name for p in (root / "workflow_outputs").rglob("*.d12")] == ["fresh_opt.d12"]
 
 
 def _progress(root, env, *args):
@@ -294,17 +303,20 @@ def test_a_manual_progression_running_in_place_still_progresses(tmp_path):
     assert sp["slurm_job_id"] and len(fake.calls("sbatch")) == 2
 
 
-def test_manual_progress_refuses_two_decks_of_one_material_before_writing_a_plan(tmp_path):
+@needs_ase
+def test_manual_progress_runs_two_decks_of_one_material_as_its_two_steps(tmp_path):
     fake, env, root = _folder(tmp_path)
     (root / "two").mkdir()
     shutil.copy(root / "fresh_opt.d12", root / "two" / "fresh_opt.d12")
-    shutil.copy(root / "fresh_opt.d12", root / "two" / "fresh_sp.d12")
+    text = (root / "fresh_opt.d12").read_text()
+    (root / "two" / "fresh_sp.d12").write_text(text[:text.index("OPTGEOM\n")] + text[text.index("ENDOPT\n") + 7:])
     root = root / "two"
-    _wid, p = _progress(root, env, "opt_sp", ".")
-    assert p.returncode != 0
-    assert "same material name fresh" in p.stdout + p.stderr, (p.stdout + p.stderr)[-2000:]
-    assert not fake.calls("sbatch")
-    assert not list(root.glob("workflow_configs/workflow_plan_*.json"))
+    wid, p = _progress(root, env, "opt_sp", ".")
+    _ok(p)
+    (row,) = rows(root / f".mace_context_{wid}" / "materials.db").values()
+    assert row["material_id"] == "fresh" and row["calc_type"] == "OPT", (p.stdout + p.stderr)[-2000:]
+    assert len(fake.calls("sbatch")) == 1
+    assert "fresh" in json.loads(next(root.glob("workflow_configs/workflow_plan_*.json")).read_text())["input_steps"]
 
 
 @pytest.mark.parametrize("how", ["progress", "progress-plan"])

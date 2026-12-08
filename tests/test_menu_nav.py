@@ -18,8 +18,8 @@ _D12 = str(Path(__file__).resolve().parent.parent / "Crystal_d12")
 if _D12 not in sys.path:
     sys.path.insert(0, _D12)
 
-import menu_nav
-from menu_nav import run_with_back, nav_read, MenuBack, back_available_live
+from mace.codes.crystal.d12 import menu_nav
+from mace.codes.crystal.d12.menu_nav import run_with_back, nav_read, MenuBack, back_available_live
 
 menu_nav._FORCE_ENABLE = True
 
@@ -203,7 +203,7 @@ def t13():
     check("T13 back-equals-no-back byte-identical result", a == b == ("1", "y", "p"), f"{a} vs {b}")
 
 
-from menu_nav import nav_int, nav_choice
+from mace.codes.crystal.d12.menu_nav import nav_int, nav_choice
 
 
 # T14: nav_int never crashes on 'b'; goes back when available, re-prompts when not

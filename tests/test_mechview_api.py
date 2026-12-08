@@ -171,7 +171,7 @@ def test_shear_poisson_sound_and_piezo_figures_and_the_epsilon_of_the_coupling(s
 
 
 def test_the_enthalpy_route_compares_another_phase(served):
-    """1.1.6 (mechmore): elastic/figure?view=enthalpy&compare=REL (Add phase… in the EOS document)."""
+    """1.1.6 (mechmore): elastic/figure?view=enthalpy&compare=REL (Add Phase… in the EOS document)."""
     from eos_synthetic import eos_output
     root = served.state.root
     (root / "c_hp_eos.out").write_text(eos_output(10.80, -76.21522625, 480.0, 3.7))

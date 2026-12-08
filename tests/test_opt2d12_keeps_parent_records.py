@@ -18,10 +18,10 @@ import textwrap
 
 import pytest
 
-import d12_interactive
-import menu_nav
+from mace.codes.crystal.d12 import d12_interactive
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT, TEST_DATA
-from d12_writer import write_dft_section, write_scf_section
+from mace.codes.crystal.d12.d12_writer import write_dft_section, write_scf_section
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 
@@ -103,7 +103,8 @@ def test_3c_grid_is_written():
 def test_hsesol3c_block_is_unchanged():
     assert _dft("HSESOL3C", "XLGRID") == ["DFT", "HSESOL3C", "XLGRID", "ENDDFT"]
     assert _dft("HSESOL3C", None) == ["DFT", "HSESOL3C", "XLGRID", "ENDDFT"]
-    assert _dft("HSESOL3C", "XXLGRID") == ["DFT", "HSESOL3C", "XLGRID", "ENDDFT"]
+    # a chosen grid is written as chosen (D58-G1, P6-D2)
+    assert _dft("HSESOL3C", "XXLGRID") == ["DFT", "HSESOL3C", "XXLGRID", "ENDDFT"]
 
 
 def test_3c_grid_prompt_keeps_the_parent_grid():
@@ -114,7 +115,7 @@ def test_3c_grid_prompt_keeps_the_parent_grid():
 # ------------------------------------------------------------ parser records
 
 def _parse(tmp_path, scf_lines):
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
     deck = tmp_path / "p.d12"
     deck.write_text("\n".join(["t", "MOLECULE", "1", "1", "6 0 0 0", "END",
                                "BASISSET", "POB-TZVP", "DFT", "PBE0", "ENDDFT",

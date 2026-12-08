@@ -1,0 +1,333 @@
+{
+ "schema": 1,
+ "id": "P7-A7-row2",
+ "status": "listed",
+ "phase": "P7",
+ "wp": "P7-C",
+ "title": "A run that reached CRYSTAL's normal last line with no error counts as finished, with or without TOTAL CPU TIME",
+ "what_changes": "mace/codes/crystal/classify.py: categorize_output_file, after the error lines found nothing and with neither \"OPT END\" nor \"    TOTAL CPU TIME =\", counts an output whose CRYSTAL normal last line \"EEEEEEEEEE TERMINATION\" is there as finished (reached_normal_end), with the same subtype and ORBITALS/cube checks as a TOTAL CPU TIME run; an output that looks like an optimization still needs its OPT END. mace/codes/crystal/recovery/detector.py: the same rule as the completion pattern normal_end_complete. Before, such a run (a real QHA run, properties runs, older SP outputs) was 'ongoing' for mace completion and the GUI, 'incomplete'/'ongoing' for the mace monitor report, and the job monitor recorded it as failed (\"Calculation failed with unknown error\"): its results were not stored and a workflow's next step did not start. Now the job monitor runs handle_completed_calculation for it.",
+ "upgrading": "A CRYSTAL run that reached its normal last line (EEEEEEEEEE TERMINATION) with no error now counts as finished even when its output has no \"TOTAL CPU TIME\" line (for example a QHA run): MACE stores its results and continues its workflow instead of recording it as failed.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-03",
+  "answered_at": "2026-11-03T18:01:35.053Z",
+  "quote": "For 1, see what it should be, idk and cant tell you. Just pick the real best option and make sure its consistent",
+  "option": "Orchestrator's choice, by Marcus's delegation: all seven rows of P7_PARITY.md section 1 as recommended, under one rule: one CRYSTAL output gets one verdict wherever MACE looks at it (end-of-job check, running-job check, mace recover, the mace monitor report, mace completion folders, the GUI failed list), from P7-C's single shared classifier.",
+  "source": "MARCUS_RULINGS.md twenty-eighth round (2026-11-03T18:01:35.053Z, uuid a5819f43-e6a8-4530-b614-57ea790565bf), row 'Gate A7' (item 1 of that message, delegated); round 27 item 10 answered \"fix\" (2026-11-03T17:22:12.810Z, uuid e0101dab-0e51-40fd-80c0-9a0999693b2e)",
+  "question": "Gate A7: may W14 make MACE's error checks agree as below? (added 2026-11-02, P7-A). When a tracked job fails, the job monitor (MACE's own failure handling, which `mace recover` also uses) and the error report in `mace monitor` disagree about 6 kinds of failed CRYSTAL output, and a seventh case cannot be checked on the corpus. The table is one page: `P7_PARITY.md` §1. On all 770 test-suite outputs, 765 finished runs and 2 failed ones get the same answer everywhere; 3 do not. Fixing this changes what happens to two kinds of job. A finished run whose output lacks the \"TOTAL CPU TIME\" line (seen on a real QHA run) is recorded as failed today and would be recorded as finished (row 2). An out-of-memory kill that MACE catches while the job is still in the queue is only canceled today and would get more memory (row 5). The other rows change report and GUI text only, or nothing. Failed SCF runs stay automatically recovered, as now. Recommendation: approve all. Reply \"approve all\", or give the row numbers you want changed. Blocks only P7-C (W14), which waits for your answer; the rest of W14 goes ahead. Amendment (machine W, 2026-11-02, CRT-B C-2): This also applies to the other crash signs the running-job check cancels for: a segmentation fault would get more memory, a full disk would be cleaned up, and the rest are recorded as failed instead of canceled."
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "bucket_Si_sp",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "examples/gui/outputs/Si_sp.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Example SP output (2018): '== SCF ENDED', then ' EEEEEEEEEE TERMINATION  DATE 10 06 2018'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completesp",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "bucket_dia_qha_full",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/data/hpcc_116/mechanics/dia_qha_full.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Real CRYSTAL23 QHA run (HPCC 2026-10-21): ends 'TTTT... END TELAPSE 678.70 TCPU 674.77', then ' EEEEEEEEEE TERMINATION'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completeqha",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "bucket_mgo_dens",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/fixtures/gui_parity/mgo_dens/mgo_dens.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Properties density run: 'END TELAPSE 0.89', then ' EEEEEEEEEE TERMINATION'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completecharge_potential",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "bucket_mgo_echg",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/fixtures/gui_parity/mgo_echg.out",
+   "args": [],
+   "kwargs": {},
+   "note": "ECHG run: 'END TELAPSE 4.59', then ' EEEEEEEEEE TERMINATION'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completecharge_potential",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "bucket_mgo_pato",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/fixtures/gui_parity/mgo_pato/mgo_pato.out",
+   "args": [],
+   "kwargs": {},
+   "note": "PATO run: 'END TELAPSE 0.89', then ' EEEEEEEEEE TERMINATION'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completecharge_potential",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "bucket_NaCl_parent",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/fixtures/phonopy_crystal/NaCl/parent.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Phonopy parent SP: ' EEEEEEEEEE TERMINATION  DATE 10 06 2018'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completesp",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "bucket_Si_parent",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/fixtures/phonopy_crystal/Si/parent.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Phonopy parent SP: ' EEEEEEEEEE TERMINATION  DATE 10 06 2018'. mace completion's bucket and the GUI failed list.",
+   "before": {
+    "bucket": "ongoing",
+    "gui_hint": "No end marker: still running, or stopped without a message"
+   },
+   "expect": {
+    "bucket": "completesp",
+    "gui_hint": null
+   }
+  },
+  {
+   "id": "detector_Si_sp",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "examples/gui/outputs/Si_sp.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Example SP output (2018): '== SCF ENDED', then ' EEEEEEEEEE TERMINATION  DATE 10 06 2018'. The mace monitor report.",
+   "before": [
+    null,
+    "ongoing",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  },
+  {
+   "id": "detector_dia_qha_full",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/data/hpcc_116/mechanics/dia_qha_full.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Real CRYSTAL23 QHA run (HPCC 2026-10-21): ends 'TTTT... END TELAPSE 678.70 TCPU 674.77', then ' EEEEEEEEEE TERMINATION'. The mace monitor report.",
+   "before": [
+    null,
+    "incomplete",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  },
+  {
+   "id": "detector_mgo_dens",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/fixtures/gui_parity/mgo_dens/mgo_dens.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Properties density run: 'END TELAPSE 0.89', then ' EEEEEEEEEE TERMINATION'. The mace monitor report.",
+   "before": [
+    null,
+    "incomplete",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  },
+  {
+   "id": "detector_mgo_echg",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/fixtures/gui_parity/mgo_echg.out",
+   "args": [],
+   "kwargs": {},
+   "note": "ECHG run: 'END TELAPSE 4.59', then ' EEEEEEEEEE TERMINATION'. The mace monitor report.",
+   "before": [
+    null,
+    "incomplete",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  },
+  {
+   "id": "detector_mgo_pato",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/fixtures/gui_parity/mgo_pato/mgo_pato.out",
+   "args": [],
+   "kwargs": {},
+   "note": "PATO run: 'END TELAPSE 0.89', then ' EEEEEEEEEE TERMINATION'. The mace monitor report.",
+   "before": [
+    null,
+    "incomplete",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  },
+  {
+   "id": "detector_NaCl_parent",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/fixtures/phonopy_crystal/NaCl/parent.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Phonopy parent SP: ' EEEEEEEEEE TERMINATION  DATE 10 06 2018'. The mace monitor report.",
+   "before": [
+    null,
+    "ongoing",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  },
+  {
+   "id": "detector_Si_parent",
+   "kind": "repo",
+   "call": "listed_p7c:detector",
+   "text": null,
+   "text_file": "tests/fixtures/phonopy_crystal/Si/parent.out",
+   "args": [],
+   "kwargs": {},
+   "note": "Phonopy parent SP: ' EEEEEEEEEE TERMINATION  DATE 10 06 2018'. The mace monitor report.",
+   "before": [
+    null,
+    "ongoing",
+    null,
+    null
+   ],
+   "expect": [
+    null,
+    "completed",
+    null,
+    null
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "convergence_error routing (crystal_errors scf class -> convergence_handler)",
+   "why": "SCF FAILED already auto-recovers; no row changes it (phases/P7.md, P7_PARITY.md section 1)"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.RECOVERABLE_ERRORS",
+   "why": "which error types recover automatically is unchanged"
+  },
+  {
+   "site": "the error lines (crystal_errors) and their priority",
+   "why": "the normal end is asked only after no error line matched"
+  },
+  {
+   "site": "determine_completed_subtype, the ORBITALS Molden and empty-cube checks",
+   "why": "reused as for a TOTAL CPU TIME run"
+  },
+  {
+   "site": "an optimization output without OPT END",
+   "why": "stays not finished (is_optimization_output)"
+  },
+  {
+   "site": "golden items 5 and 6",
+   "why": "every finished corpus run already had TOTAL CPU TIME or OPT END (P7-A); both stay same"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "parity": "P7_PARITY.md section 1 row 2; section 5 per-row note 2; tests/test_p7c_classify.py part 5"
+ }
+}

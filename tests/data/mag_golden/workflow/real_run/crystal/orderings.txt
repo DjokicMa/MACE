@@ -1,0 +1,14 @@
+Magnetic orderings of NiO (CRYSTAL, HSESOL3C, SP):
+  Ordering     Set                dE (meV/f.u.)  E-E(FM)      Reached            Kept  Net (muB/f.u.)  Largest (muB)
+  AFM-2        antiferromagnetic  0 (lowest)     -101.865710  antiferromagnetic  Yes   0               1.69
+      Symmetry: R-3m (166) · without moments: Fm-3m (225), Cell: 2×, From: NiO_SP_20261205_012345981
+  FM           ferromagnetic      101.9          0.000000     ferromagnetic      Yes   2               1.78
+      Symmetry: Fm-3m (225), Cell: 1×, From: NiO_SP_20261205_012343925
+  AFM-1        antiferromagnetic  119.3          17.411424    antiferromagnetic  Yes   0               1.81
+      Symmetry: P4/mmm (123) · without moments: Fm-3m (225), Cell: 2×, From: NiO_SP_20261205_012344967
+  Nonmagnetic  nonmagnetic        2355           2253.586850  nonmagnetic        Yes   0               0
+      Symmetry: Fm-3m (225), Cell: —, From: NiO_SP_20261205_012347010
+Warning: Energies are compared per formula unit between cells of different size and symmetry; differences of a few meV
+  can come from the k-point meshes. FM and AFM-1 differ in k-point density by 89 %.
+Note: the lowest listed ordering is the lowest of those run, not necessarily the ground state.
+Note: not checked: DFT grid, smearing (not stored for these runs).

@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "id": "PX-ACCT-legacy-copy-account",
+ "status": "listed",
+ "phase": "P6",
+ "wp": "PX-ACCT (c10, c11)",
+ "title": "A 1.1.4-1.1.6 workflow copy's own template account line is resolved now",
+ "what_changes": "On a workflow's callback route a job-script copy in workflow_scripts/ made by MACE 1.1.4-1.1.6 kept the account line of MACE's own template. That line, recognized by its form only (site.TEMPLATE_11X_ACCOUNT_RE), is now resolved as for a plan without an account: the account set, else the user's SLURM default account, else no line; a plan that records an account and a 1.2.0 copy (ACCOUNT_MARKER) win. By form alone MACE cannot tell its own line from a copy in which only the name was edited, so such a copy is resolved too.",
+ "upgrading": "A workflow started by MACE 1.1.4-1.1.6 continues with your `[slurm] account`, else your SLURM default account, not the account its copied job-script templates in `workflow_scripts/` name; to keep that account, set it with `mace site set slurm.account <name>`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-21",
+  "quote": "4a",
+  "answered_at": "2026-11-21T04:20:00Z",
+  "question": "4. The Upgrading sentence for the account limit of 1.1.4-1.1.6 workflow copies (listed change PX-ACCT-legacy-copy-account; round 206 answer 25 a1 approved the limit's content)",
+  "option": "(a) the record's Upgrading sentence as drafted",
+  "source": "Marcus Djokic, 2026-11-21 (about 04:20Z), answer \"4a\" to the 14 open items put to him on 2026-11-21, item 4 (round 209)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "edited-name-in-template-form",
+   "kind": "constructed",
+   "call": "mace.submission.site:legacy_copy_account",
+   "text": "echo '#SBATCH -A grp_edited # or general' >> $1.sh",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "env": {
+     "MACE_SLURM_ACCOUNT": "grp_set",
+     "HOME": "/nonexistent-home",
+     "XDG_CONFIG_HOME": "/nonexistent-home/.config"
+    }
+   },
+   "note": "the limit: a copy edited only in its name is treated as MACE's line",
+   "before": "echo '#SBATCH -A grp_edited # or general' >> $1.sh",
+   "expect": "echo '#SBATCH -A grp_set' >> $1.sh"
+  },
+  {
+   "id": "submit-prop-form",
+   "kind": "constructed",
+   "call": "mace.submission.site:legacy_copy_account",
+   "text": "echo '#SBATCH -A grp_edited' >> $1.sh",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "env": {
+     "MACE_SLURM_ACCOUNT": "grp_set",
+     "HOME": "/nonexistent-home",
+     "XDG_CONFIG_HOME": "/nonexistent-home/.config"
+    }
+   },
+   "before": "echo '#SBATCH -A grp_edited' >> $1.sh",
+   "expect": "echo '#SBATCH -A grp_set' >> $1.sh"
+  },
+  {
+   "id": "other-form-kept",
+   "kind": "constructed",
+   "call": "mace.submission.site:legacy_copy_account",
+   "text": "echo '#SBATCH -A grp_edited # mine' >> $1.sh",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "env": {
+     "MACE_SLURM_ACCOUNT": "grp_set",
+     "HOME": "/nonexistent-home",
+     "XDG_CONFIG_HOME": "/nonexistent-home/.config"
+    }
+   },
+   "note": "a line whose form the user changed stays as written",
+   "before": "echo '#SBATCH -A grp_edited # mine' >> $1.sh",
+   "expect": "echo '#SBATCH -A grp_edited # mine' >> $1.sh"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/submission/site.py say_script_account",
+   "why": "hand-written lines in any other form are used as written and said once per script"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "source": "briefs/P456/PX-ACCT-c11.handoff.md 'For INT (finding 3)'; V1-P456-late re-check",
+  "approval": "round 206 '25 a1' approved the limit's content; round 209 '4a' approved this wording, so the line is in CHANGELOG.md"
+ }
+}

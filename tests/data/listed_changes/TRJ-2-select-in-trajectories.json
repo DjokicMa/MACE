@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "id": "TRJ-2-select-in-trajectories",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "TRJ-2",
+ "title": "Select All and Select None work in a trajectory's views",
+ "what_changes": "1.1.6 grayed Select All and Select None in a trajectory's views (an optimization's Timeline, a comparison, a dump, an extended XYZ) with \"Trajectories are view-only. Use Edit This Step\". Now Select All picks every atom of the shown frame and Select None clears the picks (mace/gui/static/js/lazy/view_own.js: the commands' conditions and handlers); the picks are the view's, for Frame Selection, Center Rotation on Selection and Measure. The trajectory itself stays view-only: editing commands keep their reason.",
+ "upgrading": "Select All and Select None work in a trajectory's views: they pick its atoms for framing, centering and measuring; the trajectory stays view-only.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence drafted with the change (TRJ-2); owed: V1-UXR2.w1417.A.md, section E"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "trajectory-select-commands",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/static/js/lazy/view_own.js",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "set(\"select.all\", { when: \"docKind == structure|trajectory && !inputFocus && !explorerFocus\" });",
+     "\"select.none\": (t) => { picksOf(t).sel = []; },"
+    ]
+   },
+   "before": [
+    false,
+    false
+   ],
+   "expect": [
+    true,
+    true
+   ],
+   "note": "the reason of Select All in a trajectory's view is empty in both browsers: tests/gui/test_editor_e2e.py (test_disabled_reasons_slab_trajectory_large)"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "editing commands in a trajectory's view (Delete, Paste, the Builder)",
+   "why": "they keep \"Trajectories are view-only. Use Edit This Step\""
+  },
+  {
+   "site": "Select All and Select None in a structure document",
+   "why": "the editor's own commands, unchanged"
+  }
+ ],
+ "parity_pins_moved": [
+  "tests/gui/test_editor_e2e.py:533"
+ ],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: the two markers are absent",
+  "commits": "TRJ-2",
+  "tests": [
+   "tests/gui/test_editor_e2e.py"
+  ],
+  "sentence": "TRJ-2 (no S-id)"
+ }
+}

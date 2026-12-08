@@ -13,8 +13,7 @@ import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
-from charge_records import carry_charge_records, extract_charge_records  # noqa: E402
+from mace.codes.crystal.d12.charge_records import carry_charge_records, extract_charge_records  # noqa: E402
 
 PARENT = """motif_Li003_FSI0_EC6
 MOLECULE

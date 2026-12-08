@@ -108,7 +108,6 @@ def test_quoted_messages_are_the_codes():
                    ("cli.py", "connect.py", "server.py", "managed.py", "tasks.py", "cpulimit.py", "redact.py"))
     code += (REPO_ROOT / "mace" / "gui" / "static" / "js" / "lazy" / "connect_ui.js").read_text()
     for msg in ("This sign-in link was already used or has expired.", "Hidden folders cannot be opened here",
-                "Open a project folder inside your home, not your home folder itself.",
                 "(waiting: approve the 2FA prompt if there is one. If ssh asks whether to continue connecting", "(the host-key yes/no question), check the fingerprint and answer yes", "is older than this connect",
                 "did not accept a login through the gateway", "MACE GUI has stopped",
                 "Reattached to the server still running on", "This node limits each process to",

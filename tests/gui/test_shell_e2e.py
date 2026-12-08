@@ -5,6 +5,7 @@ Set MACE_GUI_SHOTS=<dir> to also save the screenshot matrix there.
 """
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from selenium.webdriver.common.action_chains import ActionChains  # noqa: E402
 from selenium.webdriver.common.keys import Keys  # noqa: E402
 from selenium.webdriver.support.ui import Select  # noqa: E402
 
-MENU_ORDER = ["File", "Edit", "View", "Select", "Build", "Tools", "Calculation", "Analysis", "Help"]
+MENU_ORDER = ["File", "Edit", "View", "Window", "Select", "Build", "Tools", "Calculation", "Analysis", "Help"]
 
 
 @pytest.fixture(scope="module")
@@ -138,7 +139,7 @@ def test_menus_open_with_the_keyboard(fresh):
     keys(drv, Keys.ALT, "v")       # Alt+letter opens View on Linux
     assert drv.execute_script("return document.querySelector('.menu').getAttribute('aria-label')") == "View"
     keys(drv, Keys.ARROW_RIGHT)    # to the next menu
-    assert drv.execute_script("return document.querySelector('.menu').getAttribute('aria-label')") == "Select"
+    assert drv.execute_script("return document.querySelector('.menu').getAttribute('aria-label')") == "Window"
     keys(drv, Keys.ESCAPE)
     assert not drv.execute_script("return document.querySelectorAll('.menu').length")
 
@@ -153,7 +154,8 @@ def test_unbuilt_items_name_their_owner(fresh):
     keys(drv, Keys.ESCAPE)
     # Open to the Side arrived with the split editor (plan E11): a real command now
     assert drv.execute_script("return window.__mace.menuReason('explorer.openToSide')") == "Pick a file in the Explorer"
-    assert drv.execute_script("return window.__mace.menuReason('file.export.QE')") == "Needs the Quantum ESPRESSO backend"
+    # the Quantum ESPRESSO export opens Calculation Setup with that code (the Explorer's file tools): no longer unbuilt
+    assert not drv.execute_script("return window.__mace.commands.find((c) => c.id === 'file.export.QE').later")
 
 
 # --- 3: toolbar and tooltips -------------------------------------------------------------
@@ -254,16 +256,13 @@ def test_welcome_says_how_many_more_structures(fresh):
 
 
 def test_opt_view_keeps_a_usable_3d_view_at_1280x800(fresh):
-    """The before/after view keeps at least 150 px at 100 % UI scale with the bottom panel
-    open, while the tab (toolbar and legend included) fits without scrolling
-    (test_compare_e2e.py checks 110 %, where the tab may scroll a little)."""
+    """The before/after view keeps at least 280 px at 100 % UI scale with the bottom panel
+    open (UXR2-p2 row 2: the tab scrolls a little at 1280x800, as test_compare_e2e.py at 110 %)."""
     drv = fresh[0]
     open_doc(drv, "outputs/Ag2Br3_opt_unfinished.out")
     H.wait(drv, "return document.querySelector('#opt-viewers').getBoundingClientRect().height > 0", 10)
     h = drv.execute_script("return document.querySelector('#opt-viewers').offsetHeight")
-    assert h >= 150, h
-    tab = drv.execute_script("const t = document.getElementById('tab-opt'); return t.scrollHeight - t.clientHeight")
-    assert tab <= 1, tab
+    assert h >= 280, h
     assert not H.errors(drv), H.errors(drv)
 
 
@@ -363,14 +362,17 @@ def test_palette_filters_runs_and_returns_focus(fresh):
 def test_undo_redo_and_dirty_state(fresh):
     drv = fresh[0]
     open_doc(drv, "structures/MgO.cif")
-    # a structure document is edited in place (Phase 3); the classic panel's Add still adds
-    # (in P1: MgO opens in Sym mode, where Li at 8c would add the whole orbit)
+    # a structure document is edited in place (Phase 3); the Add tool adds
+    # (in P1: MgO opens in Sym mode, where one Li would add the whole orbit)
     H.wait(drv, "return window.__mace.doc() && window.__mace.doc().kind === 'structure' && window.MaceEditor.atoms() === 8")
-    drv.execute_script("window.__mace.run('build.symModeP1')")
-    drv.execute_script("""document.querySelector('#e-element').value = 'Li';
-        ['#e-x', '#e-y', '#e-z'].forEach((id) => document.querySelector(id).value = '0.25');
-        document.querySelector('#e-add').click()""")
+    drv.execute_script("window.__mace.run('build.symModeP1'); window.__mace.run('tool.add'); window.__mace.editor.E.tools.setElement('Li')")
+    cell = drv.execute_script("return window.__mace.editor.doc().structure.cell")
+    c = [sum(v[k] for v in cell) / 2 for k in range(3)]
+    H.wait(drv, "const s = window.__mace.viewport.camera().screenOf(arguments[0]); return Number.isFinite(s[0]) && Number.isFinite(s[1])", 15, c)
+    x, y = drv.execute_script("return window.__mace.viewport.camera().screenOf(arguments[0])", c)
+    H.click_at(drv, x + 3, y - 2)        # the Add tool: Li where the view is clicked
     H.wait(drv, "return window.MaceEditor.atoms() === 9")
+    drv.execute_script("window.__mace.run('tool.select')")
     H.wait(drv, "return window.__mace.doc().dirty")
     time.sleep(0.2)
     assert drv.execute_script("return document.title").startswith("● ")
@@ -563,7 +565,8 @@ def test_tooltips_and_menus_give_way_to_overlays(fresh):
     H.wait(drv, "return !!document.querySelector('.menu')", 3)
     drv.execute_script("window.__mace.run('help.about')")
     assert drv.execute_script("return !document.querySelector('.menu') && document.querySelector('#about').open")
-    assert drv.execute_script("return document.activeElement === document.querySelector('#about')")
+    # the focus goes to the dialog's button, not to the box (U-214)
+    assert drv.execute_script("return document.activeElement === document.querySelector('#about #about-diag')")
     drv.execute_script("document.querySelector('#about').close()")
     drv.find_element("css selector", ".menu-top").click()
     drv.execute_script("window.__mace.palette.open('')")
@@ -653,6 +656,97 @@ def test_toolbar_fits_down_to_the_minimum_window(fresh, size):
     assert got == {"over": 0, "cut": [], "page": 0}, got
 
 
+def _dejavu_only(tmp):
+    """A fontconfig whose only fonts are DejaVu Sans (fc-list's files of that family), so the GUI's stack
+    (tokens.css --font-sans: system-ui, ..., sans-serif) resolves to it, as on a Linux without Noto or Liberation
+    (the HPCC dev nodes); None when this machine has no DejaVu Sans."""
+    try:
+        listed = subprocess.run(["fc-list", ":family=DejaVu Sans", "file"], capture_output=True, text=True,
+                                timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    files = [f.strip().rstrip(":") for f in listed.splitlines() if f.strip().rstrip(":").endswith((".ttf", ".otf"))]
+    if not files:
+        return None
+    fonts = tmp / "fonts"
+    fonts.mkdir()
+    for f in dict.fromkeys(files):                # fc-list may list a file twice
+        if not (fonts / Path(f).name).exists():
+            (fonts / Path(f).name).symlink_to(f)
+    conf = tmp / "fonts.conf"
+    conf.write_text('<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n'
+                    f'  <dir>{fonts}</dir>\n  <cachedir>{tmp / "fccache"}</cachedir>\n'
+                    '  <include ignore_missing="yes">/etc/fonts/conf.d</include>\n</fontconfig>\n')
+    return conf
+
+
+# the toolbar's text measures as the named family does (it does not where the browser missed the fontconfig and
+# resolves the stack to another installed font)
+DRAWN_IN = """const b = getComputedStyle(document.querySelector('#toolbar #tb-range')), c = document.createElement('canvas').getContext('2d'),
+  w = (f) => { c.font = `${b.fontWeight} ${b.fontSize} ${f}`; return c.measureText('1×1×1 Symmetry TRANSPORT').width; };
+return [w(b.fontFamily), w(JSON.stringify(arguments[0]))]"""
+# every calculation label of Calculation Setup on the open structure, for each code it offers: [code, label, box, content]
+SETUP_CUT = r"""const done = arguments[arguments.length - 1], M = window.__mace, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const insp = document.getElementById('inspector'), cut = [];
+  if (innerWidth < 1100 && getComputedStyle(insp).display === 'none') { M.run('view.inspector'); await sleep(300); }
+  M.run('calc.setup', {open: true});
+  for (let i = 0; i < 600 && !document.querySelector('#inspector .su-calc-row'); i++) await sleep(100);
+  await sleep(500);
+  const sel = () => document.getElementById('su-code-name');
+  const codes = sel() ? [...sel().options].filter((o) => !o.disabled).map((o) => o.value) : [''];
+  let n = 0;
+  for (const c of codes) {
+    if (c && sel().value !== c) { sel().value = c; sel().dispatchEvent(new Event('change', {bubbles: true})); await sleep(1800); }
+    for (const b of insp.querySelectorAll('.su-calc-row button')) {
+      n++;
+      if (b.scrollWidth > b.clientWidth + 1) cut.push([c, b.textContent.trim(), b.clientWidth, b.scrollWidth]);
+    }
+  }
+  if (codes[0] && sel().value !== codes[0]) { sel().value = codes[0]; sel().dispatchEvent(new Event('change', {bubbles: true})); await sleep(800); }
+  M.run('calc.setup'); await sleep(300);
+  if (innerWidth < 1100 && getComputedStyle(insp).display !== 'none') { M.run('view.inspector'); await sleep(300); }
+  done({codes, n, cut});
+})().catch((e) => done({error: String(e)}));"""
+
+
+def test_the_toolbar_and_setup_fit_at_the_minimum_window_in_dejavu_sans(tmp_path, monkeypatch):
+    """Spec §1.1 in DejaVu Sans, the widest font the GUI's stack resolves to on a supported Linux (no Noto, no
+    Liberation): 1.1.6 and 1.1.7 overflowed the toolbar by 7 px there (Setup cut off) and cut Setup's TRANSPORT and
+    POTENTIAL at 1024 px, while Noto Sans fitted. Nothing in the toolbar is pushed out or squeezed, and no calculation
+    label of any code is cut, down to the smallest window."""
+    conf = _dejavu_only(tmp_path)
+    if conf is None:
+        H._unavailable("DejaVu Sans is not installed here (fc-list)")
+    monkeypatch.setenv("FONTCONFIG_FILE", str(conf))          # the browser's fontconfig (software_gl_env copies it)
+    root, xdg = H.examples_copy(tmp_path), tmp_path / "xdg"
+    proc, base, _ = H.start_server(root, xdg)
+    drv = None
+    try:
+        drv = H.browser(width=1280, height=800)
+        drv.set_script_timeout(180)
+        H.load(drv, base)
+        open_doc(drv, "structures/MgO.cif")
+        drawn, dejavu = drv.execute_script(DRAWN_IN, "DejaVu Sans")
+        assert abs(drawn - dejavu) < 0.01, (drawn, dejavu)
+        for size in ((1024, 640), (1024, 700), (1099, 700)):
+            H.set_viewport(drv, *size)
+            drv.execute_async_script("const d = arguments[0]; requestAnimationFrame(() => requestAnimationFrame(() => d()))")
+            got = drv.execute_script("""const t = document.querySelector('#toolbar'), r = t.getBoundingClientRect();
+              return {over: t.scrollWidth - t.clientWidth,
+                cut: [...t.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > r.right + 0.5
+                  || b.scrollWidth > b.clientWidth + 1).map((b) => b.dataset.cmd || b.id || b.textContent),
+                page: document.documentElement.scrollWidth - innerWidth}""")
+            assert got == {"over": 0, "cut": [], "page": 0}, (size, got)
+            setup = drv.execute_async_script(SETUP_CUT)
+            assert "error" not in setup and setup["n"] >= 18 and setup["cut"] == [], (size, setup)
+    finally:
+        if drv is not None:
+            drv.quit()
+        proc.terminate()
+        proc.wait(timeout=15)
+
+
 def test_inspector_is_a_closed_drawer_below_1100px(fresh):
     drv = fresh[0]
     open_doc(drv, "structures/MgO.cif")
@@ -719,7 +813,8 @@ def test_menu_mnemonics_conflict_free(fresh):
     else's, or on this allowlist (decision D5: Edit and Build give theirs to
     Select by Element and Select Bonded Neighbors; F10 reaches them)."""
     drv = fresh[0]
-    allow = {"Edit": "Alt+E is Firefox's Edit menu (plan T16)", "Build": "Alt+B is Firefox's Bookmarks menu (plan T16)"}
+    allow = {"Edit": "Alt+E is Firefox's Edit menu (plan T16)", "Build": "Alt+B is Firefox's Bookmarks menu (plan T16)",
+             "Window": "Alt+W is Close Tab (file.closeTab)"}
     print("mnemonic allowlist:", allow)
     km = "window.__mace.keymap"
     mn = {m["id"]: m for m in drv.execute_script(f"return {km}.pseudo()")}
@@ -804,11 +899,14 @@ def test_beforeunload_guard(fresh):
     open_doc(drv, "structures/MgO.cif")
     assert drv.execute_script(fire) is False                  # nothing modified: never asks
     H.wait(drv, "return window.__mace.doc() && window.__mace.doc().kind === 'structure' && window.MaceEditor.atoms() === 8")
-    drv.execute_script("window.__mace.run('build.symModeP1')")
-    drv.execute_script("""document.querySelector('#e-element').value = 'Li';
-        ['#e-x', '#e-y', '#e-z'].forEach((id) => document.querySelector(id).value = '0.25');
-        document.querySelector('#e-add').click()""")
+    drv.execute_script("window.__mace.run('build.symModeP1'); window.__mace.run('tool.add'); window.__mace.editor.E.tools.setElement('Li')")
+    cell = drv.execute_script("return window.__mace.editor.doc().structure.cell")
+    c = [sum(v[k] for v in cell) / 2 for k in range(3)]
+    H.wait(drv, "const s = window.__mace.viewport.camera().screenOf(arguments[0]); return Number.isFinite(s[0]) && Number.isFinite(s[1])", 15, c)
+    x, y = drv.execute_script("return window.__mace.viewport.camera().screenOf(arguments[0])", c)
+    H.click_at(drv, x + 3, y - 2)        # the Add tool: Li where the view is clicked
     H.wait(drv, "return window.__mace.doc().dirty")
+    drv.execute_script("window.__mace.run('tool.select')")
     assert drv.execute_script(fire) is True                   # modified: the browser asks
     drv.execute_script("window.MaceEditor.undo()")
     H.wait(drv, "return !window.__mace.doc().dirty")
@@ -1298,9 +1396,10 @@ def test_settings_search_sections_and_errors(fresh):
     drv.find_element("id", "set-search").send_keys("bond")
     rows = drv.execute_script("return [...document.querySelectorAll('#settings .set-row')].map((r) => r.dataset.row)")
     # "Bonded atoms outside" (polish A5) is found too, and the shortest bond (1.1.6, Calculate Bonds…)
-    assert set(rows) == {"bondRadius", "bondTolerance", "bondMin", "bondMetalMetal", "bondColoring", "bondedOutside"}, rows
+    # Bond coloring does nothing yet: hidden, not found (U-208)
+    assert set(rows) == {"bondRadius", "bondTolerance", "bondMin", "bondMetalMetal", "bondedOutside"}, rows
     counts = drv.execute_script("return [...document.querySelectorAll('.set-nav-item')].map((b) => [b.dataset.sec, b.querySelector('.n').textContent, b.classList.contains('dim')])")
-    assert ["viewport", "6", False] in counts and ["editor", "", True] in counts, counts
+    assert ["viewport", "5", False] in counts and ["editor", "", True] in counts, counts
     shot(drv, "settings_search_bond")
     drv.find_element("id", "set-search").clear()
     drv.find_element("id", "set-search").send_keys("zzz")
@@ -1320,7 +1419,7 @@ def test_settings_search_sections_and_errors(fresh):
     # every editor row is used now (Phase 3); a row for a later phase still says so
     assert "Phase 3" not in drv.find_element("css selector", "#settings .set-pane").text
     drv.execute_script("document.querySelector(`#settings [data-sec='files']`).click()")
-    assert "What Database View" in drv.find_element("css selector", "#settings .set-pane").text
+    assert "What Database (" in drv.find_element("css selector", "#settings .set-pane").text
     # a number: Enter commits, out of range is clamped with an inline note, not a number is an error
     drv.execute_script("document.querySelector(`#settings [data-sec='viewport']`).click()")
     f = drv.find_element("id", "set-labelSize")
@@ -1336,8 +1435,8 @@ def test_settings_search_sections_and_errors(fresh):
     drv.execute_script("window.__mace.settings.reset('labelSize')")
     # the CLI's defaults, read from the server
     drv.execute_script("document.querySelector(`#settings [data-sec='mace']`).click()")
-    text = drv.find_element("css selector", "#settings .set-pane").text
-    assert "CLI default: " in text
+    first = drv.execute_script("return document.querySelector(\"#settings select[data-key='functional']\").options[0].textContent")
+    assert first.startswith("1 - ") and first.endswith(" (default)") and len(first) > len("1 -  (default)"), first   # U-205
     drv.execute_script("document.querySelector('#settings').close()")
     assert not H.errors(drv), H.errors(drv)
 
@@ -1367,7 +1466,9 @@ def test_dialogs_load_on_first_open(app):
     base0 = drv.execute_script(lazy)
     dialogs = {"settings_dialog.js", "settings_schema.js", "dialogs.css", "cheatsheet.js"}
     assert not dialogs & set(base0), base0
-    assert set(base0) <= {"lazy_util.js"}, base0
+    # builder_manifest.js is the Builder kind list, fetched once at idle after first paint (BK87 as amended by
+    # FIX-BRF-W19: no dialog or panel module before first use; the manifest is neither)
+    assert set(base0) <= {"lazy_util.js", "builder_manifest.js"}, base0
     open_settings(drv)
     first = drv.execute_script(lazy)
     assert {"settings_dialog.js", "settings_schema.js", "dialogs.css"} <= set(first), first
@@ -1691,9 +1792,11 @@ def pdf_pages(pdf):
     import re
     import zlib
     text = pdf
-    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+    # the bytes up to endstream, the end-of-line before it included: a deflate stream may itself end in 0x0D, and
+    # decompressobj stops at the stream's own end (the end-of-line is left in unused_data)
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", pdf, re.S):
         try:
-            text += zlib.decompress(m.group(1))
+            text += zlib.decompressobj().decompress(m.group(1))
         except zlib.error:
             pass
     return len(re.findall(rb"/Type\s*/Page(?![s\w])", text))
@@ -1792,9 +1895,11 @@ ATOM_MENU = ["Select Equivalents", "Select Element (Mg)", "Select Neighbors", "-
 # Export Element Legend… (1.1.6) in both
 EMPTY_MENU = ["Add Atom Here", "Paste", "Select All", "-", "View Along", "Snap View to Nearest Axis", "Reset View", "Center Rotation on Unit Cell", "Center Rotation on Selection", "Display Range", "Calculate Bonds…", "-", "Export Image…",
               "Export Element Legend…"]
-EXPLORER_MENU = ["Open", "Open to the Side", "Open as Text", "Open as Structure", "Compare With Active", "Plot", "Compare Convergence", "Plot Gallery",
-                 "Export Element Legend…", "Phonons with Phonopy…", "Analyze Structures…", "-",
-                 "Copy Path", "Reveal in Folder", "Show File History…", "-", "Set Up Calculation", "Submit…", "Run on This Node…", "New Workflow…",
+# a CIF's menu: the rows that never apply to a structure file are left out
+EXPLORER_MENU = ["Open", "Open to the Side", "Open as Text", "Compare With Active", "Plot Gallery",
+                 "Export Element Legend…", "Analyze Structures…", "-",
+                 "Rename…", "Move to…", "Move to Trash", "New Folder…", "-",
+                 "Copy Path", "Reveal in Explorer", "Show File History…", "-", "Calculation Setup…", "New Workflow…",
                  "Create or Update Database from This Folder…"]
 TAB_MENU = ["Close", "Close Others", "Close to the Right", "-", "Move to Other Group", "Move Left", "Move Right", "-", "Copy Path", "Reveal in Explorer"]
 
@@ -1887,9 +1992,9 @@ def test_explorer_context_menu(fresh):
     rows = menu_rows(drv, "Explorer menu")
     assert [r[0] for r in rows] == EXPLORER_MENU
     off = {r[0] for r in rows if r[2] == "true"}
-    # NaCl is no BAND/DOSS file, nor an output, nor a deck, nor a phonopy set's file
-    # (nor an ELASTIC, EOS, QHA or CPHF output, which opens as its results: Open as Structure)
-    assert off == {"Open as Structure", "Plot", "Compare Convergence", "Phonons with Phonopy…", "Submit…", "Run on This Node…"}, off
+    # every row left applies to NaCl with MgO open (Plot, Submit… and the other output, deck and phonopy rows are
+    # not listed for a CIF)
+    assert off == set(), off
     shot(drv, "ctx_explorer_light")
     click_item(drv, "Copy Path")
     H.wait(drv, "return window.__copied === 'structures/NaCl.cif'", 3)
@@ -2007,7 +2112,7 @@ def test_settings_rejected_key_reverts_with_toast(fresh):
     flush(drv)
     flush(drv)
     toasts = drv.execute_script("return [...document.querySelectorAll('#toasts .msg')].map((m) => m.textContent)")
-    assert sum("Settings saved in this browser only" in t for t in toasts) == 1, toasts
+    assert toasts == ["The MACE server is not reachable. Nothing was changed."], toasts      # U-182 a: the one sentence
     assert drv.execute_script("return window.__mace.settings.get('labelSize')") == 15
     drv.execute_script("window.fetch = window.__origFetch; window.__mace.settings.reset('labelSize')")
     flush(drv)

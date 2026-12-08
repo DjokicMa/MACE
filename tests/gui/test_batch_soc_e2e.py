@@ -21,6 +21,10 @@ pytest.importorskip("selenium.webdriver")
 pytest.importorskip("ase")
 
 B = "#batch-host "
+# the batch's form (Setup's document): the Spin-orbit coupling switch, the Spin-orbit ECP list and its STUTSC entry
+SOC = """document.querySelector('#batch-host .sf-field[data-key="soc"] input[type=checkbox]')"""
+ECP = """document.querySelector('#batch-host .sf-field[data-key="soc_ecp"] select')"""
+STUTSC = f"[...{ECP}.options].find((o) => /STUTSC/.test(o.textContent))"
 
 
 @pytest.fixture(scope="module")
@@ -47,11 +51,11 @@ def _settings_with_soc(drv):
     H.wait(drv, f"return document.querySelectorAll('{B}[data-part=rows] tbody tr').length === 2", 90)
     _js(drv, f"const s = document.querySelector('{B}[data-b=calc]'); s.value = 'SP'; s.dispatchEvent(new Event('change', {{bubbles: true}}))")
     _js(drv, f"document.querySelector('{B}[data-go=\"settings\"]').click()")
-    H.wait(drv, "return !!document.querySelector('#bat-soc-on') && !document.querySelector('#bat-soc-on').disabled", 300)
+    H.wait(drv, f"const c = {SOC}; return !!c && !c.disabled", 300)
     # the answers that let a SOC deck be written (an explicit basis set), as the API tests use
     _js(drv, "Object.assign(window.__mace.doc().batch.answers, arguments[0])", SOC_READY)
-    _js(drv, "document.querySelector('#bat-soc-on').click()")
-    H.wait(drv, "return !!document.querySelector('#bat-soc-route')", 30)
+    _js(drv, f"{SOC}.click()")
+    H.wait(drv, f"const s = {ECP}; return !!s && !s.closest('.sf-field').hidden", 30)
 
 
 def test_batch_soc_stutsc_grayed_and_a_files_override(app):
@@ -59,12 +63,12 @@ def test_batch_soc_stutsc_grayed_and_a_files_override(app):
     U.reset(drv)
     _settings_with_soc(drv)
     # STUTSC named for Hf, with the CLI's reason under the select
-    H.wait(drv, "const o = document.querySelector('#bat-soc-route option[value=stutsc]'); return o && /refused for Hf in 1 of 2 files/.test(o.textContent)", 60)
-    why = _js(drv, "return document.querySelector('#bat-soc-why-stutsc').textContent")
+    H.wait(drv, f"const o = {STUTSC}; return o && /refused for Hf in 1 of 2 files/.test(o.textContent)", 60)
+    why = _js(drv, """return document.querySelector('#batch-host .sf-field[data-key="soc_ecp"] .sf-fnote').textContent""")
     assert why.startswith("Hf: CRYSTAL's internal STUTSC for Hf is not the published ECP60MDF"), why
-    assert _js(drv, "return document.querySelector('#bat-soc-route').getAttribute('aria-describedby')") == "bat-soc-why-stutsc"
-    assert not _js(drv, "return document.querySelector('#bat-soc-route option[value=stutsc]').disabled")
-    _js(drv, "const s = document.querySelector('#bat-soc-route'); s.value = 'stutsc'; s.dispatchEvent(new Event('change', {bubbles: true}))")
+    assert _js(drv, f"return {STUTSC}.title").startswith("Hf: CRYSTAL's internal STUTSC for Hf")
+    assert not _js(drv, f"return {STUTSC}.disabled")
+    _js(drv, f"const s = {ECP}, o = {STUTSC}; s.value = o.value; s.dispatchEvent(new Event('change', {{bubbles: true}}))")
     assert _js(drv, "return window.__mace.doc().batch.patches") == {"soc": True, "soc_ecp": "stutsc"}
     # Preview: HfO refused in the CLI's words, with an Override… button all the same
     _js(drv, f"document.querySelector('{B}[data-go=\"preview\"]').click()")
@@ -76,12 +80,13 @@ def test_batch_soc_stutsc_grayed_and_a_files_override(app):
     assert "STUTSC for Hf is not the published ECP60MDF" in hf, rows
     _js(drv, f"document.querySelector('{B}[data-override=\"soc/HfO.cif\"]').click()")
     dlg = "[...document.querySelectorAll('dialog[open]')].pop()"
-    H.wait(drv, f"const d = {dlg}; return d && d.querySelector('#bat-ov-soc-on')", 10)
-    assert _js(drv, f"return {dlg}.querySelector('#bat-ov-soc-on').checked")
-    assert _js(drv, f"return {dlg}.querySelector('#bat-ov-soc-route').value") == "stutsc"
+    on, ecp = '.sf-field[data-key="soc"] input[type=checkbox]', '.sf-field[data-key="soc_ecp"] select'
+    H.wait(drv, f"const d = {dlg}; return d && d.querySelector('{ecp}')", 30)
+    assert _js(drv, f"return {dlg}.querySelector('{on}').checked")
+    assert "STUTSC" in _js(drv, f"const s = {dlg}.querySelector('{ecp}'); return s.options[s.selectedIndex].textContent")
     # STUTSC is grayed out for this file (its Hf), with the reason
-    assert "Hf:" in _js(drv, f"return {dlg}.querySelector('#bat-ov-why-stutsc').textContent")
-    _js(drv, f"const s = {dlg}.querySelector('#bat-ov-soc-route'); s.value = 'inpsoc'; s.dispatchEvent(new Event('change', {{bubbles: true}}))")
+    assert "Hf:" in _js(drv, f"""return {dlg}.querySelector('.sf-field[data-key="soc_ecp"]').textContent""")
+    _js(drv, f"const s = {dlg}.querySelector('{ecp}'), o = [...s.options].find((x) => /INPSOC/.test(x.textContent)); s.value = o.value; s.dispatchEvent(new Event('change', {{bubbles: true}}))")
     _js(drv, f"[...{dlg}.querySelectorAll('button')].find((b) => /Apply Override/.test(b.textContent)).click()")
     H.wait(drv, "const b = window.__mace.doc().batch; return b.overridePatches['soc/HfO.cif'] && b.plan && !b.planning && "
                 "b.plan.files.every((f) => f.status === 'ok')", 900)
@@ -100,7 +105,7 @@ def test_batch_stutsc_grayed_when_every_file_has_hf(app):
     _js(drv, "const b = window.__mace.doc().batch; b.selected = new Set(['soc/HfO.cif'])")
     _js(drv, f"const s = document.querySelector('{B}[data-b=calc]'); s.value = 'SP'; s.dispatchEvent(new Event('change', {{bubbles: true}}))")
     _js(drv, f"document.querySelector('{B}[data-go=\"settings\"]').click()")
-    H.wait(drv, "return !!document.querySelector('#bat-soc-on') && !document.querySelector('#bat-soc-on').disabled", 300)
-    _js(drv, "document.querySelector('#bat-soc-on').click()")
-    H.wait(drv, "const o = document.querySelector('#bat-soc-route option[value=stutsc]'); return o && o.disabled && /refused for Hf\\)/.test(o.textContent)", 60)
+    H.wait(drv, f"const c = {SOC}; return !!c && !c.disabled", 300)
+    _js(drv, f"{SOC}.click()")
+    H.wait(drv, f"const o = {ECP} && {STUTSC}; return o && o.disabled && /refused for Hf\\)/.test(o.textContent)", 60)
     U.no_errors(drv)

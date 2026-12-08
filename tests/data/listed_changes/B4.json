@@ -1,0 +1,371 @@
+{
+  "schema": 1,
+  "id": "B4",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "P6-D",
+  "title": "the planner's high-symmetry phonon step writes opt2d12's deck",
+  "what_changes": "A workflow FREQ step planned with Advanced, \"2. Phonon calculations\", \"3. High-symmetry points only\" (planner.py configure_frequency_step) stored mode DISPERSION, high_symmetry_only and scelphono [1, 1, 1] but no \"dispersion\" and no \"bands\", so the engine's deck was a Gamma-point FREQCALC (FREQCALC / NOINTENS / ENDFREQ). The step now stores what opt2d12's custom high-symmetry answer stores (d12_calc_freq.py, template 8, phonon dispersion, band structure \"2: High-symmetry points only\": dispersion true, scelphono [1, 1, 1], bands {shrink 1, npoints 1, path AUTO}), so the deck is opt2d12's: SCELPHONO with the unit cell (1x1x1; a slab's 2x2 and a polymer's one factor), FREQCALC, NOINTENS, DISPERSION and BANDS through the high-symmetry points, as opt2d12 writes for the same parent. The B4 matrix (tests/test_p6d_listed_decks.py) measured every other phonon answer equal at the W13 base: bands, DOS and both, default and custom supercell, on 3D, 2D and 1D parents. No setting is lowered (no smaller supercell, no fewer points than the step's own).",
+  "upgrading": "A workflow FREQ step planned with \"Phonon calculations\" and \"High-symmetry points only\" now writes a phonon dispersion deck at the high-symmetry points (SCELPHONO with the unit cell, DISPERSION and BANDS), as `mace opt2d12` writes it, instead of a Gamma-point FREQCALC; plans saved before keep the old step settings until they are planned again.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "Approve for P6 (Recommended)",
+    "question": "B4: make FREQ phonon_bands defaults agree between the planner and opt2d12 in 1.1.7 P6? This changes generated FREQ decks.",
+    "answered_at": "2026-10-28T19:24:47",
+    "source": "AskUserQuestion, session c540d610 (audit/AUD-RULINGS.md:246 RW7-09, VERIFIED); SPEC_1_1_7.md:31 decision 12"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "planner-3d-high-symmetry",
+      "kind": "suite",
+      "call": "listed_p6d:planner_freq",
+      "text": "3d high_symmetry",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "diamond (3D): Advanced, phonon calculations, \"3. High-symmetry points only\", Enter for the rest; the engine's deck (before: a Gamma-point FREQCALC)",
+      "before": [
+        "FREQCALC",
+        "NOINTENS",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "1 0 0",
+        "0 1 0",
+        "0 0 1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "4 1",
+        "4",
+        "2 0 2 0 0 0",
+        "0 0 0 2 2 2",
+        "2 2 2 2 1 3",
+        "2 1 3 0 0 0",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "opt2d12-3d-high-symmetry",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_freq",
+      "text": "3d high_symmetry",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "diamond (3D): opt2d12 template 8, phonon dispersion, no INTERPHESS, band structure \"2: High-symmetry points only\", no phonon DOS (the reference, unchanged)",
+      "before": [
+        "SCELPHONO",
+        "1 0 0",
+        "0 1 0",
+        "0 0 1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "4 1",
+        "4",
+        "2 0 2 0 0 0",
+        "0 0 0 2 2 2",
+        "2 2 2 2 1 3",
+        "2 1 3 0 0 0",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "1 0 0",
+        "0 1 0",
+        "0 0 1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "4 1",
+        "4",
+        "2 0 2 0 0 0",
+        "0 0 0 2 2 2",
+        "2 2 2 2 1 3",
+        "2 1 3 0 0 0",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "planner-3d-bands",
+      "kind": "suite",
+      "call": "listed_p6d:planner_freq",
+      "text": "3d bands",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "diamond (3D): \"1. Full dispersion\", \"1. Phonon band structure\", default supercell: already opt2d12's template 6 deck, unchanged",
+      "before": [
+        "SCELPHONO",
+        "2 0 0",
+        "0 2 0",
+        "0 0 2",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "16 100",
+        "4",
+        "8 0 8 0 0 0",
+        "0 0 0 8 8 8",
+        "8 8 8 8 4 12",
+        "8 4 12 0 0 0",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "2 0 0",
+        "0 2 0",
+        "0 0 2",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "16 100",
+        "4",
+        "8 0 8 0 0 0",
+        "0 0 0 8 8 8",
+        "8 8 8 8 4 12",
+        "8 4 12 0 0 0",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "planner-2d-high-symmetry",
+      "kind": "suite",
+      "call": "listed_p6d:planner_freq",
+      "text": "2d high_symmetry",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "hBN (2D slab): Advanced, phonon calculations, \"3. High-symmetry points only\", Enter for the rest; the engine's deck (before: a Gamma-point FREQCALC)",
+      "before": [
+        "FREQCALC",
+        "NOINTENS",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "1 0",
+        "0 1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "6 1",
+        "2",
+        "3 0 0 0",
+        "0 0 2 2",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "opt2d12-2d-high-symmetry",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_freq",
+      "text": "2d high_symmetry",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "hBN (2D slab): opt2d12 template 8, phonon dispersion, no INTERPHESS, band structure \"2: High-symmetry points only\", no phonon DOS (the reference, unchanged)",
+      "before": [
+        "SCELPHONO",
+        "1 0",
+        "0 1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "6 1",
+        "2",
+        "3 0 0 0",
+        "0 0 2 2",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "1 0",
+        "0 1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "6 1",
+        "2",
+        "3 0 0 0",
+        "0 0 2 2",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "planner-2d-bands",
+      "kind": "suite",
+      "call": "listed_p6d:planner_freq",
+      "text": "2d bands",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "hBN (2D slab): \"1. Full dispersion\", \"1. Phonon band structure\", default supercell: already opt2d12's template 6 deck, unchanged",
+      "before": [
+        "SCELPHONO",
+        "2 0",
+        "0 2",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "18 100",
+        "2",
+        "9 0 0 0",
+        "0 0 6 6",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "2 0",
+        "0 2",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "18 100",
+        "2",
+        "9 0 0 0",
+        "0 0 6 6",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "planner-1d-high-symmetry",
+      "kind": "suite",
+      "call": "listed_p6d:planner_freq",
+      "text": "1d high_symmetry",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "polyacetylene (1D polymer): Advanced, phonon calculations, \"3. High-symmetry points only\", Enter for the rest; the engine's deck (before: a Gamma-point FREQCALC)",
+      "before": [
+        "FREQCALC",
+        "NOINTENS",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "2 1",
+        "1",
+        "0 1",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "opt2d12-1d-high-symmetry",
+      "kind": "suite",
+      "call": "listed_p6d:opt2d12_freq",
+      "text": "1d high_symmetry",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "polyacetylene (1D polymer): opt2d12 template 8, phonon dispersion, no INTERPHESS, band structure \"2: High-symmetry points only\", no phonon DOS (the reference, unchanged)",
+      "before": [
+        "SCELPHONO",
+        "1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "2 1",
+        "1",
+        "0 1",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "1",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "2 1",
+        "1",
+        "0 1",
+        "ENDFREQ"
+      ]
+    },
+    {
+      "id": "planner-1d-bands",
+      "kind": "suite",
+      "call": "listed_p6d:planner_freq",
+      "text": "1d bands",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "polyacetylene (1D polymer): \"1. Full dispersion\", \"1. Phonon band structure\", default supercell: already opt2d12's template 6 deck, unchanged",
+      "before": [
+        "SCELPHONO",
+        "2",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "2 100",
+        "1",
+        "0 1",
+        "ENDFREQ"
+      ],
+      "expect": [
+        "SCELPHONO",
+        "2",
+        "FREQCALC",
+        "NOINTENS",
+        "DISPERSION",
+        "BANDS",
+        "2 100",
+        "1",
+        "0 1",
+        "ENDFREQ"
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "Crystal_d12/d12_calc_freq.py (opt2d12's FREQ menu and templates)",
+      "why": "the reference the planner follows; unchanged"
+    },
+    {
+      "site": "Crystal_d12/d12_constants.py FREQ_TEMPLATES[\"phonon_bands\"] (shrink 16, no auto_path)",
+      "why": "imported by planner.py but never read by it; the planner's bands answer is opt2d12's Enter-through (template 6, automatic labels path: shrink 0, npoints 100), measured equal"
+    },
+    {
+      "site": "planner.py \"2. Custom k-points only\" (phonon type 2)",
+      "why": "opt2d12 has no matching answer (its custom k-points are typed in); not in B4's matrix"
+    },
+    {
+      "site": "workflow plans saved before this change",
+      "why": "a plan stores its FREQ step's settings; the engine writes what the plan holds"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "matrix_at_base": "the W13 base 6c580b92, dev-amd20 and dev-intel18, 2026-11-02 (tests/test_p6d_listed_decks.py, suite parents diamond, hBN, polyacetylene): 18 of 21 pairs equal (bands, bands+custom, dos, dos+custom, both, both+custom on each dimension); the 3 high-symmetry pairs differed (planner FREQCALC / NOINTENS / ENDFREQ against opt2d12's SCELPHONO / DISPERSION / BANDS deck)",
+    "paths_checked": {
+      "a_phonon_type_3": "differed; fixed (planner.py, the phonon_type == \"3\" branch)",
+      "b_supercell_2d_1d": "equal: the planner's [2, 2, 2] default and a custom [3, 3, 1] / [3, 1, 1] are written as template 6's (a slab's 2x2, a polymer's one factor)",
+      "c_3d_label_rewrite": "equal: both routes write the same coordinate BANDS records for diamond",
+      "d_constants_template": "d12_constants.FREQ_TEMPLATES is imported by planner.py and never read"
+    },
+    "opt2d12_answers": "template 8, \"Select mode (1-2)\" 2, INTERPHESS n (the planner asks none and CRYSTAL23 has not run INTERPHESS for a slab or a polymer), band structure type 2, phonon DOS n; Enter for the rest"
+  }
+}

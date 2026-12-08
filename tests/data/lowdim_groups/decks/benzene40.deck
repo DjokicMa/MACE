@@ -1,0 +1,11 @@
+benzene, point group 40
+MOLECULE
+40
+2
+6 1.3970 0.0 0.0
+1 2.4810 0.0 0.0
+BASISSET
+STO-3G
+TOLDEE
+7
+END

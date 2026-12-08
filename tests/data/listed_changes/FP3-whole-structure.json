@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "id": "FP3-whole-structure",
+  "status": "listed",
+  "phase": "FIX-P3",
+  "wp": "FIX-P3b",
+  "title": "CRYSTAL MOLECULE and POLYMER decks of a molecule or chain that crosses the CIF cell boundary are written whole",
+  "what_changes": "NewCifToD12's MOLECULE deck wrote every atom at fraction x a, b, c and its POLYMER deck (rod group 1) the y and z the same way, so a molecule or chain whose atoms sit on both sides of a CIF cell face was written cut in two, a cell length apart (water on the cell origin: O-H 14.4 and 20.3 A). The writer now moves atoms by whole cells along the deck's non-periodic axes only to keep together atoms that are bonded or in contact across a cell face (mace.core.whole: an atom before the face and an atom after it are at most their two covalent radii plus 2.5 A apart along the axis; 3.12 A for H...H, 4.02 for C...C, 5.28 for I...I), the larger part keeping its place, and prints one line naming the move. Atoms that touch nothing across a face are written where the file puts them, as in 1.1.6, with one line. The rule is a setting: rejoin = touching (the default), nearest (the two sides are always put together, the largest empty stretch outside the atoms) or off (1.1.6's bytes), and rejoin_margin (the 2.5 A), from a CRYSTAL options file or MACE_REJOIN and MACE_REJOIN_MARGIN. SLAB decks and POLYMER decks of an explicitly named rod group other than 1 are not changed.",
+  "upgrading": "CRYSTAL MOLECULE and POLYMER decks of a molecule or chain whose atoms cross the CIF cell boundary are now written whole, together with what touches it across that boundary (1.1.6 wrote them as given, split across the box; SLAB decks were already whole).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-16",
+    "quote": "1a",
+    "answered_at": "2026-11-16T14:57:31.000Z",
+    "question": "Two fixes change what MACE 1.1.6 writes for CRYSTAL. May both ship as listed changes with an Upgrading line each? (i) MOLECULE and POLYMER decks of a molecule or chain that crosses the CIF cell boundary written whole; (ii) an opt2d12 follow-up of a parent deck with ATOMSPIN carrying the parent's ATOMSPIN",
+    "option": "(a) approve both (recommended)",
+    "source": "MARCUS_RULINGS.md round 116, row 1 (FIX-P3 Q1)",
+    "added_clause": {
+      "by": "Marcus Djokic",
+      "date": "2026-11-17",
+      "quote": "Idea is 1 A is the preferred thing assuming slab or far distances were intentional.",
+      "answered_at": "2026-11-17T16:43:49.046Z",
+      "question": "Join only what touches across the cell boundary (A), always the nearer side with a message (B), or A for molecules and chains with the 1.1.6 SLAB rule for layers on every code (C)? With A or C the Upgrading sentence gains one clause, which your answer approves: \"... are now written whole, together with what touches it across that boundary (...)\"",
+      "option": "A. Join only what touches, on every code",
+      "source": "MARCUS_RULINGS.md round 140; briefs/FIX-P3R/CRT-FIX-P3R.md, \"The question for Marcus\""
+    }
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "water-across-the-origin",
+      "kind": "repo",
+      "call": "listed_fix_p3b:deck_atoms",
+      "text": null,
+      "text_file": "tests/data/whole/water_neg.cif",
+      "args": [
+        "MOLECULE"
+      ],
+      "kwargs": {},
+      "note": "water centered on the cell origin of a 15 A P1 cell: O at fractional z 0.0078, both H at 0.9687, one H at y 0.9495",
+      "before": [
+        [
+          8,
+          0.0,
+          0.0,
+          0.1173
+        ],
+        [
+          1,
+          0.0,
+          0.7572,
+          14.5308
+        ],
+        [
+          1,
+          0.0,
+          14.2428,
+          14.5308
+        ]
+      ],
+      "expect": [
+        [
+          8,
+          0.0,
+          0.0,
+          15.1173
+        ],
+        [
+          1,
+          0.0,
+          0.7572,
+          14.5308
+        ],
+        [
+          1,
+          0.0,
+          -0.7572,
+          14.5308
+        ]
+      ]
+    },
+    {
+      "id": "chain-across-z",
+      "kind": "repo",
+      "call": "listed_fix_p3b:deck_atoms",
+      "text": null,
+      "text_file": "tests/data/whole/chain_wrapped.cif",
+      "args": [
+        "POLYMER"
+      ],
+      "kwargs": {},
+      "note": "a C2H2 chain along a at z = +-0.35 A (C) and +-1.44 A (H) of a 15 A box, wrapped across z = 0",
+      "before": [
+        [
+          6,
+          0.0,
+          0.0,
+          14.65
+        ],
+        [
+          6,
+          0.5,
+          0.0,
+          0.35
+        ],
+        [
+          1,
+          0.0,
+          0.0,
+          13.56
+        ],
+        [
+          1,
+          0.5,
+          0.0,
+          1.44
+        ]
+      ],
+      "expect": [
+        [
+          6,
+          0.0,
+          0.0,
+          14.65
+        ],
+        [
+          6,
+          0.5,
+          0.0,
+          15.35
+        ],
+        [
+          1,
+          0.0,
+          0.0,
+          13.56
+        ],
+        [
+          1,
+          0.5,
+          0.0,
+          16.44
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "tests/data/whole/pair_far.cif (two N2 placed 20 A apart inside a 30 A cell, 10 A apart across the face) as a MOLECULE deck",
+      "why": "nothing touches across the face: the deck is byte-equal to M_P3's (z 3.0 and 23.0 A, the file's fraction x c), with one line; tests/data/whole/base/pair_far_MOLECULE.d12"
+    },
+    {
+      "site": "mace/codes/crystal/d12/NewCifToD12.py slab_cartesian_z (SLAB decks)",
+      "why": "a layer that straddles the boundary was already written whole (also at v1.1.6); the SLAB writer keeps that rule for layers farther apart than a contact too (tests/data/whole/bilayer_gap6.cif: 6 A in the SLAB deck), where the Quantum ESPRESSO and LAMMPS inputs of the same file keep the file's 14 A"
+    },
+    {
+      "site": "NewCifToD12 POLYMER decks with an explicitly named rod group other than 1",
+      "why": "the caller asserts the rod axis at the origin; the coordinates are written as given"
+    },
+    {
+      "site": "mace/codes/cli.py _read_cif, mace/gui/structures.py read_cif (the viewer, the site-label row)",
+      "why": "they read atoms only and know no dimensionality: the file's own positions"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "git archive v1.1.6, Crystal_d12/NewCifToD12.py --batch with the hand-off's SP options: water_neg.cif MOLECULE '8 0.000000 0.000000 0.117300', '1 0.000000 0.757200 14.530800', '1 0.000000 14.242800 14.530800'; chain_wrapped.cif POLYMER C at z 14.65 and 0.35, H at 13.56 and 1.44 (the case's before); bilayer_wrapped.cif SLAB z -1.665 and 1.665 (whole)",
+    "golden": "item 01 runs MOLECULE only as cfg-ion_cluster_molecule (the four suite representatives and the 131 corpus CIFs named _MOLECULE_) and POLYMER in no case; mace.core.whole moves no atom of any of them, so no golden id moves",
+    "tests": "tests/test_fix_p3b_held_whole.py: bond lengths from the CIF's own lines, the whole decks byte-equal to M_P3's, the far pair's deck byte-equal to M_P3's, the setting; tests/test_fix_p3b_whole.py: the contact limit by element at the helper",
+    "ruling": "Marcus, round 140 (2026-11-17), verbatim: \"Idea is 1 A is the preferred thing assuming slab or far distances were intentional.\" Option A of briefs/FIX-P3R/CRT-FIX-P3R.md: join only what touches, on every code; the SLAB writer is not changed"
+  }
+}

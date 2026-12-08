@@ -18,9 +18,9 @@ from pathlib import Path
 import pytest
 
 from conftest import REPO_ROOT
-from d3_config import resolve_d3_config_path
+from mace.codes.crystal.d3.d3_config import resolve_d3_config_path
 
-CONFIGS = REPO_ROOT / "Crystal_d3" / "example_configs"
+CONFIGS = REPO_ROOT / "mace" / "codes" / "crystal" / "d3" / "example_configs"
 PARENT = REPO_ROOT / "tests" / "data" / "low_dim_groups" / "graphene_lg80"
 NAME = "band_auto_everything.json"
 

@@ -1,0 +1,158 @@
+LAMMPS (2 Aug 2023 - Update 2)
+  using 1 OpenMP thread(s) per MPI task
+# MACE 1.1.6 LAMMPS input: job (OPT, UFF4MOF, 3D, supercell 5 5 5)
+units           metal
+atom_style      full
+boundary        p p p
+read_data       job.data
+Reading data file ...
+  triclinic box = (0 0 0) to (12.610542 10.92105 10.296465) with tilt (6.3052712 6.3052712 3.64035)
+WARNING: Triclinic box skew is large. LAMMPS will run inefficiently. (src/domain.cpp:220)
+  2 by 1 by 2 MPI processor grid
+  reading atoms ...
+  250 atoms
+  scanning bonds ...
+  4 = max bonds/atom
+  scanning angles ...
+  6 = max angles/atom
+  scanning dihedrals ...
+  36 = max dihedrals/atom
+  reading bonds ...
+  500 bonds
+  reading angles ...
+  1500 angles
+  reading dihedrals ...
+  4500 dihedrals
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+    12 = max # of 1-3 neighbors
+    48 = max # of 1-4 neighbors
+    40 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+  read_data CPU = 0.022 seconds
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.0045532309453891 3.43085096355845
+bond_style      harmonic
+bond_coeff      1 15.1685858430428 1.514
+angle_style     fourier
+angle_coeff     1 9.28910372399941 0.343737290051187 0.374971754988513 0.281245763350396
+dihedral_style  harmonic
+dihedral_coeff  1 0.0051049187160209 1 3
+special_bonds   lj 0.0 0.0 1.0
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        1       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+    12 = max # of 1-3 neighbors
+    48 = max # of 1-4 neighbors
+    40 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+min_style       cg
+min_modify      norm two
+thermo_style    custom step pe evdwl ebond eangle edihed eimp fmax fnorm press vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname fmax fmax colname fnorm fnorm colname press press colname vol vol
+thermo          10
+dump            mace_traj all custom 10 job.lammpstrj id type element x y z ix iy iz fx fy fz
+dump_modify     mace_traj sort id element C format float %.15g
+minimize        0 0.02 500 5000
+Generated 0 of 0 mixed pair_coeff terms from arithmetic mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 14.5
+  ghost atom cutoff = 14.5
+  binsize = 7.25, bins = 4 3 2
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/charmm/coul/charmm, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton/tri
+      stencil: half/bin/3d/tri
+      bin: standard
+WARNING: Inconsistent image flags (src/domain.cpp:815)
+Per MPI rank memory allocation (min/avg/max) = 23.33 | 23.34 | 23.35 Mbytes
+   step           pe           evdwl          ebond          eangle         edihed          eimp           fmax          fnorm          press           vol      
+         0  58.2194295757589 51.1781466477217 7.04127976606944 3.16196777407361e-06 7.70793368441816e-16 0 5.77918268795941e-12 3.13609073338467e-11 256040.400203689 1418.032862426
+         1  58.2194295757588 51.1781466477216 7.04127976606943 3.16196777201101e-06 7.50956774401033e-16 0 1.65645275274073e-12 1.00867242881524e-11 256040.400203689 1418.032862426
+Loop time of 0.00696773 on 4 procs for 1 steps with 250 atoms
+
+99.9% CPU use with 4 MPI tasks x 1 OpenMP threads
+
+Minimization stats:
+  Stopping criterion = force tolerance
+  Energy initial, next-to-last, final = 
+      58.2194295757589   58.2194295757589   58.2194295757588
+  Force two-norm initial, final = 3.1360907e-11 1.0086724e-11
+  Force max component initial, final = 5.7791827e-12 1.6564528e-12
+  Final line search alpha, max atom move = 1 1.6564528e-12
+  Iterations, force evaluations = 1 2
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.0028712  | 0.0040835  | 0.0056861  |   1.6 | 58.61
+Bond    | 0.00016265 | 0.00021535 | 0.00028623 |   0.0 |  3.09
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.00059518 | 0.0022622  | 0.0035204  |   2.3 | 32.47
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 0.0004067  |            |       |  5.84
+
+Nlocal:           62.5 ave          87 max          44 min
+Histogram: 1 0 1 0 1 0 0 0 0 1
+Nghost:        10890.2 ave       11184 max       10600 min
+Histogram: 1 0 0 0 1 1 0 0 0 1
+Neighs:          71125 ave       98958 max       50180 min
+Histogram: 1 0 1 0 1 0 0 0 0 1
+
+Total # of neighbors = 284500
+Ave neighs/atom = 1138
+Ave special neighs/atom = 40
+Neighbor list builds = 0
+Dangerous builds = 0
+undump          mace_traj
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+WARNING: New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+WARNING: No fixes with time integration, atoms won't move (src/verlet.cpp:60)
+Generated 0 of 0 mixed pair_coeff terms from arithmetic mixing rule
+WARNING: Inconsistent image flags (src/domain.cpp:815)
+Per MPI rank memory allocation (min/avg/max) = 22.2 | 22.21 | 22.21 Mbytes
+   step           pe           evdwl          ebond          eangle         edihed          eimp          press           pxx            pyy            pzz            pxy            pxz            pyz            vol      
+         1  58.2194295757594 51.1781466477222 7.04127976606944 3.16196776427627e-06 1.28881185282109e-15 0 256040.400203688 256040.400203685 256040.400203699 256040.40020368 6.56234358078628e-09 -1.46471701304391e-09 -7.14568144960002e-09 1418.032862426
+Loop time of 2.402e-06 on 4 procs for 0 steps with 250 atoms
+
+72.9% CPU use with 4 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 2.402e-06  |            |       |100.00
+
+Nlocal:           62.5 ave          71 max          55 min
+Histogram: 2 0 0 0 0 0 0 0 1 1
+Nghost:        10890.2 ave       11200 max       10589 min
+Histogram: 1 0 0 0 2 0 0 0 0 1
+Neighs:          71125 ave       80468 max       62218 min
+Histogram: 2 0 0 0 0 0 0 0 0 2
+
+Total # of neighbors = 284500
+Ave neighs/atom = 1138
+Ave special neighs/atom = 40
+Neighbor list builds = 0
+Dangerous builds = 0
+write_dump      all custom job_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element C format float %.15g
+write_data      job_final.data nocoeff
+System init for write_data ...
+Generated 0 of 0 mixed pair_coeff terms from arithmetic mixing rule
+Total wall time: 0:00:00

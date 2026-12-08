@@ -1,0 +1,427 @@
+{
+ ".gitignore": {
+  "planning_path": 2
+ },
+ "mace/builder/licenses.py": {
+  "planning_path": 1
+ },
+ "mace/calculations/deviations.py": {
+  "planning_path": 1
+ },
+ "mace/codes/__init__.py": {
+  "process_word": 1
+ },
+ "mace/codes/crystal/dimensionality.py": {
+  "planning_path": 1
+ },
+ "mace/codes/labels.py": {
+  "process_word": 1
+ },
+ "mace/codes/lammps/classify.py": {
+  "process_word": 1
+ },
+ "mace/codes/qe/capabilities.py": {
+  "scratch_path": 2
+ },
+ "tests/cluster/test_cluster_eta.py": {
+  "planning_path": 1
+ },
+ "tests/data/defaults_deviations.md": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/B1-temperature.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/B16-spin-label.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/B2-B5.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/B7.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/C12-npt-times.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/C8-quickstart.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/CI-fixes.json": {
+  "planning_path": 2,
+  "process_word": 2
+ },
+ "tests/data/listed_changes/D13.json": {
+  "process_word": 1
+ },
+ "tests/data/listed_changes/D18-hartree.json": {
+  "planning_path": 2,
+  "process_word": 2
+ },
+ "tests/data/listed_changes/D58-G1-grid.json": {
+  "process_word": 1
+ },
+ "tests/data/listed_changes/D58-ppan.json": {
+  "process_word": 1
+ },
+ "tests/data/added_cases/FIX-W20B-qe-opt-loose-scf.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX-W20C-flag-spellings.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/FIX-W20E-phonopy-auto-supercell.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10-band-format.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10-defects-cycles.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10-fortran-defects.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10-fortran-extractor.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/FIX10-fortran-fragments.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10-fortran-gui.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/FIX10-fortran-related.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/FIX10-hf3c-opt-pane.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10-planner-spin.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/FIX10b-facts-version.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/FIX10b-hf3c-odd-electron.json": {
+  "planning_path": 2
+ },
+ "tests/data/added_cases/M1-3c-dispersion.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/M10-launch-order.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/M10-mu-prompt.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/M10-register-order.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/M10b-run-card-optimizes.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P1-D.json": {
+  "planning_path": 2,
+  "process_word": 2
+ },
+ "tests/data/listed_changes/P3M-B-help-paths.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P3M-move.json": {
+  "planning_path": 1,
+  "process_word": 2,
+  "scratch_path": 1
+ },
+ "tests/data/listed_changes/P4-clean-rest-length.json": {
+  "memory_file": 1,
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P4-clean-steps.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-deck-copy.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-dim-gui.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/P4-dim-threshold.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P4-doss-scan.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-energy-display.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-energy.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-facts-cycles.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-fermi.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/P4-folder-lookup.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-fortran-exponent.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/P4-god.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-hf-energy.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-material-alias.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-opt-cycles.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-periodic-axes.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/P4-shrink-held.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-shrink.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-standalone.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P4-text-gui.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-text-runinfo.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P4-text.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P5-mem.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P5-preflight.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P5-test-only.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P6-E-loose-tier.json": {
+  "planning_path": 2
+ },
+ "tests/data/listed_changes/P6-E-metagga-grid.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P6-E-opt-labels.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P6-PH-phonon-supercell.json": {
+  "scratch_path": 1
+ },
+ "tests/data/listed_changes/P6-W-calc-suffix.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P6-W-cksum.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P6-W-doss-insert.json": {
+  "planning_path": 1,
+  "process_word": 2
+ },
+ "tests/data/listed_changes/P6-W-fermi-source.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P6-W-module-rows.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P6-W-spec-copy.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P6-W-walkup.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P6-W-workflow-ids.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/P7-A7-row2.json": {
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P7-A7-row3.json": {
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P7-A7-row4.json": {
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P7-A7-row5.json": {
+  "process_word": 1
+ },
+ "tests/data/listed_changes/P7-A7-row6.json": {
+  "process_word": 1
+ },
+ "tests/data/added_cases/P8-E-codes-list.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/PF-5.json": {
+  "planning_path": 2,
+  "process_word": 2
+ },
+ "tests/data/added_cases/PL-G-thermo-registry.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/PLOT-potc-fermi.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/PQ-db-migration.json": {
+  "scratch_path": 1
+ },
+ "tests/data/listed_changes/PS-standalone.json": {
+  "planning_path": 3
+ },
+ "tests/data/added_cases/UX-2-qe-scf-cycles-force-tier.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/UX-CRY-dimensionality.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/listed_changes/UX-CRY-hf-composite.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/UX-CRY-method-type.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/UX-PAIR-plotting-band-dos.json": {
+  "planning_path": 1,
+  "process_word": 1
+ },
+ "tests/data/added_cases/VER-3c-dispersion.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/VER-hf3c-functional.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/VER-hf3c-parser.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/VER-planner-hf3c.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/VER-sp-dedup.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/VER-srb.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/VER-wb97x-d3.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/W11c-soc-functional.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/W11e-fermi-scope.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/W12-amd20-default.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/X-1-update-shared.json": {
+  "planning_path": 1
+ },
+ "tests/data/listed_changes/monitor-workflow.json": {
+  "planning_path": 2,
+  "process_word": 2
+ },
+ "tests/data/listed_changes/pore-offset.json": {
+  "planning_path": 2,
+  "process_word": 2
+ },
+ "tests/gui/test_bld_save_api.py": {
+  "process_word": 1
+ },
+ "tests/gui/test_setup_code_switch.py": {
+  "process_word": 4
+ },
+ "tests/gui/test_ux_parity.py": {
+  "process_word": 1
+ },
+ "tests/test_basis_library.py": {
+  "process_word": 2
+ },
+ "tests/test_bld_molecule.py": {
+  "process_word": 1
+ },
+ "tests/test_bld_nano.py": {
+  "process_word": 1
+ },
+ "tests/test_cli_code_qe.py": {
+  "process_word": 1
+ },
+ "tests/test_codes_layout_grants.py": {
+  "process_word": 1
+ },
+ "tests/test_codes_qe_capabilities.py": {
+  "scratch_path": 2
+ },
+ "tests/test_codes_qe_hybrids.py": {
+  "scratch_path": 1
+ },
+ "tests/test_codes_qe_keys.py": {
+  "scratch_path": 1
+ },
+ "tests/test_codes_qe_promotions.py": {
+  "scratch_path": 1
+ },
+ "tests/test_constants_no_drift.py": {
+  "process_word": 1
+ },
+ "tests/test_fix_w12_amd20.py": {
+  "planning_path": 1
+ },
+ "tests/test_moved_shims.py": {
+  "process_word": 1
+ },
+ "tests/test_no_cross_contamination.py": {
+  "process_word": 1
+ },
+ "tests/test_option_schema.py": {
+  "planning_path": 2
+ },
+ "tests/test_option_schema_generators.py": {
+  "process_word": 1
+ },
+ "tests/test_p4_standalone.py": {
+  "process_word": 2
+ },
+ "tests/test_p6a_parsers_split.py": {
+  "process_word": 2
+ },
+ "tests/test_ux_contract.py": {
+  "process_word": 2
+ },
+ "tests/test_ux_lammps_layout.py": {
+  "process_word": 1
+ },
+ "tests/test_ux_pair.py": {
+  "process_word": 1
+ },
+ "tests/test_workflow_116_resume.py": {
+  "scratch_path": 1
+ }
+}

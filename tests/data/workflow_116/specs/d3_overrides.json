@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "template": "full_electronic",
+  "steps": {
+    "BAND_3": {
+      "overrides": {
+        "d3_config": {
+          "n_points": 300
+        }
+      }
+    },
+    "DOSS_4": {
+      "overrides": {
+        "d3_settings": {
+          "n_points": 400
+        }
+      }
+    }
+  }
+}

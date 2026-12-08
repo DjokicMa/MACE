@@ -43,48 +43,50 @@ def _setup(tmp_path, parent, calc, answers=None):
 
 
 def test_transport_lists_its_questions_before_any_answer(tmp_path, parent):
+    # TRANSPORT's ranges are named rows (transport_*, decision 58: "Ideally nothing with multiple options should be
+    # hard coded, just set as default and there should be some way to edit it"), found by their ids
     r = _setup(tmp_path, parent, "TRANSPORT")
-    rows = {f["label"]: f for f in r["form"]}
-    assert rows["Minimum temperature (K) [100]"]["value"] == "100", sorted(rows)
-    assert rows["Relaxation time (fs) [10]"]["kind"] == "value"
+    rows = {f["id"]: f for f in r["form"]}
+    assert rows["transport_t_min"]["value"] == "100", sorted(rows)
+    assert rows["transport_tau"]["kind"] == "value"
     assert not any(f["changed"] for f in r["form"])
-    # every question but the k mesh (TRANSPORT's one field, Crystal_d3/d3_config.transport_mesh)
+    # every question but TRANSPORT's own rows (the k mesh, Crystal_d3/d3_config.transport_mesh, and the ranges)
     assert all(f["section"] == "Other questions" for f in r["form"] if not f["id"].startswith("transport_"))
-    assert rows["k-point mesh"]["section"] == "TRANSPORT" and rows["k-point mesh"]["value"] == "Standard"
+    assert rows["transport_k"]["section"] == "TRANSPORT" and rows["transport_k"]["value"] == "Standard"
     # a menu is named by its heading and shows its options' names; a yes/no shows Yes or No
-    mu = rows["Chemical potential options"]
+    mu = rows["transport_mu_options"]
     assert mu["kind"] == "menu" and mu["value"] == mu["default"] == "Relative to Fermi energy (automatic)"
-    assert rows["Use smearing for metallic systems? [y/N]"]["value"] == "No"
+    assert rows["transport_smearing"]["value"] == "No"
 
 
 def test_transport_answers_by_its_rows(tmp_path, parent):
-    ids = {f["label"]: f["id"] for f in _setup(tmp_path, parent, "TRANSPORT")["form"]}
-    r = _setup(tmp_path, parent, "TRANSPORT", {ids["Minimum temperature (K) [100]"]: "200",
-                                               ids["Maximum temperature (K) [800]"]: "600"})
+    ids = {f["id"] for f in _setup(tmp_path, parent, "TRANSPORT")["form"]}
+    assert {"transport_t_min", "transport_t_max", "transport_t_step"} <= ids
+    r = _setup(tmp_path, parent, "TRANSPORT", {"transport_t_min": "200", "transport_t_max": "600"})
     cfg = json.loads(r["json_text"])["configuration"]
     assert cfg["temperature_range"][:2] == [200.0, 600.0]
     rows = {f["id"]: f for f in r["form"]}
-    assert rows[ids["Minimum temperature (K) [100]"]]["changed"]
-    assert not rows[ids["Temperature step (K) [50]"]]["changed"]
+    assert rows["transport_t_min"]["changed"]
+    assert not rows["transport_t_step"]["changed"]
 
 
 def test_charge_potential_repeats_are_rows_of_their_own(tmp_path, parent):
     form = _setup(tmp_path, parent, "CHARGE+POTENTIAL")["form"]
-    types = [f for f in form if f["question"].startswith("Select type (1-2)")]
+    types = [f for f in form if f["question"].startswith("Select type (1-")]
     grids = [f for f in form if f["question"].startswith("Number of grid points")]
     assert len(types) == 2 and len(grids) == 2, [f["id"] for f in form]
     assert len({f["id"] for f in form}) == len(form)
-    # the label says which block asks it
-    assert [f["label"] for f in types] == ["Charge density type", "Potential calculation type"]
-    assert [f["label"] for f in grids] == ["Number of grid points per direction [100] (charge density)",
-                                           "Number of grid points per direction [100] (electrostatic potential)"]
+    # the section says which block asks it (SF1 row 2: CHARGE's and POTENTIAL's own labels)
+    assert [f["label"] for f in types] == ["Charge density type", "Potential type"], [f["label"] for f in types]
+    assert [(f["label"], f["section"]) for f in grids] == [("Grid points", "Charge density"),
+                                                          ("Grid points", "Potential")]
     assert [f["value"] for f in types] == ["ECH3", "POT3"]
-    assert len(types[1]["options"]) == 2
+    assert len(types[1]["options"]) == 3                   # POT3, POTC, POTM
 
 
 def test_charge_potential_answers_only_the_block_asked(tmp_path, parent):
     form = _setup(tmp_path, parent, "CHARGE+POTENTIAL")["form"]
-    types = [f["id"] for f in form if f["question"].startswith("Select type (1-2)")]
+    types = [f["id"] for f in form if f["question"].startswith("Select type (1-")]
     grids = [f["id"] for f in form if f["question"].startswith("Number of grid points")]
     # the potential at the atoms (POTC) instead of its 3D grid; the charge grid finer
     r = _setup(tmp_path, parent, "CHARGE+POTENTIAL", {types[1]: "2", grids[0]: "150"})
@@ -97,9 +99,9 @@ def test_charge_potential_answers_only_the_block_asked(tmp_path, parent):
 
 def test_a_menu_row_answered_by_its_option_name(tmp_path, parent):
     """The form's select sends the option's name ("POTC"), not the CLI's number: it is typed as the
-    number of its menu line (opt2d3 refuses a potential type that is not 1 or 2)."""
+    number of its menu line (opt2d3 refuses a potential type that is not 1, 2 or 3)."""
     form = _setup(tmp_path, parent, "CHARGE+POTENTIAL")["form"]
-    types = [f["id"] for f in form if f["question"].startswith("Select type (1-2)")]
+    types = [f["id"] for f in form if f["question"].startswith("Select type (1-")]
     r = _setup(tmp_path, parent, "CHARGE+POTENTIAL", {types[0]: "ECH3", types[1]: "POTC"})
     cfg = json.loads(r["json_text"])["configuration"]
     assert cfg["charge_config"]["type"] == "ECH3" and cfg["potential_config"]["type"] == "POTC"

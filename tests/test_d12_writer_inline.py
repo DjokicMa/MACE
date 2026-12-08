@@ -12,7 +12,7 @@ import io
 
 import pytest
 
-from d12_writer import (
+from mace.codes.crystal.d12.d12_writer import (
     DEFAULT_BROYDEN_IMIX,
     DEFAULT_BROYDEN_ISTART,
     DEFAULT_BROYDEN_W0,
@@ -250,13 +250,13 @@ def test_parent_dftd3_block_inside_the_dft_block():
 
 
 def test_custom_functional_without_records_is_refused():
-    from d12_constants import CUSTOM_FUNCTIONAL
+    from mace.codes.crystal.d12.d12_constants import CUSTOM_FUNCTIONAL
     with pytest.raises(ValueError, match="EXCHANGE/CORRELAT"):
         _dft(CUSTOM_FUNCTIONAL, custom_functional=[])
 
 
 def test_custom_functional_writes_records_then_grid():
-    from d12_constants import CUSTOM_FUNCTIONAL
+    from mace.codes.crystal.d12.d12_constants import CUSTOM_FUNCTIONAL
     records = ["EXCHANGE", "PBE", "CORRELAT", "PBE", "HYBRID", "25"]
     assert _dft(CUSTOM_FUNCTIONAL, dft_grid="XLGRID", spin=True,
                 custom_functional=records) == ["DFT", "SPIN", *records, "XLGRID", "ENDDFT"]
@@ -305,7 +305,7 @@ def test_assembled_deck_is_byte_exact():
 
 
 def test_assembled_deck_reads_back_with_the_settings_written(tmp_path):
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
     deck = tmp_path / "MgO_rocksalt.d12"
     deck.write_text(_mgo_deck())
@@ -365,7 +365,7 @@ def test_external_basis_block_concatenates_files_in_z_order_and_ends_with_99_0(t
 def test_external_basis_block_refuses_a_missing_element_file(tmp_path):
     """A missing element's record is refused, not skipped: a block without F
     writes a deck CRYSTAL rejects."""
-    from basis_file_check import BasisFileError
+    from mace.codes.crystal.d12.basis_file_check import BasisFileError
 
     (tmp_path / "6").write_text("6 1\n0 0 1 2.0 1.0\n1.0 1.0\n")
     with pytest.raises(BasisFileError, match=r"F \(Z=9\)"):
@@ -432,7 +432,7 @@ def test_write_properties_block(calc_type, options, expected):
 
 
 def test_write_frequency_block_delegates_to_the_freq_writer():
-    from d12_calc_freq import write_frequency_calculation
+    from mace.codes.crystal.d12.d12_calc_freq import write_frequency_calculation
     settings = {"mode": "GAMMA", "intensities": False}
     assert _lines(write_frequency_block, settings) == _lines(write_frequency_calculation, settings)
     assert _lines(write_frequency_block, {}) == ["FREQCALC", "NOINTENS", "ENDFREQ"]
@@ -441,7 +441,7 @@ def test_write_frequency_block_delegates_to_the_freq_writer():
 def test_write_optimization_block_writes_an_optgeom_block():
     # It imported write_optimization_section from d12_calc_opt, which does
     # not exist (ModuleNotFoundError); the function lives in d12_calc_basic.
-    from d12_calc_basic import write_optimization_section
+    from mace.codes.crystal.d12.d12_calc_basic import write_optimization_section
     settings = {"type": "FULLOPTG", "maxcycle": 800}
     lines = _lines(write_optimization_block, settings)
     assert lines[:2] == ["OPTGEOM", "FULLOPTG"]

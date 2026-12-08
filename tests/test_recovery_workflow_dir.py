@@ -59,6 +59,12 @@ def wf(tmp_path, monkeypatch):
     fake = bin_dir / "sbatch"
     fake.write_text(f'#!/bin/bash\necho "$PWD $1" >> "{cap}/calls"\necho "Submitted batch job 4242"\n')
     fake.chmod(fake.stat().st_mode | stat.S_IRWXU)
+    # the rest of a SLURM MACE knows (scheduler/slurm.py TOOLS: sbatch, squeue, scontrol): squeue lists no job and
+    # scontrol cannot reach the controller (common §5.3 b: with sbatch alone `auto` takes MACE's local queue)
+    for tool, body in (("squeue", "exit 0"),
+                       ("scontrol", "echo 'scontrol: error: Unable to contact slurm controller' >&2; exit 1")):
+        (bin_dir / tool).write_text(f"#!/bin/bash\n{body}\n")
+        (bin_dir / tool).chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.delenv("MACE_WORKFLOW_ID", raising=False)
     monkeypatch.chdir(root)

@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "id": "P7-A7-row6",
+ "status": "listed",
+ "phase": "P7",
+ "wp": "P7-C",
+ "title": "The HSE-type odd-electron crash gets its own bucket: mace completion's folder and the GUI say to change the functional",
+ "what_changes": "mace/codes/crystal/recovery/crystal_errors.py: the shared table gains the class screened_hybrid_odd (error type screened_hybrid_odd_error, bucket screened_hybrid_odd, no automatic recovery), decided from the whole output by mace.recovery.screened_hybrid.odd_electron_crash (WHOLE_OUTPUT_CHECKS) right after the scratch class, so before the memory and segfault lines the crashing ranks print. mace/codes/crystal/classify.py: the bucket is in ERROR_PATTERNS (so `mace completion` sorts such runs into a screened_hybrid_odd folder) and ERROR_DESCRIPTIONS; mace/gui/batch.py: in ERROR_BUCKETS, with the failed-list hint \"more memory won't help; change the functional\". The job monitor and the report already gave this answer through their own pre-check and are unchanged; `mace recover` now names the class screened_hybrid_odd for it (its reason text is the same).",
+ "upgrading": "An HSE-type hybrid run that crashed on an odd-electron open-shell system is now sorted by `mace completion` into its own `screened_hybrid_odd` folder (before: `potential` or `memory`), and the GUI's failed list says more memory won't help and to change the functional, instead of suggesting more memory.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-03",
+  "answered_at": "2026-11-03T18:01:35.053Z",
+  "quote": "For 1, see what it should be, idk and cant tell you. Just pick the real best option and make sure its consistent",
+  "option": "Orchestrator's choice, by Marcus's delegation: all seven rows of P7_PARITY.md section 1 as recommended, under one rule: one CRYSTAL output gets one verdict wherever MACE looks at it (end-of-job check, running-job check, mace recover, the mace monitor report, mace completion folders, the GUI failed list), from P7-C's single shared classifier.",
+  "source": "MARCUS_RULINGS.md twenty-eighth round (2026-11-03T18:01:35.053Z, uuid a5819f43-e6a8-4530-b614-57ea790565bf), row 'Gate A7' (item 1 of that message, delegated); round 27 item 10 answered \"fix\" (2026-11-03T17:22:12.810Z, uuid e0101dab-0e51-40fd-80c0-9a0999693b2e)",
+  "question": "Gate A7: may W14 make MACE's error checks agree as below? (added 2026-11-02, P7-A). When a tracked job fails, the job monitor (MACE's own failure handling, which `mace recover` also uses) and the error report in `mace monitor` disagree about 6 kinds of failed CRYSTAL output, and a seventh case cannot be checked on the corpus. The table is one page: `P7_PARITY.md` §1. On all 770 test-suite outputs, 765 finished runs and 2 failed ones get the same answer everywhere; 3 do not. Fixing this changes what happens to two kinds of job. A finished run whose output lacks the \"TOTAL CPU TIME\" line (seen on a real QHA run) is recorded as failed today and would be recorded as finished (row 2). An out-of-memory kill that MACE catches while the job is still in the queue is only canceled today and would get more memory (row 5). The other rows change report and GUI text only, or nothing. Failed SCF runs stay automatically recovered, as now. Recommendation: approve all. Reply \"approve all\", or give the row numbers you want changed. Blocks only P7-C (W14), which waits for your answer; the rest of W14 goes ahead. Amendment (machine W, 2026-11-02, CRT-B C-2): This also applies to the other crash signs the running-job check cancels for: a segmentation fault would get more memory, a full disk would be cleaned up, and the rest are recorded as failed instead of canceled."
+ },
+ "golden": {
+  "item_07": [
+   "tables@static"
+  ]
+ },
+ "cases": [
+  {
+   "id": "bucket_odd_hse06_0d_crash",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/data/charged_runs/odd_hse06_0d_crash.out",
+   "args": [],
+   "kwargs": {},
+   "note": "'HSE06-HJS ACTIVE', 'N. OF ELECTRONS PER CELL 137', one 'DIIS TEST: NaN', then 'Segmentation fault' (the segfault class: bucket potential before).",
+   "before": {
+    "bucket": "potential",
+    "gui_hint": "Failed: see its .out"
+   },
+   "expect": {
+    "bucket": "screened_hybrid_odd",
+    "gui_hint": "HSE-type hybrid crashed on an odd-electron open-shell system: more memory won't help; change the functional (PBE0 or PBEsol0 converged on such systems)"
+   }
+  },
+  {
+   "id": "bucket_odd_hsesol3c_0d_crash",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/data/charged_runs/odd_hsesol3c_0d_crash.out",
+   "args": [],
+   "kwargs": {},
+   "note": "HSEsol-3c ('HSEsol-HJS ACTIVE'), 137 electrons, 'DIIS TEST: NaN', then '=   KILLED BY SIGNAL: 9 (Killed)' at line 368 (the oom class: bucket memory before).",
+   "before": {
+    "bucket": "memory",
+    "gui_hint": "Out of memory: submit again with more memory per core (mace submit -i)"
+   },
+   "expect": {
+    "bucket": "screened_hybrid_odd",
+    "gui_hint": "HSE-type hybrid crashed on an odd-electron open-shell system: more memory won't help; change the functional (PBE0 or PBEsol0 converged on such systems)"
+   }
+  },
+  {
+   "id": "bucket_odd_hsesol3c_3d_crash",
+   "kind": "repo",
+   "call": "listed_p7c:bucket",
+   "text": null,
+   "text_file": "tests/data/charged_runs/odd_hsesol3c_3d_crash.out",
+   "args": [],
+   "kwargs": {},
+   "note": "HSEsol-3c in a 3D box, 141 electrons, 'DIIS TEST: NaN', then 'Segmentation fault' (bucket potential before).",
+   "before": {
+    "bucket": "potential",
+    "gui_hint": "Failed: see its .out"
+   },
+   "expect": {
+    "bucket": "screened_hybrid_odd",
+    "gui_hint": "HSE-type hybrid crashed on an odd-electron open-shell system: more memory won't help; change the functional (PBE0 or PBEsol0 converged on such systems)"
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "convergence_error routing (crystal_errors scf class -> convergence_handler)",
+   "why": "SCF FAILED already auto-recovers; no row changes it (phases/P7.md, P7_PARITY.md section 1)"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.RECOVERABLE_ERRORS",
+   "why": "which error types recover automatically is unchanged"
+  },
+  {
+   "site": "EnhancedCrystalQueueManager.analyze_calculation_error and CrystalErrorDetector.analyze_output_file",
+   "why": "both already ran mace.recovery.screened_hybrid before the table; their answers do not move"
+  },
+  {
+   "site": "mace.recovery.screened_hybrid.odd_electron_crash",
+   "why": "the one check, reused by the table as it is"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "parity": "P7_PARITY.md section 1 row 6; section 5 per-row note 6; tests/test_p7c_classify.py part 5",
+  "golden": "item 7 tables@static: the new class in ERROR_CLASSES and the new key in ERROR_PATTERNS (V1 class, one diff in the hand-off)"
+ }
+}

@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "id": "CRY-KW1-dispersion-record",
+  "status": "listed",
+  "phase": "P1-B",
+  "wp": "CRY-KW1",
+  "title": "CRYSTAL's capability record and stored method name the dispersion forms MACE writes",
+  "what_changes": "CRYSTAL's capability record listed D3BJ and D3BJ-3B only, refused D3BJ-3B for every -D3 functional (MACE wrote no DFTD3 ABC block) and the stored method of any deck with a DFTD3 block read D3BJ (crystal/read.py: the parser's dispersion flag -> descriptor(functional + \"-D3\")). CRY-KW1 writes the dispersion form as a list (D3(BJ), D3(BJ) + three-body, D3(zero), D3(zero) + three-body, D2; QE's names, a DFTD3 block with VERSION 3 or 2 and ABC, manual p. 152), so the record lists the five forms (capabilities.DISPERSION), a -D3 functional (d12_constants.D3_FUNCTIONALS) is offered each of them, and the method read names the deck's form (d12_constants.dispersion_form_of: VERSION 2/3/4, ABC, GRIMME = D2). Supersedes M1-3c-dispersion.json item (4) (its cases crystal-record and crystal-refuses-3b-elsewhere now expect the new record). A deck written before (a -D3 keyword, no DFTD3 block) is still D3BJ.",
+  "upgrading": "CRYSTAL's capability record lists the dispersion forms MACE now writes.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-07",
+    "quote": "QE-parity set (Recommended)",
+    "answered_at": "2026-11-07T02:04:00Z",
+    "source": "Marcus, 2026-11-07, round 69 item 3: \"CRYSTAL23 features MACE does not offer yet (36 found, with manual pages): which go into 1.1.7 as a new package (CRY-KW1, pair P1)?\" -> \"QE-parity set (Recommended)\" (SHRINK for new decks, GUESSP restart for follow-ups, EXTPRESS, FIXCOOR, dispersion as a list: D3(BJ), +ABC, zero damping, D2, +gCP); the round's time is recorded as about 02:04Z; the capability record names the forms CRYSTAL23 runs"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "record-lists-five-forms",
+      "kind": "repo",
+      "call": "listed_fix_r3:crystal_dispersion",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "HSE06"
+      ],
+      "kwargs": {
+        "dispersion": "D3ZERO"
+      },
+      "note": "HSE06 (a -D3 functional, MACE's default) with D3(zero)",
+      "before": {
+        "dispersion": [
+          "D3BJ",
+          "D3BJ-3B"
+        ],
+        "HSE06": false
+      },
+      "expect": {
+        "dispersion": [
+          "D2",
+          "D3BJ",
+          "D3BJ-3B",
+          "D3ZERO",
+          "D3ZERO-3B"
+        ],
+        "HSE06": true
+      }
+    },
+    {
+      "id": "three-body-on-a-d3-functional",
+      "kind": "repo",
+      "call": "listed_fix_r3:crystal_dispersion",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "PBE",
+        "B3LYP",
+        "PBESOL"
+      ],
+      "kwargs": {
+        "dispersion": "D3BJ-3B"
+      },
+      "note": "D3BJ-3B on a -D3 functional is the DFTD3 ABC block; PBESOL has no -D3 variant (p. 150's list)",
+      "before": {
+        "dispersion": [
+          "D3BJ",
+          "D3BJ-3B"
+        ],
+        "PBE": false,
+        "B3LYP": false,
+        "PBESOL": false
+      },
+      "expect": {
+        "dispersion": [
+          "D2",
+          "D3BJ",
+          "D3BJ-3B",
+          "D3ZERO",
+          "D3ZERO-3B"
+        ],
+        "PBE": true,
+        "B3LYP": true,
+        "PBESOL": false
+      }
+    },
+    {
+      "id": "method-read-d3zero",
+      "kind": "constructed",
+      "call": "listed_cry_kw1:method_dispersion",
+      "text": "1_dia_opt_BULK_OPTGEOM_symm_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2\nCRYSTAL\n0 0 1\n227\n3.54500000\n1\n6 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 C\nOPTGEOM\nFULLOPTG\nMAXCYCLE\n800\nTOLDEG\n0.0003\nTOLDEX\n0.0012\nTOLDEE\n7\nENDOPT\nBASISSET\nPOB-TZVP-REV2\nDFT\nSPIN\nHSE06\nXLGRID\nENDDFT\nDFTD3\nVERSION\n3\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n12 24\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "tests/data/cry_kw1/base/convert_dia.d12 with HSE06 and DFTD3 / VERSION / 3 / END after ENDDFT",
+      "before": [
+        "HSE06",
+        "D3BJ"
+      ],
+      "expect": [
+        "HSE06",
+        "D3ZERO"
+      ]
+    },
+    {
+      "id": "method-read-three-body",
+      "kind": "constructed",
+      "call": "listed_cry_kw1:method_dispersion",
+      "text": "1_dia_opt_BULK_OPTGEOM_symm_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2\nCRYSTAL\n0 0 1\n227\n3.54500000\n1\n6 0.0000000000 0.0000000000 0.0000000000 Biso 1.000000 C\nOPTGEOM\nFULLOPTG\nMAXCYCLE\n800\nTOLDEG\n0.0003\nTOLDEX\n0.0012\nTOLDEE\n7\nENDOPT\nBASISSET\nPOB-TZVP-REV2\nDFT\nSPIN\nHSE06\nXLGRID\nENDDFT\nDFTD3\nVERSION\n4\nABC\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSHRINK\n12 24\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the same deck with DFTD3 / VERSION / 4 / ABC / END (p. 154's block with the VERSION CRYSTAL23 needs: crystal23/README.md probe b0)",
+      "before": [
+        "HSE06",
+        "D3BJ"
+      ],
+      "expect": [
+        "HSE06",
+        "D3BJ-3B"
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/methods/dft.py descriptor (\"HSE06-D3\" -> D3BJ)",
+      "why": "a -D3 keyword is D3(BJ) two-body (p. 150); the deck's form is applied in crystal/read.py intent_from_input"
+    },
+    {
+      "site": "tests/data/crystal_intent_methods.json (tests/test_backend_crystal_parity.py)",
+      "why": "a bare DFTD3/END block is D3(BJ) two-body (p. 150), so its rows stay valid; PX-B writes that file"
+    },
+    {
+      "site": "mace/core/methods.py dispersion_family",
+      "why": "PX-A's; it already maps D3ZERO, D3ZERO-3B and D3BJ-3B to D3 and leaves D2 its own family"
+    },
+    {
+      "site": "the DFT 3c composites and HF-3c/HFsol-3c",
+      "why": "their dispersion is their keyword's (D3BJ-3B, D3BJ), unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "before": "the same calls at 29249609 (workstation worktree wt-117-int, 2026-11-10)",
+    "corpus": "0 of 401 test/ .d12 decks hold DFTD3 or GRIMME (CRY-KW1 §0.6): no corpus method changes",
+    "approval_owed": "none: Marcus's answer of 2026-11-07 is recorded in approval"
+  }
+}

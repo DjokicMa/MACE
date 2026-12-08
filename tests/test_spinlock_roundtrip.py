@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from d12_parsers import CrystalInputParser
-from d12_writer import write_scf_section
+from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
+from mace.codes.crystal.d12.d12_writer import write_scf_section
 
 from conftest import find_data
 
@@ -61,8 +61,8 @@ def test_spinlock_cycles_preserved_through_real_write_call_site(tmp_path):
     back to DEFAULT_SPINLOCK_CYCLES (50). Here we drive write_d12_file with a real
     optimized geometry and a non-default lock (2 30) and capture exactly what the
     real call site hands the emitter."""
-    import CRYSTALOptToD12 as M
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12 import CRYSTALOptToD12 as M
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 
     geo = CrystalOutputParser(str(find_data("OPT/1_dia_opt_rev1.out"))).parse()
     settings = dict(geo)

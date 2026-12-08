@@ -103,17 +103,18 @@ def _view(drv, expr):
     return drv.execute_script(f"const v = window.__mace.workflowView(); const s = v && v.state(); return s ? ({expr}) : null")
 
 
-def _confirm(drv, timeout=120):
-    """The confirmation dialog's title, text and list; then Yes."""
-    H.wait(drv, "return document.querySelector('#setup-confirm[open] [data-r=\"yes\"]')", timeout)
-    txt = drv.execute_script("return document.querySelector('#setup-confirm').innerText")
-    pre = drv.execute_script("const p = document.querySelector('#setup-confirm pre'); return p ? p.innerText : ''")
+def _confirm(drv, timeout=120, dlg="#setup-confirm"):
+    """The confirmation dialog's title, text and list (Recover's own dialog: dlg="#recover-dialog", its dry run
+    folded under Details); then Yes."""
+    H.wait(drv, f"return document.querySelector('{dlg}[open] [data-r=\"yes\"]')", timeout)
+    txt = drv.execute_script(f"return document.querySelector('{dlg}').innerText")
+    pre = drv.execute_script(f"const p = document.querySelector('{dlg} pre'); return p ? p.textContent : ''")
     return txt, pre
 
 
-def _yes(drv):
-    _click(drv, "#setup-confirm[open] [data-r='yes']")
-    H.wait(drv, "return !document.querySelector('#setup-confirm[open]')", 30)
+def _yes(drv, dlg="#setup-confirm"):
+    _click(drv, f"{dlg}[open] [data-r='yes']")
+    H.wait(drv, f"return !document.querySelector('{dlg}[open]')", 30)
 
 
 def _rows(db):
@@ -217,12 +218,12 @@ def test_actions_on_a_running_workflow(app):
     _wait_cell(drv, "dia1", "OPT_1", "Failed")
     _click(drv, ".wfv-node[data-mid='dia1'][data-step='OPT_1']")
     _click(drv, "[data-wact='recover']")
-    txt, pre = _confirm(drv)
+    txt, pre = _confirm(drv, dlg="#recover-dialog")
     assert "Recover dia1" in txt and "--calc-id " + opt1["calc_id"] in txt and "--yes" in txt
     assert "keeps workflow " + wid in pre
     assert len(fake.calls("sbatch")) == 3                      # the preview submitted nothing
     _shot(app, "4-recover")
-    _yes(drv)
+    _yes(drv, dlg="#recover-dialog")
     _idle(drv)
     assert len(fake.calls("sbatch")) == 4
     H.wait(drv, "const b = document.querySelector(\".wfv-node[data-mid='dia1'][data-step='OPT_1']\");"
@@ -261,12 +262,10 @@ def test_actions_on_a_running_workflow(app):
 
 
 @pytest.mark.parametrize("slurm", ["no-accounting", "none"])
-def test_builtin_account_off_msu(tmp_path, slurm):
-    """Off MSU HPCC the account column shows what the job scripts get (1.1.5's
-    rule, site.resolve_account): where SLURM is here but its accounting cannot
-    be read, no account line (SLURM's default account) and no warning; where
-    there is no SLURM at all (a workstation writing MSU HPCC's scripts), the
-    built-in account is kept, and the builder says another cluster may refuse it."""
+def test_account_column_off_msu(tmp_path, slurm):
+    """Off MSU HPCC the account column shows what the job scripts get (site.resolve_account): no account is built
+    in (1.2.0), so where SLURM's accounting cannot be read and where there is no SLURM at all, no account line
+    (SLURM's default account) and no warning."""
     if not DECK.exists():
         pytest.skip("test/ data corpus not present")
     from fake_slurm import FakeSlurm
@@ -298,13 +297,8 @@ def test_builtin_account_off_msu(tmp_path, slurm):
         # read in one go: the section is drawn again when an answer lands, so a found element may be gone
         value, placeholder = H.wait(drv, "const i = document.querySelector(\"tr[data-step='OPT_1'] input[data-res='account']\");"
                                          " return i ? [i.value, i.placeholder] : null", 60)
-        if slurm == "no-accounting":
-            assert value == "" and placeholder == "SLURM default"
-            assert drv.execute_script("return document.querySelector('[data-part=\"account-warning\"]')") is None
-        else:
-            assert value                                       # what the job scripts get
-            warn = H.wait(drv, "const w = document.querySelector('[data-part=\"account-warning\"]'); return w && w.innerText", 30)
-            assert "may refuse it" in warn and value in warn
+        assert value == "" and placeholder == "SLURM default"
+        assert drv.execute_script("return document.querySelector('[data-part=\"account-warning\"]')") is None
         assert not H.errors(drv), H.errors(drv)
     finally:
         if drv is not None:

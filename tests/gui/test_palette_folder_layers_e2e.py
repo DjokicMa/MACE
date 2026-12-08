@@ -7,8 +7,8 @@ The palettes file's default (~/.config/mace/element_colors.json, what
 * a folder's `[viewer] color_scheme` wins at load over the palettes file's
   default (the default goes into the user's layer, under the folder's);
 * a change made in this session to a key the folder sets stays in the session:
-  it never becomes the global default; Save as my default does;
-* Save to this folder works for every preset (cvd and legacy too), and is not
+  it never becomes the global default; Save as My Default does;
+* Save to This Folder works for every preset (cvd and legacy too), and is not
   offered for a palette of the user's own, which a folder file cannot name."""
 import json
 import time
@@ -74,7 +74,7 @@ def test_folder_color_scheme_wins_and_session_changes_stay_in_the_session(served
     assert drv.execute_script(f"return {S}.source('colorScheme')") == "session"
     time.sleep(1.5)
     assert palettes_file(xdg)["default"] == "vesta"
-    # Save as my default: now it is the user's, and the palettes file follows
+    # Save as My Default: now it is the user's, and the palettes file follows
     drv.execute_script(f"{S}.saveAsDefault('colorScheme')")
     assert wait_for(lambda: palettes_file(xdg).get("default") == "cvd"), palettes_file(xdg)
     assert drv.execute_script(f"return {S}.get('colorScheme')") == "jmol"       # the folder's file still wins here
@@ -97,7 +97,7 @@ def test_save_to_this_folder_takes_every_preset_but_not_a_user_palette(served):
         r = drv.execute_async_script(f"const d = arguments[0]; {S}.saveToFolder('colorScheme').then(() => d('ok'), (e) => d(String(e.message || e)))")
         assert r == "ok", (pid, r)
         assert f'color_scheme = "{pid}"' in f.read_text()
-    # a palette of the user's own: in the session only, and Settings offers no Save to this folder
+    # a palette of the user's own: in the session only, and Settings offers no Save to This Folder
     drv.execute_script(f"{S}.set('colorScheme', 'user:Mine')")
     drv.execute_script("window.__mace.run('file.settings')")
     H.wait(drv, "return !!document.querySelector('dialog#settings[open]')", 10)

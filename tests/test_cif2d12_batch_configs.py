@@ -26,15 +26,15 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
-from d12_config import (
+from mace.codes.crystal.d12.d12_config import (
     config_to_cif_options,
     get_default_d12_configs,
     unwrap_d12_config,
 )
-from d12_constants import FUNCTIONAL_CATEGORIES, required_basis_for
+from mace.codes.crystal.d12.d12_constants import FUNCTIONAL_CATEGORIES, required_basis_for
 
 MACE_CLI = REPO_ROOT / "mace_cli"
-EXAMPLES = sorted((REPO_ROOT / "Crystal_d12" / "example_configs").glob("*.json"))
+EXAMPLES = sorted((REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs").glob("*.json"))
 CIFS = TEST_DATA / "CIFs"
 
 # Real corpus CIFs: a centered cubic cell (225, 8 atoms -> 2 unique), a P1
@@ -83,7 +83,7 @@ def _atom_lines(deck):
 def test_every_example_config_maps_to_complete_cif2d12_options(path):
     opts = config_to_cif_options(json.loads(path.read_text()))
     conf = unwrap_d12_config(json.loads(path.read_text()))
-    for key in ("dimensionality", "calculation_type", "method", "basis_set",
+    for key in ("calculation_type", "method", "basis_set",
                 "basis_set_type", "is_spin_polarized", "tolerances",
                 "scf_method", "symmetry_handling"):
         assert key in opts, key
@@ -96,14 +96,15 @@ def test_every_example_config_maps_to_complete_cif2d12_options(path):
     assert opts["scf_maxcycle"] == conf["scf_settings"]["maxcycle"]
     assert opts["tolerances"] == conf["tolerances"]
     # interactive defaults for what a configuration file does not say
-    assert opts["dimensionality"] == conf.get("dimensionality", "CRYSTAL")
+    # (a config that leaves the dimensionality out leaves it to each CIF: detected when its deck is written)
+    assert opts.get("dimensionality") == conf.get("dimensionality")
     # (a config that sets them, as ion_cluster_molecule.json does, keeps its own)
     assert opts["symmetry_handling"] == conf.get("symmetry_handling", "CIF")
     assert opts["write_only_unique"] is conf.get("write_only_unique", True)
 
 
 def test_a_flat_cif2d12_options_file_is_kept_as_written():
-    from d12_constants import scf_tolerances
+    from mace.codes.crystal.d12.d12_constants import scf_tolerances
     flat = {
         "symmetry_handling": "SPGLIB", "write_only_unique": True,
         "dimensionality": "CRYSTAL", "calculation_type": "OPT",
@@ -233,15 +234,19 @@ def test_batch_never_reads_stdin_for_a_structure_with_no_reduction(tmp_path):
     pytest.importorskip("ase")
     pytest.importorskip("spglib")
     _need_corpus(P1_BOX)
-    cfg = REPO_ROOT / "Crystal_d12" / "example_configs" / "standard_dft_opt.json"
+    cfg = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "standard_dft_opt.json"
     decks, log = _convert(tmp_path, cfg, P1_BOX)
     assert "EOF when reading" not in log
     assert "Error during symmetry analysis" not in log
-    assert "Asymmetric unit contains all" in log  # the case really occurred
+    assert "Asymmetric unit contains all" not in log  # every atom its own orbit: nothing to say (U-339)
     deck = next(iter(decks.values()))
     from ase.io import read
     cif_atoms = len(read(str(CIFS / P1_BOX), format="cif"))
-    assert len(_atom_lines(deck)) == cif_atoms
+    # the box holds one cluster with vacuum all around it: a MOLECULE deck (the config leaves the dimensionality
+    # to the CIF), every atom written in point group 1
+    lines = deck.splitlines()
+    assert lines[1:3] == ["MOLECULE", "1"], deck[:400]
+    assert int(lines[3]) == cif_atoms
 
 
 def test_batch_mismatch_keeps_the_cif_space_group(tmp_path):
@@ -255,7 +260,7 @@ def test_batch_mismatch_keeps_the_cif_space_group(tmp_path):
     pytest.importorskip("spglib")
     _need_corpus(MISMATCH)
     base = unwrap_d12_config(json.loads(
-        (REPO_ROOT / "Crystal_d12" / "example_configs" / "standard_dft_opt.json").read_text()))
+        (REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "standard_dft_opt.json").read_text()))
 
     (tmp_path / "o.json").write_text(json.dumps(base))
     decks, log = _convert(tmp_path, tmp_path / "o.json", MISMATCH)
@@ -275,7 +280,7 @@ def test_verify_does_not_prompt_when_not_interactive(monkeypatch):
     pytest.importorskip("ase")
     pytest.importorskip("spglib")
     _need_corpus(P1_BOX)
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
 
     def no_stdin(*a, **k):
         raise AssertionError("batch mode read stdin")
@@ -299,7 +304,7 @@ def test_opt2d12_reads_a_wrapped_example_config(tmp_path):
         out = tmp_path / name
         cmd = [sys.executable, str(MACE_CLI), "opt2d12", "--no-banner",
                "--out-file", "parent.out", "--d12-file", "parent.d12",
-               "--config-file", str(REPO_ROOT / "Crystal_d12" / "example_configs" / f"{name}.json"),
+               "--config-file", str(REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / f"{name}.json"),
                "--non-interactive", "--output-dir", str(out)]
         result = subprocess.run(cmd, cwd=tmp_path, stdin=subprocess.DEVNULL,
                                 capture_output=True, text=True, timeout=300)
@@ -419,7 +424,7 @@ def test_d12_from_config_reports_a_run_that_wrote_no_deck(tmp_path):
 
 
 def test_phonon_dispersion_is_refused_where_it_cannot_be_written():
-    from d12_calc_freq import phonon_dispersion_refusal
+    from mace.codes.crystal.d12.d12_calc_freq import phonon_dispersion_refusal
     disp = {"dispersion": True, "scelphono": [2, 2, 2]}
     assert phonon_dispersion_refusal("CRYSTAL", disp) is None
     assert phonon_dispersion_refusal("MOLECULE", {"dispersion": False}) is None
@@ -432,7 +437,7 @@ def test_phonon_dispersion_is_refused_where_it_cannot_be_written():
 
 
 def test_crystal_system_carries_the_lattice_centering():
-    from d12_calc_freq import crystal_system_with_lattice
+    from mace.codes.crystal.d12.d12_calc_freq import crystal_system_with_lattice
     assert crystal_system_with_lattice(227) == "cubic-F"
     assert crystal_system_with_lattice(229) == "cubic-I"
     assert crystal_system_with_lattice(221) == "cubic-P"
@@ -442,7 +447,7 @@ def test_crystal_system_carries_the_lattice_centering():
 
 
 def test_atomic_deck_never_leaves_a_partial_file(tmp_path):
-    from d12_writer import atomic_deck
+    from mace.codes.crystal.d12.d12_writer import atomic_deck
     deck = tmp_path / "x.d12"
     with pytest.raises(TypeError):
         with atomic_deck(str(deck)) as f:
@@ -476,7 +481,7 @@ def _opt2d12(tmp_path, parent, config, out_dir):
     return result.returncode, result.stdout + result.stderr, par
 
 
-PHONON_BANDS = REPO_ROOT / "Crystal_d12" / "example_configs" / "phonon_bands.json"
+PHONON_BANDS = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "phonon_bands.json"
 
 
 @pytest.mark.parametrize("parent,expect", [
@@ -535,9 +540,10 @@ def test_opt2d12_output_dir_holds_the_deck_for_an_absolute_out_file(tmp_path):
     """An absolute --out-file path made os.path.join drop --output-dir, and
     the deck landed beside the parent (in the corpus, for one reviewer)."""
     out = tmp_path / "decks"
-    cfg = REPO_ROOT / "Crystal_d12" / "example_configs" / "3c_composite.json"
+    cfg = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "3c_composite.json"
     rc, log, par = _opt2d12(tmp_path, "1_dia_opt_rev1", cfg, out)
     assert rc == 0, log[-2000:]
-    assert [p.name for p in out.iterdir()] == ["1_dia_opt_rev1_opt_PBEH3C_optimized.d12"]
+    assert sorted(p.name for p in out.iterdir()) == ["1_dia_opt_rev1_opt_PBEH3C_optimized.d12",
+                                                     "1_dia_opt_rev1_opt_PBEH3C_optimized.handoff"]
     assert sorted(p.name for p in par.iterdir()) == ["1_dia_opt_rev1.d12",
                                                      "1_dia_opt_rev1.out"]

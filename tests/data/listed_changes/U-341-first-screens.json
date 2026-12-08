@@ -1,0 +1,170 @@
+{
+ "schema": 1,
+ "id": "U-341-first-screens",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "Shorter first screens of mace convert, mace opt2d12, mace opt2d3 and the workflow planner",
+ "what_changes": "mace convert printed a 51-line example deck, \"Found 1 CIF files\" and an equivalence-mapping block before its first question; mace opt2d12 printed the script's history, a \"Preserving ...\" line per kept key and two settings headings; mace opt2d3 printed its Found line twice and marked its menu rows. They now print one Found line with a real plural, one \"Parent: <output> (settings kept: ...)\" line and plain menu rows; the questions and their order are unchanged. The workflow planner numbers its steps in order (1.1.6 printed Step 1, 3, 3, 4, 4.5, 4.8, 4.5), and Enter at a level question takes the level marked Default: 1.1.6 refused a blank answer there (\"Please enter a valid number\", asked again, the next line taken for it), and since Rule B (S-71) a piped blank there stopped the plan with 2; now the plan is written. The planner's questions and their order are unchanged by this (S-36 changes the resource questions).",
+ "upgrading": "The first screens of `mace convert`, `mace opt2d12`, `mace opt2d3` and the workflow planner are shorter; the planner's steps are numbered in order, and Enter at a level question takes the level marked Default (1.1.6 refused a blank answer). The questions and their order are unchanged.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-26)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "convert-first-screen",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif",
+      "diamond_opt.cif"
+     ]
+    ],
+    "enters": 300,
+    "look": [
+     "EXAMPLE D12 OUTPUT",
+     "Equivalence mapping",
+     "Found 1 CIF files"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     true,
+     true,
+     true
+    ],
+    "files": [
+     "diamond_opt_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false,
+     false,
+     false
+    ],
+    "files": [
+     "diamond_opt_CRYSTAL_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  },
+  {
+   "id": "opt2d12-header",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d12 --out-file diamond_opt.out --calc-type SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "diamond_opt.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "diamond_opt.d12"
+     ]
+    ],
+    "stdin": "y\n",
+    "enters": 60,
+    "look": [
+     "Based on old versions",
+     "Preserving ",
+     "Parent: diamond_opt.out"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     true,
+     true,
+     false
+    ],
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_sp_B3LYP-D3_optimized.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false,
+     false,
+     true
+    ],
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_sp_B3LYP-D3_optimized.d12"
+    ]
+   }
+  },
+  {
+   "id": "planner-enter-at-level",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:run",
+   "text": "workflow --interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "tests/data/1_dia_opt_BULK_OPTGEOM_symm.cif",
+      "1_dia_opt_BULK_OPTGEOM_symm.cif"
+     ]
+    ],
+    "stdin": "\n\n\n\n\n\n\n\n\n\nn\n",
+    "look": [
+     "Select customization level (0-4) [0]: ",
+     "Workflow plan saved"
+    ]
+   },
+   "before": {
+    "exit": 2,
+    "seen": [
+     false,
+     false
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     true,
+     true
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the questions, their order and the decks",
+   "why": "unchanged (the cases' decks)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base print the example deck and the history lines (the cases' before, a9e0e6654)",
+  "commits": "tests 9ba006f40, 4e385afe6, c1ebec885; fixes 3ab579b1f, 114ef2d1e, 63cdb4a75, 802bcc835 (UXR2-y), merged in 98ef3e8b3; the planner's half: test 773eed408, fixes 0c6c871c2, 228db5582 (UXR2-z rows 1 to 4), merged in 8585999dd (UXR2-z)",
+  "tests": [
+   "tests/test_uxr2_y_first_screens.py"
+  ],
+  "sentence": "S-26",
+  "changelog": "the Upgrading line is complete at wave 5: until then it stands in CHANGELOG.md's Upgrading section inside a comment marked so"
+ }
+}

@@ -15,8 +15,8 @@ import sys
 import pytest
 
 from conftest import REPO_ROOT
-import ion_charges as ic
-from ion_charges import strip_charge_records
+from mace.codes.crystal.d12 import ion_charges as ic
+from mace.codes.crystal.d12.ion_charges import strip_charge_records
 from mace.preopt import deckscan
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -100,27 +100,39 @@ def test_one_table():
     assert "PRIMITIV" not in ic.GEOMETRY_EDITS
 
 
-_PROBE = ("import sys; sys.modules['mace'] = None; import ion_charges as ic; "
+_PROBE = ("import sys; {block}import ion_charges as ic; "
           "print(ic._deckscan.__name__, sorted(ic.GEOMETRY_EDITS) == {expected!r})")
+_BLOCK = "sys.modules['mace'] = None; "      # import mace fails
 
 
+def _probe(cwd, block="", **env_extra):
+    code = _PROBE.format(block=block, expected=sorted(ic.GEOMETRY_EDITS))
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "MACE_HOME")}
+    env.update(env_extra)
+    return subprocess.run([sys.executable, "-c", code], cwd=cwd, capture_output=True, text=True, timeout=120,
+                          env=env)
+
+
+# decision 24: ion_charges imports mace plainly; a flat copy finds it through MACE_HOME (_mace_path.py is copied
+# with it), and the repository layout through its own folder's parent
 def test_flat_job_directory_copy_reads_the_same_table(tmp_path, capsys):
     from mace.utils.copy_dependencies import copy_dependencies
     copy_dependencies(str(tmp_path))
     capsys.readouterr()
-    assert (tmp_path / "deckscan.py").is_file()
-    code = _PROBE.format(expected=sorted(ic.GEOMETRY_EDITS))
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    r = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True,
-                       timeout=120, env=env)
+    assert (tmp_path / "_mace_path.py").is_file()
+    r = _probe(tmp_path, MACE_HOME=str(REPO_ROOT))
     assert r.returncode == 0, r.stderr
-    assert r.stdout.split() == ["deckscan", "True"]
+    assert r.stdout.split() == ["mace.preopt.deckscan", "True"]
 
 
-def test_repo_layout_without_the_mace_package_reads_the_same_table(tmp_path):
-    code = _PROBE.format(expected=sorted(ic.GEOMETRY_EDITS))
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    r = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT / "Crystal_d12", capture_output=True,
-                       text=True, timeout=120, env=env)
+def test_repo_layout_finds_the_mace_package(tmp_path):
+    r = _probe(REPO_ROOT / "Crystal_d12")
     assert r.returncode == 0, r.stderr
-    assert r.stdout.split() == ["_mace_deckscan", "True"]
+    assert r.stdout.split() == ["mace.preopt.deckscan", "True"]
+
+
+def test_without_the_mace_package_the_import_fails(tmp_path):
+    r = _probe(REPO_ROOT / "Crystal_d12", block=_BLOCK)
+    assert r.returncode == 1 and r.stdout == "", r.stdout
+    last = r.stderr.strip().splitlines()[-1]
+    assert last.startswith("ModuleNotFoundError: ") and "'mace" in last, r.stderr

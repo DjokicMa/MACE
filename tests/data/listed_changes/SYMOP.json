@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "id": "SYMOP",
+ "status": "listed",
+ "phase": "FIX-P456",
+ "wp": "FIX-P456b",
+ "title": "CIFs written with --preserve-symmetry list the space group's symmetry operators",
+ "what_changes": "mace opt2cif --preserve-symmetry (CrystalOutToCif.py) wrote a 3D CIF with the space group's symbol and number and no symmetry-operator loop, so each CIF reader rebuilt the atoms from the symbol in the setting it assumes: for a group with two origin choices MACE's own reader took the other origin (diamond, Fd-3m: 16 atoms in the cell of 8). The CIF now lists the group's operators (_space_group_symop_operation_xyz) in the setting its coordinates are in (origin choice 2, hexagonal axes for an R group: mace.utils.setting.deck_hall), formatted as mace/preopt/cifout.py writes them. On 118 3D CIFs of the corpus, read back by MACE's reader against each output's own Cartesian atoms, 113 are the same with the loop and 102 without it: the loop makes 11 right (Fd-3m and Fm-3m outputs) and none wrong.",
+ "upgrading": "CIFs written with `--preserve-symmetry` now list the space group's symmetry operators, so every CIF reader rebuilds the same atoms.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-21",
+  "quote": "1a",
+  "answered_at": "2026-11-21T04:20:00Z",
+  "source": "Marcus Djokic, 2026-11-21 (about 04:20Z), answer \"1a\" to the 14 open items of 2026-11-21, item 1 (the SYMOP Upgrading sentence; round 209)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "diamond-fd-3m",
+   "kind": "repo",
+   "call": "test_fix_p456b_symop:listed_read_back",
+   "text": "diamond-Fd-3m",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the example suite's diamond OPT (Fd-3m): the file without its loop builds 16 atoms in the cell of 8 (test_before_the_loop_the_diamond_file_read_back_wrong)",
+   "before": [
+    16,
+    false
+   ],
+   "expect": [
+    8,
+    true
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace opt2cif without --preserve-symmetry (the P1 file)",
+   "why": "its loop holds the identity only, as before"
+  },
+  {
+   "site": "MOLECULE, SLAB and POLYMER outputs with --preserve-symmetry",
+   "why": "no operator loop is written for them, as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "Crystal_d12/CrystalOutToCif.py at v1.1.6 omits the loop in --preserve-symmetry mode ('omit the loop entirely, let software derive from space group')",
+  "tests": "tests/test_fix_p456b_symop.py: three committed outputs (diamond Fd-3m, a carbon R-3m cell, TiSe Pnma) read back to their own atoms; the diamond file without its loop builds 16 atoms for 8",
+  "sweep": "707 corpus outputs, 118 3D CIFs, MACE's reader against the output's own Cartesian atoms: 113 the same with the loop, 102 without it (11 fixed, none made wrong)",
+  "golden": "no golden id moved (no golden item exports with --preserve-symmetry): items 01, 02, 03, 09, 10 and 16 the same at the change"
+ }
+}

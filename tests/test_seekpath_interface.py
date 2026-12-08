@@ -31,7 +31,7 @@ if _D3 not in sys.path:
 
 # Import the module to test
 try:
-    from seekpath_interface import (
+    from mace.codes.crystal.d3.seekpath_interface import (
         cell_params_to_vectors,
         calculate_minimum_shrink,
         convert_seekpath_label,
@@ -211,7 +211,7 @@ def test_discontinuity_detection(results: TestResult):
         'bravais_lattice_extended': 'cF1'
     }
 
-    from seekpath_interface import convert_to_mace_format
+    from mace.codes.crystal.d3.seekpath_interface import convert_to_mace_format
     segments, labels, kpath_info = convert_to_mace_format(mock_result, shrink_factor=8)
 
     # Should have exactly 1 discontinuity
@@ -348,7 +348,7 @@ def compare_implementations(output_file: str):
     print("\n--- Old Implementation (static dictionary) ---")
     try:
         # Import old implementation
-        from d3_kpoints import get_seekpath_full_kpath, get_seekpath_labels
+        from mace.codes.crystal.d3.d3_kpoints import get_seekpath_full_kpath, get_seekpath_labels
 
         # Need to get space group and lattice type from output
         structure = parse_crystal_structure(output_file)

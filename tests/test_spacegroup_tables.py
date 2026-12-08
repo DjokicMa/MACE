@@ -12,9 +12,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import d12_constants as C  # noqa: E402
+from mace.codes.crystal.d12 import d12_constants as C  # noqa: E402
 
 # International Tables for Crystallography, Vol. A: the space groups listed
 # with two origin choices.
@@ -44,7 +43,7 @@ def test_p42c_is_112():
 
 def test_alternatives_have_no_duplicate_keys():
     """A repeated key in a dict literal silently keeps only its last value."""
-    tree = ast.parse((REPO_ROOT / "Crystal_d12" / "d12_constants.py").read_text())
+    tree = ast.parse((REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "d12_constants.py").read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and any(
                 getattr(t, "id", None) == "SPACEGROUP_ALTERNATIVES" for t in node.targets):
@@ -59,7 +58,7 @@ def test_alternatives_have_no_duplicate_keys():
 @pytest.mark.parametrize("symbol,number", [("P 4 21 2", 90), ("P -4 2 C", 112),
                                            ("P -4 21 C", 114)])
 def test_crystal_output_symbols_parse_to_their_group(tmp_path, symbol, number):
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
     out = tmp_path / "x.out"
     out.write_text("")
     parser = CrystalOutputParser(str(out))
@@ -91,7 +90,7 @@ def test_pbcn_deck_writes_the_standard_setting_record(tmp_path, origin):
     """Pbcn was listed with an "alternate origin" whose code, 0 1 0, is the
     rhombohedral-axes flag; asking for it wrote that into the deck."""
     pytest.importorskip("ase", reason="CIF parsing needs ase (absent in CI)")
-    import NewCifToD12
+    from mace.codes.crystal.d12 import NewCifToD12
     (tmp_path / "x.cif").write_text(PBCN_CIF)
     cif = NewCifToD12.parse_cif(str(tmp_path / "x.cif"))
     out = tmp_path / "x.d12"

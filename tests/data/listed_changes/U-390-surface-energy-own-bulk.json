@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "id": "U-390-surface-energy-own-bulk",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ab",
+ "title": "A slab's surface energy is paired only with its own bulk or a named one",
+ "what_changes": "The surface energy of a slab used any 3D run of the same reduced formula and method in the database (the suite's graphene against diamond: 0.2812 J/m\u00b2). It is now stored only against the bulk named with --reference bulk=, or the 3D material the slab's build record names (by material id or structure fingerprint); otherwise nothing is stored and the provenance says \"no bulk this slab was cut from is in the database (--reference bulk=FILE|CALC_ID)\".",
+ "upgrading": "A slab's surface energy is stored only against the bulk it was cut from, or one you name with `--reference bulk=`; 1.1.6 used any 3D run of the same formula and method.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10 with item 17 (a): the sentences marked ready are approved as written (S-43)"
+ },
+ "golden": {
+  "item_06": [
+   "OPT@db",
+   "SP@db",
+   "suite__3-slab-2d__4LG_AA@db",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__hBN@db"
+  ],
+  "item_18": [
+   "OPT@sweep",
+   "SP@sweep",
+   "suite__3-slab-2d__4LG_AA@job",
+   "suite__3-slab-2d__4LG_AA@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "graphene-beside-diamond",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/SPOLBP,3-slab-2d/graphene/OPT",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "graphene_opt.out",
+    "keys": [
+     "surface_energy_j_m2"
+    ],
+    "digits": 4
+   },
+   "before": {
+    "props": {
+     "surface_energy_j_m2": 0.2812
+    }
+   },
+   "expect": {
+    "props": {
+     "surface_energy_j_m2": null
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "--reference bulk=FILE|CALC_ID",
+   "why": "a named bulk gives the same value as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 paired any 3D run of the same formula and method (_surface); the case's before is the wave base's 0.2812 J/m\u00b2",
+  "commits": "test f98770002, fix 8afd0cfc5 (UXR2-ab), merged in dbbe9c053",
+  "tests": [
+   "tests/test_uxr2_ab_surface_bulk.py",
+   "tests/test_props_reference.py"
+  ],
+  "sentence": "S-43"
+ }
+}

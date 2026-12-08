@@ -424,7 +424,7 @@ def test_hint_commands_are_whole_runnable_lines():
         'conda install -c conda-forge "xtb>=6.7"', "export MACE_XTB=/path/to/xtb"]
     mpa = registry.get(registry.default_id())
     assert detect.hint_commands(detect.setup_hint(mpa)) == [
-        "mace mlip setup", "mace mlip setup --python DIR/bin/python", f"mace mlip fetch {mpa['id']}"]
+        "mace mlip install", "mace mlip setup --python DIR/bin/python", f"mace mlip fetch {mpa['id']}"]
     assert detect.hint_commands(f"install it in the ML environment: {mpa['code']['pin']}") == [
         f"DIR/bin/pip install {mpa['code']['pin']}"]
     assert detect.hint_commands("") == []

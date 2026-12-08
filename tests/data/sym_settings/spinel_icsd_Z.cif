@@ -1,0 +1,18 @@
+data_spinel_icsd_Z
+_cell_length_a 8.08
+_cell_length_b 8.08
+_cell_length_c 8.08
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_symmetry_space_group_name_H-M 'F d -3 m Z'
+_symmetry_Int_Tables_number 227
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Mg1 Mg 0.12500 0.12500 0.12500
+Al2 Al 0.50000 0.50000 0.50000
+O3 O 0.26200 0.26200 0.26200

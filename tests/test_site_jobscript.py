@@ -38,7 +38,7 @@ def _env(tmp, **extra):
     (tmp / "home").mkdir(parents=True, exist_ok=True)
     # no group site settings (/etc/mace, $XDG_CONFIG_DIRS) unless a test names one
     env.update({"XDG_CONFIG_HOME": str(tmp / "xdg"), "XDG_CACHE_HOME": str(tmp / "cache"), "HOME": str(tmp / "home"),
-                "MACE_MODULES_NO_PROFILE": "1", "MACE_NO_BANNER": "1", "USER": "tester",
+                "MACE_MODULES_NO_PROFILE": "1", "MACE_NO_BANNER": "1", "USER": "tester", "MACE_VERSION_PROBE": "0",
                 "MACE_SITE_GROUP_CONFIG": "none", **extra})
     return env
 
@@ -168,9 +168,14 @@ BASE_TEMPLATE_SHA256 = {
 # PHONDOS.DAT and fort.25 this run wrote as ${JOB}_IRSPEC.DAT, ${JOB}_RAMSPEC.DAT,
 # $JOB.PHONBANDS.DAT, $JOB.PHONDOS.DAT and $JOB.f25. TRANSPORT (1.1.6): the properties script puts
 # BOLTZTRA's fort.70.peN scratch files on node-local storage (tests/test_boltztra_local_scratch.py).
+# 1.1.7 (Marcus, round 78 R6): both load the SciPy-bundle module and check that the completion step imports
+# numpy; the SCF script keeps FREQINFO.DAT / HESSFREQ.DAT and stages FREQINFO.DAT (tests/test_bug1_job_template.py).
+# 1.1.7 (Marcus, round 116 "7 a"): the properties script keeps a POLARI run's fort.27 as $JOB.f27 and stages
+# $JOB.f28 / $JOB.f29 for a SPOLBP deck (tests/test_cry_prop_spolbp.py). 1.1.7 (Marcus, round 140 "2B"): no account is
+# built in; each template's account line is the marker comment (class TPL-DIGEST, V1-P456).
 TEMPLATE_SHA256 = {
-    "submitcrystal23.sh": "36751590b0db5c62631df5ebb9910dd2494fd9f0c247cc59353d12f5389a96fc",
-    "submit_prop.sh": "04c4ebf053eecebc05cab248a96add165d55cb6de557f48dfefd345e8a738793",
+    "submitcrystal23.sh": "e9fb1b1583853b6034a868abd25d78f50df62ece73887d08e545aa4ad7d20d27",
+    "submit_prop.sh": "ec5e52bb1ac29d76133fcbb59caf28e8b140d74c966d4cb17384a9f86a8a783a",
 }
 
 
@@ -212,7 +217,7 @@ def test_site_values_reach_submit(tmp_path, kind):
     got = (d / (Path(name).stem + ".sh")).read_bytes()
     added, removed = _diff_lines(got, _template_output(tmp_path, tmpl, Path(name).stem))
     assert added == sorted(["#SBATCH -A grp_example", "#SBATCH -p a,b", "module load Python/3.12-x"])
-    assert all(l.startswith(("#SBATCH -A ", "module load Python")) for l in removed), removed
+    assert all(l.startswith(("#SBATCH -A ", "module load Python", "module load SciPy-bundle")) for l in removed), removed
     pin = [l for l in got.decode().splitlines() if l.startswith("MACE_SUBMIT_HOME=")]
     assert pin == [f"MACE_SUBMIT_HOME='{REPO_ROOT}'"]
     assert not list(d.glob(".*_site.*.sh"))                       # the copy was removed
@@ -294,15 +299,14 @@ def test_interactive_blank_answers_use_the_site_account(tmp_path):
 
 
 def test_real_line12_trailing_space():
+    """The template's account place is the marker line (1.2.0); the 1.1.6 account line with its trailing space
+    is gone. A set account goes right after the marker, which stays (a comment: no job script carries it)."""
     text = SCF.read_text()
-    line = next(l for l in text.splitlines() if l.startswith("echo '#SBATCH -A "))
-    assert line.endswith(" >> $1.sh ")                         # the template's own trailing space
+    (line,) = [l for l in text.splitlines() if l.rstrip() == site.ACCOUNT_MARKER]
+    assert line == site.ACCOUNT_MARKER and "#SBATCH -A" not in text
     s = site.Site(account="grp_x")
     new, changes, _ = site.customize_generator_text(text, "scf", s, None)
-    assert "echo '#SBATCH -A grp_x' >> $1.sh \n" in new
-    stripped = text.replace(line, line.rstrip())
-    new2, _, _ = site.customize_generator_text(stripped, "scf", s, None)
-    assert "echo '#SBATCH -A grp_x' >> $1.sh\n" in new2
+    assert f"{site.ACCOUNT_MARKER}\necho '#SBATCH -A grp_x' >> $1.sh\n" in new
 
 
 # ---------------------------------------------------------------- D31
@@ -313,9 +317,9 @@ def test_idempotent_and_edited_line_kept():
     once, _, _ = site.customize_generator_text(text, "scf", s, r)
     twice, changes, _ = site.customize_generator_text(once, "scf", s, r)
     assert once == twice and changes == []
-    edited = text.replace("echo '#SBATCH -A mendoza_q # or general' >> $1.sh", "echo '#SBATCH -A mine' >> $1.sh")
+    edited = text.replace(site.ACCOUNT_MARKER, "echo '#SBATCH -A mine' >> $1.sh")
     out, _, notes = site.customize_generator_text(edited, "scf", s, r)
-    assert "echo '#SBATCH -A mine' >> $1.sh" in out and any("left as written" in n for n in notes)
+    assert "echo '#SBATCH -A mine' >> $1.sh" in out and "grp_x" not in out.split("export JOB")[0]
 
 
 def test_copies_untouched(tmp_path, monkeypatch):
@@ -328,7 +332,7 @@ def test_copies_untouched(tmp_path, monkeypatch):
     shutil.copy2(SCF, copy)
     path, cleanup, res = site.generator_for(copy, None, tmp_path)
     assert path == copy and res is None
-    assert site.customize_workflow_text(copy.read_text(), {"account": "mendoza_q", "ntasks": 32}) == copy.read_text()
+    assert site.customize_workflow_text(copy.read_text(), {"account": "lab_q", "ntasks": 32}) == copy.read_text()
 
 
 def test_saved_plan_keeps_account(monkeypatch, tmp_path):
@@ -337,8 +341,9 @@ def test_saved_plan_keeps_account(monkeypatch, tmp_path):
     monkeypatch.setenv("MACE_SLURM_ACCOUNT", "grp_example")
     stub = SimpleNamespace(work_dir=tmp_path, isolation_mode="isolated")
     out = WorkflowExecutor.apply_script_customizations(stub, SCF.read_text(),
-                                                       {"resources": {"account": "mendoza_q"}, "workflow_id": "w"})
-    assert "echo '#SBATCH -A mendoza_q' >> $1.sh" in out
+                                                       {"resources": {"account": "lab_q", "account_source": "set"},
+                                                        "workflow_id": "w"})
+    assert "echo '#SBATCH -A lab_q' >> $1.sh" in out
     out = WorkflowExecutor.apply_script_customizations(stub, SCF.read_text(), {"resources": {}, "workflow_id": "w"})
     assert "echo '#SBATCH -A grp_example' >> $1.sh" in out
 

@@ -85,8 +85,10 @@ def _write(s, bid, name=None, overwrite=False):
 
 
 def _tree(d):
+    # the names record mace opt2d3 -o writes beside its decks (S-64) is not a deck
     return {p.relative_to(d).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(d.rglob("*")) if p.is_file()}
+            for p in sorted(d.rglob("*")) if p.is_file()
+            and p.name not in (".mace_names.json", ".mace_names.json.lock")}
 
 
 # ---------------------------------------------------------------- D9
@@ -220,7 +222,7 @@ def test_commands_sh_reproduces_cif_groups(srv, tmp_path):
     assert r["groups"] == 2
     st, out = _write(srv, r["batch_id"], "batch_SP_groups")
     assert st == 200 and out["code"] == 0, out
-    assert len(out["commands"]) == 2 and all(c.startswith("mace convert --batch --options_file ") for c in out["commands"])
+    assert len(out["commands"]) == 2 and all(c.startswith("mace convert --batch --magnetic-order not-set --options_file ") for c in out["commands"])
     B, T = _reproduce(srv, out, tmp_path)
     assert _tree(B / "decks") == _tree(T / "decks")
     assert _tree(B / "options") == _tree(T / "options")
@@ -346,7 +348,7 @@ def test_overwrite_never_writes_through_a_symlink(srv, tmp_path, link):
 
 def test_same_name_parents_in_subfolders_keep_their_own_files(srv, tmp_path):
     """Two parents named alike in different subfolders: each keeps its own
-    settings file and deck (named after its subfolder), and commands.sh
+    settings file and deck (its subfolder after its name), and commands.sh
     still re-creates both."""
     dup = srv.root / "dup"
     for sub, p in (("A", PARENTS[0]), ("B", PARENTS[1])):
@@ -359,13 +361,13 @@ def test_same_name_parents_in_subfolders_keep_their_own_files(srv, tmp_path):
     assert st == 200 and out["code"] == 0, out
     B = srv.root / out["folder_rel"]
     opts = sorted(p.name for p in (B / "options").iterdir() if p.name != "template.json")
-    assert len(opts) == 2 and opts[0].startswith("A_") and opts[1].startswith("B_"), opts
+    assert len(opts) == 2 and opts[0].startswith("mat_opt_A_") and opts[1].startswith("mat_opt_B_"), opts
     decks = sorted(p.name for p in (B / "decks").glob("*.d12"))
-    assert len(decks) == 2 and decks[0].startswith("A_") and decks[1].startswith("B_"), decks
+    assert len(decks) == 2 and decks[0].startswith("mat_opt_A_") and decks[1].startswith("mat_opt_B_"), decks
     assert not list((B / "decks").glob("*.bak"))
     assert len(set(out["parents"].values())) == 2
     for rel, deck in out["parents"].items():          # each deck holds its own parent's geometry
-        assert (srv.root / deck).name.startswith(Path(rel).parent.name + "_")
+        assert (srv.root / deck).name.startswith(f"mat_opt_{Path(rel).parent.name}_")
     a, b = ((B / "decks" / d).read_text() for d in decks)
     assert a != b
     T = _reproduce(srv, out, tmp_path)[1]
@@ -383,15 +385,15 @@ def test_same_name_cifs_in_subfolders(srv, tmp_path):
     assert st == 200 and out["code"] == 0, out
     B = srv.root / out["folder_rel"]
     decks = sorted(p.name for p in (B / "decks").glob("*.d12"))
-    assert len(decks) == 2 and decks[0].startswith("A_") and decks[1].startswith("B_"), decks
+    assert len(decks) == 2 and decks[0].startswith("mat_A_") and decks[1].startswith("mat_B_"), decks
     assert len(set(out["parents"].values())) == 2, out["parents"]
     T = _reproduce(srv, out, tmp_path)[1]
     assert _tree(B / "decks") == _tree(T / "decks")
 
 
 def test_same_name_collision_refused_before_writing(tmp_path):
-    """Names that still clash after the subfolder prefix (x.out and x.log in
-    one folder) are refused before anything is written."""
+    """Names that still clash after each file's run name (two parents the
+    CLI writes one deck name for) are refused before anything is written."""
     from mace.gui import batch
 
     class St:
@@ -399,8 +401,8 @@ def test_same_name_collision_refused_before_writing(tmp_path):
         def check_write(self, t): pass
         def rel_new(self, p): return str(p)
     b = batch.Batch("b1", 0, tmp_path, [], "opt2d12", "SP")
-    b.items = {r: {"status": "ok", "json_text": "{}", "rel": r, "deck_name": "x_sp.d12", "group": None}
-               for r in ("x.out", "x.log")}
+    b.items = {r: {"status": "ok", "json_text": "{}", "rel": r, "deck_name": "y_sp.d12", "group": None}
+               for r in ("x.out", "z.out")}
     with pytest.raises(batch.BatchError) as e:
         batch.write(St(), b, "batch_x", False)
     assert "same name" in str(e.value)

@@ -1,0 +1,352 @@
+{
+  "schema": 1,
+  "id": "P6-W-module-rows",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "P6-W",
+  "title": "a finished ELASTIC, EOS, QHA or CPHF step is recorded on its row, under its material",
+  "what_changes": "mace/database/populate_completed_jobs.py scan_for_completed_calculations (the completion callback, `mace analyze --extract-properties --register`, the GUI's database build): an output whose folder holds a readable .workflow_metadata.json with material_id takes that material; a module step's file (calc_id and an ELASTIC/EOS/QHA/CPHF calc_type) also gives the calculation type, so populate_database's folder match finds the engine's row and marks it completed. Before: diamond_elastic.out became a material diamond_elastic and the engine's row stayed submitted.",
+  "upgrading": "A finished ELASTIC, EOS, QHA or CPHF workflow step is recorded once, under its material (no second material `<material>_<module>`), and the workflow reports `completed`; rebuilding a database from the outputs removes such rows from older databases.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "answered_at": "2026-10-30T15:22:37.622Z",
+    "quote": "B17 isnt there fermi in OPT and SP and so on, so any prior workflow likely has at least a calculation that reports fermi prior, though the preference should be BAND/DOSS then SP then OPT for sourcing that value. Otherwise the other 3 bugs should be fixed",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round B17 (:102); the workstation orchestrator's session c540d610-82ee-4bb1-86f0-4611de001c0d, Marcus's fourth-round answer, uuid 364bdafb-143c-4421-9f94-eb094727c3c6 (RECORD-3-4)"
+  },
+  "golden": {
+    "item_16": [
+      "custom__modules-EC@d12",
+      "custom__modules-diamond@d12",
+      "custom__modules-hBN@d12",
+      "custom__modules-polyacetylene@d12"
+    ]
+  },
+  "cases": [
+    {
+      "id": "elastic-row",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "ELASTIC row",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_elastic"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "ELASTIC",
+            "submitted"
+          ],
+          [
+            "diamond_elastic",
+            "ELASTIC",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "ELASTIC",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "elastic-rebuild",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "ELASTIC rebuild",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_elastic"
+        ],
+        "rows": [
+          [
+            "diamond_elastic",
+            "ELASTIC",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "ELASTIC",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "eos-row",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "EOS row",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_eos"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "EOS",
+            "submitted"
+          ],
+          [
+            "diamond_eos",
+            "EOS",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "EOS",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "eos-rebuild",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "EOS rebuild",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_eos"
+        ],
+        "rows": [
+          [
+            "diamond_eos",
+            "EOS",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "EOS",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "qha-row",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "QHA row",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_qha"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "QHA",
+            "submitted"
+          ],
+          [
+            "diamond_qha",
+            "QHA",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "QHA",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "qha-rebuild",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "QHA rebuild",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_qha"
+        ],
+        "rows": [
+          [
+            "diamond_qha",
+            "QHA",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "QHA",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cphf-row",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "CPHF row",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_cphf"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "CPHF",
+            "submitted"
+          ],
+          [
+            "diamond_cphf",
+            "CPHF",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "CPHF",
+            "completed"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cphf-rebuild",
+      "kind": "suite",
+      "call": "listed_p6w:callback_rows",
+      "text": "CPHF rebuild",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "materials": [
+          "diamond",
+          "diamond_cphf"
+        ],
+        "rows": [
+          [
+            "diamond_cphf",
+            "CPHF",
+            "completed"
+          ]
+        ]
+      },
+      "expect": {
+        "materials": [
+          "diamond"
+        ],
+        "rows": [
+          [
+            "diamond",
+            "CPHF",
+            "completed"
+          ]
+        ]
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/database/materials.py create_material_id_from_file; mace/database/populate_completed_jobs.py distinct_material_id",
+      "why": "not touched: the scan takes the step folder's recorded material before them (B17 (c))"
+    },
+    {
+      "site": "mace/workflow/engine.py extract_core_material_name",
+      "why": "not touched (validated name rule)"
+    },
+    {
+      "site": "the CRYSTAL job-script templates (submitcrystal23.sh, submit_prop.sh)",
+      "why": "not touched"
+    },
+    {
+      "site": "Crystal_d3/CRYSTALOptToD3.py (its trusted_fermi_au calls, transport_fermi_or_refuse)",
+      "why": "not touched: both _generate_d3 routes pick up trusted_fermi_au's new reader unchanged"
+    },
+    {
+      "site": "mace/submission/local_run.py workflow_tree",
+      "why": "kept: `mace run --track` still refuses below a folder with workflow folders (the option as sent)"
+    },
+    {
+      "site": "a folder without .workflow_metadata.json",
+      "why": "scanned as before"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "machine W, dev-intel18, wsbox, 2026-11-01",
+    "structure_key": "_structure_key of the suite diamond OPT, SP, FREQ, ELASTIC, EOS, QHA, CPHF outputs: all (C, 227): distinct_material_id keeps diamond",
+    "golden": "slot 1, dev-amd24, --only 3,4,5,9,10,12,16 at a7eb1afa and 680ef743 on one node: base changed 0; branch changed 455 (item_03 334, item_05 36, item_09 11, item_10 1, item_16 73), items 4 and 12 same"
+  }
+}

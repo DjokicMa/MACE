@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C5",
+  "needs_approval": true,
+  "id": "P4-text-runinfo",
+  "title": "the run card's dimensionality from the one CRYSTAL reader",
+  "what_changes": "Decision 23: the run card's dimensionality (mace/gui/runinfo.meta_job) is mace.codes.crystal.dimensionality.from_text: the first DIMENSIONALITY line as before, then, where an output prints none (properties runs: BAND, DOSS, TRANSPORT, charge/potential), the primitive cell's 500 Å directions, then the banner. Before, those outputs showed no dimensionality. Corpus: 164 outputs move from none to a value (BAND 78, DOSS 80, ECH3POT3 2, TRANSPORT 4); no output with a DIMENSIONALITY line changes.",
+  "upgrading": "Outputs of runs that edit the geometry (SLABCUT, CLUSTER, NANOTUBE and the other geometry-editing keywords) are now read with the dimensionality CRYSTAL prints for the edited system, and properties outputs (BAND, DOSS) of slabs and polymers with the one their lattice vectors show; earlier versions read the input geometry's banner, so a SLABCUT slab counted as 3D.",
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "go with c",
+    "question": "Shall I run the check and then rewrite P4-C4 in the plan as C?",
+    "option": "option C: one shared CRYSTAL dimensionality reader that the scripts and mace both use … Otherwise, read the output: … 3. then the 500 Å cell vectors, for properties runs, which print neither. … The existing readers then call it. Any answer that changes, such as `HELIX` or edited runs, becomes a listed change with an Upgrading note.",
+    "answered_at": "2026-10-28T23:32:27Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row D23 (SPEC decision 23; marcus_messages_117.md 2026-10-28T23:32:27Z)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "dim-slabcut-fixture",
+      "kind": "repo",
+      "call": "listed_p4_energy_display:runcard_dimensionality",
+      "text": " CRYSTAL CALCULATION\n GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    2\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "tests/data/crystal_dimensionality/c1_slabcut.out lines 56, 185 (CRYSTAL banner, the edited system's DIMENSIONALITY 2)",
+      "before": "SLAB",
+      "expect": "SLAB"
+    },
+    {
+      "id": "dim-nanotube-fixture",
+      "kind": "repo",
+      "call": "listed_p4_energy_display:runcard_dimensionality",
+      "text": " SLAB CALCULATION\n GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    1\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "tests/data/crystal_dimensionality/c3_nanotube.out lines 56, 139 (SLAB banner, DIMENSIONALITY 1)",
+      "before": "POLYMER",
+      "expect": "POLYMER"
+    },
+    {
+      "id": "dim-slab-band-corpus",
+      "kind": "corpus",
+      "call": "listed_p4_energy_display:runcard_dimensionality",
+      "text": " INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION\n CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL\n LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL\n       A          B          C         ALPHA      BETA     GAMMA        VOLUME\n    8.49692    8.49666  500.00000     90.0000   90.0000  119.9988      62.52382\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/BAND/4LG_2x2_AA_opt_HSESOL3C_optimized_band.out lines 102-128 (a properties output: no DIMENSIONALITY line; the primitive cell's c = 500)",
+      "before": null,
+      "expect": "SLAB"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/gui/runinfo.problems (dim argument)",
+      "why": "the caller passes outindex's dimensionality (P4-C1a's reader)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "corpus_moved": {
+      "BAND": 78,
+      "DOSS": 80,
+      "ECH3POT3": 2,
+      "TRANSPORT": 4,
+      "total": 164,
+      "rule": "cell (all)",
+      "from": "none"
+    }
+  }
+}

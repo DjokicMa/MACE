@@ -219,13 +219,24 @@ def _unxz(src, dst):
 
 
 def test_slab_deck_in_layer_group_80_is_refused_in_words_every_reader_can_follow(tmp_path):
+    """Layer group 80 is read (LG: every layer group is proved); a SLAB deck whose group is outside CRYSTAL's 80
+    (here the graphene deck with its group record set to 81) is refused, naming the groups MACE reads (FIX6a row 7)."""
     import shutil
     run = SUITE / "3-slab-2d" / "graphene" / "OPT"
-    shutil.copy(run / "graphene_opt.d12", tmp_path)
+    (tmp_path / "read").mkdir()
+    shutil.copy(run / "graphene_opt.d12", tmp_path / "read")
+    rc, out, err = mace("preopt", "graphene_opt.d12", cwd=tmp_path / "read")
+    assert rc == 0 and list((tmp_path / "read").glob("graphene_opt_preopt.*")), err
+    lines = (run / "graphene_opt.d12").read_text().splitlines(True)
+    at = [i for i, ln in enumerate(lines) if ln.strip() == "SLAB"][0] + 1
+    assert lines[at].split() == ["80"]
+    lines[at] = "81\n"
+    (tmp_path / "graphene_opt.d12").write_text("".join(lines))
     for cmd in (("preopt", "graphene_opt.d12"), ("calc", "sp", "graphene_opt.d12", "-b", "uff")):
         rc, out, err = mace(*cmd, cwd=tmp_path)
-        assert rc != 0 and "graphene_opt.d12 is a SLAB deck in layer group 80" in err, (cmd, err)
-        assert "decks only in group 1 (every atom listed)" in err and "Use the .out of its run instead" in err
+        assert rc != 0 and "graphene_opt.d12 is a SLAB deck in layer group 81" in err, (cmd, err)
+        assert "MACE reads a SLAB deck only in one of CRYSTAL's layer groups 1 to 80 that it has checked" in err, err
+        assert "Use the .out of its run instead" in err
         assert "MACE GUI" not in err
     shutil.copy(run / "graphene_opt.out.xz", tmp_path)
     rc, out, err = mace("preopt", "graphene_opt.d12", cwd=tmp_path)
@@ -253,14 +264,29 @@ def test_preopt_reads_the_out_of_a_slab_run_and_keeps_its_vacuum(tmp_path):
     assert "box with" in so and (tmp_path / "graphene_opt_preopt.cif").is_file()
 
 
-@pytest.mark.parametrize("name,dim", [("polyyne_rg51", 1), ("graphene_lg37", 2)])
+def test_preopt_reads_a_polymer_deck_in_a_rod_group(tmp_path):
+    """polyyne_rg51.d12 (rod group 51, P 4/m 2/m 2/m, 16 operations) was refused; MACE now expands it.
+    By hand: its two carbons sit on the chain axis (y = z = 0) at x = 0 and x = 1/2, and every operation
+    of the group keeps each of them (x or -x, modulo the cell), so the cell holds 2 atoms, as
+    polyyne_rg51.out prints ("ATOMS IN THE UNIT CELL:    2")."""
+    import shutil
+    from ase.io import read
+    shutil.copy(GROUPS / "polyyne_rg51.d12", tmp_path)
+    rc, out, err = mace("preopt", "polyyne_rg51.d12", cwd=tmp_path)
+    assert rc == 0, err
+    atoms = read(str(tmp_path / "polyyne_rg51_preopt.extxyz"))
+    assert len(atoms) == 2 and list(atoms.numbers) == [6, 6]
+    assert list(atoms.pbc) == [True, False, False]
+
+
+@pytest.mark.parametrize("name,dim", [("graphene_lg37", 2)])
 def test_preopt_reads_the_out_where_the_deck_is_refused(tmp_path, name, dim):
     import shutil
     shutil.copy(GROUPS / f"{name}.d12", tmp_path)
     rc, out, err = mace("preopt", f"{name}.d12", cwd=tmp_path)
-    assert rc == 1 and "only in group 1" in err and "MACE GUI" not in err
+    assert rc == 0, err                     # layer group 37 is proved by its recorded TESTGEOM run (LG)
     shutil.copy(GROUPS / f"{name}.out", tmp_path)
-    rc, out, err = mace("preopt", f"{name}.out", cwd=tmp_path)
+    rc, out, err = mace("preopt", f"{name}.out", "--force", cwd=tmp_path)   # the deck's run wrote these names
     assert rc == 0, err
     from ase.io import read
     assert sum(bool(x) for x in read(str(tmp_path / f"{name}_preopt.extxyz")).pbc) == dim

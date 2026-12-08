@@ -467,22 +467,55 @@ def test_software_tab(tmp_path):
         U.stop_app(a)
 
 
-def test_no_view_without_cluster_tools(tmp_path):
-    """F13-f: no SLURM and no quota tool on PATH: no Cluster button, no chip."""
+def _df_stub(bin_: Path, pct: int):
+    """A `df` that prints a fixed POSIX `df -P -k` / `df -P -i` table for `/` at `pct` % space use
+    (inodes at 10 %), so the result does not depend on how full the host's disk is."""
+    blocks = 1000000
+    used = blocks * pct // 100
+    stub = bin_ / "df"
+    stub.write_text(
+        "#!/bin/sh\n"
+        'case "$2" in\n'
+        "  -i) printf 'Filesystem Inodes IUsed IFree IUse%% Mounted on\\n"
+        "stub 1000000 100000 900000 10%% /\\n' ;;\n"
+        "  *) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n"
+        f"stub {blocks} {used} {blocks - used} {pct}%% /\\n' ;;\n"
+        "esac\n")
+    stub.chmod(0o755)
+
+
+@pytest.mark.parametrize("pct", [10, 95])
+def test_no_view_without_cluster_tools(tmp_path, pct):
+    """F13-f: no SLURM and no quota tool on PATH, only `df` (a stub): no Cluster button. A df-only row
+    counts from the critical level (90 %): no chip at 10 %, the critical chip at 95 %."""
     bin_ = tmp_path / "bin"
     bin_.mkdir()
-    for tool in ("bash", "df", "nice"):
+    for tool in ("bash", "nice"):
         p = shutil.which(tool)
         if p:
             (bin_ / tool).symlink_to(p)
+    _df_stub(bin_, pct)
     root = H.examples_copy(tmp_path)
     a = U.start_app(tmp_path, root=root, PATH=str(bin_), MACE_GUI_NO_WARMUP="1", HOME=str(tmp_path),
                     MACE_SITE_CONFIG="none")
     try:
         drv = a[0]
-        time.sleep(2)
+        # the first quota poll has answered, and one task and two frames later the status bar is drawn
+        H.wait(drv, "return performance.getEntriesByType('resource')"
+                    ".some((r) => /api\\/cluster\\/quotas/.test(r.name) && r.responseEnd > 0)", 30)
+        drv.execute_async_script("const done = arguments[0];"
+                                 "setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 0)")
         assert not drv.execute_script("return document.querySelector('#activity [data-cmd=\"view.cluster\"]')")
-        assert not drv.execute_script("return document.querySelector('#st-storage')")
+        if pct < 90:
+            assert not drv.execute_script("return document.querySelector('#st-storage')")
+            assert drv.execute_script("return window.__mace.storageChip()") is None
+        else:
+            H.wait(drv, "return document.querySelector('#st-storage')", 15)
+            chip = drv.execute_script("const c = window.__mace.storageChip(); const b = document.querySelector("
+                                      "'#st-storage'); return [c && c.level, b.className, b.textContent]")
+            assert chip[0] == "critical", chip
+            assert "crit" in chip[1].split(), chip
+            assert "95" in chip[2], chip
     finally:
         U.stop_app(a)
 

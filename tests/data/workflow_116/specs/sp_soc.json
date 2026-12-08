@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "inputs": {
+    "type": "d12",
+    "files": [
+      "in/diamond_opt.d12"
+    ]
+  },
+  "sequence": [
+    "OPT",
+    "SP",
+    "BAND"
+  ],
+  "steps": {
+    "SP_2": {
+      "overrides": {
+        "soc": true,
+        "soc_ecp": "stutsc",
+        "soc_basis": "pob-tzvp-rev2-soc",
+        "smear": 0.005
+      }
+    }
+  }
+}

@@ -254,8 +254,8 @@ def test_an_animation_too_many_pixels_is_refused_before_it_is_drawn(tmp_path, mo
     monkeypatch.setattr(A, "MAX_PIXELS", 8 * 120 * 90 - 1)
     with pytest.raises(A.AnimError, match="--every"):
         A.render_frames(src, size=(120, 90))
-    assert len(A.frames_from_path(p, every=2)["frames"]) == 4
-    assert len(A.render_frames(A.frames_from_path(p, every=2), size=(120, 90))) == 4
+    assert len(A.frames_from_path(p, every=2)["frames"]) == 5
+    assert len(A.render_frames(A.frames_from_path(p, every=2), size=(120, 90))) == 5
 
 
 def test_captured_frames_are_capped_in_pixels(monkeypatch):

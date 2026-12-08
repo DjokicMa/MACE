@@ -124,8 +124,10 @@ def test_publication_plot_style_draws_a_figure(drv):
     before = drv.execute_script(FIG)
     assert before["style"] is None and before["tone"] == "light"
     assert before["band"] != "#000000" and before["x"]["ticks"] != "outside", before
-    # Settings › Appearance › Plot style: a real click
+    # Settings › Plots › Plot style: a real click
     drv.execute_script("window.__mace.run('file.settings')")
+    H.wait(drv, "return !!document.querySelector('dialog#settings[open] .set-nav-item[data-sec=plots]')", 10)
+    drv.execute_script("document.querySelector('#settings .set-nav-item[data-sec=plots]').click()")
     H.wait(drv, "return !!document.querySelector('dialog#settings[open] select[data-key=\"plots.style\"]')", 10)
     el = drv.find_element("css selector", 'dialog#settings select[data-key="plots.style"]')
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", el)

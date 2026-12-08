@@ -32,8 +32,25 @@ P5_ROUTES = [
     ("POST", "setup/preview", {"source": {"path": "structures/MgO.cif"}, "wait": 0}, ["source.path"], False),
     ("POST", "setup/save", {"source": {"path": "structures/MgO.cif"}, "json_text": "{}", "name": "x.json"}, ["source.path"], True),
     ("POST", "setup/preflight", {"deck_name": "x.d12", "deck": "TEST\nEND\n", "wait": 0}, [], False),
+    # the generic Setup renderer (CODES section 11 J4/J5): the code list and one code's form; no path, no write
+    ("GET", "setup/codes", {}, [], False),
+    ("GET", "setup/code/features", {"code": "qe"}, ["path"], False),
+    ("POST", "setup/form", {"selection": {}, "values": {}}, [], False),
+    # Magnetic order's list of orderings (MAG-SPEC section 6.3): reads the structure at path, writes nothing
+    ("POST", "setup/magnetic", {"path": "structures/MgO.cif", "code": "crystal", "order": "ferromagnetic"}, ["path"], False),
+    ("POST", "setup/code/command", {"selection": {"code": "qe", "calc_type": "SP"}, "values": {}, "path": "structures/MgO.cif"}, ["path"], False),
+    ("POST", "setup/code/write", {"selection": {"code": "qe", "calc_type": "SP"}, "values": {}, "path": "structures/MgO.cif"}, ["path"], True),
+    ("POST", "setup/code/options", {"action": "view", "selection": {"code": "qe", "calc_type": "SP"}, "values": {}, "path": "structures/MgO.cif"}, ["path"], True),
+    # F456-207: the default code's deck after another code's run (mace next --code crystal; reads the run's folder)
+    ("POST", "setup/next/form", {"path": "structures/MgO.cif", "calc_type": "SP", "values": {}}, ["path"], False),
+    ("POST", "setup/next/write", {"path": "structures/MgO.cif", "calc_type": "SP", "values": {}}, ["path"], True),
     ("POST", "deck/preview", {"structure": "structures/MgO.cif", "mode": "cif2d12", "json": {}}, ["structure"], False),
     ("GET", "plot", {"path": "structures/MgO.cif", "detach": "1"}, ["path"], False),
+    # Read this file as… (PB-SYM-b2): a CIF's setting rows; the path resolved inside --dir, nothing written
+    ("GET", "read-as", {"path": "structures/MgO.cif"}, ["path"], False),
+    # the Explorer's entry of one file at any depth (U-192, UXR2-p1); a path that leaves --dir or a hidden folder is
+    # refused
+    ("GET", "file", {"path": "structures/MgO.cif"}, ["path"], False),
     # the k-path editor's Brillouin zone view (1.1.6)
     ("GET", "bz", {"path": "outputs/Si_sp.out"}, ["path"], False),
     # the Inspector's Brillouin zone section of a band plot (1.1.6): the run's k-path
@@ -55,6 +72,8 @@ P5_ROUTES = [
     ("GET", "workflow/list", {}, [], False),
     ("GET", "workflow/status", {"id": "workflow_20261015_000000_abcd", "folder": "structures"}, ["folder"], False),
     ("POST", "workflow/control", {"folder": "", "id": "workflow_20261015_000000_abcd", "action": "pause"}, ["folder"], True),
+    # Open Workflow Spec… (1.1.7): the builder's draft of a spec file, read only
+    ("GET", "workflow/open-spec", {"path": "structures/spec.json"}, ["path"], False),
     # the served folder's mace-folder.toml (1.1.6)
     ("GET", "folder-settings", {}, [], False),
     ("POST", "folder-settings", {"set": {}, "unset": []}, [], True),
@@ -157,6 +176,10 @@ P5_ROUTES = [
      ["source.path"], False),
     # the Magnetic style's Mulliken spins (1.1.6): reads the output (or the one beside a structure), writes nothing
     ("GET", "spins", {"path": "outputs/Si_sp.out"}, ["path"], False),
+    # the 3D view's Spin arrows: the spins a document carries, read-only
+    ("GET", "moments", {"path": "outputs/Si_sp.out"}, ["path"], False),
+    # Save Structure as Magnetic CIF…: the document's structure and starting spins written beside it as name
+    ("POST", "magnetic_cif", {"path": "structures/MgO.cif", "name": "x.mcif"}, ["path"], True),
     # a cube's plane (1.1.6, mace slice in the GUI): a read-only pool task, as volume/slice
     ("GET", "volume/plane", {"path": "outputs/Si_sp.out", "mode": "hkl"}, ["path"], False),
     # File › Export Animation (1.1.6): frames and the encoded file live in the server's cache, never the folder
@@ -170,6 +193,7 @@ P5_ROUTES = [
     # Settings › ML potentials (1.1.6, mace mlip install in the GUI): status only here; plan/install/record/fetch
     # start real installs, so their POST-only, token and loopback checks are in test_mlip_routes_api.py
     ("GET", "mlip/status", {}, [], False),
+    ("GET", "install/status", {"page": "python"}, [], False),
     # the Calculators panel (1.1.6, mace calc in the GUI): Save writes beside the document or into save_dir
     ("GET", "calc/backends", {}, [], False),
     ("POST", "calc/backends/recheck", {}, [], False),
@@ -198,8 +222,53 @@ P5_ROUTES = [
     ("POST", "properties/extract", {"path": "outputs/Si_sp.out", "db": "materials.db", "wait": 0}, ["path", "db"], True),
     # the Properties tab's Add Reference… (reference energies): the picker's data, and the extraction with --reference
     ("GET", "properties/references", {"path": "outputs/Si_sp.out"}, ["path"], False),
+    # the Thermo view of an MD run and its frame player (PL-I)
+    ("GET", "properties/thermo", {"path": "outputs/Si_sp.out"}, ["path"], False),
+    ("GET", "properties/frames", {"path": "outputs/Si_sp.out"}, ["path"], False),
+    # a trajectory's two frames compared (the Timeline's looks for a trajectory)
+    ("GET", "properties/frames/compare", {"path": "outputs/Si_sp.out", "i": 0, "j": 1}, ["path"], False),
     ("POST", "properties/references", {"path": "outputs/Si_sp.out", "db": "materials.db", "property": "reaction_energy",
                                        "references": {"reactants": ["none"]}, "wait": 0}, ["path", "db"], True),
+    # the Builder (BUILDER §12.1, PB-A4): the kind manifest, a form, a build preview, a job listing, a tool's setup
+    ("GET", "builder/manifest", {}, [], False),
+    ("POST", "builder/form/cell.supercell", {"source": {"path": "structures/MgO.cif"}, "values": {}}, ["source.path"], False),
+    ("POST", "builder/run/cell.supercell", {"source": {"path": "structures/MgO.cif"},
+                                            "params": {"supercell.matrix": [[2, 0, 0], [0, 2, 0], [0, 0, 2]]},
+                                            "preview": True}, ["source.path"], False),
+    ("GET", "builder/jobs/0123456789ab", {"path": "outputs"}, ["path"], False),
+    ("POST", "builder/setup/ketcher", {}, [], False),
+    # F456-30: the GUI's acknowledgment: the answer with the license (nothing written) and the accepting body (it
+    # writes the record), whose refused variants are all this table sends
+    ("POST", "builder/acknowledge/materials-project-nc", {}, [], False),
+    ("POST", "builder/acknowledge/materials-project-nc", {"accept": True}, [], True),
+    # the Build tab (PB-A5b): a record's rows, a rebuild, Save to materials.db, the class listing and Save as Class
+    ("POST", "builder/record", {"source": {"path": "structures/MgO.cif"}}, ["source.path"], False),
+    ("POST", "builder/rebuild", {"source": {"path": "structures/MgO.cif"}, "wait": 0}, ["source.path"], False),
+    ("POST", "builder/save", {"source": {"path": "structures/MgO.cif"}, "db": "materials.db", "folder": "structures"},
+     ["source.path", "db", "folder"], True),
+    ("GET", "builder/classes", {"db": "materials.db"}, ["db"], False),
+    ("POST", "builder/classes", {"class": {"name": "x", "version": 1, "base": {"material_id": "x"}}}, [], True),
+    # the Explorer's file operations and the Trash (round 55): every write carries root_gen; the trash's items are
+    # named by id only (the path lists are checked in test_file_operations_stay_inside_the_folder)
+    ("GET", "files/dirs", {}, [], False),
+    ("GET", "files/trash", {}, [], False),
+    ("POST", "files/mkdir", {"dir": "structures", "name": "zz_new_folder", "root_gen": 0}, ["dir"], True),
+    ("POST", "files/rename", {"path": "structures/zz_missing.cif", "name": "zz.cif", "root_gen": 0}, ["path"], True),
+    ("POST", "files/move", {"paths": ["structures/zz_missing.cif"], "to": "outputs", "root_gen": 0}, ["to"], True),
+    ("POST", "files/trash", {"paths": ["structures/zz_missing.cif"], "root_gen": 0}, [], True),
+    ("POST", "files/restore", {"ids": ["20260101T000000Z-abcdef"], "root_gen": 0}, [], True),
+    ("POST", "files/trash/empty", {"ids": ["20260101T000000Z-abcdef"], "root_gen": 0}, [], True),
+    # the Database explorer (1.1.7): its db/x/ views read the database the path names; the example database's build
+    ("GET", "db/x/material", {"path": "materials.db", "id": "Ag2Br3"}, ["path"], False),
+    ("GET", "db/x/summary", {"path": "materials.db", "id": "Ag2Br3"}, ["path"], False),
+    ("GET", "db/x/calc", {"path": "materials.db", "calc": "none"}, ["path"], False),
+    ("GET", "db/x/plot", {"path": "materials.db", "calc": "none", "kind": "band"}, ["path"], False),
+    ("GET", "db/x/compare", {"path": "materials.db", "calcs": "a,b"}, ["path"], False),
+    ("GET", "db/x/calcs", {"path": "materials.db"}, ["path"], False),
+    ("GET", "db/x/example", {}, [], False),
+    ("POST", "db/x/example", {"rebuild": False, "wait": 0}, [], True),
+    ("POST", "db/x/orderings/copy", {"path": "materials.db", "id": "NiO", "rule": "lowest", "dest": "sel"},
+     ["path", "dest"], True),
 ]
 # routes that only exist with MACE_GUI_TEST_HOOKS=1
 TEST_ONLY = {"test/cli"}
@@ -566,3 +635,75 @@ def test_write_routes_never_write_through_a_link_out_of_the_folder(tmp_path):
     finally:
         proc.terminate()
         proc.wait(timeout=15)
+
+
+@pytest.fixture(scope="module")
+def files_served(tmp_path_factory):
+    """A server whose trash is in the test's folder (never the real $SCRATCH or ~/.local/share), with a link
+    out of the served folder (a file and a folder)."""
+    tmp = tmp_path_factory.mktemp("p5files")
+    outside = tmp / "outside"
+    outside.mkdir()
+    (outside / "secret.cif").write_text((H.EXAMPLES / "structures" / "MgO.cif").read_text())
+    root = H.examples_copy(tmp)
+    os.symlink(outside / "secret.cif", root / "structures" / "link.cif")
+    os.symlink(outside, root / "linkdir")
+    site = tmp / "site.toml"
+    site.write_text(f'[gui]\ntrash_dir = "{tmp / "trash"}"\n')
+    proc, base, _ = H.start_server(root, tmp / "xdg", MACE_GUI_NO_WARMUP="1", MACE_SITE_CONFIG=str(site))
+    yield base, root, outside, tmp / "trash"
+    proc.terminate()
+    proc.wait(timeout=15)
+
+
+def test_file_operations_stay_inside_the_folder(files_served):
+    """Every path a file operation takes (each item of a list too) that leaves the folder is refused, and
+    nothing outside it is moved, renamed, trashed or written; a link that leads out is never followed."""
+    base, root, outside, trash_dir = files_served
+    gen = U.req(base, "api/info")[2].get("root_gen", 0)
+    for esc in ESCAPES:
+        val = esc.replace("{outside}", str(outside))
+        for route, body in (("files/move", {"paths": [val], "to": "outputs"}),
+                            ("files/move", {"paths": ["structures/MgO.cif"], "to": val}),
+                            ("files/trash", {"paths": [val]}),
+                            ("files/trash", {"paths": ["structures/NaCl.cif", val]}),
+                            ("files/rename", {"path": val, "name": "x.cif"}),
+                            ("files/mkdir", {"dir": val, "name": "x"})):
+            st, _, r = U.post(base, f"api/{route}", {**body, "root_gen": gen})
+            assert st in (400, 403, 404), (route, esc, st, r)
+    assert sorted(p.name for p in outside.iterdir()) == ["secret.cif"]
+    assert (root / "structures" / "MgO.cif").is_file() and (root / "structures" / "NaCl.cif").is_file()
+    assert os.path.islink(root / "structures" / "link.cif") and os.path.islink(root / "linkdir")
+    assert not trash_dir.exists() or not any(trash_dir.iterdir())
+
+
+def test_the_trash_is_named_by_ids_only(files_served):
+    """No request names a path in the trash (an ids list only); GET files/trash lists only the user's own
+    item folders (not a link, not a file) and never an item whose path is a credential file."""
+    base, root, outside, trash_dir = files_served
+    gen = U.req(base, "api/info")[2].get("root_gen", 0)
+    (root / "zz_trash").mkdir()
+    (root / "zz_trash" / "a.cif").write_text((H.EXAMPLES / "structures" / "Si.cif").read_text())
+    st, _, r = U.post(base, "api/files/trash", {"paths": ["zz_trash/a.cif"], "root_gen": gen})
+    assert st == 200 and len(r["ids"]) == 1, r
+    iid = r["ids"][0]
+    planted = outside / "planted"
+    planted.mkdir()
+    (planted / "meta.json").write_text(json.dumps({"name": "x.cif", "rel": "zz_trash/x.cif", "root": str(root)}))
+    (planted / "item").write_text("OUTSIDE\n")
+    os.symlink(planted, trash_dir / "20200101T000000Z-aaaaaa")
+    cred = trash_dir / "20200101T000000Z-bbbbbb"
+    cred.mkdir()
+    (cred / "meta.json").write_text(json.dumps({"name": "id_rsa", "rel": ".ssh/id_rsa", "root": str(root)}))
+    (cred / "item").write_text("KEY\n")
+    for bad in (str(trash_dir / iid), f"../{iid}", f"{iid}/item", "/etc/passwd", "20200101T000000Z-aaaaaa", ""):
+        for route in ("files/restore", "files/trash/empty"):
+            st, _, r = U.post(base, f"api/{route}", {"ids": [bad], "root_gen": gen})
+            assert st in (400, 404), (route, bad, st, r)
+    st, _, r = U.req(base, "api/files/trash")
+    assert st == 200 and [x["id"] for x in r["items"]] == [iid], r
+    assert "id_rsa" not in json.dumps(r) and "OUTSIDE" not in json.dumps(r) and str(planted) not in json.dumps(r)
+    assert (planted / "item").read_text() == "OUTSIDE\n" and (trash_dir / iid / "item").is_file()
+    st, _, r = U.post(base, "api/files/restore", {"ids": [iid], "root_gen": gen})
+    assert st == 200 and r["restored"] == [{"id": iid, "path": "zz_trash/a.cif"}], r
+    assert (root / "zz_trash" / "a.cif").is_file()

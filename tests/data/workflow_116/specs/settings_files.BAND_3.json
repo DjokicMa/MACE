@@ -1,0 +1,8 @@
+{
+  "version": "1.0",
+  "type": "d3_configuration",
+  "calculation_type": "BAND",
+  "configuration": {
+    "n_points": 500
+  }
+}

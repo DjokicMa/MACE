@@ -1,0 +1,89 @@
+{
+ "calculations": [
+  {
+   "calc_id": "water_MD_20261116_045644871",
+   "calc_type": "MD",
+   "code": "lammps",
+   "code_version": "2Aug2023_update2",
+   "flags_json": "{\"lammps_warnings\":[\"New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)\",\"No fixes with time integration, atoms won't move (src/verlet.cpp:60)\"]}",
+   "geometry_source_calc_id": null,
+   "handoff": null,
+   "method": {
+    "basis": null,
+    "composite": null,
+    "corrections": [],
+    "dispersion": null,
+    "method_class": "forcefield",
+    "model_artifact": null,
+    "name": "UFF4MOF",
+    "reference": [],
+    "rung": null,
+    "source": "calculators.registry"
+   },
+   "status": "completed",
+   "stored_properties": 24
+  },
+  {
+   "calc_id": "water_OPT_20261116_045651625_relax",
+   "calc_type": "OPT",
+   "code": "qe",
+   "code_version": null,
+   "flags_json": "{\"from_trajectory_frame\":{\"index\":40,\"rule\":\"last\"}}",
+   "geometry_source_calc_id": "water_MD_20261116_045644871",
+   "handoff": {
+    "frame": {
+     "discarded": 0,
+     "indices": [
+      40
+     ],
+     "method": "none",
+     "notes": [],
+     "rule": {
+      "kind": "last"
+     },
+     "stats": {}
+    },
+    "not_carried": [
+     "method"
+    ]
+   },
+   "method": {
+    "basis": null,
+    "composite": null,
+    "corrections": [],
+    "dispersion": "D3BJ",
+    "method_class": "dft",
+    "model_artifact": null,
+    "name": "PBE",
+    "reference": [],
+    "rung": "GGA",
+    "source": "d12_constants"
+   },
+   "status": "completed",
+   "stored_properties": 0
+  },
+  {
+   "calc_id": "water_SP_20261116_051037555",
+   "calc_type": "SP",
+   "code": "crystal",
+   "code_version": "23 v1.0.1",
+   "flags_json": null,
+   "geometry_source_calc_id": null,
+   "handoff": null,
+   "method": {
+    "basis": "POB-TZVP-REV2",
+    "composite": null,
+    "corrections": [],
+    "dispersion": "D3BJ",
+    "method_class": "dft",
+    "model_artifact": null,
+    "name": "PBE",
+    "reference": [],
+    "rung": "GGA",
+    "source": "d12_constants"
+   },
+   "status": "completed",
+   "stored_properties": 75
+  }
+ ]
+}

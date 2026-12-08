@@ -134,8 +134,8 @@ def test_create_from_explorer_then_update_from_the_database_view(fresh):
     guarantee = drv.find_element("css selector", "#db-build .dbb-guarantee").text
     docs = (H.REPO_ROOT / "docs" / "gui.md").read_text()
     assert guarantee and guarantee in " ".join(docs.split())
-    # the chip filter: Skipped lists the killed run only (no calculation record: not extracted)
-    drv.find_element("css selector", "#db-build .dbb-chip[data-class=skipped]").click()
+    # the chip filter: Incomplete lists the killed run only (FR-ROWS: recorded as failed, not extracted)
+    drv.find_element("css selector", "#db-build .dbb-chip[data-class=incomplete]").click()
     H.wait(drv, "return document.querySelectorAll('#db-build .dbb-row').length === 1", 5)
     assert "killed" in drv.find_element("css selector", "#db-build .dbb-row").text
     go = drv.find_element("css selector", "#db-build .dbb-go")
@@ -203,7 +203,7 @@ def test_long_json_values_are_cut_with_copy_json(fresh):
     H.wait(drv, "return document.querySelectorAll('#inspector [data-copy-json]').length > 0", 30)
     # the calculations the GUI build registered are found in this folder (absolute paths)
     insp = drv.find_element("css selector", "#inspector").text
-    assert "Files not in this folder" not in insp and "Open output" in insp
+    assert "Files not in this folder" not in insp and "Open Output" in insp
     # a property the OPT and the SP both have names its calculation
     rows = drv.execute_script("""return [...document.querySelectorAll('#inspector .dbd-cat tr td:first-child')]
         .map((t) => t.textContent)""")

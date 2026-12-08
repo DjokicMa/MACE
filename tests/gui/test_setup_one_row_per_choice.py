@@ -23,7 +23,7 @@ pytest.importorskip("ase")
 sys.path.insert(0, str(H.REPO_ROOT))
 from mace.gui import setup as S  # noqa: E402
 
-DERIVED = {"method", "basis_type", "basis_keep"}
+DERIVED = {"basis_type", "basis_keep"}      # the Method type has its own row (UX-CRY, round 53 Q-M1)
 
 
 def _cache():
@@ -73,19 +73,20 @@ def test_no_row_for_what_another_row_says(tmp_path, mgo):
 def test_the_functional_row_says_the_method_too(tmp_path, mgo):
     cif = (mgo / "structures" / "MgO.cif", "structures/MgO.cif", "cif2d12", "OPT")
     old = _run(tmp_path / "old", *cif, answers={"method": "Hartree-Fock (HF)"})
-    new = _run(tmp_path / "new", *cif, answers={"functional": "RHF"})
+    # the Hartree-Fock list's Enter is UHF with spin on, the default (round 74, H1: WF-METHOD-hf-uhf-default)
+    new = _run(tmp_path / "new", *cif, answers={"functional": "UHF"})
     assert json.loads(new["json_text"])["method_type"] == "HF" and new["deck"] == old["deck"]
     form = _form(new)
-    assert form["functional"]["value"] == "RHF"
+    assert form["functional"]["value"] == "UHF"
     assert "dispersion" not in form and "dft_grid" not in form              # a Hartree-Fock deck has neither
     hf = [o for o in form["functional"]["options"] if o.get("family") == "hf"]
     assert [o["head"] for o in hf][:2] == ["RHF", "UHF"] and [o["num"] for o in hf][:2] == ["1", "2"]
     # DFT back again
     back = _run(tmp_path / "back", *cif, answers={"functional": "PBE0"})
     assert json.loads(back["json_text"])["method_type"] == "DFT" and "dispersion" in _form(back)
-    # a 3c method sets its own basis set: no basis row, no D3 row
+    # a 3c method sets its own basis set: no basis row, no D3 row; HSEsol-3c keeps a grid row (D58-G1, P6-D2)
     c3 = _run(tmp_path / "c3", *cif, answers={"functional": "HSESOL3C"})
-    assert not {"basis_set", "dispersion", "dft_grid"} & set(_form(c3))
+    assert not {"basis_set", "dispersion"} & set(_form(c3)) and _form(c3)["dft_grid"]["value"] == "XLGRID"
     assert "SOLDEF2MSVP" in json.dumps(json.loads(c3["json_text"]))
 
 
@@ -115,7 +116,7 @@ def test_menu_options_carry_the_clis_numbers(tmp_path, mgo):
     r = _run(tmp_path / "n", mgo / "structures" / "MgO.cif", "structures/MgO.cif", "cif2d12", "OPT")
     form = _form(r)
     tol = form["tolerance"]["options"]
-    assert [o["num"] for o in tol][:3] == ["1", "2", "3"]
+    assert [o["num"] for o in tol][:4] == ["0", "1", "2", "3"]   # Loose is level 0, as in cif2d12
     # the functional is numbered as the CLI lists it inside its family
     fn = form["functional"]["options"]
     hyb = [o for o in fn if o["group"] == "Hybrid Functionals" or "Hybrid" in o["group"]]
@@ -124,25 +125,24 @@ def test_menu_options_carry_the_clis_numbers(tmp_path, mgo):
 
 
 def test_a_basis_directory_is_shown_by_its_name(tmp_path, capsys, monkeypatch):
-    sys.path.insert(0, str(H.REPO_ROOT / "Crystal_d12"))
-    import d12_constants
+    from mace.codes.crystal.d12 import d12_constants
 
     answers = iter(["1", "2"])
     monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
-    import menu_nav
+    from mace.codes.crystal.d12 import menu_nav
     monkeypatch.setattr(menu_nav, "_REAL_INPUT", lambda prompt="": next(answers))
     config = d12_constants.select_basis_set([6, 8])
     out = capsys.readouterr().out
-    menu = out.split("Select external basis set")[1]
+    # the menu is printed once, as its described lines, before the prompt (CRY-MENU)
+    menu, after = out.split("External basis set:")[1].split("Select external basis set")
     lines = [ln for ln in menu.splitlines() if re.match(r"^\d: ", ln)]
     assert [ln.split(" - ")[0] for ln in lines] == ["1: DZVP-REV2", "2: TZVP-REV2", "3: Custom path", "4: TZVP-REV2 (2022 update)"]
-    assert lines[1].endswith("/full.basis.triplezeta/") and type(config["basis_set"]) is str
+    assert not re.search(r"(?m)^\d: ", after) and type(config["basis_set"]) is str
     assert config["basis_set"].endswith("/full.basis.triplezeta/") and config["basis_set_path"] == config["basis_set"]
 
 
 def test_a_long_basis_path_reads_as_its_family_or_its_last_folders(tmp_path):
-    sys.path.insert(0, str(H.REPO_ROOT / "Crystal_d12"))
-    import basis_library as BL
+    from mace.codes.crystal.d12 import basis_library as BL
     assert BL.display_name("full.basis.triplezeta") == "TZVP-REV2"
     assert BL.display_name(BL.BASIS_SETS_DIR + "/full.basis.doublezeta/") == "DZVP-REV2"
     mine = "/home/someone/a/very/long/project/folder/of/theirs/basis_sets/my_pob_tzvp/"

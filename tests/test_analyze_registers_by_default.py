@@ -82,4 +82,4 @@ def test_no_register_keeps_untracked_and_export_says_why(runs, tmp_path):
               "--output", str(tmp_path / "x.csv"))
     text = e.stdout + e.stderr
     assert e.returncode != 0
-    assert "Export failed: the database has no materials" in " ".join(text.split()), text[-2000:]
+    assert "Export failed: materials.db has no materials" in " ".join(text.split()), text[-2000:]

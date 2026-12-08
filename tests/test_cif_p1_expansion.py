@@ -14,8 +14,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip("ase", reason="CIF parsing needs ase")
-import NewCifToD12  # noqa: E402
-from d12_constants import DEFAULT_TOLERANCES  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 

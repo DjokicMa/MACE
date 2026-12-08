@@ -1,0 +1,24 @@
+data_screw3
+_symmetry_space_group_name_H-M 'P 1'
+_symmetry_Int_Tables_number 1
+_cell_length_a 4.950000
+_cell_length_b 15.000000
+_cell_length_c 15.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Se1 Se 0.137373737374 0.507126815022 0.563157206600
+Se2 Se 0.470707070707 0.435586146604 0.475480150903
+Se3 Se 0.804040404040 0.547287038375 0.457362642498
+H1 H 0.247373737374 0.466655653833 0.621726747737
+H2 H 0.580707070707 0.405099016684 0.411146326624
+H3 H 0.914040404040 0.618245329482 0.463126925638

@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "id": "UX-CRY-dimensionality",
+  "status": "listed",
+  "phase": "UX",
+  "wp": "UX-CRY",
+  "title": "CRYSTAL's dimensionality list and settings summaries read 3D (bulk): CRYSTAL, ...",
+  "what_changes": "cif2d12's 'Select system dimensionality' listed 1 CRYSTAL - 3D periodic system, 2 SLAB - 2D periodic system (surface), 3 POLYMER - 1D periodic system, 4 MOLECULE - 0D non-periodic system, and the defaults summary read 'Dimensionality: CRYSTAL (3D periodic system)' (opt2d12's extracted settings 'Dimensionality: CRYSTAL'). Now the list reads 1. 3D (bulk): CRYSTAL, 2. 2D (slab): SLAB, 3. 1D (polymer): POLYMER, 4. 0D (molecule): MOLECULE (QE's and LAMMPS's wording, then CRYSTAL's keyword), both summaries read 'Dimensionality: 3D (bulk): CRYSTAL', and the GUI's hint reads '3D (bulk), 2D (slab, vacuum along z), 1D (polymer, chain along x) or 0D (molecule)'. The numbers, the prompt and the stored values CRYSTAL, SLAB, POLYMER, MOLECULE are unchanged; a SLAB deck is byte-identical.",
+  "upgrading": "CRYSTAL23 Setup asks the method type first, lists the DFT groups in Jacob's-ladder order with the 3c composites last (HF-3c and HFsol-3c under Hartree-Fock's Composite (3c)) and names the dimensionalities 3D (bulk): CRYSTAL and so on, so numbered answers change (hybrid is now 4, meta-GGA 3); typed names and decks do not.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-06",
+    "quote": "Q2 yes consistent everywhere",
+    "answered_at": "2026-11-06T03:46:46Z",
+    "question": "Q-UX2. CRYSTAL's dimensionality wording. QE and LAMMPS will show the dimensionality list as, for example, \"1 - 3D (bulk)\", \"2 - 2D (slab)\", \"3 - 1D (polymer)\", \"4 - 0D (molecule)\". Should CRYSTAL's list use the same wording?",
+    "option": "Yes, the same everywhere. ← recommended. It changes CRYSTAL's question text, so golden item 9 records one more listed change.",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md fifty-eighth round, questions as sent 2026-11-06T03:40:30Z (:773-775)"
+  },
+  "golden": {
+    "item_09": [
+      "batch@cif",
+      "batch@out",
+      "builder-custom__OPT-SP-TAU-TRANSPORT__d12",
+      "builder__basic_opt__cif",
+      "builder__charge_analysis__cif",
+      "builder__charge_analysis__d12",
+      "builder__combined_analysis__cif",
+      "builder__combined_analysis__d12",
+      "builder__complete__cif",
+      "builder__complete__d12",
+      "builder__double_opt__cif",
+      "builder__double_opt__d12",
+      "builder__full_electronic__cif",
+      "builder__full_electronic__d12",
+      "builder__opt_sp__cif",
+      "builder__opt_sp__d12",
+      "builder__opt_sp_freq__cif",
+      "builder__opt_sp_freq__d12",
+      "builder__transport_analysis__cif",
+      "builder__transport_analysis__d12",
+      "cif2d12-FREQ@a-calc_type=FREQ",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Custom_settings",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Custom_settings-ir=True",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_+_Raman_spectra",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_spectrum",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=IR_spectrum-q_Customize_spectral_range_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure-q_Customize_supercell_size_=y-q_Select_method__1-4___1_=2",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_band_structure-q_Select_format__1-4___1_=2-q_Customize_k-point_density_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_density_of_states",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Phonon_density_of_states-q_2__INS_-_Inelastic_neutron_scattering_spectrum=2-q_Customize_supercell_size_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Raman_spectrum",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Thermodynamic_properties",
+      "cif2d12-FREQ@a-calc_type=FREQ-freq_template=Thermodynamic_properties-q_Customize_temperature_range_=y",
+      "cif2d12-FREQ@a-calc_type=FREQ-ir=True",
+      "cif2d12-FREQ@survey",
+      "cif2d12-OPT@a-dimensionality=MOLECULE",
+      "cif2d12-OPT@a-dimensionality=SLAB",
+      "cif2d12-OPT@a-functional=HSE3C",
+      "cif2d12-OPT@a-functional=PBE",
+      "cif2d12-OPT@a-functional=PBE0",
+      "cif2d12-OPT@a-functional=VBH",
+      "cif2d12-OPT@a-functional=r2SCAN",
+      "cif2d12-OPT@a-method=HF",
+      "cif2d12-OPT@a-opt_convergence=Custom",
+      "cif2d12-OPT@a-smearing=True-smear_width=0.005-fmixing=30",
+      "cif2d12-OPT@a-spin=False",
+      "cif2d12-OPT@a-tolerance=Custom",
+      "cif2d12-OPT@survey",
+      "cif2d12-SP@a-calc_type=SP",
+      "cif2d12-SP@survey",
+      "opt2d12-FREQ@a-freq_template=Custom_settings",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Calculate_thermodynamic_properties_=y-q_Configure_restart_capability_=y",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Customize_spectral_range_=y-q_Select_broadening__1-2_=2-q_Use_RAMANEXP_for_experimental_conditions_=y",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Select_method__1-3___3_=2",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_High-symmetry_points_only__quick_check_=2",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_Select_supercell_method__1-3_=2-q_Select_path_method__1-4_=2-q_Calculate_INS__Inelastic_Neutron_Scattering__spectrum_=y",
+      "opt2d12-FREQ@a-numderiv=Two_displacements_per_atom",
+      "opt2d12-FREQ@defaults",
+      "opt2d12-FREQ@survey",
+      "opt2d12-OPT@a-functional=HSE06",
+      "opt2d12-OPT@defaults",
+      "opt2d12-OPT@survey",
+      "opt2d12-SP@a-basis_keep=False",
+      "opt2d12-SP@a-fmixing=40",
+      "opt2d12-SP@a-functional=VBH",
+      "opt2d12-SP@a-spin=False",
+      "opt2d12-SP@defaults",
+      "opt2d12-SP@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-FREQ@defaults",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-FREQ@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-OPT@defaults",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-OPT@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-SP@defaults",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-SP@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-FREQ@defaults",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-FREQ@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-OPT@defaults",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-OPT@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-SP@defaults",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-SP@survey",
+      "other__graphene_slab_sp.out__opt2d12-FREQ@defaults",
+      "other__graphene_slab_sp.out__opt2d12-FREQ@survey",
+      "other__graphene_slab_sp.out__opt2d12-OPT@defaults",
+      "other__graphene_slab_sp.out__opt2d12-OPT@survey",
+      "other__graphene_slab_sp.out__opt2d12-SP@defaults",
+      "other__graphene_slab_sp.out__opt2d12-SP@survey",
+      "other__molecule.cif__cif2d12-FREQ@survey",
+      "other__molecule.cif__cif2d12-OPT@survey",
+      "other__molecule.cif__cif2d12-SP@survey",
+      "other__p1.cif__cif2d12-FREQ@survey",
+      "other__p1.cif__cif2d12-OPT@survey",
+      "other__p1.cif__cif2d12-SP@survey",
+      "other__slab.cif__cif2d12-FREQ@survey",
+      "other__slab.cif__cif2d12-OPT@survey",
+      "other__slab.cif__cif2d12-SP@survey",
+      "special__b2plyp-parent@ask",
+      "special__charge-opt2d12@ask",
+      "special__deck-parent@defaults",
+      "special__deck-parent@survey",
+      "special__gui-defaults-opt2d12@ask"
+    ],
+    "item_10": [
+      "schema@json"
+    ]
+  },
+  "cases": [
+    {
+      "id": "dimensionality-lines",
+      "kind": "constructed",
+      "call": "listed_ux_cry:convert_lines",
+      "text": "n\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "header": "Select system dimensionality:",
+        "count": 5
+      },
+      "before": [
+        "Select system dimensionality:",
+        "1. CRYSTAL - 3D periodic system",
+        "2. SLAB - 2D periodic system (surface)",
+        "3. POLYMER - 1D periodic system",
+        "4. MOLECULE - 0D non-periodic system"
+      ],
+      "expect": [
+        "Select system dimensionality:",
+        "1. 3D (bulk): CRYSTAL",
+        "2. 2D (slab): SLAB",
+        "3. 1D (polymer): POLYMER",
+        "4. 0D (molecule): MOLECULE"
+      ]
+    },
+    {
+      "id": "defaults-summary",
+      "kind": "constructed",
+      "call": "listed_ux_cry:convert_lines",
+      "text": "y",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "header": "Dimensionality: ",
+        "count": 0
+      },
+      "before": [
+        "Dimensionality: CRYSTAL (3D periodic system)"
+      ],
+      "expect": [
+        "Dimensionality: 3D (bulk) (detected): CRYSTAL"
+      ]
+    },
+    {
+      "id": "slab-deck",
+      "kind": "constructed",
+      "call": "listed_ux_cry:deck_sha",
+      "text": "n\n\n2",
+      "text_file": null,
+      "args": [],
+      "kwargs": {
+        "cif": "tests/data/ux_cry/slab.cif"
+      },
+      "before": "b588fd08ce8717ab9b9b455b004888d5293ebc30aede8df598eedb8d97933b29",
+      "expect": "b588fd08ce8717ab9b9b455b004888d5293ebc30aede8df598eedb8d97933b29",
+      "note": "2 still writes SLAB (tests/data/ux_cry/slab.cif, a BN sheet in P1)"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/codes/crystal/d12/NewCifToD12.py:2603, CRYSTALOptToD12.py:2857 (the deck writers' own 'Dimensionality:' lines)",
+      "why": "outside UX-CRY's write set (NewCifToD12 is a stop condition); they print the stored keyword; listed for the orchestrator"
+    },
+    {
+      "site": "saved option files, plans and the stored method/functional/dimensionality values",
+      "why": "they store the method, functional and dimensionality by name (d12_config.py:57-58), so they keep working and are byte-identical"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "UX-1's tip 643f05b9 (UX-CRY's base): the decks were recorded there in step 0 under tests/data/ux_cry/; tests/test_ux_cry_method.py compares every route's deck with them byte for byte"
+  }
+}

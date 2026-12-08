@@ -31,11 +31,10 @@ import pytest
 
 from conftest import REPO_ROOT, TEST_DATA
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import d12_calc_basic  # noqa: E402
-import d12_constants  # noqa: E402
-from d12_constants import (  # noqa: E402
+from mace.codes.crystal.d12 import d12_calc_basic  # noqa: E402
+from mace.codes.crystal.d12 import d12_constants  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import (  # noqa: E402
     RHOMBOHEDRAL_SPACEGROUPS,
     generate_unit_cell_line,
 )
@@ -130,7 +129,7 @@ def test_slot3_keyword_survives_a_deck_round_trip(tmp_path):
     next step of the chain and falls back to a full optimization -- the cell
     moves in a step the user pinned it for.
     """
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
     deck = tmp_path / "atomonly.d12"
     with open(deck, "w") as f:
@@ -346,7 +345,7 @@ def _select_internal(elements, monkeypatch):
     """
     seen = {}
 
-    def fake_get_user_input(prompt, options, default):
+    def fake_get_user_input(prompt, options, default, **kw):
         if "internal basis set" in prompt.lower():
             seen["options"] = dict(options)
             seen["default"] = default

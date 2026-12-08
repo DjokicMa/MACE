@@ -1,0 +1,1360 @@
+{
+ "runs": {
+  "md-SOD-10ps": {
+   "files": [
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.lmp",
+     "raw_bytes": 2415,
+     "raw_sha256": "970736ed79decaae04a8e4754112c7ab5dd985bd6a7659cf8d67845fd3732529",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.lmp",
+     "stored_bytes": 2415,
+     "stored_sha256": "970736ed79decaae04a8e4754112c7ab5dd985bd6a7659cf8d67845fd3732529",
+     "trim": null
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.data.gz",
+     "raw_bytes": 55465,
+     "raw_sha256": "75ee12951b76c30e151fed8545bfc4ee619e5211a7ed9c4de3f504de10d0f9e4",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.data",
+     "stored_bytes": 14600,
+     "stored_sha256": "33b50c6b2be5fbfb2461242a8a457e98cbc473fe5ab347f1362524b5506d8609",
+     "trim": null
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.mace.json",
+     "raw_bytes": 6050,
+     "raw_sha256": "9a2f9c84c2bdbd49ac63cd92c846be01fd7a4615d036cf0e5c15db22a5e8fe25",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.mace.json",
+     "stored_bytes": 6050,
+     "stored_sha256": "9a2f9c84c2bdbd49ac63cd92c846be01fd7a4615d036cf0e5c15db22a5e8fe25",
+     "trim": null
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.log.gz",
+     "raw_bytes": 218043,
+     "raw_sha256": "ac0f0847ebd8d3e4c362952e9ca133ebe58793f019155dd7dbebbfee6725dd7c",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.log",
+     "stored_bytes": 3747,
+     "stored_sha256": "cda4cbf1c8ac70845717cb4628b819f5bbae2e52fe4b9f3b1f396e1e409af847",
+     "trim": "1 thermo block(s) thinned; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.screen",
+     "raw_bytes": 215560,
+     "raw_sha256": "cd3054108f27d653c22e76fd9350712cdd220e8f641ef8db7e222c557b119c19",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.screen"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF-local.o",
+     "raw_bytes": 791,
+     "raw_sha256": "ff2a8e8b9eb4dfe24d5eee146098ce3e8af35eb2b7eedfc53848c3442d7b3cd6",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF-local.o",
+     "stored_bytes": 710,
+     "stored_sha256": "1983a506c15a683e06e74802e8ddb261fcd1f1a960d0ee35db8b36056dcfdd69",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.data.gz",
+     "raw_bytes": 79726,
+     "raw_sha256": "31c668a7eb56edad6dcfd5b5eb09a0d0da3e3a2f1625192773ac7768ffb2002c",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.data",
+     "stored_bytes": 31015,
+     "stored_sha256": "e2325e040d612cf20826ce31acaa4fe9781270b911d9eec4f6b57681efabc05e",
+     "trim": null
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 34712,
+     "raw_sha256": "6bc6d8ea4477ab00b7df79ab13798f2ef9238a5c8c880303e2d93cda8458b3a9",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 16706,
+     "stored_sha256": "885d3c2d0d064fa977e1b151c3d580a193f16f658c6355181b7fa67ecacae8c7",
+     "trim": null
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.lammpstrj.gz",
+     "raw_bytes": 19087210,
+     "raw_sha256": "45fbbe13adde08a82c3f69fedb1de476d97e033ecf13b986d23d1357d2ba8494",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.lammpstrj",
+     "stored_bytes": 10637,
+     "stored_sha256": "e5494d26d6219d597181491ced3470c2dee7de7d7c124fbda20a2a666e129a6b",
+     "trim": "1001 frames, 2 kept (frame indices [0, 1000])"
+    }
+   ],
+   "name": "SOD_md_lmp_nvt298p15K_UFF4MOF"
+  },
+  "md-SOD-10ps-gpu2": {
+   "files": [
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.lmp",
+     "raw_bytes": 2415,
+     "raw_sha256": "970736ed79decaae04a8e4754112c7ab5dd985bd6a7659cf8d67845fd3732529",
+     "same_as": "md-SOD-10ps/SOD_md_lmp_nvt298p15K_UFF4MOF.lmp",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.lmp"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.data",
+     "raw_bytes": 55465,
+     "raw_sha256": "75ee12951b76c30e151fed8545bfc4ee619e5211a7ed9c4de3f504de10d0f9e4",
+     "same_as": "md-SOD-10ps/SOD_md_lmp_nvt298p15K_UFF4MOF.data.gz",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.data"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.mace.json",
+     "raw_bytes": 6050,
+     "raw_sha256": "9a2f9c84c2bdbd49ac63cd92c846be01fd7a4615d036cf0e5c15db22a5e8fe25",
+     "same_as": "md-SOD-10ps/SOD_md_lmp_nvt298p15K_UFF4MOF.mace.json",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.mace.json"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.log.gz",
+     "raw_bytes": 218396,
+     "raw_sha256": "cfcd1be33d6641ac0c11daf6b27c458e1f6eec2d57b4d85a17cb9ed3f5e2813a",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.log",
+     "stored_bytes": 3849,
+     "stored_sha256": "27fc22b82a4834c887709f76aba8010160286561cbecd2c40c8b454deec771ed",
+     "trim": "1 thermo block(s) thinned; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.screen.gz",
+     "raw_bytes": 216181,
+     "raw_sha256": "fd96a58974e444716a687805fd1de51456612541421f7bb8b49fe87e5555e3dc",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.screen",
+     "stored_bytes": 3077,
+     "stored_sha256": "b288dad2d13631cce0340456954bcd4c54dd27a61c6dcb1937218966d34bc570",
+     "trim": "1 thermo block(s) thinned"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF-local.o",
+     "raw_bytes": 816,
+     "raw_sha256": "915feeffdd77b7bd46dbb52b6707e7b22c84b48a86cf3d12b9c671deebba29ab",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF-local.o",
+     "stored_bytes": 735,
+     "stored_sha256": "2460f58fdb037d5acb0cb925f54fcbf5e25360a2c21d99049a93d37810873d87",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "1 MB budget; raw in the hand-off tarball",
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.data",
+     "raw_bytes": 79702,
+     "raw_sha256": "f0ef9a8709900346a4c8984e57558e38b6505df35684c0a0451813c4699522fc",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.data"
+    },
+    {
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 34664,
+     "raw_sha256": "2e68d3172a1fd10597ff6176f152b0ae48d04e49578e886f51b34995b54a7b81",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 16691,
+     "stored_sha256": "5863bbd85f32e76ee79a91e6dfe3f57e652893bd54e33793b18789f55b84b7f0",
+     "trim": null
+    },
+    {
+     "dropped": "1 MB budget; raw in the hand-off tarball",
+     "file": "SOD_md_lmp_nvt298p15K_UFF4MOF.lammpstrj",
+     "raw_bytes": 19069899,
+     "raw_sha256": "06c88c406b566b6602cb4a24b8b617b810b54b076f26ed976a14671f55881300",
+     "source": "SOD_md_lmp_nvt298p15K_UFF4MOF.lammpstrj"
+    }
+   ],
+   "name": "SOD_md_lmp_nvt298p15K_UFF4MOF"
+  },
+  "md-diamond-10ps": {
+   "files": [
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF.lmp",
+     "raw_bytes": 2220,
+     "raw_sha256": "a500a29887463aadbff81688b0b7194ee8ba1f354149b8293cdd4cc75aefe164",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF.lmp",
+     "stored_bytes": 2220,
+     "stored_sha256": "a500a29887463aadbff81688b0b7194ee8ba1f354149b8293cdd4cc75aefe164",
+     "trim": null
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF.data.gz",
+     "raw_bytes": 141855,
+     "raw_sha256": "992fca60587817dd591447fd593eacee6c0549aaef63c0ad7a62cb7e0dfd1063",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF.data",
+     "stored_bytes": 32993,
+     "stored_sha256": "c086ee9a875b3788af783978253d075fadfc2b73b565b7596d320f45aceec4e9",
+     "trim": null
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF.mace.json",
+     "raw_bytes": 5856,
+     "raw_sha256": "c2beb56483297b84afbbe4458e5d503682874c8327b68387269aa2e3fd35eb20",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF.mace.json",
+     "stored_bytes": 5856,
+     "stored_sha256": "c2beb56483297b84afbbe4458e5d503682874c8327b68387269aa2e3fd35eb20",
+     "trim": null
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF.log.gz",
+     "raw_bytes": 213112,
+     "raw_sha256": "b07679d8a8b3e8bb5ed82f953be607e1f505647e5731723e316b39f5445cb349",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF.log",
+     "stored_bytes": 3769,
+     "stored_sha256": "203977ba2a027debb4bc0d74821653574c24110d25a106bb480b9115d745d268",
+     "trim": "1 thermo block(s) thinned; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF.screen",
+     "raw_bytes": 210808,
+     "raw_sha256": "979457b3eb87c798c12f2d7ab2a2658de6f50535444e040a0e0cdd5baee3cd45",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF.screen"
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF-local.o",
+     "raw_bytes": 815,
+     "raw_sha256": "2c1dc29bf28374d8ef750560a6f4db12c90f5fc08957ee8d933457d8769f5836",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF-local.o",
+     "stored_bytes": 734,
+     "stored_sha256": "9eb29e122b7d6a681444d2cc1a2b5af150b5b486cc183bcb55e14f7e1e5c348f",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF_final.data.gz",
+     "raw_bytes": 160063,
+     "raw_sha256": "dd9718ab6f987fe81ffca9cbb1d793ce10abc83f2f967fb73408fb98cbdb859b",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF_final.data",
+     "stored_bytes": 46793,
+     "stored_sha256": "1d2f2ccc05f1960edb4beb7e549c8b95159ae64b30aee6e0467846b4a4a530f3",
+     "trim": null
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 29901,
+     "raw_sha256": "63672c83579ee75cffda0ded57520438ecf3fee40ea8579b4ed55c394bfa448d",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 14443,
+     "stored_sha256": "e69a37847b2a4bc59867ce3ce2234faff6980f2c1aad2afbfc7d07357b253ed5",
+     "trim": null
+    },
+    {
+     "file": "diamond_md_lmp_nvt298p15K_UFF4MOF.lammpstrj.gz",
+     "raw_bytes": 16506813,
+     "raw_sha256": "d9f96faddc70f9775a39e8addf2fcaaec6b4f2a80c4d2994498f7cf6478ce9f5",
+     "source": "diamond_md_lmp_nvt298p15K_UFF4MOF.lammpstrj",
+     "stored_bytes": 9607,
+     "stored_sha256": "ba98c7a0403d29e55ccbd90437193a6a7388e3c947eeed87b8413d39850c91c9",
+     "trim": "1001 frames, 2 kept (frame indices [0, 1000])"
+    }
+   ],
+   "name": "diamond_md_lmp_nvt298p15K_UFF4MOF"
+  },
+  "opt-EC": {
+   "files": [
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF.lmp",
+     "raw_bytes": 3214,
+     "raw_sha256": "2c2c076080c412f8da5135d82a82915628381fa29db7c79969ab4d112739c93c",
+     "source": "EC_ff_lmp_opt_UFF4MOF.lmp",
+     "stored_bytes": 3214,
+     "stored_sha256": "2c2c076080c412f8da5135d82a82915628381fa29db7c79969ab4d112739c93c",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF.data",
+     "raw_bytes": 1511,
+     "raw_sha256": "e755eecff5ebe83c7c0222674f587501fa06cfa5c3ebcc4e2c63a780f6e3637f",
+     "source": "EC_ff_lmp_opt_UFF4MOF.data",
+     "stored_bytes": 1511,
+     "stored_sha256": "e755eecff5ebe83c7c0222674f587501fa06cfa5c3ebcc4e2c63a780f6e3637f",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF.mace.json",
+     "raw_bytes": 3760,
+     "raw_sha256": "26400ea9b1c1d59d085fa44d9df9c02c61c4c26914042608c0906de9f60bec8c",
+     "source": "EC_ff_lmp_opt_UFF4MOF.mace.json",
+     "stored_bytes": 3760,
+     "stored_sha256": "26400ea9b1c1d59d085fa44d9df9c02c61c4c26914042608c0906de9f60bec8c",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF.log.gz",
+     "raw_bytes": 9936,
+     "raw_sha256": "ce7b62f6a1bf7be455ccf8e0eb919d3941c6d4c7b2b2d642266ae9f9432f0573",
+     "source": "EC_ff_lmp_opt_UFF4MOF.log",
+     "stored_bytes": 3303,
+     "stored_sha256": "180f4372a081a4f8fba2ced39158bac42011ec745b6263f24a9c4f1511d3cf67",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "EC_ff_lmp_opt_UFF4MOF.screen",
+     "raw_bytes": 6664,
+     "raw_sha256": "87ddbc0390bc40b8c0f2add2e192a127a500d5fc040c099cc150b0061c98b3c3",
+     "source": "EC_ff_lmp_opt_UFF4MOF.screen"
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF-local.o",
+     "raw_bytes": 752,
+     "raw_sha256": "c1231bd3669efd2418b6d5b68915324e9e2f8471ac7d85fd3246e72bfbbe96e8",
+     "source": "EC_ff_lmp_opt_UFF4MOF-local.o",
+     "stored_bytes": 671,
+     "stored_sha256": "b42eba01b65e976d69af2679a14fe97b6d19c3888e90da538a0c330ebf05fbff",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF_final.data",
+     "raw_bytes": 1740,
+     "raw_sha256": "f274667350c36a41773c0f23432b1638600bcb6bea227099d04acf42b940afe2",
+     "source": "EC_ff_lmp_opt_UFF4MOF_final.data",
+     "stored_bytes": 1740,
+     "stored_sha256": "f274667350c36a41773c0f23432b1638600bcb6bea227099d04acf42b940afe2",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 1505,
+     "raw_sha256": "84cb8391e3745177e32567ef8debcc66817d2495f38f7b14ef5e612eefdb0ff2",
+     "source": "EC_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 1505,
+     "stored_sha256": "84cb8391e3745177e32567ef8debcc66817d2495f38f7b14ef5e612eefdb0ff2",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "raw_bytes": 7324,
+     "raw_sha256": "17c4e8e7ece5b006ed33fbd7cdd805e04cce9496e252fe86e58cf79a04d14faf",
+     "source": "EC_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "stored_bytes": 7324,
+     "stored_sha256": "17c4e8e7ece5b006ed33fbd7cdd805e04cce9496e252fe86e58cf79a04d14faf",
+     "trim": null
+    }
+   ],
+   "name": "EC_ff_lmp_opt_UFF4MOF"
+  },
+  "opt-SOD": {
+   "files": [
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF.lmp",
+     "raw_bytes": 2066,
+     "raw_sha256": "50f8cbb9927424c17ee4ff383e76b7fd80f8d7facb445651287cb61ddc0bc756",
+     "source": "SOD_ff_lmp_opt_UFF4MOF.lmp",
+     "stored_bytes": 2066,
+     "stored_sha256": "50f8cbb9927424c17ee4ff383e76b7fd80f8d7facb445651287cb61ddc0bc756",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF.data.gz",
+     "raw_bytes": 55458,
+     "raw_sha256": "fc7986d84aa08b46bce0bffb7d029519ae9883656a2e844933e8a936cceb026e",
+     "source": "SOD_ff_lmp_opt_UFF4MOF.data",
+     "stored_bytes": 14593,
+     "stored_sha256": "c0de8d739ee4df03d3e16daf5a5dce8d094ba6d597a4317ea53021aa07b41ca6",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF.mace.json",
+     "raw_bytes": 5661,
+     "raw_sha256": "4f48aae92e1c5cd6576c5efc7446f232fd2bca18521a97de54731952224b963a",
+     "source": "SOD_ff_lmp_opt_UFF4MOF.mace.json",
+     "stored_bytes": 5661,
+     "stored_sha256": "4f48aae92e1c5cd6576c5efc7446f232fd2bca18521a97de54731952224b963a",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF.log",
+     "raw_bytes": 8185,
+     "raw_sha256": "8719f4a26ae4bc3b1137d2007326dd8305a38bbfffea2f9e450949baad672a95",
+     "source": "SOD_ff_lmp_opt_UFF4MOF.log",
+     "stored_bytes": 8161,
+     "stored_sha256": "495bb63c0384011fa5936f9152a2ac40f5b2725804b782ff91555bd2f6a4dbb5",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "SOD_ff_lmp_opt_UFF4MOF.screen",
+     "raw_bytes": 6056,
+     "raw_sha256": "462fd32992167462ada7620a370eb99d3db813174233f72d34af7fa6f11a17ca",
+     "source": "SOD_ff_lmp_opt_UFF4MOF.screen"
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF-local.o",
+     "raw_bytes": 758,
+     "raw_sha256": "ad6923439604d2589024751e6b9af62864c8390c2c78a70ade7b97d38ca76fbf",
+     "source": "SOD_ff_lmp_opt_UFF4MOF-local.o",
+     "stored_bytes": 677,
+     "stored_sha256": "faf4e84ed21d557ea82bea665d93caab8c1d555f1111884f0f7438a4fca49a05",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_final.data.gz",
+     "raw_bytes": 64901,
+     "raw_sha256": "c03e0fdfa9d1ff0f5a9b2173196da0bd1191f6af71a5b5c84328f6cc0958649c",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_final.data",
+     "stored_bytes": 18526,
+     "stored_sha256": "7d2b6b03a5e517d06a152c9ffa6a205e43d518b93640f25454489c74d8bb039a",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 37459,
+     "raw_sha256": "7df35e32241a1b5dd5343daf9b16263d9c6d05eb20bae93e46170bae7a5ead3c",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 12091,
+     "stored_sha256": "6e8fbda69cf7414751e4acc48151076ef1ae2b3b62acbfa0a9ef4ecd1a3df645",
+     "trim": null
+    },
+    {
+     "dropped": "1 MB budget; raw in the hand-off tarball",
+     "file": "SOD_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "raw_bytes": 69867,
+     "raw_sha256": "d7c82f0b7a00d43a1876a0035c62f78d50a6b38f2d49149a5c8cb3ec471d35ed",
+     "source": "SOD_ff_lmp_opt_UFF4MOF.lammpstrj"
+    }
+   ],
+   "name": "SOD_ff_lmp_opt_UFF4MOF"
+  },
+  "opt-SOD-boxrelax-maxiter10": {
+   "files": [
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.lmp",
+     "raw_bytes": 2687,
+     "raw_sha256": "39e073afbc6a34576bc3bebbafae8a0f18340e88fa749485d4f07ca7b4f70266",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.lmp",
+     "stored_bytes": 2687,
+     "stored_sha256": "39e073afbc6a34576bc3bebbafae8a0f18340e88fa749485d4f07ca7b4f70266",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.data.gz",
+     "raw_bytes": 55467,
+     "raw_sha256": "383db1d9b683017ff724dda04634b6b8fdba1ecd8d19fbeb8f661031b88cef22",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.data",
+     "stored_bytes": 14605,
+     "stored_sha256": "d1a082188f198528393053867015b4d2eb798471689bffb96ce93fed0c22b488",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.mace.json",
+     "raw_bytes": 5740,
+     "raw_sha256": "f6ee99c44fc8bc01c93e30d0e448542b41ed3b3ecc6eecef6ca90f9ec3585baf",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.mace.json",
+     "stored_bytes": 5740,
+     "stored_sha256": "f6ee99c44fc8bc01c93e30d0e448542b41ed3b3ecc6eecef6ca90f9ec3585baf",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.log.gz",
+     "raw_bytes": 14490,
+     "raw_sha256": "02fb0fa9b9b5689626e3a72e0335e945b0bc9ddb0854920a02d88b726d39c78d",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.log",
+     "stored_bytes": 4786,
+     "stored_sha256": "5cc2b3fcb22731947f636ac1f30431aa006a6f019303f65fed5b466e2f44cea8",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.screen.gz",
+     "raw_bytes": 11744,
+     "raw_sha256": "0c7f2ac46edc500358769f2eff7990ed12bac8b357e3e58ed909b8c82eb33248",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.screen",
+     "stored_bytes": 3843,
+     "stored_sha256": "c71ebbb6018c7cc2264a17eb32a536f3fa265f0e036f1e60c402f1b4d2646f44",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax-local.o",
+     "raw_bytes": 878,
+     "raw_sha256": "0b339d25195773be86a8ce71984111ee2e53c77984898a3cea217d0e6a4f6e76",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax-local.o",
+     "stored_bytes": 797,
+     "stored_sha256": "a38bb6f8342b84c45745bb46e7c4477e6a48156f1ff0d9a5bddb1a383dc801c0",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax_final.data.gz",
+     "raw_bytes": 65105,
+     "raw_sha256": "ba0d5cc23bf02281d3db08839b868e1665162a4ffcb0fd591ca8af65bc923680",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax_final.data",
+     "stored_bytes": 15761,
+     "stored_sha256": "86e0ad6602428bfb6fcfa767470983925f17f672b6a2f4c1243e7bed0b1fdf6e",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj.gz",
+     "raw_bytes": 35551,
+     "raw_sha256": "41a1fb24fcf866e4cc634355bb144d3b646b141624d8cc247fc719f7dd251598",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj",
+     "stored_bytes": 7067,
+     "stored_sha256": "c0570757b8c6d762afb004fe76809cf3d39ccdfc15c9a8cd81255f6c528cc7cb",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj.gz",
+     "raw_bytes": 732297,
+     "raw_sha256": "567f1ca1c68aa9fec196198142105fef1697e665435184dbede01d756653dde0",
+     "source": "SOD_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj",
+     "stored_bytes": 13541,
+     "stored_sha256": "716bf2d9257b3d58557596af316736fe99d2de2e27697515360ca68508a61945",
+     "trim": "21 frames, 2 kept (frame indices [0, 20])"
+    }
+   ],
+   "name": "SOD_ff_lmp_opt_UFF4MOF_boxrelax"
+  },
+  "opt-diamond": {
+   "files": [
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF.lmp",
+     "raw_bytes": 1871,
+     "raw_sha256": "b1a468aea1281a050caa5d66183b070d3d0fdd7f4fe205f8acabf9cf734ec86c",
+     "source": "diamond_ff_lmp_opt_UFF4MOF.lmp",
+     "stored_bytes": 1871,
+     "stored_sha256": "b1a468aea1281a050caa5d66183b070d3d0fdd7f4fe205f8acabf9cf734ec86c",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF.data.gz",
+     "raw_bytes": 141848,
+     "raw_sha256": "583957ab4686639cfdf470543dc226d3f10de8a81526920b3941ce2526fb367e",
+     "source": "diamond_ff_lmp_opt_UFF4MOF.data",
+     "stored_bytes": 32988,
+     "stored_sha256": "007d6d78ea2c3ce9dc3b0781f261f1e7b86308b1a27f3e710ce8f520f2a3cdb4",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF.mace.json",
+     "raw_bytes": 5467,
+     "raw_sha256": "f0418d9c0e8f164b97653d40834a4d6869a8ef3d07d916520728307bed3b9e82",
+     "source": "diamond_ff_lmp_opt_UFF4MOF.mace.json",
+     "stored_bytes": 5467,
+     "stored_sha256": "f0418d9c0e8f164b97653d40834a4d6869a8ef3d07d916520728307bed3b9e82",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF.log",
+     "raw_bytes": 8126,
+     "raw_sha256": "c52ed7dc1b849f1b659afa23a6541bf4f6eb4298aded20b064c52f8e8e254f6f",
+     "source": "diamond_ff_lmp_opt_UFF4MOF.log",
+     "stored_bytes": 8102,
+     "stored_sha256": "0a33f42afcc424e490c81c6927dbe7d9e999152cb67f847246e1b8e3fc6c3bcc",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "diamond_ff_lmp_opt_UFF4MOF.screen",
+     "raw_bytes": 6176,
+     "raw_sha256": "c527eaaee7c42a5cd224d6ac912687039e47b00bb9b6b05e3edd96c854715f50",
+     "source": "diamond_ff_lmp_opt_UFF4MOF.screen"
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF-local.o",
+     "raw_bytes": 782,
+     "raw_sha256": "ea21e7d909240b514619e645e2c5804858c3bbe80fd4b404f7bd5e155bfa7d68",
+     "source": "diamond_ff_lmp_opt_UFF4MOF-local.o",
+     "stored_bytes": 701,
+     "stored_sha256": "e38d82efad85b496c535b28ceaaaef701b13297f3fa5df22b937d8f89822e5a0",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_final.data.gz",
+     "raw_bytes": 147247,
+     "raw_sha256": "dd69701cb2c2f06a9e0b5b85b234f84c7b23d8f9ec4623e1a5a401baeb7992f8",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_final.data",
+     "stored_bytes": 34418,
+     "stored_sha256": "f499a170cd5556691fc0e78d0fcb5aa64558a9b90a6742c7bdc1bbf24c78b7a9",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 32525,
+     "raw_sha256": "40562dfcc83aa1a5eb220aedc04000b88d23e7d08fe0581fde9a4905b959f059",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 10113,
+     "stored_sha256": "4d6a1c0c453de3c9780a1cee68259b91ba635f5b4926049b49a1d47673a48d07",
+     "trim": null
+    },
+    {
+     "dropped": "1 MB budget; raw in the hand-off tarball",
+     "file": "diamond_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "raw_bytes": 64683,
+     "raw_sha256": "7b3693ff748b8759aca5bfb56160aa2c9261d815bb5b71973e00dd8e17fe6a57",
+     "source": "diamond_ff_lmp_opt_UFF4MOF.lammpstrj"
+    }
+   ],
+   "name": "diamond_ff_lmp_opt_UFF4MOF"
+  },
+  "opt-diamond-boxrelax": {
+   "files": [
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.lmp",
+     "raw_bytes": 2498,
+     "raw_sha256": "2643218d52a4157d0ce8e9e16b8ece039863f2ccaf5015fa07f7a127fddc81c2",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.lmp",
+     "stored_bytes": 2498,
+     "stored_sha256": "2643218d52a4157d0ce8e9e16b8ece039863f2ccaf5015fa07f7a127fddc81c2",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.data.gz",
+     "raw_bytes": 141857,
+     "raw_sha256": "3e36342e3c5ddcf6d597964c1fe4e34261223f7d49bb5741b829c530cdbfa446",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.data",
+     "stored_bytes": 32999,
+     "stored_sha256": "d6c77042e8fa0bfbcef6ff21988877c0d2767d39a33aeac0dac3453d36b57470",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.mace.json",
+     "raw_bytes": 5567,
+     "raw_sha256": "32cac8256b14b4d6986466fbf0dc5e2eb1ed8ae548ee56121a91a486304ed756",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.mace.json",
+     "stored_bytes": 5567,
+     "stored_sha256": "32cac8256b14b4d6986466fbf0dc5e2eb1ed8ae548ee56121a91a486304ed756",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.log.gz",
+     "raw_bytes": 11642,
+     "raw_sha256": "2cda0a9807e8ed124968663679e42d05b7c4ccb797f9a55bebc01d92d690f172",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.log",
+     "stored_bytes": 3911,
+     "stored_sha256": "74889fae644b875c4291be317eb0791b0c4c68f15a891b194b7352599e5cb828",
+     "trim": "1 thermo block(s) thinned; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.screen",
+     "raw_bytes": 9031,
+     "raw_sha256": "0ccd95979b6829f0a237bd82d65562c55b5a6e9c05bdc0300ce6e62f7cda8142",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.screen"
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax-local.o",
+     "raw_bytes": 836,
+     "raw_sha256": "201b9a9116c9a882e56662a5bd56060855829934c167e071c19ab95dc49df383",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax-local.o",
+     "stored_bytes": 755,
+     "stored_sha256": "7f7062cb50cae9e2186ddc0e78ebd5d3eb21c1555162d66915ee2ed1b3688697",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax_final.data.gz",
+     "raw_bytes": 147371,
+     "raw_sha256": "5dee3dc8370c0870bc4dc04d3eccb42b1d3cd0c76063582952788287d1e5a231",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax_final.data",
+     "stored_bytes": 36051,
+     "stored_sha256": "74988c850c7f90a14208ddb7f3f531ff7e01482d03597d80f16d00ed1d2c2330",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj.gz",
+     "raw_bytes": 32544,
+     "raw_sha256": "8486e51bd6aa4f6c2fc0a62a1f5fc62b4aea596675622481624bebc9fb996b3b",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj",
+     "stored_bytes": 8419,
+     "stored_sha256": "741c0bd6fae3d85eed3148c20890495b6db9f7a7a8b2f47d09957cef6a1b2ada",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj.gz",
+     "raw_bytes": 541149,
+     "raw_sha256": "c7e8551d6ef8e937f8468b9a344b21a24222711301a11594d06780cbb58f8fd7",
+     "source": "diamond_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj",
+     "stored_bytes": 18406,
+     "stored_sha256": "acce8b21d654891a247c4c814503099654351180429662a9b70797bd5c9b4eeb",
+     "trim": "17 frames, 2 kept (frame indices [0, 16])"
+    }
+   ],
+   "name": "diamond_ff_lmp_opt_UFF4MOF_boxrelax"
+  },
+  "opt-hBN": {
+   "files": [
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF.lmp",
+     "raw_bytes": 2050,
+     "raw_sha256": "8e22b0cac8f1bd158821c7065d9194c99a6f9f07ccca6d6528b5233ea6c0a13e",
+     "source": "hBN_ff_lmp_opt_UFF4MOF.lmp",
+     "stored_bytes": 2050,
+     "stored_sha256": "8e22b0cac8f1bd158821c7065d9194c99a6f9f07ccca6d6528b5233ea6c0a13e",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF.data.gz",
+     "raw_bytes": 10960,
+     "raw_sha256": "1cb0705c484e9ac1d7515c24b3a19a4e44888e586c80dd47803eef461a15d36d",
+     "source": "hBN_ff_lmp_opt_UFF4MOF.data",
+     "stored_bytes": 3362,
+     "stored_sha256": "613961e1bbf01216b58465515469673d25f62caea92a71140b86cff1f0ecdb64",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF.mace.json",
+     "raw_bytes": 3839,
+     "raw_sha256": "ac0e97bf5be33a8b204207fd9925809a47dec08f675723073d2e0d7b9ad2c924",
+     "source": "hBN_ff_lmp_opt_UFF4MOF.mace.json",
+     "stored_bytes": 3839,
+     "stored_sha256": "ac0e97bf5be33a8b204207fd9925809a47dec08f675723073d2e0d7b9ad2c924",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF.log.gz",
+     "raw_bytes": 8248,
+     "raw_sha256": "169f6a714ed6767e2f6c29c0bdc2f8349dd43a0cf39f7aacfe5924f2081458c1",
+     "source": "hBN_ff_lmp_opt_UFF4MOF.log",
+     "stored_bytes": 2602,
+     "stored_sha256": "f63d64275be902affff898c363a00e396dac7cb9af93d59549ca0bb53e780cab",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "hBN_ff_lmp_opt_UFF4MOF.screen",
+     "raw_bytes": 6135,
+     "raw_sha256": "cfb9629c29769448695b811ab31e20ebe6c7d8857ddb9465836085ad6a689ad0",
+     "source": "hBN_ff_lmp_opt_UFF4MOF.screen"
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF-local.o",
+     "raw_bytes": 758,
+     "raw_sha256": "66650ea85e323e0d351c02312dfdd0f8c219bbe7e8d15ad06256e18ed1308240",
+     "source": "hBN_ff_lmp_opt_UFF4MOF-local.o",
+     "stored_bytes": 677,
+     "stored_sha256": "36d5b9809a7422385d995fa26f412131039675274edc294c71cd6ce155ad107e",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_final.data.gz",
+     "raw_bytes": 11830,
+     "raw_sha256": "d72d2043663725ca714465213fcd4eece299b1ed2a5c7036c01cb96b1d13383f",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_final.data",
+     "stored_bytes": 3540,
+     "stored_sha256": "d920c80a22a2fb051f318c8bf02b1c7d51c46c3671f25dbb55b3c24b4ddf5181",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 4636,
+     "raw_sha256": "e7981f9b548ad39a59a2c558e2206bbe229be7e9baf3527fc278aaf399c315be",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 4636,
+     "stored_sha256": "e7981f9b548ad39a59a2c558e2206bbe229be7e9baf3527fc278aaf399c315be",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF.lammpstrj.gz",
+     "raw_bytes": 9567,
+     "raw_sha256": "3e05fd040fc88bb3d3354ba42436e3a78141b90e479527193539fc60510a83fe",
+     "source": "hBN_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "stored_bytes": 2896,
+     "stored_sha256": "f51c8775057fd56ffd1b65bf3ea4bca9ae1a7417b07837bf8a42db88a18d1afb",
+     "trim": null
+    }
+   ],
+   "name": "hBN_ff_lmp_opt_UFF4MOF"
+  },
+  "opt-hBN-boxrelax": {
+   "files": [
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.lmp",
+     "raw_bytes": 2564,
+     "raw_sha256": "dd34864f3afe7b2875d45394a347a19a7ee40ea7f43749a078fd86dd6c01e108",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.lmp",
+     "stored_bytes": 2564,
+     "stored_sha256": "dd34864f3afe7b2875d45394a347a19a7ee40ea7f43749a078fd86dd6c01e108",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.data.gz",
+     "raw_bytes": 10969,
+     "raw_sha256": "5e6320d8fcb34995931a4560c933c5ac3b5696e34b7e00b6799bbd70c5bb244f",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.data",
+     "stored_bytes": 3372,
+     "stored_sha256": "f3ebb106dba9000794db08b55bf569fb6108f51ad597d6c2357058ef6e97d20a",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.mace.json",
+     "raw_bytes": 3939,
+     "raw_sha256": "0fd66573553534c7e8971a2b0c0510e95822b622802c97a40fbc5ddd9e1f3071",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.mace.json",
+     "stored_bytes": 3939,
+     "stored_sha256": "0fd66573553534c7e8971a2b0c0510e95822b622802c97a40fbc5ddd9e1f3071",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.log.gz",
+     "raw_bytes": 10461,
+     "raw_sha256": "8f0246d31d62874c86fa456625075b8e8cd40dcd8c65bd4baeff70f1a42eb430",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.log",
+     "stored_bytes": 3753,
+     "stored_sha256": "960b0c0eb740d57c935a99b0f27ac5b239474beed3475147843ad0d9e9883a2b",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.screen",
+     "raw_bytes": 7799,
+     "raw_sha256": "a6dc484b75d50f2432a967c382cec43173973b77770baa6c251845ab6c333256",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.screen"
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax-local.o",
+     "raw_bytes": 812,
+     "raw_sha256": "8ffc8f88b133647ff6050c5c25732378702b82158609800e772b440500060853",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax-local.o",
+     "stored_bytes": 731,
+     "stored_sha256": "17d25e703e07b8fd43eac1324719c146ff2a6ec6c4e06e1c63f73dd9587e834b",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax_final.data.gz",
+     "raw_bytes": 11958,
+     "raw_sha256": "1aca1dcfa17d87fdc5ca25cc79337c479c27fb690cc3552c6bbd33ed13f18a53",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax_final.data",
+     "stored_bytes": 3835,
+     "stored_sha256": "9852fb159595aee76eea084a5b7af34b165f3ec088082f73d994c10f641a9b9f",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj",
+     "raw_bytes": 4972,
+     "raw_sha256": "531c4ef241d3c4cedd8030f6f599494f6b06175bf690669dc52e974225cf0388",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax_final.lammpstrj",
+     "stored_bytes": 4972,
+     "stored_sha256": "531c4ef241d3c4cedd8030f6f599494f6b06175bf690669dc52e974225cf0388",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj.gz",
+     "raw_bytes": 49718,
+     "raw_sha256": "35a2a9e4dd591a808b0d0b0aedc8dbe88e77460b69787c3efe28b62ed359b62e",
+     "source": "hBN_ff_lmp_opt_UFF4MOF_boxrelax.lammpstrj",
+     "stored_bytes": 12973,
+     "stored_sha256": "3dd824a322731fe6935b7340ae4528dbb4a1de43344c0828c207172d1d642b55",
+     "trim": null
+    }
+   ],
+   "name": "hBN_ff_lmp_opt_UFF4MOF_boxrelax"
+  },
+  "opt-polyacetylene": {
+   "files": [
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF.lmp",
+     "raw_bytes": 2271,
+     "raw_sha256": "fc9f8062981cd7bdd23f45b692b14e566a47ec8511dbd791646779d46f3f50f9",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF.lmp",
+     "stored_bytes": 2271,
+     "stored_sha256": "fc9f8062981cd7bdd23f45b692b14e566a47ec8511dbd791646779d46f3f50f9",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF.data",
+     "raw_bytes": 1927,
+     "raw_sha256": "7d21d579405ddf81abe7cc43b1eb539b352c95bb5bbc5319bd71dd7f8592c9c0",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF.data",
+     "stored_bytes": 1927,
+     "stored_sha256": "7d21d579405ddf81abe7cc43b1eb539b352c95bb5bbc5319bd71dd7f8592c9c0",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF.mace.json",
+     "raw_bytes": 3546,
+     "raw_sha256": "6e290d60e9e24e0c1a5fb3cb29d6b7c6c284df5c0a175ac49693b577eaa0c02d",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF.mace.json",
+     "stored_bytes": 3546,
+     "stored_sha256": "6e290d60e9e24e0c1a5fb3cb29d6b7c6c284df5c0a175ac49693b577eaa0c02d",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF.log.gz",
+     "raw_bytes": 8416,
+     "raw_sha256": "defe75791f0c616c7789020f044d0784399d9e8431bb5b2fd3a41e0c091b948a",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF.log",
+     "stored_bytes": 2683,
+     "stored_sha256": "8e9ea6e088f3daf87be0ddb8d2edc56a32adf517f49f978320e4cd49f54ac237",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF.screen",
+     "raw_bytes": 6042,
+     "raw_sha256": "57417d7f73fdb967f1a63f0089c5490e0724fa000f35a11b6826948eb71684ac",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF.screen"
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF-local.o",
+     "raw_bytes": 818,
+     "raw_sha256": "a04d64d880accf6e63eb917b382f98cf8ae569371298d3345a3c231d412de1ca",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF-local.o",
+     "stored_bytes": 737,
+     "stored_sha256": "71dc5f52710f68354a8efbeae82353720417e35fca1963f084d93f6aeff92576",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF_final.data",
+     "raw_bytes": 2347,
+     "raw_sha256": "3a9938fdf20c70f569177736b5aabae201e5461d62484bf14daa9502ed9e11c6",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF_final.data",
+     "stored_bytes": 2347,
+     "stored_sha256": "3a9938fdf20c70f569177736b5aabae201e5461d62484bf14daa9502ed9e11c6",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 1738,
+     "raw_sha256": "99894050646443513488f5d5172e9f0666d72eda8899ea8877a936d96f18fc42",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 1738,
+     "stored_sha256": "99894050646443513488f5d5172e9f0666d72eda8899ea8877a936d96f18fc42",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "raw_bytes": 3253,
+     "raw_sha256": "4632c31ddaf6a3a5e9f0b77fc8fd0b6f8fa6a097dee22826937d696b0032a040",
+     "source": "polyacetylene_ff_lmp_opt_UFF4MOF.lammpstrj",
+     "stored_bytes": 3253,
+     "stored_sha256": "4632c31ddaf6a3a5e9f0b77fc8fd0b6f8fa6a097dee22826937d696b0032a040",
+     "trim": null
+    }
+   ],
+   "name": "polyacetylene_ff_lmp_opt_UFF4MOF"
+  },
+  "sp-EC": {
+   "files": [
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.lmp",
+     "raw_bytes": 2565,
+     "raw_sha256": "d1cdb25a2a2683b00ab77855697df452598bbc5683700d90d48ce3934072c4d7",
+     "source": "EC_ff_lmp_sp_UFF4MOF.lmp",
+     "stored_bytes": 2565,
+     "stored_sha256": "d1cdb25a2a2683b00ab77855697df452598bbc5683700d90d48ce3934072c4d7",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.data",
+     "raw_bytes": 1510,
+     "raw_sha256": "89d67cebeb77570671b2240e94b1a70cd5f18465f071853e9d65c65bbb2b68a8",
+     "source": "EC_ff_lmp_sp_UFF4MOF.data",
+     "stored_bytes": 1510,
+     "stored_sha256": "89d67cebeb77570671b2240e94b1a70cd5f18465f071853e9d65c65bbb2b68a8",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.mace.json",
+     "raw_bytes": 2989,
+     "raw_sha256": "c295ff81ffb04732c653da8637821621220832037883e6f35dde53f6eb0ad9c7",
+     "source": "EC_ff_lmp_sp_UFF4MOF.mace.json",
+     "stored_bytes": 2989,
+     "stored_sha256": "c295ff81ffb04732c653da8637821621220832037883e6f35dde53f6eb0ad9c7",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.log",
+     "raw_bytes": 6400,
+     "raw_sha256": "62b3eb743a0e645069480c1fe1cf250ffb19b356dc1fbf6837f8bd2f251f1596",
+     "source": "EC_ff_lmp_sp_UFF4MOF.log",
+     "stored_bytes": 6376,
+     "stored_sha256": "c5fcedb8b9c1b182bd11eff0211cf88a39826d886872faf1f8dfa6c63e188240",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.screen",
+     "raw_bytes": 3699,
+     "raw_sha256": "2c5ba0be4f93ca0e0a59be734b7ce7af8aa17312eb7b6c86b91072f2071e94a4",
+     "source": "EC_ff_lmp_sp_UFF4MOF.screen",
+     "stored_bytes": 3699,
+     "stored_sha256": "2c5ba0be4f93ca0e0a59be734b7ce7af8aa17312eb7b6c86b91072f2071e94a4",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF-local.o",
+     "raw_bytes": 746,
+     "raw_sha256": "cd610a06d00ddc0f6b4e0a52ff61115a40cd962b664f50336c68873b03da082d",
+     "source": "EC_ff_lmp_sp_UFF4MOF-local.o",
+     "stored_bytes": 665,
+     "stored_sha256": "a4feea37097f6551e8d54f269ed13d96f2101f9cfeecb7e6a096d7368d40b1b9",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF_final.data",
+     "raw_bytes": 1653,
+     "raw_sha256": "ba90fbe86ea7a7dd40252c292644a76adabc3ec6e650d16791d90c3ab3c750f4",
+     "source": "EC_ff_lmp_sp_UFF4MOF_final.data",
+     "stored_bytes": 1653,
+     "stored_sha256": "ba90fbe86ea7a7dd40252c292644a76adabc3ec6e650d16791d90c3ab3c750f4",
+     "trim": null
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 1403,
+     "raw_sha256": "fd988ac90ced971d3a0f435dd2669c0994ac17d065b3acd13f7b6ab5173f11cc",
+     "source": "EC_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 1403,
+     "stored_sha256": "fd988ac90ced971d3a0f435dd2669c0994ac17d065b3acd13f7b6ab5173f11cc",
+     "trim": null
+    }
+   ],
+   "name": "EC_ff_lmp_sp_UFF4MOF"
+  },
+  "sp-EC-noscratch": {
+   "files": [
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.lmp",
+     "raw_bytes": 2565,
+     "raw_sha256": "d1cdb25a2a2683b00ab77855697df452598bbc5683700d90d48ce3934072c4d7",
+     "same_as": "sp-EC/EC_ff_lmp_sp_UFF4MOF.lmp",
+     "source": "EC_ff_lmp_sp_UFF4MOF.lmp"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.data",
+     "raw_bytes": 1510,
+     "raw_sha256": "89d67cebeb77570671b2240e94b1a70cd5f18465f071853e9d65c65bbb2b68a8",
+     "same_as": "sp-EC/EC_ff_lmp_sp_UFF4MOF.data",
+     "source": "EC_ff_lmp_sp_UFF4MOF.data"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.mace.json",
+     "raw_bytes": 2989,
+     "raw_sha256": "c295ff81ffb04732c653da8637821621220832037883e6f35dde53f6eb0ad9c7",
+     "same_as": "sp-EC/EC_ff_lmp_sp_UFF4MOF.mace.json",
+     "source": "EC_ff_lmp_sp_UFF4MOF.mace.json"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF.log",
+     "raw_bytes": 6169,
+     "raw_sha256": "785ed84c2d8d1e0d92b88faa7df1533e04a8e0cc7c1290e0a14afc318aa63f57",
+     "source": "EC_ff_lmp_sp_UFF4MOF.log",
+     "stored_bytes": 6169,
+     "stored_sha256": "785ed84c2d8d1e0d92b88faa7df1533e04a8e0cc7c1290e0a14afc318aa63f57",
+     "trim": null
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "EC_ff_lmp_sp_UFF4MOF.screen",
+     "raw_bytes": 3698,
+     "raw_sha256": "eeb837dd7e63d8b321a77c86ed0747c910d7b00c5077c85ec32c2bf98b0fe410",
+     "source": "EC_ff_lmp_sp_UFF4MOF.screen"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF-local.o",
+     "raw_bytes": 647,
+     "raw_sha256": "5e2d2e216b824dd26afbf0271b5c57b1f7372e1dddef9791513bcafb1609f8ca",
+     "source": "EC_ff_lmp_sp_UFF4MOF-local.o",
+     "stored_bytes": 578,
+     "stored_sha256": "2e9dea7f72e7bec0b103d55109cdd23e8c1329f76aac8ba9230a612ab703cc7e",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF_final.data",
+     "raw_bytes": 1653,
+     "raw_sha256": "ba90fbe86ea7a7dd40252c292644a76adabc3ec6e650d16791d90c3ab3c750f4",
+     "same_as": "sp-EC/EC_ff_lmp_sp_UFF4MOF_final.data",
+     "source": "EC_ff_lmp_sp_UFF4MOF_final.data"
+    },
+    {
+     "file": "EC_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 1403,
+     "raw_sha256": "fd988ac90ced971d3a0f435dd2669c0994ac17d065b3acd13f7b6ab5173f11cc",
+     "same_as": "sp-EC/EC_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "source": "EC_ff_lmp_sp_UFF4MOF_final.lammpstrj"
+    }
+   ],
+   "name": "EC_ff_lmp_sp_UFF4MOF"
+  },
+  "sp-SOD": {
+   "files": [
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF.lmp",
+     "raw_bytes": 1419,
+     "raw_sha256": "511272af2e01e41774c90934af8ec4fe1cec2c421b2541b6724025c8b63b7a2f",
+     "source": "SOD_ff_lmp_sp_UFF4MOF.lmp",
+     "stored_bytes": 1419,
+     "stored_sha256": "511272af2e01e41774c90934af8ec4fe1cec2c421b2541b6724025c8b63b7a2f",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF.data.gz",
+     "raw_bytes": 55457,
+     "raw_sha256": "32bbb2cbe6a6019f797850c320960dee3f0e98048746acd60505f484c46635ad",
+     "source": "SOD_ff_lmp_sp_UFF4MOF.data",
+     "stored_bytes": 14592,
+     "stored_sha256": "081cb1327e31aea34c6d8f6c1cc81bd3c8bb8db8dfe8aa8b61abb6098feeaeb0",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF.mace.json",
+     "raw_bytes": 4890,
+     "raw_sha256": "a5ac1ecd29c511e76ef93d5e78c521b2d3fd2af348fa5d361db6eaa2584afb7f",
+     "source": "SOD_ff_lmp_sp_UFF4MOF.mace.json",
+     "stored_bytes": 4890,
+     "stored_sha256": "a5ac1ecd29c511e76ef93d5e78c521b2d3fd2af348fa5d361db6eaa2584afb7f",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF.log",
+     "raw_bytes": 5220,
+     "raw_sha256": "5ac471d39c9c42d3344db30cf58a1ee4faea42163f20a0c6a347abf1a2afae78",
+     "source": "SOD_ff_lmp_sp_UFF4MOF.log",
+     "stored_bytes": 5196,
+     "stored_sha256": "9e829909e946c98ffb57bf0e99aff510a2fd0fbc02edf436fdf1b968325e9dcf",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "SOD_ff_lmp_sp_UFF4MOF.screen",
+     "raw_bytes": 3661,
+     "raw_sha256": "d03a6cf510eab90755b74a33af2158edb0554acc7f15b0fab74037e17fc423ce",
+     "source": "SOD_ff_lmp_sp_UFF4MOF.screen"
+    },
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF-local.o",
+     "raw_bytes": 752,
+     "raw_sha256": "e8bf58b1bf790576112890ef9b990a9067c7d2fa9b58f95bbebd4f3a85fa4f12",
+     "source": "SOD_ff_lmp_sp_UFF4MOF-local.o",
+     "stored_bytes": 671,
+     "stored_sha256": "c18478621e8696a711491e971a496bb885ee0c82b1fa4fe3e059a2bae42e5550",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF_final.data.gz",
+     "raw_bytes": 60759,
+     "raw_sha256": "7b532cca8223078b945d78ebf17d503107126320215ac8d338ba9294c576e28b",
+     "source": "SOD_ff_lmp_sp_UFF4MOF_final.data",
+     "stored_bytes": 15470,
+     "stored_sha256": "c722e6c55a23557b736ebdf85c2cedfc81365de42f8c774a97cd09794b202f2e",
+     "trim": null
+    },
+    {
+     "file": "SOD_ff_lmp_sp_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 32233,
+     "raw_sha256": "91181075208916c47f5716ff2bd8664ddd9edff307d5e0cb2278dad18f1da944",
+     "source": "SOD_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 6598,
+     "stored_sha256": "d4e140691c4c56fcfac0c76e421cf8850f5a443fe0c614ebd4d03e051aad16e8",
+     "trim": null
+    }
+   ],
+   "name": "SOD_ff_lmp_sp_UFF4MOF"
+  },
+  "sp-diamond": {
+   "files": [
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF.lmp",
+     "raw_bytes": 1223,
+     "raw_sha256": "ae636f6f9baae8a47c9e0eb87a79624a407fe9517f0160d4128af85970a58998",
+     "source": "diamond_ff_lmp_sp_UFF4MOF.lmp",
+     "stored_bytes": 1223,
+     "stored_sha256": "ae636f6f9baae8a47c9e0eb87a79624a407fe9517f0160d4128af85970a58998",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF.data.gz",
+     "raw_bytes": 141847,
+     "raw_sha256": "4c90c72211e47a0f63dea4b59731c733152d3fd1cc01d1f7482e4e3eaefda1d1",
+     "source": "diamond_ff_lmp_sp_UFF4MOF.data",
+     "stored_bytes": 32986,
+     "stored_sha256": "f882e0d8e4c983ffbef72e8f9423911a0e228c530ea0749118375aeb4155a899",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF.mace.json",
+     "raw_bytes": 4696,
+     "raw_sha256": "b3d8f7458d28f340802a89529a752a60f45d7dbeb186383e3b433321bb544c6f",
+     "source": "diamond_ff_lmp_sp_UFF4MOF.mace.json",
+     "stored_bytes": 4696,
+     "stored_sha256": "b3d8f7458d28f340802a89529a752a60f45d7dbeb186383e3b433321bb544c6f",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF.log",
+     "raw_bytes": 5157,
+     "raw_sha256": "055be4e5dcb1fe8e45f9edcc5113fb2266e336942ca45b48adef92ca6527e94e",
+     "source": "diamond_ff_lmp_sp_UFF4MOF.log",
+     "stored_bytes": 5133,
+     "stored_sha256": "30dda90c8c51bef92bab335dba65ee002c4648004e549401b5585721857a186c",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "diamond_ff_lmp_sp_UFF4MOF.screen",
+     "raw_bytes": 3778,
+     "raw_sha256": "f88c23822a061f4a4b1226d97644b5877aff03b626af49cf5b22767cb446534f",
+     "source": "diamond_ff_lmp_sp_UFF4MOF.screen"
+    },
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF-local.o",
+     "raw_bytes": 776,
+     "raw_sha256": "1420fef32d4808fe8d473425e693d819e78da596d61bd27f903cbfd826a7f36b",
+     "source": "diamond_ff_lmp_sp_UFF4MOF-local.o",
+     "stored_bytes": 695,
+     "stored_sha256": "c069f231958f85be722b40011c1a0091e954e66c7cb0cbea55d90ab0b5cf90aa",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF_final.data.gz",
+     "raw_bytes": 146118,
+     "raw_sha256": "8c5a1c8c0a9161768905b87ae5a6cc5d163b10733ae8fcb95a2c421bb3d8d078",
+     "source": "diamond_ff_lmp_sp_UFF4MOF_final.data",
+     "stored_bytes": 33832,
+     "stored_sha256": "9a8ac65e577a35f9f91910c84b7fa40c9193ba30618b5bcb5e1985786a62a207",
+     "trim": null
+    },
+    {
+     "file": "diamond_ff_lmp_sp_UFF4MOF_final.lammpstrj.gz",
+     "raw_bytes": 32041,
+     "raw_sha256": "cd8a50ad472e767039bd542b8af70a99e868dd1d31d58d6aeb9631cab3b991b1",
+     "source": "diamond_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 10004,
+     "stored_sha256": "9114c655a57e46d060dc3441f9f7c652f9fff8dc8eee509aac6341019f227264",
+     "trim": null
+    }
+   ],
+   "name": "diamond_ff_lmp_sp_UFF4MOF"
+  },
+  "sp-hBN": {
+   "files": [
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF.lmp",
+     "raw_bytes": 1404,
+     "raw_sha256": "c51897dd01f154719f88093f7fab3730d9021856ce0315615daaf0caaa46488a",
+     "source": "hBN_ff_lmp_sp_UFF4MOF.lmp",
+     "stored_bytes": 1404,
+     "stored_sha256": "c51897dd01f154719f88093f7fab3730d9021856ce0315615daaf0caaa46488a",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF.data.gz",
+     "raw_bytes": 10959,
+     "raw_sha256": "73f1541cc2509d43b248f1a9afb9a10b2bb1b7c9f2d82c9417364f2dff62a52f",
+     "source": "hBN_ff_lmp_sp_UFF4MOF.data",
+     "stored_bytes": 3360,
+     "stored_sha256": "64da81cf79801cc09efd043e74589ed8a49fd913b283525be716fff6bc82c436",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF.mace.json",
+     "raw_bytes": 3068,
+     "raw_sha256": "dd0b66d1022141da071a4fd13716e18ec3ea11422239cad8191da7f3bf3741ce",
+     "source": "hBN_ff_lmp_sp_UFF4MOF.mace.json",
+     "stored_bytes": 3068,
+     "stored_sha256": "dd0b66d1022141da071a4fd13716e18ec3ea11422239cad8191da7f3bf3741ce",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF.log",
+     "raw_bytes": 5312,
+     "raw_sha256": "ae3052fbc3f302c2bed9be420f53055810c10e7e5bd6e56d0249cedb7738b1b4",
+     "source": "hBN_ff_lmp_sp_UFF4MOF.log",
+     "stored_bytes": 5288,
+     "stored_sha256": "5f86c7a5df3b7964c9058cecddd9b4a4a2222fe49392a7423d1445bcb091a733",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "hBN_ff_lmp_sp_UFF4MOF.screen",
+     "raw_bytes": 3768,
+     "raw_sha256": "7d54a8ac596c1d9193f38f276a2195697e540b0c3b89aa9027527c7639a07c7d",
+     "source": "hBN_ff_lmp_sp_UFF4MOF.screen"
+    },
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF-local.o",
+     "raw_bytes": 752,
+     "raw_sha256": "fb59d3ee4ecd36d368409cfd24bfc007022e36ca41228662a16c86c67e6d0198",
+     "source": "hBN_ff_lmp_sp_UFF4MOF-local.o",
+     "stored_bytes": 671,
+     "stored_sha256": "abf00d1a8a5b283a43daf4202d8485cacb0b7a0388a9d3ac739c513e985d23ce",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF_final.data.gz",
+     "raw_bytes": 11796,
+     "raw_sha256": "2bec6251c92504b401149eb9cf6584597de6ac560d1575f8948a68aee273f547",
+     "source": "hBN_ff_lmp_sp_UFF4MOF_final.data",
+     "stored_bytes": 3559,
+     "stored_sha256": "48c006d378194e154e7715d8266fcfc7a4abcf734257ac23d3c6c706ee39d9d6",
+     "trim": null
+    },
+    {
+     "file": "hBN_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 5004,
+     "raw_sha256": "5c7fc18c41a27bb7611ed5ce0c03ffea18476cc3a95494758a99322aa119dba4",
+     "source": "hBN_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 5004,
+     "stored_sha256": "5c7fc18c41a27bb7611ed5ce0c03ffea18476cc3a95494758a99322aa119dba4",
+     "trim": null
+    }
+   ],
+   "name": "hBN_ff_lmp_sp_UFF4MOF"
+  },
+  "sp-polyacetylene": {
+   "files": [
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF.lmp",
+     "raw_bytes": 1615,
+     "raw_sha256": "c1398985cca98bdc6426b7923b1ce882cb39f4320bad186089dd31970a2dc8d8",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF.lmp",
+     "stored_bytes": 1615,
+     "stored_sha256": "c1398985cca98bdc6426b7923b1ce882cb39f4320bad186089dd31970a2dc8d8",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF.data",
+     "raw_bytes": 1926,
+     "raw_sha256": "2f5a2594ff24ac78a1b537fbe75315b0e0f0b06d4a07f3ef0c52b55381ec129a",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF.data",
+     "stored_bytes": 1926,
+     "stored_sha256": "2f5a2594ff24ac78a1b537fbe75315b0e0f0b06d4a07f3ef0c52b55381ec129a",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF.mace.json",
+     "raw_bytes": 2775,
+     "raw_sha256": "3f65dcd2861ffa41e26c1e6f85c283315236477eb47f5e54e7af0098981767e1",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF.mace.json",
+     "stored_bytes": 2775,
+     "stored_sha256": "3f65dcd2861ffa41e26c1e6f85c283315236477eb47f5e54e7af0098981767e1",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF.log",
+     "raw_bytes": 5456,
+     "raw_sha256": "092f18dabe89c79d5d0d603785b03c59b3aa877408db30ffefaa1133a93719f9",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF.log",
+     "stored_bytes": 5432,
+     "stored_sha256": "1ef32b28904f33815bb67b49e77c61efa959724e3f751d5fae8ab424143ab770",
+     "trim": "account paths as <scratch>/ and <home>/"
+    },
+    {
+     "dropped": "the launcher output repeats the log here (no ERROR line); kept for md-SOD-10ps-gpu2, opt-SOD-boxrelax-maxiter10, sp-EC",
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF.screen",
+     "raw_bytes": 3661,
+     "raw_sha256": "a54b8cff8aff6fa3c4a220a6637f88ebbcb37a875ae38676f008fc533d4651f1",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF.screen"
+    },
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF-local.o",
+     "raw_bytes": 812,
+     "raw_sha256": "96c90192e0567bf085aa32dd64f7904e2cb6eb90628437ad872078057835d51d",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF-local.o",
+     "stored_bytes": 731,
+     "stored_sha256": "1f632b485cacdc816cc3c53c6356c980282316a0bf568e931bc8b75cfe62d76e",
+     "trim": "account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/; account paths as <scratch>/ and <home>/"
+    },
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF_final.data",
+     "raw_bytes": 2160,
+     "raw_sha256": "53281dcfcb1bc44b9038ae27293069f9a905519bea2f71323240d5d08804f465",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF_final.data",
+     "stored_bytes": 2160,
+     "stored_sha256": "53281dcfcb1bc44b9038ae27293069f9a905519bea2f71323240d5d08804f465",
+     "trim": null
+    },
+    {
+     "file": "polyacetylene_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "raw_bytes": 1507,
+     "raw_sha256": "cb35aa43bb72256fa126b813455b2c727f02abdb13583f8dd7ebca50d1a2eaea",
+     "source": "polyacetylene_ff_lmp_sp_UFF4MOF_final.lammpstrj",
+     "stored_bytes": 1507,
+     "stored_sha256": "cb35aa43bb72256fa126b813455b2c727f02abdb13583f8dd7ebca50d1a2eaea",
+     "trim": null
+    }
+   ],
+   "name": "polyacetylene_ff_lmp_sp_UFF4MOF"
+  }
+ }
+}

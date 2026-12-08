@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "id": "U-368-slab-kpath",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-aa",
+ "title": "A slab's band path is labeled from its deck; band_gap_is_direct is yes for equal gaps",
+ "what_changes": "A 2D BAND run stored BAND.DAT's placeholder labels (hBN \"A-A-A\") and band_gap_is_direct no beside a direct and a fundamental gap that are equal. The labels are now read from the deck's title when it names the path (hBN, graphene \"M-GAMMA-K\"), and band_gap_is_direct is yes when the two gaps agree within 1e-6 eV.",
+ "upgrading": "A slab's band path is labeled from its deck (for hBN: M\u2013\u0393\u2013K); 1.1.6 stored BAND.DAT's placeholder labels (A-A-A). `band_gap_is_direct` is yes when the direct and the fundamental gap are equal.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-17)"
+ },
+ "golden": {
+  "item_06": [
+   "BAND@db",
+   "BAND__3_4_2T1-CA_rev1_sp_B3LYP-D3-D3_optimized_band.out@json",
+   "BAND__4LG_2x2_AA_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_2x2_ABAB_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_band.out@json",
+   "BAND__4LG_FSI_TopMiddleBottom_2x2_ABAB_band.out@json",
+   "BAND__4LG_FSI_TopMiddle_2x2_ABAB_band.out@json",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__graphene__BAND__graphene_band.out@json",
+   "suite__3-slab-2d__hBN@db",
+   "suite__3-slab-2d__hBN__BAND__hBN_band.out@json"
+  ],
+  "item_18": [
+   "BAND@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "hbn-band",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/hBN/BAND",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "hBN_band.out",
+    "keys": [
+     "band_kpath_label_string",
+     "band_gap_is_direct"
+    ]
+   },
+   "before": {
+    "props": {
+     "band_kpath_label_string": "A-A-A",
+     "band_gap_is_direct": 0.0
+    }
+   },
+   "expect": {
+    "props": {
+     "band_kpath_label_string": "M-GAMMA-K",
+     "band_gap_is_direct": 1.0
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a 3D BAND run's labels",
+   "why": "read as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base stores \"A-A-A\" and 0 for hBN BAND (measured at 7bd38de21), as 1.1.6",
+  "commits": "test 8a6d3bca3, fix 4a3cfd576 (UXR2-aa), merged in 98c04156c",
+  "tests": [
+   "tests/test_uxr2_aa_slab_kpath.py"
+  ],
+  "output_lines": "hBN_band.d3:2; the two stored gaps 5.985443730053766 eV",
+  "golden_note": "aa's golden lists (gdiff-r13, gdiff-r14 of its run), split by the keys this change moves",
+  "sentence": "S-17"
+ }
+}

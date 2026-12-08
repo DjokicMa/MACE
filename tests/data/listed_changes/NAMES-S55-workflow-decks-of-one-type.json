@@ -1,0 +1,153 @@
+{
+ "schema": 1,
+ "id": "NAMES-S55-workflow-decks-of-one-type",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-b2",
+ "title": "Two decks of one material and one calculation type run under names of their own",
+ "what_changes": "1.1.6 refused a workflow file's or mace submit --progress's two decks of one material name ('give the same material name NiO; rename one', exit 1 at the launch). Decks of one name and one calculation type (read from the deck's records) are named apart by the rest of their file names (NiO-PBE, NiO-HSE06), shown first, and kept in the plan (input_names); two structure files of one name in the quick start or the planner run as NiO-bulk, NiO-slab where 1.1.6 ran NiO and NiO_2; a plan written by an older MACE keeps its names.",
+ "upgrading": "Two decks of one material and one calculation type (`NiO_PBE.d12`, `NiO_HSE06.d12`) in a workflow file, in `mace submit --progress` and in the GUI's workflow builder now run as `NiO-PBE` and `NiO-HSE06`; 1.1.6 refused them. Two such structure files run under those names instead of `NiO` and `NiO_2`. A plan written by an older MACE keeps its names.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "option": "(a) Each gets its folder: `NiO_rocksalt`, `NiO_highP`.",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answer 1: option (a) chosen over (c) \"Refuse and make you name them.\" (each input of one name runs under a name of its own, none refused); the names written (NiO-PBE, NiO-HSE06; NiO-bulk, NiO-slab: the rest of the file name) are the built design under round 242 item 3 (2026-11-25 19:00Z): \"please deeply think of a solution, we dont want things dropping or missing\"; the wording delegated by round 238 (S-55)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "workflow-file-two-opt-decks",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:decks",
+   "text": "spec",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "kind": "one-type"
+   },
+   "before": {
+    "exit": [
+     0,
+     0,
+     1
+    ],
+    "runs": [],
+    "jobs": 0,
+    "steps": false
+   },
+   "expect": {
+    "exit": [
+     0,
+     0,
+     0
+    ],
+    "runs": [
+     "NiO-HSE06",
+     "NiO-PBE"
+    ],
+    "jobs": 2,
+    "steps": false
+   }
+  },
+  {
+   "id": "submit-progress-two-opt-decks",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:decks",
+   "text": "progress",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "kind": "one-type"
+   },
+   "before": {
+    "exit": [
+     1
+    ],
+    "runs": [],
+    "jobs": 0,
+    "steps": false
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "runs": [
+     "NiO-HSE06",
+     "NiO-PBE"
+    ],
+    "jobs": 2,
+    "steps": false
+   }
+  },
+  {
+   "id": "quick-start-two-structure-files",
+   "kind": "repo",
+   "call": "listed_uxr2_w8:structures",
+   "text": "quick-start",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": {
+    "exit": 0,
+    "runs": [
+     "NiO",
+     "NiO_2"
+    ],
+    "jobs": 2
+   },
+   "expect": {
+    "exit": 0,
+    "runs": [
+     "NiO-bulk",
+     "NiO-slab"
+    ],
+    "jobs": 2
+   }
+  },
+  {
+   "id": "builder-runs-both-decks",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/workflow_build.py",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "# T-N1 as the file list's table (File, Runs as, Why): shown only when the rule acted"
+    ]
+   },
+   "before": [
+    false
+   ],
+   "expect": [
+    true
+   ],
+   "note": "the builder lists the files with Runs as and Why and writes the workflow file the CLI names them from: tests/gui/test_names_builder_api.py::test_two_decks_of_one_type_run_under_two_names"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "decks or structure files of distinct names",
+   "why": "no names rows, no input_names: the plan as before"
+  },
+  {
+   "site": "a plan written by an older MACE",
+   "why": "keeps its names (NiO, NiO_2)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "NAMES-b2 step 0: 1.1.6 (b2eb67b9e) refused the two OPT decks at the launch (exit 1) and the quick start ran NiO, NiO_2 (2026-11-29 01:13Z)",
+  "commits": "NAMES-b2 a8c8592dc, 386663f6d (and its test commits), merged in f57b399bf",
+  "tests": [
+   "tests/test_names_workflow_d12.py",
+   "tests/test_names_workflow_steps.py"
+  ],
+  "sentence": "S-55",
+  "builder": "1.1.6 workflow_build.py:216 at b2eb67b9e refused the files ('These files give the same material name: ... (rename one)'); NAMES-e2, merged in the pair of waves 10 and 11"
+ }
+}

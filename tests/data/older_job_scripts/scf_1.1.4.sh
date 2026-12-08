@@ -3,7 +3,7 @@
 #SBATCH -o x-%J.o
 #SBATCH --cpus-per-task=1
 #SBATCH --ntasks=32
-#SBATCH -A mendoza_q # or general
+#SBATCH -A lab_q # or general
 #SBATCH -N 1
 #SBATCH -t 7-00:00:00
 #SBATCH --mem-per-cpu=5G

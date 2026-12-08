@@ -63,7 +63,7 @@ def _svg_colors(path):
 def test_o_puts_band_and_dos_figures_there(aa, tmp_path):
     """B8: -o DIR is where the figures go; without -o they stay beside the data."""
     out = tmp_path / "figs"
-    p, log = _plotting(["--band", f"{AA}_band.BAND.DAT", "-o", str(out), "--format", "svg"], aa)
+    p, log = _plotting(["--band", f"{AA}_band.BAND.DAT", "--no-band-dos", "-o", str(out), "--format", "svg"], aa)
     assert p.returncode == 0, log[-2000:]
     assert (out / f"{AA}.BANDS.svg").is_file() and not list(aa.glob("*.BANDS.*")), sorted(os.listdir(aa))
     p, log = _plotting(["--dos", f"{AA}_doss.DOSS.DAT"], aa)
@@ -92,7 +92,7 @@ def test_style_and_spin_flags_reach_the_band_figure(aa, tmp_path):
     runs = {"default": [], "publication": ["--style", "publication"],
             "custom": ["--spin-up-color", "#123456", "--spin-down-color", "#654321", "--spin-style", "dot"]}
     for name, extra in runs.items():
-        p, log = _plotting(["--band", f"{AA}_band.BAND.DAT", "-o", str(tmp_path / name), "--format", "svg", *extra], aa)
+        p, log = _plotting(["--band", f"{AA}_band.BAND.DAT", "--no-band-dos", "-o", str(tmp_path / name), "--format", "svg", *extra], aa)
         assert p.returncode == 0, log[-2000:]
     c = {n: _svg_colors(tmp_path / n / f"{AA}.BANDS.svg") for n in runs}
     assert {presets.SPIN_COLORS["light"]["up"], presets.SPIN_COLORS["light"]["down"]} <= c["default"]
@@ -264,7 +264,7 @@ def test_gallery_command_carries_the_style():
 def test_folder_plots_style_is_the_default(aa, tmp_path):
     """A folder's mace-folder.toml [plots] style is mace plotting's --style unless one is given."""
     (aa / "mace-folder.toml").write_text('[plots]\nstyle = "publication"\nspin_down_style = "dot"\n')
-    p, log = _plotting(["--band", f"{AA}_band.BAND.DAT", "-o", str(tmp_path / "f"), "--format", "svg"], aa,
+    p, log = _plotting(["--band", f"{AA}_band.BAND.DAT", "--no-band-dos", "-o", str(tmp_path / "f"), "--format", "svg"], aa,
                        env={"MACE_FOLDER_SETTINGS": str(aa / "mace-folder.toml")})
     assert p.returncode == 0, log[-2000:]
     assert "--style publication" in log

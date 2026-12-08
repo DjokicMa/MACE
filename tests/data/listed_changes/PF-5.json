@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "id": "PF-5",
+  "status": "listed",
+  "phase": "PF",
+  "wp": "FIX-A11",
+  "title": "with an incomplete ase install, the structure-store warning and any ase.db error come at first use",
+  "what_changes": "mace.database.materials checks only that ase.db can be found at import and imports it when a database first uses its structure store (67574928). With ase importable but ase.db not (scipy missing), HAS_ASE is True at import and the warning prints at first use; an error other than ImportError inside ase.db no longer raises at `import mace.database.materials`, only at first use. Supported installs (requirements.txt installs scipy with ase) see no change.",
+  "upgrading": "With an incomplete ase install (ase imports but its database module does not, for example without scipy), the warning \"ASE not available. Structure storage will be limited.\" now prints when a database first uses its structure store instead of when MACE starts, and an error inside ase's database module no longer stops `mace` commands that never use that store.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Just make sure any bugs here are fixed, like if pores are offset, it should be to make it more accurate right. otherwise ok.",
+    "question": "A11. Merged changes you never approved. Now: four changes merged in waves 1–7 without your approval and without a listed-change record: padded calc-type labels are read differently (467 of 1,014 inputs); the broken-ASE-database warning moved from import time to first use; a pore-overlay grid offset slightly shifts every pore wireframe; `monitor_workflow.py` was removed (a working, documented script; `mace monitor` covers its job). Options: (a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`; (b) approve all four as they are; (c) revert all four. Recommendation: (a).",
+    "option": "(a) approve the first three as listed changes, and restore `monitor_workflow.py` as a thin script that runs `mace monitor`",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "answered_at_note": "asked 2026-10-30T14:29:50.183Z (the third-round list); answered 15:03:05.660Z; the orchestrator's follow-up of 15:08:06.888Z explained the pore offset, and Marcus answered \"A11 ok\" at 15:22:37.622Z (the workstation's session record, to-windows/2026-11-01/A11-A12-RECORD.md)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A11 (applied as: approve the merged changes as listed changes; restore monitor_workflow.py as a thin wrapper; the pore offset explained (it fixes broken seams))"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "no-scipy",
+      "kind": "constructed",
+      "call": "listed_fix_a11:broken_ase",
+      "text": "no_scipy",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "before: 67574928^'s mace/ tree; skips without ase",
+      "before": {
+        "import_ok": true,
+        "has_ase_at_import": false,
+        "warned_at": "import"
+      },
+      "expect": {
+        "import_ok": true,
+        "has_ase_at_import": true,
+        "warned_at": "first use"
+      }
+    },
+    {
+      "id": "db-raises",
+      "kind": "constructed",
+      "call": "listed_fix_a11:broken_ase",
+      "text": "db_raises",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a stub ase whose ase.db raises RuntimeError; the error now comes at first use",
+      "before": {
+        "import_ok": false,
+        "has_ase_at_import": null,
+        "warned_at": null
+      },
+      "expect": {
+        "import_ok": true,
+        "has_ase_at_import": true,
+        "warned_at": null
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/database/materials.py MaterialDatabase with a working ase",
+      "why": "the structure store connects as before, at first use"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "a11_fourth_round": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "A11 ok",
+      "answered_at": "2026-10-30T15:22:37Z",
+      "question": "the orchestrator's follow-up of 2026-10-30T15:08:06.888Z: \"A11, the pore offset. It fixes a real bug, and the result is more accurate. Where a pore wireframe touches a cell face, rounding sometimes turned 0 into ±10⁻¹⁷. That split the face's vertices, so neighboring cells' wireframes didn't join [pores.js:79-82]. The offset only changes which nearby vertices get merged when the mesh is simplified. Pores don't move, and the tiling test checks that the seams now join.\"",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md fourth round row A11"
+    },
+    "commits": {
+      "change": "67574928"
+    },
+    "audit": [
+      "RW6-04"
+    ],
+    "test": "tests/test_perf_parity_startup.py::test_broken_install_warns_at_first_use",
+    "bugs": "no for supported installs; for a broken one the warning moves and the error is deferred",
+    "golden": "golden {}: no INT changed or regenerated a golden case for this change; INT-W7: \"same 12361 ... No changed case\" (briefs/W07/INT_W7.md:17)"
+  }
+}

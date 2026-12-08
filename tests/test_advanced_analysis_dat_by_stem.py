@@ -40,9 +40,13 @@ def seen(monkeypatch):
 
 
 def _extract(tmp_path, out_name, dats):
+    # in a folder of its own: a BAND run's DOSS is also looked for in the
+    # folders beside its folder, and tmp_path's are other tests' (pytest's basetemp)
+    run = tmp_path / "run"
+    run.mkdir()
     for name in dats:
-        (tmp_path / name).write_text("# synthetic\n")
-    out = tmp_path / out_name
+        (run / name).write_text("# synthetic\n")
+    out = run / out_name
     out.write_text(OUT)
     return CrystalPropertyExtractor(db_path=None, enable_tracking=False).extract_all_properties(out)
 
@@ -79,3 +83,34 @@ def test_ambiguous_files_are_skipped(tmp_path, seen):
     assert seen == [(None, "mat_doss.DOSS.DAT")]
     assert "mat_band.BAND.DAT" in props["advanced_analysis_note"]
     assert "mat.BAND.DAT" in props["advanced_analysis_note"]
+
+
+def test_the_doss_run_beside_the_band_run_is_used(tmp_path, seen):
+    (tmp_path / "DOSS").mkdir()
+    (tmp_path / "DOSS" / "mat_doss.DOSS.DAT").write_text("# synthetic\n")
+    _extract(tmp_path, "mat_band.out", ["mat_band.BAND.DAT"])
+    assert seen == [("mat_band.BAND.DAT", "mat_doss.DOSS.DAT")]
+
+
+def test_the_doss_run_is_found_beyond_2000_folders(tmp_path, seen):
+    """Before: only the first 2000 folders beside the run's, in the file
+    system's order, were scanned, so the one DOSS run could be cut (CI, in
+    pytest's basetemp). Ruling A12 (a): every folder is scanned, still
+    requiring exactly one match."""
+    for i in range(2000):
+        (tmp_path / f"d{i:04d}").mkdir()
+    (tmp_path / "DOSS").mkdir()
+    (tmp_path / "DOSS" / "mat_doss.DOSS.DAT").write_text("# synthetic\n")
+    _extract(tmp_path, "mat_band.out", ["mat_band.BAND.DAT"])
+    assert seen == [("mat_band.BAND.DAT", "mat_doss.DOSS.DAT")]
+
+
+def test_two_doss_runs_beyond_2000_folders_are_ambiguous(tmp_path, seen):
+    """Two matching DOSS runs beside the run's: neither is guessed."""
+    for i in range(2000):
+        (tmp_path / f"d{i:04d}").mkdir()
+    for name in ("DOSS", "zzz_DOSS"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "mat_doss.DOSS.DAT").write_text("# synthetic\n")
+    _extract(tmp_path, "mat_band.out", ["mat_band.BAND.DAT"])
+    assert seen == [("mat_band.BAND.DAT", None)]

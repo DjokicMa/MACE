@@ -14,7 +14,7 @@ import sys
 
 import pytest
 
-import menu_nav
+from mace.codes.crystal.d12 import menu_nav
 from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"
@@ -34,9 +34,9 @@ def _feed(monkeypatch, replies, tty):
 
 
 def _readers():
-    import d12_constants
-    import d12_interactive
-    import d3_interactive
+    from mace.codes.crystal.d12 import d12_constants
+    from mace.codes.crystal.d12 import d12_interactive
+    from mace.codes.crystal.d3 import d3_interactive
     from mace.plotting import prompts as plot_prompts
     from mace.workflow import planner
     return [
@@ -61,7 +61,7 @@ def test_no_terminal_stops_after_three_bad_answers(monkeypatch, index):
     _feed(monkeypatch, ["zz", "zz", "zz", ""], tty=False)
     with pytest.raises(SystemExit) as exc:
         ask()
-    assert "not a terminal" in str(exc.value), name
+    assert "answers in a row to" in str(exc.value), name
 
 
 @pytest.mark.parametrize("index", range(12))
@@ -83,8 +83,8 @@ def test_planner_stops_on_piped_answers_out_of_step(tmp_path):
                        cwd=tmp_path, input="x\ny\nz\n" + "\n" * 5, capture_output=True,
                        text=True, timeout=120, env=_env())
     log = r.stdout + r.stderr
-    assert r.returncode == 1, log[-3000:]
-    assert "not a terminal" in log and "Traceback" not in log, log[-3000:]
+    assert r.returncode == 2, log[-3000:]
+    assert "out of step with the questions" in log and "Traceback" not in log, log[-3000:]
 
 
 def test_opt2d3_echg_stops_on_1_1_1_ordered_answers(tmp_path):

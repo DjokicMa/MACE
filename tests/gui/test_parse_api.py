@@ -124,6 +124,20 @@ def test_parse_errors_shown(served):
     assert U.req(base, "api/test/parse_tmp")[2]["files"] == []
 
 
+def test_parse_copy_gone_before_every_error_answer(served):
+    """The temporary copy is removed before an error answer is sent: right
+    after each of 20 unreadable bodies in a row the cache folder is empty."""
+    base = served[0]
+    for i in range(20):
+        if i % 2:
+            st, _, r = parse(base, f"notes{i}", b"just some words\nnothing here\n")
+            assert st == 400 and r.get("unknown_format"), r
+        else:
+            st, _, r = parse(base, f"broken{i}.cif", b"data_x\n_cell_length_a 4\n_cell_length_b oops\nloop_\n_atom_site_label\n")
+            assert st == 400 and r["error"].startswith(f"Couldn't read broken{i}.cif as CIF: "), r
+        assert U.req(base, "api/test/parse_tmp")[2]["files"] == [], i
+
+
 def test_parse_requires_token_host_xrw(served):
     base = served[0]
     h = {"Content-Type": "application/octet-stream", "X-File-Name": "a.xyz"}

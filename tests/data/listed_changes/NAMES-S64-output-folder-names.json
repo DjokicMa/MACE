@@ -1,0 +1,532 @@
+{
+ "schema": 1,
+ "id": "NAMES-S64-output-folder-names",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-d1a, NAMES-d1b",
+ "title": "Two inputs of one name into one output folder (mace opt2cif --output-dir, mace opt2d3 -o, mace plotting -o)",
+ "what_changes": "1.1.6 wrote the second input's file over the first's in an output folder; now each gets its folder added (NiO_A.cif, NiO_B.cif; NiO_B_doss.d3), the table of names is printed first, and the folder keeps .mace_names.json (and its .lock). Inputs whose file names differ keep their file names (the folder keeps the record too). mace plotting -o does the same for band, DOS and band + DOS figures (.DAT and fort.25), cube views, Brillouin zones, FREQ mode pages and IR/Raman spectra (NiO_A.BANDS.svg, NiO_B.BANDS.svg); COOP/COHP figures and maps, new since 1.1.6, name theirs the same way.",
+ "upgrading": "`mace opt2cif --output-dir`, `mace opt2d3 -o` and `mace plotting -o` write the files of two inputs that would share a file name side by side (`NiO_A.cif`, `NiO_B.cif`), where 1.1.6 wrote the second over the first, and keep a small record, `.mace_names.json`, in a folder you name.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1a makes sense\n2a makes sense\n3a makes sense\n4a makes sense\n5b\n6a",
+  "answered_at": "2026-11-26T03:16:00Z",
+  "question": "The six same-name questions (CRT-NAMES 1.5)",
+  "source": "Marcus Djokic, 2026-11-26 03:16Z, round 246 (MARCUS_RULINGS.md), answers 1 and 2, with round 252 A (b); the wording delegated by round 238 (S-64)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "opt2cif-two-outputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "opt2cif . --output-dir cifs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "A/NiO.out"
+     ],
+     [
+      "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.out.xz",
+      "B/NiO.out"
+     ]
+    ],
+    "glob": "cifs/*.cif"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "cifs/NiO.cif"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "cifs/NiO_A.cif",
+     "cifs/NiO_B.cif"
+    ]
+   }
+  },
+  {
+   "id": "opt2d3-two-outputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "opt2d3 -i A/NiO_sp.out -t DOSS -o props --non-interactive",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "then": [
+     "opt2d3 -i B/NiO_sp.out -t DOSS -o props --non-interactive"
+    ],
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.out.xz",
+      "A/NiO_sp.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/SP/diamond_sp.d12",
+      "A/NiO_sp.d12"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "B/NiO_sp.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "B/NiO_sp.d12"
+     ]
+    ],
+    "write": {
+     "A/NiO_sp.f9": "fort9 placeholder\n",
+     "B/NiO_sp.f9": "fort9 placeholder\n"
+    },
+    "glob": "props/*.d3"
+   },
+   "before": {
+    "exit": [
+     0,
+     0
+    ],
+    "seen": [],
+    "files": [
+     "props/NiO_doss.d3"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0,
+     0
+    ],
+    "seen": [],
+    "files": [
+     "props/NiO_B_doss.d3",
+     "props/NiO_doss.d3"
+    ]
+   }
+  },
+  {
+   "id": "plotting-band-dat-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --band A/NiO_band.BAND.DAT B/NiO_band.BAND.DAT --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.BAND.DAT.xz",
+      "A/NiO_band.BAND.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.BAND.DAT.xz",
+      "B/NiO_band.BAND.DAT"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO.BANDS.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_A.BANDS.svg",
+     "figs/NiO_B.BANDS.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-dos-dat-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --dos A/NiO_doss.DOSS.DAT B/NiO_doss.DOSS.DAT --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.DOSS.DAT.xz",
+      "A/NiO_doss.DOSS.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.d3",
+      "A/NiO_doss.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.DOSS.DAT.xz",
+      "B/NiO_doss.DOSS.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/DOSS/diamond_doss.d3",
+      "B/NiO_doss.d3"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO.DOSS.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_A.DOSS.svg",
+     "figs/NiO_B.DOSS.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-bz-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --bz A/NiO_band.BAND.DAT B/NiO_band.BAND.DAT --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.BAND.DAT.xz",
+      "A/NiO_band.BAND.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.d3",
+      "A/NiO_band.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out.xz",
+      "A/NiO_band.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.BAND.DAT.xz",
+      "B/NiO_band.BAND.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.d3",
+      "B/NiO_band.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out.xz",
+      "B/NiO_band.out"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO.BZ.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_A.BZ.svg",
+     "figs/NiO_B.BZ.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-ir-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --ir A/NiO_freq_IRSPEC.DAT B/NiO_freq_IRSPEC.DAT --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/FREQ/diamond_freq_IRSPEC.DAT.xz",
+      "A/NiO_freq_IRSPEC.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/FREQ/diamond_freq_IRSPEC.DAT.xz",
+      "B/NiO_freq_IRSPEC.DAT"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_freq_IRSPEC_absorbance.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_freq_IRSPEC_A_absorbance.svg",
+     "figs/NiO_freq_IRSPEC_B_absorbance.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-raman-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --raman A/NiO_freq_RAMSPEC.DAT B/NiO_freq_RAMSPEC.DAT --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/FREQ/diamond_freq_RAMSPEC.DAT.xz",
+      "A/NiO_freq_RAMSPEC.DAT"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/FREQ/diamond_freq_RAMSPEC.DAT.xz",
+      "B/NiO_freq_RAMSPEC.DAT"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_freq_RAMSPEC_all.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_freq_RAMSPEC_A_all.svg",
+     "figs/NiO_freq_RAMSPEC_B_all.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-f25-band-matplotlib-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --band A/NiO_band.f25 B/NiO_band.f25 --backend matplotlib --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.f25.xz",
+      "A/NiO_band.f25"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.d3",
+      "A/NiO_band.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out.xz",
+      "A/NiO_band.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.f25.xz",
+      "B/NiO_band.f25"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.d3",
+      "B/NiO_band.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out.xz",
+      "B/NiO_band.out"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO.BANDS.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_A.BANDS.svg",
+     "figs/NiO_B.BANDS.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-f25-band-plotly-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --band A/NiO_band.f25 B/NiO_band.f25 --backend plotly --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.f25.xz",
+      "A/NiO_band.f25"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.d3",
+      "A/NiO_band.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out.xz",
+      "A/NiO_band.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.f25.xz",
+      "B/NiO_band.f25"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.d3",
+      "B/NiO_band.d3"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/BAND/diamond_band.out.xz",
+      "B/NiO_band.out"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO.BANDS.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_A.BANDS.svg",
+     "figs/NiO_B.BANDS.svg"
+    ]
+   }
+  },
+  {
+   "id": "plotting-f25-dos-matplotlib-two-inputs-of-one-name",
+   "kind": "suite",
+   "call": "listed_uxr2_w6:steps",
+   "text": "plotting --dos A/NiO_doss.f25 B/NiO_doss.f25 --backend matplotlib --format svg -o figs",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.f25.xz",
+      "A/NiO_doss.f25"
+     ],
+     [
+      "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.d3",
+      "A/NiO_doss.d3"
+     ],
+     [
+      "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.out.xz",
+      "A/NiO_doss.out"
+     ],
+     [
+      "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.f25.xz",
+      "B/NiO_doss.f25"
+     ],
+     [
+      "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.d3",
+      "B/NiO_doss.d3"
+     ],
+     [
+      "examples/suite/3-slab-2d/4LG_AA/DOSS/4LG_AA_doss.out.xz",
+      "B/NiO_doss.out"
+     ]
+    ],
+    "glob": "figs/**/*.svg"
+   },
+   "before": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO.DOSS.svg"
+    ]
+   },
+   "expect": {
+    "exit": [
+     0
+    ],
+    "seen": [],
+    "files": [
+     "figs/NiO_A.DOSS.svg",
+     "figs/NiO_B.DOSS.svg"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "Inputs whose file names differ (NiO_opt.out, NiO_sp.out)",
+   "why": "written as before, no table"
+  },
+  {
+   "site": "`mace opt2cif . --output-dir cifs` (case opt2cif-two-file-names)",
+   "why": "measured the same at 4b8634ef4 and at the merge tip: {\"exit\": [0], \"seen\": [], \"files\": [\"cifs/NiO_opt.cif\", \"cifs/NiO_sp.cif\"]}"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "round 246 N-05 (opt2cif); NAMES-d1a step 0 (b): 1.1.6's opt2d3 wrote the second deck over the first; the plotting cases measured at b2eb67b9e (1.1.6, with the tip's tests/helpers.py) and at the wave base 7177e7d1b alike; the cube views and FREQ mode pages are plotly's figures, so their cases are tests/test_names_tools_plotting.py's (skipped without plotly), not this record's",
+  "commits": "opt2cif fix e4b6b2476; opt2d3 fixes fd035c0d4, 851d938ef (NAMES-d1a rows 1, 3), merged in f874bf242; mace plotting -o: NAMES-d1b 71997a389/24456eec1 (band, DOS, band + DOS), f19060dec..ebc6b1a3a (the other kinds), 742ae2e39/204554aef (--name), merged in bd24a870a",
+  "tests": [
+   "tests/test_names_tools_opt2cif.py",
+   "tests/test_names_tools_opt2d3.py",
+   "tests/test_names_tools_plotting.py"
+  ],
+  "sentence": "S-64"
+ }
+}

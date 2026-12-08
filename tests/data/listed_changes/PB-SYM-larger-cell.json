@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "id": "PB-SYM-larger-cell",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "PB-SYM-a1",
+  "title": "A CIF whose cell is larger than the conventional cell of its space group is written whole to a CRYSTAL deck",
+  "what_changes": "For a CIF whose cell is a supercell of its group's conventional cell, or a centered cell written under the primitive group ('C 4/m m m' for No. 123), spglib finds the group with extra translations, and NewCifToD12 kept one atom per spglib orbit: the orbits of the smaller cell. Under the declared number CRYSTAL applies only the group's own operators in the cell given, so atoms were missing (a 1 x 1 x 2 cell of a P 4/m m m structure: 3 atoms for 4, measured with TESTGEOM). The converter now keeps the cell as given and takes one atom per orbit of the operators the deck declares, the CIF's own records first, checks that these atoms expand to every atom of the cell, and prints 'The cell is N times the conventional cell of <symbol> (No. n); kept as given, k unique atoms.' A larger cell that is also in a non-standard setting is refused (MACE never shrinks a cell on its own).",
+  "upgrading": "A CIF whose cell is larger than the conventional cell of its space group (a supercell, or a centered cell such as 'C 4/m m m') is now written whole in its own cell; 1.1.6 kept one atom per symmetry orbit of the smaller cell, so atoms were missing from the deck. Convert such CIFs again.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-18",
+    "quote": "I approve the sentences",
+    "answered_at": "2026-11-18T19:07:53.844Z",
+    "question": "May these four fixes ship as listed changes, each with its Upgrading sentence? They change what 1.1.6 writes for CRYSTAL: (1) a CIF in a non-standard setting is written in the standard setting; (2) a CIF whose cell is larger than its group's conventional cell is written whole; (3) molecule decks and symmetry-free slab or chain decks of a symmetric CIF list every atom; (4) a slab deck in a layer group is refused when the structure is turned or shifted against the group, and a chain deck in a named rod group measures from the origin",
+    "option": "(a) approve all four (recommended); this record is sentence 2",
+    "source": "MARCUS_RULINGS.md round 164 (the four Upgrading sentences as sent to him)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "p4mmm-1x1x2",
+      "kind": "repo",
+      "call": "listed_pb_sym:deck_geometry",
+      "text": null,
+      "text_file": "tests/data/sym_settings/n3_supercell.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "Cu at (0, 0, 0) and (0, 0, 1/2), O at (1/2, 1/2, 1/4) in a 4 x 4 x 10 A cell with the 16 operators of P 4/m m m: 4 atoms (1 + 1 + 2)",
+      "before": [
+        "0 0 0",
+        123,
+        [
+          4.0,
+          10.0
+        ],
+        [
+          [
+            29,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            8,
+            0.5,
+            0.5,
+            0.25
+          ]
+        ]
+      ],
+      "expect": [
+        "0 0 0",
+        123,
+        [
+          4.0,
+          10.0
+        ],
+        [
+          [
+            29,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            29,
+            0.0,
+            0.0,
+            0.5
+          ],
+          [
+            8,
+            0.5,
+            0.5,
+            0.25
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "c4mmm",
+      "kind": "repo",
+      "call": "listed_pb_sym:deck_geometry",
+      "text": null,
+      "text_file": "tests/data/sym_settings/n2_c4mmm.cif",
+      "args": [],
+      "kwargs": {},
+      "note": "the same group in the a.sqrt(2) centered cell, operators listed: the second Cu, at (1/2, 1/2, 0), is its own record now",
+      "before": [
+        "0 0 0",
+        123,
+        [
+          4.242641,
+          4.0
+        ],
+        [
+          [
+            29,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            8,
+            0.5,
+            0.0,
+            0.5
+          ]
+        ]
+      ],
+      "expect": [
+        "0 0 0",
+        123,
+        [
+          4.242641,
+          4.0
+        ],
+        [
+          [
+            29,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            8,
+            0.5,
+            0.0,
+            0.5
+          ],
+          [
+            29,
+            0.5,
+            0.5,
+            0.0
+          ]
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "a cell that is the conventional cell of its group",
+      "why": "one atom per spglib orbit, as before (the deck's operators are then all of the cell's)"
+    },
+    {
+      "site": "a supercell written in P1",
+      "why": "every atom, as before"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "the cases' before values are the decks written before this change; a git archive of v1.1.6 writes the same 2-record deck",
+    "crystal": "tests/data/sym_settings/crystal/rf2_n3_116.testgeom: 3 atoms from 1.1.6's deck; rf1_n3_fix.testgeom and rf3_n2_fix.testgeom: 4 atoms from the decks written now",
+    "golden": "the corpus holds no such CIF (261 files scanned on HPCC): no golden id is expected to move",
+    "tests": "tests/test_cif_settings.py::test_larger_cells_are_kept_whole, ::test_against_crystal",
+    "ruling": "Marcus, round 164 (2026-11-18), verbatim: \"I approve the sentences\""
+  }
+}

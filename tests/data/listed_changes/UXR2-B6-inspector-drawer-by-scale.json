@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "id": "UXR2-B6-inspector-drawer-by-scale",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-FIX10b",
+ "title": "The Inspector is a drawer by the window's width over the UI scale",
+ "what_changes": "1.1.6 made the Inspector a drawer over the 3D view when the window was narrower than 1100 px (innerWidth < 1100), whatever the UI scale. The rule now reads the shell's own width (the window's width over the UI scale): the Inspector is a drawer below 1100 px times the scale (1375 px of window at 125 %, 1650 px at 150 %), so at 1280x800 it is a drawer at 125 % and 150 %. At 100 % nothing changes, nor does the drawer itself (its width, how it opens and closes).",
+ "upgrading": "With the UI scale above 100 %, the Inspector becomes a drawer over the 3D view when the window is narrower than 1100 px times the scale (1650 px at 150 %), as it already did below 1100 px at 100 %.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the sentence as found true against the behavior that ships: V1-UXR2.f9.md 6 (continued), held row 6 in Firefox and Chromium; V1-UXR2.w1011.md D.3"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "narrow-by-the-shells-own-width",
+   "kind": "repo",
+   "call": "listed_uxr2_w2:source",
+   "text": "mace/gui/static/js/shell.js",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "markers": [
+     "const narrow = () => innerWidth * 100 / settings.get(\"uiScale\") < NARROW;",
+     "narrow = () => innerWidth < NARROW"
+    ]
+   },
+   "before": [
+    false,
+    true
+   ],
+   "expect": [
+    true,
+    false
+   ],
+   "note": "the edge: tests/gui/test_uxr2_fix10c_scale_layout_e2e.py::test_the_edge_is_1100_px_of_the_shells_own[1360-125|1400-125|1640-150|1660-150]"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the UI scale of 100 %",
+   "why": "a drawer below a 1100 px window, as in 1.1.6"
+  },
+  {
+   "site": "the drawer",
+   "why": "its width, how it opens and closes"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e: mace/gui/static/js/shell.js:569-571 narrow = () => innerWidth < NARROW (1100), no scale term",
+  "commits": "UXR2-FIX10b (row b6), merged in wave 9; the edge measured at F(9) and at the pair's tip in Firefox and Chromium",
+  "tests": [
+   "tests/gui/test_uxr2_fix10c_scale_layout_e2e.py",
+   "tests/gui/test_uxr2_fix10b_shell_e2e.py"
+  ],
+  "sentence": "HELD-SENTENCES.md row 6, as corrected"
+ }
+}

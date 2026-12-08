@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "PX-spec-v2",
+  "status": "listed",
+  "phase": "PX",
+  "wp": "PX-C",
+  "title": "Workflow specs and plans may set the code of each step: version 2, written only when a step is not CRYSTAL",
+  "what_changes": "mace workflow --spec reads spec version 1 and 2. A version 2 spec may name a registered code per step (code; crystal or no key is CRYSTAL; MD is a step type of a code that runs it), that code's settings as options (checked by the code's own resolver, mace convert --code's; method.functional and method.dispersion set the step's method) and the answers of the edge into the step as handoff (frame, freq_geometry, md_supercell, dispersion_drop, lammps_supercell, each only where it applies). Every edge between two codes, or after an MD step, is checked at plan time with the same edge check every surface uses, on each input structure; a refused edge and an unanswered md_supercell after a LAMMPS MD step stop the plan, a FREQ after another code's (or an MD run's) geometry gets an OPT of its own code before it unless freq_geometry is direct, and lammps_supercell's default (rule) is recorded with its note. A plan with another code's step is written with \"plan_version\": 2, that step's own entry (code, calculation_type, options, handoff) and spec_version 2; the check's --json names each step's code and its edge's verdict. A version 1 spec reads as before; another code in it is refused with 'steps.<KEY>: code <name> needs a version 2 spec (\"version\": 2)', a hidden code with the registry's unknown-code text. A version 2 spec whose steps are all CRYSTAL is read as version 1: its plan, spec copy and decks are the version 1 ones. A development fake is checked, never written.",
+  "upgrading": "Workflows may set a code per step; such plans are written as version 2 and need MACE 1.1.7 or later. MACE 1.1.6 refuses a version 2 spec (\"spec version 2 is not supported (this MACE reads version 1)\"), stops at a version 2 plan with an MD step (\"Invalid calculation type: MD\"), and starts a version 2 plan whose other code's steps are SP or OPT without reading their code. CRYSTAL-only workflows are unchanged.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "1 yes 1.1.7",
+    "answered_at": "2026-10-29T01:07:00Z",
+    "question": "Mixed-code workflows (a workflow that chooses the code per step): in 1.1.7?",
+    "source": "Marcus, 2026-10-28, decision 30 on mixed-code workflows: \"1 yes 1.1.7\"; the plan schema change for a step of another code is listed under that decision"
+  },
+  "golden": {},
+  "cases": [
+    {"id": "v2-spec-read", "kind": "repo", "call": "test_workflow_spec_codes:pin_spec_check",
+     "text": "{\"version\": 2, \"inputs\": {\"type\": \"cif\", \"files\": [\"examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif\"]}, \"sequence\": [\"OPT\", \"SP\"], \"steps\": {\"SP_2\": {\"code\": \"qe\"}}}",
+     "text_file": null, "args": [], "kwargs": {},
+     "note": "before: MACE 1.1.6 (b2eb67b9e) on the same spec, mace workflow --spec --json: exit 2 with this error (recorded on dev-intel18)",
+     "before": {"error": "spec version 2 is not supported (this MACE reads version 1)"},
+     "expect": {"version": 2, "sequence": ["OPT", "SP"], "codes": {"SP_2": "qe"}}},
+    {"id": "v2-all-crystal-reads-as-v1", "kind": "repo", "call": "test_workflow_spec_codes:pin_spec_check",
+     "text": "{\"version\": 2, \"inputs\": {\"type\": \"cif\", \"files\": [\"examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif\"]}, \"sequence\": [\"OPT\", \"SP\"], \"steps\": {\"OPT_1\": {\"code\": \"crystal\"}, \"SP_2\": {\"code\": \"crystal\"}}}",
+     "text_file": null, "args": [], "kwargs": {},
+     "before": {"error": "spec version 2 is not supported (this MACE reads version 1)"},
+     "expect": {"version": 1, "sequence": ["OPT", "SP"], "codes": {}}},
+    {"id": "v1-another-code", "kind": "repo", "call": "test_workflow_spec_codes:pin_spec_check",
+     "text": "{\"version\": 1, \"inputs\": {\"type\": \"cif\", \"files\": [\"examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif\"]}, \"sequence\": [\"OPT\", \"SP\"], \"steps\": {\"SP_2\": {\"code\": \"qe\"}}}",
+     "text_file": null, "args": [], "kwargs": {},
+     "note": "before: the base's one-code text (the code key of a version 1 spec)",
+     "before": {"error": "steps.SP_2: code qe — only CRYSTAL steps run in 1.1.7 workflow plans"},
+     "expect": {"error": "steps.SP_2: code qe needs a version 2 spec (\"version\": 2)"}},
+    {"id": "v1-unchanged", "kind": "repo", "call": "test_workflow_spec_codes:pin_spec_check",
+     "text": "{\"version\": 1, \"inputs\": {\"type\": \"cif\", \"files\": [\"examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif\"]}, \"template\": \"opt_sp\"}",
+     "text_file": null, "args": [], "kwargs": {},
+     "before": {"version": 1, "sequence": ["OPT", "SP"], "codes": {}},
+     "expect": {"version": 1, "sequence": ["OPT", "SP"], "codes": {}}},
+    {"id": "unsupported-version", "kind": "repo", "call": "test_workflow_spec_codes:pin_spec_check",
+     "text": "{\"version\": 3, \"inputs\": {\"type\": \"cif\", \"files\": [\"examples/suite/2-dense-3d/diamond/OPT/diamond_opt.cif\"]}, \"template\": \"opt_sp\"}",
+     "text_file": null, "args": [], "kwargs": {},
+     "before": {"error": "spec version 3 is not supported (this MACE reads version 1)"},
+     "expect": {"error": "spec version 3 is not supported (this MACE reads version 1 or 2)"}}
+  ],
+  "not_changed": [
+    {"site": "mace/workflow/common/constants.py CALC_TYPES", "why": "stays CRYSTAL's kinds: version 1 texts and plans print and read it; a version 2 step reads its code's kinds from offer()"},
+    {"site": "golden items 5 and 16", "why": "CRYSTAL-only specs take the version 1 branch: plan, spec copy, decks and job scripts byte for byte"},
+    {"site": "tests/test_workflow_116_resume.py", "why": "a plan without plan_version is version 1 and resumes as before"}
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "measured": "MACE 1.1.6 (git archive of b2eb67b9e, the v1.1.6 commit) on a dev node with fake SLURM and an empty site file: the version 2 spec exits 2 with the version error; the version 2 plan CRYSTAL OPT -> QE SP (written by this MACE) runs mace workflow --execute with exit 0 and submits the CRYSTAL OPT (one sbatch; the SP step's code is not read); the version 2 plan LAMMPS MD -> QE SP prints 'Invalid calculation type: MD' and 'Workflow validation failed. Aborting execution.' with exit 0 and submits nothing (tests/test_workflow_spec_codes.py case 12 repeats it where the 1.1.6 tree is given)",
+    "golden": "items 5, 9 and 16 at the head against the P2 base on one node"
+  }
+}

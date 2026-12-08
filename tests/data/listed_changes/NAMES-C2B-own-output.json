@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "id": "NAMES-C2B-own-output",
+ "status": "listed",
+ "phase": "NAMES",
+ "wp": "NAMES-c2b",
+ "title": "A tracked run is completed only from its own output, and records only its own files in a folder of several decks",
+ "what_changes": "mace/queue/manager.py check_completed_or_failed_job: no fallback to another .out of the folder when the run's input left none of its own (the row fails with no output, and recovery starts once its job left the queue); update_file_records: in a folder with more than one deck (.d12, .d3) a run records only the files of its own stem (_own_files). 1.1.6 completed such a run from another finished output in the folder, and listed every file of the folder for each run.",
+ "upgrading": "A tracked run that left no output of its own is no longer completed from another output file in its folder; once its job has left the queue it is treated as a run that wrote no output. In a folder with several decks a run's file list holds only its own files.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2: who approves an Upgrading sentence he did not rule on one by one",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; S-62 approved as a correction in round 242 item 3 (SENTENCES.md)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "two-decks-one-folder",
+   "kind": "constructed",
+   "call": "listed_w1417:own_files",
+   "text": "Ca.d12",
+   "text_file": null,
+   "args": [
+    [
+     "Ca.d12",
+     "Ca.out",
+     "Ca.f9",
+     "Cb.d12",
+     "Cb.out",
+     "Cb.f9"
+    ]
+   ],
+   "kwargs": {},
+   "before": [
+    "Ca.d12",
+    "Ca.f9",
+    "Ca.out",
+    "Cb.d12",
+    "Cb.f9",
+    "Cb.out"
+   ],
+   "expect": [
+    "Ca.d12",
+    "Ca.f9",
+    "Ca.out"
+   ]
+  },
+  {
+   "id": "a-run-alone-in-its-folder",
+   "kind": "constructed",
+   "call": "listed_w1417:own_files",
+   "text": "C.d12",
+   "text_file": null,
+   "args": [
+    [
+     "C.d12",
+     "C.out",
+     "C.f9",
+     "notes.txt"
+    ]
+   ],
+   "kwargs": {},
+   "before": [
+    "C.d12",
+    "C.f9",
+    "C.out",
+    "notes.txt"
+   ],
+   "expect": [
+    "C.d12",
+    "C.f9",
+    "C.out",
+    "notes.txt"
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a run alone in its folder",
+   "why": "every file of the folder is its own, as before"
+  },
+  {
+   "site": "a run still queued or running without output",
+   "why": "left as it is until its job leaves the queue"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 run of the cases (NAMES-c2b row 1's probe): completed from old.out; each run listed both runs' files",
+  "commits": "NAMES-c2b d18783f54 (in F(12))",
+  "tests": [
+   "tests/test_names_manager_outputs.py"
+  ],
+  "sentence": "S-62"
+ }
+}

@@ -14,8 +14,8 @@ import sys
 
 import pytest
 
-import charge_records as cr
-import ion_charges as ic
+from mace.codes.crystal.d12 import charge_records as cr
+from mace.codes.crystal.d12 import ion_charges as ic
 from conftest import REPO_ROOT, TEST_DATA
 
 MACE_CLI = REPO_ROOT / "mace_cli"

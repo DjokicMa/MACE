@@ -368,7 +368,7 @@ def test_a_phonon_path_is_labeled_by_its_decks_title(tmp_path):
     assert [(s["from"], s["to"]) for s in seg] == [("GAMMA", "X"), ("X", "W"), ("W", "L"), ("L", "GAMMA")]
     env = {**os.environ, "MPLBACKEND": "Agg"}
     r = subprocess.run([sys.executable, str(REPO_ROOT / "mace_cli"), "--no-banner", "plotting", "--band", str(src),
-                        "--format", "html"], capture_output=True, text=True, env=env, timeout=300, cwd=tmp_path)
+                        "--no-band-dos", "--format", "html"], capture_output=True, text=True, env=env, timeout=300, cwd=tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     html = next(tmp_path.glob("dia_phonon_f25.BAND*.html")).read_text()
     assert '"W"' in html and "(4,2,6)" not in html

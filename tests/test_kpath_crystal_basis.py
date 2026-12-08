@@ -23,7 +23,7 @@ import pytest
 np = pytest.importorskip("numpy")
 spglib = pytest.importorskip("spglib")
 seekpath = pytest.importorskip("seekpath")
-si = pytest.importorskip("seekpath_interface")
+si = pytest.importorskip("mace.codes.crystal.d3.seekpath_interface")
 
 # CRYSTAL's primitive vectors (rows) in terms of the conventional ones, as
 # its outputs print them ("DIRECT LATTICE VECTORS CARTESIAN COMPONENTS"):
@@ -300,7 +300,7 @@ OUT_TEMPLATE = (" SPACE GROUP (NONCENTROSYMMETRIC)    :  A B A 2\n"
 
 @pytest.mark.parametrize("name", sorted(k for k in CASES if k.startswith("oA_")))
 def test_static_oa_path_is_seekpaths_points(name, tmp_path, monkeypatch):
-    d3_kpoints = pytest.importorskip("d3_kpoints")
+    d3_kpoints = pytest.importorskip("mace.codes.crystal.d3.d3_kpoints")
     monkeypatch.setattr(d3_kpoints, "SEEKPATH_LIBRARY_AVAILABLE", False)
     monkeypatch.setenv("MACE_STATIC_KPATH", "1")  # the static route, asked for
     sg, centering, params = CASES[name]

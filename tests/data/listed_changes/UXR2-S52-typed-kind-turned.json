@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "id": "UXR2-S52-typed-kind-turned",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-DIM1",
+ "title": "A typed SLAB, POLYMER or MOLECULE on a cell the writer cannot take is turned first",
+ "what_changes": "A kind answered at the dimensionality question, read from an options file or a template, or carried from a parent was written from the CIF's cell as it is, so a molecule in a slanted box or a slab whose vacuum is not along c came out with wrong interatomic distances. The cell is now turned with GUI Setup's orienter (every distance kept) and the deck says so in one note; a cell the writer takes as it is is written as before.",
+ "upgrading": "`mace convert` now turns a CIF's cell as GUI Setup does (every distance kept, with a one-line note) before writing a SLAB, POLYMER or MOLECULE deck when the cell's axes are not at right angles or its vacuum is not along c, also when the dimensionality is typed; 1.1.6 wrote such a deck with wrong interatomic distances.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-26",
+  "quote": "1 a and that should be default\n2a makes sense",
+  "answered_at": "2026-11-26T04:43:00Z",
+  "question": "Two dimensionality questions: item 2, a typed SLAB, POLYMER or MOLECULE on a cell the writer cannot take as it is (a: turn the cell for a typed kind too, with the one-line note)",
+  "source": "Marcus Djokic, 2026-11-26 04:43Z, round 254 (MARCUS_RULINGS.md), item 2: (a); the wording delegated in round 238 item 2 (S-52)"
+ },
+ "golden": {
+  "item_01": [
+   "suite__3-slab-2d__hBN__structure__hBN.cif@cfg-ion_cluster_molecule"
+  ]
+ },
+ "cases": [
+  {
+   "id": "water-triclinic-answered-molecule",
+   "kind": "constructed",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert --cif-dir . --low-dim-symmetry none",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "write": {
+     "water.cif": "data_image0\n_chemical_formula_structural       OH2\n_chemical_formula_sum              \"O1 H2\"\n_cell_length_a       15.0\n_cell_length_b       15.000000000000002\n_cell_length_c       15.000000000000002\n_cell_angle_alpha    80.0\n_cell_angle_beta     95.0\n_cell_angle_gamma    105.00000000000001\n\n_space_group_name_H-M_alt    \"P 1\"\n_space_group_IT_number       1\n\nloop_\n  _space_group_symop_operation_xyz\n  'x, y, z'\n\nloop_\n  _atom_site_type_symbol\n  _atom_site_label\n  _atom_site_symmetry_multiplicity\n  _atom_site_fract_x\n  _atom_site_fract_y\n  _atom_site_fract_z\n  _atom_site_occupancy\n  O   O1        1.0  0.5  0.5  0.5  1.0000\n  H   H1        1.0  0.5638133333333334  0.5  0.5  1.0000\n  H   H2        1.0  0.5005601134255767  0.5639800679493431  0.5  1.0000\n"
+    },
+    "stdin": "n\n\n4\n",
+    "enters": 300,
+    "look": [
+     "Note: water.cif: moved into a cubic box (every distance kept) for its 0D molecule deck."
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "water_MOLECULE_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     true
+    ],
+    "files": [
+     "water_MOLECULE_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a typed kind on a cell the writer takes",
+   "why": "the same deck as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the wave base writes the water deck from the triclinic cell with no note (the case's before, measured at 7bd38de21)",
+  "commits": "test d524353d0, fix 3cec0582c (UXR2-DIM1), merged in c44294f4c",
+  "tests": [
+   "tests/test_uxr2_DIM1_typed.py"
+  ],
+  "sentence": "S-52"
+ }
+}

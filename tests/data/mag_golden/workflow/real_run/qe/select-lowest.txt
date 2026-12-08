@@ -1,0 +1,3 @@
+Selected 1 ordering of 1 material into <run-copy>/selected.
+Give --sequence to also write a workflow spec.
+Selected: magnetic_ordering.json NiO.mcif 

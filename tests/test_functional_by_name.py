@@ -10,11 +10,10 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import d12_interactive  # noqa: E402
-import menu_nav  # noqa: E402
-from d12_constants import FUNCTIONAL_CATEGORIES  # noqa: E402
+from mace.codes.crystal.d12 import d12_interactive  # noqa: E402
+from mace.codes.crystal.d12 import menu_nav  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import FUNCTIONAL_CATEGORIES  # noqa: E402
 
 
 def _answers(monkeypatch, typed):
@@ -42,7 +41,7 @@ def _method(monkeypatch, typed, parent=None):
 def _number(name):
     for fam in ("LDA", "GGA", "HYBRID", "MGGA", "3C"):
         if name in FUNCTIONAL_CATEGORIES[fam]["functionals"]:
-            return str(["LDA", "GGA", "HYBRID", "MGGA", "3C"].index(fam) + 1), str(FUNCTIONAL_CATEGORIES[fam]["functionals"].index(name) + 1)
+            return str(["LDA", "GGA", "MGGA", "HYBRID", "3C"].index(fam) + 1), str(FUNCTIONAL_CATEGORIES[fam]["functionals"].index(name) + 1)
 
 
 @pytest.mark.parametrize("name", ["HSE06", "PBE", "SCAN", "HSESOL3C", "svwn"])
@@ -69,8 +68,8 @@ def test_a_hartree_fock_name_skips_the_variant_menu(monkeypatch):
 
 
 def test_numbers_and_unknown_names_behave_as_before(monkeypatch):
-    opts, asked = _method(monkeypatch, ["2", "3", "4", "n"])
+    opts, asked = _method(monkeypatch, ["2", "4", "4", "n"])
     assert opts["method_type"] == "DFT" and len(asked) == 4
     # an unknown name is not a key: the menu says so and asks again
-    opts, asked = _method(monkeypatch, ["NOT-A-FUNCTIONAL", "2", "3", "4", "n"])
+    opts, asked = _method(monkeypatch, ["NOT-A-FUNCTIONAL", "2", "4", "4", "n"])
     assert opts["method_type"] == "DFT" and len(asked) == 5

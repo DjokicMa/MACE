@@ -7,6 +7,7 @@ import shutil
 import pytest
 
 import guiharness as H
+import setup_dom as D
 import submit_util as SU
 from test_setup_soc_api import PBTE_CIF
 from test_workflow_builder_step_options_e2e import _click
@@ -15,6 +16,7 @@ pytestmark = pytest.mark.gui
 pytest.importorskip("selenium.webdriver")
 
 FORM = ".wfb-form[data-step='SP_2']"
+SOC = D.wfb_control("SP_2", "soc")
 
 
 @pytest.fixture
@@ -50,22 +52,25 @@ def test_soc_on_picks_a_basis_the_soc_deck_can_take(app):
     H.wait(drv, "return document.querySelectorAll('.wfb-chain .wfb-node').length === 2")
     _click(drv, "[data-act='next']")
     _click(drv, "[data-form='SP_2']")
-    H.wait(drv, f"return document.querySelector(\"{FORM} [data-soc='soc']\")", 120)
-    _click(drv, f"{FORM} [data-soc='soc']")
+    H.wait(drv, f"return document.querySelector({SOC!r})", 120)
+    _click(drv, SOC)
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const x = s.draft.steps.SP_2; return !s.formBusy.SP_2 && x.soc && x.soc.soc_basis === 'pob-tzvp-rev2-soc' && x.answers.basis_set === 'TZVP-REV2'", 120)
-    H.wait(drv, f"return document.querySelector(\"{FORM} select[data-field='basis_set']\")", 60)
+    H.wait(drv, f"return document.querySelector({D.wfb_control('SP_2', 'basis_set')!r})", 60)
     note = drv.execute_script(f"const e = document.querySelector(\"{FORM} [data-part='soc-basis']\"); return e && e.textContent")
     assert note and "TZVP-REV2" in note and "pob-TZVP-rev2-SOC" in note, note
-    off = drv.execute_script(f"return [...document.querySelector(\"{FORM} select[data-field='basis_set']\").options].filter((o) => o.disabled).map((o) => o.value)")
+    off = [v for v, _, _, dis in drv.execute_script(D.WFB_OPTIONS, "SP_2", "basis_set") if dis]
     assert "POB-TZVP-REV2" in off and "TZVP-REV2" not in off, off
-    fn_off = drv.execute_script(f"return [...document.querySelector(\"{FORM} select[data-field='functional']\").options].filter((o) => o.disabled).map((o) => o.value)")
-    assert "HSE06" in fn_off and "PBE0" not in fn_off, fn_off
+    fn_off = [v for v, _, _, dis in drv.execute_script(D.WFB_OPTIONS, "SP_2", "functional") if dis]
+    # the inherited HSE06 stays selectable (the SOC deck takes PBE0-D3 for it, and says so)
+    assert "M06" in fn_off and "PBE0" not in fn_off and "HSE06" not in fn_off, fn_off
     errors = drv.execute_script(f"return [...document.querySelectorAll(\"{FORM} [data-part='soc-error']\")].map((e) => e.textContent)")
     assert not errors, errors
+    notes = drv.execute_script(f"return [...document.querySelectorAll(\"{FORM} [data-part='soc-warning']\")].map((e) => e.textContent)")
+    assert any("so this spin-orbit step uses PBE0-D3" in n for n in notes), notes
     # switched off again: the basis set goes back to the parent's
-    _click(drv, f"{FORM} [data-soc='soc']")
+    _click(drv, SOC)
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const x = s.draft.steps.SP_2; return !s.formBusy.SP_2 && !x.soc && !('basis_set' in (x.answers || {}))", 120)
-    _click(drv, f"{FORM} [data-soc='soc']")
+    _click(drv, SOC)
     H.wait(drv, "const s = window.__maceWfBuilder.state(); const x = s.draft.steps.SP_2; return !s.formBusy.SP_2 && x.soc && x.answers.basis_set === 'TZVP-REV2'", 120)
     _click(drv, "[data-act='next']")
     H.wait(drv, "return window.__maceWfBuilder.state().sec === 3")

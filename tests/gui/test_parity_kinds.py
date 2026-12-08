@@ -198,7 +198,7 @@ def test_molecule_outputs_have_frames(folder, tmp_path):
     pytest.importorskip("ase")          # the frames are built with ase's cell geometry
     np = pytest.importorskip("numpy")
     from mace.gui import outindex
-    from d12_parsers import CrystalOutputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
     n0 = 0
     bad = []
     for src in _runs(folder):

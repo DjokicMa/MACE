@@ -243,8 +243,10 @@ def test_paste_cut_duplicate_one_entry_each(fresh):
     st = U.ed_state(drv)
     assert st["n"] == n0 + 2 and st["rows"][-1] == "Paste 2 Atoms", st["rows"]
     H.wait(drv, f"return [...window.__mace.editor.doc().selection].sort((a, b) => a - b).join() === '{n0},{n0 + 1}'", 5)
-    # Cut: copy, then one delete step
-    drv.execute_script("window.__mace.run('edit.cut')")
+    # Cut: copy, then one delete step. Through its key (Mod+X) on the focused viewport, as a user cuts: headless
+    # Chromium leaves a clipboard write without a user gesture pending, so a script-run cut never deletes there
+    from selenium.webdriver.common.keys import Keys
+    U.keys(drv, Keys.CONTROL, "x")
     wait_row(drv, "Cut 2 Atoms")
     st = U.ed_state(drv)
     assert st["n"] == n0 and st["rows"][-1] == "Cut 2 Atoms", st["rows"]
@@ -254,7 +256,6 @@ def test_paste_cut_duplicate_one_entry_each(fresh):
     wait_row(drv, "Duplicate 1 Atom")
     st = U.ed_state(drv)
     assert st["n"] == n0 + 1 and st["rows"][-1] == "Duplicate 1 Atom", st["rows"]
-    from selenium.webdriver.common.keys import Keys
     U.keys(drv, Keys.ESCAPE)                            # Esc keeps the copies at the offset
     assert U.ed_state(drv)["n"] == n0 + 1
     U.no_errors(drv)

@@ -1,0 +1,302 @@
+{
+  "schema": 1,
+  "id": "P4-opt-cycles",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C3",
+  "title": "optimization cycles from OPT END; CYCLES *** is an unknown count",
+  "what_changes": "optimization_cycles is the POINTS n of 'OPT END - CONVERGED ... POINTS n' when CRYSTAL prints it, else the first 'CONVERGENCE TESTS SATISFIED AFTER n' line (before: that line first, so a FINALRUN restart, which prints it twice, reported the first part's count). An SCF that ran more than 999 cycles (CRYSTAL prints 'CYCLES ***' and 'TOTAL ENERGY(DFT)(AU)(***)') as the last SCF stores no scf_cycles and scf_cycles_overflow True; before, an earlier SCF's count was stored when there was one.",
+  "upgrading": "The number of optimization cycles is now the point count CRYSTAL prints at OPT END (outputs that print two convergence lines reported the first), and an SCF that ran more than 999 cycles (`CYCLES ***`) is stored with an unknown cycle count and the flag `scf_cycles_overflow`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "a",
+    "question": "A9. Optimization cycle count and `CYCLES ***`.",
+    "option": "(a) use the OPT END point count, and read `***` as \"unknown\" with an overflow flag",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "source": ".planning/1.1.7/briefs/W10/README.md §0 row A9; .planning/1.1.7/MARCUS_RULINGS.md"
+  },
+  "golden": {
+    "item_06": [
+      "FREQ@db",
+      "FREQ__Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out@json",
+      "OPT@db",
+      "OPT__1_dia_opt_BULK_OPTGEOM.out@json",
+      "OPT__1_dia_opt_rev1.out@json",
+      "OPT__2_dia2_opt_rev1.out@json",
+      "OPT__3.4_2T137_BULK_OPTGEOM_TZ.out@json",
+      "OPT__3.4_2T137_rev1.out@json",
+      "OPT__3.4_9T2_BULK_OPTGEOM_TZ.out@json",
+      "OPT__3.4_9T2_BULK_OPTGEOM_TZ_opt_B3LYP-D3-D3_optimized_rev1.out@json",
+      "OPT__3_4_2T1-CA_BULK_OPTGEOM_TZ.out@json",
+      "OPT__3_dia3_opt_BULK_OPTGEOM.out@json",
+      "OPT__3_dia3_opt_rev1.out@json",
+      "OPT__4LG_2x2_AA_opt_HSESOL3C_optimized.out@json",
+      "OPT__4LG_2x2_ABAB_opt_HSESOL3C_optimized.out@json",
+      "OPT__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.out@json",
+      "OPT__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@json",
+      "OPT__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out@json",
+      "OPT__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out@json",
+      "OPT__4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.out@json",
+      "OPT__4LG_FSI_TopMiddle_2x2_ABAB_opt.out@json",
+      "OPT__Ag1Br1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag1Cl1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag1Cl2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag2Br3_mp-862982_sg167_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag2Br4_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag2Cl1Se1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag2Cl1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag2Cl3_mp-864635_sg167_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ag2Cl3_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti10O13_mp-753593_sg12_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti13O22_mp-656852_sg64_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti13Pb3_mp-1217515_sg25_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti24Pb19_mp-1217869_sg10_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti6O11_mp-559964_sg12_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti6O_mp-554098_sg163_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti7O13_mp-556724_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti8O13_mp-752989_sg148_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti8O15_mp-565700_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti9O17_mp-27273_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__Ti9Se2_mp-619905_sg55_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__TiO_mp-1071163_sg189_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__TiSe2O6_mp-29260_sg14_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "OPT__TiSe_mp-571651_sg62_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out@json",
+      "SP@db",
+      "SP__4LG_2x2_AA_opt_HSESOL3C_optimized.out@json",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out@json",
+      "suite__1-porous__SOD@db",
+      "suite__1-porous__SOD__OPT__SOD_opt.out@json",
+      "suite__2-dense-3d__diamond@db",
+      "suite__2-dense-3d__diamond__OPT__diamond_opt.out@json",
+      "suite__3-slab-2d__4LG_AA@db",
+      "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.out@json",
+      "suite__3-slab-2d__graphene@db",
+      "suite__3-slab-2d__graphene__OPT__graphene_opt.out@json",
+      "suite__3-slab-2d__hBN@db",
+      "suite__3-slab-2d__hBN__OPT__hBN_opt.out@json",
+      "suite__4-polymer-1d__polyacetylene@db",
+      "suite__4-polymer-1d__polyacetylene__OPT__polyacetylene_opt.out@json"
+    ],
+    "item_18": [
+      "FREQ@sweep",
+      "OPT@sweep",
+      "SP@sweep",
+      "suite__1-porous__SOD@job",
+      "suite__1-porous__SOD@sweep",
+      "suite__2-dense-3d__diamond@job",
+      "suite__2-dense-3d__diamond@sweep",
+      "suite__3-slab-2d__4LG_AA@job",
+      "suite__3-slab-2d__4LG_AA@sweep",
+      "suite__3-slab-2d__graphene@job",
+      "suite__3-slab-2d__graphene@sweep",
+      "suite__3-slab-2d__hBN@job",
+      "suite__3-slab-2d__hBN@sweep",
+      "suite__4-polymer-1d__polyacetylene@job",
+      "suite__4-polymer-1d__polyacetylene@sweep"
+    ]
+  },
+  "cases": [
+    {
+      "id": "opt-cycles-finalrun",
+      "kind": "corpus",
+      "call": "listed_p4_god:cycles_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n CELL OPTIMIZATION - POINT    2\n CONVERGENCE TESTS SATISFIED AFTER   2 ENERGY AND GRADIENT CALCULATIONS\n FINALRUN OPTION: RE-STARTING OPTIMIZATION\n CELL OPTIMIZATION - POINT    3\n CONVERGENCE TESTS SATISFIED AFTER   3 ENERGY AND GRADIENT CALCULATIONS\n * OPT END - CONVERGED * E(AU):  -7.621718784637E+01  POINTS    3 *\n",
+      "text_file": null,
+      "args": [
+        "optimization_cycles"
+      ],
+      "kwargs": {},
+      "before": 2,
+      "expect": 3,
+      "note": "test/OPT/1_dia_opt_BULK_OPTGEOM.out:405,667,716,718,722,773,776"
+    },
+    {
+      "id": "opt-converged-finalrun",
+      "kind": "corpus",
+      "call": "listed_p4_god:cycles_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n CELL OPTIMIZATION - POINT    2\n CONVERGENCE TESTS SATISFIED AFTER   2 ENERGY AND GRADIENT CALCULATIONS\n FINALRUN OPTION: RE-STARTING OPTIMIZATION\n CELL OPTIMIZATION - POINT    3\n CONVERGENCE TESTS SATISFIED AFTER   3 ENERGY AND GRADIENT CALCULATIONS\n * OPT END - CONVERGED * E(AU):  -7.621718784637E+01  POINTS    3 *\n",
+      "text_file": null,
+      "args": [
+        "optimization_converged"
+      ],
+      "kwargs": {},
+      "before": true,
+      "expect": true
+    },
+    {
+      "id": "opt-cycles-tests-only",
+      "kind": "constructed",
+      "call": "listed_p4_god:cycles_of",
+      "text": " CELL OPTIMIZATION - POINT    1\n CONVERGENCE TESTS SATISFIED AFTER   4 ENERGY AND GRADIENT CALCULATIONS\n",
+      "text_file": null,
+      "args": [
+        "optimization_cycles"
+      ],
+      "kwargs": {},
+      "before": 4,
+      "expect": 4,
+      "note": "no OPT END line: the convergence-tests count, as before"
+    },
+    {
+      "id": "scf-cycles-star",
+      "kind": "corpus",
+      "call": "listed_p4_god:cycles_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n TOTAL ENERGY(DFT)(AU)(***) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n",
+      "text_file": null,
+      "args": [
+        "scf_cycles"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": null,
+      "note": "test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out:13168,13174"
+    },
+    {
+      "id": "scf-overflow-star",
+      "kind": "corpus",
+      "call": "listed_p4_god:cycles_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n TOTAL ENERGY(DFT)(AU)(***) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n",
+      "text_file": null,
+      "args": [
+        "scf_cycles_overflow"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": true
+    },
+    {
+      "id": "scf-cycles-star-after-earlier",
+      "kind": "constructed",
+      "call": "listed_p4_god:cycles_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES  12\n TOTAL ENERGY(DFT)(AU)( 12) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n TOTAL ENERGY(DFT)(AU)(***) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n",
+      "text_file": null,
+      "args": [
+        "scf_cycles"
+      ],
+      "kwargs": {},
+      "before": 12,
+      "expect": null,
+      "note": "an earlier SCF of 12 cycles, then the last one above 999"
+    },
+    {
+      "id": "scf-overflow-star-after-earlier",
+      "kind": "constructed",
+      "call": "listed_p4_god:cycles_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES  12\n TOTAL ENERGY(DFT)(AU)( 12) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -1.1755459987172E+03 CYCLES ***\n TOTAL ENERGY(DFT)(AU)(***) -1.1755459987172E+03 DE-5.7E-10 tester 1.1E-10\n",
+      "text_file": null,
+      "args": [
+        "scf_cycles_overflow"
+      ],
+      "kwargs": {},
+      "before": null,
+      "expect": true
+    },
+    {
+      "id": "scf-cycles-plain",
+      "kind": "constructed",
+      "call": "listed_p4_god:cycles_of",
+      "text": " == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -7.6E+01 CYCLES  12\n",
+      "text_file": null,
+      "args": [
+        "scf_cycles"
+      ],
+      "kwargs": {},
+      "before": 12,
+      "expect": 12
+    },
+    {
+      "id": "label-scf-overflow",
+      "kind": "constructed",
+      "call": "listed_p4_god:label_of",
+      "text": "",
+      "text_file": null,
+      "args": [
+        "scf_cycles_overflow"
+      ],
+      "kwargs": {},
+      "before": "Scf cycles overflow",
+      "expect": "SCF cycles above 999"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/defects/outputs.py _SCF_END",
+      "why": "FIX-W10 owns its CYCLES *** regex (README §11)"
+    },
+    {
+      "site": "facts().scf_cycles / opt points",
+      "why": "P4-C5's P4-facts-cycles"
+    }
+  ],
+  "parity_pins_moved": [
+    "suite/opt_cycles/1-porous/SOD/OPT/SOD_opt.out",
+    "suite/opt_cycles/2-dense-3d/diamond/OPT/diamond_opt.out",
+    "suite/opt_cycles/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out",
+    "suite/opt_cycles/3-slab-2d/graphene/OPT/graphene_opt.out",
+    "suite/opt_cycles/3-slab-2d/hBN/OPT/hBN_opt.out",
+    "suite/opt_cycles/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out",
+    "corpus/opt_cycles/OPT/1_dia_opt_BULK_OPTGEOM.out",
+    "corpus/opt_cycles/OPT/1_dia_opt_rev1.out",
+    "corpus/opt_cycles/OPT/2_dia2_opt_rev1.out",
+    "corpus/opt_cycles/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.out",
+    "corpus/opt_cycles/OPT/3.4^2T137_BULK_OPTGEOM_TZ.out",
+    "corpus/opt_cycles/OPT/3.4^2T137_rev1.out",
+    "corpus/opt_cycles/OPT/3.4^9T2_BULK_OPTGEOM_TZ.out",
+    "corpus/opt_cycles/OPT/3.4^9T2_BULK_OPTGEOM_TZ_opt_B3LYP-D3-D3_optimized_rev1.out",
+    "corpus/opt_cycles/OPT/3_dia3_opt_BULK_OPTGEOM.out",
+    "corpus/opt_cycles/OPT/3_dia3_opt_rev1.out",
+    "corpus/opt_cycles/OPT/4LG_2x2_AA_opt_HSESOL3C_optimized.out",
+    "corpus/opt_cycles/OPT/4LG_2x2_ABAB_opt_HSESOL3C_optimized.out",
+    "corpus/opt_cycles/OPT/4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.out",
+    "corpus/opt_cycles/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out",
+    "corpus/opt_cycles/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out",
+    "corpus/opt_cycles/OPT/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out",
+    "corpus/opt_cycles/OPT/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.out",
+    "corpus/opt_cycles/OPT/4LG_FSI_TopMiddle_2x2_ABAB_opt.out",
+    "corpus/opt_cycles/OPT/Ag1Br1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag1Cl1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag1Cl2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag2Br3_mp-862982_sg167_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag2Br4_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag2Cl1Se1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag2Cl1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag2Cl3_mp-864635_sg167_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ag2Cl3_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti10O13_mp-753593_sg12_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti13O22_mp-656852_sg64_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti13Pb3_mp-1217515_sg25_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti24Pb19_mp-1217869_sg10_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti6O11_mp-559964_sg12_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti6O_mp-554098_sg163_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti7O13_mp-556724_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti8O13_mp-752989_sg148_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti8O15_mp-565700_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti9O17_mp-27273_sg2_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/Ti9Se2_mp-619905_sg55_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/TiO_mp-1071163_sg189_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/TiPbO3_mp-20459_sg99_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/TiSe2O6_mp-29260_sg14_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/OPT/TiSe_mp-571651_sg62_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+    "corpus/opt_cycles/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out"
+  ],
+  "evidence": {
+    "opt_outputs_two_convergence_lines": "47 corpus OPT outputs print a convergence-tests count different from OPT END's POINTS (FINALRUN restarts), and 6 suite OPT outputs; after the change every opt_cycles row of the reader-parity pins agrees (suite 7 of 7, corpus 122 of 122); no other parity row moves",
+    "cycles_star_outputs": [
+      "test/FREQ/Ag1_sym_CRYSTAL_OPT_symm_PBE-D3_POB-TZVP-REV2_opt_B3LYP-D3-D3_optimized_freq_B3LYP-D3-D3_optimized.out",
+      "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out"
+    ],
+    "parity_rows_after": "suite opt_cycles 7 agree 0 differ; corpus opt_cycles 122 agree 0 differ (energy, scf_cycles_facts, scf_cycles_defects, opt_converged unchanged)",
+    "golden_check": "item 6 changed 64 cases and item 18 15 cases; the key-level diff against INT-W9 run1 touches only optimization_cycles (53 item-6 rows, 54 item-18 rows) and the new scf_cycles_overflow rows (2 each); item 7 same"
+  }
+}

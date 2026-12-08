@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "id": "P4-fortran-exponent",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C4",
+  "title": "CRYSTAL's three-digit exponent without E is read (ruling 4b)",
+  "what_changes": "Ruling 4(b): CRYSTAL prints a real with a three-digit exponent without the E (Fortran's Ew.d form: -3.272223981519-101 for -3.272223981519E-101; test/SP/Ag2S_mp-2025704_..._sp_B3LYP-D3-D3_optimized.out:177, four such tokens in its atom table). New mace/codes/crystal/numbers.py (standard library only, loadable by path): fortran_token puts the E back and leaves every other token byte-identical; fortran_float = float(fortran_token(tok)). CrystalOutputParser (Crystal_d12/d12_parsers.py) stores the x, y, z tokens of its four coordinate tables through fortran_token, so CrystalOutToCifConverter.validate_geometry no longer reports 'Invalid coordinate data' and the CIF converter reads the structure; mace.recovery.opt_geometry._read_atoms reads them with fortran_float, so header_geometry and the optimization points no longer raise ValueError on that output. The decks opt2d12 writes from such an output now carry the token in the E form (-3.272223981519E-101, the same number; seven follow-up decks of the Ag2S SP case, golden item 2), approved by Marcus in his seventh round (\"1 yes\", evidence.deck_change_approval; CRYSTAL23 reads both forms the same, evidence.deck_change_exp_test).",
+  "upgrading": "Outputs that print a coordinate with CRYSTAL's three-digit Fortran exponent and no E (`-1.213352918592-100`) are now read with all their atoms by the CIF converter, the optimization-restart reader, the defect tools, the GUI, the ion-fragment reader and the database build, which stopped on them or dropped those atoms: rebuild the database to refresh older rows.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Fix all of those now",
+    "question": "4. Behaviors the snapshots froze that W10 touches. For each one, saying \"it's a bug\" makes the fix a listed change.",
+    "option": "A malformed exponent (`-3.27…-101`) crashes the CIF and recovery readers. Recommendation: bug. Read it as the Fortran E-101 form, in P4.",
+    "answered_at": "2026-10-30T12:58:23Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md row 4 (b); .planning/1.1.7/briefs/W10/README.md §0 row R4b (not re-asked: only 2 and 4(a) were)"
+  },
+  "golden": {
+    "item_02": [
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@CPHF",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@ELASTIC",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@EOS",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@FREQ",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@OPT",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@QHA",
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@SP"
+    ],
+    "item_13": [
+      "SP__Ag2S_mp-2025704_sg11_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out@final"
+    ]
+  },
+  "cases": [
+    {
+      "id": "ag2s-token-1",
+      "kind": "corpus",
+      "call": "mace.codes.crystal.numbers:fortran_token",
+      "text": "-3.272223981519-101",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/SP/Ag2S_mp-2025704_..._sp_B3LYP-D3-D3_optimized.out:177; before: float() of the token raised; before: what float() of the token gave (the readers called float(); the module is new)",
+      "before": {
+        "raised": "ValueError: could not convert string to float: '-3.272223981519-101'"
+      },
+      "expect": "-3.272223981519E-101"
+    },
+    {
+      "id": "ag2s-token-2",
+      "kind": "corpus",
+      "call": "mace.codes.crystal.numbers:fortran_token",
+      "text": "2.222358646943-101",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "raised": "ValueError: could not convert string to float: '2.222358646943-101'"
+      },
+      "expect": "2.222358646943E-101",
+      "note": "before: what float() of the token gave (the readers called float(); the module is new)"
+    },
+    {
+      "id": "ag2s-token-3",
+      "kind": "corpus",
+      "call": "mace.codes.crystal.numbers:fortran_token",
+      "text": "3.272223981519-101",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "raised": "ValueError: could not convert string to float: '3.272223981519-101'"
+      },
+      "expect": "3.272223981519E-101",
+      "note": "before: what float() of the token gave (the readers called float(); the module is new)"
+    },
+    {
+      "id": "ag2s-float-1",
+      "kind": "corpus",
+      "call": "mace.codes.crystal.numbers:fortran_float",
+      "text": "-3.272223981519-101",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "raised": "ValueError: could not convert string to float: '-3.272223981519-101'"
+      },
+      "expect": -3.272223981519e-101,
+      "note": "before: what float() of the token gave (the readers called float(); the module is new)"
+    },
+    {
+      "id": "ordinary-token-unchanged",
+      "kind": "corpus",
+      "call": "mace.codes.crystal.numbers:fortran_token",
+      "text": "1.381756980005E-68",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": "1.381756980005E-68",
+      "expect": "1.381756980005E-68",
+      "note": "before: what float() of the token gave (the readers called float(); the module is new)"
+    },
+    {
+      "id": "ag2s-recovery-atoms",
+      "kind": "corpus",
+      "call": "listed_p4_standalone:recovery_atoms",
+      "text": " CRYSTAL CALCULATION\n SPACE GROUP (CENTROSYMMETRIC)        :  P 21/M          \n GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    3\n (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)\n *******************************************************************************\n LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM\n PRIMITIVE CELL - CENTRING CODE 1/0 VOLUME=   122.433232 - DENSITY  6.667 g/cm^3\n         A              B              C           ALPHA      BETA       GAMMA \n     3.71067678     5.74413120     5.74409928    90.000000  89.961237  90.000000\n *******************************************************************************\n ATOMS IN THE ASYMMETRIC UNIT    3 - ATOMS IN THE UNIT CELL:    6\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T 247 AG   -3.272223981519-101  1.381756980005E-68  2.222358646943-101\n      2 F 247 AG    3.272223981519-101 -5.000000000000E-01 -2.222358646943-101\n      3 T 247 AG   -1.733226255785E-19 -2.936526484456E-33 -5.000000000000E-01\n      4 F 247 AG    4.351780891862E-20  5.000000000000E-01 -5.000000000000E-01\n      5 T  16 S     3.540580341272E-01 -2.500000000000E-01 -2.501122952231E-01\n      6 F  16 S    -3.540580341272E-01  2.500000000000E-01  2.501122952231E-01\n\n T = ATOM BELONGING TO THE ASYMMETRIC UNIT\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      196.54 TCPU      194.18\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "lines 112, 117, 166-184 and 1188 of the Ag2S output; mace.recovery.opt_geometry.header_geometry",
+      "before": {
+        "raised": "ValueError: could not convert string to float: '-3.272223981519-101'"
+      },
+      "expect": [
+        [
+          247,
+          -3.272223981519e-101,
+          1.381756980005e-68,
+          2.222358646943e-101
+        ],
+        [
+          247,
+          -1.733226255785e-19,
+          -2.936526484456e-33,
+          -0.5
+        ],
+        [
+          16,
+          0.3540580341272,
+          -0.25,
+          -0.2501122952231
+        ]
+      ]
+    },
+    {
+      "id": "ag2s-cif-valid",
+      "kind": "corpus",
+      "call": "listed_p4_standalone:cif_geometry_valid",
+      "text": " CRYSTAL CALCULATION\n SPACE GROUP (CENTROSYMMETRIC)        :  P 21/M          \n GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    3\n (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)\n *******************************************************************************\n LATTICE PARAMETERS (ANGSTROMS AND DEGREES) - BOHR = 0.5291772083 ANGSTROM\n PRIMITIVE CELL - CENTRING CODE 1/0 VOLUME=   122.433232 - DENSITY  6.667 g/cm^3\n         A              B              C           ALPHA      BETA       GAMMA \n     3.71067678     5.74413120     5.74409928    90.000000  89.961237  90.000000\n *******************************************************************************\n ATOMS IN THE ASYMMETRIC UNIT    3 - ATOMS IN THE UNIT CELL:    6\n     ATOM                 X/A                 Y/B                 Z/C    \n *******************************************************************************\n      1 T 247 AG   -3.272223981519-101  1.381756980005E-68  2.222358646943-101\n      2 F 247 AG    3.272223981519-101 -5.000000000000E-01 -2.222358646943-101\n      3 T 247 AG   -1.733226255785E-19 -2.936526484456E-33 -5.000000000000E-01\n      4 F 247 AG    4.351780891862E-20  5.000000000000E-01 -5.000000000000E-01\n      5 T  16 S     3.540580341272E-01 -2.500000000000E-01 -2.501122952231E-01\n      6 F  16 S    -3.540580341272E-01  2.500000000000E-01  2.501122952231E-01\n\n T = ATOM BELONGING TO THE ASYMMETRIC UNIT\n TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE      196.54 TCPU      194.18\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "CrystalOutputParser + CrystalOutToCifConverter.validate_geometry on the same excerpt",
+      "before": [
+        false,
+        "Invalid coordinate data: could not convert string to float: '-3.272223981519-101'"
+      ],
+      "expect": [
+        true,
+        ""
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/gui/structures.py read_out_frames (_FLOAT) and Crystal_d3/seekpath_interface.py",
+      "why": "they skip an atom row printed with the Fortran exponent instead of raising: on the Ag2S output both give 4 atoms of 6 (golden item 13 gui, bz); outside P4-C4's files (gui/structures.py: P4-C1a/P4-C1b; seekpath_interface.py: not touched in W10); known product bug, owner pending"
+    },
+    {
+      "site": "mace/defects/structure.py parse_geometry",
+      "why": "raises ValueError on the Ag2S output's Cartesian table (-1.213352918592-100); P4-C2's file in W10; known product bug, owner pending (part 9's agree[P4-C2-defects.structure.parse_geometry] shows it)"
+    },
+    {
+      "site": "Crystal_d12/CrystalOutToCif.py",
+      "why": "not edited: the token is fixed where d12_parsers stores it (brief §1.3)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "deck_change_approval": {
+      "by": "Marcus Djokic",
+      "date": "2026-10-30",
+      "quote": "1 yes",
+      "question": "Ag2S deck spelling: 7 opt2d12 decks would write `-3.272223981519E-101` instead of `-3.272223981519-101`. CRYSTAL reads both identically, as the HPCC test showed. Recommendation: accept the \"E\" form.",
+      "option": "(a) Accept the \"E\" form. CRYSTAL reads it the same, and it's the standard notation that Python and other tools can parse (the old form is exactly what made MACE's own readers crash).",
+      "answered_at": "2026-10-30T20:24:02Z",
+      "source": ".planning/1.1.7/MARCUS_RULINGS.md seventh round row 1 (question as sent 2026-10-30T20:15:52Z; option (a) as sent 2026-10-30T19:18:07Z)"
+    },
+    "deck_change_exp_test": "briefs/W10/EXP-TEST.handoff.md (HPCC, CRYSTAL/23-intel-2023a, dev-amd20, TESTGEOM): CRYSTAL23 reads -3.272223981519-101 exactly like -3.272223981519E-101 (the same input echo and symmetrized asymmetric unit; outputs identical except title, timestamps and TELAPSE); a control coordinate -2.501122952231-001 read as -0.2501, so the exponent without E is applied",
+    "corpus_tokens": "test/: one output prints coordinates in the form (the Ag2S SP, 4 tokens in its two atom tables); test/FREQ/Ag2Cl1Se1_..._freq_...out prints the form in a tensor table no reader in this change reads; examples/suite: none",
+    "cif_vs_gui_on_the_real_file": "CIF: 6 atoms (ATOMS IN THE UNIT CELL: 6), valid; GUI reader (and d3_bz): 4 atoms, they skip the two Fortran-token rows; on the 4 common atoms CIF and GUI agree within 4.0e-10 A, lattice within 4.4e-10 A",
+    "golden_check": "item_13 1 changed (cif, recovery, compare of the Ag2S case); item_02 7 changed: opt2d12's decks from the Ag2S output write the two Fortran-token coordinates as E-form (-3.272223981519E-101 for -3.272223981519-101; the same number, 2 bytes longer), nothing else in the decks changes"
+  }
+}

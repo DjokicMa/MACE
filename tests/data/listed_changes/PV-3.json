@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "id": "PV-3",
+  "status": "listed",
+  "phase": "P3-A",
+  "wp": "PV-B",
+  "title": "A CRYSTAL17 FREQ run stores its dielectric constants",
+  "what_changes": "The Born-charge reader finds the vibrational contributions' sum tensor by its header. CRYSTAL17 prints it as 'SUM TENSOR OF THE VIBRATIONAL CONTRIBUTIONS TO THE' STATIC DIELECTRIC     TENSOR' (a stray apostrophe), so a CRYSTAL17 FREQ run with Born charges stored no static or high-frequency dielectric constant (dielectric_constant_static, dielectric_constant_electronic_freq). The header is read with or without the apostrophe; CRYSTAL23's header is read as before.",
+  "upgrading": "A CRYSTAL17 FREQ run with Born charges now stores its static and high-frequency dielectric constants, as a CRYSTAL23 run does (CRYSTAL17 prints the header of the vibrational contributions' sum with a stray apostrophe, which was not recognized).",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-14",
+    "quote": "4 a",
+    "answered_at": "2026-11-14T06:05:52Z",
+    "question": "4 Q-PVB, CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged ((a) approve as a class, each listed in CHANGELOG with its pin, recommended; (b) per fix)",
+    "option": "(a) approve as a class, each listed in CHANGELOG with its pin",
+    "source": "Marcus, 2026-11-14 (about 06:05Z), round 98 of his rulings: answer \"4 a\" to question 4 (Q-PVB) of the eight open questions; CRYSTAL17 reading fixes that leave every CRYSTAL23 result unchanged are approved as a class"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "crystal17-apostrophe",
+      "kind": "repo",
+      "call": "listed_pv_b:dielectric_sum",
+      "text": " SUM TENSOR OF THE VIBRATIONAL CONTRIBUTIONS TO THE' STATIC DIELECTRIC     TENSOR\n\n           0.00000    0.00000    0.00000\n           0.00000    0.00000    0.00000\n           0.00000    0.00000    0.00000\n\n INTEGRATED IR INTENSITIES, IN UNITS OF KM/MOL, ARE COMPUTED UNDER THE\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "tests/data/crystal17 diamond_freq.out (CRYSTAL17 1.0.2): the header 'SUM TENSOR OF THE VIBRATIONAL CONTRIBUTIONS TO THE' STATIC DIELECTRIC     TENSOR' and its three rows (diamond has no infrared-active mode: zeros)",
+      "before": null,
+      "expect": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "crystal23-unchanged",
+      "kind": "suite",
+      "call": "listed_pv_b:dielectric_sum",
+      "text": " SUM TENSOR OF THE VIBRATIONAL CONTRIBUTIONS TO THE STATIC DIELECTRIC     TENSOR\n\n           0.00000    0.00000    0.00000\n           0.00000    0.00000    0.00000\n           0.00000    0.00000    0.00000\n\n INTEGRATED IR INTENSITIES, IN UNITS OF KM/MOL, ARE COMPUTED UNDER THE\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite diamond_freq.out (CRYSTAL23 1.0.1): the same lines with 'TO THE STATIC', read as before",
+      "before": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "expect": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "every CRYSTAL23 output",
+      "why": "its header matches as before; golden items 6, 7, 13 and 17 are the same for every CRYSTAL23 output"
+    },
+    {
+      "site": "the Born charges, the mode charges and the LO-TO splitting",
+      "why": "read by their own headers, which CRYSTAL17 prints as CRYSTAL23"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "crystal17": "tests/data/crystal17 diamond_freq.out: CRYSTAL17 1.0.2, the suite's deck unchanged (README.md there); eps_inf and eps_0 5.3901 as its CRYSTAL23 twin",
+    "parity": "tests/test_crystal17_outputs.py: the FREQ row reads the same as the CRYSTAL23 twin"
+  }
+}

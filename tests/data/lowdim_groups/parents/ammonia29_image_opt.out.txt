@@ -1,0 +1,679 @@
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+ PROCESS            0  OF            1  WORKING
+
+         
+ *******************************************************************************
+ *                                                                             *
+ *                               CRYSTAL23                                     *
+ *                      public : 1.0.1 - October 2022                          *
+ *                       HTTP://WWW.CRYSTAL.UNITO.IT                           *
+ *                                                                             *
+ *                              MAIN AUTHORS                                   *
+ *                                                                             *
+ *  R. DOVESI(1,11), V.R. SAUNDERS(2), C. ROETTI(1,11), R. ORLANDO(1,11),      *
+ *  C.M. ZICOVICH-WILSON(1,3), F. PASCALE(4), B. CIVALLERI(1,11),              *
+ *  K. DOLL(5), N.M. HARRISON(6), I.J. BUSH(7), Ph. D'ARCO(8),                 *
+ *  M. LLUNELL(9), M. CAUSA'(10), Y. NOEL(8), L. MASCHIO(1,11), A. ERBA(1,11)  *
+ *  M. RE'RAT(14), S. CASASSA(1,11), B.G. SEARLE(2), J.K. DESMARAIS(1)         *
+ *                                                                             *
+ *        CONTRIBUTIONS TO THE CODE HAVE ALSO BEEN GIVEN BY                    *
+ *                                                                             *
+ *  M. FERRABONE(1,11), M. DE LA PIERRE(1,11), M. FERRERO(1,11),               *
+ *  J. BAIMA(1,11), E. ALBANESE(1,11), M.F. PEINTINGER(12), R. BAST(13),       *
+ *  B. KIRTMAN(15), V. LACIVITA(1,11), R. DEMICHELIS(1,16)                     *
+ *  G. BRANDEBURG(17), S. SALUSTRO(1,11), G. SANSONE(1,11)                     *
+ *  M.T. RUGGIERO(18), L.E. DAGA(1), L. DONA'(1), A. COSSARD(1)                *
+ *                                                                             *
+ * (1) THEORETICAL CHEMISTRY GROUP - UNIVERSITA' DI TORINO - TORINO (ITALY)    *
+ * (2) SCIENTIFIC COMPUTING DEPARTMENT - STFC DARESBURY (UK)                   *
+ * (3) UNIVERSIDAD AUTONOMA DEL ESTADO DE MORELOS - CUERNAVACA (MEXICO)        *
+ * (4) UNIVERSITE' DE LORRAINE - NANCY (FRANCE)                                *
+ * (5) UNIVERSITAET STUTTGART- STUTTGART (GERMANY)                             *
+ * (6) IMPERIAL COLLEGE - LONDON (UK)                                          *
+ * (7) SCIENTIFIC COMPUTING DEPARTMENT - STFC RAL (UK)                         *
+ * (8) UPMC - SORBONNE UNIVERSITES - PARIS (FRANCE)                            *
+ * (9) UNIVERSIDAD DE BARCELONA - BARCELONA (SPAIN)                            *
+ *(10) UNIVERSITA' DI NAPOLI "FEDERICO II" - NAPOLI (ITALY)                    *
+ *(11) NIS - NANOSTRUCTURED INTERFACES AND SURFACES - TORINO (ITALY)           *
+ *(12) MPI FUER CHEMISCHE ENERGIEKONVERSION - MUELHEIM AN DER RUHR (GERMANY)   *
+ *(13) UNIVERSITY OF TROMSO - TROMSO (NORWAY)                                  *
+ *(14) UNIVERSITE' DE PAU ET DES PAYS DE L'ADOUR - PAU (FRANCE)                *
+ *(15) UNIVERSITY OF CALIFORNIA SANTA BARBARA - SANTA BARBARA (USA)            *
+ *(16) CURTIN UNIVERSITY - PERTH (AUSTRALIA)                                   *
+ *(17) UNIVERSITY COLLEGE LONDON - LONDON (UK)                                 *
+ *(18) UNIVERSITY OF VERMONT - BURLINGTON (USA)                                *
+ *                                                                             *
+ *******************************************************************************
+ EEEEEEEEEE STARTING  DATE 18 11 2026 TIME 21:55:38.9
+ ammonia_hf_C_opt                                                                
+
+ MOLECULAR CALCULATION
+ POINT  GROUP  N. 29                  :  3M1    OR  C3V  
+ CORRESPONDING SPACE GROUP            :  P 3 M 1         
+
+
+ NUMBER OF IRREDUCIBLE ATOMS IN THE CONVENTIONAL CELL:    2
+
+ INPUT COORDINATES
+
+ ATOM AT. N.              COORDINATES
+   1   7     0.000000000000E+00  0.000000000000E+00  2.862000000000E-01
+   2   1    -4.688500000000E-01  8.120720211000E-01 -9.540000000000E-02
+
+ COORDINATES OF THE EQUIVALENT ATOMS (ANGSTROMS)
+
+ N. ATOM EQUIV AT. N.          X                  Y                  Z
+
+   1   1   1    7 N     0.00000000000E+00  0.00000000000E+00  2.86200000000E-01
+
+   2   2   1    1 H    -4.68850000000E-01  8.12072021100E-01 -9.54000000000E-02
+   3   2   2    1 H    -4.68849999975E-01 -8.12072021114E-01 -9.54000000000E-02
+   4   2   3    1 H     9.37699999975E-01  1.43342004932E-11 -9.54000000000E-02
+
+ NUMBER OF SYMMETRY OPERATORS         :    6
+ *******************************************************************************
+ * GEOMETRY EDITING - INPUT COORDINATES ARE GIVEN IN ANGSTROM         
+ *******************************************************************************
+
+ GEOMETRY NOW FULLY CONSISTENT WITH THE GROUP
+ INFORMATION **** NEW DEFAULT **** FINALRUN 4 FOR GEOMETRY OPTIMIZATIONS
+ INFORMATION **** NEW DEFAULT **** OPTGEOM OPTIMIZES BOTH ATOMIC COORDINATES AND CELL PARAMETERS
+ INFORMATION **** NEW DEFAULT **** TOL. ON ATOMIC DISP TO REDEFINE REF. GEOMETRY: 0.8 Angs
+ INFORMATION **** NEW DEFAULT **** N POINTS TO REDEFINE REF. GEOMETRY: N OF OPT DEGS OF FREEDOM
+ INFORMATION **** NEW DEFAULT **** TOL. ON ENERGY TO REDEFINE REF. GEOMETRY: 10**-3*(5*N. ATOMS)
+ INFORMATION **** FULLOPTG **** FULL OPTIMIZATION (ATOMS AND CELL PARAMETERS)
+ INFORMATION **** MAXCYCLE ****   MAXIMUM NUMBER OF OPTIMIZATION CYCLES         800
+ INFORMATION **** TOLDEG **** MODIFY CONVERGENCE CRITERIUM FOR RMS GRADIENT  3.000000E-04
+ INFORMATION **** TOLDEX ****  CONVERGENCE CRITERIUM FOR RMS DISPLACEMENT MODIFIED  1.200000E-03
+ INFORMATION **** TOLDEE **** CONVERGENCE CRITERIUM FOR ENERGY MODIFIED: 10**-           7
+
+ IMPORTANT INFORMATION:
+ THE COORDINATE SYSTEM ADOPTED IN THE OPTIMIZATION IS NOT IN
+ GENERAL HOMOGENEOUS UNITS. FOR THIS REASON THE GRADIENT AND 
+ HESSIAN MATRIX IN TERMS OF THIS SYSTEM ARE GIVEN WITHOUT
+ UNITS. FOR MORE DETAILS SEE THE MANUAL.
+
+ *******************************************************************************
+ COMBINED CELL/ATOM OPTIMIZATION CONTROL
+
+ INITIAL TRUST RADIUS         0.50000 MAXIMUM TRUST RADIUS               4.00000
+ MAXIMUM GRADIENT COMPONENT   0.00045 MAXIMUM DISPLACEMENT COMPONENT     0.00180
+ R.M.S. OF GRADIENT COMPONENT 0.00030 R.M.S. OF DISPLACEMENT COMPONENTS  0.00120
+ THRESHOLD ON ENERGY CHANGE 0.100E-06 EXTRAPOLATING POLYNOMIAL ORDER           2
+ MAXIMUM ALLOWED NUMBER OF STEPS  800 SORTING OF ENERGY POINTS:               NO
+ ANALYTICAL  GRADIENT                 HESSIAN UPDATING                      BFGS
+ STEP SIZE NUMERICAL GRADIENT 0.00100
+ INITIAL HESSIAN MATRIX: SCHLEGEL MODEL 2
+ *******************************************************************************
+
+
+ GEOMETRY FOR WAVE FUNCTION - DIMENSIONALITY OF THE SYSTEM    0
+ (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    4
+     ATOM             X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+      1 T   7 N     0.000000000000E+00  0.000000000000E+00  2.862000000000E-01
+      2 T   1 H    -4.688499999876E-01  8.120720211072E-01 -9.540000000000E-02
+      3 F   1 H    -4.688499999876E-01 -8.120720211072E-01 -9.540000000000E-02
+      4 F   1 H     9.376999999752E-01  0.000000000000E+00 -9.540000000000E-02
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+
+ ****    6 SYMMOPS - TRANSLATORS IN FRACTIONAL UNITS
+ **** MATRICES AND TRANSLATORS IN THE CRYSTALLOGRAPHIC REFERENCE FRAME
+   V INV                    ROTATION MATRICES                   TRANSLATORS
+   1   1  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   2   3 -0.50 -0.87  0.00  0.87 -0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   3   2 -0.50  0.87  0.00 -0.87 -0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   4   4 -0.50  0.87  0.00  0.87  0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   5   5  1.00  0.00  0.00  0.00 -1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   6   6 -0.50 -0.87  0.00 -0.87  0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+
+ *******************************************************************************
+ STARTING BASIS SET HANDLING 
+ *******************************************************************************
+
+ Loading internal basis set: STO-3G              
+
+ Please cite in your publication:
+ H - Ne: W.J. Hehre, R.F. Stewart and J.A. Pople, J. Chem. Phys. 2657 (1969).   
+                                                                                
+                                                                                
+                    
+ Na - Ar: W.J. Hehre, R. Ditchfield, R.F. Stewart, J.A. Pople, J. Chem. Phys.  2
+ 769 (1970).                                                                    
+                                                                                
+                    
+ K,Ca: W.J. Pietro, B.A. Levy, W.J. Hehre and R.F. Stewart, Inorg. Chem., 1980, 
+ 19 (8), pp 2225-2229                                                           
+                                                                                
+                    
+ Ga-Kr: J. Am. Chem. Soc. 19, 2225 (1980).                                      
+                                                                                
+                                                                                
+                    
+ Sc-Zn, Y-Cd: W.J. Pietro and W.J. Hehre, J. Comp. Chem. 4, 241 (1983).         
+                                                                                
+                                                                                
+                    
+
+ *******************************************************************************
+ LOCAL ATOMIC FUNCTIONS BASIS SET
+ *******************************************************************************
+   ATOM   X(AU)   Y(AU)   Z(AU)  N. TYPE  EXPONENT  S COEF   P COEF   D/F/G COEF
+ *******************************************************************************
+   1 N    0.000   0.000   0.541
+                                  1 S  
+                                         9.911E+01 1.543E-01 0.000E+00 0.000E+00
+                                         1.805E+01 5.353E-01 0.000E+00 0.000E+00
+                                         4.886E+00 4.446E-01 0.000E+00 0.000E+00
+                                  2 S  
+                                         3.780E+00-9.997E-02 0.000E+00 0.000E+00
+                                         8.785E-01 3.995E-01 0.000E+00 0.000E+00
+                                         2.857E-01 7.001E-01 0.000E+00 0.000E+00
+                           3-     5 P  
+                                         3.780E+00 0.000E+00 1.559E-01 0.000E+00
+                                         8.785E-01 0.000E+00 6.077E-01 0.000E+00
+                                         2.857E-01 0.000E+00 3.920E-01 0.000E+00
+   2 H   -0.886   1.535  -0.180
+                                  6 S  
+                                         3.425E+00 1.543E-01 0.000E+00 0.000E+00
+                                         6.239E-01 5.353E-01 0.000E+00 0.000E+00
+                                         1.689E-01 4.446E-01 0.000E+00 0.000E+00
+   3 H   -0.886  -1.535  -0.180
+   4 H    1.772   0.000  -0.180
+
+ *******************************************************************************
+ FINISHED BASIS SET HANDLING 
+ *******************************************************************************
+
+ INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION
+ INFORMATION **** READM2 **** NEW DEFAULT: FOCK/KS MATRIX MIXING SET TO 30 %
+ INFORMATION **** READM2 **** NEW DEFAULT: FULL DIRECT SCF MODE
+ INFORMATION **** READM2 **** NEW DEFAULT: COULOMB BIPOLAR BUFFER SET TO 32 Mb
+ INFORMATION **** READM2 **** NEW DEFAULT: EXCHANGE BIPOLAR BUFFER SET TO 32 Mb
+ INFORMATION **** TOLINTEG **** COULOMB AND EXCHANGE SERIES TOLERANCES MODIFIED
+ INFORMATION **** TOLDEE **** SCF TOL ON TOTAL ENERGY SET TO           9
+ INFORMATION **** READM2 **** FULL DIRECT SCF (MONO AND BIEL INT) SELECTED
+ INFORMATION **** MAXCYCLE **** MAX NUMBER OF SCF CYCLES SET TO         800
+ INFORMATION **** DIIS **** DIIS FOR SCF ACTIVE
+ INFORMATION **** DIIS **** LEVEL SHIFTER DISABLED
+ INFORMATION **** PPAN ****  MULLIKEN POPULATION ANALYSIS AT THE END OF SCF
+ *******************************************************************************
+ N. OF ATOMS PER CELL         4  COULOMB OVERLAP TOL         (T1) 10**   -7
+ NUMBER OF SHELLS             6  COULOMB PENETRATION TOL     (T2) 10**   -7
+ NUMBER OF AO                 8  EXCHANGE OVERLAP TOL        (T3) 10**   -7
+ N. OF ELECTRONS PER CELL    10  EXCHANGE PSEUDO OVP (F(G))  (T4) 10**   -7
+ CORE ELECTRONS PER CELL      2  EXCHANGE PSEUDO OVP (P(G))  (T5) 10**  -14
+ N. OF SYMMETRY OPERATORS     6  POLE ORDER IN MONO ZONE                  4
+ *******************************************************************************
+ TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL
+ HARTREE-FOCK HAMILTONIAN
+
+ CAPPA:IS1  1;IS2  1;IS3  1; K PTS MONK NET   1; SYMMOPS:K SPACE  12;G SPACE   6
+
+ *******************************************************************************
+ MAX NUMBER OF SCF CYCLES     800  CONVERGENCE ON DELTAP        10**-19
+ WEIGHT OF F(I) IN F(I+1)      30% CONVERGENCE ON ENERGY        10**- 9
+
+ DISK SPACE FOR EIGENVECTORS (FTN 10)          64 REALS
+
+ SYMMETRY ADAPTION OF THE BLOCH FUNCTIONS ENABLED
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT gordsh1     TELAPSE        0.61 TCPU        0.12
+
+ MATRIX SIZE: P(G)      64, F(G)      36, P(G) IRR      25, F(G) IRR      25
+ MAX G-VECTOR INDEX FOR 1- AND 2-ELECTRON INTEGRALS   1
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INPUT       TELAPSE        0.61 TCPU        0.12
+
+ NEIGHBORS OF THE NON-EQUIVALENT ATOMS
+
+ N = NUMBER OF NEIGHBORS AT DISTANCE R
+    ATOM  N     R/ANG      R/AU   NEIGHBORS (ATOM LABELS AND CELL INDICES)
+   1 N    3     1.0124     1.9131    2 H    0 0 0    3 H    0 0 0    4 H    0 0 0
+
+   2 H    1     1.0124     1.9131    1 N    0 0 0
+   2 H    2     1.6241     3.0692    3 H    0 0 0    4 H    0 0 0
+
+
+ SYMMETRY ALLOWED INTERNAL DEGREE(S) OF FREEDOM:   2
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SYMM        TELAPSE        0.61 TCPU        0.12
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INT_SCREEN  TELAPSE        0.61 TCPU        0.12
+
+ *******************************************************************************
+ *                             OPTIMIZATION STARTS                             *
+ *******************************************************************************
+ RECLASIFICATION OF INDICES FOR INTEGRAL CALC ACCORDING TO DIFFERENT CRITERIA:
+           FIXDELTE                  FIXDELTX              FIXDELTN
+          0.10000000E-01           0.80000000                 10
+ *******************************************************************************
+
+ *******************************************************************************
+ COORDINATE AND CELL OPTIMIZATION - POINT    1
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT INT_CALC    TELAPSE        0.61 TCPU        0.12
+
+ *******************************************************************************
+ ammonia_hf_C_opt                                                                
+ CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL
+ *******************************************************************************
+
+ CAPPA:IS1  1;IS2  1;IS3  1; K PTS MONK NET   1; SYMMOPS:K SPACE  12;G SPACE   6
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SDIK        TELAPSE        0.61 TCPU        0.12
+
+ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+         ATOMIC WAVEFUNCTION(S)
+
+
+ NUCLEAR CHARGE  7.0  SYMMETRY SPECIES            S    P
+ N. ELECTRONS    7.0  NUMBER OF PRIMITIVE GTOS    6    3
+                      NUMBER OF CONTRACTED GTOS   2    1
+                      NUMBER OF CLOSED SHELLS     2    0
+                      OPEN SHELL OCCUPATION       0    3
+
+  ZNUC  SCFIT    TOTAL HF ENERGY   KINETIC ENERGY   VIRIAL THEOREM ACCURACY
+   7.0     1    -5.371901016E+01  5.366407272E+01 -2.001023729E+00  0.0E+00
+
+ NUCLEAR CHARGE  1.0  SYMMETRY SPECIES            S
+ N. ELECTRONS    1.0  NUMBER OF PRIMITIVE GTOS    3
+                      NUMBER OF CONTRACTED GTOS   1
+                      NUMBER OF CLOSED SHELLS     0
+                      OPEN SHELL OCCUPATION       1
+
+  ZNUC  SCFIT    TOTAL HF ENERGY   KINETIC ENERGY   VIRIAL THEOREM ACCURACY
+   1.0     1    -4.665818496E-01  7.600318836E-01 -1.613897732E+00  0.0E+00
+
+ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.0000000   1.0000000   1.0000000   1.0000000
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.61 TCPU        0.12
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.62 TCPU        0.12
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.62 TCPU        0.12
+ CYC   0 ETOT(AU) -5.512864151119E+01 DETOT -5.51E+01 tst  0.00E+00 PX  1.00E+00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.62 TCPU        0.12
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.62 TCPU        0.12
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -2.0699031E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  5.5528332E-01 AU
+ DIRECT ENERGY BAND GAP:  20.7425 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.62 TCPU        0.12
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.7302466   0.7565845   0.7565845   0.7565845
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.62 TCPU        0.12
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.62 TCPU        0.12
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.62 TCPU        0.12
+ CYC   1 ETOT(AU) -5.543970256525E+01 DETOT -3.11E-01 tst  0.00E+00 PX  1.00E+00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.62 TCPU        0.12
+ DIIS TEST: 0.20062E-01 AT SCF   CYCLE   1 - MIX   30 %
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.62 TCPU        0.12
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -2.6789416E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  6.3185855E-01 AU
+ DIRECT ENERGY BAND GAP:  24.4835 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.62 TCPU        0.13
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.5147856   0.8284048   0.8284048   0.8284048
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.62 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.62 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.62 TCPU        0.13
+ CYC   2 ETOT(AU) -5.545291913491E+01 DETOT -1.32E-02 tst  1.69E-03 PX  9.53E-02
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.62 TCPU        0.13
+ DIIS TEST: 0.97523E-03 AT SCF   CYCLE   2 - DIIS ACTIVE - HISTORY:     2 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.62 TCPU        0.13
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -3.5256654E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  6.3891863E-01 AU
+ DIRECT ENERGY BAND GAP:  26.9797 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.62 TCPU        0.13
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.4716650   0.8427783   0.8427783   0.8427783
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.62 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.63 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.63 TCPU        0.13
+ CYC   3 ETOT(AU) -5.545400173279E+01 DETOT -1.08E-03 tst  1.79E-04 PX  3.57E-02
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.63 TCPU        0.13
+ DIIS TEST: 0.23297E-04 AT SCF   CYCLE   3 - DIIS ACTIVE - HISTORY:     3 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.63 TCPU        0.13
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -3.5242341E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  6.4005178E-01 AU
+ DIRECT ENERGY BAND GAP:  27.0066 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.63 TCPU        0.13
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.4698660   0.8433780   0.8433780   0.8433780
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.63 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.63 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.63 TCPU        0.13
+ CYC   4 ETOT(AU) -5.545408286227E+01 DETOT -8.11E-05 tst  4.90E-05 PX  1.59E-02
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.63 TCPU        0.13
+ DIIS TEST: 0.35273E-06 AT SCF   CYCLE   4 - DIIS ACTIVE - HISTORY:     4 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.63 TCPU        0.13
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -3.5251565E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  6.4012845E-01 AU
+ DIRECT ENERGY BAND GAP:  27.0112 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.63 TCPU        0.13
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.4697808   0.8434064   0.8434064   0.8434064
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.63 TCPU        0.13
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.63 TCPU        0.14
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.63 TCPU        0.14
+ CYC   5 ETOT(AU) -5.545408424742E+01 DETOT -1.39E-06 tst  1.03E-06 PX  3.40E-03
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.63 TCPU        0.14
+ DIIS TEST: 0.14267E-09 AT SCF   CYCLE   5 - DIIS ACTIVE - HISTORY:     5 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.63 TCPU        0.14
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -3.5252792E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  6.4013477E-01 AU
+ DIRECT ENERGY BAND GAP:  27.0117 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.63 TCPU        0.14
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.4697573   0.8434142   0.8434142   0.8434142
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.63 TCPU        0.14
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.64 TCPU        0.14
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.64 TCPU        0.14
+ CYC   6 ETOT(AU) -5.545408424757E+01 DETOT -1.50E-10 tst  7.36E-11 PX  1.79E-05
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT DIIS        TELAPSE        0.64 TCPU        0.14
+ DIIS TEST: 0.21661E-12 AT SCF   CYCLE   6 - DIIS ACTIVE - HISTORY:     6 CYCLES
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT FDIK        TELAPSE        0.64 TCPU        0.14
+ INSULATING STATE
+ TOP OF VALENCE BANDS -    BAND      5; K    1; EIG -3.5252757E-01 AU
+ BOTTOM OF VIRTUAL BANDS - BAND      6; K    1; EIG  6.4013462E-01 AU
+ DIRECT ENERGY BAND GAP:  27.0117 eV
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT PDIG        TELAPSE        0.64 TCPU        0.14
+ CHARGE NORMALIZATION FACTOR   1.00000000
+ TOTAL ATOMIC CHARGES:
+   7.4697579   0.8434140   0.8434140   0.8434140
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MOQGAD      TELAPSE        0.64 TCPU        0.14
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELLXN     TELAPSE        0.64 TCPU        0.14
+
+ ::: DIPOLE MOMENT ALONG NON PERIODIC DIRECTIONS:
+ ::: A.U.     (X)  2.52041E-17   (Y)  0.00000E+00   (Z)  7.03272E-01
+ ::: DEBYE        -6.40625E-17        0.00000E+00       -1.78754E+00
+
+ +++ ENERGIES IN A.U. +++
+ ::: EXT EL-POLE                                   0.0000000000000E+00
+ ::: EXT EL-SPHEROPOLE                             0.0000000000000E+00
+ ::: BIELET ZONE E-E                               3.1622378264320E+01
+ ::: TOTAL E-E                                     3.1622378264320E+01
+ ::: TOTAL E-N + N-E                              -1.5414710953392E+02
+ ::: TOTAL N-N                                     1.1954357483288E+01
+ ::: KINETIC ENERGY                                5.5116289538745E+01
+ ::: TOTAL   ENERGY                               -5.5454084247570E+01
+ ::: VIRIAL COEFFICIENT                            9.9694497995026E-01
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT MONMO3      TELAPSE        0.64 TCPU        0.14
+ CYC   7 ETOT(AU) -5.545408424757E+01 DETOT -4.90E-13 tst  2.95E-13 PX  1.79E-05
+
+ == SCF ENDED - CONVERGENCE ON ENERGY      E(AU) -5.5454084247570E+01 CYCLES   7
+
+ TOTAL ENERGY(HF)(AU)(   7) -5.5454084247570E+01 DE-4.9E-13 tst 2.9E-13 PX 1.8E-05
+
+ *******************************************************************************
+ *                             FORCE CALCULATION                               *
+ *******************************************************************************
+
+ INFORMATION **** EXCPOG **** EXCH. BIPO BUFFER LENGTH (WORDS) =        3744
+ INFORMATION **** GENPOG **** BIPO BUFFER LENGTH (WORDS) =        2100
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SHELXG      TELAPSE        0.65 TCPU        0.15
+
+ CARTESIAN FORCES IN HARTREE/BOHR (ANALYTICAL)
+   ATOM                     X                   Y                   Z
+   1   7             2.314027535603E-16 -6.661338147751E-16  2.801854507724E-02
+   2   1            -7.773564055812E-03  1.346420790056E-02 -9.339515025749E-03
+   3   1            -7.773564055811E-03 -1.346420790056E-02 -9.339515025748E-03
+   4   1             1.554712811162E-02 -1.387778780781E-17 -9.339515025748E-03
+
+ RESULTANT FORCE    -4.336808689942E-16 -3.087807787239E-16 -7.108896804553E-15
+
+ SYMMETRY ALLOWED FORCES (ANALYTICAL) (DIRECTION, FORCE)
+
+    1  3.2353029E-02    2 -2.6928416E-02
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT TOTGRA      TELAPSE        0.65 TCPU        0.15
+ INFORMATION **** optc001 **** GEOMETRY OUTPUT FILE
+ CLASSICAL MODEL (SCHLEGEL) USED AS INITIAL HESSIAN MATRIX
+ REFERENCE GEOMETRY DEFINED
+
+ MAX GRADIENT      0.032353  THRESHOLD              0.000450 CONVERGED NO
+ RMS GRADIENT      0.029765  THRESHOLD              0.000300 CONVERGED NO
+
+ GRADIENT NORM     0.042093  GRADIENT THRESHOLD     0.500000
+
+ EIGENVALUES OF THE ESTIMATED HESSIAN
+  0.1504      0.6945    
+
+ INITIAL TRUST RADIUS    0.5000000000E+00
+
+ PREDICTED ENERGY CHANGE    -0.128E-02
+
+ INITIAL DISPLACEMENTS
+  0.051314 -0.033456
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT OPTI        TELAPSE        0.65 TCPU        0.15
+
+ OPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPT
+
+ - INFORMATION ON SCF MOVED TO SCFOUT.LOG
+ GEOMETRY OPTIMIZATION INFORMATION STORED IN OPTINFO.DAT
+
+ OPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPTOPT
+ *******************************************************************************
+ COORDINATE AND CELL OPTIMIZATION - POINT    2
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    4
+     ATOM             X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+      1 T   7 N    -1.389462503281E-19  6.830829266140E-36  3.097160430788E-01
+      2 T   1 H    -4.739607989266E-01  8.209241845368E-01 -1.032386810263E-01
+      3 F   1 H    -4.739607989266E-01 -8.209241845368E-01 -1.032386810263E-01
+      4 F   1 H     9.479215978532E-01 -1.986405989629E-36 -1.032386810263E-01
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+
+ TOTAL ENERGY(HF)(AU)(   6) -5.5455322409090E+01     DE (AU)   -1.238E-03
+
+ UPDATED TRUST RADIUS     0.100E+01
+
+ SYMMETRY ALLOWED FORCES  (COORDINATE, FORCE)
+
+    1  2.3649069E-03    2  5.9641629E-03
+
+ GRADIENT NORM     0.006416  GRADIENT THRESHOLD     0.500000
+
+ EIGENVALUES OF THE ESTIMATED HESSIAN
+  0.1412      0.7625    
+
+ PREDICTED ENERGY CHANGE    -0.117E-03
+
+ MAX GRADIENT      0.005964  THRESHOLD              0.000450 CONVERGED NO
+ RMS GRADIENT      0.004537  THRESHOLD              0.000300 CONVERGED NO
+ MAX DISPLAC.      0.028191  THRESHOLD              0.001800 CONVERGED NO
+ RMS DISPLAC.      0.028135  THRESHOLD              0.001200 CONVERGED NO
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT OPTI        TELAPSE        0.69 TCPU        0.19
+ *******************************************************************************
+ COORDINATE AND CELL OPTIMIZATION - POINT    3
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    4
+     ATOM             X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+      1 T   7 N    -2.152813407193E-19  1.058358954752E-35  3.226354221179E-01
+      2 T   1 H    -4.696714871212E-01  8.134948785603E-01 -1.075451407060E-01
+      3 F   1 H    -4.696714871212E-01 -8.134948785603E-01 -1.075451407060E-01
+      4 F   1 H     9.393429742423E-01 -3.077709140408E-36 -1.075451407060E-01
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+
+ TOTAL ENERGY(HF)(AU)(   6) -5.5455413070217E+01     DE (AU)   -9.066E-05
+
+ UPDATED TRUST RADIUS     0.200E+01
+
+ SYMMETRY ALLOWED FORCES  (COORDINATE, FORCE)
+
+    1 -1.9618373E-03    2  1.1714187E-05
+
+ GRADIENT NORM     0.001962  GRADIENT THRESHOLD     0.500000
+
+ EIGENVALUES OF THE ESTIMATED HESSIAN
+  0.1811      0.7341    
+
+ PREDICTED ENERGY CHANGE    -0.702E-05
+
+ MAX GRADIENT      0.001962  THRESHOLD              0.000450 CONVERGED NO
+ RMS GRADIENT      0.001387  THRESHOLD              0.000300 CONVERGED NO
+ MAX DISPLAC.      0.007177  THRESHOLD              0.001800 CONVERGED NO
+ RMS DISPLAC.      0.005817  THRESHOLD              0.001200 CONVERGED NO
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT OPTI        TELAPSE        0.73 TCPU        0.22
+ *******************************************************************************
+ COORDINATE AND CELL OPTIMIZATION - POINT    4
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    4
+     ATOM             X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+      1 T   7 N    -1.958467667674E-19  9.628153497879E-36  3.193462057685E-01
+      2 T   1 H    -4.702854296657E-01  8.145582582403E-01 -1.064487352562E-01
+      3 F   1 H    -4.702854296657E-01 -8.145582582403E-01 -1.064487352562E-01
+      4 F   1 H     9.405708593314E-01 -2.799868219815E-36 -1.064487352562E-01
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+
+ TOTAL ENERGY(HF)(AU)(   6) -5.5455419763074E+01     DE (AU)   -6.693E-06
+
+ UPDATED TRUST RADIUS     0.400E+01
+
+ SYMMETRY ALLOWED FORCES  (COORDINATE, FORCE)
+
+    1  1.1775423E-04    2 -6.4780417E-05
+
+ GRADIENT NORM     0.000134  GRADIENT THRESHOLD     0.500000
+
+ EIGENVALUES OF THE ESTIMATED HESSIAN
+  0.1838      0.7534    
+
+ PREDICTED ENERGY CHANGE    -0.156E-07
+
+ MAX GRADIENT      0.000118  THRESHOLD              0.000450 CONVERGED YES
+ RMS GRADIENT      0.000095  THRESHOLD              0.000300 CONVERGED YES
+ MAX DISPLAC.      0.000282  THRESHOLD              0.001800 CONVERGED YES
+ RMS DISPLAC.      0.000201  THRESHOLD              0.001200 CONVERGED YES
+
+ CONVERGENCE TESTS SATISFIED AFTER   4 ENERGY AND GRADIENT CALCULATIONS
+ +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ FINALRUN OPTION: RE-STARTING OPTIMIZATION
+ +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT OPTI        TELAPSE        0.77 TCPU        0.25
+ *******************************************************************************
+ COORDINATE AND CELL OPTIMIZATION - POINT    5
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    4
+     ATOM             X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+      1 T   7 N    -1.966113770835E-19  9.665743015499E-36  3.194756127089E-01
+      2 T   1 H    -4.702805979027E-01  8.145498893813E-01 -1.064918709030E-01
+      3 F   1 H    -4.702805979027E-01 -8.145498893813E-01 -1.064918709030E-01
+      4 F   1 H     9.405611958054E-01 -2.810799256156E-36 -1.064918709030E-01
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+
+ REFERENCE GEOMETRY WILL BE CHANGED
+
+ TOTAL ENERGY(HF)(AU)(   4) -5.5455419778774E+01     DE (AU)   -1.570E-08
+
+ SYMMETRY ALLOWED FORCES  (COORDINATE, FORCE)
+
+    1  6.1960408E-06    2  3.6093483E-07
+
+ GRADIENT NORM     0.000006  GRADIENT THRESHOLD     0.500000
+
+ HESSIAN UPDATE SKIPPED
+
+ EIGENVALUES OF THE ESTIMATED HESSIAN
+  0.1838      0.7534    
+
+ PREDICTED ENERGY CHANGE    -0.725E-10
+
+ MAX GRADIENT      0.000006  THRESHOLD              0.000450 CONVERGED YES
+ RMS GRADIENT      0.000004  THRESHOLD              0.000300 CONVERGED YES
+ MAX DISPLAC.      0.000023  THRESHOLD              0.001800 CONVERGED YES
+ RMS DISPLAC.      0.000019  THRESHOLD              0.001200 CONVERGED YES
+
+ CONVERGENCE TESTS SATISFIED AFTER   5 ENERGY AND GRADIENT CALCULATIONS
+
+ ******************************************************************
+ * OPT END - CONVERGED * E(AU):  -5.545541977877E+01  POINTS    5 *
+ ******************************************************************
+
+   BAND GAP:                     26.7625  eV 
+
+
+ NEIGHBORS OF THE NON-EQUIVALENT ATOMS
+
+ N = NUMBER OF NEIGHBORS AT DISTANCE R
+    ATOM  N     R/ANG      R/AU   NEIGHBORS (ATOM LABELS AND CELL INDICES)
+   1 N    3     1.0325     1.9512    2 H    0 0 0    3 H    0 0 0    4 H    0 0 0
+
+   2 H    1     1.0325     1.9512    1 N    0 0 0
+   2 H    2     1.6291     3.0786    3 H    0 0 0    4 H    0 0 0
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT AFTER FIRST TELAPSE        0.80 TCPU        0.28
+ MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+     ALPHA+BETA ELECTRONS
+ MULLIKEN POPULATION ANALYSIS - NO. OF ELECTRONS   10.000000
+
+  ATOM    Z CHARGE  A.O. POPULATION
+
+   1 N    7  7.441  1.996  1.625  1.056  1.056  1.709
+   2 H    1  0.853  0.853
+   3 H    1  0.853  0.853
+   4 H    1  0.853  0.853
+
+  ATOM    Z CHARGE  SHELL POPULATION
+
+   1 N    7  7.441  1.996  1.625  3.820
+   2 H    1  0.853  0.853
+   3 H    1  0.853  0.853
+   4 H    1  0.853  0.853
+
+ OVERLAP POPULATION CONDENSED TO ATOMS FOR FIRST   3 NEIGHBORS
+
+ ATOM A   1 N    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  2 H    (  0  0  0)     1.951     1.033     0.331
+
+ ATOM A   2 H    ATOM B     CELL      R(AB)/AU R(AB)/ANG    OVPOP(AB)
+                  1 N    (  0  0  0)     1.951     1.033     0.331
+                  3 H    (  0  0  0)     3.079     1.629    -0.035
+ EIGENVECTORS IN FORTRAN UNIT 10
+
+ FINAL OPTIMIZED GEOMETRY - DIMENSIONALITY OF THE SYSTEM      0
+ (NON PERIODIC DIRECTION: LATTICE PARAMETER FORMALLY SET TO 500)
+ *******************************************************************************
+ ATOMS IN THE ASYMMETRIC UNIT    2 - ATOMS IN THE UNIT CELL:    4
+     ATOM             X(ANGSTROM)         Y(ANGSTROM)         Z(ANGSTROM)
+ *******************************************************************************
+      1 T   7 N    -1.966113770835E-19  9.665743015499E-36  3.194756127089E-01
+      2 T   1 H    -4.702805979027E-01  8.145498893813E-01 -1.064918709030E-01
+      3 F   1 H    -4.702805979027E-01 -8.145498893813E-01 -1.064918709030E-01
+      4 F   1 H     9.405611958054E-01 -2.810799256156E-36 -1.064918709030E-01
+
+ T = ATOM BELONGING TO THE ASYMMETRIC UNIT
+ INFORMATION **** fort.34 **** GEOMETRY OUTPUT FILE
+
+ ****    6 SYMMOPS - TRANSLATORS IN FRACTIONAL UNITS
+ **** MATRICES AND TRANSLATORS IN THE CRYSTALLOGRAPHIC REFERENCE FRAME
+   V INV                    ROTATION MATRICES                   TRANSLATORS
+   1   1  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   2   3 -0.50 -0.87  0.00  0.87 -0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   3   2 -0.50  0.87  0.00 -0.87 -0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   4   4 -0.50  0.87  0.00  0.87  0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   5   5  1.00  0.00  0.00  0.00 -1.00  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+   6   6 -0.50 -0.87  0.00 -0.87  0.50  0.00  0.00  0.00  1.00  0.00  0.00  0.00
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE        0.81 TCPU        0.28
+ EEEEEEEEEE TERMINATION  DATE 18 11 2026 TIME 21:55:39.2
+NODE    0 CPU TIME =         0.280
+    TOTAL CPU TIME =         0.280

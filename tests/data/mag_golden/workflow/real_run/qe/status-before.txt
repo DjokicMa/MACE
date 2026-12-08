@@ -1,0 +1,10 @@
+Workflow workflow_20261205_005733_5bd6 (NiO-orderings-real-qe)
+  State:    running
+  Sequence: SP -> OPT
+  Plan:     <run>/workflow_configs/workflow_plan_20261205_005733_5bd6.json
+  Database: <run>/.mace_context_workflow_20261205_005733_5bd6/materials.db
+
+  Material  SP                     OPT        
+  NiO       running 0/4 orderings  waiting 0/0
+
+  queued: 3, running: 1, waiting: 1

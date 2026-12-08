@@ -1,0 +1,659 @@
+{
+  "cif_start": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP"
+    ],
+    "steps": {
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {
+          "basis_set": "DEF2-TZVP"
+        },
+        "settings_keys": [
+          "basis_set",
+          "calculation_type",
+          "dft_functional"
+        ],
+        "settings_origin": "spec settings_file + overrides"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "custom_numbered": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "SP2",
+      "FREQ"
+    ],
+    "steps": {
+      "FREQ_4": {
+        "calc_type": "FREQ",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "frequency_settings",
+          "inherit_base_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP2_3": {
+        "calc_type": "SP2",
+        "set": {
+          "soc": false
+        },
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "soc",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "d3_overrides": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "BAND",
+      "DOSS"
+    ],
+    "steps": {
+      "BAND_3": {
+        "calc_type": "BAND",
+        "set": {
+          "d3_config": {
+            "n_points": 300
+          }
+        },
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "DOSS_4": {
+        "calc_type": "DOSS",
+        "set": {
+          "d3_settings": {
+            "n_points": 400
+          }
+        },
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "d3_settings",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "double_opt_override": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "OPT2",
+      "SP"
+    ],
+    "steps": {
+      "OPT2_2": {
+        "calc_type": "OPT2",
+        "set": {
+          "optimization_type": "FULLOPTG",
+          "scf_modifications": {
+            "MAXCYCLE": 200
+          }
+        },
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "optimization_type",
+          "scf_modifications",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_3": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "freq_settings": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "FREQ"
+    ],
+    "steps": {
+      "FREQ_3": {
+        "calc_type": "FREQ",
+        "set": {
+          "frequency_settings": {
+            "mode": "GAMMA"
+          },
+          "method_modifications": {
+            "new_functional": "PBE0",
+            "use_dispersion": false
+          }
+        },
+        "settings_keys": [
+          "calculation_type",
+          "frequency_settings",
+          "inherit_base_settings",
+          "method_modifications",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "module_elastic_settings": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "ELASTIC"
+    ],
+    "steps": {
+      "ELASTIC_3": {
+        "calc_type": "ELASTIC",
+        "set": {
+          "elastic_settings": {
+            "mode": "ELAPIEZO",
+            "numderiv": 5
+          }
+        },
+        "settings_keys": [
+          "calculation_type",
+          "elastic_settings",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "resources_note_execution": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "BAND",
+      "DOSS",
+      "FREQ"
+    ],
+    "steps": {
+      "BAND_3": {
+        "calc_type": "BAND",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "builtin (opt2d3 defaults)"
+      },
+      "DOSS_4": {
+        "calc_type": "DOSS",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "builtin (opt2d3 defaults)"
+      },
+      "FREQ_5": {
+        "calc_type": "FREQ",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "frequency_settings",
+          "inherit_base_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "settings_files": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "BAND",
+      "DOSS",
+      "FREQ"
+    ],
+    "steps": {
+      "BAND_3": {
+        "calc_type": "BAND",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "expert_config_file",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "spec settings_file"
+      },
+      "DOSS_4": {
+        "calc_type": "DOSS",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "builtin (opt2d3 defaults)"
+      },
+      "FREQ_5": {
+        "calc_type": "FREQ",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "expert_config_file",
+          "frequency_settings",
+          "inherit_base_settings",
+          "source"
+        ],
+        "settings_origin": "spec settings_file"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      }
+    }
+  },
+  "sp_method_tolerance": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "FREQ"
+    ],
+    "steps": {
+      "FREQ_3": {
+        "calc_type": "FREQ",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "frequency_settings",
+          "inherit_base_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {
+          "method_modifications": {
+            "new_functional": "HSE06"
+          },
+          "tolerance_modifications": {
+            "custom_tolerances": {
+              "TOLINTEG": "8 8 8 8 16"
+            }
+          }
+        },
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "method_modifications",
+          "source",
+          "tolerance_modifications"
+        ],
+        "settings_origin": "spec overrides"
+      }
+    }
+  },
+  "sp_soc": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "BAND"
+    ],
+    "steps": {
+      "BAND_3": {
+        "calc_type": "BAND",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "builtin (opt2d3 defaults)"
+      },
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {
+          "smear": 0.005,
+          "soc": true,
+          "soc_basis": "pob-tzvp-rev2-soc",
+          "soc_ecp": "stutsc"
+        },
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "smear",
+          "soc",
+          "soc_basis",
+          "soc_ecp",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      }
+    }
+  },
+  "tau_auto": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "TAU",
+      "TRANSPORT"
+    ],
+    "steps": {
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      },
+      "TAU_3": {
+        "calc_type": "TAU",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "source",
+          "tau"
+        ],
+        "settings_origin": "builtin (TAU defaults)"
+      },
+      "TRANSPORT_4": {
+        "calc_type": "TRANSPORT",
+        "set": {
+          "relaxation_time": "auto"
+        },
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "relaxation_time",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      }
+    }
+  },
+  "tau_options": {
+    "rc": 0,
+    "sequence": [
+      "OPT",
+      "SP",
+      "TAU",
+      "TRANSPORT"
+    ],
+    "steps": {
+      "OPT_1": {
+        "calc_type": "OPT",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "deck"
+      },
+      "SP_2": {
+        "calc_type": "SP",
+        "set": {},
+        "settings_keys": [
+          "calculation_type",
+          "inherit_settings",
+          "source"
+        ],
+        "settings_origin": "parent"
+      },
+      "TAU_3": {
+        "calc_type": "TAU",
+        "set": {
+          "carrier": "electron",
+          "fallback_fs": 12.0,
+          "strict": true
+        },
+        "settings_keys": [
+          "calculation_type",
+          "source",
+          "tau"
+        ],
+        "settings_origin": "spec overrides"
+      },
+      "TRANSPORT_4": {
+        "calc_type": "TRANSPORT",
+        "set": {
+          "relaxation_time": "auto"
+        },
+        "settings_keys": [
+          "calculation_type",
+          "d3_calculation",
+          "d3_config",
+          "d3_config_mode",
+          "relaxation_time",
+          "requires_wavefunction",
+          "source"
+        ],
+        "settings_origin": "spec overrides"
+      }
+    }
+  }
+}

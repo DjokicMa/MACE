@@ -6,8 +6,8 @@ with its Sr-O sticks); rutile draws one octahedron per Ti in the cell, not one
 more at each corner copy; a center's sticks to its anions go, the center atom
 is small and the vertex anions smaller. Every other atom and bond is drawn in
 the chosen style (ball and stick, sticks, wireframe, space filling): pyrite's
-S-S between the FeS6 octahedra, olivine's Mg-Si between its MgO6 and SiO4. The Inspector's Centers, Face Opacity, Edges and
-Center Atom change the drawing, persist per document (gui-docprefs.json)
+S-S between the FeS6 octahedra, olivine's Mg-Si between its MgO6 and SiO4. The Inspector's Centers, Face opacity, Edges and
+Center atom change the drawing, persist per document (gui-docprefs.json)
 and as Settings defaults (gui.json), and the server, settings.js and the
 Settings schema agree on them. The SVG export draws the faces too."""
 import json
@@ -22,6 +22,27 @@ pytest.importorskip("selenium.webdriver")
 pytest.importorskip("ase")
 
 POLY = "const p = window.__mace.viewport.scene().polyhedra(); return p && p.on && p.count > 0"
+
+
+def centers(n):
+    """The wait for `n` drawn centers after a Centers click, read null-safely: between the click and the paint the
+    drawing's state has no centers yet (scene.js drawPolyhedra), which is "not yet", not a script error."""
+    return f"const p = window.__mace.viewport.scene().polyhedra(); return !!p && (p.centers || []).length === {n}"
+
+
+# a click on a Centers box, then centers(n) read in the same call and on every animation frame until it holds: the
+# drawing's state between the click and the paint is what a 0.1 s wait can read (BARRIER-FIX2-P456's tr2: 1-2 frames,
+# 53-89 ms, after each click); the first script error is kept
+FRAMES = """const box = arguments[0], done = arguments[arguments.length - 1];
+    const look = function () { %s };
+    const t0 = performance.now(); let frames = 0, raised = null;
+    box.click();
+    const tick = () => { let v = false;
+      try { v = look(); } catch (e) { raised = raised || `frame ${frames}: ${e}`; }
+      frames += 1;
+      if (v || frames > 600) done({reached: !!v, raised, frames, ms: Math.round(performance.now() - t0)});
+      else requestAnimationFrame(tick); };
+    tick();"""
 SETTINGS_JS = "import(document.querySelector('script[src*=\"/js/shell.js\"]').src.replace('shell.js', 'settings.js'))"
 
 
@@ -169,16 +190,16 @@ def test_inspector_controls_change_the_polyhedra(fresh):
     assert not sr.is_selected() and sec.find_element("css selector", "[data-poly-center=Ti]").is_selected()
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", sr)
     sr.click()
-    H.wait(drv, "return window.__mace.viewport.scene().polyhedra().centers.length === 2", 20)
+    H.wait(drv, centers(2), 20)
     p = drv.execute_script("return window.__mace.viewport.scene().polyhedra()")
     assert sorted((f["cn"], f["faces"]) for f in p["faces"]) == [(6, 8), (12, 14)], p["faces"]
     assert drv.execute_script("return window.__mace.display.of(window.__mace.activeDoc()).polyCenters") == "Ti,Sr"
     # unchecked again it is the default ("auto"), not a stored list
     sec = poly_section(drv)
     drv.execute_script("arguments[0].click()", sec.find_element("css selector", "[data-poly-center=Sr]"))
-    H.wait(drv, "return window.__mace.viewport.scene().polyhedra().centers.length === 1", 20)
+    H.wait(drv, centers(1), 20)
     assert drv.execute_script("return window.__mace.display.overrides(window.__mace.activeDoc()).polyCenters") is None
-    # Face Opacity
+    # Face opacity
     sec = poly_section(drv)
     drv.execute_script("const s = arguments[0].querySelector('[data-k=polyOpacity]'); s.value = 0.8; s.dispatchEvent(new Event('change', {bubbles: true}))", sec)
     H.wait(drv, "return window.__mace.viewport.scene().polyhedra().opacity === 0.8", 20)
@@ -186,7 +207,7 @@ def test_inspector_controls_change_the_polyhedra(fresh):
     sec = poly_section(drv)
     drv.execute_script("arguments[0].click()", sec.find_element("css selector", "[data-k=polyEdges]"))
     H.wait(drv, "const p = window.__mace.viewport.scene().polyhedra(); return p.edges === false && p.shapes === p.meshes", 20)
-    # Center Atom hidden: Ti is not drawn (and cannot be picked)
+    # Center atom hidden: Ti is not drawn (and cannot be picked)
     sec = poly_section(drv)
     drv.execute_script("const s = arguments[0].querySelector('[data-k=polyCenterAtom]'); s.value = 'hidden'; s.dispatchEvent(new Event('change', {bubbles: true}))", sec)
     H.wait(drv, """const sc = window.__mace.viewport.scene(), s = window.__mace.doc().structure;
@@ -201,6 +222,23 @@ def test_inspector_controls_change_the_polyhedra(fresh):
     assert 1 <= r["text"].count("<polygon") <= 8 and 'fill-opacity="0.8"' in r["text"]
     assert "<title>Ti2</title>" not in r["text"]
     drv.execute_script("window.__mace.display.reset(window.__mace.activeDoc(), 'style')")
+    assert not H.errors(drv), H.errors(drv)
+
+
+def test_the_centers_wait_holds_on_every_frame_after_a_click(fresh):
+    """F3-POLY-WAIT (full312's one red at f700e2424, :179 "centers is undefined"): after a Centers click the
+    drawing's state has no centers until the new polyhedra are painted, a valid intermediate state. The wait above
+    reads that state on every frame without a script error and reaches the drawn count."""
+    drv = fresh[0]
+    drv.set_script_timeout(30)
+    open_poly(drv, "poly/SrTiO3.cif")
+    for n in (2, 1):                                    # Sr checked, then unchecked
+        sec = poly_section(drv)
+        box = sec.find_element("css selector", "[data-poly-center=Sr]")
+        drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", box)
+        r = drv.execute_async_script(FRAMES % centers(n), box)
+        assert r["raised"] is None and r["reached"], r
+    assert drv.execute_script("return window.__mace.display.overrides(window.__mace.activeDoc()).polyCenters") is None
     assert not H.errors(drv), H.errors(drv)
 
 

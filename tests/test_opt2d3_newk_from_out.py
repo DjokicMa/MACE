@@ -38,10 +38,15 @@ def _env():
 
 
 def _with_fermi(out: Path):
-    """TRANSPORT's ranges are placed around the parent's E_F: an SCF prints its top of the valence bands,
-    these trimmed fixtures do not (without one the deck is refused or asked as absolute energies)."""
-    with open(out, "a") as fh:
-        fh.write("\n TOP OF VALENCE BANDS -    BAND      4; K    1; EIG -2.0000000E-01 AU\n")
+    """TRANSPORT's ranges are placed around the parent's E_F, which these trimmed fixtures do not print
+    (without one the deck is refused or asked as absolute energies): the stand-in's, as a preview gives it.
+    hbn_p1_slab and lih_p1bar are trimmed before the SCF header, without which the one reader reads no
+    SCF's E_F (fermi_level._tier): CRYSTAL's closed-shell header line goes first."""
+    from mace.workflow.dummy_file_creator import append_stand_in_fermi
+    if "CRYSTAL - SCF - TYPE OF CALCULATION" not in out.read_text():
+        with open(out, "a") as fh:
+            fh.write("\n CRYSTAL - SCF - TYPE OF CALCULATION :  RESTRICTED CLOSED SHELL\n")
+    append_stand_in_fermi(out)
 
 
 def _deck(tmp_path, src, calc_type, with_d12):

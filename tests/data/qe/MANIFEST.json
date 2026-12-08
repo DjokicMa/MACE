@@ -1,0 +1,1469 @@
+{
+"base":"c2060029",
+"fixtures":{
+"F01_banner_72":{
+"NK":"1",
+"case":"diamond PBE scf k 4 4 4, banner on QuantumESPRESSO 7.2",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F01_banner_72.pwi":{
+"bytes":605,
+"original":{
+"bytes":605,
+"sha256":"3d09a7d468f3d7f7bf49e7096b20122ff1c3bd9964ff9dcb52a96c2c9cd62eac"
+},
+"trim":"whole"
+},
+"F01_banner_72.pwo":{
+"bytes":14480,
+"original":{
+"bytes":14480,
+"sha256":"616f47e502f11ec0689f17b91c709ca4b5c3d0013a40a9402d8450a0e2e4f440"
+},
+"trim":"whole 14480"
+}
+},
+"module":"QuantumESPRESSO/7.2-foss-2022b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F01_72",
+"threads":"1",
+"wall_s":"5.24"
+},
+"F01_banner_73":{
+"NK":"1",
+"case":"diamond PBE scf k 4 4 4, banner on QuantumESPRESSO 7.3",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F01_banner_73.pwi":{
+"bytes":605,
+"original":{
+"bytes":605,
+"sha256":"3d09a7d468f3d7f7bf49e7096b20122ff1c3bd9964ff9dcb52a96c2c9cd62eac"
+},
+"trim":"whole"
+},
+"F01_banner_73.pwo":{
+"bytes":13325,
+"original":{
+"bytes":13325,
+"sha256":"cd92f6d43ecca7b822ade712298bc751f3f92d3d9f0430fc6cfecceddc461470"
+},
+"trim":"whole 13325"
+}
+},
+"module":"QuantumESPRESSO/7.3-foss-2023a",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F01_73",
+"threads":"1",
+"wall_s":"2.32"
+},
+"F01_banner_731":{
+"NK":"1",
+"case":"diamond PBE scf k 4 4 4, banner on QuantumESPRESSO 7.3.1",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F01_banner_731.pwi":{
+"bytes":605,
+"original":{
+"bytes":605,
+"sha256":"3d09a7d468f3d7f7bf49e7096b20122ff1c3bd9964ff9dcb52a96c2c9cd62eac"
+},
+"trim":"whole"
+},
+"F01_banner_731.pwo":{
+"bytes":13307,
+"original":{
+"bytes":13307,
+"sha256":"d2b695db31983d347a9a3097a41b858738b89ebf7b099345bed3f81e68602237"
+},
+"trim":"whole 13307"
+}
+},
+"module":"QuantumESPRESSO/7.3.1-foss-2023a",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F01_731",
+"threads":"1",
+"wall_s":"2.44"
+},
+"F01_banner_741":{
+"NK":"1",
+"case":"diamond PBE scf k 4 4 4, banner on QuantumESPRESSO 7.4.1",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F01_banner_741.pwi":{
+"bytes":605,
+"original":{
+"bytes":605,
+"sha256":"3d09a7d468f3d7f7bf49e7096b20122ff1c3bd9964ff9dcb52a96c2c9cd62eac"
+},
+"trim":"whole"
+},
+"F01_banner_741.pwo":{
+"bytes":13627,
+"original":{
+"bytes":13627,
+"sha256":"39c12e1cd8ae69013faad53fc357b60738a73fd675961f1a2ebf754d9d945132"
+},
+"trim":"whole 13627"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F01_741",
+"threads":"1",
+"wall_s":"2.04"
+},
+"F03_diamond_pbe_scf":{
+"NK":"1",
+"case":"diamond PBE scf, nspin=2, Gaussian 0.005 Ry float smearing, primitive cell, k 12 12 12 (rule A), hint normal",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F03_diamond_pbe_scf.pwi":{
+"bytes":608,
+"original":{
+"bytes":608,
+"sha256":"8ed40204069d08a5a830bd464bbe0a7b67ae5aebcc29575dfc0955d1513c024b"
+},
+"trim":"whole"
+},
+"F03_diamond_pbe_scf.pwo":{
+"bytes":16275,
+"original":{
+"bytes":16275,
+"sha256":"a4270d092caa4104aa35c4021c2766a1f55aa17d72f07b1de47396eeeebb1fa1"
+},
+"trim":"whole 16275"
+},
+"F03_diamond_pbe_scf.xml.gz":{
+"bytes":18678,
+"original":{
+"bytes":120000,
+"sha256":"8ea332dd3f64c63dc641937fe07b1a94c6afcea981cec1426de95cf7d77d3b46"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F03",
+"threads":"1",
+"wall_s":"4.36"
+},
+"F04_diamond_relax":{
+"NK":"1",
+"case":"diamond PBE relax (atoms only), atom 2 +0.02 A x, k 12 12 12, hint high, empty &IONS",
+"classes":[
+"OPT_CONVERGED"
+],
+"files":{
+"F04_diamond_relax.pwi":{
+"bytes":720,
+"original":{
+"bytes":720,
+"sha256":"a27555f5998bb41d21df7cb89a24cc50f0a6bfecc4a6d00a98cc92a3f5d7fc70"
+},
+"trim":"whole"
+},
+"F04_diamond_relax.pwo":{
+"bytes":21989,
+"original":{
+"bytes":26981,
+"sha256":"3afa53c86251cad4640c680a82e9fb57b1721a050605a1b325ed880e00791a03"
+},
+"trim":"trimmed 26981 -> 21989 removed 144 lines in 4 spans"
+},
+"F04_diamond_relax.xml.gz":{
+"bytes":52955,
+"original":{
+"bytes":334317,
+"sha256":"931747ccee925715298105c9ac0ceb524475abc71a76fd089ab6e6cf1b6d5138"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F04",
+"threads":"1",
+"wall_s":"54.83"
+},
+"F04n_relax_no_ions":{
+"NK":"1",
+"case":"F04 without &IONS",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F04n_relax_no_ions.pwo":{
+"bytes":1222,
+"original":{
+"bytes":1222,
+"sha256":"43192f2c12dd6130405a64a6fb9e9ff6e478427b21c572736a6b8743b9606126"
+},
+"trim":"whole 1222"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F04n",
+"threads":"1",
+"wall_s":"0.93"
+},
+"F05_diamond_vcrelax":{
+"NK":"1",
+"case":"diamond PBE vc-relax (cell and atoms), a=3.60 A, k 12 12 12, hint high",
+"classes":[
+"OPT_CONVERGED"
+],
+"files":{
+"F05_diamond_vcrelax.pwi":{
+"bytes":697,
+"original":{
+"bytes":697,
+"sha256":"3a4034d86b515d745ff5af613f61b95a4fff7f90a4b32914bb3d0990891c0e74"
+},
+"trim":"whole"
+},
+"F05_diamond_vcrelax.pwo":{
+"bytes":40033,
+"original":{
+"bytes":47129,
+"sha256":"7bb440fc30be5761b44ec644ef90a02311abe238e1c1a5a656b320266bb95e18"
+},
+"trim":"trimmed 47129 -> 40033 removed 214 lines in 5 spans"
+},
+"F05_diamond_vcrelax.xml.gz":{
+"bytes":19329,
+"original":{
+"bytes":128674,
+"sha256":"74e845252c4311d0954844d60f1da1b78e40a1d0b302612fc2e05440a26b1692"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F05",
+"threads":"1",
+"wall_s":"16.56"
+},
+"F05c_vcrelax_no_cell":{
+"NK":"1",
+"case":"F05 without &CELL",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F05c_vcrelax_no_cell.pwo":{
+"bytes":1222,
+"original":{
+"bytes":1222,
+"sha256":"08461609aba143aad6fef6334d832125f2b71f69b8f57c137ae6392f943a289e"
+},
+"trim":"whole 1222"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F05c",
+"threads":"1",
+"wall_s":"3.10"
+},
+"F06a_diamond_hse06_k4":{
+"NK":"1",
+"case":"diamond HSE06-D3 scf k 4 4 4, default nqx, 8 ranks, NK 1",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F06a_diamond_hse06_k4.pwi":{
+"bytes":695,
+"original":{
+"bytes":695,
+"sha256":"c2ef257f61153f5a819f60807a79f260539f8a81fdf82802fcbb4c822f60d67e"
+},
+"trim":"whole"
+},
+"F06a_diamond_hse06_k4.pwo":{
+"bytes":23310,
+"original":{
+"bytes":32831,
+"sha256":"43a319af1903b3bdb2dd20e7acb21e4c8c250f8d6acfcb60f6aad3eba2ffa004"
+},
+"trim":"trimmed 32831 -> 23310 removed 294 lines in 3 spans"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"8",
+"rc":"0",
+"run":"F06a",
+"threads":"1",
+"wall_s":"31.17"
+},
+"F07_diamond_hse06_vcrelax":{
+"NK":"1",
+"case":"diamond HSE06-D3 vc-relax (cell and atoms), nstep=2, a=3.60 A, k 4 4 4, hint high, verbosity high, 8 ranks, NK 1",
+"classes":[
+"OPT_MAXSTEP"
+],
+"files":{
+"F07_diamond_hse06_vcrelax.pwi":{
+"bytes":803,
+"original":{
+"bytes":803,
+"sha256":"ec054b8739b05185452e884735570b8d85937ca0cab6d3889ec17baee275bdc0"
+},
+"trim":"whole"
+},
+"F07_diamond_hse06_vcrelax.pwo.gz":{
+"bytes":11881,
+"original":{
+"bytes":100782,
+"sha256":"e0d2f617841e52e95bbdf6fb80056aa361b24a80c1495150ca9726a4fd437c32"
+},
+"trim":"gzip of the untrimmed original (setup block over 64 KiB; departure)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"8",
+"rc":"0",
+"run":"F07",
+"threads":"1",
+"wall_s":"50.76"
+},
+"F07b_hybrid_stress_pools":{
+"NK":"2",
+"case":"F7 input at NK 2, nstep=1 (error text only)",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F07b_hybrid_stress_pools.pwo":{
+"bytes":2116,
+"original":{
+"bytes":2116,
+"sha256":"7024f4949fc16b070ff1006f66794b66c9193d1d0b0dad2cf5cf75976ec468f9"
+},
+"trim":"whole 2116"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"8",
+"rc":"1",
+"run":"F07b",
+"threads":"1",
+"wall_s":"1.77"
+},
+"F08a_hbn_relax_2d":{
+"NK":"1",
+"case":"hBN PBE-D3 relax (atoms only), N +0.05 A z, assume_isolated='2D', c=20 A, k 16 16 1",
+"classes":[
+"OPT_CONVERGED"
+],
+"files":{
+"F08a_hbn_relax_2d.pwi":{
+"bytes":890,
+"original":{
+"bytes":890,
+"sha256":"fd59a399b6c1715cdb057132e20fa75b7ef080053c7f6f396cc25ad05efc85d5"
+},
+"trim":"whole"
+},
+"F08a_hbn_relax_2d.pwo":{
+"bytes":32199,
+"original":{
+"bytes":63400,
+"sha256":"baebdf0d2d936638b12dc3b6ec10e2b0bbaa0d5351c522935b073ff91bd4485c"
+},
+"trim":"trimmed 63400 -> 32199 removed 919 lines in 4 spans"
+},
+"F08a_hbn_relax_2d.xml.gz":{
+"bytes":11959,
+"original":{
+"bytes":66835,
+"sha256":"5f028cb913b456bfb62f1fe6f0eb7640d4ec80e3fe7f177581b42fe79d2cb387"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F08a",
+"threads":"1",
+"wall_s":"49.17"
+},
+"F08b_hbn_vcrelax_2dxy":{
+"NK":"1",
+"case":"hBN PBE-D3 vc-relax cell_dofree='2Dxy' (in-plane cell and atoms), a=2.53 A",
+"classes":[
+"OPT_CONVERGED"
+],
+"files":{
+"F08b_hbn_vcrelax_2dxy.pwi":{
+"bytes":943,
+"original":{
+"bytes":943,
+"sha256":"0afab2bf69340cef5ce0a80b31859dc279f7a1f497049d7b9fa2e5396b167ba7"
+},
+"trim":"whole"
+},
+"F08b_hbn_vcrelax_2dxy.pwo":{
+"bytes":49622,
+"original":{
+"bytes":119348,
+"sha256":"4e68ed7d33838e7a3e9bec076f4e7042ebf930d24ada3cb250fb7445320bd994"
+},
+"trim":"trimmed 119348 -> 49622 removed 2028 lines in 7 spans"
+},
+"F08b_hbn_vcrelax_2dxy.xml.gz":{
+"bytes":12812,
+"original":{
+"bytes":71251,
+"sha256":"6319015b3dfcfec8f1f610b9e5af92545ddf742881098236bd59bd5cc4604e03"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F08b",
+"threads":"1",
+"wall_s":"111.37"
+},
+"F09_hbn_hse06_2d":{
+"NK":"1",
+"case":"hBN HSE06-D3 scf, 2D, k 6 6 1, default nqx, 8 ranks, NK 1",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F09_hbn_hse06_2d.pwi":{
+"bytes":832,
+"original":{
+"bytes":832,
+"sha256":"da6a9d1e74dcf5672b76b30326c6a8bf8adae028ea73e095b95cbe653a611ce3"
+},
+"trim":"whole"
+},
+"F09_hbn_hse06_2d.pwo":{
+"bytes":22599,
+"original":{
+"bytes":34489,
+"sha256":"d23651ebc131014388e62ae30694cdbed87d1d0d6a9c2346f00c81c953450c83"
+},
+"trim":"trimmed 34489 -> 22599 removed 362 lines in 3 spans"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"8",
+"rc":"0",
+"run":"F09",
+"threads":"1",
+"wall_s":"133.31"
+},
+"F10_fe_bcc_fm":{
+"NK":"1",
+"case":"Fe bcc FM PBE scf, starting_magnetization 2.2/16, k 15 15 15",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F10_fe_bcc_fm.pwi":{
+"bytes":622,
+"original":{
+"bytes":622,
+"sha256":"e532b06fd968c4eae13d23f8bb00bc1ad56ec864ab30cd8c4d7b9a97cc31d745"
+},
+"trim":"whole"
+},
+"F10_fe_bcc_fm.pwo":{
+"bytes":12151,
+"original":{
+"bytes":12151,
+"sha256":"673ce6651ac0908b49a53617e7ddfc551c6c73e94a50ba189148eb371c370ed2"
+},
+"trim":"whole 12151"
+},
+"F10_fe_bcc_fm.xml.gz":{
+"bytes":37704,
+"original":{
+"bytes":210527,
+"sha256":"f19e153394977bb94e92e2fe730583f6f686b1d5bdf957fdaea0bf142f191531"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F10",
+"threads":"1",
+"wall_s":"15.79"
+},
+"F10b_fe_no_starting_mag":{
+"NK":"1",
+"case":"F10 with smearing, nspin=2, no starting_magnetization",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F10b_fe_no_starting_mag.pwi":{
+"bytes":585,
+"original":{
+"bytes":585,
+"sha256":"de61d97049f1417a80f70c352af189e12182159a1b57d57b74d272705ec7d5a5"
+},
+"trim":"whole"
+},
+"F10b_fe_no_starting_mag.pwo":{
+"bytes":1372,
+"original":{
+"bytes":1372,
+"sha256":"eef1b51fae15a88913f5d5068170438f0cdd5487778ebd303f19558e545274b5"
+},
+"trim":"whole 1372"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F10b",
+"threads":"1",
+"wall_s":"1.11"
+},
+"F10c_fe_explicit_zero":{
+"NK":"1",
+"case":"F10 with starting_magnetization(1)=0.0 explicit",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F10c_fe_explicit_zero.pwo":{
+"bytes":12152,
+"original":{
+"bytes":12152,
+"sha256":"f5c51864261aecc4883e6fffceea886f756acd987440ef8a63d7a6fc3180cd27"
+},
+"trim":"whole 12152"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F10c",
+"threads":"1",
+"wall_s":"15.85"
+},
+"F11_nio_afm_72":{
+"NK":"1",
+"case":"the F11 input on QE 7.2",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F11_nio_afm_72.pwo":{
+"bytes":37236,
+"original":{
+"bytes":41051,
+"sha256":"3586c545262eed6ef2cf4f87399a65c0059ae5c4d06bce34f6a412705dea6abe"
+},
+"trim":"trimmed 41051 -> 37236 removed 108 lines in 1 spans"
+}
+},
+"module":"QuantumESPRESSO/7.2-foss-2022b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F11_72",
+"threads":"1",
+"wall_s":"75.50"
+},
+"F11_nio_afm_741":{
+"NK":"1",
+"case":"NiO AFM-II PBE scf, species Ni1/Ni2/O, fractions +-1.7/18, k 6 6 6 (stated), QE 7.4.1",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F11_nio_afm_741.pwi":{
+"bytes":877,
+"original":{
+"bytes":877,
+"sha256":"c98f2c23cefd85ac1956b70cde0d7debdab4e94489c1d876787f0ffdfcfbd202"
+},
+"trim":"whole"
+},
+"F11_nio_afm_741.pwo":{
+"bytes":35471,
+"original":{
+"bytes":39286,
+"sha256":"5b4606e5d2820a3022bba1bcead23beb8fde0754495cb8ef0ed1bade9ec3e92e"
+},
+"trim":"trimmed 39286 -> 35471 removed 108 lines in 1 spans"
+},
+"F11_nio_afm_741.xml.gz":{
+"bytes":24383,
+"original":{
+"bytes":119111,
+"sha256":"6fb4ecf407900a8070f7ac8e590807ace2830600588323db04099e8c678e1053"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F11_741",
+"threads":"1",
+"wall_s":"71.53"
+},
+"F12_si_pbesol_d3bj":{
+"NK":"1",
+"case":"Si PBEsol scf on the PBEsol family, no input_dft, D3BJ (dftd3_version=4), k 8 8 8",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F12_si_pbesol_d3bj.pwi":{
+"bytes":679,
+"original":{
+"bytes":679,
+"sha256":"e1a3fdc7ba0f06a4f3c943a58731eef6efd7287dae967018f04be1c169e9cc0d"
+},
+"trim":"whole"
+},
+"F12_si_pbesol_d3bj.pwo":{
+"bytes":22276,
+"original":{
+"bytes":22276,
+"sha256":"ebe9847a28728def4b7527b13554272f8a85e3d6326605347c99a5169bed227b"
+},
+"trim":"whole 22276"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbesol v0.4.1",
+"ranks":"4",
+"rc":"0",
+"run":"F12",
+"threads":"1",
+"wall_s":"3.16"
+},
+"F13a_scf_maxstep":{
+"NK":"1",
+"case":"diamond PBE scf, electron_maxstep=3, k 4 4 4",
+"classes":[
+"SCF_NOT_CONVERGED"
+],
+"files":{
+"F13a_scf_maxstep.pwo":{
+"bytes":9108,
+"original":{
+"bytes":9108,
+"sha256":"3e627c139753de5e8fbe1ac16d21b27578924486f1814172bc7ee160d13b444b"
+},
+"trim":"whole 9108"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F13a",
+"threads":"1",
+"wall_s":"1.63"
+},
+"F13b_relax_nstep2":{
+"NK":"1",
+"case":"diamond PBE relax (atoms only), atom 2 +0.02 A x, nstep=2, k 4 4 4",
+"classes":[
+"OPT_MAXSTEP"
+],
+"files":{
+"F13b_relax_nstep2.pwo":{
+"bytes":19774,
+"original":{
+"bytes":26832,
+"sha256":"4f713515e61a37b52a766704ffbf5416291533f99991f5c9eceee2853524dff0"
+},
+"trim":"trimmed 26832 -> 19774 removed 210 lines in 2 spans"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F13b",
+"threads":"1",
+"wall_s":"3.20"
+},
+"F13c_max_seconds":{
+"NK":"1",
+"case":"diamond HSE06-D3 scf (F6a input) with max_seconds=20, 8 ranks, NK 1",
+"classes":[
+"WALLTIME_CLEAN"
+],
+"files":{
+"F13c_max_seconds.pwi":{
+"bytes":714,
+"original":{
+"bytes":714,
+"sha256":"07f9eaec09f380c293d638b9d70889d5bba76e17bbdf308095b1af93034271ca"
+},
+"trim":"whole"
+},
+"F13c_max_seconds.pwo":{
+"bytes":20920,
+"original":{
+"bytes":28230,
+"sha256":"053401f3d89e22a8093acf7b05def117eb6e245d842d850ffc229b1ebe66f988"
+},
+"trim":"trimmed 28230 -> 20920 removed 224 lines in 3 spans"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"8",
+"rc":"0",
+"run":"F13c",
+"threads":"1",
+"wall_s":"22.01"
+},
+"F13d_missing_upf":{
+"NK":"1",
+"case":"diamond PBE scf naming C_absent.upf, absent from pseudo/",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F13d_missing_upf.pwo":{
+"bytes":1370,
+"original":{
+"bytes":1370,
+"sha256":"4eed7be74b65779ad2cade6c7df55a0d55091f2eac3012201aa40005c11306e5"
+},
+"trim":"whole 1370"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F13d",
+"threads":"1",
+"wall_s":"0.93"
+},
+"F13e_ecutrho_3x":{
+"NK":"1",
+"case":"diamond PBE scf with ecutrho = 3 x ecutwfc",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F13e_ecutrho_3x.pwo":{
+"bytes":13702,
+"original":{
+"bytes":13702,
+"sha256":"4ffa3041cf6a674ca3aed88d34c96eb1044f01166596a6e74e263b528b617227"
+},
+"trim":"whole 13702"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F13e",
+"threads":"1",
+"wall_s":"1.61"
+},
+"F13f_pseudo_changed":{
+"case":"job-script checksum check only, one UPF byte appended, no pw.x",
+"classes":[
+"PSEUDO_CHANGED"
+],
+"files":{
+"F13f_pseudo_changed.pwo":{
+"bytes":98,
+"original":{
+"bytes":102,
+"sha256":"ca242092e29780bed293a8924cabeb57ef718a0b0a4b5e3166fce317a00edac5"
+},
+"trim":"whole 102, redacted -> 98 (the login in the one path replaced by user)"
+},
+"F13f_pseudo_changed.sha256check.txt":{
+"bytes":90,
+"original":{
+"bytes":90,
+"sha256":"b7f51167be47fc753048dbaf8784818af337703b3061f41d9eeccd00c97ab183"
+},
+"trim":"whole"
+}
+},
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"rc":"checksum",
+"run":"F13f"
+},
+"F13g_fixed_lsda":{
+"NK":"1",
+"case":"diamond PBE scf, nspin=2, occupations='fixed', no tot_magnetization",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F13g_fixed_lsda.pwo":{
+"bytes":1382,
+"original":{
+"bytes":1382,
+"sha256":"348af74f367353c5161350f030697b2b5fb56eae4eee2881594954008fce8a65"
+},
+"trim":"whole 1382"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F13g",
+"threads":"1",
+"wall_s":"0.93"
+},
+"F13h_ecutrho_eq_ecutwfc":{
+"NK":"1",
+"case":"diamond PBE scf with ecutrho = ecutwfc",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F13h_ecutrho_eq_ecutwfc.pwo":{
+"bytes":1359,
+"original":{
+"bytes":1359,
+"sha256":"89b06f431af0ef75087e48e517e0634dbbf2da5a697691600b7121f8fba9f2d5"
+},
+"trim":"whole 1359"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F13h",
+"threads":"1",
+"wall_s":"0.88"
+},
+"F14_exit_file":{
+"NK":"1",
+"case":"diamond PBE scf with out/pwscf.EXIT present at launch",
+"classes":[
+"WALLTIME_CLEAN"
+],
+"files":{
+"F14_exit_file.pwo":{
+"bytes":5844,
+"original":{
+"bytes":5844,
+"sha256":"6ab9a7a22b52cc5725c667bba94ea773d4c52b3fb7611d8f7212c01e63091981"
+},
+"trim":"whole 5844"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F14",
+"threads":"1",
+"wall_s":"1.13"
+},
+"F15_si_scan":{
+"NK":"1",
+"case":"Si SCAN scf (libxc wrapper)",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F15_si_scan.pwo":{
+"bytes":11675,
+"original":{
+"bytes":11675,
+"sha256":"838f6c3ec78b102524dbe968b23758aea3d4d5d91dc8774a72cfba368903b2c0"
+},
+"trim":"whole 11675"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F15_scan",
+"threads":"1",
+"wall_s":"1.72"
+},
+"F16_b3lyp_d3":{
+"NK":"1",
+"case":"Si B3LYP with D3BJ, electron_maxstep=2",
+"classes":[
+"SCF_NOT_CONVERGED"
+],
+"files":{
+"F16_b3lyp_d3.pwo":{
+"bytes":9645,
+"original":{
+"bytes":9645,
+"sha256":"12e64c9246cdc927887ddb76ead2702c71afa7c032fd0b8e9f95a3c9ebbf86e3"
+},
+"trim":"whole 9645"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F16_b3lyp",
+"threads":"1",
+"wall_s":"1.22"
+},
+"F16_hsesol_libxc_d3":{
+"NK":"1",
+"case":"Si HSEsol via libxc 430 with D3BJ: DFT-D3 'functional name unknown' stop",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F16_hsesol_libxc_d3.pwo":{
+"bytes":3083,
+"original":{
+"bytes":3083,
+"sha256":"3870ae807880ba6fdfb93f814f9884b25a555158f6dc1939f34854a703505ace"
+},
+"trim":"whole 3083"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbesol v0.4.1",
+"ranks":"4",
+"rc":"1",
+"run":"F16_hsesol_xc",
+"threads":"1",
+"wall_s":"1.04"
+},
+"F16_hsesol_short_name":{
+"NK":"1",
+"case":"Si input_dft='HSESOL' (no such QE name; parsed silently as (0 0 12 0 0 0 0))",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F16_hsesol_short_name.pwo":{
+"bytes":19381,
+"original":{
+"bytes":19381,
+"sha256":"686613df6d7b0a3750245f8a2b746c1b8534ff5a3e80bb711123c37b961656f8"
+},
+"trim":"whole 19381"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbesol v0.4.1",
+"ranks":"4",
+"rc":"0",
+"run":"F16_hsesol_short_nod3",
+"threads":"1",
+"wall_s":"2.11"
+},
+"F16_pw91_d3":{
+"NK":"1",
+"case":"Si PW91 (MACE PWGGA) with D3BJ: D3 stop",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F16_pw91_d3.pwo":{
+"bytes":3005,
+"original":{
+"bytes":3005,
+"sha256":"3a9d2317c8159ae0a685e2933a64cd6d3dc63aa95b3c53183aae950041c5253f"
+},
+"trim":"whole 3005"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F16_pw91",
+"threads":"1",
+"wall_s":"2.01"
+},
+"F16b_hsesol_libxc":{
+"NK":"1",
+"case":"Si HSEsol via libxc XC-000I-000I-430L-000I-000I-000I, no D3",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F16b_hsesol_libxc.pwi":{
+"bytes":576,
+"original":{
+"bytes":576,
+"sha256":"b720f1a1e33e63832ba19e6e8b1a5b88e42e170ec6faef9cf6113858e5d8bda9"
+},
+"trim":"whole"
+},
+"F16b_hsesol_libxc.pwo":{
+"bytes":19976,
+"original":{
+"bytes":19976,
+"sha256":"b0a5fb337511e1615da230542d7eb2b55e60f422ffa7bdab5a88ac48302520ec"
+},
+"trim":"whole 19976"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbesol v0.4.1",
+"ranks":"4",
+"rc":"0",
+"run":"F16b_hsesol_nod3",
+"threads":"1",
+"wall_s":"2.28"
+},
+"F18a_labels_fe1_fe10":{
+"NK":"1",
+"case":"Fe bcc conventional, labels Fe1 and Fe10, electron_maxstep=1",
+"classes":[
+"SCF_NOT_CONVERGED"
+],
+"files":{
+"F18a_labels_fe1_fe10.pwo":{
+"bytes":9223,
+"original":{
+"bytes":9223,
+"sha256":"7a3dacd0fd567c554c451f9ea0eae81d532bb108990cb17e05e708b9e88b0298"
+},
+"trim":"whole 9223"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F18a",
+"threads":"1",
+"wall_s":"2.40"
+},
+"F18b_11_species":{
+"NK":"1",
+"case":"16-atom Fe supercell with 11 species",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F18b_11_species.pwo":{
+"bytes":1245,
+"original":{
+"bytes":1245,
+"sha256":"47bba2a790080288fdaa42c10f7539a2ce1619b402b5f001880ad94b408da021"
+},
+"trim":"whole 1245"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"1",
+"run":"F18b",
+"threads":"1",
+"wall_s":"1.00"
+},
+"F18c_label_6char":{
+"NK":"1",
+"case":"labels Fe1 and Fe1234 (6 characters)",
+"classes":[
+"SCF_NOT_CONVERGED"
+],
+"files":{
+"F18c_label_6char.pwo":{
+"bytes":9223,
+"original":{
+"bytes":9223,
+"sha256":"8301e11221a537c259bbeda4a4ecf443f36376c6a78f3cfabc74472afb919c0f"
+},
+"trim":"whole 9223"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F18c",
+"threads":"1",
+"wall_s":"2.56"
+},
+"F18d_label_7char":{
+"NK":"1",
+"case":"labels Fe1 and Fe12345 (7 characters; truncated silently to Fe1234)",
+"classes":[
+"SCF_NOT_CONVERGED"
+],
+"files":{
+"F18d_label_7char.pwi":{
+"bytes":666,
+"original":{
+"bytes":666,
+"sha256":"bec800ef43e2e43fb0db8cf63491b6cd9d750983283bc4419fd881898b92542d"
+},
+"trim":"whole"
+},
+"F18d_label_7char.pwo":{
+"bytes":9223,
+"original":{
+"bytes":9223,
+"sha256":"986f638a15f4d4073d79c56b45163e30044e917693044e2088e0c19607385816"
+},
+"trim":"whole 9223"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F18d",
+"threads":"1",
+"wall_s":"2.37"
+},
+"F23_si_pbe_scf_fixed":{
+"NK":"1",
+"case":"Si PBE scf, nspin=1, fixed occupations, k 8 8 8 (rule A)",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F23_si_pbe_scf_fixed.pwi":{
+"bytes":494,
+"original":{
+"bytes":494,
+"sha256":"83b38cc6da5fc44f4388f60d640041ebd7ced143a930c05904ba7d30578de8db"
+},
+"trim":"whole"
+},
+"F23_si_pbe_scf_fixed.pwo":{
+"bytes":15066,
+"original":{
+"bytes":15066,
+"sha256":"96a58fdaab7d31024911e306953dfc5dc0d43930bcc2c24febed6cb741feabab"
+},
+"trim":"whole 15066"
+},
+"F23_si_pbe_scf_fixed.xml":{
+"bytes":58911,
+"original":{
+"bytes":58911,
+"sha256":"fd7321056cc601ed08a88ac1d3e512c808fdf48578ddb79a9fa1599ab68ea8e6"
+},
+"trim":"whole"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F23",
+"threads":"1",
+"wall_s":"1.91"
+},
+"F24_polyacetylene_v20":{
+"NK":"1",
+"case":"1D trans-polyacetylene PBE-D3 scf, vacuum 20 A on y and z, nspin=1 fixed, nbnd +4, k 18 1 1",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F24_polyacetylene_v20.pwi":{
+"bytes":790,
+"original":{
+"bytes":790,
+"sha256":"472271b288d7d796136ea3ee0c4d7b7400c23efe1dc0755b2376ba4cf977b1a3"
+},
+"trim":"whole"
+},
+"F24_polyacetylene_v20.pwo":{
+"bytes":15223,
+"original":{
+"bytes":15223,
+"sha256":"6d7939937171dce9d97f022bae2b9a4266fa5e0e58e2a7127bb98ec52bc2bbe2"
+},
+"trim":"whole 15223"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F24_v20",
+"threads":"1",
+"wall_s":"36.81"
+},
+"F24_polyacetylene_vc_x":{
+"NK":"1",
+"case":"1D vc-relax cell_dofree='x' (chain length and atoms), nstep=2",
+"classes":[
+"OPT_MAXSTEP"
+],
+"files":{
+"F24_polyacetylene_vc_x.pwi":{
+"bytes":904,
+"original":{
+"bytes":904,
+"sha256":"5abeff5878a89617dccce35d92288838a95d3910fb6aebba1222630d51e16125"
+},
+"trim":"whole"
+},
+"F24_polyacetylene_vc_x.pwo":{
+"bytes":20669,
+"original":{
+"bytes":20669,
+"sha256":"3a82da5fc4ac84b83eacb6e4154d74fd0b908fc49d1f6cf7ea6f3283ff091d50"
+},
+"trim":"whole 20669"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F24_vc",
+"threads":"1",
+"wall_s":"37.67"
+},
+"F26_ec_mt_vac20":{
+"NK":"1",
+"case":"EC 0D PBE scf, assume_isolated='mt', box = extent + 20 A",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F26_ec_mt_vac20.pwi":{
+"bytes":1290,
+"original":{
+"bytes":1290,
+"sha256":"ef315961a512b8d24aab6c8b7b45592166b7de08894d4f587ed09815dcc11bcd"
+},
+"trim":"whole"
+},
+"F26_ec_mt_vac20.pwo":{
+"bytes":16606,
+"original":{
+"bytes":16606,
+"sha256":"55068a7ff73176804e99b5730ec4304fa66743f4b456ecc5a55cbbdf5882cddd"
+},
+"trim":"whole 16606"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F26_vac20",
+"threads":"1",
+"wall_s":"581.74"
+},
+"F27_handwritten_default_outdir":{
+"NK":"1",
+"case":"Si PBE scf with no prefix/outdir (INPUT_PW defaults); XML in ./pwscf.save/",
+"classes":[
+"COMPLETED"
+],
+"files":{
+"F27_handwritten_default_outdir.pwi":{
+"bytes":456,
+"original":{
+"bytes":456,
+"sha256":"2e00f1a5cbf97c5a14c261f3e1dd09c1c34ae6261175b97eca86de5d68344e4b"
+},
+"trim":"whole"
+},
+"F27_handwritten_default_outdir.pwo":{
+"bytes":11618,
+"original":{
+"bytes":11618,
+"sha256":"849313d856846af6ceca47a995a32eba738e7657437417edaa9ca81bcb58f7aa"
+},
+"trim":"whole 11618"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"F27",
+"threads":"1",
+"wall_s":"1.55"
+},
+"F28_exx_maxstep":{
+"NK":"1",
+"case":"diamond HSE06-D3 scf k 4 4 4 (F06a's input) with exx_maxstep = 1, 4 ranks, NK 1 (PQ-B2c)",
+"classes":[
+"EXX_NOT_CONVERGED"
+],
+"files":{
+"F28_exx_maxstep.pwi":{
+"bytes":713,
+"original":{
+"bytes":713,
+"sha256":"3299861d0a4192e10f5471f5bcced6421b3f4853598981e9c95116ece1d58d4c"
+},
+"trim":"whole"
+},
+"F28_exx_maxstep.pwo":{
+"bytes":19377,
+"original":{
+"bytes":19377,
+"sha256":"9fa0e88e02a82dc94d1464e6678c0843cb05c1ed8b37a40efe44469627416731"
+},
+"trim":"whole 19377"
+},
+"F28_exx_maxstep.xml.gz":{
+"bytes":7743,
+"original":{
+"bytes":57223,
+"sha256":"cde80b202cb129e6a882cf2b8ea4a4acb310a6a186f0514a1534c65fd11461c7"
+},
+"trim":"gzip (lossless)"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (not the default)",
+"ranks":"4",
+"rc":"0",
+"run":"PQ-B2c c_F28_exx_maxstep",
+"threads":"1",
+"wall_s":"19.28"
+},
+"F29_scan_sp_stress":{
+"NK":"1",
+"case":"Si SCAN-D3BJ scf, nspin 2, tstress true, as MACE writes it at W17 (PQ-B2c d_si_scan_sp): pw.x stops in stres_gradcorr, \"Meta-GGA stress does not work with spin polarization\" (REV-W17 finding 2)",
+"classes":[
+"INPUT_ERROR"
+],
+"files":{
+"F29_scan_sp_stress.pwi":{
+"bytes":704,
+"original":{
+"bytes":704,
+"sha256":"c0e6aa6bb286fde975c5e0a8a07d2029c40acfc2f2a94ae7f396ad2f1e43d486"
+},
+"trim":"whole"
+},
+"F29_scan_sp_stress.pwo":{
+"bytes":12185,
+"original":{
+"bytes":12185,
+"sha256":"c973457d6cb81448af8bf723583e4335fc9469f32eb611bc5d802803ffda90f8"
+},
+"trim":"whole 12185"
+}
+},
+"module":"QuantumESPRESSO/7.4.1-foss-2023b",
+"node":"dev-amd20",
+"pseudo_version":"pbe v0.4.1 (bundled pseudodojo-nc-sr-pbe 0.4.1)",
+"ranks":"4",
+"rc":"1",
+"run":"PQ-B2c d_si_scan_sp",
+"threads":"1",
+"wall_s":"1.66"
+}
+},
+"producer":"PQ-H0 (MACE 1.1.7 wave 10)",
+"pseudo":{
+"pbe":"PseudoDojo NC SR PBE v0.4.1 (not the default): GitHub ONCVPSP-PBE-SR 823b18f7701b6303e0e69114eaa645173f706600",
+"pbesol":"PseudoDojo NC SR PBEsol v0.4.1: GitHub ONCVPSP-PBEsol-SR a548e87ee70237ee42caa602abef395edead1d8b"
+},
+"schema":1
+}

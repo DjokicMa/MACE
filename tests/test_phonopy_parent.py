@@ -194,7 +194,7 @@ def test_shrink_scaled_directional_form_and_inexact_note():
 
 
 def test_simple_shrink_with_unequal_dims_becomes_directional():
-    import d12_calc_phonopy as PH
+    from mace.codes.crystal.d12 import d12_calc_phonopy as PH
     assert P.scaled_mesh([8, 8, 8], 16, [1, 1, 2])[:2] == ([8, 8, 4], 16)
     assert PH.supercell_k_points("8 16", [1, 1, 2])[0] == (8, 8, 4)
     assert PH.supercell_k_points("8 16", [2, 2, 2])[0] == "4 8"

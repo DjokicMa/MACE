@@ -1,0 +1,1360 @@
+{
+  "schema": 1,
+  "id": "P4-shrink",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "P4-C2",
+  "title": "the SHRINK readers in mace/ read through shrink.py; the dummy-output writer reads a 0 ISP record",
+  "what_changes": "The SHRINK readers kchoice._shrink_record, resources_suggest._shrink, settings_extractor's shrink_factor, phonopy_bridge.cli._kpoints and dummy_file_creator._extract_shrink read a deck's SHRINK record through mace/codes/crystal/shrink.py (shrink_record, mesh_factors), and kchoice's and outfile's output patterns are shrink.MONKH, shrink.GILAT and shrink.MONK. One reading changes: the dummy-output writer read an anisotropic record (0 ISP followed by IS1 IS2 IS3) as k_points '0 0 0'; it now reads the three factors. On the 62 decks that change (39 corpus, 23 suite), every new reading equals the SHRINK. FACT.(MONKH.) factors CRYSTAL printed in the output beside the deck, and ISP the SHRINKING FACTOR(GILAT NET) it printed (M-7, matched). Every other reader reads every deck (110 repo, 401 corpus) as before. host_shrink keeps its own parser and the dummy writer its upper-case keyword test here: routing them changes readings of hand-written decks that have no output beside them, so that is the held P4-shrink-held.",
+  "upgrading": "`mace` reads an anisotropic SHRINK record (`0 ISP` followed by three factors) the same way in every tool, as CRYSTAL prints it; the dummy-output writer used to read it as 0 0 0.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "5. a",
+    "question": "M-7: k-mesh (SHRINK) readings. P4-C2 merges MACE's SHRINK readers into one. If that changes how any real output's k-mesh is read, then either:",
+    "option": "(a) you pre-approve changes where the new reading matches what CRYSTAL printed",
+    "answered_at": "2026-10-30T16:22:02Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md row M-7 (fifth round; question sent 2026-10-30T16:10:23Z); .planning/1.1.7/briefs/W10/README.md §0 row M-7"
+  },
+  "golden": {
+    "item_12": [
+      "OPT__1_dia_opt_BULK_OPTGEOM.d12@deck",
+      "OPT__2_dia2_opt_BULK_OPTGEOM.d12@deck",
+      "OPT__3.4_2T137_BULK_OPTGEOM_TZ.d12@deck",
+      "OPT__3.4_9T2_BULK_OPTGEOM_TZ.d12@deck",
+      "OPT__3_4_2T1-CA_BULK_OPTGEOM_TZ.d12@deck",
+      "OPT__3_dia3_opt_BULK_OPTGEOM.d12@deck",
+      "OPT__4LG_2x2_AA_opt_HSESOL3C_optimized.d12@deck",
+      "OPT__4LG_2x2_ABAB_opt_HSESOL3C_optimized.d12@deck",
+      "OPT__4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.d12@deck",
+      "OPT__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.d12@deck",
+      "OPT__4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.d12@deck",
+      "OPT__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.d12@deck",
+      "OPT__4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.d12@deck",
+      "OPT__4LG_FSI_TopMiddle_2x2_ABAB_opt.d12@deck",
+      "OPT__Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12@deck",
+      "OPT__Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12@deck",
+      "OPT__Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12@deck",
+      "SP__4LG_2x2_AA_opt_HSESOL3C_optimized.d12@deck",
+      "SP__4LG_FSI_2x2_AA_FSI_opt_sp.d12@deck",
+      "SP__4LG_FSI_2x2_AA_graphene_opt_sp.d12@deck",
+      "SP__4LG_FSI_2x2_AA_opt_sp.d12@deck",
+      "SP__4LG_FSI_2x2_ABAB_FSI_opt_sp.d12@deck",
+      "SP__4LG_FSI_2x2_ABAB_graphene_opt_sp.d12@deck",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_FSI.d12@deck",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12@deck",
+      "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.d12@deck",
+      "SP__4LG_FSI_2x2_ABAB_opt_sp.d12@deck",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_FSI.d12@deck",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.d12@deck",
+      "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12@deck",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_FSI_opt_sp.d12@deck",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.d12@deck",
+      "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_opt_sp.d12@deck",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_FSI_opt_sp.d12@deck",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.d12@deck",
+      "SP__4LG_FSI_TopMiddle_2x2_ABAB_opt_sp.d12@deck",
+      "SP__Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.d12@deck",
+      "SP__Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.d12@deck",
+      "SP__Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.d12@deck",
+      "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.d12@deck",
+      "suite__3-slab-2d__graphene__OPT__graphene_opt.d12@deck",
+      "suite__3-slab-2d__graphene__SP__graphene_sp.d12@deck",
+      "suite__3-slab-2d__hBN__CPHF__hBN_cphf.d12@deck",
+      "suite__3-slab-2d__hBN__ELASTIC__hBN_elastic.d12@deck",
+      "suite__3-slab-2d__hBN__FREQ__hBN_freq.d12@deck",
+      "suite__3-slab-2d__hBN__OPT__hBN_opt.d12@deck",
+      "suite__3-slab-2d__hBN__PHONON_BAND__hBN_phonon_band.d12@deck",
+      "suite__3-slab-2d__hBN__PHONON_DOS__hBN_phonon_dos.d12@deck",
+      "suite__3-slab-2d__hBN__QHA__hBN_qha.d12@deck",
+      "suite__3-slab-2d__hBN__SP__hBN_sp.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__CPHF__polyacetylene_cphf.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__ELASTIC__polyacetylene_elastic.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__FREQ__polyacetylene_freq.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__OPT__polyacetylene_opt.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__PHONON_BAND__polyacetylene_phonon_band.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__PHONON_DOS__polyacetylene_phonon_dos.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__QHA__polyacetylene_qha.d12@deck",
+      "suite__4-polymer-1d__polyacetylene__SP__polyacetylene_sp.d12@deck"
+    ]
+  },
+  "cases": [
+    {
+      "id": "dummy-12x12x1",
+      "kind": "suite",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "graphene_lg80\nSHRINK\n0 24\n12 12 1\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/gui/outputs/graphene_slab_sp.d12 (line 1 and its SHRINK record); CRYSTAL printed examples/gui/outputs/graphene_slab_sp.out:248: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     19",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 24"
+      },
+      "expect": {
+        "k_points": "12 12 1",
+        "shrink_values": "0 24"
+      }
+    },
+    {
+      "id": "dummy-5x5x1",
+      "kind": "suite",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "./4LG_2x2_AA_opt_HSESOL3C_optimized\nSHRINK\n0 10\n5 5 1\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.d12 (line 1 and its SHRINK record); CRYSTAL printed examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out.xz:879: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 10"
+      },
+      "expect": {
+        "k_points": "5 5 1",
+        "shrink_values": "0 10"
+      }
+    },
+    {
+      "id": "dummy-16x16x1",
+      "kind": "suite",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "hBN_sp_cphf_HSESOL3C_optimized\nSHRINK\n0 32\n16 16 1\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.d12 (line 1 and its SHRINK record); CRYSTAL printed examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.out.xz:284: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 32"
+      },
+      "expect": {
+        "k_points": "16 16 1",
+        "shrink_values": "0 32"
+      }
+    },
+    {
+      "id": "dummy-18x1x1",
+      "kind": "suite",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "polyacetylene_sp_cphf_HSESOL3C_optimized\nSHRINK\n0 36\n18 1 1\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.d12 (line 1 and its SHRINK record); CRYSTAL printed examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.out.xz:266: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 36"
+      },
+      "expect": {
+        "k_points": "18 1 1",
+        "shrink_values": "0 36"
+      }
+    },
+    {
+      "id": "dummy-12x12x12",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "1_dia_opt\nSHRINK\n0 24\n 12 12 12\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/1_dia_opt_BULK_OPTGEOM.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/1_dia_opt_BULK_OPTGEOM.out:317: SHRINK. FACT.(MONKH.)   12 12 12  NUMBER OF K POINTS IN THE IBZ     72",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 24"
+      },
+      "expect": {
+        "k_points": "12 12 12",
+        "shrink_values": "0 24"
+      }
+    },
+    {
+      "id": "dummy-15x15x15",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "2_dia2_opt\nSHRINK\n0 30\n 15 15 15\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/2_dia2_opt_BULK_OPTGEOM.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/2_dia2_opt_BULK_OPTGEOM.out:293: SHRINK. FACT.(MONKH.)   15 15 15  NUMBER OF K POINTS IN THE IBZ    344",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 30"
+      },
+      "expect": {
+        "k_points": "15 15 15",
+        "shrink_values": "0 30"
+      }
+    },
+    {
+      "id": "dummy-30x30x10",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "3,4^2T1-CA\nSHRINK\n0 60\n 30 30 10\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.out:265: SHRINK. FACT.(MONKH.)   30 30 10  NUMBER OF K POINTS IN THE IBZ    816",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 60"
+      },
+      "expect": {
+        "k_points": "30 30 10",
+        "shrink_values": "0 60"
+      }
+    },
+    {
+      "id": "dummy-5x5x5",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "3.4^2T137\nSHRINK\n0 10\n 5 5 5\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/3.4^2T137_BULK_OPTGEOM_TZ.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/3.4^2T137_BULK_OPTGEOM_TZ.out:383: SHRINK. FACT.(MONKH.)    5  5  5  NUMBER OF K POINTS IN THE IBZ     11",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 10"
+      },
+      "expect": {
+        "k_points": "5 5 5",
+        "shrink_values": "0 10"
+      }
+    },
+    {
+      "id": "dummy-10x10x10",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "3.4^9T2\nSHRINK\n0 20\n 10 10 10\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/3.4^9T2_BULK_OPTGEOM_TZ.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/3.4^9T2_BULK_OPTGEOM_TZ.out:333: SHRINK. FACT.(MONKH.)   10 10 10  NUMBER OF K POINTS IN THE IBZ    504",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 20"
+      },
+      "expect": {
+        "k_points": "10 10 10",
+        "shrink_values": "0 20"
+      }
+    },
+    {
+      "id": "dummy-8x8x4",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "./Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized\nSHRINK\n0 16\n8 8 4\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:497: SHRINK. FACT.(MONKH.)    8  8  4  NUMBER OF K POINTS IN THE IBZ    132",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 16"
+      },
+      "expect": {
+        "k_points": "8 8 4",
+        "shrink_values": "0 16"
+      }
+    },
+    {
+      "id": "dummy-8x6x5",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "./Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized\nSHRINK\n0 16\n8 6 5\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:521: SHRINK. FACT.(MONKH.)    8  6  5  NUMBER OF K POINTS IN THE IBZ    122",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 16"
+      },
+      "expect": {
+        "k_points": "8 6 5",
+        "shrink_values": "0 16"
+      }
+    },
+    {
+      "id": "dummy-8x8x2",
+      "kind": "corpus",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "./Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized\nSHRINK\n0 16\n8 8 2\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "test/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12 (line 1 and its SHRINK record); CRYSTAL printed test/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:642: SHRINK. FACT.(MONKH.)    8  8  2  NUMBER OF K POINTS IN THE IBZ     68",
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 16"
+      },
+      "expect": {
+        "k_points": "8 8 2",
+        "shrink_values": "0 16"
+      }
+    },
+    {
+      "id": "dummy-hand-0isp",
+      "kind": "constructed",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "t\nSHRINK\n0 8\n4 4 1\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "k_points": "0 0 0",
+        "shrink_values": "0 8"
+      },
+      "expect": {
+        "k_points": "4 4 1",
+        "shrink_values": "0 8"
+      }
+    },
+    {
+      "id": "dummy-hand-12-24",
+      "kind": "constructed",
+      "call": "listed_p4_text:dummy_shrink",
+      "text": "t\nSHRINK\n12 24\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "before": {
+        "k_points": "12 12 12",
+        "shrink_values": "12 24"
+      },
+      "expect": {
+        "k_points": "12 12 12",
+        "shrink_values": "12 24"
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/codes/crystal/settings_extractor.py:211-220, mace/defects/deck_edit.py classify_host, mace/workflow/dummy_file_creator.py:121-123",
+      "why": "deck geometry-keyword readers, not SHRINK readers"
+    },
+    {
+      "site": "scaled_mesh",
+      "why": "a rescaler of a mesh already read, not a parser"
+    },
+    {
+      "site": "mace/defects/deck_edit.py host_shrink",
+      "why": "its changed readings have no output beside them (P4-shrink-held, held for Marcus)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "changed_readings": [
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/gui/outputs/graphene_slab_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 1",
+          "shrink_values": "0 24"
+        },
+        "output": "examples/gui/outputs/graphene_slab_sp.out",
+        "printed": "examples/gui/outputs/graphene_slab_sp.out:248: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     19",
+        "gilat": "examples/gui/outputs/graphene_slab_sp.out:249: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)     61",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out.xz",
+        "printed": "examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out.xz:879: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "examples/suite/3-slab-2d/4LG_AA/OPT/4LG_AA_opt.out.xz:880: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/graphene/OPT/graphene_opt.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 1",
+          "shrink_values": "0 24"
+        },
+        "output": "examples/suite/3-slab-2d/graphene/OPT/graphene_opt.out.xz",
+        "printed": "examples/suite/3-slab-2d/graphene/OPT/graphene_opt.out.xz:290: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     19",
+        "gilat": "examples/suite/3-slab-2d/graphene/OPT/graphene_opt.out.xz:291: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)     61",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/graphene/SP/graphene_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 1",
+          "shrink_values": "0 24"
+        },
+        "output": "examples/suite/3-slab-2d/graphene/SP/graphene_sp.out.xz",
+        "printed": "examples/suite/3-slab-2d/graphene/SP/graphene_sp.out.xz:263: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     19",
+        "gilat": "examples/suite/3-slab-2d/graphene/SP/graphene_sp.out.xz:264: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)     61",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.out.xz:284: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/CPHF/hBN_cphf.out.xz:285: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/ELASTIC/hBN_elastic.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/ELASTIC/hBN_elastic.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/ELASTIC/hBN_elastic.out.xz:314: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/ELASTIC/hBN_elastic.out.xz:315: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/FREQ/hBN_freq.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/FREQ/hBN_freq.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/FREQ/hBN_freq.out.xz:293: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/FREQ/hBN_freq.out.xz:294: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.out.xz:298: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/OPT/hBN_opt.out.xz:299: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.out.xz:364: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/PHONON_BAND/hBN_phonon_band.out.xz:365: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.out.xz:365: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/PHONON_DOS/hBN_phonon_dos.out.xz:366: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/QHA/hBN_qha.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/QHA/hBN_qha.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/QHA/hBN_qha.out.xz:314: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/QHA/hBN_qha.out.xz:315: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/3-slab-2d/hBN/SP/hBN_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 32"
+        },
+        "after": {
+          "k_points": "16 16 1",
+          "shrink_values": "0 32"
+        },
+        "output": "examples/suite/3-slab-2d/hBN/SP/hBN_sp.out.xz",
+        "printed": "examples/suite/3-slab-2d/hBN/SP/hBN_sp.out.xz:268: SHRINK. FACT.(MONKH.)   16 16  1  NUMBER OF K POINTS IN THE IBZ     30",
+        "gilat": "examples/suite/3-slab-2d/hBN/SP/hBN_sp.out.xz:269: SHRINKING FACTOR(GILAT NET)   32  NUMBER OF K POINTS(GILAT NET)    102",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.out.xz:266: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/CPHF/polyacetylene_cphf.out.xz:267: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.out.xz:296: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/ELASTIC/polyacetylene_elastic.out.xz:297: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.out.xz:275: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/FREQ/polyacetylene_freq.out.xz:276: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out.xz:280: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/OPT/polyacetylene_opt.out.xz:281: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.out.xz:340: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/PHONON_BAND/polyacetylene_phonon_band.out.xz:341: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.out.xz:341: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/PHONON_DOS/polyacetylene_phonon_dos.out.xz:342: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.out.xz:296: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/QHA/polyacetylene_qha.out.xz:297: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 36"
+        },
+        "after": {
+          "k_points": "18 1 1",
+          "shrink_values": "0 36"
+        },
+        "output": "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out.xz",
+        "printed": "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out.xz:250: SHRINK. FACT.(MONKH.)   18  1  1  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "examples/suite/4-polymer-1d/polyacetylene/SP/polyacetylene_sp.out.xz:251: SHRINKING FACTOR(GILAT NET)   36  NUMBER OF K POINTS(GILAT NET)     19",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "hand_0isp",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 8"
+        },
+        "after": {
+          "k_points": "4 4 1",
+          "shrink_values": "0 8"
+        },
+        "class": "constructed (no output): the record form of the 62 matched decks"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/1_dia_opt_BULK_OPTGEOM.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 12",
+          "shrink_values": "0 24"
+        },
+        "output": "test/OPT/1_dia_opt_BULK_OPTGEOM.out",
+        "printed": "test/OPT/1_dia_opt_BULK_OPTGEOM.out:317: SHRINK. FACT.(MONKH.)   12 12 12  NUMBER OF K POINTS IN THE IBZ     72",
+        "gilat": "test/OPT/1_dia_opt_BULK_OPTGEOM.out:318: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)    413",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/2_dia2_opt_BULK_OPTGEOM.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 30"
+        },
+        "after": {
+          "k_points": "15 15 15",
+          "shrink_values": "0 30"
+        },
+        "output": "test/OPT/2_dia2_opt_BULK_OPTGEOM.out",
+        "printed": "test/OPT/2_dia2_opt_BULK_OPTGEOM.out:293: SHRINK. FACT.(MONKH.)   15 15 15  NUMBER OF K POINTS IN THE IBZ    344",
+        "gilat": "test/OPT/2_dia2_opt_BULK_OPTGEOM.out:294: SHRINKING FACTOR(GILAT NET)   30  NUMBER OF K POINTS(GILAT NET)   2496",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 60"
+        },
+        "after": {
+          "k_points": "30 30 10",
+          "shrink_values": "0 60"
+        },
+        "output": "test/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.out",
+        "printed": "test/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.out:265: SHRINK. FACT.(MONKH.)   30 30 10  NUMBER OF K POINTS IN THE IBZ    816",
+        "gilat": "test/OPT/3,4^2T1-CA_BULK_OPTGEOM_TZ.out:266: SHRINKING FACTOR(GILAT NET)   60  NUMBER OF K POINTS(GILAT NET)   5456",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/3.4^2T137_BULK_OPTGEOM_TZ.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 5",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/3.4^2T137_BULK_OPTGEOM_TZ.out",
+        "printed": "test/OPT/3.4^2T137_BULK_OPTGEOM_TZ.out:383: SHRINK. FACT.(MONKH.)    5  5  5  NUMBER OF K POINTS IN THE IBZ     11",
+        "gilat": "test/OPT/3.4^2T137_BULK_OPTGEOM_TZ.out:384: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     61",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/3.4^9T2_BULK_OPTGEOM_TZ.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 20"
+        },
+        "after": {
+          "k_points": "10 10 10",
+          "shrink_values": "0 20"
+        },
+        "output": "test/OPT/3.4^9T2_BULK_OPTGEOM_TZ.out",
+        "printed": "test/OPT/3.4^9T2_BULK_OPTGEOM_TZ.out:333: SHRINK. FACT.(MONKH.)   10 10 10  NUMBER OF K POINTS IN THE IBZ    504",
+        "gilat": "test/OPT/3.4^9T2_BULK_OPTGEOM_TZ.out:334: SHRINKING FACTOR(GILAT NET)   20  NUMBER OF K POINTS(GILAT NET)   4004",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/3_dia3_opt_BULK_OPTGEOM.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 5",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/3_dia3_opt_BULK_OPTGEOM.out",
+        "printed": "test/OPT/3_dia3_opt_BULK_OPTGEOM.out:359: SHRINK. FACT.(MONKH.)    5  5  5  NUMBER OF K POINTS IN THE IBZ     10",
+        "gilat": "test/OPT/3_dia3_opt_BULK_OPTGEOM.out:360: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     47",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_2x2_AA_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_2x2_AA_opt_HSESOL3C_optimized.out",
+        "printed": "test/OPT/4LG_2x2_AA_opt_HSESOL3C_optimized.out:879: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_2x2_AA_opt_HSESOL3C_optimized.out:880: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_2x2_ABAB_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_2x2_ABAB_opt_HSESOL3C_optimized.out",
+        "printed": "test/OPT/4LG_2x2_ABAB_opt_HSESOL3C_optimized.out:880: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_2x2_ABAB_opt_HSESOL3C_optimized.out:881: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.out",
+        "printed": "test/OPT/4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.out:1019: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_FSI_2x2_AA_opt_HSESOL3C_optimized.out:1020: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out",
+        "printed": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out:1019: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out:1020: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out",
+        "printed": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out:1019: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_FSI_2x2_ABAB_opt_HSESOL3C_optimized.out:1020: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out",
+        "printed": "test/OPT/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out:1073: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized.out:1074: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.out",
+        "printed": "test/OPT/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.out:1127: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt.out:1128: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/4LG_FSI_TopMiddle_2x2_ABAB_opt.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/OPT/4LG_FSI_TopMiddle_2x2_ABAB_opt.out",
+        "printed": "test/OPT/4LG_FSI_TopMiddle_2x2_ABAB_opt.out:1073: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/OPT/4LG_FSI_TopMiddle_2x2_ABAB_opt.out:1074: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 16"
+        },
+        "after": {
+          "k_points": "8 8 4",
+          "shrink_values": "0 16"
+        },
+        "output": "test/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "printed": "test/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:497: SHRINK. FACT.(MONKH.)    8  8  4  NUMBER OF K POINTS IN THE IBZ    132",
+        "gilat": "test/OPT/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:498: SHRINKING FACTOR(GILAT NET)   16  NUMBER OF K POINTS(GILAT NET)   1028",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 16"
+        },
+        "after": {
+          "k_points": "8 6 5",
+          "shrink_values": "0 16"
+        },
+        "output": "test/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "printed": "test/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:521: SHRINK. FACT.(MONKH.)    8  6  5  NUMBER OF K POINTS IN THE IBZ    122",
+        "gilat": "test/OPT/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:522: SHRINKING FACTOR(GILAT NET)   16  NUMBER OF K POINTS(GILAT NET)    964",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 16"
+        },
+        "after": {
+          "k_points": "8 8 2",
+          "shrink_values": "0 16"
+        },
+        "output": "test/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out",
+        "printed": "test/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:642: SHRINK. FACT.(MONKH.)    8  8  2  NUMBER OF K POINTS IN THE IBZ     68",
+        "gilat": "test/OPT/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized.out:643: SHRINKING FACTOR(GILAT NET)   16  NUMBER OF K POINTS(GILAT NET)    516",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out",
+        "printed": "test/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out:879: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_2x2_AA_opt_HSESOL3C_optimized.out:880: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_AA_FSI_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_AA_FSI_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_2x2_AA_FSI_opt_sp.out:393: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_AA_FSI_opt_sp.out:394: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_AA_graphene_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_AA_graphene_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_2x2_AA_graphene_opt_sp.out:849: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_AA_graphene_opt_sp.out:850: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_AA_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_AA_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_2x2_AA_opt_sp.out:988: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_AA_opt_sp.out:989: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_ABAB_FSI_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_ABAB_FSI_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_2x2_ABAB_FSI_opt_sp.out:392: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_ABAB_FSI_opt_sp.out:393: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_ABAB_graphene_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_ABAB_graphene_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_2x2_ABAB_graphene_opt_sp.out:849: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_ABAB_graphene_opt_sp.out:850: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_FSI.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_FSI.out",
+        "printed": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_FSI.out:393: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_FSI.out:394: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out",
+        "printed": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out:989: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out:990: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.out",
+        "printed": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.out:849: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.out:850: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_2x2_ABAB_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_2x2_ABAB_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_2x2_ABAB_opt_sp.out:989: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_2x2_ABAB_opt_sp.out:990: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_FSI.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_FSI.out",
+        "printed": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_FSI.out:447: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_FSI.out:448: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out",
+        "printed": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out:850: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.out:851: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out",
+        "printed": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out:1043: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out:1044: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_FSI_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_FSI_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_FSI_opt_sp.out:501: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_FSI_opt_sp.out:502: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.out:849: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.out:850: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt_sp.out:1097: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopMiddleBottom_2x2_ABAB_opt_sp.out:1098: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_FSI_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_FSI_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_FSI_opt_sp.out:447: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_FSI_opt_sp.out:448: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.out:850: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.out:851: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_opt_sp.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 10"
+        },
+        "after": {
+          "k_points": "5 5 1",
+          "shrink_values": "0 10"
+        },
+        "output": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_opt_sp.out",
+        "printed": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_opt_sp.out:1043: SHRINK. FACT.(MONKH.)    5  5  1  NUMBER OF K POINTS IN THE IBZ     13",
+        "gilat": "test/SP/4LG_FSI_TopMiddle_2x2_ABAB_opt_sp.out:1044: SHRINKING FACTOR(GILAT NET)   10  NUMBER OF K POINTS(GILAT NET)     52",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 16"
+        },
+        "after": {
+          "k_points": "8 8 4",
+          "shrink_values": "0 16"
+        },
+        "output": "test/SP/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "printed": "test/SP/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out:468: SHRINK. FACT.(MONKH.)    8  8  4  NUMBER OF K POINTS IN THE IBZ    132",
+        "gilat": "test/SP/Ti11O14_mp-759754_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out:469: SHRINKING FACTOR(GILAT NET)   16  NUMBER OF K POINTS(GILAT NET)   1028",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 16"
+        },
+        "after": {
+          "k_points": "8 6 5",
+          "shrink_values": "0 16"
+        },
+        "output": "test/SP/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "printed": "test/SP/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out:492: SHRINK. FACT.(MONKH.)    8  6  5  NUMBER OF K POINTS IN THE IBZ    122",
+        "gilat": "test/SP/Ti11O18_mp-760747_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out:493: SHRINKING FACTOR(GILAT NET)   16  NUMBER OF K POINTS(GILAT NET)    964",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "test/SP/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 16"
+        },
+        "after": {
+          "k_points": "8 8 4",
+          "shrink_values": "0 16"
+        },
+        "output": "test/SP/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out",
+        "printed": "test/SP/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out:612: SHRINK. FACT.(MONKH.)    8  8  4  NUMBER OF K POINTS IN THE IBZ    132",
+        "gilat": "test/SP/Ti19O30_mp-760075_sg1_sym_CRYSTAL_OPT_symm_PBE-D3_full.basis.triplezeta_opt_B3LYP-D3-D3_optimized_sp_B3LYP-D3-D3_optimized.out:613: SHRINKING FACTOR(GILAT NET)   16  NUMBER OF K POINTS(GILAT NET)   1028",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "tests/data/low_dim_groups/graphene_lg37.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 1",
+          "shrink_values": "0 24"
+        },
+        "output": "tests/data/low_dim_groups/graphene_lg37.out",
+        "printed": "tests/data/low_dim_groups/graphene_lg37.out:242: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     49",
+        "gilat": "tests/data/low_dim_groups/graphene_lg37.out:243: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)    169",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "tests/data/low_dim_groups/graphene_lg47.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 1",
+          "shrink_values": "0 24"
+        },
+        "output": "tests/data/low_dim_groups/graphene_lg47.out",
+        "printed": "tests/data/low_dim_groups/graphene_lg47.out:246: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     43",
+        "gilat": "tests/data/low_dim_groups/graphene_lg47.out:247: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)    157",
+        "class": "matched"
+      },
+      {
+        "reader": "mace.workflow.dummy_file_creator._extract_shrink",
+        "deck": "tests/data/low_dim_groups/graphene_lg80.d12",
+        "before": {
+          "k_points": "0 0 0",
+          "shrink_values": "0 24"
+        },
+        "after": {
+          "k_points": "12 12 1",
+          "shrink_values": "0 24"
+        },
+        "output": "tests/data/low_dim_groups/graphene_lg80.out",
+        "printed": "tests/data/low_dim_groups/graphene_lg80.out:248: SHRINK. FACT.(MONKH.)   12 12  1  NUMBER OF K POINTS IN THE IBZ     19",
+        "gilat": "tests/data/low_dim_groups/graphene_lg80.out:249: SHRINKING FACTOR(GILAT NET)   24  NUMBER OF K POINTS(GILAT NET)     61",
+        "class": "matched"
+      }
+    ],
+    "golden": "item 12, 58 deck cases (the 0 ISP decks the item reads), only DummyFileCreator._extract_shrink/result/k_points ('0 0 0' -> the three factors); items 2, 3, 6, 7, 11, 16, 18 nothing from SHRINK",
+    "counts": "step 0: 110 repo decks (examples/, tests/), 401 corpus decks, 6 hand-written; every other reader equal on all of them; 62 changed readings (39 corpus, 23 suite), all matched; the outputs' MONKH, GILAT and MONK lines (405, 403, 104 over 846 outputs) match as at the base"
+  }
+}

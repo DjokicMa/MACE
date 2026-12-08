@@ -428,7 +428,11 @@ def test_held_by_reasons():
 
 def _fake_squeue(monkeypatch, listing, calls):
     from mace.gui import jobs
-    monkeypatch.setattr(jobs, "_env", lambda: {"PATH": "/x"})
+    # the faked children's env names its scheduler as the suite does (tests/conftest.py): no local queue (its folder
+    # below os.devnull) and no site files, so `auto` is SLURM on every host, not only where another scheduler's tools
+    # or a slurm.conf keep the local queue out (P5-I; BARRIER-P1 census pin form, F1-63)
+    monkeypatch.setattr(jobs, "_env", lambda: {"PATH": "/x", "MACE_SITE_CONFIG": "none", "MACE_SITE_GROUP_CONFIG": "none",
+                                                "MACE_LOCAL_QUEUE_DIR": os.path.join(os.devnull, "mace-local-queue")})
     monkeypatch.setattr(jobs, "_which", lambda tool, env: f"/usr/bin/{tool}")
     monkeypatch.setattr(jobs, "user", lambda: "me")
     monkeypatch.setattr("mace.queue.slurm_ids.own_job_ids", lambda env: {"999"})

@@ -37,7 +37,7 @@ def browser(tmp_path_factory):
     write_band(root / "results")
     write_doss(root / "results", material="mgo")
     # the Inspector in Advanced (1.1.6 tiers), as tests/gui/guiharness.py starts it: these tests use the
-    # classic editing forms and the lattice rows, which Basic hides
+    # Inspector's editing rows (the Symmetry tolerance, the lattice rows), which Basic hides
     proc, base, _ = _start(root, env={"MACE_GUI_INSPECTOR_TIER": "advanced"})
     try:  # software GL, never a GPU (spec section 9)
         drv = guiharness.firefox(1500, 950)
@@ -123,7 +123,7 @@ def test_results_tab_draws_interactive_band_and_dos(browser):
     # a plot document (Phase 5): the band structure with its DOS partner on one energy axis
     _wait(drv, "return !!document.querySelector('#plot-host .pv-plot .main-svg')")
     text = drv.find_element(By.ID, "plot-host").text.lower()
-    assert "closed shell" in text and "mgo_doss.doss.dat" in text
+    assert "α = β (non-magnetic)" in text and "mgo_doss.doss.dat" in text    # B16: two equal spin blocks
     # the DOS axis fits the states inside the +-6 eV window on screen
     import json
     rng = drv.execute_script(
@@ -169,62 +169,72 @@ def test_editor_edits_undoes_and_cleans(browser):
     drv, root = browser
     _click(drv, '.file[data-path="structures/MgO.cif"]')
     _wait(drv, "return document.querySelector('#s-formula').textContent.includes('MgO')")
-    # the classic card fills before the document is open in the editor (MgO opened here first, on its own)
     _wait(drv, "return !!(window.__mace.editor && window.__mace.editor.doc())")
-    # Phase 3: the structure document is edited in place; the classic panel is
-    # in its inspector ("More editing (classic)"), and Edit starts the session
+    # Phase 3: the structure document is edited in place, and Edit starts the session (the
+    # 1.1.x card "More editing (classic)" is gone: each of its controls has a newer home)
     _click(drv, "#s-edit")
-    _wait(drv, "return document.querySelector('#inspector #e-counts') && window.__mace.editor.doc().srv.session")
-    _click(drv, "#e-locked")      # P1 editing (Sym is the default for MgO): Li at 8c adds one atom
+    _wait(drv, "return document.querySelector('#inspector .ins-mode') && window.__mace.editor.doc().srv.session")
+    _click(drv, "#inspector .ins-mode [data-v=p1]")      # P1 editing (Sym is the default for MgO): Li at 8c adds one atom
     _wait(drv, "return window.__mace.editor.doc().symMode === 'p1'")
-    # x, y, z sit on one line, whatever the width of the info column
-    assert drv.execute_script(
-        "return new Set(['#e-x','#e-y','#e-z','#e-dx','#e-dy','#e-dz'].map((s) =>"
-        "document.querySelector(s).getBoundingClientRect().top)).size") == 2
-    drv.execute_script("""
-        document.querySelector('#e-element').value = 'Li';
-        ['#e-x', '#e-y', '#e-z'].forEach((id) => document.querySelector(id).value = '0.25');""")
-    _click(drv, "#e-add")
-    _wait(drv, "return document.querySelector('#e-counts').textContent.startsWith('9 atoms')")
-    _click(drv, "#e-undo")
-    _wait(drv, "return document.querySelector('#e-counts').textContent.startsWith('8 atoms')")
-    # Phase 4: the classic Clean button opens the Clean Geometry panel (a
-    # proposal to accept or discard); Accept is one undo step
-    _click(drv, "#e-clean")
+    # the Add tool adds Li where the view is clicked; the Selection's x, y, z (one line) put it at 8c
+    drv.execute_script("window.__mace.run('tool.add'); window.__mace.editor.E.tools.setElement('Li')")
+    cell = drv.execute_script("return window.__mace.editor.doc().structure.cell")
+    c = [sum(v[k] for v in cell) / 2 for k in range(3)]
+    _wait(drv, "const s = window.__mace.viewport.camera().screenOf(%s); return Number.isFinite(s[0]) && Number.isFinite(s[1])" % c)
+    x, y = drv.execute_script("return window.__mace.viewport.camera().screenOf(arguments[0])", c)
+    guiharness.click_at(drv, x + 3, y - 2)
+    _wait(drv, "const e = window.__mace.editor.doc(); return e.n === 9 && e.pending === 0")
+    drv.execute_script("window.__mace.run('tool.select')")
+    _click(drv, ".bottom-pane.atoms tr[data-i=\"8\"] td")      # Li9, picked in the Atoms table
+    _wait(drv, "const s = window.__mace.editor.doc().selection; return s.size === 1 && s.has(8)")
+    xyz = "#inspector .insp-section[data-key=selection] .ins-xyz input"
+    _wait(drv, f"return document.querySelectorAll('{xyz}').length === 3")
+    assert drv.execute_script(f"return new Set([...document.querySelectorAll('{xyz}')].map((i) => i.getBoundingClientRect().top)).size") == 1
+    from selenium.common.exceptions import StaleElementReferenceException
+    from selenium.webdriver.common.keys import Keys
+    for k in range(3):
+        for attempt in range(5):          # the Selection section redraws after each edit lands
+            try:
+                f = drv.find_elements(By.CSS_SELECTOR, xyz)[k]
+                f.clear()
+                f.send_keys("0.25", Keys.ENTER)
+                break
+            except StaleElementReferenceException:
+                _wait(drv, "return window.__mace.editor.doc().pending === 0")
+        _wait(drv, f"return window.__mace.editor.doc().structure.frac[8][{k}] === 0.25 && window.__mace.editor.doc().pending === 0")
+    assert drv.execute_script("return window.__mace.editor.doc().structure.frac[8]") == [0.25, 0.25, 0.25]
+    rows = drv.execute_script("return window.__mace.editor.doc().rows.map((r) => r.label)")
+    assert rows[1] == "Add Li" and len(rows) >= 3, rows
+    for _ in rows[1:]:                  # the toolbar's Undo (a real click: the focus leaves the field), back past the Add
+        _wait(drv, "const b = document.querySelector('[data-tb=\"edit.undo\"]'); return !!b && !b.disabled")
+        drv.find_element(By.CSS_SELECTOR, '[data-tb="edit.undo"]').click()
+        _wait(drv, "return window.__mace.editor.doc().pending === 0")
+    _wait(drv, "const e = window.__mace.editor.doc(); return e.n === 8 && e.pos === 0")
+    # Phase 4: the toolbar's Clean… opens the Clean Geometry panel: a proposal drawn over the
+    # original (before / after) to accept or discard; Apply is one undo step
+    _click(drv, '[data-tb="build.clean"]')
     _wait(drv, "const f = window.__mace.builderFrame(); return f && f.id === 'clean' && !f.goDisabled", 60)
-    # (the Undo above left a redo row: Accept replaces it, so count by position)
+    # (the Undo above left redo rows: Apply replaces them, so count by position)
     pos = drv.execute_script("return window.__mace.editor.doc().pos")
+    _shots(drv, "2_editor_MgO")
     drv.execute_script("document.querySelector('dialog.builder-dialog .bld-go').click()")
     _wait(drv, f"const e = window.__mace.editor.doc(); return e.pos === {pos + 1} && e.rows.length === {pos + 2} && e.pending === 0", 30)
     assert drv.execute_script("const e = window.__mace.editor.doc(); return e.rows[e.pos].label") == "Clean Geometry"
-    _wait(drv, "return !document.querySelector('#e-undo').disabled")        # the panel redraws on the next frame
-    _click(drv, "#e-undo")
+    _wait(drv, "const b = document.querySelector('[data-tb=\"edit.undo\"]'); return !!b && !b.disabled")
+    _click(drv, '[data-tb="edit.undo"]')
     _wait(drv, f"return window.__mace.editor.doc().pos === {pos}")
-    # the commit-at-once flow (POST /api/edit/clean, kept for old clients) still works
+    # the commit-at-once flow (POST /api/edit/clean, kept for old clients) still works: one undo step
     drv.execute_script("window.__maceClassicClean()")
-    _wait(drv, "return document.querySelector('#e-status').textContent.includes('Clean')", 60)
-    _shots(drv, "2_editor_MgO")
-    # the Clean result panel (with its "Undo Clean") goes away once another
-    # edit lands, so that button never undoes something else
-    _wait(drv, "return !document.querySelector('#c-result').classList.contains('hidden')")
-    # Before / after reuses the Optimization viewer, which 3Dmol sized to 0x0
-    # when its tab was hidden: it must come back without a canvas error
-    _click(drv, "#c-compare")
-    _wait(drv, "return document.querySelector('#tab-opt').classList.contains('active')")
-    time.sleep(1.0)
+    _wait(drv, f"const e = window.__mace.editor.doc(); return e.pos === {pos + 1} && e.pending === 0", 60)
+    assert drv.execute_script("const e = window.__mace.editor.doc(); return e.rows[e.pos].label") == "Clean Geometry"
+    _click(drv, '[data-tb="edit.undo"]')
+    _wait(drv, f"return window.__mace.editor.doc().pos === {pos}")
     assert not _errors(drv), _errors(drv)
-    drv.execute_script("const i = window.__mace.docs().findIndex((d) => d.kind === 'structure');"
-                       "return window.__mace.activate(i)")
-    _wait(drv, "return document.querySelector('#inspector #e-counts')")
-    _click(drv, "#e-add")
-    _wait(drv, "return document.querySelector('#e-counts').textContent.startsWith('9 atoms')")
-    assert "hidden" in drv.find_element(By.ID, "c-result").get_attribute("class")
-    _click(drv, "#e-undo")
-    _wait(drv, "return document.querySelector('#e-counts').textContent.startsWith('8 atoms')")
-    drv.execute_script("document.querySelector('#e-cifname').value = 'MgO_gui.cif'")
-    _click(drv, "#e-save")
-    # the one save path: Save As, with the card's name filled in
+    # Save CIF: File › Save As… (the one save path), named in its own dialog
+    drv.execute_script("window.__mace.run('file.saveAs')")
     _wait(drv, "const d = document.getElementById('save-as'); return d && d.open")
+    drv.execute_script("const f = document.querySelector('#save-as [data-k=\"name\"]'); f.value = 'MgO_gui.cif';"
+                       " f.dispatchEvent(new Event('input', {bubbles: true}))")
     assert drv.execute_script("return document.querySelector('#save-as [data-k=\"name\"]').value") == "MgO_gui.cif"
     drv.execute_script("document.querySelector('#save-as [data-v=\"save\"]').click()")
     # Save As starts in the document's own folder

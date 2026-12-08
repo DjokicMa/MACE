@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "inputs": {
+    "type": "cif",
+    "files": [
+      "in/diamond.cif"
+    ]
+  },
+  "sequence": [
+    "OPT",
+    "SP",
+    "BAND"
+  ],
+  "steps": {
+    "SP_2": {
+      "code": "qe"
+    }
+  }
+}

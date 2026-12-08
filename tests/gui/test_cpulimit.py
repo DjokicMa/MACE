@@ -97,18 +97,41 @@ def test_clirun_classifies_a_kernel_kill(tmp_path):
     assert r.returncode == -9 and r.cpu_limit is False
 
 
+#: an HPCC dev node's CPU-time limit (ulimit -t, soft = hard = 2 h): a server a test starts under it has workers whose
+#: own limit is already finite when the pool first reads it (common §5.3 b: the node fact set by the test itself)
+NODE_LIMIT_S = 7200
+
+
+def _under_limit(seconds):
+    """preexec_fn: H.die_with_pytest, then a soft CPU-time limit of `seconds` (at most the hard limit)."""
+    def run():
+        H.die_with_pytest()
+        if seconds:
+            import resource
+            hard = resource.getrlimit(resource.RLIMIT_CPU)[1]
+            soft = seconds if hard == resource.RLIM_INFINITY else min(seconds, hard)
+            resource.setrlimit(resource.RLIMIT_CPU, (soft, hard))
+    return run
+
+
+#: the math libraries' thread variables; CI's runner sets none of them, so numpy's OpenBLAS starts a thread per core
+MATH_THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS")
+
+
 class Srv:
-    def __init__(self, tmp, **env):
+    def __init__(self, tmp, cpu_limit=None, unset=(), **env):
         root = tmp / "served"
         root.mkdir(exist_ok=True)
         (tmp / "tmp").mkdir(exist_ok=True)
         e = H.env(tmp / "xdg", MACE_GUI_NO_WARMUP="1", MACE_GUI_TEST_HOOKS="1", TMPDIR=str(tmp / "tmp"),
                   XDG_RUNTIME_DIR=str(tmp / "run"), **env)
+        for k in unset:
+            e.pop(k, None)
         (tmp / "run").mkdir(exist_ok=True)
         self.p = H.ServerProcess([sys.executable, str(H.MACE_CLI), "--no-banner", "gui", "--dir", str(root),
                                   "--port", "0", "--token", H.TOKEN], stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=e,
-                                 start_new_session=True, preexec_fn=H.die_with_pytest)
+                                 start_new_session=True, preexec_fn=_under_limit(cpu_limit))
         self.lines = []
         for _ in range(40):
             line = self.p.stdout.readline()
@@ -148,7 +171,18 @@ class Srv:
 
 @linux
 def test_a_worker_killed_by_its_limit_fails_only_its_task(tmp_path):
-    s = Srv(tmp_path, MACE_GUI_MAX_WORKERS="2", MACE_GUI_TEST_WORKER_RLIMIT_CPU="3")
+    _worker_killed_by_its_limit(tmp_path, None)
+
+
+@linux
+def test_a_worker_killed_by_its_limit_under_a_node_limit(tmp_path):
+    """The same under a node's 2 h limit: the worker's own 3 s limit, set by its initializer after the pool first
+    read the inherited 2 h, is the one its death is measured against."""
+    _worker_killed_by_its_limit(tmp_path, NODE_LIMIT_S)
+
+
+def _worker_killed_by_its_limit(tmp_path, cpu_limit):
+    s = Srv(tmp_path, cpu_limit, MACE_GUI_MAX_WORKERS="2", MACE_GUI_TEST_WORKER_RLIMIT_CPU="3")
     try:
         st, a = s.req("test/task", {"job": "test.burn", "seconds": 10, "wait": 0, "title": "burn"})
         st, b = s.req("test/task", {"job": "sleep", "seconds": 4, "wait": 0, "title": "sleep"})
@@ -166,7 +200,21 @@ def test_a_worker_killed_by_its_limit_fails_only_its_task(tmp_path):
 
 @linux
 def test_an_idle_pool_past_60_percent_starts_fresh_workers(tmp_path):
-    s = Srv(tmp_path, MACE_GUI_MAX_WORKERS="1", MACE_GUI_TEST_CPU_LIMIT_S="6")
+    _idle_pool_past_60_percent(tmp_path, None)
+
+
+@linux
+def test_an_idle_pool_past_60_percent_under_a_node_limit(tmp_path):
+    """The same when the workers' own limit is finite (a node's 2 h): the pool still checks their use each time."""
+    _idle_pool_past_60_percent(tmp_path, NODE_LIMIT_S)
+
+
+def _idle_pool_past_60_percent(tmp_path, cpu_limit):
+    # The server's own fake limit is 6 s too. Started as on CI's runner, with no math-library thread variable
+    # (common 5.3 b: the test sets that fact itself; a dev node's profile or a test runner may set them): on a
+    # 192-core node numpy's OpenBLAS threads, one per core, spun 7.7 CPU-s in the server at its start and it
+    # stopped itself (past 97 % of 6 s) during the first task, ConnectionResetError (F2-CPULIMIT).
+    s = Srv(tmp_path, cpu_limit, unset=MATH_THREAD_VARS, MACE_GUI_MAX_WORKERS="1", MACE_GUI_TEST_CPU_LIMIT_S="6")
     try:
         st, a = s.req("test/task", {"job": "test.burn", "seconds": 4, "wait": 0})
         t = s.wait_task(a["task"]["id"])
@@ -179,6 +227,96 @@ def test_an_idle_pool_past_60_percent_starts_fresh_workers(tmp_path):
         assert rep["alive"] <= 1
     finally:
         s.stop()
+
+
+def _threads(pid):
+    return len(os.listdir(f"/proc/{pid}/task"))
+
+
+@linux
+def test_the_server_s_math_libraries_start_one_thread(tmp_path):
+    """The server runs no math of its own beyond small arrays (heavy work goes to the pool, one thread per worker):
+    its numpy starts no thread per core, which would spin CPU time against a node's per-process limit (F2-CPULIMIT:
+    7.7 CPU-s at the start on a 192-core node), whether or not the thread variables are set."""
+    counts, used = {}, {}
+    for how, kw in (("unset", {"unset": MATH_THREAD_VARS}), ("one", {k: "1" for k in MATH_THREAD_VARS})):
+        (tmp_path / how).mkdir()
+        s = Srv(tmp_path / how, **kw)
+        try:
+            assert s.req("info")[0] == 200
+            seen = []                       # the fewest of six: a request thread that has not ended yet is not counted
+            H._poll(lambda: seen.append(_threads(s.p.pid)) or len(seen) >= 6, 30)
+            counts[how], used[how] = min(seen), cpulimit.used(s.p.pid)
+        finally:
+            s.stop()
+    assert counts["unset"] == counts["one"], (counts, used)
+    # the server's own setting does not reach its children: the variables are left as they were
+    code = ("import os, sys; [os.environ.pop(k, None) for k in %r]; from mace.gui import cli; cli.one_math_thread(); "
+            "import numpy; print(sorted(k for k in %r if k in os.environ))" % (MATH_THREAD_VARS, MATH_THREAD_VARS))
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(H.MACE_CLI.parent),
+                       env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
+                       timeout=120)
+    assert r.returncode == 0 and r.stdout.strip() == "[]", r.stdout + r.stderr
+
+
+_SEEN_AT_IMPORT = """import json, os
+json.dump({k: os.environ.get(k) for k in %r}, open(%r, "w"))
+"""
+
+
+def _math_env_at_numpy_import(tmp_path, given):
+    """The four thread variables as numpy sees them when it first loads in the server (the helper, then the
+    server's own import; a stand-in numpy package records them), and as they are afterwards, for ``given`` set."""
+    fake = tmp_path / "fake" / "numpy"
+    fake.mkdir(parents=True)
+    seen = tmp_path / "seen.json"
+    (fake / "__init__.py").write_text(_SEEN_AT_IMPORT % (MATH_THREAD_VARS, str(seen)))
+    code = ("import json, os, sys; sys.path.insert(0, %r); from mace.gui import cli; cli.one_math_thread(); "
+            "import numpy; print(json.dumps({k: os.environ.get(k) for k in %r}))"
+            % (str(fake.parent), MATH_THREAD_VARS))
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" and k not in MATH_THREAD_VARS}
+    env.update(given)
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(H.MACE_CLI.parent),
+                       env=env, timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return json.loads(seen.read_text()), json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_a_thread_setting_of_the_user_reaches_the_server_s_numpy(tmp_path):
+    """F456-V2F-9: the helper sets nothing when the user has set any of the four variables (the user's
+    OMP_NUM_THREADS=8 alone gave the server's OpenBLAS 1 thread: the helper's OPENBLAS_NUM_THREADS=1 is read
+    first); with none set, numpy loads with all four at 1. Afterwards the environment is as it was either way."""
+    none = dict.fromkeys(MATH_THREAD_VARS)
+    (tmp_path / "a").mkdir()
+    at_import, after = _math_env_at_numpy_import(tmp_path / "a", {"OMP_NUM_THREADS": "8"})
+    assert at_import == {**none, "OMP_NUM_THREADS": "8"}, at_import
+    assert after == {**none, "OMP_NUM_THREADS": "8"}, after
+    (tmp_path / "b").mkdir()
+    at_import, after = _math_env_at_numpy_import(tmp_path / "b", {})
+    assert at_import == dict.fromkeys(MATH_THREAD_VARS, "1"), at_import
+    assert after == none, after
+
+
+def test_the_server_s_openblas_runs_the_user_s_thread_count(tmp_path):
+    """The verifier's case (F456-V2F-9) where numpy is an OpenBLAS build and threadpoolctl is installed: with
+    OMP_NUM_THREADS=8 alone in the server's environment its OpenBLAS runs 8 threads; with none of the four, 1."""
+    pytest.importorskip("threadpoolctl")
+    code = ("import json, sys; from mace.gui import cli; cli.one_math_thread(); import numpy, threadpoolctl; "
+            "print(json.dumps([p['num_threads'] for p in threadpoolctl.threadpool_info() "
+            "if p.get('internal_api') == 'openblas']))")
+    got = {}
+    for how, given in (("omp8", {"OMP_NUM_THREADS": "8"}), ("none", {})):
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" and k not in MATH_THREAD_VARS}
+        env.update(given)
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                           cwd=str(H.MACE_CLI.parent), env=env, timeout=120)
+        assert r.returncode == 0, r.stdout + r.stderr
+        got[how] = json.loads(r.stdout.strip().splitlines()[-1])
+    if not got["none"]:
+        pytest.skip("numpy here is not an OpenBLAS build")
+    if (os.cpu_count() or 1) < 8:
+        pytest.skip("fewer than 8 CPUs: OpenBLAS caps its threads at the CPU count")
+    assert got == {"omp8": [8] * len(got["omp8"]), "none": [1] * len(got["none"])}, got
 
 
 @linux
@@ -234,7 +372,9 @@ def test_ml_worker_restarts_before_the_limit(monkeypatch):
     burner = subprocess.Popen([sys.executable, "-c", "import time\nend=time.process_time()+2.8\n"
                                                      "while time.process_time()<end: pass\ntime.sleep(60)"])
     try:
-        time.sleep(3.5)
+        # until the stand-in has used its 2.8 CPU-s (a fixed 3.5 s of wall was too short on a loaded node:
+        # cpu_restarts stayed 0, F2-CPULIMIT)
+        assert H._poll(lambda: (cpulimit.used(burner.pid) or 0) >= 2.79, 120), cpulimit.used(burner.pid)
         host = mlip_host.MlipHost()
         host.worker, host.model_id = _FakeWorker(burner.pid), "m"
         monkeypatch.setattr(host, "_ping", staticmethod(lambda w, timeout=5.0: True))

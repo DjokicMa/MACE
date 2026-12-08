@@ -25,16 +25,17 @@ def _env():
             if k not in ("COLORTERM", "TERM", "NO_COLOR", "MACE_HOME")}
 
 
-def test_blank_piped_planner_stops_at_the_level_menu(tmp_path):
+def test_piped_planner_stops_at_the_level_menu(tmp_path):
+    # Enter takes the level marked default (UXR2-z row 3): three answers off SP's menu stop the run
     shutil.copy(CIF, tmp_path / CIF.name)
     r = subprocess.run([sys.executable, str(MACE_CLI), "workflow", "--interactive"],
-                       cwd=tmp_path, input="\n" * 40, capture_output=True, text=True,
+                       cwd=tmp_path, input="\n" * 6 + "zz\n" * 3 + "\n" * 40, capture_output=True, text=True,
                        timeout=180, env=_env())
     log = r.stdout + r.stderr
-    assert r.returncode == 1, log[-3000:]
-    assert "not a terminal" in log, log[-3000:]
+    assert r.returncode == 2, log[-3000:]
+    assert "out of step with the questions" in log, log[-3000:]
     assert "Traceback" not in log, log[-3000:]
-    assert log.count("Please enter a valid number") == 3, log[-3000:]
+    assert log.count("Enter a number from 0 to 4.") == 2, log[-3000:]
 
 
 def _feed(monkeypatch, replies, tty):
@@ -62,7 +63,7 @@ def test_no_terminal_stops_after_three_bad_answers(monkeypatch, index):
     _feed(monkeypatch, ["zz", "zz", "zz", ""], tty=False)
     with pytest.raises(SystemExit) as exc:
         ask()
-    assert "not a terminal" in str(exc.value), name
+    assert "out of step with the questions" in str(exc.value), name
 
 
 @pytest.mark.parametrize("index", range(6))
@@ -81,4 +82,4 @@ def test_advanced_band_menus_refuse_off_menu_answers(monkeypatch, answers):
     _feed(monkeypatch, answers + [""] * 10, tty=False)
     with pytest.raises(SystemExit) as exc:
         p._get_advanced_d3_config("BAND")
-    assert "not a terminal" in str(exc.value)
+    assert "out of step with the questions" in str(exc.value)

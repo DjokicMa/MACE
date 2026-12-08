@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "id": "D13",
+ "status": "recorded",
+ "phase": "P4",
+ "wp": "P4-H",
+ "title": "The bond tolerance fallbacks (D13)",
+ "what_changes": "Records today's bond tolerance fallbacks; nothing changes. Python's structures.bond_rule falls back to BOND_TOLERANCE 1.15 for a missing or non-positive bondTolerance. geom/core.js bondRule falls back to the structure's bond_scale (the server sends BOND_SCALE 1.2 with every structure, the bond table's scale) and only then to BOND_TOL.default 1.15, as app.js bondsFor and shell.js do. No path reaches a fallback once Settings has booted (settings.js defaults bondTolerance to 1.15 and drops values outside 0.8-1.6; gui/settings.py checks the same range), and no golden or GUI test shows one, so under P4.md:40 this is recorded, not listed.",
+ "upgrading": null,
+ "needs_approval": false,
+ "approval": null,
+ "golden": {},
+ "cases": [
+  {
+   "id": "python-empty",
+   "kind": "constructed",
+   "call": "listed_p4h:bond_tolerance",
+   "text": "{\"side\": \"python\", \"values\": {}}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 1.15,
+   "expect": 1.15
+  },
+  {
+   "id": "python-zero",
+   "kind": "constructed",
+   "call": "listed_p4h:bond_tolerance",
+   "text": "{\"side\": \"python\", \"values\": {\"bondTolerance\": 0}}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 1.15,
+   "expect": 1.15
+  },
+  {
+   "id": "js-unset-with-bond-scale",
+   "kind": "constructed",
+   "call": "listed_p4h:bond_tolerance",
+   "text": "{\"side\": \"js\", \"values\": {}, \"bond_scale\": 1.2}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 1.2,
+   "expect": 1.2
+  },
+  {
+   "id": "js-unset-without-bond-scale",
+   "kind": "constructed",
+   "call": "listed_p4h:bond_tolerance",
+   "text": "{\"side\": \"js\", \"values\": {}, \"bond_scale\": null}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 1.15,
+   "expect": 1.15
+  },
+  {
+   "id": "js-set",
+   "kind": "constructed",
+   "call": "listed_p4h:bond_tolerance",
+   "text": "{\"side\": \"js\", \"values\": {\"bondTolerance\": 1.15}, \"bond_scale\": 1.2}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 1.15,
+   "expect": 1.15
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/gui/static/app.js:926 bondsFor (num(\"bondTolerance\", 0) || s.bond_scale || 1.2)",
+   "why": "unreachable after Settings boots (settings.js:44, :178, :258; gui/settings.py:64)"
+  },
+  {
+   "site": "mace/gui/static/js/editor/main.js:529 (|| s.bond_scale || 1.2)",
+   "why": "unreachable after Settings boots (settings.js:44, :178, :258; gui/settings.py:64)"
+  },
+  {
+   "site": "mace/gui/static/js/geom/core.js:275 bondRule (s.bond_scale first, then 1.15)",
+   "why": "unreachable after Settings boots (settings.js:44, :178, :258; gui/settings.py:64)"
+  },
+  {
+   "site": "mace/gui/static/js/shell.js:1556 coordination tol (s.bond_scale first, then 1.15)",
+   "why": "unreachable after Settings boots (settings.js:44, :178, :258; gui/settings.py:64)"
+  },
+  {
+   "site": "mace/gui/static/js/editor/tools.js:284 (|| 1.15)",
+   "why": "unreachable after Settings boots (settings.js:44, :178, :258; gui/settings.py:64)"
+  },
+  {
+   "site": "mace/gui/structures.py:920 bond_rule (BOND_TOLERANCE 1.15)",
+   "why": "unreachable after Settings boots (settings.js:44, :178, :258; gui/settings.py:64)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "base": "a5c55bbe",
+  "reach": "app.js setting() (:128-133) returns the fallback only before window.MACE.setting is installed; tests/test_bond_rule.py always passes bondTolerance 1.15",
+  "recommendation": "orchestrator recommendation, pending: the W11+ single writer of js/editor/* drops s.bond_scale from the drawn-bond chains in one listed change; bond_scale is the bond table's 1.2 (structures.py:36-38), not a drawing default"
+ }
+}

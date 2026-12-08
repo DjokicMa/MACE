@@ -12,9 +12,8 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d12"))
 
-import soc_ecp as S  # noqa: E402
+from mace.codes.crystal.d12 import soc_ecp as S  # noqa: E402
 
 EU_MOL = """ECP,Eu,28,5,3;
 1; 2,1.000000,0.000000;
@@ -136,7 +135,7 @@ def test_records_read_back_to_the_same_numbers(z):
 
 
 def _library_ecp(library, z):
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     family = basis_library.load_family(library)
     if str(200 + z) not in family:
         return None
@@ -216,7 +215,7 @@ def test_placeholder_shell_charges_are_named():
 
 def test_every_other_stuttgart_file_still_reads():
     read = []
-    import basis_library
+    from mace.codes.crystal.d12 import basis_library
     for name in sorted(basis_library.load_family("stuttgart").keys()):
         if name.isdigit() and 200 < int(name) < 300 and int(name) - 200 not in STUTTGART_UNREADABLE:
             got = S.read_stuttgart(int(name) - 200)

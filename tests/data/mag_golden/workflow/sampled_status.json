@@ -1,0 +1,449 @@
+{
+ "doc": {
+  "archived": false,
+  "auto_progression": true,
+  "codes": {
+   "crystal": {
+    "label": "CRYSTAL",
+    "name": "CRYSTAL23"
+   },
+   "lammps": {
+    "label": "LAMMPS",
+    "name": "LAMMPS"
+   }
+  },
+  "control": {
+   "state": "active",
+   "updated": null
+  },
+  "counts": {
+   "completed": 5,
+   "planned": 2,
+   "queued": 2,
+   "waiting": 1
+  },
+  "created": null,
+  "database": "ROOT/materials.db",
+  "folder": "ROOT",
+  "held": {},
+  "input_type": "d12",
+  "label": null,
+  "materials": [
+   {
+    "material_id": "EC",
+    "nodes": [
+     {
+      "attempt_ids": [
+       "CALC0"
+      ],
+      "attempts": 1,
+      "calc_id": "CALC0",
+      "calc_type": "MD",
+      "code": "lammps",
+      "completed_at": "TIME",
+      "db_status": "completed",
+      "elapsed": null,
+      "error_type": null,
+      "flags": {
+       "frame_fallback": false,
+       "nonstationary": false
+      },
+      "geometry": null,
+      "geometry_source": null,
+      "handoff": [],
+      "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_001_MD/ec_md/ec_md.lmp",
+      "job_id": null,
+      "output_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_001_MD/ec_md/ec_md.log",
+      "parent": null,
+      "processed": false,
+      "refused": null,
+      "squeue_state": null,
+      "state": "completed",
+      "step": "MD_1",
+      "submitted_at": null,
+      "time_limit": null
+     },
+     {
+      "attempts": 1,
+      "calc_type": "SP",
+      "code": "lammps",
+      "flags": {
+       "frame_fallback": false,
+       "nonstationary": false
+      },
+      "frames": [
+       {
+        "attempt_ids": [
+         "CALC1"
+        ],
+        "attempts": 1,
+        "calc_id": "CALC1",
+        "calc_type": "SP",
+        "code": "lammps",
+        "completed_at": null,
+        "db_status": "completed",
+        "elapsed": null,
+        "error_type": null,
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 17,
+        "geometry": "geometry from LAMMPS MD, frame 17",
+        "geometry_source": {
+         "calc_id": "CALC0",
+         "code": "lammps",
+         "frame": 17,
+         "step": "MD_1"
+        },
+        "handoff": [
+         "Frame 17 of the parent's trajectory (frame rule sample:3)",
+         "MD supercell: used"
+        ],
+        "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_002_SP/EC_sp_f17/EC_ff_lmp_sp_UFF4MOF_f17.lmp",
+        "job_id": "5000",
+        "output_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_002_SP/EC_sp_f17/EC_ff_lmp_sp_UFF4MOF_f17.log",
+        "parent": "MD_1",
+        "processed": false,
+        "refused": null,
+        "squeue_state": null,
+        "state": "completed",
+        "step": "SP_2#f17",
+        "submitted_at": "TIME",
+        "time_limit": null
+       },
+       {
+        "attempt_ids": [
+         "CALC2"
+        ],
+        "attempts": 1,
+        "calc_id": "CALC2",
+        "calc_type": "SP",
+        "code": "lammps",
+        "completed_at": null,
+        "db_status": "completed",
+        "elapsed": null,
+        "error_type": null,
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 51,
+        "geometry": "geometry from LAMMPS MD, frame 51",
+        "geometry_source": {
+         "calc_id": "CALC0",
+         "code": "lammps",
+         "frame": 51,
+         "step": "MD_1"
+        },
+        "handoff": [
+         "Frame 51 of the parent's trajectory (frame rule sample:3)",
+         "MD supercell: used"
+        ],
+        "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_002_SP/EC_sp_f51/EC_ff_lmp_sp_UFF4MOF_f51.lmp",
+        "job_id": "5001",
+        "output_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_002_SP/EC_sp_f51/EC_ff_lmp_sp_UFF4MOF_f51.log",
+        "parent": "MD_1",
+        "processed": false,
+        "refused": null,
+        "squeue_state": null,
+        "state": "completed",
+        "step": "SP_2#f51",
+        "submitted_at": "TIME",
+        "time_limit": null
+       },
+       {
+        "attempt_ids": [
+         "CALC3"
+        ],
+        "attempts": 1,
+        "calc_id": "CALC3",
+        "calc_type": "SP",
+        "code": "lammps",
+        "completed_at": null,
+        "db_status": "completed",
+        "elapsed": null,
+        "error_type": null,
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 84,
+        "geometry": "geometry from LAMMPS MD, frame 84",
+        "geometry_source": {
+         "calc_id": "CALC0",
+         "code": "lammps",
+         "frame": 84,
+         "step": "MD_1"
+        },
+        "handoff": [
+         "Frame 84 of the parent's trajectory (frame rule sample:3)",
+         "MD supercell: used"
+        ],
+        "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_002_SP/EC_sp_f84/EC_ff_lmp_sp_UFF4MOF_f84.lmp",
+        "job_id": "5002",
+        "output_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_002_SP/EC_sp_f84/EC_ff_lmp_sp_UFF4MOF_f84.log",
+        "parent": "MD_1",
+        "processed": false,
+        "refused": null,
+        "squeue_state": null,
+        "state": "completed",
+        "step": "SP_2#f84",
+        "submitted_at": "TIME",
+        "time_limit": null
+       }
+      ],
+      "geometry": null,
+      "geometry_source": null,
+      "group": {
+       "done": 3,
+       "failed": 0,
+       "running": 0,
+       "total": 3
+      },
+      "handoff": [],
+      "parent": "MD_1",
+      "refused": null,
+      "state": "completed",
+      "step": "SP_2"
+     },
+     {
+      "attempts": 1,
+      "calc_type": "SP2",
+      "code": "crystal",
+      "flags": {
+       "frame_fallback": false,
+       "nonstationary": false
+      },
+      "frames": [
+       {
+        "attempt_ids": [
+         "CALC4"
+        ],
+        "attempts": 1,
+        "calc_id": "CALC4",
+        "calc_type": "SP2",
+        "code": "crystal",
+        "completed_at": null,
+        "db_status": "completed",
+        "elapsed": null,
+        "error_type": null,
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 17,
+        "geometry": "geometry from LAMMPS SP",
+        "geometry_source": {
+         "calc_id": "CALC1",
+         "code": "lammps",
+         "frame": null,
+         "step": "SP_2#f17"
+        },
+        "handoff": [
+         "Not carried: method",
+         "Point group: no symmetry within 1e-05 \u00c5; nearest: C_2, off by 0.0004 \u00c5: written without symmetry (symmetrize the structure to use the group)"
+        ],
+        "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_003_SP2/EC_sp2_f17/EC_sp2_f17.d12",
+        "job_id": "5003",
+        "output_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_003_SP2/EC_sp2_f17/EC_sp2_f17.out",
+        "parent": "SP_2#f17",
+        "processed": false,
+        "refused": null,
+        "squeue_state": null,
+        "state": "completed",
+        "step": "SP2_3#f17",
+        "submitted_at": "TIME",
+        "time_limit": null
+       },
+       {
+        "attempt_ids": [
+         "CALC5"
+        ],
+        "attempts": 1,
+        "calc_id": "CALC5",
+        "calc_type": "SP2",
+        "code": "crystal",
+        "completed_at": null,
+        "db_status": "submitted",
+        "elapsed": null,
+        "error_type": null,
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 51,
+        "geometry": "geometry from LAMMPS SP",
+        "geometry_source": {
+         "calc_id": "CALC2",
+         "code": "lammps",
+         "frame": null,
+         "step": "SP_2#f51"
+        },
+        "handoff": [
+         "Not carried: method",
+         "Point group: no symmetry within 1e-05 \u00c5; nearest: C_2, off by 0.0004 \u00c5: written without symmetry (symmetrize the structure to use the group)"
+        ],
+        "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_003_SP2/EC_sp2_f51/EC_sp2_f51.d12",
+        "job_id": "5004",
+        "output_file": null,
+        "parent": "SP_2#f51",
+        "processed": false,
+        "refused": null,
+        "squeue_state": null,
+        "state": "queued",
+        "step": "SP2_3#f51",
+        "submitted_at": "TIME",
+        "time_limit": null
+       },
+       {
+        "attempt_ids": [
+         "CALC6"
+        ],
+        "attempts": 1,
+        "calc_id": "CALC6",
+        "calc_type": "SP2",
+        "code": "crystal",
+        "completed_at": null,
+        "db_status": "submitted",
+        "elapsed": null,
+        "error_type": null,
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 84,
+        "geometry": "geometry from LAMMPS SP",
+        "geometry_source": {
+         "calc_id": "CALC3",
+         "code": "lammps",
+         "frame": null,
+         "step": "SP_2#f84"
+        },
+        "handoff": [
+         "Not carried: method",
+         "Point group: no symmetry within 1e-05 \u00c5; nearest: C_2, off by 0.0004 \u00c5: written without symmetry (symmetrize the structure to use the group)"
+        ],
+        "input_file": "ROOT/workflow_outputs/workflow_20261112_120000_a1b2/step_003_SP2/EC_sp2_f84/EC_sp2_f84.d12",
+        "job_id": "5005",
+        "output_file": null,
+        "parent": "SP_2#f84",
+        "processed": false,
+        "refused": null,
+        "squeue_state": null,
+        "state": "queued",
+        "step": "SP2_3#f84",
+        "submitted_at": "TIME",
+        "time_limit": null
+       }
+      ],
+      "geometry": null,
+      "geometry_source": null,
+      "group": {
+       "done": 1,
+       "failed": 0,
+       "running": 0,
+       "total": 3
+      },
+      "handoff": [],
+      "parent": "SP_2",
+      "refused": null,
+      "state": "queued",
+      "step": "SP2_3"
+     },
+     {
+      "attempts": 0,
+      "calc_type": "CHARGE+POTENTIAL",
+      "code": "crystal",
+      "flags": {
+       "frame_fallback": false,
+       "nonstationary": false
+      },
+      "frames": [
+       {
+        "attempts": 0,
+        "calc_type": "CHARGE+POTENTIAL",
+        "code": "crystal",
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 17,
+        "geometry": null,
+        "geometry_source": null,
+        "handoff": [],
+        "parent": "SP2_3#f17",
+        "refused": null,
+        "state": "waiting",
+        "step": "CHARGE+POTENTIAL_4#f17"
+       },
+       {
+        "attempts": 0,
+        "calc_type": "CHARGE+POTENTIAL",
+        "code": "crystal",
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 51,
+        "geometry": null,
+        "geometry_source": null,
+        "handoff": [],
+        "parent": "SP2_3#f51",
+        "refused": null,
+        "state": "planned",
+        "step": "CHARGE+POTENTIAL_4#f51"
+       },
+       {
+        "attempts": 0,
+        "calc_type": "CHARGE+POTENTIAL",
+        "code": "crystal",
+        "flags": {
+         "frame_fallback": false,
+         "nonstationary": false
+        },
+        "frame": 84,
+        "geometry": null,
+        "geometry_source": null,
+        "handoff": [],
+        "parent": "SP2_3#f84",
+        "refused": null,
+        "state": "planned",
+        "step": "CHARGE+POTENTIAL_4#f84"
+       }
+      ],
+      "geometry": null,
+      "geometry_source": null,
+      "group": {
+       "done": 0,
+       "failed": 0,
+       "running": 0,
+       "total": 3
+      },
+      "handoff": [],
+      "parent": "SP2_3",
+      "refused": null,
+      "state": "waiting",
+      "step": "CHARGE+POTENTIAL_4"
+     }
+    ]
+   }
+  ],
+  "mode": null,
+  "plan_file": "ROOT/workflow_configs/workflow_plan_20261112_120000_a1b2.json",
+  "plan_version": 2,
+  "sequence": [
+   "MD",
+   "SP",
+   "SP2",
+   "CHARGE+POTENTIAL"
+  ],
+  "squeue": {
+   "available": true
+  },
+  "state": "running",
+  "version": 1,
+  "workflow_id": "workflow_20261112_120000_a1b2"
+ },
+ "text": "Workflow workflow_20261112_120000_a1b2\n  State:    running\n  Sequence: MD -> SP -> SP2 -> CHARGE+POTENTIAL\n  Plan:     ROOT/workflow_configs/workflow_plan_20261112_120000_a1b2.json\n  Database: ROOT/materials.db\n\n  Material  MD (LAMMPS)  SP (LAMMPS)    SP2 (CRYSTAL)  CHARGE+POTENTIAL (CRYSTAL)\n  EC        completed    completed 3/3  queued 1/3     waiting 0/3               \n\n  Hand-offs:\n    EC SP_2#f17: geometry from LAMMPS MD, frame 17\n      Frame 17 of the parent's trajectory (frame rule sample:3)\n      MD supercell: used\n    EC SP_2#f51: geometry from LAMMPS MD, frame 51\n      Frame 51 of the parent's trajectory (frame rule sample:3)\n      MD supercell: used\n    EC SP_2#f84: geometry from LAMMPS MD, frame 84\n      Frame 84 of the parent's trajectory (frame rule sample:3)\n      MD supercell: used\n    EC SP2_3#f17: geometry from LAMMPS SP\n      Not carried: method\n      Point group: no symmetry within 1e-05 \u00c5; nearest: C_2, off by 0.0004 \u00c5: written without symmetry (symmetrize the structure to use the group)\n    EC SP2_3#f51: geometry from LAMMPS SP\n      Not carried: method\n      Point group: no symmetry within 1e-05 \u00c5; nearest: C_2, off by 0.0004 \u00c5: written without symmetry (symmetrize the structure to use the group)\n    EC SP2_3#f84: geometry from LAMMPS SP\n      Not carried: method\n      Point group: no symmetry within 1e-05 \u00c5; nearest: C_2, off by 0.0004 \u00c5: written without symmetry (symmetrize the structure to use the group)\n\n  completed: 5, planned: 2, queued: 2, waiting: 1"
+}

@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "id": "PS-standalone",
+  "status": "listed",
+  "phase": "PS",
+  "wp": "PS-A",
+  "title": "Crystal_d12 and Crystal_d3 scripts need the MACE package",
+  "what_changes": "Decision 24: the Crystal_d12/ and Crystal_d3/ scripts import mace plainly. The 28 guarded imports in 13 files (PS-0 audit) are gone: the three _UIShim classes (CRYSTALOptToD12, NewCifToD12, CRYSTALOptToD3), the literal HARTREE_TO_EV/ANGSTROM_TO_BOHR/EV_TO_HARTREE copies, the inline and by-path copies of calc_detection, the dimensionality reader, numbers, ion_fragments, deckscan and kchoice, and the lazy imports whose except returned a default (d12_calc_elastic.scf_executable and d12_interactive.scratch_defaults keep a try around the run-time call only). Each of the six entry scripts (CRYSTALOptToD12, CrystalOutToCif, NewCifToD12, ion_charges, CRYSTALOptToD3, seekpath_interface) imports _mace_path.py first: when mace is already imported and is MACE, or the first mace package on sys.path is MACE (marker: mace/queue/manager.py), nothing changes; else the script folder's parent, else $MACE_HOME, goes first on sys.path; otherwise one line on stderr and exit status 2 (ending \" (another package named mace is loaded)\" when a non-MACE mace is already imported). copy_dependencies copies _mace_path.py. A script launched where mace cannot be found exits 2 instead of running on its fallbacks; an error raised while importing a mace module that an except Exception: shim hid now surfaces (ui in CRYSTALOptToD12, NewCifToD12 and CRYSTALOptToD3; is_optimization_output and missing_2c_matrix_note in CRYSTALOptToD12; opt_restart in d12_calc_elastic._parent_scratch). Wherever mace imports, decks, d3 decks, prompts and --help bytes are unchanged. A direct run of CRYSTALOptToD3.py from the repository now imports Crystal_d3.d3_interactive and Crystal_d3.d3_kpoints as package modules, as `mace opt2d3` and a PYTHONPATH launch always did. `python -I <script>` (which drops the script's folder from sys.path on CPython 3.11 and later) now stops at `import _mace_path` for all six; at the base five of the six already stopped at a sibling import and seekpath_interface ran.",
+  "upgrading": "`Crystal_d12/` and `Crystal_d3/` scripts now import the MACE package. Run them through `mace` (`mace convert`, `mace opt2d12`, `mace opt2d3`) or, when running a script directly, keep the `MACE_HOME`/`PYTHONPATH` lines that `setup_mace.py --add-to-path` writes; a copy of a script outside the install needs `MACE_HOME`. Delete flat copies of 1.1.6 scripts in working folders; a flat copy made by `copy_dependencies` needs `MACE_HOME`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-28",
+    "quote": "Assume no one is relying on the running by itself with mace, so go ahead and drop that requirement",
+    "answered_at": "2026-10-28T23:47:00Z",
+    "source": ".planning/1.1.7/audit/AUD-RULINGS.md row RW8-26 (the verbatim text and the time, 2026-10-28T23:47Z); .planning/1.1.7/SPEC_1_1_7.md:43, decision 24"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "repo-layout-opt2d12",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d12/CRYSTALOptToD12.py", "repo"],
+      "kwargs": {},
+      "note": "the repository layout with PYTHONPATH unset: unchanged (the bootstrap puts the repository on sys.path; --help prints the W14 base's bytes, tests/test_ps_bootstrap.py)",
+      "before": [0, ""],
+      "expect": [0, ""]
+    },
+    {
+      "id": "flat-ion-charges-without-mace",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d12/ion_charges.py", "flat"],
+      "kwargs": {},
+      "note": "a flat copy with neither mace nor MACE_HOME ran on its flat-copy and by-path fallbacks; it now stops with the one line (tests/test_ps_bootstrap.py part c)",
+      "before": [0, ""],
+      "expect": [2, "MACE package not found: run this script through 'mace', or set MACE_HOME to the MACE install"]
+    },
+    {
+      "id": "flat-seekpath-without-mace",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d3/seekpath_interface.py", "flat"],
+      "kwargs": {},
+      "note": "as above (seekpath_interface read the flat crystal_numbers.py copy)",
+      "before": [0, ""],
+      "expect": [2, "MACE package not found: run this script through 'mace', or set MACE_HOME to the MACE install"]
+    },
+    {
+      "id": "flat-opt2d12-without-mace",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d12/CRYSTALOptToD12.py", "flat"],
+      "kwargs": {},
+      "note": "this flat copy already failed at the W14 base (the by-path load looked for mace/ beside the copy's folder); it now stops with the one line",
+      "before": [1, "FileNotFoundError: [Errno 2] No such file or directory: '<tmp>/mace/codes/crystal/dimensionality.py'"],
+      "expect": [2, "MACE package not found: run this script through 'mace', or set MACE_HOME to the MACE install"]
+    },
+    {
+      "id": "flat-opt2d12-with-mace-home",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d12/CRYSTALOptToD12.py", "flat+home"],
+      "kwargs": {},
+      "note": "MACE_HOME was not read at the W14 base; _mace_path.py, copied with the flat copy, reads it (tests/test_ps_bootstrap.py part b)",
+      "before": [1, "FileNotFoundError: [Errno 2] No such file or directory: '<tmp>/mace/codes/crystal/dimensionality.py'"],
+      "expect": [0, ""]
+    },
+    {
+      "id": "flat-opt2d3-with-mace-home",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d3/CRYSTALOptToD3.py", "flat+home"],
+      "kwargs": {},
+      "note": "as above",
+      "before": [1, "FileNotFoundError: [Errno 2] No such file or directory: '<tmp>/mace/codes/crystal/dimensionality.py'"],
+      "expect": [0, ""]
+    },
+    {
+      "id": "other-mace-loaded-opt2d3",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d3/CRYSTALOptToD3.py", "other-mace"],
+      "kwargs": {},
+      "note": "with another package named mace (as mace-torch would be) already imported, the script ran on its fallbacks; it now stops (tests/test_ps_bootstrap.py part e)",
+      "before": [0, ""],
+      "expect": [2, "MACE package not found: run this script through 'mace', or set MACE_HOME to the MACE install (another package named mace is loaded)"]
+    },
+    {
+      "id": "other-mace-loaded-cif2d12",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d12/NewCifToD12.py", "other-mace"],
+      "kwargs": {},
+      "note": "as above",
+      "before": [0, ""],
+      "expect": [2, "MACE package not found: run this script through 'mace', or set MACE_HOME to the MACE install (another package named mace is loaded)"]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "golden items 1, 2, 3, 9, 11, 12",
+      "why": "check runs, base and head on the same node: every case the same (refactor oracle); decks, d3 decks and prompts are unchanged while mace imports"
+    },
+    {
+      "site": "tests/test_startup_imports.py and tests/data/startup_imports.json",
+      "why": "module-level sites stay module-level and lazy ones stay lazy; _mace_path is imported only by an entry script"
+    },
+    {
+      "site": "mace opt2d12, convert, opt2d3, opt2cif and ions --help, and each entry script's --help in the repository layout",
+      "why": "byte-identical to the W14 base (PS-0 audit W1; py311, py312, popt)"
+    },
+    {
+      "site": "the workflow engine, the queue manager and job scripts",
+      "why": "they launch the scripts with mace importable (mace_cli pins the install; job scripts export MACE_HOME and PYTHONPATH; phases/PS.md facts 1-3)"
+    },
+    {
+      "site": "the repository-root inserts in NewCifToD12.py, d12_calc_elastic.py, d12_calc_phonopy.py and d12_constants.py",
+      "why": "left as they are (PS-0 default); d12_constants guards mace_config, a repository-root module, not the package"
+    },
+    {
+      "site": "mace/utils/advanced_electronic_analyzer.py's mace.constants fallback",
+      "why": "a mace module, outside Crystal_d12/ and Crystal_d3/"
+    },
+    {
+      "site": "copy_dependencies: the crystal_numbers.py entry and the Recovery group",
+      "why": "the list is frozen (decision 42; PS-C, W23): crystal_numbers.py is no longer read by seekpath_interface, and the Recovery group copies mace/recovery/detector.py, P7-B's shim, which needs mace (MACE_HOME)"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "96708282 (the INT-W13 tip); every case measured through tests/listed_ps.launch at the base and the head on dev-amd24",
+    "ps0_scan": "28 guarded sites in 13 files at the base, 0 at the head (every tracked .py under Crystal_d12/ and Crystal_d3/, Archived and RCSR included); .planning/1.1.7/PS_0_AUDIT.md section 1",
+    "W1": "six entry scripts, --help, PYTHONPATH unset, cwd outside: exit 0 and the base bytes at base and head (CRYSTALOptToD12 29c70062, CrystalOutToCif d5ee1a2b, NewCifToD12 3d851812, ion_charges cdf8130e, CRYSTALOptToD3 8df45949, seekpath_interface 5aec681a), the same with MACE_HOME; mace_cli opt2d12, convert, opt2d3, opt2cif and ions --help unchanged; flat copy without MACE_HOME: at the base ion_charges and seekpath_interface ran on fallbacks and CRYSTALOptToD12, NewCifToD12, CRYSTALOptToD3 failed (FileNotFoundError); at the head all five exit 2 with the one line, and with MACE_HOME all five print the base bytes",
+    "W2": "no flat copy of an entry script, d12_interactive.py, d3_interactive.py or crystal_numbers.py in the corpus (hpcc:~/mace117/corpus)",
+    "W3_W4": "flat copies in HPCC test folders and the HPCC module python: P7-HPCC part D appends them to .planning/1.1.7/PS_0_AUDIT.md"
+  }
+}

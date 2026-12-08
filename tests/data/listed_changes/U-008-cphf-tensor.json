@@ -1,0 +1,213 @@
+{
+ "schema": 1,
+ "id": "U-008-cphf-tensor",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-b",
+ "title": "mace analyze elastic and the GUI's CPHF results complete the dielectric tensor of a cubic or uniaxial crystal",
+ "what_changes": "A plain CPHF run of a cubic or uniaxial crystal prints only the components that are not equal by symmetry (diamond: XX; bulk hBN and a tetragonal cell: XX and ZZ). 1.1.6 read the missing diagonal components as zero, so mace analyze elastic and the CPHF results document called the tensor unphysical, showed eps_yy = eps_zz = 0 and a third of the polarizability, and stored no principal refractive indices or birefringence. MACE now completes the tensor from the components CRYSTAL prints (XX alone: YY = ZZ = XX; XX and ZZ: YY = XX), checked against CRYSTAL's principal values within 1e-4 where it prints them (mace.elastic.tensor.cphf_fill), prints \"not printed by CRYSTAL, equal by symmetry: YY = XX, ZZ = XX\", and stores refractive_index_principal_1..3 and birefringence (the mechanics_derived rows); a printed set it does not know is not completed and is not shown or stored. A run that prints every component (FREQ, an orthorhombic cell) is unchanged. The stored dielectric block is unchanged.",
+ "upgrading": "`mace analyze elastic` and the GUI's CPHF results now complete the dielectric tensor of a cubic or uniaxial crystal from the components CRYSTAL prints; 1.1.6 read the others as zero (a cubic crystal showed ε<sub>yy</sub> = ε<sub>zz</sub> = 0 and a third of its polarizability).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-01)"
+ },
+ "golden": {
+  "item_06": [
+   "suite__2-dense-3d__diamond@db",
+   "suite__2-dense-3d__diamond__CPHF__diamond_cphf.out@json"
+  ],
+  "item_18": [
+   "suite__2-dense-3d__diamond@job",
+   "suite__2-dense-3d__diamond@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "diamond-cubic",
+   "kind": "suite",
+   "call": "listed_uxr2_b:cphf_optics",
+   "text": "examples/suite/2-dense-3d/diamond/CPHF/diamond_cphf.out.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "CRYSTAL prints XX only and principal values AA = BB = CC = 5.387002 (refractive indices 2.320992); [optical class, principal n, filled components, unphysical]",
+   "before": [
+    "unphysical",
+    [
+     0.0,
+     0.0,
+     2.321
+    ],
+    {},
+    true
+   ],
+   "expect": [
+    "isotropic",
+    [
+     2.321,
+     2.321,
+     2.321
+    ],
+    {
+     "YY": "XX",
+     "ZZ": "XX"
+    },
+    false
+   ]
+  },
+  {
+   "id": "hbn-uniaxial",
+   "kind": "repo",
+   "call": "listed_uxr2_b:cphf_optics",
+   "text": "tests/data/uxr2_cphf/hbn_cphf.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "bulk hBN P6_3/mmc, fields along X and Z, XX and ZZ printed; CRYSTAL's n 1.532808, 2.041047, 2.041047",
+   "before": [
+    "unphysical",
+    [
+     0.0,
+     1.5328,
+     2.0411
+    ],
+    {},
+    true
+   ],
+   "expect": [
+    "uniaxial",
+    [
+     1.5328,
+     2.0411,
+     2.0411
+    ],
+    {
+     "YY": "XX"
+    },
+    false
+   ]
+  },
+  {
+   "id": "mgo-tetragonal-uniaxial",
+   "kind": "repo",
+   "call": "listed_uxr2_b:cphf_optics",
+   "text": "tests/data/uxr2_cphf/mgo_tet_cphf.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "MgO strained to I4/mmm, XX and ZZ printed; CRYSTAL's n 1.685077, 1.685077, 1.713154",
+   "before": [
+    "unphysical",
+    [
+     0.0,
+     1.6851,
+     1.7132
+    ],
+    {},
+    true
+   ],
+   "expect": [
+    "uniaxial",
+    [
+     1.6851,
+     1.6851,
+     1.7132
+    ],
+    {
+     "YY": "XX"
+    },
+    false
+   ]
+  },
+  {
+   "id": "mgo-orthorhombic-unchanged",
+   "kind": "repo",
+   "call": "listed_uxr2_b:cphf_optics",
+   "text": "tests/data/uxr2_cphf/mgo_ort_cphf.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "MgO strained to Fmmm: XX, YY and ZZ printed, nothing filled (no change)",
+   "before": [
+    "biaxial",
+    [
+     1.6847,
+     1.7009,
+     1.7174
+    ],
+    {},
+    false
+   ],
+   "expect": [
+    "biaxial",
+    [
+     1.6847,
+     1.7009,
+     1.7174
+    ],
+    {},
+    false
+   ]
+  },
+  {
+   "id": "diamond-freq-unchanged",
+   "kind": "suite",
+   "call": "listed_uxr2_b:cphf_optics",
+   "text": "examples/suite/2-dense-3d/diamond/FREQ/diamond_freq.out.xz",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a FREQ run prints every component: no change",
+   "before": [
+    "isotropic",
+    [
+     2.3217,
+     2.3217,
+     2.3217
+    ],
+    {},
+    false
+   ],
+   "expect": [
+    "isotropic",
+    [
+     2.3217,
+     2.3217,
+     2.3217
+    ],
+    {},
+    false
+   ]
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "data[\"dielectric\"] and the stored dielectric_cphf, dielectric_constant_electronic and refractive_index_electronic rows",
+   "why": "only the tensor MACE builds from the printed rows is completed"
+  },
+  {
+   "site": "the eps(omega) and n(omega) plots of a DYNAMIC run (mace/elastic/views.py cphf_figure)",
+   "why": "they draw the printed components only (UXR2-b hand-off, seen, not mine)"
+  },
+  {
+   "site": "a chain whose printed set is XX and YY (a 3-, 4- or 6-fold axis along x)",
+   "why": "not completed (cphf_fill returns None): no real output of that form exists"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "UXR2-b step 0b: b2eb67b9e's mace analyze elastic diamond_cphf.out printed \"WARNING: eps_inf has a non-positive principal value (0, 0, 5.387): the CPHF tensor is unphysical; ...\" and \"principal epsilon 0.0000, 0.0000, 5.3870: unphysical (a non-positive value)\" (UXR2-b's hand-off, step 0b); the cases' before values are those of e1dea1418, the same code path",
+  "runs": "UXR2-b step 0c: three plain CPHF runs through mace run (bulk hBN 194, MgO I4/mmm 139, MgO Fmmm 69), kept as tests/data/uxr2_cphf/*.out with README.txt; the output line diamond_cphf.out:775 \"AA 5.387002E+00 BB 5.387002E+00 CC 5.387002E+00\", :778 the refractive indices 2.320992",
+  "commits": "test a3d4a889b, fix 9e557b342 (UXR2-b), merged in 8b9b3aa38",
+  "tests": [
+   "tests/test_uxr2_b_cphf_tensor.py",
+   "tests/gui/test_uxr2_b_cphf_e2e.py"
+  ],
+  "golden": "class UXR2-B-CPHF: item_06 diamond@db and diamond_cphf.out@json, item_18 diamond@job and diamond@sweep each gain refractive_index_principal_1..3 = 2.320991 and birefringence 0 (mechanics_derived stored); ruled by the non-author verifier before regeneration"
+ }
+}

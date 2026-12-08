@@ -93,7 +93,7 @@ def test_titles_disambiguate_shared_material_ids(tmp_path):
     a, b = tmp_path / "1_dia_opt_rev1.out", tmp_path / "1_dia_opt_BULK_OPTGEOM.out"
     c = tmp_path / "MgO.cif"
     t = G.titles([a, b, c])
-    assert t[0] == a.name and t[1] == b.name and t[2] == "MgO"
+    assert t[0] == f"1_dia ({a.name})" and t[1] == f"1_dia ({b.name})" and t[2] == "MgO"
 
 
 # ---------------------------------------------------------------- panes
@@ -114,7 +114,7 @@ def test_scf_and_opt_panes(demo):
     ys = pl["series"][0]["y"]
     assert len(ys) > 3 and all(y > 0 for y in ys) and ys[-1] < ys[0]       # |ΔE| falls along the SCF
     op = G.pane(demo / "outputs" / "Ag2Br3_opt_unfinished.out", "opt")
-    assert op["error"] is None and op["panels"][0]["ylabel"] == "E − E<sub>final</sub> (meV)"
+    assert op["error"] is None and op["panels"][0]["ylabel"] == "E − E<sub>final</sub> (meV; corrections included)"
 
 
 def test_unreadable_file_is_an_error_in_its_pane(tmp_path):
@@ -407,7 +407,7 @@ def test_cli_gallery_draws_the_mirrored_dos(tmp_path):
 
 def test_closed_shell_band_pane_is_neutral_and_the_legend_is_grouped(bands, tmp_path):
     """One set of bands in the neutral band color, not spin up's; render_figure(legend=True) gives the
-    two titled groups (Spin with the closed-shell key, Projections)."""
+    two titled groups (Spin with the identical-spins key of B16, Projections)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -436,7 +436,7 @@ def test_closed_shell_band_pane_is_neutral_and_the_legend_is_grouped(bands, tmp_
     finally:
         G._legend = real
     t = seen["texts"]
-    assert t[:2] == ["Spin", "α = β (closed shell)"] and "Projections" in t and "Total" in t, t
+    assert t[:2] == ["Spin", "α = β (non-magnetic)"] and "Projections" in t and "Total" in t, t
 
 
 def test_closed_shell_panes_take_the_band_color(bands):

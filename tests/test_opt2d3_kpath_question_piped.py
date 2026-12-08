@@ -45,7 +45,7 @@ def test_piped_batch_answers_keep_their_1_1_5_order(tmp_path):
     log = r.stdout + r.stderr
     assert r.returncode == 0, log[-3000:]
     assert QUESTION not in log, log[-3000:]
-    first, second = re.findall(r"Input file: .*[/\\]([ab])_sp\.out", log)
+    first, second = re.findall(r"Input file: (?:.*[/\\])?([ab])_sp\.out", log)
     assert _npoints(d / f"{first}_band.d3") == "1000" and _npoints(d / f"{second}_band.d3") == "500", log[-3000:]
 
 

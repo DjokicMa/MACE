@@ -1,0 +1,178 @@
+{
+ "schema": 1,
+ "id": "PG-DB0-ids",
+ "status": "listed",
+ "phase": "P2-A",
+ "wp": "PG-DB0",
+ "title": "Folder builds file a material's CPHF, ELASTIC, EOS, QHA and phonon runs under the material",
+ "what_changes": "mace.database.materials.create_material_id_from_file (the id a folder build, the populate scan, the queue's deck registration and the workflow use) also stops at the module run words cphf, elastic, eos and qha (optionally numbered, as opt2) and at the two-word phonon run names phonon_band and phonon_dos, tried after every older rule and after parse_name, which are unchanged. The example suite's 8 systems now give 8 materials (26 before: diamond's runs sat under diamond, diamond_cphf, diamond_elastic, diamond_eos, diamond_phonon, diamond_phonon_dos and diamond_qha). The 707 outputs of the test/ corpus give the same 144 ids before and after. An existing database keeps its ids until mace database --action merge-materials (with --dry-run first) merges them, after a backup, keeping each old id as an alias of its material; it is never done by itself.",
+ "upgrading": "Folder builds file a material's CPHF, ELASTIC, EOS, QHA and phonon runs under one material; an existing database keeps its ids until mace database --action merge-materials (run it with --dry-run first) merges them, keeping the old ids as aliases.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-06",
+  "quote": "btw\nQ-DB1 A\nQ-DB2 A",
+  "answered_at": "2026-11-06T04:10:00Z",
+  "question": "MACE's file-name rule splits one material into several when a file ends in _cphf, _elastic, _eos, _qha or _phonon_band/_phonon_dos (the suite: diamond under 7 ids). After the fix new builds file them under one material. For existing databases: (a) a command mace database merge-materials that shows the merges first (--dry-run) and applies them on request, the old ids kept as aliases so links still work (recommended); (b) merge automatically when MACE 1.1.7 opens the database (a backup first); (c) leave old databases as they are. Which?",
+  "option": "(a) a command mace database merge-materials that shows the merges first (--dry-run) and applies them on request, the old ids kept as aliases so links still work (recommended)",
+  "source": "Marcus, 2026-11-06: \"Q-DB2 A\", the answer to the database question on split materials (sixtieth round)"
+ },
+ "golden": {
+    "item_06": [
+      "suite__2-dense-3d__diamond@db",
+      "suite__2-dense-3d__diamond__CPHF__diamond_cphf.out@json",
+      "suite__2-dense-3d__diamond__ELASTIC__diamond_elastic.out@json",
+      "suite__2-dense-3d__diamond__EOS__diamond_eos.out@json",
+      "suite__2-dense-3d__diamond__PHONON_BAND__diamond_phonon_band.out@json",
+      "suite__2-dense-3d__diamond__PHONON_DOS__diamond_phonon_dos.out@json",
+      "suite__2-dense-3d__diamond__QHA__diamond_qha.out@json",
+      "suite__3-slab-2d__hBN@db",
+      "suite__3-slab-2d__hBN__CPHF__hBN_cphf.out@json",
+      "suite__3-slab-2d__hBN__ELASTIC__hBN_elastic.out@json",
+      "suite__3-slab-2d__hBN__PHONON_BAND__hBN_phonon_band.out@json",
+      "suite__3-slab-2d__hBN__PHONON_DOS__hBN_phonon_dos.out@json",
+      "suite__3-slab-2d__hBN__QHA__hBN_qha.out@json",
+      "suite__4-polymer-1d__polyacetylene@db",
+      "suite__4-polymer-1d__polyacetylene__CPHF__polyacetylene_cphf.out@json",
+      "suite__4-polymer-1d__polyacetylene__ELASTIC__polyacetylene_elastic.out@json",
+      "suite__4-polymer-1d__polyacetylene__PHONON_BAND__polyacetylene_phonon_band.out@json",
+      "suite__4-polymer-1d__polyacetylene__PHONON_DOS__polyacetylene_phonon_dos.out@json",
+      "suite__4-polymer-1d__polyacetylene__QHA__polyacetylene_qha.out@json",
+      "suite__5-molecule-0d__EC@db",
+      "suite__5-molecule-0d__EC__CPHF__EC_cphf.out@json",
+      "suite__5-molecule-0d__EC__PHONON_DOS__EC_phonon_dos.out@json"
+    ],
+    "item_08": [
+      "suite@ids"
+    ],
+    "item_18": [
+      "suite__2-dense-3d__diamond@job",
+      "suite__2-dense-3d__diamond@sweep",
+      "suite__3-slab-2d__hBN@job",
+      "suite__3-slab-2d__hBN@sweep",
+      "suite__4-polymer-1d__polyacetylene@job",
+      "suite__4-polymer-1d__polyacetylene@sweep",
+      "suite__5-molecule-0d__EC@job",
+      "suite__5-molecule-0d__EC@sweep"
+    ]
+  },
+ "cases": [
+  {
+   "id": "id-diamond_cphf",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "diamond_cphf.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "diamond_cphf",
+   "expect": "diamond"
+  },
+  {
+   "id": "id-diamond_elastic",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "diamond_elastic.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "diamond_elastic",
+   "expect": "diamond"
+  },
+  {
+   "id": "id-diamond_eos",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "diamond_eos.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "diamond_eos",
+   "expect": "diamond"
+  },
+  {
+   "id": "id-diamond_qha",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "diamond_qha.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "diamond_qha",
+   "expect": "diamond"
+  },
+  {
+   "id": "id-diamond_phonon_band",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "diamond_phonon_band.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "diamond_phonon",
+   "expect": "diamond"
+  },
+  {
+   "id": "id-diamond_phonon_dos",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "diamond_phonon_dos.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "diamond_phonon_dos",
+   "expect": "diamond"
+  },
+  {
+   "id": "id-hBN_qha",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "hBN_qha.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "hBN_qha",
+   "expect": "hBN"
+  },
+  {
+   "id": "id-EC_phonon_dos",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "EC_phonon_dos.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "EC_phonon_dos",
+   "expect": "EC"
+  },
+  {
+   "id": "id-unchanged-opt2",
+   "kind": "constructed",
+   "call": "mace.database.materials:create_material_id_from_file",
+   "text": "mat_opt2.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": "mat",
+   "expect": "mat"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/core/naming.py parse_name",
+   "why": "names in MACE's naming grammar keep their material as before; the new words are tried only in the fallback after it"
+  },
+  {
+   "site": "mace/builder/naming.py TECH_SEGMENTS",
+   "why": "a Builder token is one underscore part with a hash ('amine-1a2b3c'), never a bare module word, so its stop-word list needs no new word"
+  },
+  {
+   "site": "_tau suffix",
+   "why": "no suite run splits by it; not built (any wider suffix waits on a separate approval)"
+  }
+ ],
+ "evidence": {
+  "summary": "suite build (mace examples copy, mace analyze --extract-properties suite --register --skip-unchanged): 26 -> 8 materials, 63 calculations; test/ corpus, 707 outputs: 144 distinct ids before and after, no split, no merge (tests/test_db_record.py cases 1, 2, 11)."
+ },
+ "parity_pins_moved": []
+}

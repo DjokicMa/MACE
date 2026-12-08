@@ -123,8 +123,10 @@ install.
 | Needed for | What | How MACE finds it |
 |---|---|---|
 | Everything | Python 3.11 or newer with `requirements.txt` (numpy, matplotlib, ase, spglib, **seekpath 2.1+**, rich, PyYAML, pandas, plotly 5.0 to 6.1, scipy, kaleido 0.2.1) | the Python that runs `mace` |
-| Calculations | CRYSTAL17/23 (`Pcrystal`, `Pproperties`) and an MPI runtime | site settings (`MACE_CRYSTAL_MODULE`, `[modules] crystal`, `[crystal] bin_dir`), else the built-in module when it loads, else the newest CRYSTAL 23.x module that has both programs |
-| Submitting jobs | SLURM (`sbatch`, `squeue`, `sacct`) | PATH; `mace site` sets account, partition and the rest. `mace run` needs no SLURM |
+| CRYSTAL calculations | CRYSTAL17/23 (`Pcrystal`, `Pproperties`) and an MPI runtime | site settings (`MACE_CRYSTAL_MODULE`, `[modules] crystal`, `[crystal] bin_dir`), else the built-in module when it loads, else the newest CRYSTAL 23.x module that has both programs |
+| Quantum ESPRESSO calculations | Quantum ESPRESSO's `pw.x` and an MPI runtime | site settings (`[modules] qe`, `[qe] bin_dir`, `[qe] pw`), else the built-in module ([docs/QE.md](docs/QE.md#installing-and-pointing-mace-at-pwx)) |
+| LAMMPS calculations | LAMMPS's `lmp` with the MOLECULE and EXTRA-MOLECULE packages | site settings (`[modules] lammps`, `[lammps] bin_dir`, `[lammps] lmp`), else the built-in modules ([docs/LAMMPS.md](docs/LAMMPS.md#installing-and-pointing-mace-at-lmp)) |
+| Submitting jobs | SLURM, PBS Pro, OpenPBS or Torque, or MACE's local queue | the scheduler's commands on PATH, or `[scheduler] backend` in site.toml ([docs/schedulers.md](docs/schedulers.md)); `mace site` sets account, partition and the rest. `mace run` needs no scheduler |
 | Job completion steps | the same `requirements.txt` in the Python the job scripts load | `[modules] python`, else the Python that ran `mace` |
 
 | Optional feature | What | How MACE finds it |
@@ -133,8 +135,11 @@ install.
 | `mace opt2d12 --calc-type PHONOPY`, `mace analyze phonopy` | `pip install 'phonopy<5'` | the Python that runs `mace` |
 | `mace plotting --cube` isosurfaces | `pip install scikit-image` | the Python that runs `mace` |
 | Excel export (`mace database --action export --format excel`, the GUI's Database export) | `pip install 'openpyxl<4'` (in `requirements-optional.txt`); CSV, JSON, LaTeX and HTML need nothing extra | the Python that runs `mace` |
+| The Builder (`mace build`, the GUI's Build menu) | the Builder block of `requirements-optional.txt` (RDKit, pymatgen, bsym, icet, PyXtal, Packmol, PDBFixer and OpenMM, PeptideBuilder and Biopython, PDB2PQR and PROPKA), or Settings › Install and set up, or `mace setup install python`; a missing one affects only its kinds ([docs/builder.md](docs/builder.md#what-each-kind-needs)) | the Python that runs `mace`; Packmol's `packmol` on PATH |
+| Builder tools you install | enumlib's `enum.x`, 3DNA's `fiber`, Julia with CrystalNets.jl; what to do for each: Settings › Install and set up, or `mace setup list` | PATH |
+| Builder environments and downloads | PORMAKE and MatterGen (their own Python environments), Ketcher and EPINET (downloaded once): `mace build setup <tool>` or Settings › Install and set up, each showing the license first | `$XDG_DATA_HOME/mace-tool/builder/` |
 | GFN-FF in `mace preopt` and Clean | the xtb program, 6.7 or newer (LGPL, not shipped) | `MACE_XTB`, else `xtb` on PATH, else the newest `xtb` module 6.7 or newer (`MACE_XTB_MODULE` pins one, `none` turns the search off) |
-| ML potentials in `mace preopt` and Clean | a separate Python environment with mace-torch or chgnet, and the model weights | `mace mlip install` (or the GUI's Settings › ML potentials) makes it in `$XDG_DATA_HOME/mace-tool/mlip/venv`, where MACE finds it; one elsewhere: `mace mlip setup --python PATH` (or `MACE_MLIP_PYTHON`); weights from `mace mlip fetch` in `$XDG_DATA_HOME/mace-tool/mlip/` (`MACE_MLIP_DIR`) |
+| ML potentials in `mace preopt` and Clean | a separate Python environment with mace-torch or chgnet, and the model weights | `mace mlip install` (or the GUI's Settings › Install and set up › ML potentials) makes it in `$XDG_DATA_HOME/mace-tool/mlip/venv`, where MACE finds it; one elsewhere: `mace mlip setup --python PATH` (or `MACE_MLIP_PYTHON`); weights from `mace mlip fetch` in `$XDG_DATA_HOME/mace-tool/mlip/` (`MACE_MLIP_DIR`) |
 | `mace cluster` | SLURM's `sinfo`, `squeue`, `sacct`, `scontrol`, `sshare`, `sstat`; a quota command if your site has one | PATH; `[quota]` in site.toml names a site's own tool |
 | The MACE GUI | nothing beyond `requirements.txt` on the machine with the data; a current browser with WebGL2 on your computer, and ssh to reach a cluster | `mace gui --open`, or the link it prints |
 | `mace gui connect` | Python 3 and an OpenSSH client on your computer (no MACE packages); `scripts/` has bash and PowerShell versions for a computer without MACE | PATH |
@@ -157,6 +162,8 @@ ML environment) and `config.json` (the terminal theme); caches under
 File History in `~/.local/state/mace/gui/history/`.
 
 ### What changed since 1.1.4
+
+The table covers 1.1.4 to 1.1.5; [CHANGELOG.md](CHANGELOG.md) lists what changed after that.
 
 | | 1.1.4 | 1.1.5 |
 |---|---|---|
@@ -188,6 +195,7 @@ New environment variables, all optional:
 - Starting geometries: `MACE_XTB`, `MACE_XTB_MODULE`, `MACE_MLIP_PYTHON`,
   `MACE_MLIP_DIR`, `MACE_MLIP_NO_DOWNLOAD` ([docs/preopt.md](docs/preopt.md#environment-variables))
 - Charged systems: `MACE_FRAGMENT_CHARGES` (CHANGELOG)
+- Atoms across a cell boundary: `MACE_REJOIN`, `MACE_REJOIN_MARGIN` ([docs/cli.md](docs/cli.md), `--rejoin`)
 - Queue: `MACE_QUEUE_LOCK` (`token` uses an owner-token lock file, for
   filesystems without POSIX locks), `MACE_RECOVER_MAX_AGE_DAYS` (default 3;
   jobs that ended longer ago are not recovered automatically)
@@ -234,7 +242,7 @@ load works after `ssh dev-amd20`).
 # Match the modules the generated job scripts load (`mace site` lists them;
 # these are MSU HPCC's - on another cluster see "Using MACE on another cluster")
 module purge
-module load CRYSTAL/23-intel-2023a Python/3.11.3-GCCcore-12.3.0 Python-bundle-PyPI/2023.06-GCCcore-12.3.0
+module load CRYSTAL/23-intel-2023a Python/3.11.3-GCCcore-12.3.0 Python-bundle-PyPI/2023.06-GCCcore-12.3.0 SciPy-bundle/2023.07-gfbf-2023a
 
 # Many sites' Python-bundle already ships numpy/scipy/pandas/ase/spglib/matplotlib/pyyaml.
 # Install whatever is missing into the module Python (seekpath is not in the bundle):
@@ -262,6 +270,20 @@ On a development node (on MSU HPCC: `ssh dev-amd20`, `dev-amd24` or
 small decks there directly, without SLURM - see DOCUMENTATION.md, "Run on a dev
 node". The gateway has no CRYSTAL module and no `mpirun`, and `mace run` refuses
 to start there.
+
+**One-command install on a cluster.** On a development node, `scripts/install-mace.sh` does the clone of a
+release tag, the module load, `pip install --user` of only the missing packages, `setup_mace.py
+--add-to-path` and the checks, then prints the `mace gui connect --setup` line:
+
+```bash
+bash scripts/install-mace.sh --tag v1.2.0-preview --modules "<your site's Python and Python-bundle modules>"
+```
+
+Without `--modules` it loads the Python modules MACE's job scripts load: `[modules] python` of your (or your
+group's) `site.toml`, else MACE's built-in ones (`mace site` shows them; check the names with `module spider
+Python`). `--help` lists the options; `--dry-run` only prints the commands. Whoever maintains a group installation can
+add `--shared ROOT`: a read-only versioned folder under `ROOT/mace/` plus a modulefile, which users load with
+`module use ROOT/modulefiles; module load mace`.
 
 Notes:
 - **seekpath** (2.1 or newer) is required. It computes the HPKOT band k-path of a 3D cell from
@@ -349,8 +371,11 @@ This sets up the environment for the current session only.
 
 ## Using MACE on another cluster
 
-MACE submits jobs with SLURM only. PBS, Torque and LSF are planned for MACE
-1.2 or later; until then, `mace run` runs decks on the node you are on.
+MACE submits jobs with SLURM, PBS Pro, OpenPBS or Torque (Torque is tested
+against the outputs its documentation shows); LSF and SGE/UGE arrive in
+MACE 1.2.1. `mace run` runs decks on the node you are on.
+[docs/schedulers.md](docs/schedulers.md) describes each scheduler and the local
+queue.
 
 MACE runs on any SLURM cluster. Its job-script templates carry built-in
 values from the cluster it was developed on (MSU HPCC): a SLURM account,

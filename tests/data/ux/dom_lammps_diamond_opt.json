@@ -1,0 +1,326 @@
+{
+ "grid": [
+  "Regular Calculations",
+  [
+   "1",
+   "SP",
+   false
+  ],
+  [
+   "2",
+   "OPT",
+   false
+  ],
+  [
+   "3",
+   "MD",
+   false
+  ]
+ ],
+ "sections": [
+  {
+   "id": "structure",
+   "label": "Structure",
+   "rows": [
+    {
+     "label": "Supercell",
+     "line": "Not set: the smallest the force field's bonded terms need",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Supercell bond stretch",
+     "line": "Not set: 1.1",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Vacuum",
+     "line": "Not set: vdW cutoff + 2 Å",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "method",
+   "label": "Method",
+   "rows": [
+    {
+     "label": "Force field",
+     "line": "Default 1 - UFF4MOF · MACE",
+     "options": [
+      [
+       "Classical force fields",
+       "1 - UFF4MOF",
+       false
+      ],
+      [
+       "Classical force fields",
+       "2 - UFF",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Magnetic order",
+     "line": null,
+     "options": [
+      [
+       null,
+       "Not applicable",
+       false
+      ],
+      [
+       null,
+       "1 - Nonmagnetic",
+       false
+      ],
+      [
+       null,
+       "2 - Ferromagnetic",
+       false
+      ],
+      [
+       null,
+       "3 - Antiferromagnetic",
+       false
+      ],
+      [
+       null,
+       "4 - Ferrimagnetic",
+       false
+      ],
+      [
+       null,
+       "5 - Custom",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "vdW cutoff",
+     "line": "Default 12.5 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "vdW switching width",
+     "line": "Default 1.5 Å · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "optimization",
+   "label": "Optimization",
+   "rows": [
+    {
+     "label": "What to optimize",
+     "line": "Default 1 - Atoms only · LAMMPS default",
+     "options": [
+      [
+       null,
+       "1 - Atoms only",
+       false
+      ],
+      [
+       null,
+       "2 - Cell and atoms",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Relax the cell",
+     "line": "Default No · LAMMPS default",
+     "options": null,
+     "switch": false,
+     "tier": "basic"
+    },
+    {
+     "label": "Minimizer",
+     "line": "Default 1 - Conjugate gradient (cg) · LAMMPS default",
+     "options": [
+      [
+       null,
+       "1 - Conjugate gradient (cg)",
+       false
+      ],
+      [
+       null,
+       "2 - Steepest descent (sd)",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Convergence",
+     "line": "Default 1 - Standard (forces 0.02 eV/Å) · MACE",
+     "options": [
+      [
+       null,
+       "0 - Loose (forces 0.06 eV/Å)",
+       false
+      ],
+      [
+       null,
+       "1 - Standard (forces 0.02 eV/Å)",
+       false
+      ],
+      [
+       null,
+       "2 - Tight (forces 0.006 eV/Å)",
+       false
+      ],
+      [
+       null,
+       "3 - Very tight (forces 0.002 eV/Å)",
+       false
+      ],
+      [
+       null,
+       "4 - Custom…",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Force norm",
+     "line": "Default 1 - Whole-system 2-norm · LAMMPS default",
+     "options": [
+      [
+       null,
+       "1 - Whole-system 2-norm",
+       false
+      ],
+      [
+       null,
+       "2 - Largest atom force",
+       false
+      ],
+      [
+       null,
+       "3 - Largest component",
+       false
+      ]
+     ],
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Max optimization steps",
+     "line": "Default 500 · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "basic"
+    },
+    {
+     "label": "Box pressure target",
+     "line": "Not set: 0 GPa",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Box pressure tolerance",
+     "line": "Default 0.05 GPa · MACE",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Max force evaluations",
+     "line": "Not set: 10 × max steps",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    },
+    {
+     "label": "Save path every",
+     "line": "Not set: about 50 frames",
+     "options": null,
+     "switch": null,
+     "tier": "advanced"
+    }
+   ],
+   "switch": "basic"
+  },
+  {
+   "id": "Options file (JSON)",
+   "label": null,
+   "rows": [],
+   "switch": null
+  }
+ ],
+ "steps": [
+  "1Structure",
+  "2Settings",
+  "3Save"
+ ],
+ "top": [
+  {
+   "label": "Code",
+   "options": [
+    [
+     "Gaussian-type orbitals (DFT/HF)",
+     "CRYSTAL23",
+     false
+    ],
+    [
+     "Plane waves (DFT)",
+     "Quantum ESPRESSO",
+     false
+    ],
+    [
+     "Classical force fields (MD)",
+     "LAMMPS",
+     false
+    ]
+   ]
+  },
+  {
+   "label": "Dimensionality",
+   "options": [
+    [
+     null,
+     "1 - 3D (bulk) (detected)",
+     false
+    ],
+    [
+     null,
+     "2 - 2D (slab)",
+     false
+    ],
+    [
+     null,
+     "3 - 1D (polymer)",
+     false
+    ],
+    [
+     null,
+     "4 - 0D (molecule)",
+     false
+    ]
+   ]
+  }
+ ]
+}

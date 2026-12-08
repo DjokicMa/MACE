@@ -1,0 +1,181 @@
+{
+ "schema": 1,
+ "id": "U-345-opt2d12-type-first",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "mace opt2d12 asks the calculation type first",
+ "what_changes": "mace opt2d12 without --calc-type asked \"Use these exact settings for the new calculation?\" first and wrote a deck of the parent's type when it was answered y. It now asks the calculation type right after the settings display. With --calc-type nothing moves (the engine's deck is byte-identical). With no terminal a y or n at the type question is read as 1.1.6 read its first question (UXR2-Q1): y writes the parent's type with its settings, n asks the type next, with one line saying so; so a 1.1.6 script keeps its meaning without an added line, and one that answered n first falls out of step only at a question 1.1.6 did not ask (F456-92), where a refused answer stops the run with exit status 2 and no deck.",
+ "upgrading": "`mace opt2d12` now asks the calculation type before \"Use these exact settings\"; a piped y or n there is read as 1.1.6 read its first question.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10 with item 13 (b): the sentences marked ready are approved as written (S-42)"
+ },
+ "golden": {
+  "item_09": [
+   "known__cif2d12@exclusive",
+   "known__opt2d12@exclusive",
+   "known__opt2d3@exclusive"
+  ]
+ },
+ "cases": [
+  {
+   "id": "type-then-y",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d12 --out-file diamond_opt.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "diamond_opt.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "diamond_opt.d12"
+     ]
+    ],
+    "stdin": "1\ny\n",
+    "enters": 40,
+    "order": [
+     "Select calculation type (default: 2): ",
+     "Use these exact settings for the new calculation? [y/N] "
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [],
+    "first": "Use these exact settings for the new calculation? [y/N] ",
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_opt_B3LYP-D3_optimized.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [],
+    "first": "Select calculation type (default: 2): ",
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_sp_B3LYP-D3_optimized.d12"
+    ]
+   }
+  },
+  {
+   "id": "with-calc-type",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d12 --out-file diamond_opt.out --calc-type SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "diamond_opt.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "diamond_opt.d12"
+     ]
+    ],
+    "stdin": "n\n",
+    "enters": 39,
+    "order": [
+     "Select calculation type (default: 2): ",
+     "Use these exact settings for the new calculation? [y/N] "
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 0,
+    "seen": [],
+    "first": "Use these exact settings for the new calculation? [y/N] ",
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_sp_B3LYP-D3_optimized.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [],
+    "first": "Use these exact settings for the new calculation? [y/N] ",
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_sp_B3LYP-D3_optimized.d12"
+    ]
+   }
+  },
+  {
+   "id": "y-alone",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "opt2d12 --out-file diamond_opt.out",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.out.xz",
+      "diamond_opt.out"
+     ],
+     [
+      "examples/suite/2-dense-3d/diamond/OPT/diamond_opt.d12",
+      "diamond_opt.d12"
+     ]
+    ],
+    "stdin": "y\n",
+    "look": [
+     "Note: \"y\" is read as MACE 1.1.6 read its first question"
+    ],
+    "glob": "*.d12"
+   },
+   "note": "a 1.1.6 script's first answer y alone: before (the wave base) it met the type question and ended with 2 and no deck; after it is read as 1.1.6 read it and writes the parent's type",
+   "before": {
+    "exit": 2,
+    "seen": [
+     false
+    ],
+    "files": [
+     "diamond_opt.d12"
+    ]
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     true
+    ],
+    "files": [
+     "diamond_opt.d12",
+     "diamond_opt_opt_B3LYP-D3_optimized.d12"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace opt2d12 --calc-type",
+   "why": "case 2: no type question"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base: no type question before the exact-settings question (the cases' before, a9e0e6654)",
+  "commits": "test 4ff13a19c, fix d1f544b37 (UXR2-y), merged in 98ef3e8b3; UXR2-Q1 Rule A: test 6adc048c0, fix 8bde69f89 (merged in a6762b2de)",
+  "tests": [
+   "tests/test_uxr2_y_type_first.py",
+   "tests/test_fix2_p456b_opt2d12_answers.py",
+   "tests/test_uxr2_Q1_old_answers.py"
+  ],
+  "sentence": "S-42",
+  "changelog": "the sentence changed at wave 4 (U4-V1-5, V1-UXR2.w4.md): with UXR2-Q1's Rule A a script that answered y first gains no line; the wording delegated by round 238"
+ }
+}

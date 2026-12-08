@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "id": "CRY-SET1a-scf-direct",
+  "status": "listed",
+  "phase": "P2-B",
+  "wp": "CRY-SET1a",
+  "title": "Direct SCF can be switched off (NODIRECT): options, plan key, CLI question and GUI row",
+  "what_changes": "Every deck has SCFDIR, as before. A new setting turns direct SCF off: the options key scf_settings.scf_direct (false), the plan key scf_modifications SCFDIR (true or false), the question \"Direct SCF (SCFDIR)?\" after HISTDIIS (mace convert past its advanced gate, opt2d12's modify route; Enter keeps Yes) and the Setup row Direct SCF. Off writes NODIRECT in place of SCFDIR: CRYSTAL23 runs direct SCF by default (\"This option is activated by default from Crystal14. It can be deactivated by inserting the NODIRECT keyword\", manual p. 123), so leaving SCFDIR out would change nothing. The new question moves the CLI walks' prompts (golden item 9) and the plan schema (item 10).",
+  "upgrading": "Direct SCF can be switched off: `scf_settings.scf_direct: false`, the plan key `scf_modifications.SCFDIR: false`, the question \"Direct SCF (SCFDIR)?\" or Setup's Direct SCF row write NODIRECT; scripted answers to mace convert's or opt2d12's advanced SCF questions see one more question after HISTDIIS.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it",
+    "answered_at": "2026-10-30T00:00:00Z",
+    "source": "decision 58 / C12, Marcus, 2026-10-30 (third round of rulings, item C12): \"Yes they should be adjustable like everything else. Ideally nothing with multiple options should be hard coded, just set as default and there should be some way to edit it\" (the reply's time of day is not recorded: answered_at is its date)"
+  },
+  "golden": {
+    "item_09": [
+      "batch@cif",
+      "batch@out",
+      "builder-custom__OPT-SP-TAU-TRANSPORT__d12",
+      "builder__basic_opt__cif",
+      "builder__charge_analysis__cif",
+      "builder__charge_analysis__d12",
+      "builder__combined_analysis__cif",
+      "builder__combined_analysis__d12",
+      "builder__complete__cif",
+      "builder__complete__d12",
+      "builder__double_opt__cif",
+      "builder__double_opt__d12",
+      "builder__full_electronic__cif",
+      "builder__full_electronic__d12",
+      "builder__opt_sp__cif",
+      "builder__opt_sp__d12",
+      "builder__opt_sp_freq__cif",
+      "builder__opt_sp_freq__d12",
+      "builder__transport_analysis__cif",
+      "builder__transport_analysis__d12",
+      "cif2d12-FREQ@survey",
+      "cif2d12-OPT@a-smearing=True-smear_width=0.005-fmixing=30",
+      "cif2d12-OPT@a-spin=False",
+      "cif2d12-OPT@survey",
+      "cif2d12-SP@a-basis_set=POB-TZVP-gcp=gCP__automatic__GCPAUTO_",
+      "cif2d12-SP@a-dispersion_form=D3_BJ__+_three-body",
+      "cif2d12-SP@a-dispersion_form=D3_zero_",
+      "cif2d12-SP@a-dispersion_form=D3_zero__+_three-body",
+      "cif2d12-SP@a-functional=PBE-dispersion_form=D2",
+      "cif2d12-SP@survey",
+      "known__cif2d12@exclusive",
+      "known__opt2d12@exclusive",
+      "opt2d12-FREQ@a-freq_template=Custom_settings",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Calculate_thermodynamic_properties_=y-q_Configure_restart_capability_=y",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Calculate_Raman_intensities_=y-q_Customize_spectral_range_=y-q_Select_broadening__1-2_=2-q_Use_RAMANEXP_for_experimental_conditions_=y",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-ir=True-q_Select_method__1-3___3_=2",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_High-symmetry_points_only__quick_check_=2",
+      "opt2d12-FREQ@a-freq_template=Custom_settings-q_Select_mode__1-2_=2-q_Select_supercell_method__1-3_=2-q_Select_path_method__1-4_=2-q_Calculate_INS__Inelastic_Neutron_Scattering__spectrum_=y",
+      "opt2d12-FREQ@a-numderiv=Two_displacements_per_atom",
+      "opt2d12-FREQ@survey",
+      "opt2d12-OPT@a-functional=HSE06",
+      "opt2d12-OPT@a-target_pressure=2",
+      "opt2d12-OPT@survey",
+      "opt2d12-SP@a-basis_keep=False",
+      "opt2d12-SP@a-fmixing=40",
+      "opt2d12-SP@a-functional=HF3C",
+      "opt2d12-SP@a-functional=VBH",
+      "opt2d12-SP@a-spin=False",
+      "opt2d12-SP@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-FREQ@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-OPT@survey",
+      "other__1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.out__opt2d12-SP@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-FREQ@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-OPT@survey",
+      "other__EC_MOLECULE_OPT_symm_HSESOL3C_SOLDEF2MSVP_opt_HSESOL3C_optimized_sp_HSESOL3C_optimized.out__opt2d12-SP@survey",
+      "other__graphene_slab_sp.out__opt2d12-FREQ@survey",
+      "other__graphene_slab_sp.out__opt2d12-OPT@survey",
+      "other__graphene_slab_sp.out__opt2d12-SP@survey",
+      "other__molecule.cif__cif2d12-FREQ@survey",
+      "other__molecule.cif__cif2d12-OPT@survey",
+      "other__molecule.cif__cif2d12-SP@survey",
+      "other__p1.cif__cif2d12-FREQ@survey",
+      "other__p1.cif__cif2d12-OPT@survey",
+      "other__p1.cif__cif2d12-SP@survey",
+      "other__slab.cif__cif2d12-FREQ@survey",
+      "other__slab.cif__cif2d12-OPT@survey",
+      "other__slab.cif__cif2d12-SP@survey",
+      "special__b2plyp-parent@ask",
+      "special__deck-parent@survey"
+    ],
+    "item_10": [
+      "schema@json",
+      "setup_tables@json"
+    ]
+  },
+  "cases": [
+    {
+      "id": "options-off",
+      "kind": "constructed",
+      "call": "listed_cry_set1a:scf_block",
+      "text": "{\"method\": \"DIIS\", \"maxcycle\": 800, \"fmixing\": 30, \"ppan\": true, \"scf_direct\": false}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "scf_settings scf_direct false: NODIRECT in place of SCFDIR (the SCF writer in process; tests/test_cry_set1a.py runs mace_cli convert)",
+      "before": [
+        "TOLINTEG",
+        "7 7 7 7 14",
+        "TOLDEE",
+        "7",
+        "SHRINK",
+        "12 24",
+        "SCFDIR",
+        "MAXCYCLE",
+        "800",
+        "FMIXING",
+        "30",
+        "DIIS",
+        "HISTDIIS",
+        "100",
+        "PPAN",
+        "END"
+      ],
+      "expect": [
+        "TOLINTEG",
+        "7 7 7 7 14",
+        "TOLDEE",
+        "7",
+        "SHRINK",
+        "12 24",
+        "NODIRECT",
+        "MAXCYCLE",
+        "800",
+        "FMIXING",
+        "30",
+        "DIIS",
+        "HISTDIIS",
+        "100",
+        "PPAN",
+        "END"
+      ]
+    },
+    {
+      "id": "plan-key",
+      "kind": "constructed",
+      "call": "listed_cry_set1a:scf_modifications",
+      "text": "{\"SCFDIR\": false}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the plan key's check, description and the setting it sets",
+      "before": {
+        "error": "ValueError: scf_modifications: SCFDIR not known"
+      },
+      "expect": {
+        "checked": {
+          "SCFDIR": false
+        },
+        "described": "no direct SCF (NODIRECT)",
+        "scf_settings": {
+          "scf_direct": false
+        }
+      }
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "the workflow GUESSP chain (workflow/guessp_chain.py)",
+      "why": "places GUESSP before SCFDIR: a deck with NODIRECT is refused there with its own message (not changed here)"
+    },
+    {
+      "site": "the GUI workflow builder's later steps",
+      "why": "take SCF_FIELDS only: SCFDIR is a plan key and a first-step row"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "manual": "CRYSTAL23 manual p. 123 (SCFDIR, NODIRECT) and p. 470",
+    "golden": "item 9: the new question in the advanced walks (prompt text); item 10: the schema's scf_modifications key",
+    "route": "the SCF block of create_d12_file's call in process (NewCifToD12.scf_answers into d12_writer.write_scf_section, a 2-atom diamond cell, the options_sp.json tolerances and mesh 12); before = the block 50ac057f4 wrote for these settings, which ignored the answers (the same call with none); tests/test_cry_set1a.py runs the same answers through mace_cli convert --batch and the questions"
+  }
+}

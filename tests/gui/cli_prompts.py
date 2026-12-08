@@ -31,7 +31,7 @@ SUFFIX = {"get_user_choice": " (default: X): "}
 
 def _helpers(rel: str) -> set:
     """The modules' own prompt helpers: functions whose first parameter is the prompt."""
-    tree = ast.parse((REPO / rel).read_text(), rel)
+    tree = ast.parse((REPO / rel.replace("Crystal_d", "mace/codes/crystal/d", 1)).read_text(), rel)
     return {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
             and n.args.args and n.args.args[0].arg == "prompt"}
 
@@ -59,6 +59,39 @@ def _render(node) -> Optional[str]:
         a, b = _render(node.left), _render(node.right)
         return None if a is None or b is None else a + b
     return None
+
+
+def _true_without_parent(fn, name: str, line: int) -> bool:
+    """``name``'s last assignment in ``fn`` before ``line`` is true when there is no parent: (not from_parent or ...)."""
+    sets = [n for n in (ast.walk(fn) if fn is not None else ()) if isinstance(n, ast.Assign) and n.lineno < line
+            and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)]
+    v = max(sets, key=lambda n: n.lineno).value if sets else None
+    return (isinstance(v, ast.BoolOp) and isinstance(v.op, ast.Or)
+            and any(isinstance(x, ast.UnaryOp) and isinstance(x.op, ast.Not) and isinstance(x.operand, ast.Name)
+                    and x.operand.id == "from_parent" for x in v.values))
+
+
+def _fallback_without_parent(test):
+    """X.get("key", <constant>): with no parent the key is unset, so the constant decides (True -> the body)."""
+    if (isinstance(test, ast.Call) and isinstance(test.func, ast.Attribute) and test.func.attr == "get"
+            and len(test.args) == 2 and isinstance(test.args[1], ast.Constant)):
+        return bool(test.args[1].value)
+    return None
+
+
+def _default(node, fn=None, line: int = 0) -> Optional[str]:
+    """A yes_no_prompt default as text; one that follows a parent ("yes" if parent_maxtradius else "no")
+    is the default a deck without a parent shows: its else branch, or its body when the test name was
+    last set true without a parent (parent_d3 = (not from_parent or ...)) or the test is a .get whose
+    fallback is true ("yes" if current_scf.get("scf_direct", True) else "no")."""
+    if isinstance(node, ast.IfExp):
+        t = _fallback_without_parent(node.test)
+        if t is not None:
+            return _default(node.body if t else node.orelse, fn, line)
+        if isinstance(node.test, ast.Name) and _true_without_parent(fn, node.test.id, line):
+            return _default(node.body, fn, line)
+        return _default(node.orelse, fn, line)
+    return _render(node)
 
 
 def _name(call: ast.Call) -> str:
@@ -108,7 +141,7 @@ def _dead_ends(tree) -> dict:
 
 
 def prompts(rel: str) -> List[Prompt]:
-    tree = ast.parse((REPO / rel).read_text(), rel)
+    tree = ast.parse((REPO / rel.replace("Crystal_d", "mace/codes/crystal/d", 1)).read_text(), rel)
     names = prompt_funcs()
     out: List[Prompt] = []
     funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -145,12 +178,16 @@ def prompts(rel: str) -> List[Prompt]:
             p = _arg_text(c.args[0], fn, c.lineno) if c.args else ""
             if p is not None and name == "yes_no_prompt":
                 kw = {k.arg: k.value for k in c.keywords}
-                default = _render(c.args[1]) if len(c.args) > 1 else _render(kw["default"]) if "default" in kw else "yes"
+                default = (_default(c.args[1], fn, c.lineno) if len(c.args) > 1
+                           else _default(kw["default"], fn, c.lineno) if "default" in kw else "yes")
                 p += " [y/N] " if default == "no" else " [Y/n] "
             if p is not None and name in SUFFIX:
                 p += SUFFIX[name]
             if p is not None and name == "get_user_input":
-                p = "\n" + p + " (default: X):\n1: X\nEnter your choice: "
+                # listed=True: the caller printed the menu's lines, get_user_input only its heading
+                listed = any(k.arg == "listed" and isinstance(k.value, ast.Constant) and k.value.value is True
+                             for k in c.keywords)
+                p = "\n" + p + (" (default: X):\nEnter your choice: " if listed else " (default: X):\n1: X\nEnter your choice: ")
             here = dead.get(id(c), set())
             text = "".join(t for t, blocks in printed if blocks <= here) + (p or "")
             out.append(Prompt(rel, c.lineno, name, p, text))

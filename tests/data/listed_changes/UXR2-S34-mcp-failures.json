@@ -1,0 +1,170 @@
+{
+ "schema": 1,
+ "id": "UXR2-S34-mcp-failures",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-ac",
+ "title": "MCP: workflow_status of an unknown id and a failed calc_run answer as errors; output_summary refuses a file that is no output; structure_vacuum reports the repeats it wrote",
+ "what_changes": "workflow_status with an unknown workflow id answered isError false with {\"ok\": false, \"error\": ...}; calc_run whose mace calc command failed answered isError false with exit_code, output and error (the stderr tail). Both now answer isError true with the sentence in structuredContent.error and the document beside it; calc_run's stderr tail moves from error to stderr (the renamed key). output_summary on a file that no code claims as its output (a CIF) answered a running single point; it is now refused (a CRYSTAL .out keeps its summary). structure_vacuum answered the repeats along the non-periodic directions only ([1, 1, 1] for a crystal it repeated 2x2x2); it answers the repeats of the file it wrote.",
+ "upgrading": "MCP: `workflow_status` with an unknown id and `calc_run` with a failed command now answer as errors (`isError: true`), `output_summary` refuses a file that is not a run's output, and `structure_vacuum` reports the repeats it wrote; 1.1.6 answered the first three as successes with the failure inside, and reported `[1, 1, 1]`.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-34)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "workflow-status-unknown-id",
+   "kind": "constructed",
+   "call": "listed_uxr2_w4:mcp_call",
+   "text": "workflow_status",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "arguments": {
+     "workflow_id": "nope"
+    },
+    "keys": [
+     "ok"
+    ]
+   },
+   "before": {
+    "isError": false,
+    "keys": {
+     "ok": false
+    }
+   },
+   "expect": {
+    "isError": true,
+    "keys": {
+     "ok": false
+    }
+   }
+  },
+  {
+   "id": "calc-run-failed",
+   "kind": "constructed",
+   "call": "listed_uxr2_w4:mcp_call",
+   "text": "calc_run",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "arguments": {
+     "path": "NaCl.cif",
+     "task": "sp",
+     "backend": "nope"
+    },
+    "keys": [
+     "exit_code",
+     "error"
+    ]
+   },
+   "before": {
+    "isError": false,
+    "keys": {
+     "exit_code": 2,
+     "error": "mace calc: error: no calculator backend 'nope'; known: uff, eqeq, xtb, dftb, mlip\n"
+    }
+   },
+   "expect": {
+    "isError": true,
+    "keys": {
+     "exit_code": 2,
+     "error": "mace calc: error: no calculator backend 'nope'; known: uff, eqeq, xtb, dftb, mlip"
+    }
+   }
+  },
+  {
+   "id": "output-summary-of-a-cif",
+   "kind": "constructed",
+   "call": "listed_uxr2_w4:mcp_call",
+   "text": "output_summary",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "arguments": {
+     "path": "NaCl.cif"
+    },
+    "keys": [
+     "status"
+    ]
+   },
+   "before": {
+    "isError": false,
+    "keys": {
+     "status": "ongoing"
+    }
+   },
+   "expect": {
+    "isError": true,
+    "keys": {
+     "status": null
+    }
+   }
+  },
+  {
+   "id": "structure-vacuum-repeats",
+   "kind": "constructed",
+   "call": "listed_uxr2_w4:mcp_call",
+   "text": "structure_vacuum",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "arguments": {
+     "path": "NaCl.cif"
+    },
+    "keys": [
+     "repeats"
+    ],
+    "needs": [
+     "ase"
+    ]
+   },
+   "before": {
+    "isError": false,
+    "keys": {
+     "repeats": [
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   "expect": {
+    "isError": false,
+    "keys": {
+     "repeats": [
+      2,
+      2,
+      2
+     ]
+    }
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a confirmation preview",
+   "why": "isError with confirmation_required in 1.1.6 already (tests/test_mcp_server.py:315)"
+  },
+  {
+   "site": "output_summary of a CRYSTAL .out without its banner",
+   "why": "summarized as before (tests/test_uxr2_ac_failures.py)"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "the cases' before, measured at F(3) (349abde2a) over stdio with the builtin transport; UXR2-ac step 0 (keep/x/p0-base.txt)",
+  "commits": "UXR2-ac row 3 bf6a9f919, row 4 2ea062cd0 and 165803d9b, row 6 94f50c983 (merged in 7c1c97574); the 3D note's words 785970fce",
+  "tests": [
+   "tests/test_uxr2_ac_failures.py",
+   "tests/test_mcp_server.py"
+  ],
+  "sentence": "S-34"
+ }
+}

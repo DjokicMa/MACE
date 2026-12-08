@@ -10,7 +10,7 @@ ELAPIEZO) and a slab's 2D constants:
 * the Inspector's Calculation section names the module, NUMDERIV, STEPSIZE, the EOS volumes, the
   QHA temperatures and the functional;
 * Copy CLI Command is the mace analyze elastic --plot line of what is shown;
-* Analysis › Mechanical Properties Results… opens the same document; the Explorer's Open as
+* Analysis › Results… opens the same document; the Explorer's Open as
   Structure opens the geometry.
 No JavaScript error on the way. MACE_MECHVIEW_SHOTS=<dir> saves a screenshot of each view.
 """
@@ -249,7 +249,7 @@ def test_eos_fits_and_curves(app):
 
 
 def test_eos_pressure_plots_residuals_and_the_enthalpy_of_another_phase(app):
-    """1.1.6 (mechmore): B(P), V/V0(P), the residuals with each fit's RMS, H(P), and Add phase…: the
+    """1.1.6 (mechmore): B(P), V/V0(P), the residuals with each fit's RMS, H(P), and Add Phase…: the
     enthalpy difference to a denser carbon phase and the transition pressure where they cross."""
     from eos_synthetic import eos_output
     drv, root = app
@@ -312,8 +312,9 @@ def test_qha_gruneisen_free_energy_entropy_and_the_f_of_v_family(app):
     st = drv.execute_script("return window.__mace.mechView.state()")
     assert st["views"] == ["volume", "vratio", "expansion", "bulk", "heat", "gamma", "free", "entropy", "fv"]
     text = drv.execute_script("return window.__mace.mechView.body().textContent")
-    # γ (mode) at the row the database's qha_gamma_mode_300k comes from (nearest 300 K), not the last row
-    for want in ("Thermodynamic functions along V(T)", "γth", "γ (mode, 300 K)", "0.919", "Cp(300 K)", "Cv(300 K)", "S(300 K)"):
+    # γ (mode) at 298.15 K, the database's qha_gamma_mode_298k: linear between the Grüneisen table's rows at 290 K and
+    # 300 K, both 0.919 (dia_qha_full.out:1506-1507, "290.00 ... 0.919", "300.00 ... 0.919"), so 0.919; not the last row
+    for want in ("Thermodynamic functions along V(T)", "γth", "γ (mode, 298.15 K)", "0.919", "Cp(300 K)", "Cv(300 K)", "S(300 K)"):
         assert want in text, want
     _shot(drv, "qha_full_results")
     for view in ("vratio", "gamma", "free", "entropy", "heat", "fv"):

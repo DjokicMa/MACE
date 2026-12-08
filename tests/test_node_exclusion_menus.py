@@ -80,7 +80,7 @@ def _drive(monkeypatch, menu, answers):
 
 MANAGER_CASES = [
     # (answers, expected --exclude string)
-    (["", ""], AMD20),                      # default choice is 2, confirm defaults to yes
+    ([""], None),                           # default choice is 1, no exclusions (1.1.6: 2, AMD20)
     (["1"], None),
     (["2", ""], AMD20),
     (["2", "y"], AMD20),
@@ -152,15 +152,15 @@ def test_manager_menu_exclude_string(monkeypatch, menu, answers, expected):
 
 @pytest.mark.parametrize("menu", [_manager_menu, _crystal_menu, _properties_menu],
                          ids=["manager", "submission.crystal", "submission.properties"])
-def test_manager_menu_default_is_choice_2(monkeypatch, menu):
-    _, prompts = _drive(monkeypatch, menu, ["", ""])
-    assert "[1-6]" in prompts[0] and "(default: 2)" in prompts[0]
+def test_manager_menu_default_is_choice_1(monkeypatch, menu):
+    _, prompts = _drive(monkeypatch, menu, [""])
+    assert "[1-6]" in prompts[0] and "(default: 1)" in prompts[0]
 
 
 # --- the workflow planner's menu
 
 PLANNER_CASES = [
-    ([""], AMD20),                          # default choice is 2, and it does not confirm
+    ([""], None),                           # default choice is 1, no exclusions (1.1.6: 2, AMD20)
     (["1"], None),
     (["2"], AMD20),
     (["3"], MENDOZA),
@@ -207,9 +207,9 @@ def test_planner_menu_exclude_string(monkeypatch, planner, answers, expected):
     assert result == expected
 
 
-def test_planner_menu_default_is_choice_2(monkeypatch, planner):
+def test_planner_menu_default_is_choice_1(monkeypatch, planner):
     _, prompts = _drive(monkeypatch, planner.prompt_node_exclusion, [""])
-    assert "[1-5]" in prompts[0] and "(default: 2)" in prompts[0]
+    assert "[1-5]" in prompts[0] and "(default: 1)" in prompts[0]
 
 
 def test_planner_without_slurm_module_asks_nothing(monkeypatch, planner):

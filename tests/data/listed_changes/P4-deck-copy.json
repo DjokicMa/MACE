@@ -1,0 +1,146 @@
+{
+ "schema": 1,
+ "id": "P4-deck-copy",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "P4-D2",
+ "title": "the planner's first-step deck copy no longer skips or submits a stale copy silently",
+ "what_changes": "mace/workflow/planner.py execute_calculation_sequence (the planner's own submission, reached only on the launch's fallback): the decks are copied in name order to '<create_clean_material_id>_opt.d12'; the later of two decks with one copy name now keeps its own file name (it was skipped), or, when this run already wrote that name, takes the first free '<name>_<n>.d12' (n = 2, 3, ...); an existing file with the same content is reused; one with other content is neither overwritten nor submitted, both paths are printed and the queue is not called that run (the queue submits every .d12 of the folder; queue/manager.py untouched). The message counts the decks prepared (and reused, and not prepared) instead of 'Submitting <all> OPT jobs', and names the decks that share one stored material id (the queue runs one job per material); 'Job submission completed!' only when the queue was called.",
+ "upgrading": "When a workflow launch falls back to the planner's own submission, a first-step deck whose copy name is taken is no longer skipped silently: an identical earlier copy is reused, a different one is neither overwritten nor submitted, and MACE names both files.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-31",
+  "quote": "Is b the best or smartest thing? If so go ahead but if you can think of anything better then lets consider it",
+  "question": "Q1, the planner's `create_clean_material_id`, which names the copied first-step deck `<id>_opt.d12`.",
+  "option": "(c): (b) plus the bug its caller has; the copy step stops losing decks",
+  "answered_at": "2026-10-31T01:16:16Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md eleventh round Q1 (:173, :176-184); answered 2026-10-31T01:16:16.641Z, one answer to Q1 and Q2 (the workstation's session record, to-windows/2026-10-31b/ANSWERS-2.md A1)"
+ },
+ "golden": {},
+ "cases": [
+  {
+   "id": "p4-copy-pair",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:copy_step",
+   "text": "1_dia_opt_BULK_OPTGEOM.d12\tone\n1_dia_opt_BULK_OPTGEOM_PBE.d12\ttwo",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "two decks of one plan, one copy name: the second was skipped (the message still counted it)",
+   "before": {
+    "files": [
+     "1_dia_opt_opt.d12"
+    ],
+    "queue_called": true,
+    "prepared": 2
+   },
+   "expect": {
+    "files": [
+     "1_dia_opt_BULK_OPTGEOM_PBE.d12",
+     "1_dia_opt_opt.d12"
+    ],
+    "queue_called": true,
+    "prepared": 2
+   }
+  },
+  {
+   "id": "p4-copy-own-name-taken",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:copy_step",
+   "text": "test1.d12\tone\ntest1_opt.d12\ttwo",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "two decks of one plan whose copy names collide, the later deck's own name being the copy this run just wrote: it takes the first free name (_2, _3, ... before .d12) and the plan is submitted (W11 had refused it on every launch)",
+   "before": {
+    "files": [
+     "test1_opt.d12"
+    ],
+    "queue_called": true,
+    "prepared": 2
+   },
+   "expect": {
+    "files": [
+     "test1_opt.d12",
+     "test1_opt_2.d12"
+    ],
+    "queue_called": true,
+    "prepared": 2
+   }
+  },
+  {
+   "id": "p4-copy-identical",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:copy_step",
+   "text": "1_dia_opt_BULK_OPTGEOM.d12\tone\nexisting 1_dia_opt_opt.d12\tone",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an identical earlier copy: reused (unchanged)",
+   "before": {
+    "files": [
+     "1_dia_opt_opt.d12"
+    ],
+    "queue_called": true,
+    "prepared": 1
+   },
+   "expect": {
+    "files": [
+     "1_dia_opt_opt.d12"
+    ],
+    "queue_called": true,
+    "prepared": 1
+   }
+  },
+  {
+   "id": "p4-copy-different",
+   "kind": "constructed",
+   "call": "listed_p4_caller_fixes:copy_step",
+   "text": "1_dia_opt_BULK_OPTGEOM.d12\tone\nexisting 1_dia_opt_opt.d12\tolder",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "an earlier copy with other content: it was submitted in the deck's place; now neither overwritten nor submitted",
+   "before": {
+    "files": [
+     "1_dia_opt_opt.d12"
+    ],
+    "queue_called": true,
+    "prepared": 1
+   },
+   "expect": {
+    "files": [
+     "1_dia_opt_opt.d12"
+    ],
+    "queue_called": false,
+    "prepared": 0
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/workflow/planner.py WorkflowPlanner.create_clean_material_id",
+   "why": "kept: gate I (c); its source hash stays pinned (tests/test_p4_material_ids.py)"
+  },
+  {
+   "site": "mace/workflow/engine.py WorkflowEngine.extract_core_material_name",
+   "why": "kept: gate I (c); now pinned by its source hash (tests/test_p4_material_ids.py)"
+  },
+  {
+   "site": "mace/queue/manager.py process_new_d12_files",
+   "why": "read only (option (i)): the planner skips the queue call on a conflict"
+  },
+  {
+   "site": "mace/workflow/executor.py first-step decks (step_dir / material_id)",
+   "why": "the launch's normal path; golden item 5 unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "measured_at": "a5c55bbe (W11 base)",
+  "reached_only_by": "run_workflow_execution's except branch after 'Try fallback execution without isolation?' (default no)",
+  "golden": "none: item 5's @launch runs through the executor",
+  "stored_id_same": "canonical(planner(n) + '_opt.d12') == canonical(n) for all 437 .d12 names (GATE_I.md sec. 3.1), so the queue still runs one job per material"
+ }
+}

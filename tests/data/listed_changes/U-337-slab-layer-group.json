@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "id": "U-337-slab-layer-group",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-y",
+ "title": "mace convert writes a slab in its layer group, or in layer group 1",
+ "what_changes": "A slab CIF whose space group maps to a layer group (the suite's hBN: 187 to 78) stopped after the questions with \"Aborting D12 file creation: space group 187 maps to SLAB group 78 ... Set options['layer_group'] explicitly\", exit 1 and no deck, on the custom path and with --batch alike. The slab is now compared with the group as CRYSTAL reads it (layer_origin_fault): atoms on the group's origin are written in that group (hBN: SLAB 78, the suite deck's geometry); a slab off the origin is written in layer group 1 with every atom and a note (--batch, end of input), or after the question \"Write it in layer group 1 (every atom)? [Y/n]\" on the custom path. --layer-group N and --rod-group N name the group; the group step's refusals name those flags. Without spglib's layer groups a shifted slab is refused as before.",
+ "upgrading": "`mace convert` now writes a slab CIF in its layer group when the atoms lie on the group's fixed origin (hBN: layer group 78), and otherwise in layer group 1 with a note; 1.1.6 stopped with no deck. `--layer-group` and `--rod-group` set the group.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "I think all recc are ok but the enter thing for 12 should be default to submit too with enters?\nOtherwise ok for the other stuff",
+  "answered_at": "2026-11-25T14:33:00Z",
+  "question": "Item 10 of briefs/UXR2/QUESTIONS_UXR.v2.md: the Upgrading sentences of the UI/UX step",
+  "source": "Marcus Djokic, 2026-11-25 14:33Z, round 228 (MARCUS_RULINGS.md), item 10: the sentences marked ready are approved as written (S-18)"
+ },
+ "golden": {
+  "item_01": [
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@cfg-surface_slab",
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@tpl-surface_slab",
+   "suite__3-slab-2d__hBN__structure__hBN.cif@cfg-surface_slab",
+   "suite__3-slab-2d__hBN__structure__hBN.cif@tpl-surface_slab"
+  ]
+ },
+ "cases": [
+  {
+   "id": "hbn-custom-2d",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/3-slab-2d/hBN/structure/hBN.cif",
+      "hBN.cif"
+     ]
+    ],
+    "stdin": "n\n\n2\n",
+    "enters": 34,
+    "look": [
+     "Aborting D12 file creation"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true
+    ],
+    "files": []
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "hBN_SLAB_OPT_symm_HSE06-D3_POB-TZVP-REV2.d12"
+    ]
+   }
+  },
+  {
+   "id": "hbn-batch-slab",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:run",
+   "text": "convert --batch",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "copy": [
+     [
+      "examples/suite/3-slab-2d/hBN/structure/hBN.cif",
+      "hBN.cif"
+     ]
+    ],
+    "write": {
+     "cif2d12_options.json": "{\"dimensionality\": \"SLAB\", \"calculation_type\": \"OPT\", \"optimization_type\": \"ATOMONLY\", \"method\": \"DFT\", \"functional\": \"PBE\", \"dispersion\": true, \"basis_set\": \"POB-DZVP-REV2\", \"basis_set_type\": \"INTERNAL\", \"dft_grid\": \"LGRID\", \"use_smearing\": true, \"smearing_width\": 0.01}"
+    },
+    "look": [
+     "Aborting D12 file creation"
+    ],
+    "glob": "*.d12"
+   },
+   "before": {
+    "exit": 1,
+    "seen": [
+     true
+    ],
+    "files": []
+   },
+   "expect": {
+    "exit": 0,
+    "seen": [
+     false
+    ],
+    "files": [
+     "hBN_SLAB_OPT_symm_PBE-D3_POB-DZVP-REV2.d12"
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "a named group (--layer-group N) whose atoms are off its origin",
+   "why": "refused with the change that puts it right"
+  },
+  {
+   "site": "3D, POLYMER and MOLECULE decks",
+   "why": "unchanged"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "1.1.6 and the wave base stop with no deck (the cases' before, a9e0e6654)",
+  "commits": "test f515aa974, fixes 5f9dbf1aa and e1f4433b4; the fall-back for a group that keeps z free: tests 42de35f13, 83d700809, fix 7d25e2db2 (UXR2-y), merged in 98ef3e8b3",
+  "tests": [
+   "tests/test_uxr2_y_slab_group.py",
+   "tests/test_low_dim_symmetry.py"
+  ],
+  "sentence": "S-18"
+ }
+}

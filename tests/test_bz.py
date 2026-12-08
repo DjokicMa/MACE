@@ -16,10 +16,9 @@ import pytest
 
 from conftest import REPO_ROOT
 
-sys.path.insert(0, str(REPO_ROOT / "Crystal_d3"))
 sys.path.insert(0, str(REPO_ROOT / "Plotting"))
-import d3_band_path as kp  # noqa: E402
-import d3_bz as bz  # noqa: E402
+from mace.codes.crystal.d3 import d3_band_path as kp  # noqa: E402
+from mace.codes.crystal.d3 import d3_bz as bz  # noqa: E402
 
 pytest.importorskip("scipy")
 

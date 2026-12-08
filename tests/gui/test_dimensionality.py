@@ -81,7 +81,7 @@ def layer_vacuum_along_a():
 def test_hint_and_orientation_are_rigid():
     from mace.gui import structures as S
     for atoms, dim in ((water_monoclinic(), "MOLECULE"), (chain_triclinic(), "POLYMER"), (layer_vacuum_along_a(), "SLAB")):
-        h = S.dimensionality_hint(atoms.cell.array, atoms.positions, [True] * 3)
+        h = S.dimensionality_hint(atoms.cell.array, atoms.positions, [True] * 3, numbers=atoms.numbers)
         assert h["dim"] == dim, (dim, h)
         r = S.standardize_for_dim(atoms.numbers, atoms.positions, atoms.cell.array, [True] * 3, dim)
         assert _kabsch_rmsd(r["cart"], atoms.positions) < 1e-9

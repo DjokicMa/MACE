@@ -9,6 +9,7 @@ lighting preset sets its values (Glossy dark: a specular highlight on a black
 background), the two dropdowns combine without touching each other's keys,
 and a document saved with the old Rendering preset keeps it as its lighting.
 Real browser, software GL; Firefox or Chromium (MACE_GUI_BROWSER)."""
+import os
 import re
 import shutil
 import time
@@ -25,7 +26,7 @@ from selenium.webdriver.common.action_chains import ActionChains  # noqa: E402
 from selenium.webdriver.support.ui import Select  # noqa: E402
 
 PRESETS_JS = H.REPO_ROOT / "mace" / "gui" / "static" / "js" / "viewport" / "presets.js"
-STYLES = ["default", "vesta", "spacefill", "wireframe", "grayscale", "polyhedral", "magnetic"]
+STYLES = ["default", "vesta", "spacefill", "wireframe", "grayscale", "polyhedral", "magnetic", "cartoon"]
 LIGHTS = ["default", "flat", "publication", "presentation", "glossy"]
 
 # a final ALPHA-BETA Mulliken block for the two Si atoms of the demo single point: one up, one down
@@ -154,7 +155,7 @@ def test_one_definition_reaches_settings_server_and_docs():
     assert S._CHOICES["stylePreset"] == tuple(STYLES) + ("custom",)
     for k, v in (("renderPreset", "presentation"), ("renderPreset", "glossy"), ("stylePreset", "polyhedral"), ("atomColor", "spin")):
         assert S.check(k, v) is None, (k, v)
-    assert S.check("stylePreset", "cartoon")
+    assert S.check("stylePreset", "not-a-style")
     docs = (H.REPO_ROOT / "docs" / "gui.md").read_text()
     for _, label in lighting + styles:
         assert f"| {label} |" in docs, label
@@ -281,11 +282,16 @@ def test_polyhedral_and_wireframe_stay_responsive_on_a_3x3x3_supercell(fresh):
         H.wait(drv, "return window.__mace.viewState().displayedAtoms > 1300", 20)
         if s == "polyhedral":
             H.wait(drv, "const p = window.__mace.viewport.scene().polyhedra(); return p.count > 400", 30)
-        t = drv.execute_script("""const v = window.MACE.state.viewers['viewer-main'];
+        # the fastest of three runs: a busy machine slows some of them, a real slowdown slows all three
+        runs = [drv.execute_script("""const v = window.MACE.state.viewers['viewer-main'];
           let t0 = performance.now(); window.__mace.viewport.scene().redrawStructure(); const draw = performance.now() - t0;
           t0 = performance.now(); for (let k = 0; k < 5; k++) v.paintNow(); return {draw, paint: (performance.now() - t0) / 5};""")
-        print(s, "3x3x3", t)
-        assert t["draw"] < 1500 and t["paint"] < 500, (s, t)           # software GL on a shared machine
+                for _ in range(3)]
+        print(s, "3x3x3", runs)
+        # one run within both budgets (not the fastest draw of one run and the fastest paint of another)
+        # strict budgets only in the bench lane (MACE_GUI_BENCH=1); the default suite keeps a loose gross-regression bound
+        strict = os.environ.get("MACE_GUI_BENCH") == "1"
+        assert any(r["draw"] < (1500 if strict else 4500) and r["paint"] < (500 if strict else 1500) for r in runs), (s, runs)
         drv.execute_script("window.__mace.display.setCells(window.__mace.activeDoc(), 1)")
         time.sleep(0.6)
 
@@ -345,13 +351,13 @@ def test_magnetic_is_grayed_out_without_spins(fresh):
     open_doc(drv, "structures/MgO.cif")
     H.wait(drv, "const s = window.__mace.activeDoc().spins; return s && s.state !== 'loading'", 10)
     o = option(drv, "magnetic")
-    assert o["disabled"] and "No CRYSTAL output" in o["title"] and "unavailable" in o["text"], o
-    na = expand(drv).find_element("css selector", ".dp-style-na").text
-    assert "Magnetic" in na and "No CRYSTAL output" in na, na
+    assert o["disabled"] and o["title"] == "Needs the spin moments of a CRYSTAL run of this structure." and "unavailable" in o["text"], o
+    assert not expand(drv).find_elements("css selector", ".dp-style-na")
+    # no ALPHA-BETA block and no closed-shell header: the moments are needed (FIXW7 row 2)
     open_doc(drv, "outputs/Si_sp.out")
     H.wait(drv, "const s = window.__mace.activeDoc().spins; return s && s.state !== 'loading'", 10)
     o = option(drv, "magnetic")
-    assert o["disabled"] and "ALPHA-BETA" in o["title"], o
+    assert o["disabled"] and o["title"] == "Needs the spin moments of a CRYSTAL run of this structure.", o
 
 
 def test_styles_in_the_optimization_view(fresh):

@@ -1,9 +1,9 @@
-"""The bottom panel's Analysis tab and Inspector › 3D Overlays in a real
+"""The bottom panel's Analysis tab and Inspector › 3D overlays in a real
 browser (1.1.6): a porosity result is listed with the settings it was
 computed with, its key numbers and its per-feature table (every channel and
 pocket, whose volumes and surfaces add up to the totals), a click on a
 feature highlights and frames it, the result's actions work (show/hide,
-command line, JSON/CSV, run again, delete), the 3D Overlays section shows,
+command line, JSON/CSV, run again, delete), the 3D overlays section shows,
 restyles, makes see-through, hides and deletes each overlay on its own, and
 nothing logs an error. Screenshots (1400x900) go to MACE_GUI_SHOTS."""
 import json

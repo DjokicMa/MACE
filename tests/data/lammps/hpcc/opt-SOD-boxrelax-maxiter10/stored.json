@@ -1,0 +1,26 @@
+{
+"commands": [
+"mace convert --code lammps --batch --calc-type OPT --method-forcefield UFF4MOF --dimensionality 3 SOD.cif --lammps-box-relax --min-max-steps 10",
+"mace run --track -n 4 --scratch <base>/opt-SOD-boxrelax-maxiter10/scr SOD_ff_lmp_opt_UFF4MOF_boxrelax.lmp"
+],
+"gui": {
+"equal_to_db": 0,
+"rows": 0,
+"state": "db"
+},
+"mace_run_rc": 1,
+"mace_run_wall_s": 6.5,
+"node": "dev-amd24",
+"row": {
+"calc_type": "OPT",
+"code": "lammps",
+"code_version": "2Aug2023_update2",
+"error_type": "MIN_MAXITER",
+"flags_json": "{}",
+"status": "failed"
+},
+"run": "SOD_ff_lmp_opt_UFF4MOF_boxrelax",
+"test": "opt-SOD-boxrelax-maxiter10",
+"utc": "2026-11-13T22:14:18Z",
+"values": {}
+}

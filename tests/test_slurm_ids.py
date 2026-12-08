@@ -383,9 +383,11 @@ def test_check_queue_counts_every_task(tmp_path, monkeypatch):
     mgr, fake = _manager(tmp_path, monkeypatch, ARRAY_RECORDS, throttle={"4242": 3})
     assert mgr.check_queue() == (1, 4)
     (call,) = fake.calls("squeue")
-    assert "4242_[1,4-5%3],PENDING,N/A" in subprocess.run(
-        call["argv"], env=dict(fake.env, SLURM_BITSTR_LEN="0"),
-        capture_output=True, text=True).stdout
+    # the queue budget's snapshot (S-28): one row per array task, so no bracketed range to expand
+    assert call["argv"][:3] == ["squeue", "-a", "-u"] and call["argv"][4:] == ["-h", "-r", "-o", "%i|%T|%j"]
+    rows = subprocess.run(call["argv"], env=dict(fake.env, SLURM_BITSTR_LEN="0"),
+                          capture_output=True, text=True).stdout.splitlines()
+    assert {"4242_1|PENDING|", "4242_4|PENDING|", "4242_5|PENDING|"} <= set(rows), rows
 
 
 def test_check_queue_status_keeps_plain_rows_and_sees_bracket_tasks(tmp_path, monkeypatch):

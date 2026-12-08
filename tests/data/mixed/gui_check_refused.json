@@ -1,0 +1,70 @@
+{
+ "ok": false,
+ "error": "steps.BAND_3: BAND in CRYSTAL reads the wavefunction of a CRYSTAL SCF run, and this parent ran in QE: run an SP in CRYSTAL first. Fix: add SP@crystal before BAND_3",
+ "verdicts": {
+  "SP_2": {
+   "parent": "OPT_1",
+   "parent_code": "crystal",
+   "status": "ok",
+   "intent": {
+    "method": {
+     "method_class": "dft",
+     "name": "HSE06",
+     "rung": "hybrid",
+     "composite": null,
+     "basis": null,
+     "dispersion": "D3BJ",
+     "corrections": [],
+     "reference": [],
+     "model_artifact": null,
+     "source": "d12_constants"
+    },
+    "spin_mode": "collinear",
+    "charge": null,
+    "n_unpaired": null,
+    "kmesh": null,
+    "md": null
+   },
+   "kmesh": null,
+   "notes": [],
+   "substitutions": [],
+   "not_carried": [],
+   "refusals": [],
+   "asks": [],
+   "inserts": [],
+   "frame": null
+  },
+  "BAND_3": {
+   "parent": "SP_2",
+   "parent_code": "qe",
+   "status": "refused",
+   "intent": null,
+   "kmesh": null,
+   "notes": [],
+   "substitutions": [],
+   "not_carried": [],
+   "refusals": [
+    {
+     "reason": "BAND in CRYSTAL reads the wavefunction of a CRYSTAL SCF run, and this parent ran in QE: run an SP in CRYSTAL first",
+     "axis": "source",
+     "value": "qe",
+     "code": "crystal",
+     "category": "handoff",
+     "fix": "SP@crystal"
+    }
+   ],
+   "asks": [],
+   "inserts": [
+    "SP@crystal"
+   ],
+   "frame": null
+  }
+ },
+ "argv": [
+  "mace",
+  "workflow",
+  "--spec",
+  "SPEC",
+  "--json"
+ ]
+}

@@ -256,7 +256,7 @@ def test_settings_default_applies_live_unless_overridden(fresh):
     open_doc(drv, "real/agte.cif")
     open_doc(drv, "real/tipbo3.cif")
     # tipbo3: its own atom size
-    sec = expand(drv, "render")          # Atom Size is part of the Style (1.1.7)
+    sec = expand(drv, "render")          # Atom size is part of the Style (1.1.7)
     slider = sec.find_element("css selector", "input[data-k=atomScale]")
     drv.execute_script("arguments[0].value = 0.8; arguments[0].dispatchEvent(new Event('change', {bubbles: true}))", slider)
     time.sleep(0.5)

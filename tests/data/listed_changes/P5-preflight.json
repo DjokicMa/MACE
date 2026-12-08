@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "id": "P5-preflight",
+  "status": "listed",
+  "phase": "P5",
+  "wp": "P5-A",
+  "title": "preflight tests the site's CRYSTAL before a loaded one",
+  "what_changes": "mace preflight's search for the serial crystal (mace.codes.crystal.runtime.serial_crystal, called by preflight.find_crystal_binary) tries the CRYSTAL the job script loads before a CRYSTAL already loaded or on PATH. The change applies only when [crystal] bin_dir is not set (with bin_dir set, preflight already used that directory's crystal and nothing else) and only where a module command gives the probe a root (the job script's own module lines: module purge unless [modules] purge = false, then the site's CRYSTAL module). New order: the explicit path (--crystal-bin), $MACE_CRYSTAL_BIN, [crystal] bin_dir (its crystal or none), the job script's module root/bin/crystal, $EBROOTCRYSTAL/bin/crystal, crystal on PATH. Before, the module root came last, after $EBROOTCRYSTAL and PATH. Where the probe gives no root (no module command, as on a workstation, or the load fails), or the module's build has no serial crystal, the search goes on as before, so those machines' answers do not change.",
+  "upgrading": "`mace preflight` now checks decks with the CRYSTAL build your job scripts load (the site's CRYSTAL module) when `[crystal] bin_dir` is not set, even if another CRYSTAL is already loaded or on your `PATH`. To use another build, pass `--crystal-bin PATH` or set `MACE_CRYSTAL_BIN`.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "a",
+    "question": "B13. Unapproved 1.1.6 deck and preflight changes [S6, RW6-08] — P6-D: B2/B3 (valid `0 0 2` decks no longer refused), B5 (opt2d12 aborts on a missing basis); P5-A: preflight's CRYSTAL choice when `bin_dir` is unset …",
+    "option": "Rec: approve all, each with its corpus case list.",
+    "answered_at": "2026-10-30T15:03:05Z",
+    "answered_at_note": "exact: Marcus's message of 2026-10-30T15:03:05.660Z (\"… B14 a, …\") answered the orchestrator's list of 2026-10-30T14:29:50.183Z, whose B14 is the 1.1.6 deck and preflight changes (B2/B3, B5, preflight's CRYSTAL choice); its numbering is one above the 14:18:51Z subagent report's (the workstation's session record, to-windows/2026-10-31b/ANSWERS-2.md A2)",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row B14 (\"approve B2/B3, B5 and the preflight change (each with its corpus cases)\"); the message's B14 is audit/SUMMARY.md §1 B13 (line 79). Record check, thirteenth round (2026-10-31, MARCUS_RULINGS.md): asked whether his third-round \"a\" to B14 approved B2/B3, B5 and the preflight change, Marcus answered \"idk and idc, just go with what you think is best\"; the recorded reading stands."
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "a-loaded-and-site-module",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"loaded\": \"crysCray\", \"module\": \"present\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "crysCray is loaded ($EBROOTCRYSTAL); the job script's module load gives crysGnu",
+      "before": "crysCray",
+      "expect": "crysGnu"
+    },
+    {
+      "id": "b-path-and-site-module",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"path_crystal\": \"crysCray\", \"module\": \"present\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "crysCray's crystal is first on PATH; the job script's module load gives crysGnu",
+      "before": "crysCray",
+      "expect": "crysGnu"
+    },
+    {
+      "id": "c-loaded-no-module-command",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"loaded\": \"crysCray\", \"module\": \"absent\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "a workstation: no module command, so the job script keeps the CRYSTAL it inherits",
+      "before": "crysCray",
+      "expect": "crysCray"
+    },
+    {
+      "id": "d-loaded-module-load-fails",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"loaded\": \"crysCray\", \"module\": \"fails\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the site's module does not load here: the probe gives no root",
+      "before": "crysCray",
+      "expect": "crysCray"
+    },
+    {
+      "id": "e-bin-dir-and-loaded",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"bin_dir\": \"crysGnu\", \"loaded\": \"crysCray\", \"module\": \"present\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "[crystal] bin_dir set: its crystal, as before",
+      "before": "crysGnu",
+      "expect": "crysGnu"
+    },
+    {
+      "id": "f-mace-crystal-bin",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"mace_crystal_bin\": \"crysCray\", \"module\": \"present\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "MACE_CRYSTAL_BIN still chooses the build",
+      "before": "crysCray",
+      "expect": "crysCray"
+    },
+    {
+      "id": "g-explicit",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"explicit\": \"crysCray\", \"module\": \"present\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "--crystal-bin still chooses the build",
+      "before": "crysCray",
+      "expect": "crysCray"
+    },
+    {
+      "id": "h-gui-fast-path",
+      "kind": "constructed",
+      "call": "listed_p5_preflight:which_crystal",
+      "text": "{\"gui\": true, \"loaded\": \"crysCray\", \"module\": \"present\"}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the GUI's fast path runs no module probe and passes what it finds as --crystal-bin (not_changed)",
+      "before": "crysCray",
+      "expect": "crysCray"
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "mace/gui/preflight.py:fast_crystal",
+      "why": "the GUI starts no module probe (it can take a minute on a machine without CRYSTAL) and passes the crystal it finds as --crystal-bin, so on a cluster the GUI still prefers a loaded CRYSTAL; its result names the binary it used (open question OQ-A1)"
+    },
+    {
+      "site": "mace/submission/local_run.py:check_node",
+      "why": "mace run runs the job script, which loads the site's module itself; its checks and refusal texts are unchanged"
+    },
+    {
+      "site": "mace/submission/preflight.py:site_bin_dir_problem",
+      "why": "[crystal] bin_dir set: its crystal or a refusal, unchanged"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "refactor/117-int at a5c55bbe",
+    "premise": "RW6-08 (audit/AUD-RULINGS.md): a loaded CRYSTAL won over the site's only when [crystal] bin_dir is unset (find_crystal_binary at a5c55bbe: explicit, MACE_CRYSTAL_BIN, bin_dir, EBROOTCRYSTAL, PATH, module probe last); with bin_dir set the site already won (tests/test_preflight_site_crystal.py::test_bin_dir_without_a_serial_crystal_says_so).",
+    "step_order": "before: explicit, MACE_CRYSTAL_BIN, bin_dir, $EBROOTCRYSTAL, PATH, module probe; after: explicit, MACE_CRYSTAL_BIN, bin_dir, module probe, $EBROOTCRYSTAL, PATH",
+    "corpus": "none: the change picks an executable; no deck, output, materials.db row or golden item reads it (no tests/corpus_golden/item_*.py mentions preflight at a5c55bbe), so Marcus's 'each with its corpus cases' has an empty corpus list for this item, and the constructed machines of cases a-h stand in for it (CRT-W11 §2 item 5).",
+    "cost": "a CLI preflight with $EBROOTCRYSTAL set or crystal on PATH now spawns the module probe (one login shell per process, cached) where a module command exists; before, it did not.",
+    "probe_time": "machine W's HPCC side, a buy-in account's job on amr-163 (zen2), real Lmod, MACE_CRYSTAL_MODULE unset: runtime.crystal_root() 3.66 s then 3.39 s, CrystalBackend.runtime 3.38-3.39 s, root /opt/software-current/2023.06/x86_64/amd/zen2/software/CRYSTAL/23-intel-2023a. Machine W's Windows clone has no module command (probe not spawned). The dev-node check with another CRYSTAL loaded is P5-HPCC's."
+  }
+}

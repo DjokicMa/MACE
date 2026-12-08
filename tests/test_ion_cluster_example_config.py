@@ -16,7 +16,7 @@ import pytest
 
 from conftest import REPO_ROOT
 
-CONFIG = REPO_ROOT / "Crystal_d12" / "example_configs" / "ion_cluster_molecule.json"
+CONFIG = REPO_ROOT / "mace" / "codes" / "crystal" / "d12" / "example_configs" / "ion_cluster_molecule.json"
 
 # Li+ . H2O in a 30 A box (Li 1.2 A out of the water plane, so the only symmetry
 # is the mirror x, -y, z at y = 1/2), written in space group Pm: the two H are

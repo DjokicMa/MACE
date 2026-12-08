@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "id": "P3M-move",
+  "status": "listed",
+  "phase": "P3M",
+  "wp": "P3M-A",
+  "title": "The Crystal_d12 and Crystal_d3 scripts and data move into mace/codes/crystal; Crystal_d3/Archived is removed",
+  "what_changes": "Decision 46: the 32 modules of Crystal_d12/ and Crystal_d3/ and their data (both README.md files, basis_sets/, both example_configs/, Ghosts/, RCSR/) now live in mace/codes/crystal/d12/ and mace/codes/crystal/d3/, moved by tests/tools/move_crystal_scripts.py (imports between them rewritten; every other line kept). Each old path keeps a stand-in until after MACE 1.2.0: a bare import (`import d12_constants` with the old folder on sys.path), a dotted import (`Crystal_d12.d12_constants`) and the package import give one module object; the eight entry scripts (CRYSTALOptToD12, CrystalOutToCif, NewCifToD12, check_geometry_mismatch, d12_from_config, ion_charges, CRYSTALOptToD3, seekpath_interface) still run from their old paths and from PATH, and a copy_dependencies flat copy finds the package through MACE_HOME as before. Crystal_d3/Archived/ (old scripts and basis-set folders) is removed from the repository and stays in the git history; its Stuttgart spin-orbit ECPs (basis/sopseud/2NN.mol), which soc_ecp reads for every SOC deck, moved first to mace/codes/crystal/d12/basis_sets/sopseud/ byte for byte, so SOC decks are unchanged. mace_config.get_template_path and its three template folders (BAND_PLOT_DIR, D3_INPUT_DIR, PARAMETERS_DIR, all in Archived/; nothing called them) are removed, and the \"Templates\" row of ensure_paths_exist with them. mace_config's BASIS_SETS_DIR, RCSR_DIR and EXAMPLE_CONFIGS_DIR, and so a $MACE_HOME's basis sets, are read from mace/codes/crystal/d12/basis_sets, mace/codes/crystal/d3/RCSR and mace/codes/crystal/d3/example_configs. Decks, d3 decks and --help bytes are unchanged; the EXTERNAL basis-set prompt of cif2d12/opt2d12 shows the bundled families under their new folder (golden item 9, two cases; V1 class P3M-A(a), accepted by the orchestrator on 2026-11-04, REV-W16 re-checks one diff).",
+  "upgrading": "The `Crystal_d12/` and `Crystal_d3/` scripts and data moved to `mace/codes/crystal/d12/` and `mace/codes/crystal/d3/`, and the old paths keep working until after MACE 1.2.0; `Crystal_d3/Archived/` and `mace_config.get_template_path` are removed, and a `MACE_HOME` must point at a 1.2.0 checkout.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-29",
+    "quote": "17 this should be generalized and all crystal specific stuff move into the code spexific folders",
+    "answered_at": "2026-10-29T01:07:22.142Z",
+    "source": "~/scratch/mace-claude-scratch/audit/marcus_messages_117.md:943 (the quote) and :959 (2026-10-29T01:15:09.373Z, \"17 Yes\"); .planning/1.1.7/audit/AUD-RULINGS.md RW8-09 (the verbatim lines; the stand-ins until after 1.2.0 are the orchestrator's choice); Crystal_d3/Archived/: .planning/1.1.7/MARCUS_RULINGS.md:394, round 27 item 13, \"c\" (2026-11-03T17:22:12.810Z: remove it from the repository in W16, it stays in git history), with the orchestrator's correction of 2026-11-04 (MARCUS_RULINGS.md:416: sopseud/ moves into the d12 package data first; Marcus told, he may override)"
+  },
+  "golden": {
+    "item_09": ["cif2d12-OPT@a-basis_type=EXTERNAL", "opt2d12-SP@a-basis_keep=False"]
+  },
+  "cases": [
+    {
+      "id": "entry-help-old-path",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d12/CRYSTALOptToD12.py", "repo"],
+      "kwargs": {},
+      "note": "an entry script through its old path, PYTHONPATH unset: unchanged (the stand-in runs the package module; tests/test_moved_crystal_scripts.py part b compares the --help bytes)",
+      "before": [0, ""],
+      "expect": [0, ""]
+    },
+    {
+      "id": "entry-help-flat-copy",
+      "kind": "constructed",
+      "call": "listed_ps:launch",
+      "text": "--help",
+      "text_file": null,
+      "args": ["Crystal_d3/CRYSTALOptToD3.py", "flat+home"],
+      "kwargs": {},
+      "note": "a copy_dependencies flat copy (now of the stand-in) with MACE_HOME: unchanged",
+      "before": [0, ""],
+      "expect": [0, ""]
+    },
+    {
+      "id": "soc-ecp-folder",
+      "kind": "constructed",
+      "call": "test_moved_crystal_scripts:pin_sopseud",
+      "text": "",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the folder soc_ecp.SOPSEUD_DIR reads and the sha256 of its 82 files (names and bytes): the folder moves, the bytes do not",
+      "before": ["Crystal_d3/Archived/basis/sopseud", "21229c7edf719515820f5bd16451acf9979ef00cc60e05d6357026e80eaf738a"],
+      "expect": ["mace/codes/crystal/d12/basis_sets/sopseud", "21229c7edf719515820f5bd16451acf9979ef00cc60e05d6357026e80eaf738a"]
+    },
+    {
+      "id": "get-template-path",
+      "kind": "constructed",
+      "call": "test_moved_crystal_scripts:pin_has_name",
+      "text": "get_template_path",
+      "text_file": null,
+      "args": ["mace_config"],
+      "kwargs": {},
+      "note": "mace_config.get_template_path pointed into Crystal_d3/Archived/ and had no caller; it is removed",
+      "before": true,
+      "expect": false
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "golden items 1, 2, 3, 11, 12, item 9 but for its two EXTERNAL basis prompt cases, and item 14 (tests/test_startup_imports.py, tests/data/startup_imports.json)",
+      "why": "check runs at the base and the head on the Linux workstation: every case the same (refactor oracle); decks, d3 decks and help text are unchanged through the stand-ins and through the package"
+    },
+    {
+      "site": "the help strings naming Crystal_d12/README.md (ion_charges, NewCifToD12, CRYSTALOptToD12)",
+      "why": "help text is never rewritten (golden item 9 holds one of them); P3M-B decides (README section 6.1 Q3)"
+    },
+    {
+      "site": "Crystal_d12/_mace_path.py and Crystal_d3/_mace_path.py",
+      "why": "they stay at both old paths, unchanged: the entry stand-ins import them first (tests/test_ps_bootstrap.py)"
+    },
+    {
+      "site": "sys.path inserts and imports of the old folders outside the moved modules (mace_cli, the GUI, the workflow engine, copy_dependencies, setup_mace.py PATH lines)",
+      "why": "they reach the stand-ins; P3M-B (W20) and P3M-C1/C2 (W18, W19) move them to the package"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "base": "33c60392 (the W16 base); the cases and the goldens measured at the base and the head on the Linux workstation",
+    "codemod": "python tests/tools/move_crystal_scripts.py --apply --i-am-p3m-a, without --allow-blockers, on a clean tree; the post-move dry run reports 0 pending, 0 moves, 0 removals, 0 blockers, 0 unclassified",
+    "sopseud": "82 tracked files (67 CRLF, 14 LF, 1 none), git mv'd with their bytes; tests/test_soc_ecp.py, tests/test_soc_decks.py, tests/test_soc_audit_fixes.py pass unchanged after the relocation and after the move"
+  }
+}

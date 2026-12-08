@@ -1,0 +1,10 @@
+{
+  "files": {
+    "main.css": "./static/css/ketcher_stub.css",
+    "main.js": "./static/js/ketcher_stub.js"
+  },
+  "entrypoints": [
+    "static/css/ketcher_stub.css",
+    "static/js/ketcher_stub.js"
+  ]
+}

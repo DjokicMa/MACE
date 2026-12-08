@@ -1,0 +1,154 @@
+{
+ "schema": 1,
+ "id": "UXR2-V-lowdim-no-space-group",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "UXR2-v",
+ "title": "A slab, chain or molecule stores no space group in the materials table",
+ "what_changes": "A folder build, a build with Register off and the completion step of a tracked run stored space_group 1 for a SLAB, POLYMER or MOLECULE material (the placeholder, or the 1 the output gives for a chain or molecule). Such a material now stores NULL there (mace/database/populate_completed_jobs.py, mace/codes/crystal/formula_extractor.py update_materials_table_info, the two placeholder lines of mace/codes/crystal/properties/extractor.py); a 3D material keeps its group (diamond 227). Its layer, rod or point group is stored as before.",
+ "upgrading": "A slab, chain or molecule no longer stores space group 1, in the materials table and, for a polymer, as its `space_group_number` property; its layer, rod or point group is stored as before.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-25",
+  "quote": "1 a\n2 idk and idc, do what you think is honestly the best and most accurate, and best for end user....\n3 a\n4 b\n5 what do you think is best here, typically there is a sort of readme for a vague explanation of what a given tool is, that the agents dont have to read all raw code or scripts unless they need to use it, right similar to how plugins and such work in code harness. Though for mcp im not sure what the best practices are, please do the best \n6 a\n7 b",
+  "answered_at": "2026-11-25T15:20:00Z",
+  "question": "Seven open questions of the UI/UX step, item 6: space group 1 stored for a slab, chain or molecule",
+  "source": "Marcus Djokic, 2026-11-25 15:20Z, round 232 (MARCUS_RULINGS.md), item 6: (a), store nothing there; the Upgrading sentence approved with this answer (S-45)"
+ },
+ "golden": {
+  "item_06": [
+   "BAND@db",
+   "DOSS@db",
+   "ECH3POT3@db",
+   "FREQ@db",
+   "OPT@db",
+   "SP@db",
+   "suite__3-slab-2d__4LG_AA@db",
+   "suite__3-slab-2d__graphene@db",
+   "suite__3-slab-2d__hBN@db",
+   "suite__4-polymer-1d__polyacetylene@db",
+   "suite__5-molecule-0d__EC@db"
+  ],
+  "item_18": [
+   "BAND@sweep",
+   "DOSS@sweep",
+   "ECH3POT3@sweep",
+   "FREQ@sweep",
+   "OPT@sweep",
+   "SP@sweep",
+   "suite__3-slab-2d__4LG_AA@job",
+   "suite__3-slab-2d__4LG_AA@sweep",
+   "suite__3-slab-2d__graphene@job",
+   "suite__3-slab-2d__graphene@sweep",
+   "suite__3-slab-2d__hBN@job",
+   "suite__3-slab-2d__hBN@sweep",
+   "suite__4-polymer-1d__polyacetylene@job",
+   "suite__4-polymer-1d__polyacetylene@sweep",
+   "suite__5-molecule-0d__EC@job",
+   "suite__5-molecule-0d__EC@sweep"
+  ]
+ },
+ "cases": [
+  {
+   "id": "hbn-sp",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "3-slab-2d/hBN/SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "hBN_sp.out",
+    "material": true,
+    "register": true
+   },
+   "before": {
+    "props": {},
+    "material": [
+     "SLAB",
+     1
+    ]
+   },
+   "expect": {
+    "props": {},
+    "material": [
+     "SLAB",
+     null
+    ]
+   }
+  },
+  {
+   "id": "polyacetylene-sp",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "4-polymer-1d/polyacetylene/SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "polyacetylene_sp.out",
+    "material": true,
+    "register": true
+   },
+   "before": {
+    "props": {},
+    "material": [
+     "POLYMER",
+     1
+    ]
+   },
+   "expect": {
+    "props": {},
+    "material": [
+     "POLYMER",
+     null
+    ]
+   }
+  },
+  {
+   "id": "diamond-sp-unchanged",
+   "kind": "suite",
+   "call": "listed_uxr2_w2:extract",
+   "text": "2-dense-3d/diamond/SP",
+   "text_file": null,
+   "args": [],
+   "kwargs": {
+    "out": "diamond_sp.out",
+    "material": true,
+    "register": true
+   },
+   "before": {
+    "props": {},
+    "material": [
+     "CRYSTAL",
+     227
+    ]
+   },
+   "expect": {
+    "props": {},
+    "material": [
+     "CRYSTAL",
+     227
+    ]
+   }
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "properties rows (layer, rod and point groups)",
+   "why": "no properties row moves"
+  },
+  {
+   "site": "a CRYSTAL (3D) material",
+   "why": "case 3: its space group as before"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "v1.1.6": "b2eb67b9e:mace/database/populate_completed_jobs.py:375 \"space_group=1, # Will be updated later\"; the cases' before are the wave base's",
+  "commits": "test 06777e94e, fix f312bdb3f (UXR2-v), merged in f670a0329",
+  "tests": [
+   "tests/test_uxr2_v_registration_null.py"
+  ],
+  "sentence": "S-45"
+ }
+}

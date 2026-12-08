@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "P4-clean-steps",
+ "status": "listed",
+ "phase": "P4",
+ "wp": "P4-C1a",
+ "title": "Clean reports the steps it took",
+ "what_changes": "A13: mace.preopt.clean.clean counted every value ASE's Dynamics.irun yields, and irun yields once before the first FIRE step (ASE 3.25), so the reported steps were one more than the steps taken: a run stopped by a 200-step limit reported 201, and a structure already at its minimum reported 1. clean() now skips that first yield: steps is the number of FIRE steps taken (equal to the optimizer's nsteps), max_steps exactly when the limit stops it, 0 when nothing moved. should_stop (the GUI's cancel check and mace preopt's progress hook) is called once after each FIRE step and no longer before the first one, so the hook's 'n steps' progress text counts the same steps. The returned keys, converged, the positions and the time-limit check are unchanged.",
+ "upgrading": "Clean (the GUI's spring relaxation and `mace preopt --method springs`) now reports the number of steps it took; it reported one more (a 200-step limit showed 201).",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-10-30",
+  "quote": "a",
+  "question": "A13. GUI Clean step count.",
+  "option": "(a) report the real count, as a listed change",
+  "answered_at": "2026-10-30T15:03:05Z",
+  "source": ".planning/1.1.7/MARCUS_RULINGS.md third round row A13; .planning/1.1.7/briefs/W10/README.md §0 row A13"
+ },
+ "golden": {
+  "item_20": [
+   "SP__4LG_FSI_2x2_AA_graphene_opt_sp.cif@preopt",
+   "SP__4LG_FSI_2x2_ABAB_graphene_opt_sp.cif@preopt",
+   "SP__4LG_FSI_2x2_ABAB_opt_HSESOL3C_Attempt2_SLAB_graphene.cif@preopt",
+   "SP__4LG_FSI_TopBottom_2x2_ABAB_SLAB_OPT_graphene.cif@preopt",
+   "SP__4LG_FSI_TopMiddleBottom_2x2_ABAB_graphene_opt_sp.cif@preopt",
+   "SP__4LG_FSI_TopMiddle_2x2_ABAB_graphene_opt_sp.cif@preopt",
+   "suite__1-porous__SOD__structure__SOD.cif@preopt",
+   "suite__2-dense-3d__diamond__OPT__diamond_opt.cif@preopt",
+   "suite__3-slab-2d__4LG_AA__OPT__4LG_AA_opt.cif@preopt",
+   "suite__3-slab-2d__hBN__structure__hBN.cif@preopt",
+   "suite__4-polymer-1d__polyacetylene__structure__polyacetylene.cif@preopt",
+   "suite__5-molecule-0d__EC__OPT__EC_opt.cif@preopt"
+  ]
+ },
+ "cases": [
+  {
+   "id": "clean-c2-step-limit",
+   "kind": "constructed",
+   "call": "listed_p4_text_gui:clean_steps",
+   "text": "{\"symbols\": \"CC\", \"positions\": [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0]], \"kwargs\": {\"max_steps\": 5, \"time_limit\": 60}}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 6,
+   "expect": 5,
+   "note": "two carbon atoms 1.4 A apart, one spring; cannot reach fmax 1e-3 in 5 steps"
+  },
+  {
+   "id": "clean-c2-converged",
+   "kind": "constructed",
+   "call": "listed_p4_text_gui:clean_steps",
+   "text": "{\"symbols\": \"CC\", \"positions\": [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0]], \"kwargs\": {\"time_limit\": 60}}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 14,
+   "expect": 13,
+   "note": "the same problem converges after 13 FIRE steps"
+  },
+  {
+   "id": "clean-c2-limit-equals-steps",
+   "kind": "constructed",
+   "call": "listed_p4_text_gui:clean_steps",
+   "text": "{\"symbols\": \"CC\", \"positions\": [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0]], \"kwargs\": {\"max_steps\": 13, \"time_limit\": 60}}",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "before": 14,
+   "expect": 13,
+   "note": "a limit equal to the steps needed: converged, 13"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "mace/preopt/core.py _hook",
+   "why": "unchanged; its count now equals clean()'s steps when the limit or a cancel stops the run"
+  },
+  {
+   "site": "tests/corpus_golden/item_20.py STEP_LIMIT_COUNTS (STEPS, STEPS + 1)",
+   "why": "the harness accepts both counts (REV-W9 nit 14); not edited, the manifests move at INT"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "base": "c2060029",
+  "ase": "3.25.0: Dynamics.irun computes the forces, yields, then loops step(); nsteps += 1; yield. Measured at c2060029: the C2 problem yields 6 times for steps=5 (nsteps 5) and 14 times when it converges (nsteps 13)",
+  "before_values": "clean() at c2060029: 6 with max_steps=5, 14 converged; mace preopt c2.xyz --method springs --steps 5 --json: attempts[0].steps 6, 'stopped after 6 steps'",
+  "choice": "skip the first yield (do not count it, no should_stop call before the first step); counting opt.nsteps with should_stop still called on the first yield would report 2 for tests/gui/test_builders_api.py:579's third should_stop call (it expects 3)",
+  "t0": "tests/preopt/preopt_fixtures.py T0: Si, NaCl, MgO, Cu 1 -> 0, MgO_rattled 43 -> 42, FSI_box 120 -> 119",
+  "golden": "check of item 20 at HEAD against INT-W9's barrier run1: 12 preopt cases change, only the springs steps (report.json and the written _preopt.json: attempts[].steps, steps_taken and the summary's count): 6 corpus 4LG_FSI slabs stopped by the 200-step limit 201 -> 200; the 6 suite CIFs converged, 21 -> 20, 40 -> 39, 57 -> 56, 88 -> 87 and 1 -> 0 twice; no cell, position or energy changes"
+ }
+}

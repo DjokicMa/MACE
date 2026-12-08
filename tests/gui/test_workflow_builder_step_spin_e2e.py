@@ -4,18 +4,14 @@ goes back, and the projected SP deck in the review has no SPIN and says so in it
 import pytest
 
 import guiharness as H
-from test_workflow_builder_step_options_e2e import _click, app  # noqa: F401  (the fixture)
+import setup_dom as D
+from test_workflow_builder_step_options_e2e import _click, _line, app  # noqa: F401  (the fixture)
 
 pytestmark = pytest.mark.gui
 pytest.importorskip("selenium.webdriver")
 
-FORM = ".wfb-form[data-step='SP_2']"
-SWITCH = f"{FORM} input[data-field='spin']"
-
-
-def _row(drv, part):
-    return drv.execute_script(f"const r = document.querySelector(\"{FORM} .su-row[data-row='spin']\"); "
-                              f"const e = r && r.querySelector({part!r}); return e && e.textContent")
+SWITCH = D.wfb_control("SP_2", "spin")
+NOTE = f"{D.wfb_field('SP_2', 'spin')} [data-part='field-note']"
 
 
 def test_sp_spin_overrides_the_parents(app):
@@ -27,20 +23,20 @@ def test_sp_spin_overrides_the_parents(app):
     H.wait(drv, "return document.querySelectorAll('.wfb-chain .wfb-node').length === 2")
     _click(drv, "[data-act='next']")
     _click(drv, "[data-form='SP_2']")
-    H.wait(drv, f"return document.querySelector(\"{SWITCH}\")", 120)
+    H.wait(drv, f"return document.querySelector({SWITCH!r})", 120)
     # inherited, shown as the spin treatment, and not locked
-    assert drv.execute_script(f"const e = document.querySelector(\"{SWITCH}\"); return !e.disabled && e.checked")
-    assert _row(drv, ".su-badge") == "inherited from OPT (step 1) (spin-polarized)", _row(drv, ".su-badge")
+    assert drv.execute_script(f"const e = document.querySelector({SWITCH!r}); return !e.disabled && e.checked")
+    assert _line(drv, "SP_2", "spin") == "spin-polarized · inherited from OPT (step 1)", _line(drv, "SP_2", "spin")
     _click(drv, SWITCH)
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return !s.formBusy.SP_2 && s.draft.steps.SP_2 && s.draft.steps.SP_2.answers.spin === 'No'", 120)
-    H.wait(drv, f"const r = document.querySelector(\"{FORM} .su-row[data-row='spin'] [data-part='field-note']\"); return r", 120)
-    assert _row(drv, ".su-badge").startswith("changed from the step before (was spin-polarized)"), _row(drv, ".su-badge")
-    assert _row(drv, "[data-part='field-note']") == "starts from a fresh guess: the parent's wavefunction is spin-polarized"
+    H.wait(drv, f"return document.querySelector({NOTE!r})", 120)
+    assert _line(drv, "SP_2", "spin").startswith("No · yours (default: spin-polarized · inherited from OPT (step 1))"), _line(drv, "SP_2", "spin")
+    assert drv.execute_script(f"return document.querySelector({NOTE!r}).textContent") == "starts from a fresh guess: the parent's wavefunction is spin-polarized"
     # Reset goes back to the inherited value
-    _click(drv, f"{FORM} [data-reset='spin']")
+    _click(drv, f"{D.wfb_field('SP_2', 'spin')} .sf-reset")
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return !s.formBusy.SP_2 && !('spin' in s.draft.steps.SP_2.answers)", 120)
-    H.wait(drv, f"const e = document.querySelector(\"{SWITCH}\"); return e && e.checked", 60)
-    assert _row(drv, ".su-badge") == "inherited from OPT (step 1) (spin-polarized)"
+    H.wait(drv, f"const e = document.querySelector({SWITCH!r}); return e && e.checked", 60)
+    assert _line(drv, "SP_2", "spin") == "spin-polarized · inherited from OPT (step 1)"
     _click(drv, SWITCH)
     H.wait(drv, "const s = window.__maceWfBuilder.state(); return !s.formBusy.SP_2 && s.draft.steps.SP_2.answers.spin === 'No'", 120)
     _click(drv, "[data-act='next']")

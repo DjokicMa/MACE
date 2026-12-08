@@ -11,7 +11,7 @@ to its ZNUC (the INPUT pseudopotential's) or Z (all-electron).
 """
 import pytest
 
-import basis_library
+from mace.codes.crystal.d12 import basis_library
 
 DECK_FAMILIES = ("full.basis.triplezeta", "full.basis.doublezeta",
                  "full.basis.triplezeta.rev2022")

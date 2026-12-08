@@ -1,0 +1,35 @@
+# NiO AFM-II as NiO_afm_R-3m.mcif, written out in its rhombohedral primitive cell (the 4 atoms; a = 5.10718611 A,
+# alpha = 33.55730976 deg) with the identity only (BNS 1.1, the older spellings of the tags). The moments are
+# 1.9 muB along a + b + c (the hexagonal c): 1.9 |a| / |a + b + c| = 0.67175144 muB along each axis.
+# Made by MACE for its tests (no database file).
+data_NiO_afm_P1
+_cell_length_a    5.10718611
+_cell_length_b    5.10718611
+_cell_length_c    5.10718611
+_cell_angle_alpha 33.55730976
+_cell_angle_beta  33.55730976
+_cell_angle_gamma 33.55730976
+_space_group.magn_number_BNS 1.1
+loop_
+_space_group_symop.magn_operation_xyz
+x,y,z,+1
+loop_
+_space_group_symop.magn_centering_xyz
+x,y,z,+1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Ni1 Ni 0 0 0
+Ni2 Ni 0.5 0.5 0.5
+O1 O 0.25 0.25 0.25
+O2 O 0.75 0.75 0.75
+loop_
+_atom_site_moment_label
+_atom_site_moment_crystalaxis_x
+_atom_site_moment_crystalaxis_y
+_atom_site_moment_crystalaxis_z
+Ni1 0.67175144 0.67175144 0.67175144
+Ni2 -0.67175144 -0.67175144 -0.67175144

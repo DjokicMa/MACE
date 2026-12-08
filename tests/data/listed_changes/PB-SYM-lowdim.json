@@ -1,0 +1,329 @@
+{
+  "schema": 1,
+  "id": "PB-SYM-lowdim",
+  "status": "listed",
+  "phase": "P6",
+  "wp": "PB-SYM-a2",
+  "title": "SLAB decks in a layer group and POLYMER decks in a named rod group are held against the group's axes and origin",
+  "what_changes": "SLAB: a layer_group above 1 (named, or taken from the space group) was only range-checked and compared with the cell's lattice class, so a slab turned or shifted in the plane against the group's operators, or a z-reversing group's slab centered elsewhere than z = 0 or 1/2 of the cell, was written and CRYSTAL built another slab from it. The converter now reads the slab's layer group with spglib and compares its operators with the ones CRYSTAL applies for the named group (mace.utils.setting.LAYER_SETTING_PROVED, measured with CRYSTAL23 for all 80 groups): another group (a subgroup of the slab's own group on the right axes is written when the atoms the deck lists expand to the whole slab under the named group's operators, and refused otherwise), a turn, a shift or a plane off z = 0 and 1/2 is refused with the reason and, where it is known, the change of axes or origin that puts the slab right; a slab on the group's axes gets the deck it always got. A group missing from that table, or a spglib without layer groups, writes the deck as before with the line 'layer group N as named: MACE did not check its axes (...)'. POLYMER: a named rod_group above 1 wrote y and z as fraction x b and fraction x c, so an atom at y = -0.03 b (0.97 in the file) landed at +14.55 A. y and z are now the distances from the cell origin (the image nearest to the line y = z = 0, where CRYSTAL puts the rod's axis), and the deck is refused when the chain's axis is not there: an operator that keeps the chain's direction does not map that line onto itself, or the chain is in pieces about it (a chain on y = z = 1/2). This replaces the row 'NewCifToD12 POLYMER decks with an explicitly named rod group other than 1: the caller asserts the rod axis at the origin; the coordinates are written as given' of FP3-whole-structure's not_changed: the assertion is kept and now proved, 'written as given' is replaced.",
+  "upgrading": "A SLAB deck in a layer group and a POLYMER deck in a named rod group are now held to the group's axes and origin (a polymer's y and z as distances, one atom per symmetry orbit) and refused when the structure does not fit (some layer groups only warn), where 1.1.6 wrote a different structure.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-11-18",
+    "quote": "I approve the sentences",
+    "answered_at": "2026-11-18T19:07:53.844Z",
+    "question": "May these four fixes ship as listed changes, each with its Upgrading sentence? They change what 1.1.6 writes for CRYSTAL: (1) a CIF in a non-standard setting is written in the standard setting; (2) a CIF whose cell is larger than its group's conventional cell is written whole; (3) molecule decks and symmetry-free slab or chain decks of a symmetric CIF list every atom; (4) a slab deck in a layer group is refused when the structure is turned or shifted against the group, and a chain deck in a named rod group measures from the origin",
+    "option": "(a) approve all four (recommended); this record is sentence 4",
+    "source": "MARCUS_RULINGS.md round 164 (the four Upgrading sentences as sent to him)",
+    "addition": {
+      "quote": "9a",
+      "option": "(a) as an addition to the PB-SYM-lowdim sentence: \"A POLYMER deck in a named rod group now lists one atom per symmetry orbit of that group, checked to give the chain back; a chain whose atoms are the group's images only beyond `symmetry_tolerance` is refused with the misfit in \u00c5 (1.1.6 wrote every atom, from which CRYSTAL built extra atoms of near-duplicates).\"",
+      "source": "MARCUS_RULINGS.md round 206 (2026-11-20, ~14:40Z, machine W session f2f88604; questions file QUESTIONS_FOR_MARCUS_20261120.md), question 9 (Q6)"
+    }
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "slab-turned",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/l11_turned.cif",
+      "args": [
+        "SLAB",
+        11
+      ],
+      "kwargs": {},
+      "note": "the mirror perpendicular to b under layer group 11 (p m 1 1: the mirror perpendicular to a)",
+      "before": [
+        "SLAB",
+        11,
+        [
+          [
+            6,
+            0.171,
+            0.293,
+            11.0
+          ],
+          [
+            7,
+            0.412,
+            0.067,
+            9.4
+          ],
+          [
+            8,
+            0.733,
+            0.871,
+            10.35
+          ]
+        ]
+      ],
+      "expect": [
+        "refused",
+        "this slab is turned against the axes of"
+      ]
+    },
+    {
+      "id": "slab-shifted",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/l11_shift.cif",
+      "args": [
+        "SLAB",
+        11
+      ],
+      "kwargs": {},
+      "note": "the mirror at x = 1/4 under layer group 11, whose mirrors are at x = 0 and 1/2",
+      "before": [
+        "SLAB",
+        11,
+        [
+          [
+            6,
+            0.171,
+            0.293,
+            11.0
+          ],
+          [
+            7,
+            0.412,
+            0.067,
+            9.4
+          ],
+          [
+            8,
+            0.733,
+            0.871,
+            10.35
+          ]
+        ]
+      ],
+      "expect": [
+        "refused",
+        "this slab is shifted against the origin of"
+      ]
+    },
+    {
+      "id": "slab-off-plane",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/l61_z03.cif",
+      "args": [
+        "SLAB",
+        61
+      ],
+      "kwargs": {},
+      "note": "a p4/mmm slab centered on z = 0.3 of a 20 A cell",
+      "before": [
+        "SLAB",
+        61,
+        [
+          [
+            6,
+            0.171,
+            0.293,
+            -3.1
+          ],
+          [
+            7,
+            0.412,
+            0.067,
+            -4.6
+          ],
+          [
+            8,
+            0.733,
+            0.871,
+            -3.65
+          ]
+        ]
+      ],
+      "expect": [
+        "refused",
+        "the layer is not centered on z ="
+      ]
+    },
+    {
+      "id": "slab-standard-setting-of-group-27",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/l27_std.cif",
+      "args": [
+        "SLAB",
+        27
+      ],
+      "kwargs": {},
+      "note": "a slab in spglib's standard setting of the group CRYSTAL numbers 27 (P2mm: the twofold axis along a in CRYSTAL, along b there)",
+      "before": [
+        "SLAB",
+        27,
+        [
+          [
+            6,
+            0.171,
+            0.293,
+            0.9
+          ],
+          [
+            7,
+            0.412,
+            0.067,
+            -0.6
+          ],
+          [
+            8,
+            0.733,
+            0.871,
+            0.35
+          ]
+        ]
+      ],
+      "expect": [
+        "refused",
+        "this slab is turned against the axes of"
+      ]
+    },
+    {
+      "id": "chain-below-the-axis",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/rod3.cif",
+      "args": [
+        "POLYMER",
+        3
+      ],
+      "kwargs": {},
+      "note": "rod group 3 (P211); C at y = 0.97 (-0.03 b = -0.45 A), O at z = 0.93 (-0.07 c = -1.05 A) of a 15 A box",
+      "before": [
+        "POLYMER",
+        3,
+        [
+          [
+            6,
+            0.1,
+            14.55,
+            0.3
+          ],
+          [
+            7,
+            0.3,
+            1.2,
+            0.75
+          ],
+          [
+            8,
+            0.62,
+            0.6,
+            13.95
+          ]
+        ]
+      ],
+      "expect": [
+        "POLYMER",
+        3,
+        [
+          [
+            6,
+            0.1,
+            -0.45,
+            0.3
+          ],
+          [
+            7,
+            0.3,
+            1.2,
+            0.75
+          ],
+          [
+            8,
+            0.62,
+            0.6,
+            -1.05
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "chain-on-the-cell-center",
+      "kind": "repo",
+      "call": "listed_pb_sym:low_deck",
+      "text": null,
+      "text_file": "tests/data/sym_settings/lowdim/rod3_half.cif",
+      "args": [
+        "POLYMER",
+        3
+      ],
+      "kwargs": {},
+      "note": "the same chain on y = z = 1/2",
+      "before": [
+        "POLYMER",
+        3,
+        [
+          [
+            6,
+            0.1,
+            7.05,
+            7.8
+          ],
+          [
+            7,
+            0.3,
+            8.7,
+            8.25
+          ],
+          [
+            8,
+            0.62,
+            8.1,
+            6.45
+          ]
+        ]
+      ],
+      "expect": [
+        "refused",
+        "the chain's axis is not on the cell"
+      ]
+    }
+  ],
+  "not_changed": [
+    {
+      "site": "tests/data/sym_settings/lowdim/l11_ok.cif (layer group 11), l61_half.cif (p4/mmm centered on z = 1/2) and l<n>_cry.cif (the fifteen groups 20, 27-36, 52, 54, 62, 64 on CRYSTAL's axes)",
+      "why": "the slab has the group's operators as CRYSTAL applies them: the decks are byte-equal to the ones written before (tests/data/sym_settings/lowdim/base/)"
+    },
+    {
+      "site": "tests/data/sym_settings/lowdim/l11_higher.cif (layer group 11 named on a p m m 2 slab whose file lists group 11's two operators)",
+      "why": "the listed atoms expand to the whole slab under group 11's operators: the deck is byte-equal to the one written before (CRYSTAL built the slab from it: tests/data/sym_settings/lowdim/crystal/l11_higher.testgeom)"
+    },
+    {
+      "site": "tests/data/sym_settings/lowdim/rod3_pos.cif (a chain on the origin with no atom below it) in rod group 3",
+      "why": "the nearest image is the file's own position: the deck is byte-equal to the one written before"
+    },
+    {
+      "site": "the automatic map's refusal of a slab whose axis is off the in-plane origin (tests/data/sym_settings/lowdim/p4mm_shifted.cif)",
+      "why": "the same refusal, with its own sentence, as before"
+    },
+    {
+      "site": "POLYMER decks in rod group 1 and MOLECULE decks",
+      "why": "no axis to place: written whole where the file has them (FP3-whole-structure)"
+    },
+    {
+      "site": "which atoms a SLAB or POLYMER deck in a group above 1 lists (slab_symmetry_unique_atoms; the 3D asymmetric unit for a chain)",
+      "why": "not changed here"
+    }
+  ],
+  "parity_pins_moved": [],
+  "evidence": {
+    "v1.1.6": "the cases' before values are the decks written before this change (tests/data/sym_settings/lowdim/crystal/l11_turned.deck, l11_shift.deck, l61_z03.deck, l27_std.deck, rod3_116.deck, rod3_half_116.deck)",
+    "crystal": "tests/data/sym_settings/lowdim/crystal/runs.json: from each of those decks CRYSTAL built another structure than the CIF's; from rod3_fix (y, z from the origin), l11_ok, l61_half and the fifteen l<n>_cry decks it built the CIF's. tests/data/sym_settings/crystal_layer/: the 80 runs behind LAYER_SETTING_PROVED",
+    "golden": "no corpus CIF named _SLAB_ has a group above 1 and none is named _POLYMER_ (scanned on HPCC): no corpus id is expected to move",
+    "tests": "tests/test_low_dim_symmetry.py (cases 11-13), tests/test_core_layer_groups.py::test_crystal_built_the_orbit_of_the_proved_hall_entry",
+    "replaces": "tests/data/listed_changes/FP3-whole-structure.json, not_changed: 'NewCifToD12 POLYMER decks with an explicitly named rod group other than 1'",
+    "ruling": "Marcus, round 164 (2026-11-18), verbatim: \"I approve the sentences\""
+  }
+}

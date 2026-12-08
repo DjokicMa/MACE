@@ -990,7 +990,7 @@ def test_live_dashboard_plain_no_eager_double_render(ui):
 
 def test_uishim_fallback_regexes_consistent_and_correct(ui):
     """The inlined ``_UIShim`` markup-strip regexes (rich-absent fallback in mace_cli
-    + the 6 sub-tools) must all use ONE pattern, and that pattern must behave like
+    + the 3 sub-tools) must all use ONE pattern, and that pattern must behave like
     ui.py's canonical plain stripper ``_strip_markup``: strip [tag]/[/tag]/[/]/[#hex]
     while preserving non-tag-shaped brackets ([OK], [Errno 2], [1, 2, 3]).
 
@@ -999,10 +999,9 @@ def test_uishim_fallback_regexes_consistent_and_correct(ui):
     ``\\[/?[a-z#]...`` leaked the bare [/] close tag."""
     import re
     sources = [
+        # (the Crystal_d12/Crystal_d3 entry scripts' shims are gone: they import mace.utils.ui plainly,
+        # decision 24)
         ("mace_cli", "_MARKUP"),
-        ("Crystal_d12/CRYSTALOptToD12.py", "_TAG"),
-        ("Crystal_d12/NewCifToD12.py", "_TAG"),
-        ("Crystal_d3/CRYSTALOptToD3.py", "_TAG"),
         ("mace/workflow/planner.py", "_TAG"),
         ("mace/workflow/executor.py", "_TAG"),
         ("mace/database/interactive/interactive.py", "_TAG"),

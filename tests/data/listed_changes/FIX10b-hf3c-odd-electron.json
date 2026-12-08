@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "id": "FIX10b-hf3c-odd-electron",
+  "status": "listed",
+  "phase": "P4",
+  "wp": "FIX-W10b",
+  "title": "an odd-electron HF-3c or HFsol-3c cell with spin on is open shell (UHF), not refused",
+  "what_changes": "Crystal_d12/ion_charges.plan_charge_setup refused every odd-electron HF deck but UHF ('HF3C is closed shell and cannot hold an odd number of electrons; use UHF'). Since FIX10-planner-spin a spin-polarized HF-3c/HFsol-3c deck is written UHF before the 3c block, so with spin on (MethodInfo.spin) it now takes the SPINLOCK like UHF; spin off keeps the refusal, and RHF is refused as before. deck_method (opt2d12's charge carry, --spinlock and the ion_charges CLI) reads a deck with UHF before HF3C/HFSOL3C as open shell (spin True), where it read it closed shell. Plain HF: the planner writes UHF when spin is on, which was already accepted.",
+  "upgrading": "An odd-electron HF-3c or HFsol-3c structure with spin polarization on (a charged cell, or one given a SPINLOCK) is now written as an unrestricted UHF deck with its SPINLOCK, by `NewCifToD12` and by `opt2d12`'s charge and `--spinlock` options; it was refused as closed shell. With spin off it is still refused.",
+  "needs_approval": true,
+  "approval": {
+    "by": "Marcus Djokic",
+    "date": "2026-10-30",
+    "quote": "3 fix",
+    "question": "Planner spin bugs: HF-3c and plain HF decks from the planner are written closed shell even with spin on, against your \"spin-polarized stays default\" rule. Recommendation: fix both in the wave 10 fixes.",
+    "answered_at": "2026-10-30T20:24:02Z",
+    "source": ".planning/1.1.7/MARCUS_RULINGS.md seventh round row 3 (question as sent 2026-10-30T20:15:52Z); ORCH_DECISIONS (FIX-W10 handoff ruling 3): ion_charges accepts an odd-electron HF-3c, HFsol-3c or plain-HF cell when spin is on (UHF)"
+  },
+  "golden": {},
+  "cases": [
+    {
+      "id": "hf3c-spin-on",
+      "kind": "constructed",
+      "call": "listed_fix_w10:odd_count_hf",
+      "text": "{\"hf_method\": \"HF3C\", \"spin\": true}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "CH3 radical, HF3C with spin on: the deck is UHF + HF3C (FIX10-planner-spin), SPINLOCK 1 kept",
+      "before": "refused: HF3C is closed shell and cannot hold an odd number of electrons (9); use UHF",
+      "expect": [
+        1,
+        50
+      ]
+    },
+    {
+      "id": "hfsol3c-spin-on",
+      "kind": "constructed",
+      "call": "listed_fix_w10:odd_count_hf",
+      "text": "{\"hf_method\": \"HFSOL3C\", \"spin\": true}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "HFSOL3C with spin on",
+      "before": "refused: HFSOL3C is closed shell and cannot hold an odd number of electrons (9); use UHF",
+      "expect": [
+        1,
+        50
+      ]
+    },
+    {
+      "id": "hf3c-spin-off",
+      "kind": "constructed",
+      "call": "listed_fix_w10:odd_count_hf",
+      "text": "{\"hf_method\": \"HF3C\", \"spin\": false}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "spin off: today's refusal",
+      "before": "refused: HF3C is closed shell and cannot hold an odd number of electrons (9); use UHF",
+      "expect": "refused: HF3C is closed shell and cannot hold an odd number of electrons (9); use UHF"
+    },
+    {
+      "id": "hfsol3c-spin-off",
+      "kind": "constructed",
+      "call": "listed_fix_w10:odd_count_hf",
+      "text": "{\"hf_method\": \"HFSOL3C\", \"spin\": false}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "spin off: today's refusal",
+      "before": "refused: HFSOL3C is closed shell and cannot hold an odd number of electrons (9); use UHF",
+      "expect": "refused: HFSOL3C is closed shell and cannot hold an odd number of electrons (9); use UHF"
+    },
+    {
+      "id": "uhf-unchanged",
+      "kind": "constructed",
+      "call": "listed_fix_w10:odd_count_hf",
+      "text": "{\"hf_method\": \"UHF\", \"spin\": true}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "plain HF with spin on: the planner writes UHF (FIX10-planner-spin), accepted before and after",
+      "before": [
+        1,
+        50
+      ],
+      "expect": [
+        1,
+        50
+      ]
+    },
+    {
+      "id": "rhf-unchanged",
+      "kind": "constructed",
+      "call": "listed_fix_w10:odd_count_hf",
+      "text": "{\"hf_method\": \"RHF\", \"spin\": true}",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "an explicit RHF deck stays closed shell even with spin on (NewCifToD12 writes RHF and drops the SPINLOCK)",
+      "before": "refused: RHF is closed shell and cannot hold an odd number of electrons (9); use UHF",
+      "expect": "refused: RHF is closed shell and cannot hold an odd number of electrons (9); use UHF"
+    },
+    {
+      "id": "deck-uhf-hf3c",
+      "kind": "constructed",
+      "call": "listed_fix_w10:deck_open_shell",
+      "text": "ch3_hf3c_uhf_MOLECULE_SP_P1_HF3C_MINIX\nMOLECULE\n1\n4\n6 15.000000 15.000000 15.000000 Biso 1.000000 C\n1 16.079010 15.000000 15.000000 Biso 1.000000 H\n1 14.460510 15.934440 15.000000 Biso 1.000000 H\n1 14.460510 14.065560 15.000000 Biso 1.000000 H\nBASISSET\nMINIX\nUHF\nHF3C\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nSPINLOCK\n1 30\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the deck NewCifToD12 writes for it (run on CRYSTAL23: UNRESTRICTED OPEN SHELL); deck_method, used by opt2d12's charge carry and --spinlock, reads UHF before the 3c block as open shell",
+      "before": false,
+      "expect": true
+    },
+    {
+      "id": "deck-uhf-hfsol3c",
+      "kind": "constructed",
+      "call": "listed_fix_w10:deck_open_shell",
+      "text": "ch3_hfsol3c_uhf_MOLECULE_SP_P1_HFSOL3C_SOLMINIX\nMOLECULE\n1\n4\n6 15.000000 15.000000 15.000000 Biso 1.000000 C\n1 16.079010 15.000000 15.000000 Biso 1.000000 H\n1 14.460510 15.934440 15.000000 Biso 1.000000 H\n1 14.460510 14.065560 15.000000 Biso 1.000000 H\nBASISSET\nSOLMINIX\nUHF\nHFSOL3C\nEND\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nSPINLOCK\n1 30\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "the HFsol-3c deck (run on CRYSTAL23)",
+      "before": false,
+      "expect": true
+    },
+    {
+      "id": "deck-uhf-plain",
+      "kind": "constructed",
+      "call": "listed_fix_w10:deck_open_shell",
+      "text": "ch3_hf_uhf_MOLECULE_SP_P1_UHF_POB-TZVP-REV2\nMOLECULE\n1\n4\n6 15.000000 15.000000 15.000000 Biso 1.000000 C\n1 16.079010 15.000000 15.000000 Biso 1.000000 H\n1 14.460510 15.934440 15.000000 Biso 1.000000 H\n1 14.460510 14.065560 15.000000 Biso 1.000000 H\nBASISSET\nPOB-TZVP-REV2\nUHF\nTOLINTEG\n7 7 7 7 14\nTOLDEE\n7\nSCFDIR\nMAXCYCLE\n800\nFMIXING\n30\nDIIS\nHISTDIIS\n100\nPPAN\nSPINLOCK\n1 30\nEND\n",
+      "text_file": null,
+      "args": [],
+      "kwargs": {},
+      "note": "plain UHF deck: unchanged",
+      "before": true,
+      "expect": true
+    }
+  ],
+  "not_changed": [],
+  "parity_pins_moved": [],
+  "evidence": {
+    "manual": "CRYSTAL23 user manual: UHF p. 131 (SPINLOCK related); HF3C p. 157-158, HFSOL3C p. 162 (a pure HF calculation in MINIX/SOLMINIX; UHF is one)",
+    "hpcc": "CRYSTAL/23-intel-2023a, dev-amd20, 4 ranks, 2026-10-30: the decks above (CH3, 9 electrons, SPINLOCK 1 30) ran to 'SCF ENDED - CONVERGENCE ON ENERGY' with 'TYPE OF CALCULATION : UNRESTRICTED OPEN SHELL' and summed spin density 1.00000000: HF-3c E(AU) -39.296119142562, '+ HF-3c(v)' -39.298364780485; HFsol-3c '+ HFsol-3c' -39.296603368264; plain UHF -39.565957476648. Excerpts: .planning/1.1.7/briefs/W10/FIX-W10b.hpcc/"
+  }
+}

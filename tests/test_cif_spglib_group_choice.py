@@ -13,8 +13,8 @@ import pytest
 
 spglib = pytest.importorskip("spglib")
 pytest.importorskip("ase", reason="NewCifToD12 imports ase")
-import NewCifToD12  # noqa: E402
-from d12_constants import DEFAULT_TOLERANCES  # noqa: E402
+from mace.codes.crystal.d12 import NewCifToD12  # noqa: E402
+from mace.codes.crystal.d12.d12_constants import DEFAULT_TOLERANCES  # noqa: E402
 
 
 def _primitive_fcc(a_conv, symbols, numbers, positions):

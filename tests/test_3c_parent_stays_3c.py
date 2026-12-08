@@ -9,7 +9,7 @@ parent then asked CRYSTAL for "HSESOL3C-D3".
 import pytest
 
 from conftest import TEST_DATA
-from d12_parsers import CrystalOutputParser
+from mace.codes.crystal.d12.d12_parsers import CrystalOutputParser
 from test_numbered_calc_keeps_parent_method import _engine, _numbered, _only_deck
 
 OUT_3C = """\

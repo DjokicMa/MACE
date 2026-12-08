@@ -14,8 +14,8 @@ from collections import Counter
 
 import pytest
 
-import d12_constants as C
-from d12_writer import write_dft_section
+from mace.codes.crystal.d12 import d12_constants as C
+from mace.codes.crystal.d12.d12_writer import write_dft_section
 
 
 def _dft_keyword(functional, use_dispersion):
@@ -29,8 +29,8 @@ def _dft_keyword(functional, use_dispersion):
 # --------------------------------------------------------------------------
 
 def test_preset_levels_are_the_same_three_menu_keys():
-    assert list(C.OPT_CONVERGENCE_PRESETS) == ["1", "2", "3"]
-    assert list(C.SCF_TOLERANCE_PRESETS) == ["1", "2", "3"]
+    assert list(C.OPT_CONVERGENCE_PRESETS) == ["0", "1", "2", "3"]
+    assert list(C.SCF_TOLERANCE_PRESETS) == ["0", "1", "2", "3"]
     assert C.FREQ_SCF_LEVEL in C.SCF_TOLERANCE_PRESETS
 
 
@@ -147,7 +147,7 @@ def test_freq_template_copies_agree():
     """d12_calc_freq keeps its own FREQ_TEMPLATES, which the FREQ menu reads.
     The d12_constants copy must name the same templates, and every setting it
     holds must match; the d12_calc_freq copy only adds band-path keys."""
-    import d12_calc_freq
+    from mace.codes.crystal.d12 import d12_calc_freq
 
     assert set(C.FREQ_TEMPLATES) == set(d12_calc_freq.FREQ_TEMPLATES)
     for name, template in C.FREQ_TEMPLATES.items():

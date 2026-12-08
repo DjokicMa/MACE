@@ -1,0 +1,39 @@
+{
+  "symmetry_handling": "CIF",
+  "write_full_cell": false,
+  "validate_symmetry": false,
+  "trigonal_axes": "AUTO",
+  "origin_choice": "ALTERNATE",
+  "dimensionality": "CRYSTAL",
+  "calculation_type": "SP",
+  "method": "DFT",
+  "method_type": "DFT",
+  "functional": "HSE06-D3",
+  "dft_functional": "HSE06",
+  "dispersion": true,
+  "use_dispersion": true,
+  "basis_set_type": "INTERNAL",
+  "basis_set": "POB-TZVP-REV2",
+  "dft_grid": "XLGRID",
+  "tolerances": {
+    "TOLINTEG": "7 7 7 7 14",
+    "TOLDEE": 7
+  },
+  "spin_polarized": true,
+  "is_spin_polarized": true,
+  "spinlock": 0,
+  "smearing": null,
+  "use_smearing": false,
+  "smearing_width": 0.0,
+  "scf_settings": {
+    "method": "DIIS",
+    "maxcycle": 800,
+    "fmixing": 30,
+    "ppan": true,
+    "biposize": 110000000,
+    "exchsize": 110000000
+  },
+  "scf_method": "DIIS",
+  "scf_maxcycle": 800,
+  "fmixing": 30
+}

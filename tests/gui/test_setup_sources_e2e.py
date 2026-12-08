@@ -3,11 +3,11 @@
 Through the real `mace gui` with the fake SLURM on its PATH, in Firefox and
 Chromium at 100 % and 110 % browser zoom:
 
-* .out -> Setup -> Submit: the Explorer's Set Up Calculation on a finished
+* .out -> Setup -> Submit: the Explorer's Calculation Setup… on a finished
   run; Setup names the parent (.out) its values come from; the sidebar's
-  Submit… writes the deck (Save with Write decks now) and opens the Submit
+  Submit… writes the deck (as Write Input does) and opens the Submit
   dialog on that deck; nothing is submitted until the dialog's own Submit.
-* .d12 -> Setup -> Batch: the Explorer's Set Up Calculation on a deck (mace
+* .d12 -> Setup -> Batch: the Explorer's Calculation Setup… on a deck (mace
   opt2d12 --d12-file); the sidebar's Batch Prepare + Submit… opens Batch
   Setup on the deck's folder with the decks filter, the calculation and the
   deck as the representative; written with --d12-file, then submitted.
@@ -121,12 +121,26 @@ def explorer_row(drv, path):
     return drv.find_element("css selector", f'#file-list .file[data-path="{path}"]')
 
 
-def set_up_from_explorer(drv, path):
+def listed(drv, base, path):
+    """The Explorer lists the path's folder as the server does, its rows' details (formula, atom count: a row they do
+    not fit gets a second line) in: each answer draws the rows again, and a later one may move them."""
+    folder = path.rpartition("/")[0] + "/"
+    files = [f["path"] for f in U.req(base, "api/files")[2]["files"] if f["path"].startswith(folder)]
+    with_details = [p for p in U.req(base, "api/files?details=1")[2].get("details", {}) if p.startswith(folder)]
+    H.wait(drv, """const d = window.MACE.state.details || {};
+        return arguments[0].every((p) => !!document.querySelector(`#file-list .file[data-path="${p}"]`))
+          && arguments[1].every((p) => p in d)""", 60, files, with_details)
+
+
+def set_up_from_explorer(drv, path, base=None):
     el = explorer_row(drv, path)
+    if base is not None:
+        listed(drv, base, path)
+        el = explorer_row(drv, path)
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", el)
-    ActionChains(drv).context_click(el).perform()
+    ActionChains(drv).context_click(explorer_row(drv, path)).perform()
     H.wait(drv, "return !!document.querySelector('.menu[aria-label=\"Explorer menu\"]')", 10)
-    drv.execute_script("[...document.querySelectorAll('.menu .menu-item')].find((b) => b.querySelector('.lbl').textContent === 'Set Up Calculation').click()")
+    drv.execute_script("[...document.querySelectorAll('.menu .menu-item')].find((b) => b.querySelector('.lbl').textContent === 'Calculation Setup…').click()")
     H.wait(drv, "return !!document.querySelector('#inspector .setup')", 30)
     wait_ready(drv)
 
@@ -170,13 +184,13 @@ def test_out_setup_submit(session, browser, zoom):
     U.reset(drv, round(W / zoom), round(HT / zoom))
     session.fake.log_file.write_text("")
     folder = case_folder(session, browser, zoom, "out")
-    set_up_from_explorer(drv, f"{folder}/Si_sp.out")
+    set_up_from_explorer(drv, f"{folder}/Si_sp.out", session.base)
     st = drv.execute_script("const s = window.__mace.setup.state(); return {mode: s.mode, calc: s.calc}")
     assert st == {"mode": "opt2d12", "calc": "SP"}
-    # where the values come from: the parent .out, named in step 1 and on each field
+    # where the values come from: the parent .out, named in step 1, and on each field its .d12 (beside it)
     assert "Si_sp.out" in text(drv, "#inspector .su-parent")
-    badge = text(drv, "#inspector [data-field=functional] .su-badge")
-    assert badge == "from parent .out", badge
+    badge = text(drv, '#inspector .sf-field[data-key="functional"] > .sf-meta')
+    assert badge == "Default PBE0 · parent deck", badge
     # the sidebar's two buttons, whole and inside the window
     btns = fits(drv, '#inspector .su-foot [data-act="submitNow"], #inspector .su-foot [data-act="batchNow"]')
     assert [b[0] for b in btns] == ["Submit…", "Batch Prepare + Submit…"], btns
@@ -207,7 +221,7 @@ def test_d12_setup_batch(session, browser, zoom):
     U.reset(drv, round(W / zoom), round(HT / zoom))
     session.fake.log_file.write_text("")
     folder = case_folder(session, browser, zoom, "d12")
-    set_up_from_explorer(drv, f"{folder}/Si_sp.d12")
+    set_up_from_explorer(drv, f"{folder}/Si_sp.d12", session.base)
     st = drv.execute_script("const s = window.__mace.setup.state(); return {mode: s.mode, calc: s.calc, cmd: s.result.command}")
     assert st["mode"] == "opt2d12" and st["calc"] == "SP"
     assert "--d12-file" in st["cmd"], st
@@ -217,7 +231,7 @@ def test_d12_setup_batch(session, browser, zoom):
     why = drv.execute_script("return document.querySelector('#inspector .su-calc [data-calc=BAND]').title")
     assert why == "Needs a finished OPT or SP output (.out); this is a deck", why
     assert "Si_sp.d12" in text(drv, "#inspector .su-parent")
-    assert text(drv, "#inspector [data-field=functional] .su-badge") == "from parent .d12"
+    assert text(drv, '#inspector .sf-field[data-key="functional"] > .sf-meta') == "Default PBE0 · parent deck"
     drv.find_element("css selector", "#inspector .su-calc [data-calc='OPT']").click()
     H.wait(drv, "const s = window.__mace.setup.state(); return s.calc === 'OPT' && s.result && !s.busy && !s.pendingRun", 180)
     shot(drv, zoom, f"d12_setup_{browser}")
@@ -228,7 +242,7 @@ def test_d12_setup_batch(session, browser, zoom):
     assert drv.execute_script("return document.querySelector('#batch-host input[name=bat-filter]:checked').value") == "d12"
     assert drv.execute_script("return document.querySelector('#batch-host [data-b=calc]').value") == "OPT"
     drv.find_element("css selector", '#batch-host [data-go="settings"]').click()
-    H.wait(drv, "return !!document.querySelector('#batch-host [data-part=fields]')", 180)
+    H.wait(drv, "return !!document.querySelector('#batch-host [data-part=cry-form] .sf-field')", 180)
     assert drv.execute_script("return document.querySelector('#batch-host [data-b=rep]').value") == f"{folder}/Si_sp.d12"
     drv.find_element("css selector", '#batch-host [data-go="preview"]').click()
     H.wait(drv, "return document.querySelectorAll('#batch-host [data-part=plan] tbody tr').length === 2", 300)
@@ -280,15 +294,15 @@ def test_unfinished_out_shows_the_clis_warning_and_network_mode_refuses_submit(s
 
 
 def test_a_low_dimensional_deck_says_to_use_its_run_as_the_viewer_does(session):
-    """The 1.1.5 viewer draws no SLAB, POLYMER or MOLECULE deck (it names the run's .out instead), so
-    Set Up Calculation on one says the same; Batch Setup takes such decks (test_setup_sources_api.py)."""
+    """The example SLAB deck (layer group 80) is read since LG, so Calculation Setup… on it opens Setup as on
+    any deck, with no refusal; Batch Setup takes such decks (test_setup_sources_api.py)."""
     drv = session.at(BROWSERS[0], 1.0)
     U.reset(drv, W, HT)
     el = explorer_row(drv, "outputs/graphene_slab_sp.d12")
     drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", el)
     ActionChains(drv).context_click(el).perform()
     H.wait(drv, "return !!document.querySelector('.menu[aria-label=\"Explorer menu\"]')", 10)
-    drv.execute_script("[...document.querySelectorAll('.menu .menu-item')].find((b) => b.querySelector('.lbl').textContent === 'Set Up Calculation').click()")
-    H.wait(drv, "return [...document.querySelectorAll('#toasts > *, .notice, [role=alert]')].some((t) => /SLAB deck/.test(t.textContent))", 30)
+    drv.execute_script("[...document.querySelectorAll('.menu .menu-item')].find((b) => b.querySelector('.lbl').textContent === 'Calculation Setup…').click()")
+    H.wait(drv, "return !!document.querySelector('#inspector .setup')", 30)
     msg = drv.execute_script("return [...document.querySelectorAll('#toasts > *, .notice, [role=alert]')].map((t) => t.textContent).find((t) => /SLAB deck/.test(t))")
-    assert "graphene_slab_sp.out" in msg, msg
+    assert not msg, msg

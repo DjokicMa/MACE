@@ -26,6 +26,10 @@ def _env(tmp_path, sacct_state):
     (bindir / "squeue").write_text("#!/bin/bash\necho 'JOBID,STATE,START'\n")
     (bindir / "sacct").write_text(f"#!/bin/bash\necho '{sacct_state}'\n")
     (bindir / "sbatch").write_text("#!/bin/bash\necho 'Submitted batch job 1'\n")
+    # SLURM's third tool, by which MACE knows SLURM is here (scheduler/slurm.py TOOLS): it answers as a controller
+    # that cannot be reached (common §5.3 b: without it `auto` takes MACE's local queue)
+    (bindir / "scontrol").write_text("#!/bin/bash\necho 'scontrol: error: Unable to contact slurm controller' >&2\n"
+                                     "exit 1\n")
     for f in bindir.iterdir():
         f.chmod(0o755)
     env = dict(os.environ)

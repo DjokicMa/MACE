@@ -94,8 +94,7 @@ def test_corpus_slab_without_inversion(tmp_path):
 
 def test_time_reversal_half_keeps_a_path_without_copies():
     import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Crystal_d3"))
-    from d3_kpoints import chain_path_in_zone, time_reversal_half
+    from mace.codes.crystal.d3.d3_kpoints import chain_path_in_zone, time_reversal_half
     path = [[0, 0, 0, 0.5, 0, 0], [0.5, 0, 0, 0.5, 0.5, 0]]
     assert time_reversal_half(path, ["GAMMA", "X", "S"]) == (path, ["GAMMA", "X", "S"])
     assert time_reversal_half(path + [[0, 0, 0, -0.5, 0, 0]], ["GAMMA", "X", "S", "|", "GAMMA", "X'"]) == \
