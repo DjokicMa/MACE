@@ -91,7 +91,7 @@ Many settings can be set to "auto" for dynamic calculation based on each materia
 - Fermi energy is extracted from each material's output file (the SCF's, else a BAND or DOSS run
   of the same SCF beside it); without a trustworthy one the deck is refused with the reason
 - Chemical potential range (and the `tdf_range`) is recalculated for each material
-- The NEWK k mesh is the Standard k spacing (`k_resolution`, see [Crystal_d3/README.md](../README.md))
+- The NEWK k mesh is the Standard k spacing (`k_resolution`, see [mace/codes/crystal/d3/README.md](../README.md))
 
 ## Creating Custom Configurations
 

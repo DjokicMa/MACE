@@ -795,7 +795,7 @@ reads with underscores in place of its hyphens (the spelling `mace convert`
 used before 1.2.0), so older scripts keep working; this guide writes the hyphen
 form.
 
-More: [Crystal_d12/README.md](../mace/codes/crystal/d12/README.md).
+More: [mace/codes/crystal/d12/README.md](../mace/codes/crystal/d12/README.md).
 
 **Other codes.** `mace convert --help` lists the other codes under `--code`,
 each under its category (`Plane waves (DFT): qe = Quantum ESPRESSO`, `Classical
@@ -1300,7 +1300,7 @@ an hour. After the run, the transport plot
 Standard IS of the cell, or a 300 K Lorenz number in the bands more than 30%
 from Sommerfeld's 2.44e-8 W Ω/K².
 
-More: [Crystal_d3/README.md](../mace/codes/crystal/d3/README.md).
+More: [mace/codes/crystal/d3/README.md](../mace/codes/crystal/d3/README.md).
 
 ### mace opt2cif
 
@@ -1845,7 +1845,7 @@ mace plotting [MODE] [FILE ...] [-d DIR] [-o DIR] [options]
 | `--fermi-shift EV` | Band and DOS: move the energies by −EV, so the energy EV above E<sub>F</sub> is the reference (the GUI's Fermi shift: the dotted line and the window stay where they are). The axis title reads E − (E<sub>F</sub> + EV) (or E<sub>vac</sub>); default 0 |
 | `--alpha A` | Band line opacity, matplotlib; below 1 overlapping bands stack darker (default 1) |
 | `--no-gaps` | matplotlib: remove the gaps at k-path discontinuities (a jump's two labels share one tick, "H\|P", either way) |
-| `--band-path FILE` | Band and `--bz`: plot along an edited k-path (JSON `band_path`, as `mace gui`'s k-path editor and `mace opt2d3` write it: Crystal_d3/README.md) |
+| `--band-path FILE` | Band and `--bz`: plot along an edited k-path (JSON `band_path`, as `mace gui`'s k-path editor and `mace opt2d3` write it: [mace/codes/crystal/d3/README.md](../mace/codes/crystal/d3/README.md)) |
 | `--partner FILE` | `--band-dos` with one FILE: the run's other half from another folder (the DOS of a band FILE, the band structure of a DOS FILE), as `mace gui`'s Add DOS… and Add Band…. A different formula (from the runs' outputs) is refused; a different cell or Fermi level is a warning, and the DOS is then drawn on the band run's Fermi level. `--phonon-band-dos`: the phonon DOS of a phonon dispersion FILE (or the reverse), as Add Phonon DOS… and Add Phonon Bands…; a different formula or supercell (SCELPHONO, from the runs' outputs or `.d12`) is refused, and so is an electronic half with a phonon one |
 | `--projection TYPE` | DOS, matplotlib: both, total, orbital or tm_orb (default: the projections of `--dos-colors`, as the GUI) |
 | `--no-composition` | DOS: no VB/CB composition labels |
@@ -2890,7 +2890,7 @@ mace ions d12s/li_ec2.d12 --ion-charges auto -o charged/
 mace ions cell.d12 --net-charge -1 -o charged/
 ```
 
-More: [Crystal_d12/README.md](../mace/codes/crystal/d12/README.md) ("Charged systems
+More: [mace/codes/crystal/d12/README.md](../mace/codes/crystal/d12/README.md) ("Charged systems
 and ion clusters").
 
 ### mace tau
@@ -3869,7 +3869,7 @@ SMEAR. So for a metal or a small-gap system:
 Other keys: `"soc_fmixing": N` (default 50; 80 for a GUESSPSO restart),
 `"soc_guess": "guesspso" | "guesspnoso"` (a 2c restart from the parent's
 `.f9`, opt2d12 only). SPIN is accepted and has no effect in a 2c run. The
-full reference is [Crystal_d12/README.md, soc_ecp.py](../mace/codes/crystal/d12/README.md#soc_ecppy).
+full reference is [mace/codes/crystal/d12/README.md, soc_ecp.py](../mace/codes/crystal/d12/README.md#soc_ecppy).
 
 ## Site settings (`mace site`, site.toml)
 

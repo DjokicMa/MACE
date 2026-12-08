@@ -15,8 +15,8 @@ for everything MACE runs or bundles; cite the ones you used.
   doi:10.1021/acs.jctc.2c00958.
 - **Basis sets and functionals**: the papers of the basis set family and the
   functional you chose (the pob-TZVP and pob-TZVP-rev2 references are in
-  [Crystal_d12/README.md](../mace/codes/crystal/d12/README.md) and
-  [Crystal_d12/basis_sets/PROVENANCE.md](../mace/codes/crystal/d12/basis_sets/PROVENANCE.md)).
+  [mace/codes/crystal/d12/README.md](../mace/codes/crystal/d12/README.md) and
+  [basis_sets/PROVENANCE.md](../mace/codes/crystal/d12/basis_sets/PROVENANCE.md)).
 
 ## Quantum ESPRESSO and LAMMPS
 

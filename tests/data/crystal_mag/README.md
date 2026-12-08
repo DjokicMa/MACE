@@ -1,4 +1,4 @@
-# CRYSTAL NiO with starting spins from CIF site labels (MACE 1.1.7 validation, MSU HPCC, 2026-11-16)
+# CRYSTAL NiO with starting spins from CIF site labels (MACE 1.2.0 development validation, MSU HPCC, 2026-11-16)
 
 The two decks `mace convert` wrote from `tests/data/mcif/NiO_afm.cif` (copied as `m117qm_<test>.cif`) with the
 options of `handoff_in.options_for` for an SP (MACE's CRYSTAL default: HSE06-D3, POB-TZVP-REV2, spin-polarized; MACE's

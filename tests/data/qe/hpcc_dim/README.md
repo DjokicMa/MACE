@@ -1,4 +1,4 @@
-# Real pw.x runs of molecules, ESM slabs and charged cells through MACE on MSU HPCC (MACE 1.1.7, 2026-11-15)
+# Real pw.x runs of molecules, ESM slabs and charged cells through MACE on MSU HPCC (MACE 1.2.0 development, 2026-11-15)
 
 Every folder here is one run made through MACE itself: the input written by `mace convert --code qe --batch
 <structure> ...` (one hand-edited input, named below), run by `mace run --track -n 8 <input>` on a development node

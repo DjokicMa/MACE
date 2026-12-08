@@ -1,4 +1,4 @@
-# Real pw.x runs through MACE on MSU HPCC (MACE 1.1.7 validation, 2026-11-13)
+# Real pw.x runs through MACE on MSU HPCC (MACE 1.2.0 development validation, 2026-11-13)
 
 Every folder here is one run made through MACE itself, not a hand-written pw.x command: the input written by
 `mace convert --code qe --batch <structure> ...` (or a hand-written input where named), run by

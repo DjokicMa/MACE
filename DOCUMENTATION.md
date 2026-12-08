@@ -9,7 +9,15 @@
 
 ## Repository Overview
 
-MACE (Mendoza Automated CRYSTAL Engine) is a scientific computing toolkit for **CRYSTAL** quantum chemistry software workflows. CRYSTAL is used for periodic and molecular calculations of electronic structure, properties, and materials science applications. The codebase provides automation scripts, utilities, and analysis tools for the entire CRYSTAL computational workflow on SLURM HPC clusters.
+MACE (Mendoza Automated CRYSTAL Engine) is a scientific computing toolkit for **CRYSTAL** quantum chemistry software workflows. CRYSTAL is used for periodic and molecular calculations of electronic structure, properties, and materials science applications. The codebase provides automation scripts, utilities, and analysis tools for the entire CRYSTAL computational workflow on HPC clusters. Since 1.2.0 MACE also runs Quantum ESPRESSO and LAMMPS ([docs/QE.md](docs/QE.md), [docs/LAMMPS.md](docs/LAMMPS.md)), and a workflow's steps can run in different codes ([docs/workflows.md](docs/workflows.md)).
+
+**What this file is for.** It explains how MACE's CRYSTAL machinery works
+inside: `mace run`, job arrays, the workflow manager, the queue manager and
+its completion callbacks, recovery, the database and file storage, and the
+repository's layout. It is not the user guide: the guides are in `docs/`
+(the [README's Documentation list](README.md#documentation)), every command
+and option is in [docs/cli.md](docs/cli.md), and installation is in
+[INSTALLATION.md](INSTALLATION.md).
 
 ## Installation and Setup
 
@@ -58,36 +66,34 @@ MACE/
 ├── activate_mace.sh           # Environment activation script
 │
 ├── mace/                      # Core MACE automation framework
-│   ├── README.md              # MACE-specific documentation
+│   ├── README.md              # The package, folder by folder
+│   ├── codes/                 # The code registry; crystal/, qe/, lammps/ (one package per code)
+│   │   └── crystal/
+│   │       ├── d12/           # D12 decks: NewCifToD12.py, CRYSTALOptToD12.py, README.md, basis_sets/, example_configs/
+│   │       └── d3/            # D3 property decks: CRYSTALOptToD3.py, d3_kpoints.py, README.md, example_configs/
 │   ├── workflow/              # Workflow planning and execution
 │   ├── queue/                 # HPC queue management
 │   ├── database/              # Material tracking database
-│   ├── submission/            # SLURM job submission
+│   ├── submission/            # Job scripts, site settings and submission
 │   ├── recovery/              # Error detection and recovery
+│   ├── magnetic/              # Magnetic orderings (collinear spin orderings)
+│   ├── builder/               # `mace build`: the Builder
 │   ├── plotting/              # `mace plotting` (band/DOS/structure/cube/FREQ/IR/Raman)
 │   ├── gui/                   # `mace gui`: the MACE GUI in your browser
+│   ├── mcp_server/            # `mace mcp`: tools over the Model Context Protocol
 │   ├── preopt/                # `mace preopt`, `mace mlip`: starting geometries
 │   ├── cluster/               # `mace cluster`: SLURM nodes, limits, quotas, job progress
 │   ├── defects/               # `mace defects`: point-defect deck sets and analysis
 │   ├── phonopy_bridge/        # phonons through phonopy (opt2d12 PHONOPY, `mace analyze phonopy`)
 │   └── utils/                 # Analysis, themed terminal UI, utility tools
+│                              # (mace/README.md lists the other folders)
 │
-├── docs/                      # Guides (gui.md, cli.md, builder.md, QE.md, LAMMPS.md, workflows.md, schedulers.md, versions.md, preopt.md, defects/, citations.md, developer/) and the logo (logo/)
-├── examples/gui/              # The MACE GUI's example folder
+├── docs/                      # Guides (gui.md, cli.md, builder.md, QE.md, LAMMPS.md, workflows.md, schedulers.md, versions.md, mcp.md, preopt.md, analysis.md, properties.md, calculators.md, defects/, citations.md, developer/) and the logo (logo/)
+├── examples/                  # gui/ (the MACE GUI's example folder), suite/ (`mace examples`), workflows/
 ├── scripts/                   # mace gui connect for computers without MACE (bash, PowerShell)
 ├── tests/                     # The test suite (pytest)
 │
-├── Crystal_d12/               # D12 input file generation
-│   ├── README.md              # D12 tools documentation
-│   ├── NewCifToD12.py         # CIF to D12 converter
-│   ├── CRYSTALOptToD12.py     # Generate D12 from optimized structures
-│   └── example_configs/       # Pre-configured calculation settings
-│
-├── Crystal_d3/                # D3 property calculation generation
-│   ├── README.md              # D3 tools documentation
-│   ├── CRYSTALOptToD3.py      # Generate property calculations
-│   ├── d3_kpoints.py          # K-point path generation
-│   └── example_configs/       # Property calculation templates
+├── Crystal_d12/, Crystal_d3/  # The old paths of mace/codes/crystal/d12/ and d3/; they keep working until after MACE 1.2.0
 │
 └── code/                      # Legacy scripts (preserved for compatibility)
     ├── Check_Scripts/         # Status checking utilities
@@ -700,7 +706,7 @@ python -c "import numpy, matplotlib, ase, spglib, seekpath, rich, yaml, pandas, 
 
 The codebase is organized into distinct workflow stages:
 
-1. **Input Preparation** (`Crystal_d12/`)
+1. **Input Preparation** (`mace/codes/crystal/d12/`)
    - Convert CIF files to CRYSTAL .d12 format
    - Add ghost atoms for surface calculations
    - Extract optimized geometries from completed calculations
@@ -713,12 +719,12 @@ The codebase is organized into distinct workflow stages:
    - **Automated error recovery** - Configurable fixes for common errors
    - **Workflow automation** - OPT → SP → BAND/DOSS/TRANSPORT/CHARGE+POTENTIAL progression
 
-3. **Status Monitoring** (`Check_Scripts/`)
+3. **Status Monitoring** (`code/Check_Scripts/`)
    - Categorize job completion status based on CRYSTAL error patterns
    - Automatically sort completed/errored jobs into organized folders
    - Fix common input errors (e.g., SHRINK parameters)
 
-4. **Input Generation** (`Crystal_d3/`)
+4. **Input Generation** (`mace/codes/crystal/d3/`)
    - Generate DOS, band structure, transport, and charge density/potential input files
    - Template-based creation using crystal symmetry information
    - Basis set management for different calculation types
@@ -733,7 +739,7 @@ The codebase is organized into distinct workflow stages:
    - Automated phonon band structure plotting from f25 files
    - Crystal symmetry analysis and labeling utilities
 
-6. **Workflow Manager** (`mace/run_workflow.py`)
+6. **Workflow Manager** (`mace/run_mace.py`, `mace workflow`)
    - Complete end-to-end workflow planning and execution system
    - Interactive configuration with three customization levels
    - Integration with all existing tools (NewCifToD12.py, CRYSTALOptToD12.py, etc.)
@@ -807,7 +813,9 @@ library file per family, read by `mace/codes/crystal/d12/basis_library.py`:
 ### HPC Environment Requirements
 
 - **SLURM** workload manager with `squeue`, `sbatch`, `scancel`
-- **CRYSTAL17/23** quantum chemistry software
+  (PBS Pro, OpenPBS and Torque: [docs/schedulers.md](docs/schedulers.md))
+- **CRYSTAL17/23** quantum chemistry software (Quantum ESPRESSO and LAMMPS:
+  [INSTALLATION.md](INSTALLATION.md#quantum-espresso-and-lammps))
 - **Intel MPI** runtime environment
 - **Module system** for software environment management
 - High-performance scratch storage with InfiniBand interconnect
@@ -832,7 +840,7 @@ Scripts implement multiple layers of fault tolerance:
 
 ## Workflow Manager
 
-The workflow manager (`mace/run_workflow.py`) provides a unified interface for planning and executing complex CRYSTAL calculation workflows. It integrates all existing tools into a cohesive, user-friendly system.
+The workflow manager (`mace/run_mace.py`, run as `mace workflow`) provides a unified interface for planning and executing complex CRYSTAL calculation workflows. It integrates all existing tools into a cohesive, user-friendly system.
 
 ### Core Components
 
@@ -853,7 +861,7 @@ The workflow manager (`mace/run_workflow.py`) provides a unified interface for p
   - Progress monitoring and error recovery
   - File organization and cleanup
 
-#### **3. Main Interface (`run_workflow.py`)**
+#### **3. Main Interface (`mace workflow`, `mace/run_mace.py`)**
 - **Purpose**: User-friendly entry point for all workflow operations
 - **Modes**:
   - `--interactive`: Full interactive planning
@@ -1161,8 +1169,7 @@ workflow_instances: # Active workflow state tracking
 ```
 
 #### **Configuration Files**
-- **`recovery_config.yaml`**: Error recovery strategies and retry policies
-- **`workflows.yaml`**: Workflow definitions and resource requirements
+- **`mace/config/recovery_config.yaml`**: Error recovery strategies and retry policies
 - **`materials.db`**: SQLite database for material tracking
 - **`structures.db`**: ASE database for atomic structure storage
 

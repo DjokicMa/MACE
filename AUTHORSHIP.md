@@ -19,7 +19,7 @@ This document provides authorship attribution for the MACE (Mendoza Automated CR
 
 ## Detailed Script Attribution
 
-### Crystal_d12/
+### mace/codes/crystal/d12/ (formerly Crystal_d12/)
 
 #### Marcus Djokic
 **Core Modules:**
@@ -54,7 +54,7 @@ This document provides authorship attribution for the MACE (Mendoza Automated CR
 #### Mixed Attribution
 - `CRYSTALOptToD12.py` (original) - Prior contributions from Wangwei Lan, Kevin Lucht, Danny Maldonado, Marcus Djokic
 
-### Crystal_d3/
+### mace/codes/crystal/d3/ (formerly Crystal_d3/)
 
 #### Marcus Djokic
 - `CRYSTALOptToD3.py` - Main D3 generation script

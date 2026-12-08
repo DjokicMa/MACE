@@ -1,7 +1,7 @@
 # tests/data/db_record
 
 `ids_m_p1.json`: the materials and calculations of a folder build of the example suite made with the material-id
-rule of the 1.1.7 development tree before the fix that files a material's CPHF, ELASTIC, EOS, QHA and phonon runs
+rule of the MACE 1.2.0 development tree before the fix that files a material's CPHF, ELASTIC, EOS, QHA and phonon runs
 under it (26 materials for the 8 systems of `examples/suite/README.md`, 63 calculations). Each material keeps its
 formula, space group, dimensionality and its calculations' types and files (paths relative to the suite folder).
 

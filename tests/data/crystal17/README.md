@@ -18,8 +18,8 @@ with the reason for every difference; `MANIFEST.json` holds the sha256 of every 
   FREQ, PHONON_BAND and PHONON_DOS (7 h, 3.5 h and 3.5 h with CRYSTAL23 on 16 cores, too long for a
   development node) as `mace submit` SLURM jobs of 16 ranks on 2026-11-04 and 05. Node, date and wall time
   of each run are in `MANIFEST.json` (`runs`).
-- **Approval:** Marcus Djokic, 2026-10-28 (decision 36): "i approve" (every 1.1.7 HPCC test run within the
-  usual limits); 2026-10-08: "I give full permission to run real job tests"; 2026-10-22: "let the example
+- **Approval:** Marcus Djokic, 2026-10-28 (decision 36): "i approve" (every HPCC test run of MACE 1.2.0 development
+  within the usual limits); 2026-10-08: "I give full permission to run real job tests"; 2026-10-22: "let the example
   suit know if it needs to run quicker things, mace run might be better to avoid the slurm queues";
   2026-11-04 (the three SLURM jobs): "you can run stuff on [account] if needed, so for question 1 goa ahead /
   For Q2, ok to run stuff".

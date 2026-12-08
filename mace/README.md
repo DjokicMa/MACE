@@ -12,14 +12,14 @@
 </p>
 
 <p align="center">
-  <strong>Automation toolkit for CRYSTAL quantum chemistry workflows</strong>
+  <strong>Automation toolkit for CRYSTAL, Quantum ESPRESSO and LAMMPS workflows</strong>
 </p>
 
 ---
 
 ## Overview
 
-MACE (Mendoza Automated CRYSTAL Engine) is an automation framework for quantum chemistry calculations using the CRYSTAL software package. It provides end-to-end workflow management, from structure preparation to property analysis, with automated error recovery and HPC integration.
+MACE (Mendoza Automated CRYSTAL Engine) is an automation framework for calculations with CRYSTAL and, since 1.2.0, Quantum ESPRESSO and LAMMPS. It provides end-to-end workflow management, from structure preparation to property analysis, with automated error recovery and HPC integration. This page describes the `mace` package; the user guides are in [docs/](../docs/) ([README](../README.md#documentation) lists them).
 
 **Developed by**: Marcus Djokic (Primary Developer)  
 **Contributors**: Daniel Maldonado Lopez, Brandon Lewis, William Comaskey  
@@ -40,8 +40,14 @@ MACE (Mendoza Automated CRYSTAL Engine) is an automation framework for quantum c
 - **Phonon calculations** with automated band structure plotting
 - **Basis set management** for different calculation types
 
+### Other Codes and Structures
+- **Quantum ESPRESSO** (`pw.x`: SP and OPT) and **LAMMPS** (SP, OPT and MD with UFF4MOF or UFF), each through `--code` and the GUI's Code menu
+- **Mixed-code workflows**: a step can start from a run of another code
+- **Magnetic orderings**: one input per symmetry-distinct collinear spin ordering (CRYSTAL and Quantum ESPRESSO)
+- **The Builder** (`mace build`, the GUI's Build menu): molecules, frameworks, surfaces, polymers, proteins, enumerations
+
 ### HPC Optimization
-- **SLURM integration** with automatic resource allocation
+- **SLURM, PBS Pro, OpenPBS and Torque** integration with automatic resource allocation
 - **Queue management** with concurrent job limiting
 - **Scratch space optimization** for large calculations
 - **Multi-node parallelization** support
@@ -679,20 +685,61 @@ Total Energy.......................... -2074.123456 eV
 ### Overview
 ```
 mace/
-├── run_mace.py               # Main workflow manager interface
-├── run_workflow.py           # Primary workflow execution script
-├── enhanced_queue_manager.py # Enhanced SLURM queue management
-├── material_monitor.py       # Real-time monitoring dashboard
+├── __init__.py               # __version__, the one place the version is set
+├── run_mace.py               # Workflow manager interface (mace workflow)
+├── run_workflow.py           # Older entry point; calls run_mace
+├── enhanced_queue_manager.py # Older job scripts' entry point; calls queue/manager.py
+├── material_monitor.py       # Older entry point; calls queue/monitor.py
+├── completion_checker.py     # Moved to codes/crystal/classify.py; the old path still works
+├── examples_suite.py         # mace examples: the bundled example suite
+├── structure_transform.py    # mace transform: rotate and move atoms
+├── update.py                 # mace update
+├── update_report.py          # mace update --check --json (the GUI's update notice)
+├── constants.py              # Physical constants (CODATA 2018)
 │
-├── config/                   # Configuration management
-├── database/                 # Material tracking database
+├── codes/                    # The code registry, mace codes, mace next, handoffs between codes
+│   ├── crystal/              # CRYSTAL: d12/ and d3/ deck generators, basis sets, readers, recovery
+│   ├── qe/                   # Quantum ESPRESSO (pw.x): writer, reader, pseudopotentials, recovery
+│   ├── lammps/               # LAMMPS: writer, reader, UFF typing, recovery
+│   ├── ase/, mlip/, xtb/     # Hidden entries for the in-process calculators (ASE, ML potentials, xTB)
+│   └── devfakes/             # Fake codes for development and tests
+├── core/                     # Code-neutral types and rules shared by the codes
+├── calculations/             # Calculation-type options and the default-deviation table
+├── methods/                  # Read-only views of the method tables
+├── magnetic/                 # Magnetic orderings (collinear spin orderings of a structure)
+├── builder/                  # The Builder (mace build, the GUI's Build menu)
+├── analysis/                 # Structure analysis: porosity, PXRD, topology, ...
+├── properties/               # Derived properties: the registry and how each is shown
+├── elastic/                  # ELASTCON, ELAPIEZO, PIEZOCON, PIEZOCP, PHOTOELA and EOS results
+├── phonopy_bridge/           # Phonons through phonopy
+├── transport/                # Transport relaxation time (mace tau)
+├── orbitals/                 # CRYSTAL ORBITALS: Molden files on grids
+├── defects/                  # Point defects: deck sets and analysis (mace defects)
+├── preopt/                   # Starting geometries (mace preopt, mace mlip)
+├── calculators/              # Force fields, tight binding and ML potentials (mace calc)
+├── cluster/                  # mace cluster and the GUI's Cluster view
+├── setup/                    # mace setup and Settings › Install and set up
+├── gui/                      # mace gui: the server and the browser app (static/)
+├── mcp_server/               # mace mcp: tools over the Model Context Protocol
 ├── plotting/                 # Plot generation (band, DOS, structure, cube, FREQ, spectra)
+├── config/                   # Configuration files (recovery, naming tokens)
+├── database/                 # Material tracking database (materials.db)
 ├── queue/                    # Job queue management
 ├── recovery/                 # Error detection and recovery
-├── submission/               # Job submission scripts
+├── submission/               # Job scripts, site settings and submission
 ├── utils/                    # Utility functions and tools
 └── workflow/                 # Workflow planning and execution
 ```
+
+The user guides for the newer folders are in [docs/](../docs/):
+[QE.md](../docs/QE.md), [LAMMPS.md](../docs/LAMMPS.md),
+[workflows.md](../docs/workflows.md), [builder.md](../docs/builder.md),
+[analysis.md](../docs/analysis.md), [properties.md](../docs/properties.md),
+[calculators.md](../docs/calculators.md), [preopt.md](../docs/preopt.md),
+[mcp.md](../docs/mcp.md), [gui.md](../docs/gui.md), and for magnetic orderings
+[cli.md, "Magnetic orderings"](../docs/cli.md#magnetic-orderings). Adding a
+code: [docs/developer/code_integration.md](../docs/developer/code_integration.md).
+The sections below cover the older folders.
 
 ### Detailed Component Breakdown
 
@@ -704,17 +751,13 @@ mace/
   - Workflow execution and monitoring
   - Example: `python run_mace.py --interactive`
 
-- **`run_workflow.py`** - Direct workflow execution wrapper
-  - Simplified interface to run_mace.py
-  - Used by mace_cli for workflow command
+- **`run_workflow.py`** - Older entry point; calls `run_mace.py` (`mace
+  workflow` imports `run_mace` itself)
 
-- **`enhanced_queue_manager.py`** - Advanced queue management
-  - Material tracking integration
-  - Early failure detection
-  - Automated workflow progression
-  - Resource optimization
+- **`enhanced_queue_manager.py`** - Calls `queue/manager.py`, for job
+  scripts written by older MACE versions
 
-- **`material_monitor.py`** - Real-time monitoring dashboard
+- **`material_monitor.py`** - Calls `queue/monitor.py` (`mace monitor`)
   - Live calculation status
   - Property extraction monitoring
   - Database health checks
@@ -852,6 +895,13 @@ SLURM script generation and job submission utilities.
   - Higher memory allocation
   - Wavefunction handling
 
+- **`submitqe.sh`** and **`submitlammps.sh`** - The Quantum ESPRESSO and
+  LAMMPS job scripts, on the prelude every MACE job script shares
+  (`prelude.sh`: modules, scratch, the completion step)
+
+- **`site.py`**, **`site_check.py`** - Site settings (`mace site`,
+  `site.toml`) and their check (`mace site check`)
+
 #### **6. utils/** - Utility Functions
 
 Property extraction and analysis utilities.
@@ -971,6 +1021,7 @@ mace analyze --extract-properties output_directory/
 
 - [INSTALLATION.md](../INSTALLATION.md) - Installation and setup guide
 - [DOCUMENTATION.md](../DOCUMENTATION.md) - Technical documentation
+- [docs/](../docs/) - The user guides ([README](../README.md#documentation) lists them)
 
 ## Advanced Features
 
@@ -1005,10 +1056,8 @@ error_recovery:
 
 ## Contributing
 
-Contributions are welcome. See the contributing guidelines for:
-- Code style conventions
-- Testing requirements
-- Pull request process
+Contributions are welcome through GitHub Issues and pull requests (fork,
+branch, add tests for new behavior).
 
 ## Support
 
@@ -1022,10 +1071,10 @@ This project is licensed under the MIT License - see the [LICENSE](../LICENSE) f
 
 ## Citation
 
-If you use MACE in your research, please cite:
-```
-[Citation to be added]
-```
+If you use MACE in your research, please cite it: the reference, its DOI and
+the BibTeX entry are in the [README](../README.md#citation), and
+[docs/citations.md](../docs/citations.md) lists the software and methods to
+cite with it.
 
 ---
 

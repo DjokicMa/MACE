@@ -1,4 +1,4 @@
-# Mixed-code workflow fixtures (MACE 1.1.7)
+# Mixed-code workflow fixtures (MACE 1.2.0 development)
 
 Read by `tests/test_mixed_code_e2e.py`. `MANIFEST.json` gives every file's size and sha256 (each file at most
 64 KiB, the folder at most 1 MB).

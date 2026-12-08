@@ -6,12 +6,13 @@ MACE can run in two places, and they do different jobs. Install it **on the
 cluster** for full use; what your own computer needs depends on how you want
 to reach it.
 
-**1. On the cluster (required for full use).** CRYSTAL runs on the cluster,
-so everything that runs or follows a calculation needs MACE there: SLURM
-submission (`mace submit`, the GUI's Submit), workflows (`mace workflow`),
-job tracking (`mace monitor`, the GUI's Jobs panel), the completion callbacks
-that start each next step of a workflow, and recovery (`mace recover`). The
-MACE GUI running on the cluster does all of this from your browser. See
+**1. On the cluster (required for full use).** CRYSTAL, Quantum ESPRESSO and
+LAMMPS run on the cluster, so everything that runs or follows a calculation
+needs MACE there: job submission (`mace submit`, the GUI's Submit),
+workflows (`mace workflow`), job tracking (`mace monitor`, the GUI's Jobs
+panel), the completion callbacks that start each next step of a workflow, and
+recovery (`mace recover`). The MACE GUI running on the cluster does all of
+this from your browser. See
 [Cluster install](#cluster-install-required-for-full-use).
 
 **2. On your own computer: at minimum one of these**, to use the cluster's
@@ -161,6 +162,30 @@ ML environment) and `config.json` (the terminal theme); caches under
 `~/.cache/mace/` (`modules.json`, `cluster/`, `gui/`, `preopt/`); the GUI's
 File History in `~/.local/state/mace/gui/history/`.
 
+### Quantum ESPRESSO and LAMMPS
+
+Both are optional, and MACE installs neither: it calls Quantum ESPRESSO's
+`pw.x` and LAMMPS's `lmp` (both GPL-2.0) from your cluster's modules or your
+own build.
+
+1. **Point MACE at the program.** On MSU HPCC the built-in modules load with
+   nothing set. Elsewhere, name the modules (`[modules] qe`, `[modules] lammps`)
+   or the folder of the program (`[qe] bin_dir`, `[lammps] bin_dir`) in
+   `site.toml`: [docs/QE.md, "Installing and pointing MACE at
+   pw.x"](docs/QE.md#installing-and-pointing-mace-at-pwx) and [docs/LAMMPS.md,
+   "Installing and pointing MACE at
+   lmp"](docs/LAMMPS.md#installing-and-pointing-mace-at-lmp) have every key
+   and a job's default size.
+2. **LAMMPS:** its force fields need the MOLECULE and EXTRA-MOLECULE packages
+   in the build.
+3. **Quantum ESPRESSO:** three PseudoDojo pseudopotential families come with
+   MACE and unpack on first use; `mace qe pseudo list` shows them and any you
+   installed ([docs/QE.md, "Pseudopotentials"](docs/QE.md#pseudopotentials)).
+4. **Check the versions.** `mace site check` detects each code's version,
+   and `mace codes` shows what the installed builds run. MACE is tested on
+   CRYSTAL 23 v1.0.1, Quantum ESPRESSO 7.4.1 and LAMMPS 2Aug2023_update2 and
+   refuses no older build as a whole ([docs/versions.md](docs/versions.md)).
+
 ### What changed since 1.1.4
 
 The table covers 1.1.4 to 1.1.5; [CHANGELOG.md](CHANGELOG.md) lists what changed after that.
@@ -206,7 +231,8 @@ New environment variables, all optional:
 
 - Python 3.11 or newer (CI tests 3.11 and 3.12; the MSU HPCC module Python is 3.11)
 - SLURM workload manager (for HPC environments)
-- CRYSTAL17/23 quantum chemistry software
+- CRYSTAL17/23 quantum chemistry software; optionally Quantum ESPRESSO and
+  LAMMPS ([Quantum ESPRESSO and LAMMPS](#quantum-espresso-and-lammps))
 
 ### Step 1: Install Python Dependencies
 
@@ -317,14 +343,19 @@ The `setup_mace.py` script handles environment configuration:
 
 #### What it configures:
 1. **MACE_HOME**: Environment variable pointing to the repository
-2. **PATH** (with --add-to-path): Adds these directories:
+2. **PYTHONPATH**: `$MACE_HOME` in front, so a script run directly imports the
+   `mace` package
+3. **PATH** (with --add-to-path): Adds these directories:
    - `$MACE_HOME` (for mace_cli command)
-   - `$MACE_HOME/mace` (new structure)
-   - `$MACE_HOME/Crystal_d12`
-   - `$MACE_HOME/Crystal_d3`
-   - `$MACE_HOME/code/Check_Scripts`
-   - `$MACE_HOME/code/Post_Processing_Scripts`
-3. **Alias**: `mace` → `mace_cli` for convenient command access
+   - `$MACE_HOME/mace/submission`, `mace/queue`, `mace/database`,
+     `mace/recovery` and `mace/utils`
+   - `$MACE_HOME/Crystal_d12` and `$MACE_HOME/Crystal_d3`: CRYSTAL's deck
+     scripts, which now live in `mace/codes/crystal/d12/` and
+     `mace/codes/crystal/d3/`; the old folders keep working until after
+     MACE 1.2.0
+   - `$MACE_HOME/code/Check_Scripts`, `code/Post_Processing_Scripts` and
+     `code/Band_Alignment` (older scripts)
+4. **Alias** (with --add-to-path): `mace` → `mace_cli` for convenient command access
 
 ### Step 3: Test Installation
 

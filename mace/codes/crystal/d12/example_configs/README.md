@@ -114,7 +114,7 @@ python NewCifToD12.py --batch --options_file my_custom_config.json --cif_dir ./c
   - `"ion_charges": "auto"`: ions (Li+, FSI-, ...) are found by connectivity,
     whatever the atom order, and get a CHEMOD starting guess; the net charge
     becomes DOPING (see "Charged systems and ion clusters" in
-    `Crystal_d12/README.md`)
+    `mace/codes/crystal/d12/README.md`)
   - An odd electron count needs `"spinlock"` (and `"spinlock_cycles"`), or a
     terminal to ask; it is never written closed shell
   - Add `"net_charge"` to override the sum of the ions found

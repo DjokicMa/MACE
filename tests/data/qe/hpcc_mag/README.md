@@ -1,4 +1,4 @@
-# Real pw.x runs of NiO with site-keyed and magnetic-CIF moments (MACE 1.1.7 validation, MSU HPCC, 2026-11-16)
+# Real pw.x runs of NiO with site-keyed and magnetic-CIF moments (MACE 1.2.0 development validation, MSU HPCC, 2026-11-16)
 
 Each folder is one run made through MACE: the input written by `mace convert --code qe --batch <structure> --calc-type
 SP --method-functional PBE --method-dispersion none ...`, run by `mace run --track -n 8 <input>` on `dev-amd20` with

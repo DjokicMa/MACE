@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong>A scientific computing toolkit for CRYSTAL quantum chemistry workflows</strong>
+  <strong>A scientific computing toolkit for CRYSTAL, Quantum ESPRESSO and LAMMPS workflows</strong>
 </p>
 
 <p align="center">
@@ -25,19 +25,25 @@
 
 ---
 
-MACE automates [CRYSTAL](https://www.crystal.unito.it/) calculations on SLURM
+MACE automates [CRYSTAL](https://www.crystal.unito.it/) calculations on
 clusters, from a CIF to optimized structures, band structures, densities of
 states, phonons and spectra. It writes the decks, submits and tracks the jobs,
 recovers failed runs, and runs each next step of a workflow by itself. The
 MACE GUI shows a folder's structures, runs, plots and database in your web
 browser, and the `mace` command does everything from a terminal.
 
-MACE is a separate tool that drives CRYSTAL (and, later, other DFT codes). It
-does not include CRYSTAL: every user needs their own CRYSTAL license.
+Since 1.2.0 MACE also runs [Quantum ESPRESSO](https://www.quantum-espresso.org/)
+(`pw.x`: SP and OPT) and [LAMMPS](https://www.lammps.org/) (SP, OPT and MD
+with the UFF4MOF or UFF force field), and one workflow can hand a structure
+from one code to the next.
+
+MACE is a separate tool that drives these codes; it includes none of them.
+Every CRYSTAL user needs their own CRYSTAL license; Quantum ESPRESSO and LAMMPS
+are GPL-2.0 programs that you or your cluster install.
 
 ## Getting started
 
-1. **Install MACE on your cluster** (required for full use): CRYSTAL runs
+1. **Install MACE on your cluster** (required for full use): the codes run
    there, so job submission, workflows, job tracking, callbacks and recovery
    need MACE there.
 2. **On your own computer, you need at minimum one of:** ssh and a browser
@@ -62,8 +68,8 @@ python setup_mace.py --add-to-path   # optional: puts `mace` on your PATH
 On a cluster, install the packages into the Python your job scripts load
 too, and run `mace site` once. To update later, run `mace update`
 ([docs/update.md](docs/update.md)). [INSTALLATION.md](INSTALLATION.md) has the
-details, what each optional package and external program adds, and what
-changed since 1.1.4.
+details, what each optional package and external program adds (Quantum
+ESPRESSO and LAMMPS included), and what changed since 1.1.4.
 
 ## Quick start: the GUI
 
@@ -94,6 +100,7 @@ a dense crystal, a 2D slab, a 1D polymer and a molecule (`mace examples`).
 mace site                                   # new cluster: account, partition, CRYSTAL module
 mace workflow --interactive                 # plan OPT -> SP -> BAND/DOSS/FREQ; MACE runs each step
 mace convert --cif-dir ./cifs               # or by hand: CIFs to D12 decks
+mace convert --code qe --cif-dir ./cifs     # the same CIFs as Quantum ESPRESSO inputs (or --code lammps)
 mace submit ./cifs                          # submit them to SLURM
 mace run dia_sp.d12 dia_band.d3             # small decks on a dev node, no SLURM
 mace monitor                                # what MACE tracks
@@ -113,14 +120,29 @@ mace --help                                 # every command, in groups
   criteria against their thresholds), Compare, and two documents side by side
 - Band, DOS, IR, Raman and FREQ plots (normal modes animated, peaks linked to
   modes), cube volumes with isosurfaces, slices and property maps, image export
-- Calculation Setup and Batch Setup, which write the same decks as the CLI;
-  Submit, the Jobs panel and the Cluster view (nodes, limits, quotas, a job's
-  progress and ETA)
+- Calculation Setup and Batch Setup for CRYSTAL, Quantum ESPRESSO and LAMMPS
+  (the Code menu), which write the same inputs as the CLI, with a
+  [Magnetic order](docs/gui.md#magnetic-order) row for the collinear spin
+  orderings of a structure; Submit, the Jobs panel and the Cluster view (nodes,
+  limits, quotas, a job's progress and ETA)
+- The Workflows view, and [New Workflow…](docs/gui.md#new-workflow) with a
+  code for each step
 - `materials.db` browsing, and building or updating a database from a folder
 
 **On the command line** ([docs/cli.md](docs/cli.md)):
-- Workflows: `mace workflow`, with automatic recovery (`mace recover`)
+- Codes: CRYSTAL by default, Quantum ESPRESSO and LAMMPS with `--code qe` or
+  `--code lammps` ([docs/QE.md](docs/QE.md), [docs/LAMMPS.md](docs/LAMMPS.md));
+  `mace next` writes the next calculation from a run of any code, and
+  `mace codes` shows what each installed build runs ([docs/versions.md](docs/versions.md))
+- Workflows: `mace workflow`, with automatic recovery (`mace recover`); a step
+  can run in another code than the step it starts from; between CRYSTAL and
+  Quantum ESPRESSO it takes the closest functional the code has
+  ([docs/workflows.md](docs/workflows.md))
 - Decks: `mace convert`, `opt2d12`, `opt2d3`, `opt2cif`, checked with `mace preflight`
+- Magnetic orderings: `mace convert --magnetic-order` writes one CRYSTAL or
+  Quantum ESPRESSO input per symmetry-distinct collinear ordering, and
+  `mace database --action orderings` shows what each run reached
+  ([Magnetic orderings](docs/cli.md#magnetic-orderings))
 - Jobs: `mace submit` (also as SLURM job arrays), `mace run` on a dev node,
   `mace monitor`, `mace completion`, `mace cluster`
 - Results: `mace analyze` (also structure analysis: porosity, PXRD, topology,
@@ -137,10 +159,11 @@ mace --help                                 # every command, in groups
   `mace tau`
 - Special systems: charged systems and ion clusters (`mace ions`), point
   defects (`mace defects`), starting geometries (`mace preopt`, `mace mlip`)
-- Any SLURM cluster: site settings for job scripts (`mace site`,
-  [Site settings](docs/cli.md#site-settings-mace-site-sitetoml))
-- Agents and editors: MACE's tools over the Model Context Protocol (`mace mcp`,
-  [docs/mcp.md](docs/mcp.md))
+- Any SLURM, PBS Pro, OpenPBS or Torque cluster, or MACE's local queue
+  ([docs/schedulers.md](docs/schedulers.md)): site settings for job scripts
+  (`mace site`, [Site settings](docs/cli.md#site-settings-mace-site-sitetoml))
+- Agents and editors: MACE's 44 tools over the Model Context Protocol
+  (`mace mcp`; `mace mcp --check` counts them, [docs/mcp.md](docs/mcp.md))
 - Examples: `mace examples` lists and copies the bundled example suite
 
 ## Documentation
@@ -160,11 +183,13 @@ mace --help                                 # every command, in groups
 - [docs/analysis.md](docs/analysis.md) - structure analysis (`mace analyze <tool>`: porosity, PXRD, topology, ...)
 - [docs/properties.md](docs/properties.md) - properties: what the database stores and what the GUI shows
 - [docs/calculators.md](docs/calculators.md) - force fields, tight binding and ML potentials (`mace calc`)
-- [docs/mcp.md](docs/mcp.md) - MACE's tools for agents and editors (`mace mcp`)
+- [docs/cli.md, "Magnetic orderings"](docs/cli.md#magnetic-orderings) - collinear spin orderings (`mace convert --magnetic-*`); in the GUI, Setup's [Magnetic order](docs/gui.md#magnetic-order) row
+- [docs/mcp.md](docs/mcp.md) - MACE's 44 tools for agents and editors (`mace mcp`)
 - [docs/defects/README.md](docs/defects/README.md) - point defects
 - [DOCUMENTATION.md](DOCUMENTATION.md) - technical documentation: workflows,
   job arrays, phonons, the database, architecture
-- [Crystal_d12/README.md](mace/codes/crystal/d12/README.md) and [Crystal_d3/README.md](mace/codes/crystal/d3/README.md) - the deck generators
+- [mace/codes/crystal/d12/README.md](mace/codes/crystal/d12/README.md) and [mace/codes/crystal/d3/README.md](mace/codes/crystal/d3/README.md) - CRYSTAL's deck generators
+- [mace/README.md](mace/README.md) - the `mace` package, folder by folder
 - [docs/developer/code_integration.md](docs/developer/code_integration.md) - adding a code
 - [CHANGELOG.md](CHANGELOG.md) - what changed, and how to upgrade
 - [docs/citations.md](docs/citations.md) - the software and methods to cite
