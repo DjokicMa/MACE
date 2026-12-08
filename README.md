@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <strong>Version 1.1.6</strong>
+  <strong>Version 1.2.0</strong> (preview)
 </p>
 
 <p align="center">
@@ -93,7 +93,7 @@ a dense crystal, a 2D slab, a 1D polymer and a molecule (`mace examples`).
 ```bash
 mace site                                   # new cluster: account, partition, CRYSTAL module
 mace workflow --interactive                 # plan OPT -> SP -> BAND/DOSS/FREQ; MACE runs each step
-mace convert --cif_dir ./cifs               # or by hand: CIFs to D12 decks
+mace convert --cif-dir ./cifs               # or by hand: CIFs to D12 decks
 mace submit ./cifs                          # submit them to SLURM
 mace run dia_sp.d12 dia_band.d3             # small decks on a dev node, no SLURM
 mace monitor                                # what MACE tracks
@@ -106,6 +106,9 @@ mace --help                                 # every command, in groups
 **In the GUI** ([docs/gui.md](docs/gui.md)):
 - Structures with symmetry, an editor and builders (supercells, slabs,
   defects, Clean geometry), molecules, slabs and polymers
+- The Build menu and Build tab: molecules, fetched crystals, frameworks,
+  nanostructures, surfaces, polymers, proteins, enumerations and screening,
+  each result with a build record that rebuilds it ([docs/builder.md](docs/builder.md))
 - Optimizations step by step with Run Analysis (energy, the four convergence
   criteria against their thresholds), Compare, and two documents side by side
 - Band, DOS, IR, Raman and FREQ plots (normal modes animated, peaks linked to
@@ -124,7 +127,8 @@ mace --help                                 # every command, in groups
   [docs/analysis.md](docs/analysis.md)), `mace plotting`, `mace database`,
   `mace animate` (normal modes and trajectories as GIF, WebM or MP4),
   `mace slice` (a cube along any plane)
-- Structures: `mace supercell`, `mace transform` (rotate and translate atoms)
+- Structures: `mace build` (every Builder kind, [docs/builder.md](docs/builder.md)),
+  `mace supercell`, `mace transform` (rotate and translate atoms)
 - Force fields, tight binding and ML potentials: `mace calc`
   ([docs/calculators.md](docs/calculators.md))
 - Mechanical properties: ELASTCON, EOS, QHA and CPHF decks (`mace opt2d12`
@@ -146,14 +150,22 @@ mace --help                                 # every command, in groups
 - [docs/gui.md](docs/gui.md) - the MACE GUI
 - [docs/ssh-setup.md](docs/ssh-setup.md) - SSH keys, agents and `~/.ssh/config` for `mace gui connect`
 - [docs/cli.md](docs/cli.md) - every command and its options
+- [docs/builder.md](docs/builder.md) - the Builder (`mace build`, the GUI's Build menu): every kind, what it needs, its license
+- [docs/workflows.md](docs/workflows.md) - workflows across codes: what each step starts from, what never crosses, method matching, the handoff answers
+- [docs/schedulers.md](docs/schedulers.md) - job schedulers (SLURM, PBS Pro, OpenPBS, Torque) and the local queue
+- [docs/QE.md](docs/QE.md) - Quantum ESPRESSO: what MACE runs in QE, pseudopotentials, site keys, commands
+- [docs/LAMMPS.md](docs/LAMMPS.md) - LAMMPS: what MACE runs in LAMMPS, UFF typing, site keys, commands
+- [docs/versions.md](docs/versions.md) - code versions: the CRYSTAL, Quantum ESPRESSO and LAMMPS versions MACE checks and how it picks the installed one
 - [docs/preopt.md](docs/preopt.md) - starting geometries (`mace preopt`, the GUI's Clean)
 - [docs/analysis.md](docs/analysis.md) - structure analysis (`mace analyze <tool>`: porosity, PXRD, topology, ...)
+- [docs/properties.md](docs/properties.md) - properties: what the database stores and what the GUI shows
 - [docs/calculators.md](docs/calculators.md) - force fields, tight binding and ML potentials (`mace calc`)
 - [docs/mcp.md](docs/mcp.md) - MACE's tools for agents and editors (`mace mcp`)
 - [docs/defects/README.md](docs/defects/README.md) - point defects
 - [DOCUMENTATION.md](DOCUMENTATION.md) - technical documentation: workflows,
   job arrays, phonons, the database, architecture
-- [Crystal_d12/README.md](Crystal_d12/README.md) and [Crystal_d3/README.md](Crystal_d3/README.md) - the deck generators
+- [Crystal_d12/README.md](mace/codes/crystal/d12/README.md) and [Crystal_d3/README.md](mace/codes/crystal/d3/README.md) - the deck generators
+- [docs/developer/code_integration.md](docs/developer/code_integration.md) - adding a code
 - [CHANGELOG.md](CHANGELOG.md) - what changed, and how to upgrade
 - [docs/citations.md](docs/citations.md) - the software and methods to cite
 
@@ -223,6 +235,47 @@ topologies. RCSR states no license or terms of use for it; it is RCSR's work,
 redistributed with credit and not covered by MACE's MIT License. Please cite
 M. O'Keeffe, M. A. Peskov, S. J. Ramsden and O. M. Yaghi, Acc. Chem. Res. 41,
 1782 (2008), doi:10.1021/ar800124u (`rcsr_data/NOTICE.txt`).
+
+**Optional third-party software and data the Builder uses**
+([docs/builder.md](docs/builder.md#licenses-and-opt-ins)): none is installed
+with MACE except ASE and spglib, and only the two data sets marked "shipped
+with MACE" are in the repository. An opt-in is offered only after its dated
+acknowledgment or your own key, and its results are tagged. The licenses are
+the ones MACE's code records (`mace/builder/licenses.py`).
+
+| Component | What | License | How MACE gets it |
+|---|---|---|---|
+| `ase` | ASE | LGPL-2.1-or-later | `requirements.txt` |
+| `rdkit` | RDKit | BSD-3-Clause | pip, optional |
+| `ketcher` | Ketcher 3.18.0 (with Indigo) | Apache-2.0 | `mace build setup ketcher` (downloaded once) |
+| `pormake` | PORMAKE 0.2.3 | MIT | `mace build setup pormake` (its own environment) |
+| `crystalnets` | CrystalNets.jl | MIT | your own install |
+| `pymatgen` | pymatgen | MIT | pip, optional |
+| `enumlib` | enumlib | MIT | your own install |
+| `bsym` | bsym | MIT | pip, optional |
+| `icet` | icet | MPL-2.0 | pip, optional |
+| `pyxtal` | PyXtal | MIT | pip, optional |
+| `mattergen` | MatterGen 1.0.3 and its weights | MIT | `mace build setup mattergen` (its own environment) |
+| `packmol` | Packmol | MIT | pip, optional (the `packmol` program) |
+| `pdbfixer` | PDBFixer | MIT | pip, optional |
+| `openmm` | OpenMM | MIT (API, Reference and CPU platforms); LGPL (CUDA and OpenCL platforms) | pip, optional |
+| `peptidebuilder` | PeptideBuilder | MIT | pip, optional |
+| `biopython` | Biopython | Biopython License Agreement | pip, optional |
+| `pdb2pqr` | PDB2PQR | BSD-3-Clause | pip, optional |
+| `propka` | PROPKA | LGPL-2.1 | pip, optional |
+| `3dna` | 3DNA v2.4.9 or later (`fiber`) | BSD-3-Clause | your own install |
+| `3dna-nc` | 3DNA v2.4.8 (`fiber`) | CC-BY-NC-4.0 | your own install; opt-in (acknowledgment) |
+| `dssr` | DSSR | DSSR (free for academic users) | your own install; opt-in (acknowledgment) |
+| `spglib` | spglib | BSD-3-Clause | `requirements.txt` |
+| `rcsr` | RCSR nets (`mace/analysis/rcsr_data/`) | no license or terms stated | shipped with MACE |
+| `fiber-models` | Nucleic-acid fiber models (`mace/builder/data/fiber/`) | BSD-2-Clause | shipped with MACE |
+| `epinet` | EPINET nets | CC-BY-NC-SA-4.0 | `mace build setup epinet` (downloaded once); opt-in (acknowledgment) |
+| `rcsb` | RCSB PDB entries | CC0-1.0 | fetched by the user |
+| `afdb` | AlphaFold DB models | CC-BY-4.0 | fetched by the user |
+| `cod` | COD entries | CC0-1.0 | fetched by the user |
+| `materials-project` | Materials Project data | CC-BY-4.0 | fetched by the user; opt-in (`MP_API_KEY`) |
+| `materials-project-nc` | Materials Project non-commercial data | CC-BY-NC-4.0 | fetched by the user; opt-in (acknowledgment) |
+| `oqmd` | OQMD entries | CC-BY-4.0 | fetched by the user |
 
 Issues and contributions: GitHub Issues and pull requests (fork, branch, add
 tests for new behavior).

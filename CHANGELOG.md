@@ -7,6 +7,3395 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
+This is the 1.2.0 preview, tagged `v1.2.0-preview`. The final 1.2.0 will be
+this preview plus the fixes found in it. Everything since 1.1.6 is listed
+below; coming from 1.1.6, read Upgrading first.
+
+### Upgrading
+
+- `mace run`, `mace submit` and the GUI's Run on This Node and Submit now record
+  each run in `./materials.db` (1.1.6 did only with `--track`); `--no-track`, or
+  clearing "Record in materials.db", turns this off, and a failed job is still
+  resubmitted only with `--track`.
+- A CRYSTAL deck written from a finished run by `mace opt2d12`, `mace opt2d3`,
+  `mace next`, `mace defects potc`, the GUI, MCP and workflow steps now has
+  `<deck>.handoff/handoff.json` beside it naming its parent run; the database
+  records that parent instead of inferring it. Move or rename that folder with
+  its deck. Phonopy displacement sets keep their own manifest.
+- `mace database --action export` (csv and json, and the GUI's Database
+  export) now leads with the material id, formula and dimensionality, then the
+  properties by category, and writes one metadata column (`metadata_json`);
+  1.1.6 ordered the columns alphabetically and wrote the metadata twice.
+- `mace database --action correlate` needs at least 5 samples per pair by
+  default (`--min-samples`; 1.1.6: 3) and leaves out pairs of one quantity in
+  two units.
+- Two decks of one material and one calculation type (`NiO_PBE.d12`,
+  `NiO_HSE06.d12`) in a workflow file, in `mace submit --progress` and in the
+  GUI's workflow builder now run as `NiO-PBE` and `NiO-HSE06`; 1.1.6 refused
+  them. Two such structure files run under those names instead of `NiO` and
+  `NiO_2`. A plan written by an older MACE keeps its names. 
+- An OPT deck and an SP deck of one material given together (in a workflow file,
+  `mace submit --progress` or the GUI's workflow builder) now run as its two
+  steps, the OPT first, when MACE can show they hold one structure; 1.1.6
+  refused every such pair with 'give the same material name; rename one'.
+- An output's job id is read only from its own job log (`NiO-123.o`). 1.1.6 also
+  took `NiO2-123.o`, which gave `NiO` the other run's job id and dropped that
+  run from a database build.
+- A finished output completes only the row of its own input, never another
+  deck's row in the same folder.
+- A database build now names outputs of one name that hold different structures
+  `NiO_A` and `NiO_B` in any order and keeps apart those not shown to be one
+  structure, where 1.1.6 called the first `NiO` and joined the rest unless the
+  formula or space group differed; existing ids are kept.
+- In the GUI, the panels, Zen Mode, Cluster, Workflows, Theme and Zoom UI moved
+  from View to a new Window menu; Replace Element… is in Edit only, Coordination
+  Analysis in Analysis only, and the Quantum ESPRESSO input is set up from
+  Calculation › Set Up Quantum ESPRESSO Input…. Shortcuts are unchanged.
+- The Explorer's right-click menu lists only what can apply to the file's kind;
+  everything else is still in the menu bar and the command search.
+- With no document open, paste a structure with File › Import from Clipboard… or
+  Ctrl+V.
+- With the UI scale above 100 %, the Inspector becomes a drawer over the 3D view
+  when the window is narrower than 1100 px times the scale (1650 px at 150 %),
+  as it already did below 1100 px at 100 %.
+- A workflow file that lists two structure files of one name
+  (`rocksalt/NiO.cif`, `highP/NiO.cif`) now runs both, each under its name with
+  its folder added (`NiO_rocksalt`, `NiO_highP`), and shows the names before it
+  writes anything; 1.1.6 ran one of them and said nothing. A `name` on an input
+  sets the name yourself.
+- `mace workflow` reads a listed `NiO.CIF`, and when a listed structure cannot
+  be started it names the file and ends with exit status 1 (also with
+  `--quick-start`); 1.1.6 went on without that structure and ended with 0.
+- `mace submit DIR` with a `.d12` and a `.d3` of one name in the folder submits
+  the other inputs, leaves those two, says how to run them and ends with exit
+  status 1. 1.1.6 submitted the SCF job twice, or with `--track` two jobs that
+  wrote one output.
+- `mace completion --organize` does not move a file onto a different file of the
+  same name in `sorted/`: it leaves it and lists it. With `-r`, outputs of one
+  name in different folders are listed with their folders.
+- `mace convert` and the workflow planner now ask "Magnetic order" for a
+  structure with an element that can carry a magnetic moment (Enter, "Not set",
+  writes the 1.1.6 input), so a piped answer script needs one more empty line
+  there; `--magnetic-order not-set`, `--batch` and a saved options file skip the
+  question.
+- MACE no longer carries a built-in SLURM account: a job script names the
+  account you set (`mace site set slurm.account <name>`, `MACE_SLURM_ACCOUNT`)
+  or the one you choose when `mace submit` in a terminal or the GUI's Submit
+  asks once, else it has no `#SBATCH -A` line and SLURM charges your default
+  account.
+- With several SLURM accounts and none chosen, `mace submit` in a terminal asks
+  once which account to use, and `-i` and the workflow planner ask whether to
+  remember the Account answer. Piped answer files are never asked, so their
+  order is unchanged.
+- A BAND run in a folder with more than 2,000 sibling folders again finds the
+  DOS run beside it (exactly one match is still required).
+- `mace analyze phonopy` now judges each displaced-supercell output by its last
+  SCF, as the parent check does, so an output whose last SCF ran out of cycles
+  stops the analysis with "SCF did not converge (the last 'SCF ENDED' line
+  reports no convergence)".
+- Outputs of runs that edit the geometry (SLABCUT, CLUSTER, NANOTUBE and the
+  other geometry-editing keywords) are now read with the dimensionality CRYSTAL
+  prints for the edited system, and properties outputs (BAND, DOSS) of slabs and
+  polymers with the one their lattice vectors show; earlier versions read the
+  input geometry's banner, so a SLABCUT slab counted as 3D.
+- Clean (the GUI's spring relaxation and `mace preopt --method springs`) now
+  reports the number of steps it took; it reported one more (a 200-step limit
+  showed 201).
+- The GUI's dimensionality hint, MCP's `structure_inspect` and Setup now use the
+  vacuum rule of `mace calc` and `mace preopt` (at least 5 Å between atom
+  surfaces), so a stacked slab with 6 Å of vacuum shows as 2D (not 3D) and a
+  chain such as polyacetylene as 1D (not 2D).
+- `mace preopt` and `mace calc` take `--vacuum-threshold` (Å of empty space
+  between atom surfaces that makes an axis non-periodic; default 5, the rule
+  they already used), and each report records the value as
+  `dimensionality_vacuum_A`.
+- `mace` reads an anisotropic SHRINK record (`0 ISP` followed by three factors)
+  the same way in every tool, as CRYSTAL prints it; the dummy-output writer used
+  to read it as 0 0 0.
+- The defect builder's equivalent-density SHRINK suggestion reads the host's
+  SHRINK record the way CRYSTAL does: a record with text after IS ISP is read
+  instead of skipped, and a deck that ends with the SHRINK keyword no longer
+  stops it with an error; dummy outputs read a lower-case SHRINK keyword.
+- The stored energies keep their meaning: `total_energy_au`/`total_energy_ev` is
+  the energy without D3, gCP and SRB, and
+  `total_energy_corrected_au`/`total_energy_corrected_ev` the final energy with
+  whichever of them the method has; the GUI's labels now say so ("E_total
+  without D3/gCP/SRB", "E_total (final, corrections included)").
+- The final (corrected) energy of HF-3c and HFsol-3c runs now includes
+  CRYSTAL's SRB term, and the SRB energy is stored as
+  `srb_energy_au`/`srb_energy_ev`; rebuild the database (`mace analyze
+  --extract-properties <folder> --register`) to refresh older rows.
+- The functional of HF-3c and HFsol-3c runs is now shown and stored (`HF3C`,
+  `HFSOL3C`); it was empty.
+- Stored periodic axes for molecules corrected; nothing shown changes.
+- The number of optimization cycles is now the point count CRYSTAL prints at OPT
+  END (outputs that print two convergence lines reported the first), and an SCF
+  that ran more than 999 cycles (`CYCLES ***`) is stored with an unknown cycle
+  count and the flag `scf_cycles_overflow`.
+- The stored energy of a Hartree-Fock optimization (including HF-3c) is now the
+  final geometry's; it was the first SCF's.
+- The final energy MACE reports (run card, `facts()`, CLI and plots) is now the
+  total with D3, gCP and SRB included where the method has them; the energy
+  without them is shown beside it, labeled "without D3/gCP/SRB". The stored keys
+  do not change.
+- The run summary MACE's tools read (`facts()`) reports an SCF that ran more
+  than 999 cycles (`CYCLES ***`) with an unknown cycle count, as the stored
+  value does; it reported 999.
+- `opt2d3`'s default band path (Enter at "Select format") now treats every slab
+  and polymer output as one, as the workflow does: a slab made with SLABCUT, a
+  helix, and properties outputs of slabs and polymers now get the high-symmetry
+  label path, not the SeeK-path one.
+- The defect tools (`mace defects`) now read an output whose last SCF ran more
+  than 999 cycles (`CYCLES ***`): its energy is used and its cycle count is
+  reported as unknown; they used an earlier SCF's energy and cycles, or found no
+  SCF line.
+- Outputs that print a coordinate with CRYSTAL's three-digit Fortran exponent
+  and no E (`-1.213352918592-100`) are now read with all their atoms by the CIF
+  converter, the optimization-restart reader, the defect tools, the GUI, the
+  ion-fragment reader and the database build, which stopped on them or dropped
+  those atoms: rebuild the database to refresh older rows. Job folders that get
+  MACE's scripts copied into them now also get `crystal_numbers.py`, the number
+  reader these use.
+- For HF-3c and HFsol-3c optimizations, the first point of the GUI's
+  optimization chart, energy card and comparison tables, the plot gallery's
+  optimization pane and `mace analyze --convergence` now uses the energy with
+  the D3, gCP and SRB corrections, like every later point; it used the bare
+  Hartree-Fock energy.
+- After the upgrade the GUI reads an optimization's convergence facts and output
+  index again instead of reusing a copy made before (their versions are now 5),
+  so an HF-3c or HFsol-3c optimization opened before shows its corrected first
+  point; `mace analyze --convergence --json` prints version 5.
+- Spin-polarized HF-3c and HFsol-3c decks written by the workflow planner and by
+  `NewCifToD12` now carry UHF (an unrestricted run, the form `opt2d12` already
+  wrote) and keep a SPINLOCK when one is set, and the planner's plain
+  Hartree-Fock choice writes UHF when spin polarization is on (the default);
+  these decks were written closed shell.
+- An odd-electron HF-3c or HFsol-3c structure with spin polarization on (a
+  charged cell, or one given a SPINLOCK) is now written as an unrestricted UHF
+  deck with its SPINLOCK, by `NewCifToD12` and by `opt2d12`'s charge and
+  `--spinlock` options; it was refused as closed shell. With spin off it is
+  still refused.
+- `opt2d12` and the other scripts that read a CRYSTAL output now recognize HF-3c
+  and HFsol-3c runs; without the `.d12` beside the output they read them as RHF.
+- The workflow planner now offers HF-3c and HFsol-3c under Hartree-Fock; it
+  listed them as DFT functionals and wrote decks CRYSTAL23 refuses (KEYWORD HF3C
+  NOT RECOGNIZED).
+- Two outputs of different jobs in one folder that resolve to the same material
+  are now both registered; the second was skipped and its properties were stored
+  without a calculation. Rebuild the database to refresh older rows.
+- `wB97X-D3` is now treated as CRYSTAL's own ωB97X-D3 functional (range
+  separation 0.25, D3 with zero damping), not as wB97X plus D3(BJ); asking for
+  D3 on plain wB97X is refused by every writer, which used to drop it silently.
+- When a workflow launch falls back to the planner's own submission, a
+  first-step deck whose copy name is taken is no longer skipped silently: an
+  identical earlier copy is reused, a different one is neither overwritten nor
+  submitted, and MACE names both files.
+- A follow-up step whose workflow is not recorded anywhere now finds its
+  workflow folder by the material id recorded in the step folder (or, for older
+  folders without that record, by the exact folder name), so it no longer joins
+  another material's workflow whose folder name contains its own (`1_dia` and
+  `11_dia_sp`).
+- A calculation whose name matches a material of another structure in another
+  folder now gets an id from its name and folder (`NiO_B`) instead of a hash of
+  the folder's absolute path, so ids are the same on every machine; an older
+  database keeps its ids, read as aliases.
+- Workflow and `mace submit -i` job scripts now use the memory setting a step
+  carries: a properties step with a per-CPU memory value gets `--mem-per-cpu`,
+  and a calculation step with a total memory value gets `--mem`, where both used
+  the template's own form and value before.
+- `mace preflight` now checks decks with the CRYSTAL build your job scripts load
+  (the site's CRYSTAL module) when `[crystal] bin_dir` is not set, even if
+  another CRYSTAL is already loaded or on your `PATH`. To use another build,
+  pass `--crystal-bin PATH` or set `MACE_CRYSTAL_BIN`.
+- The walltime recovery no longer treats an `sbatch --test-only` answer without
+  a predicted start time as an acceptance: it then keeps the job within the
+  configured maximum walltime, as when SLURM cannot be asked.
+- Clean (the GUI's spring relaxation and `mace preopt --method springs`) now
+  relaxes a bond between a heavy cation (Pd, Ag, Cd, In, Pt, Au, Hg, Tl, Pb, Bi)
+  and a non-metal toward its length in the structure instead of pulling it
+  short; other bonds relax as before.
+- The Fermi energy MACE stores and the GUI shows now comes from one reader, the
+  most precise value the output prints for its final geometry (an insulator's
+  valence-band top; a molecule's HOMO, now labeled HOMO): rebuild the database
+  (`mace analyze --extract-properties <folder> --register`) to refresh older
+  rows.
+- New CRYSTAL decks with a meta-GGA functional (SCAN, r2SCAN, the Minnesota
+  families, B1B95, ...) no longer write XLGRID, so CRYSTAL uses its own larger
+  grid; a grid you choose is still written, a follow-up deck keeps its parent's,
+  and DEFAULT in the grid menu drops an old XLGRID line.
+- Every CRYSTAL optimization menu, summary and plan now says what is optimized:
+  cell and atoms (FULLOPTG), atoms only (ATOMONLY) or cell only (CELLONLY).
+- A Loose convergence level is offered beside Standard, Tight and Very tight
+  (level 0 in opt2d12 and cif2d12, level 4 in the workflow planner): CRYSTAL23's
+  own SCF defaults and an optimization 3× looser than Standard; existing levels
+  and their menu numbers are unchanged.
+- `mace calc md`, `mace tau`, a workflow's tau step, the GUI's MD and
+  relaxation-time fields and opt2d12's temperature-based smearing default now
+  start at 298.15 K (was 300 K), so a TRANSPORT step after a tau step uses the
+  relaxation time at 298.15 K.
+- `mace calc md --ensemble npt` and the GUI's MD panel can now set the Berendsen
+  coupling times (`--taut`, `--taup`; defaults 100 fs and 1000 fs, as before).
+  The run's provenance records them.
+- `mace workflow --quick-start` from CIFs, `mace workflow --spec` with CIF
+  inputs and the GUI's workflow builder for CIFs now write HSE06-D3 decks, the
+  same method as every other CRYSTAL default (was B3LYP-D3).
+- `mace opt2d3 --non-interactive` no longer stops at a chemical-potential
+  question when the output has no trustworthy Fermi energy: it writes no
+  TRANSPORT deck and says why (give an absolute range in a settings file, or run
+  BAND or DOSS from that SCF first).
+- Building a database from a folder registers its outputs in sorted path order,
+  so which of two same-named but different structures keeps the plain material
+  id (the other gets its folder name added) no longer depends on the file
+  system.
+- `mace submit` (with or without `--array`) and a workflow's first step take a
+  folder's decks in sorted name order (`m10` before `m2`), so array task numbers
+  and submission order are the same on every file system. Arrays already
+  submitted keep their task numbers.
+- The pore wireframe in Structure Analysis no longer splits where a channel
+  crosses a cell face, whatever math library numpy uses; elsewhere a wireframe
+  vertex may merge with its neighbor differently than before (a shift of a
+  thousandth of a grid step), and the pore surfaces and every pore number are
+  unchanged.
+- The workflow time left that `mace cluster job`, the GUI's job details and
+  `mace monitor --status` show now counts a step stored with spaces around its
+  calculation type (such as ` OPT10 `) as that type; it was counted as a type of
+  its own.
+- With an incomplete ase install (ase imports but its database module does not,
+  for example without scipy), the warning "ASE not available. Structure storage
+  will be limited." now prints when a database first uses its structure store
+  instead of when MACE starts, and an error inside ase's database module no
+  longer stops `mace` commands that never use that store.
+- `python mace/workflow/monitor_workflow.py` now runs the matching `mace`
+  command and shows its output: `mace monitor --status` (`--action status`, the
+  default), `mace monitor --status --detailed` (`calculations`),
+  `mace monitor --action stats` (`stats`) or `mace database --action query`
+  (`materials`), instead of printing its own summary of the same database.
+- A step that needs the Fermi energy (TRANSPORT's chemical-potential range, a
+  DOSS window) and `mace opt2d3` now read it with MACE's one Fermi reader, from
+  BAND/DOSS, then SP, then OPT, so such ranges can move (about 1.3 eV on some
+  insulators) and an output whose value cannot be trusted gets no range.
+- When none of a workflow's BAND/DOSS, SP or OPT outputs has a trustworthy Fermi
+  energy (for example after a spin-locked SCF), MACE now runs a DOSS step first
+  and then the TRANSPORT step, instead of skipping TRANSPORT; `mace workflow
+  --status` shows the added step and TRANSPORT waiting for it.
+- A finished ELASTIC, EOS, QHA or CPHF workflow step is recorded once, under its
+  material (no second material `<material>_<module>`), and the workflow reports
+  `completed`; rebuilding a database from the outputs removes such rows from
+  older databases.
+- The copy of a workflow spec MACE saves with each plan
+  (`workflow_configs/spec_<id>/spec.json`) can now be run again with `mace
+  workflow --spec`, and copies saved by older versions are accepted too.
+- Job scripts MACE writes for tracked submissions now carry a checksum line that
+  matches the script as written (it was computed before MACE added the database
+  line).
+- Writing a workflow plan reserves one workflow id instead of two
+  (`workflow_configs/.workflow_ids/`).
+- A folder no longer joins a workflow just because a folder above it holds
+  workflow folders: `mace submit` and the queue manager join one only through
+  the workflow ID its job scripts carry, its own project folder or its
+  `workflow_outputs/`; `[workflow] parent_search = true` or
+  `MACE_WORKFLOW_PARENT_SEARCH=1` restores the old search.
+- A workflow step's folder number no longer counts the folders of another
+  material whose name starts with the same characters (`1_dia` and `1_dia3`):
+  the first SP of `1_dia` is `1_dia_sp`.
+- A spin-polarized run whose spin-up and spin-down bands are identical (MACE's
+  default spin-polarized setting on a non-magnetic material) is labeled 'α = β
+  (non-magnetic)' in the GUI and `mace plotting`, and its note says 'identical
+  (non-magnetic)'. Only a run computed without spin (one spin block) reads
+  'closed shell'.
+- On the vacuum scale, `mace plotting` and the GUI place the Fermi energy with
+  MACE's one Fermi reader (the most precise value the POTC output prints)
+  instead of its 3-decimal line, so the dotted line and the readout agree; it
+  can move by up to 13.6 meV.
+- The run card of a geometry optimization says what was optimized: cell and
+  atoms, atoms only or cell only (a bare OPTGEOM is CRYSTAL's default, cell and
+  atoms).
+- A spin-orbit step after a CIF start (whose steps use HSE06-D3) now uses
+  PBE0-D3, because CRYSTAL23's two-component SCF cannot run HSE06; the steps
+  before it keep HSE06-D3, and MACE says so. Before, such a step was refused.
+- In a workflow with more than one SCF of a material, a step that needs the
+  Fermi energy now takes it first from the SCF whose wavefunction it runs from
+  and that SCF's own BAND/DOSS runs, not from the material's newest BAND/DOSS;
+  workflows from the built-in templates are unchanged.
+- DOS runs now also store the intrinsic Fermi level, intrinsic carrier
+  concentration and carrier curves at 298.15 K (new `_298k` keys, shown first);
+  the `_300k` keys still hold 300 K values.
+- Band and DOS plots and the DOS analysis now use the CODATA 2018 hartree
+  (27.211386245988 eV, was 27.2114) and count the top valence-band grid point by
+  an explicit rule, so stored DOS values of insulators move (the intrinsic Fermi
+  level by up to 1.5 %, n<sub>i</sub> by up to about 30 %): extract DOS runs
+  again.
+- `mace submit` no longer adds an AMD20 node exclusion by default (1.1.6 added
+  it with `--walltime`, `-i` and `--array --walltime`). To keep CRYSTAL jobs to
+  chosen node types, set `[crystal] node_features` in site.toml, or pass
+  `--exclude-amd20` or `--exclude-nodes`.
+- `mace cluster` and the GUI's cluster view say "about" for a maintenance or
+  reservation start that falls in the repeated hour when clocks go back, since
+  SLURM's time does not say which of the two it is.
+- A workflow FREQ step planned with "Phonon calculations" and "High-symmetry
+  points only" now writes a phonon dispersion deck at the high-symmetry points
+  (SCELPHONO with the unit cell, DISPERSION and BANDS), as `mace opt2d12` writes
+  it, instead of a Gamma-point FREQCALC; plans saved before keep the old step
+  settings until they are planned again.
+- opt2d12 and cif2d12 now honor the "Enable PPAN (Mulliken population
+  analysis)?" answer and a configuration's `ppan` setting; PPAN stays on by
+  default.
+- For HSEsol-3c, MACE now writes the integration grid you choose (it used to
+  force XLGRID), and warns when that grid is coarser than XLGRID; the default
+  stays XLGRID.
+- `mace update` now refuses a shared MACE install (a folder installed by
+  `scripts/install-mace.sh --shared`) with a message to ask the maintainer, and
+  its message for a checkout you cannot write now says "Ask the maintainer
+  (whoever installed it) to update it".
+- `Crystal_d12/` and `Crystal_d3/` scripts now import the MACE package. Run
+  them through `mace` (`mace convert`, `mace opt2d12`, `mace opt2d3`) or, when
+  running a script directly, keep the `MACE_HOME`/`PYTHONPATH` lines that
+  `setup_mace.py --add-to-path` writes; a copy of a script outside the install
+  needs `MACE_HOME`. Delete flat copies of 1.1.6 scripts in working folders; a
+  flat copy made by `copy_dependencies` needs `MACE_HOME`.
+- The first 1.2.0 command that opens `materials.db` adds six columns to
+  `calculations` and an empty table for stored arrays; existing rows read as
+  CRYSTAL; 1.1.6 still reads the file.
+- The `Crystal_d12/` and `Crystal_d3/` scripts and data moved to
+  `mace/codes/crystal/d12/` and `mace/codes/crystal/d3/`, and the old paths keep
+  working until after MACE 1.2.0; `Crystal_d3/Archived/` and
+  `mace_config.get_template_path` are removed, and a `MACE_HOME` must point at a
+  1.2.0 checkout.
+- A CRYSTAL run that reached its normal last line (EEEEEEEEEE TERMINATION) with
+  no error now counts as finished even when its output has no "TOTAL CPU TIME"
+  line (for example a QHA run): MACE stores its results and continues its
+  workflow instead of recording it as failed.
+- The `mace monitor` error report now names an MPI abort with no CRYSTAL
+  message (for example a charged cell without CHARGED) as the job monitor does:
+  "unknown error" with CRYSTAL's own error line or how to reveal it, instead of
+  "runtime error".
+- The `mace monitor` error report now calls an optimization whose step size
+  collapsed (trust radius 0, then MPI_Abort) recoverable, as the job monitor
+  already treats it (a fresh optimization from the best geometry), instead of
+  an unrecoverable runtime error.
+- A job that `mace manager` or the early-failure check cancels while it is
+  still running (for example an out-of-memory kill) is now recorded as failed
+  with the same error type as at the job's end and recovered the same way (more
+  memory, disk cleanup or more walltime), instead of staying canceled with no
+  recovery.
+- An HSE-type hybrid run that crashed on an odd-electron open-shell system is
+  now sorted by `mace completion` into its own `screened_hybrid_odd` folder
+  (before: `potential` or `memory`), and the GUI's failed list says more memory
+  won't help and to change the functional, instead of suggesting more memory.
+- opt2d12 and the workflow planner ask one more question after "High-symmetry
+  points only": the phonon supercell (auto, the smallest that makes the path's
+  points exact, e.g. 2×4×4 = 64 atoms for diamond; or n1 n2 n3). Enter keeps
+  1 1 1 and today's Γ-only deck; scripted answers need one more line.
+- CRYSTAL23 Setup asks the method type first, lists the DFT groups in
+  Jacob's-ladder order with the 3c composites last (HF-3c and HFsol-3c under
+  Hartree-Fock's Composite (3c)) and names the dimensionalities 3D (bulk):
+  CRYSTAL and so on, so numbered answers change (hybrid is now 4, meta-GGA 3);
+  typed names and decks do not.
+- `mace plotting --band` now draws a band structure with its matched DOS in one
+  figure, as `mace gui` does, written as `<material>.BAND_DOS.<format>` instead
+  of `<material>.BANDS.<format>`; `--no-band-dos` gives the bands-alone figure
+  and file name.
+- Help text and the GUI's default-source notes now name
+  `mace/codes/crystal/d12/README.md` and the moved module files; the old
+  `Crystal_d12/` and `Crystal_d3/` paths keep working until after MACE 1.2.0.
+- mace convert's flags are written --cif-dir, --output-dir, --save-options and
+  --options-file in its help and the docs; the old --cif_dir, --output_dir,
+  --save_options and --options_file keep working, and every multi-word flag of
+  mace convert, opt2d12 and opt2d3 also reads with underscores (--out_file,
+  --non_interactive, --config_file).
+- Calculation Setup's Phonopy step now uses the same automatic supercell as
+  `mace opt2d12 --calc-type PHONOPY` (each lattice vector at least 10 Å) unless
+  you type a size; it no longer always uses 2×2×2, so a small cell gets a larger
+  supercell and a large cell a smaller one. Type 2 2 2 to keep the old set.
+- CRYSTAL's command-line menus list each option once, as the described lines, so
+  a script that reads the bare "1: EXTERNAL" lines or the external menu's
+  directory paths from the output reads the described lines instead; piped
+  answers are unchanged.
+- `mace opt2d12` follow-ups keep a parent deck's EXTPRESS pressure and its
+  FRAGMENT (ATOMFREE), FIXCOOR and GCPAUTO records instead of dropping them.
+- `mace workflow`'s method menus are now mace convert's (the method type, then
+  the functional's group and the functional, numbered as mace convert numbers
+  them), so an answer file that chose a method by number needs the new numbers;
+  Enter still gives HSE06 with D3, and in Composite (3c) PBEH3C (it gave B973C).
+- `mace workflow` lists its workflow templates once (the described lines); piped
+  answers are unchanged.
+- Plain Hartree-Fock defaults to UHF when spin polarization is on (the default)
+  in `mace convert`, `mace opt2d12` and the GUI, as `mace workflow` already did:
+  pressing Enter at the Hartree-Fock method list now writes UHF, or RHF when
+  spin polarization is off; a typed RHF and a parent's RHF are kept.
+- On a machine without SLURM that is not a login node, `[scheduler] backend =
+  "auto"` now runs submitted jobs on that machine through MACE's local queue (at
+  most `[scheduler.none] cores` at once, default half the machine's cores);
+  `mace site set scheduler.backend slurm` keeps submitting to SLURM only.
+- `mace opt2d12` from a parent deck without PPAN now defaults to no PPAN, as the
+  parent; a parent with PPAN, a fresh deck and an output-only parent still
+  default to yes.
+- Answering No at "Apply Eckart conditions" now writes NOECKART (it was
+  ignored); the default is still yes, and a follow-up of a deck with NOECKART
+  defaults to no.
+- An options file saved before 1.2.0 that says "method": "HF" without RHF or UHF
+  now reads UHF when spin polarization is on (it read RHF), and says so; set
+  "hf_method": "RHF" to keep a closed-shell deck.
+- Workflow plans offer CHARGE and POTENTIAL steps, the planner's first step asks
+  the k-point mesh, target pressure, fixed atoms, D3 form and gCP as mace
+  convert does (later OPT steps too, from the parent step's values), and `mace
+  workflow --spec` carries PPAN to later steps.
+- MACE 1.2.0 stores band, DOS, geometry, history, transport, phonon and spectrum
+  arrays in materials.db (compressed, lossless to the printed digits); a
+  database built by 1.1.6 gets them when its outputs are extracted again without
+  --skip-unchanged (in Update from Folder, untick Only new and changed files);
+  [database] arrays turns classes off.
+- An output that mentions DOSS and prints a Fermi energy is no longer stored as
+  a DOSS run unless it is one; re-extract such a run to correct its type.
+- QHA runs store the volume, bulk modulus and thermal expansion at 298.15 K
+  (interpolated between the two grid temperatures around it) beside the 300 K
+  values; a database built by 1.1.6 gets them when its outputs are extracted
+  again without --skip-unchanged (in Update from Folder, untick Only new and
+  changed files).
+- Folder builds file a material's CPHF, ELASTIC, EOS, QHA and phonon runs under
+  one material; an existing database keeps its ids until mace database --action
+  merge-materials (run it with --dry-run first) merges them, keeping the old ids
+  as aliases.
+- Folder builds record each run's own start and end dates (from its output);
+  folder builds and the queue's completion step infer the parent of properties
+  runs and the geometry source of other runs (marked inferred) and fill the code
+  version and method; rebuild a database with mace analyze --extract-properties
+  DIR --register --skip-unchanged to add them to older rows.
+- mace database --action properties prints the labels and units of the GUI's
+  Properties tab instead of title-cased keys, and the LaTeX export's energy is
+  the final (corrected) total with the plain one labeled beside it: scripts that
+  parsed the old text need the new labels.
+- MACE 1.2.0 drains held work only in the databases its own install registered
+  (a 1.1.6 install still drains every registered one); a database an earlier
+  MACE registered is drained by the install that wrote its held job scripts, by
+  a completion step of its own jobs, or by `mace queue drain --db <db>`.
+- Job scripts written by MACE 1.2.0 keep a FREQ run's FREQINFO.DAT and
+  HESSFREQ.DAT beside the output (as <job>.FREQINFO.DAT, <job>.HESSFREQ.DAT) and
+  stage FREQINFO.DAT back for a FREQCALC RESTART deck, so a FREQ run cut by its
+  walltime can restart; scripts written earlier do not; run mace submit again to
+  rewrite them.
+- On MSU HPCC, job scripts written by MACE 1.2.0 also load
+  SciPy-bundle/2023.07-gfbf-2023a for the completion step (numpy no longer comes
+  from ~/.local), and a completion step that cannot import numpy says so and
+  names [modules] python; a site.toml with its own [modules] python list is
+  unchanged.
+- `mace convert` now writes the LEVSHIFT, HISTDIIS and BIPOSIZE/EXCHSIZE answers
+  (or an options file's `scf_settings`) into the deck; before, it asked them and
+  wrote its defaults. Options files that record these keys get them in their
+  decks.
+- Direct SCF can be switched off: `scf_settings.scf_direct: false`, the plan key
+  `scf_modifications.SCFDIR: false`, the question "Direct SCF (SCFDIR)?" or
+  Setup's Direct SCF row write NODIRECT; scripted answers to mace convert's or
+  opt2d12's advanced SCF questions see one more question after HISTDIIS.
+- An explicit TOLDEE or SCF MAXCYCLE below an ELASTIC, EOS, QHA, CPHF, PHONOPY
+  or FREQ deck's floor (a typed answer, a step's `tolerance_modifications` or
+  `scf_modifications`) is written as given, with a warning; the parent's own
+  values are still raised to the floor.
+- MSD and QHA results add 298.15 K values (`*_298k`) beside the 300 K ones,
+  listed first; the carrier, band-edge, MSD and mechanics properties are version
+  2, so runs extracted by 1.1.6 are offered re-extraction.
+- CRYSTAL's bundled basis libraries carry license records (no terms stated by
+  any source; citations shown; the article licenses quoted), and the legacy
+  `stuttgart` library no longer ships Tl (281) or `231.SDF`.
+- `mace analyze --list-properties` groups its keys by code and gives each row a
+  `code` (also in `--json`); it now lists Quantum ESPRESSO's and LAMMPS's own
+  keys too.
+- A CRYSTAL17 ECH3/POT3 run is now read as a CHARGE+POTENTIAL run (its grid,
+  cube files and computed properties are stored, as for CRYSTAL23); CRYSTAL17
+  prints only the ECH3/POT3 timing lines, without CRYSTAL23's START and END
+  lines.
+- A CRYSTAL17 output whose conventional-cell row is cut by the 5000-character
+  window of the starting-geometry reader no longer stores wrong crystallographic
+  cell parameters (diamond: c 3.5, alpha 4, beta 4, gamma 8); it stores none, as
+  CRYSTAL23 outputs of the same run.
+- A CRYSTAL17 FREQ run with Born charges now stores its static and
+  high-frequency dielectric constants, as a CRYSTAL23 run does (CRYSTAL17 prints
+  the header of the vibrational contributions' sum with a stray apostrophe,
+  which was not recognized).
+- A CRYSTAL17 QHA run now stores CRYSTAL's Grueneisen-model table and the mode
+  Grueneisen parameter at 298.15 K and 300 K, as a CRYSTAL23 run does (CRYSTAL17
+  prints the table without its volume column, and another table had been read in
+  its place).
+- CRYSTAL MOLECULE and POLYMER decks of a molecule or chain whose atoms cross
+  the CIF cell boundary are now written whole, together with what touches it
+  across that boundary (1.1.6 wrote them as given, split across the box; SLAB
+  decks were already whole).
+- A follow-up of a parent with ATOMSPIN carries the parent's starting spins
+  (1.1.6 dropped them, so the child started ferromagnetic).
+- `mace/utils/copy_dependencies.py` is deprecated and will be removed in the
+  MACE 1.2.0 full release: the Crystal_d12 and Crystal_d3 scripts import the
+  mace package (a flat copy finds it through `MACE_HOME`). It still copies its
+  files and now prints a deprecation line; its file list no longer grows.
+- `copy_dependencies.py` exits 1 and prints no success line when the target
+  folder is missing or a copy fails.
+- A CIF in a non-standard setting of its space group (Pbnm, P2₁/n, a shifted
+  origin, ...) is now written to a CRYSTAL deck in the standard setting, named
+  in a `Setting:` line, and a CIF without symmetry operators is read in the
+  setting its symbol names; 1.1.6 wrote a different structure, so convert such
+  CIFs again.
+- A CIF whose cell is larger than the conventional cell of its space group (a
+  supercell, or a centered cell such as 'C 4/m m m') is now written whole in its
+  own cell; 1.1.6 kept one atom per symmetry orbit of the smaller cell, so atoms
+  were missing from the deck. Convert such CIFs again.
+- MOLECULE decks, and SLAB or POLYMER decks written without symmetry (group 1),
+  of a CIF that has symmetry now list every atom; 1.1.6 listed only the
+  symmetry-unique atoms, so atoms were missing from the deck. Convert such CIFs
+  again.
+- A SLAB deck in a layer group and a POLYMER deck in a named rod group are now
+  held to the group's axes and origin (a polymer's y and z as distances, one
+  atom per symmetry orbit) and refused when the structure does not fit (some
+  layer groups only warn), where 1.1.6 wrote a different structure.
+- A MOLECULE deck of a closed-shell molecule with exact symmetry is now written
+  in the point group MACE finds (the symmetry-unique atoms only, in CRYSTAL's
+  axes for that group, so coordinates and atom numbering follow those axes),
+  where 1.1.6 wrote every atom; `low_dim_symmetry: NONE` restores the earlier
+  deck.
+- Update from Folder… (and `mace analyze --extract-properties --register`) now
+  records runs that failed or did not finish, with the reason; 1.1.6 skipped
+  them.
+- Exported, filtered and compared values of a material now come from the run the
+  Database view shows, and the export names its method; before, they could come
+  from another run.
+- Formulas of organic compounds (carbon and hydrogen, without an alkali or
+  alkaline-earth metal) are written in Hill order in the Materials list and the
+  structure viewer: ethylene carbonate is now C3H4O3, not H4C3O3. Other formulas
+  are unchanged.
+- A chain's FREQ and QHA decks are written in rod group 1 with every atom, also
+  after a chain that ran in a rod group (1.1.6 kept the group): CRYSTAL23 gave
+  wrong modes in rod groups with a screw axis. `freq_rod_group: KEEP` keeps the
+  group.
+- `mace submit --exclude-nodes` passes every name on to the scheduler and warns
+  about one it does not recognize (a name with a space, a quote or `;` is
+  refused); 1.1.6 dropped such a name without a word.
+- `mace opt2d12` asks new questions (Target pressure and FRAGMENT after
+  MAXTRADIUS; the dispersion form, gCP and, with the parent's .f9 beside the
+  output, GUESSP after Direct SCF (SCFDIR)) where Enter keeps the 1.1.6 deck, so
+  a piped 1.1.6 answer script needs an answer at each, or use `--save-options`
+  and `--options-file`.
+- `mace analyze phonopy` now leaves the three acoustic modes at Gamma out of
+  the thermal properties; in 1.1.6 the rounding noise of those modes could add
+  a small term to the heat capacity that depended on the CPU.
+- A follow-up deck of a restricted open-shell (ROHF) run now keeps ROHF and the
+  parent's spin; 1.1.6 wrote a closed-shell RHF deck for it without a word.
+- CIFs written with `--preserve-symmetry` now list the space group's symmetry
+  operators, so every CIF reader rebuilds the same atoms.
+- `mace opt2cif --preserve-symmetry` now reads its CIF back and writes none,
+  saying why, when the space group's operators do not rebuild the output's atoms
+  (a supercell or another setting); 1.1.6 wrote a wrong file for such an output.
+- GUI Setup now joins the pieces of a molecule or chain split across the box
+  edge only when their atoms touch, as the command line does; 1.1.6's Setup cut
+  the box at its widest gap. `rejoin` restores either rule.
+- A workflow started by MACE 1.1.4-1.1.6 continues with your `[slurm] account`,
+  else your SLURM default account, not the account its copied job-script
+  templates in `workflow_scripts/` name; to keep that account, set it with `mace
+  site set slurm.account <name>`.
+- Properties job scripts written by MACE 1.2.0 keep unit 27 of a POLARI run
+  beside the output (as `<job>.f27`) and stage `<job>.f28` and `<job>.f29` for a
+  SPOLBP deck; a job with none of these files runs as before.
+- `mace analyze elastic` and the GUI's CPHF results now complete the dielectric
+  tensor of a cubic or uniaxial crystal from the components CRYSTAL prints;
+  1.1.6 read the others as zero (a cubic crystal showed ε<sub>yy</sub> =
+  ε<sub>zz</sub> = 0 and a third of its polarizability).
+- `mace manager --dry-run` is refused (exit status 2): the queue manager has no
+  dry run. 1.1.6 printed a note and submitted the jobs. `mace manager --status`
+  shows the queue without submitting.
+- A slab, chain or molecule no longer stores space group 1, in the materials
+  table and, for a polymer, as its `space_group_number` property; its layer, rod
+  or point group is stored as before.
+- `mace run --track` no longer refuses to start when `materials.db` cannot be
+  opened: the inputs run, recording is tried again as each one ends, and a run
+  that still cannot be recorded says so with the command that records it
+  afterwards. 1.1.6 ended with exit status 2 and ran nothing.
+- A band structure's valence and conduction edges are now counted from the
+  electrons; 1.1.6 took any band rising more than 27 meV above CRYSTAL's Fermi
+  energy as empty, which called hBN a metal and stored wrong effective masses
+  and Fermi velocities for it. Extract such BAND runs again.
+- `band_structure_k_points` counts each k point once; 1.1.6 counted both spin
+  blocks.
+- A properties run whose output prints the Fermi energy to three digits now
+  takes the parent SCF's value; stored work functions change by up to about 14
+  meV.
+- The equation-of-state fits of a slab or chain (`eos_fits`) are stored as
+  `area_ang2` or `length_ang` with the modulus in GPa·Å or GPa·Å²; 1.1.6 stored
+  them as `volume_ang3` and `bulk_modulus_gpa`.
+- A slab's surface energy is stored only against the bulk it was cut from, or
+  one you name with `--reference bulk=`; 1.1.6 used any 3D run of the same
+  formula and method.
+- `mace convert` now writes a slab CIF in its layer group when the atoms lie on
+  the group's fixed origin (hBN: layer group 78), and otherwise in layer group 1
+  with a note; 1.1.6 stopped with no deck. `--layer-group` and `--rod-group` set
+  the group.
+- `mace convert` no longer asks "Use the 'reduced' structure anyway?" when the
+  asymmetric unit holds every atom of a cell without symmetry-equivalent atoms
+  (a P1 molecule, a two-atom cell): piped answers for such CIFs are one line
+  shorter.
+- `mace opt2d3` no longer asks a 3D parent for its non-periodic directions on
+  CHARGE and POTENTIAL: piped answers for a 3D bulk are two lines shorter per
+  map.
+- `mace opt2d3 --non-interactive` without a wavefunction file beside the output
+  writes no deck, says so in one line and ends with exit status 2; 1.1.6 printed
+  a question nobody answered and ended with 1.
+- After choosing a functional category, Enter now selects PBE (GGA), r2SCAN
+  (meta-GGA), HSE06 (hybrid) or HSEsol-3c (3c); 1.1.6 selected the first name of
+  the list.
+- `mace opt2d12` now asks the calculation type before "Use these exact
+  settings"; a piped y or n there is read as 1.1.6 read its first question.
+- Exit statuses follow one rule now: 2 for a wrong use or a refusal, 1 for a
+  failure while working, 0 when the work was done or you answered no. The
+  commands below changed; 1.1.6 ended most of these cases with 0 or with a
+  traceback.
+- `mace recover` and `mace engine --action status`: 2 for a calculation, an
+  error class or a material they do not know, and for a calculation that has not
+  failed. Answering no to `mace workflow --cancel`: 0. `mace workflow --spec`
+  naming a step past the last one: 2.
+- `mace opt2cif`: 1 when an output fails to convert, 2 when it finds none; a
+  properties output is skipped and does not count. `mace opt2d12 --directory` on
+  a missing folder and `mace convert --batch` without its options file: 2.
+- A missing input file: 2 and one line in `mace completion -d`, `mace slice`,
+  `mace tau`, `mace animate --list-modes` and `mace defects build`. `mace
+  defects` without an action: 2.
+- `mace plotting`: 2 when nothing could be drawn from what it was given; 1 when
+  some figures were drawn and a named file was missing or failed (1.1.6 skipped
+  a missing name and ended with 0).
+- `mace database`: 2 for a wrong use or a refusal (an unknown material, action,
+  option or value, an option without its value, a database path that does not
+  exist, a request it cannot answer, `history --operation rollback`); 1 when
+  `validate` finds errors or an export cannot be written.
+- `mace analyze` without a known tool, `mace monitor --status --json` and `mace
+  analyze --convergence` on another code's output: 2; piped answers that run
+  out, are wrong three times in a row or are refused: 2 with one line each and
+  nothing written; output piped into a command that stops reading (`| head`): 0,
+  quietly.
+- A plot's Export writes PNG and SVG on a white page in a light theme (1.1.6: a
+  transparent page) and names each CSV column with its quantity and unit; a band
+  structure's DOS follows as a second block of the file.
+- A CRYSTAL run that failed under `--track` now stores the same formula and
+  dimensionality as a folder build of its output; 1.1.6 kept the deck's formula
+  for it.
+- `mace manager` counts your queued jobs as `mace queue status` does, jobs on
+  partitions a plain `squeue` hides included; 1.1.6 could show more free slots
+  than you had, and a `--max-jobs` below your queue budget could be exceeded.
+- `mace monitor --action report` prints its summary as text and writes a file
+  only with `--output FILE`; 1.1.6 printed a Python dictionary and always wrote
+  `system_report_<time>.json`.
+- `mace engine --action workflow` counts a material's finished calculation types
+  against the types its own workflow plans; 1.1.6 printed them against a fixed 4
+  (for example "7/4 steps").
+- `scf_fmixing_percentage` now holds the run's own Fock mixing; 1.1.6 stored 30
+  for every run. Extract again to correct stored rows.
+- The lowest and highest frequency of a phonon dispersion run are now taken over
+  the whole path, and a polymer's four zero modes are all left out; 1.1.6 read
+  both from the first printed k point and kept a polymer's fourth zero mode as a
+  vibration.
+- The Mulliken summary no longer stores `oxidation_state` and `formal_charge`:
+  1.1.6 derived them by rounding the Mulliken charge (carbon in diamond read
+  -2).
+- `dos_at_fermi` is 0 for a run with a band gap; 1.1.6 stored the DOS grid point
+  nearest the Fermi energy, which for an insulator lies in the valence band.
+- The QHA thermal expansion at 298.15 K and 300 K is read from CRYSTAL's
+  Grüneisen table; 1.1.6 read the Helmholtz table's last rows, a numerical end
+  effect (diamond: 1.6e-08 K⁻¹ instead of 4.2e-07 K⁻¹). Extract QHA runs again.
+- A slab's band path is labeled from its deck (for hBN: M–Γ–K); 1.1.6 stored
+  BAND.DAT's placeholder labels (A-A-A). `band_gap_is_direct` is yes when the
+  direct and the fundamental gap are equal.
+- `mace convert` now turns a CIF's cell as GUI Setup does (every distance kept,
+  with a one-line note) before writing a SLAB, POLYMER or MOLECULE deck when the
+  cell's axes are not at right angles or its vacuum is not along c, also when
+  the dimensionality is typed; 1.1.6 wrote such a deck with wrong interatomic
+  distances.
+- File › Export Structure now names a CIF by its form: `<name>_P1.cif` with
+  every atom and `<name>_<space group>_<number>.cif` for the symmetrized cell
+  (for example `MgO_Fm-3m_225.cif`; a structure with no space group, such as a
+  molecule, gets no suffix). 1.1.6 named both `<name>.cif`.
+- A piped script whose answer is refused now ends with exit status 2 and writes
+  nothing, in `mace convert`, `mace opt2d12`, `mace opt2d3` and the planner;
+  1.1.6 asked again, took the next line for it and could write a deck or plan
+  with other settings than asked.
+- MCP: `workflow_status` with an unknown id and `calc_run` with a failed command
+  now answer as errors (`isError: true`), `output_summary` refuses a file that
+  is not a run's output, and `structure_vacuum` reports the repeats it wrote;
+  1.1.6 answered the first three as successes with the failure inside, and
+  reported `[1, 1, 1]`.
+- A material without a band-structure run now shows a band gap in the Materials
+  list, in Key results and in `mace database --action calculations --summary`,
+  taken from its single point, else its optimization, and marked (SCF mesh). Its
+  exported and filtered `band_gap` is the same value; 1.1.6 exported the last
+  stored `band_gap` row, whichever run wrote it.
+- The first screens of `mace convert`, `mace opt2d12`, `mace opt2d3` and the
+  workflow planner are shorter; the planner's steps are numbered in order, and
+  Enter at a level question takes the level marked Default (1.1.6 refused a
+  blank answer). The questions and their order are unchanged.
+- The workflow planner and `mace submit --progress interactive` ask one question
+  about resources for all steps, and the planner one about advanced options;
+  1.1.6 asked up to three per step and the planner three blocks of settings. A
+  piped script that answered each with a blank line needs fewer lines there.
+- `mace slice` names the CSV's third column by its quantity and unit (for a
+  potential map `# x_A,y_A,potential_Ha_per_e`); 1.1.6 wrote `value`.
+- A job submitted without tracking no longer leaves an empty materials.db in its
+  folder when it ends; 1.1.6 created one.
+- `mace database`, `mace manager --status`, `mace recover --action stats` and
+  `mace engine` no longer create a `materials.db` where none exists: they say so
+  and end with exit status 2. Inside a workflow folder they read the workflow's
+  own database as before.
+- `mace database --action validate --fix` is refused: validate never changed a
+  database; 1.1.6 printed "Fixes Applied" and changed nothing.
+- A CIF the GUI writes (File › Export Structure, Save, Save As) names its data
+  block after the document (`data_MgO`) and labels its atoms as the screen does,
+  a label that repeats with a running number (`Mg1_1`); 1.1.6 wrote
+  `data_image0` and numbered the labels per element.
+- A run recorded under a name the database already has joins that material only
+  when it is the same input file, continues one of its runs or is the same
+  structure; otherwise it becomes its own material with its folder added
+  (`NiO_projB`), where 1.1.6 filed it under `NiO`.
+- `mace opt2cif` now keeps a `.cif` beside the output that MACE has no record of
+  writing and that differs from the new one (your `NiO.cif` beside `NiO.out`)
+  and reports that output as not converted (exit status 1), where 1.1.6 replaced
+  it; `--overwrite` or `--output-dir DIR` writes the new CIF.
+- `mace opt2d3` takes settings only from the output's own deck (`NiO.d12`,
+  `NiO_opt.d12`), never from a neighbor whose name only starts the same
+  (`NiO2.d12`), and uses a bare `fort.9` only when the folder holds one output;
+  the GUI's Setup does the same.
+- File names that differ only in case (`nio.cif`, `NiO.cif`) count as one name:
+  each gets its folder added. 1.1.6 ran them as `nio` and `NiO`, which is one
+  folder on a file system that ignores case.
+- `mace opt2cif --output-dir`, `mace opt2d3 -o` and `mace plotting -o` write the
+  files of two inputs that would share a file name side by side (`NiO_A.cif`,
+  `NiO_B.cif`), where 1.1.6 wrote the second over the first, and keep a small
+  record, `.mace_names.json`, in a folder you name.
+- `mace convert` and the workflow planner now read a CIF's dimensionality from
+  its vacuum (at least 5 Å between atom surfaces), so Enter writes a SLAB,
+  POLYMER or MOLECULE deck for such a file where 1.1.6 wrote a 3D deck with a
+  full cell relaxation; `--dimensionality 3` keeps the 3D deck.
+- Batch Setup's folder name now follows the calculation you pick until you type
+  a name of your own.
+- Batch Setup now refuses an option that Setup shows grayed with one message
+  that says why, instead of failing each file.
+- After Submit, Batch Setup names the jobs it submitted, with a button that
+  opens Jobs.
+- `mace convert` now writes `.mace_names.json` (and a `.lock` file) into the
+  output folder; MACE uses it to keep output names apart.
+- `mace database --db PATH` and, in a folder with one workflow, `mace analyze
+  --extract-properties --db PATH` now use PATH; 1.1.6 ignored `--db` there (it
+  read `materials.db` in the folder, or the workflow's database). `--db-path
+  PATH` works as before.
+- Without ase, new registrations can store another formula than older rows of
+  the same compound (CH where an older row has C2H2) until those rows are
+  ingested again with ase installed; a formula filter matches the new spelling
+  only.
+- Batch Setup puts a file's folder after its name (`NiO_A`, `NiO-slab`) and
+  shows it in the Preview, where 1.1.6 put it in front (`slab_NiO…`) and
+  recorded such decks under materials named `slab`, `bulk` or `pbe`; writing a
+  new batch over an earlier MACE's batch folder is refused.
+- In Setup, writing a second, different structure of the same name from another
+  folder into its own folder goes to a folder of its own (`setup/NiO_B/`); 1.1.6
+  asked to overwrite `setup/NiO/`.
+- `mace database` reads the database named with `--db-path=PATH` (and
+  `--db=PATH`); 1.1.6 ignored the `=` form and read `./materials.db`.
+- `mace monitor` and `mace status` read the database named with `--db` (or
+  `--db-path`) also in a folder with a workflow, and say which workflow database
+  they leave; 1.1.6 read the workflow's database there.
+- `mace database --units` takes a Key result's display name (`band_gap`) or
+  family name (`gap`) and converts the stored value it reads, as `--filter`
+  reads it; 1.1.6 ignored `--units` for such a name.
+- An HSE-type hybrid run whose SCF blew up (DIIS NaN) on an even-electron
+  high-spin state is reported as `screened_hybrid_spin_error` in its own
+  `mace completion` folder and is no longer resubmitted with more memory.
+- `mace database --action query --material-id` names each other input file
+  recorded for the material on an `Input:` line (a deck copied to another
+  folder, a merged material); 1.1.6 printed no input file.
+- File > Open Folder now opens your home folder. In every folder MACE GUI
+  serves, hidden files and folders (names that start with a dot) are neither
+  listed nor opened, except MACE's own: a workflow's database, a job array's
+  logs, the project's class library and the example database.
+- Building a database, `mace completion --recursive`, the queue manager
+  (`mace manager`) and the MCP `outputs_scan` tool no longer read outputs
+  inside hidden folders or with hidden names (names that start with a dot);
+  `--include-hidden` (MCP `include_hidden`, the GUI build dialog's "Include
+  hidden folders") reads them as before.
+- A recovered workflow step is now resubmitted with the job-script template of
+  its own step; before, a workflow whose steps were not in the default order
+  could not resubmit it.
+- The results of a recovered run are now stored on its own row; before, a
+  recovered run that kept the failed run's file names had its results stored on
+  the superseded row.
+- Batch Setup's commands.sh now passes `--magnetic-order not-set` on each
+  CRYSTAL line when no magnetic order is set, so running it again never asks
+  about a magnetic order; the decks it writes are unchanged.
+- A CRYSTAL batch in Batch Setup now lists the folder's magnetic CIFs (.mcif)
+  and selects them with the CIFs, so writing it also writes their decks.
+- Calculation Setup's CRYSTAL command now includes --magnetic-order not-set
+  when Magnetic order is left unset; the input it writes is unchanged.
+- In Calculation Setup, turning Spin polarized off for a structure with an
+  element that can carry a magnetic moment now sets Magnetic order to
+  Nonmagnetic: Write Input writes the same deck into the structure's NM folder
+  (setup/<name>/NM/) beside magnetic_orderings.json.
+- Select All and Select None work in a trajectory's views: they pick its atoms
+  for framing, centering and measuring; the trajectory stays view-only.
+- `mace manager` now submits every deck that has no calculation of its own and
+  lists the decks it submits for the first time, so its first pass after the
+  upgrade can submit decks 1.1.6 skipped (another deck of the same material name
+  had been submitted); `--max-jobs` still limits each pass.
+- A tracked run that left no output of its own is no longer completed from
+  another output file in its folder; once its job has left the queue it is
+  treated as a run that wrote no output. In a folder with several decks a run's
+  file list holds only its own files.
+- `mace analyze --extract-properties` without a folder, or with `--db-path` in
+  a folder that does not exist, says so in one line and ends with 2; 1.1.6
+  ended with 1 (and a traceback for the missing folder).
+
+### Added
+
+- Calculation Setup (Quantum ESPRESSO, LAMMPS): 3 Save asks where a CIF's input
+  goes, Own folder (setup/<name>/, the default) or In place (beside the CIF).
+- `mace run` and `mace submit` take `--no-track` (record nothing); `mace status`
+  and `mace recover` settle a recorded job whose completion step did not run
+  ("Settled <id>: ...; its job left the queue."); MCP's `job_submit` takes
+  `record` (default true).
+- `mace convert --name FILE=NAME` names a CIF's deck; `--preview` prints the
+  decks a CIF folder would write and writes nothing.
+- Calculation Setup: a CRYSTAL follow-up of a Quantum ESPRESSO or LAMMPS run
+  shows the questions `mace next --code crystal` asks (method, basis set, SCF
+  and the rest) under the hand-off rows, says "from the parent" where the
+  parent's method is carried, and writes the deck `mace next --code crystal`
+  writes for the same answers.
+- Calculation Setup, Batch Setup and the workflow builder: What this build runs…
+  beside the Code menu shows what the installed build of the code runs, as
+  `mace codes CODE` prints it.
+- `mace convert` (CRYSTAL) takes the `--magnetic-*` flags and `--magnetic-list`:
+  one deck per chosen ordering in a folder of its own (the material unchanged)
+  with a study file, a folder under one rule with a summary before anything is
+  written, and a follow-up written by `mace opt2d12` from a run of an ordering
+  stays a run of that ordering. An ordering with a net moment whose starting
+  moments you gave (`--magnetic-moment`) or a magnetic CIF gave holds its net
+  spin for its first 10 SCF cycles (SPINLOCK; `--magnetic-lock-cycles`, 0 off);
+  not with MACE's default moments, with SMEAR or in a geometry optimization.
+- `mace convert --code qe` reads a hand-written or hand-edited pw.x input as the
+  source of a new calculation: its structure with its starting spins and the
+  settings MACE can read back, with one Note naming what it does not read; an
+  input with its finished run beside it is that run's follow-up, and the input's
+  own calculation type is the default. A LAMMPS input MACE did not write is
+  refused with its reason.
+- `mace plotting --name FILE=NAME` and `--dry-run`.
+- MACE finds the rod group of a chain and names it at conversion; with
+  `low_dim_symmetry: AUTO` (`--low-dim-symmetry auto`, or Setup's row) a
+  closed-shell chain whose symmetry is exact within `symmetry_tolerance` is
+  written in it, with its symmetry-unique atoms moved onto CRYSTAL's axes; its
+  frequency decks stay in rod group 1. By default chains are written as before,
+  apart from the frequency decks. `mace opt2d12` prints one line when it writes
+  a spin-polarized chain deck without SMEAR or SPINLOCK from a parent that looks
+  metallic, suggesting either; nothing in the deck changes.
+- The example suite has a Builder section
+  (`examples/suite/builder/<family>/<recipe>/`): 23 structures made with
+  `mace build`, in 12 families, each beside its build record.
+  `mace build rebuild <file> --root <its folder>` replays any of them, the
+  GUI's Build tab shows each record, and `mace examples` lists them.
+- With several SLURM accounts and none chosen, MACE asks once which one job
+  scripts name (`mace submit` in a terminal, the `-i` and planner Account
+  answers, the GUI's Submit dialog and Settings › Advanced) and saves the
+  answer as `[slurm] account` in your `site.toml`.
+- `mace calc` and `mace preopt` record the method as a structured descriptor
+  (`method_descriptor`, `method_fingerprint`) and the calculation's code and
+  type (`calculation`) in their provenance JSON; nothing else in the outputs
+  changes.
+- The standalone connect scripts save a profile (`mace-gui-connect.sh --save
+  [NAME]`, `mace-gui-connect.ps1 -Save [-SaveAs NAME]`) and ask the first-run
+  questions on a terminal, as `mace gui connect` does; no Python needed.
+- `mace codes --list` (listed by `mace help` and `mace help setup`): the
+  calculation codes in this installation, their versions and what each can run.
+- Workflow specs accept `code: crystal` on a step (other codes come with
+  mixed-code workflows).
+- Workflows may set a code per step; such plans are written as version 2 and
+  need MACE 1.2.0 or later. MACE 1.1.6 refuses a version 2 spec ("spec version 2
+  is not supported (this MACE reads version 1)"), stops at a version 2 plan with
+  an MD step ("Invalid calculation type: MD"), and starts a version 2 plan whose
+  other code's steps are SP or OPT without reading their code. CRYSTAL-only
+  workflows are unchanged.
+- `scripts/install-mace.sh`: one-command cluster install from a release tag;
+  `--shared` makes a versioned group install with a modulefile.
+- `mace update` tells you to ask the maintainer on a shared install.
+- `[naming] tokens` (profile and `site.toml`) and `--name-tokens`: which parts
+  new file names write; the default `legacy` keeps every 1.1.6 name. New file
+  names in MACE's naming grammar take their material id from the name's
+  material part; every name MACE has written keeps its id (a hand-made name in
+  the grammar's form, such as `SOD_dft_crys_opt_HSEsol3c`, now gives `SOD`).
+- `mace run` and `mace submit` take `--scratch DIR` (or `.mace_scratch`) to put
+  a chosen directory first in the job script's scratch list; scripts generated
+  without it are unchanged. The GUI's Submit dialog has the same Scratch
+  directory field for both routes (empty keeps the default).
+- File-name tokens for Quantum ESPRESSO and LAMMPS runs (code, pseudopotential
+  family and force-field names); existing names keep their material ids.
+- Quantum ESPRESSO (pw.x) backend core: capability record, the option catalog
+  in CRYSTAL's order (structure, calculation, optimization, method,
+  pseudopotentials and cutoffs, k-points and SCF, spin and occupations,
+  advanced electronic), every refused pw.x feature listed with its reason.
+- Quantum ESPRESSO k-point meshes follow CRYSTAL's density rule (checked
+  against it on every test deck), and the lookup of a user's QE pseudopotential
+  folder.
+- Quantum ESPRESSO input writer (pw.x SP, relax and vc-relax, including
+  cell-only, constant-volume, fixed-atom and pressure optimizations, for 3D, 2D
+  and 1D cells of every crystal system), each input form checked in pw.x 7.4.1.
+- Quantum ESPRESSO input reader (every ibrav, card unit and K_POINTS form) and
+  output reader and classifier (energies, forces, stress, Fermi level,
+  magnetization, symmetry count, final structure; every outcome class of the
+  QE test runs).
+- Quantum ESPRESSO is a registered code: `mace run` runs a QE input given by
+  name (recognized by its content, hand-written inputs included) with a QE job
+  script that shares CRYSTAL's install pin, scratch guard and completion step (a
+  pseudopotential checksum failure leaves no empty scratch folder and no
+  Terminated line in the job log), and the GUI Setup's Code menu lists QE with
+  its generated options form. Site files take `[modules] qe`, `[qe]` and
+  `[resources.qe]` tables. When `[qe] pools` does not divide a job's MPI
+  processes, pw.x runs with the largest pool count below it that does, and the
+  job log says so.
+- The PseudoDojo norm-conserving pseudopotential tables for Quantum ESPRESSO
+  (PBE and PBEsol, v0.4.1, standard accuracy; CC BY 4.0) ship with MACE,
+  xz-compressed, and are unpacked read-only on first use with every checksum
+  checked and the license notice recorded; the family and version can be chosen
+  per run or as a site default (`[qe] default_pseudo_family`), your own folder
+  (`[qe] pseudo_dir`) is used when you name it, and other PseudoDojo versions
+  install from a downloaded tarball with their own license recorded. PBE v0.5
+  ships as a choice and becomes the default once it is checked in pw.x. MACE
+  writes Quantum ESPRESSO inputs with hybrid functionals (HSE06, PBE0, B3LYP,
+  and HSEsol and PBEsol0 through libxc), meta-GGAs (SCAN, r2SCAN, SCAN0 through
+  libxc), BLYP, PW91, SOGGA, WCGGA and SVWN (WCGGA and SVWN through libxc) and
+  the nonlocal vdW-DF family (vdW-DF, vdW-DF2, vdW-DF-cx, optB88-vdW, rVV10;
+  Quantum ESPRESSO only), each accepted and run by pw.x 7.4.1. Hybrid
+  optimizations relax the atoms only (pw.x's hybrid stress does not match the
+  energy); spin-polarized meta-GGA runs are written without the stress, which
+  pw.x cannot compute for them, and their optimizations relax the atoms only.
+  QE's own HSE screening parameter (0.106 bohr⁻¹) is used for HSE06 and libxc's
+  0.11 bohr⁻¹ for HSEsol (as in CRYSTAL); both are shown. Grimme D2,
+  Tkatchenko-Scheffler and many-body dispersion (MBD) are guided choices, each
+  run by pw.x 7.4.1; the vdW-DF family takes no other dispersion correction; XDM
+  stays available as an expert override. About fifty other pw.x settings of an
+  SP or optimization can be set as expert overrides (not validated by MACE); the
+  pw.x title takes one line of text. The job's completion step records Quantum
+  ESPRESSO runs: it finds the run's output, classifies it (SLURM's out-of-memory
+  and time-limit verdicts first, then the job log's time-limit line), stores its
+  properties and final structure in materials.db with the run's code and method,
+  and records hand-written inputs too; failed QE runs keep their file records
+  and code version, and `mace recover` keeps their own error class.
+  `mace run --track` of a QE input records the same way (no CRYSTAL properties
+  on a QE run). A Quantum ESPRESSO or LAMMPS run whose results cannot be stored
+  (a database or file-system error) is recorded failed (STORE_FAILED) and
+  `mace run` counts it failed; a failed run keeps its flags (a LAMMPS box
+  relaxation above its threshold: `box_relax_unconverged`). CRYSTAL runs are
+  recorded exactly as before.
+- LAMMPS is a registered code, listed by `mace codes`. MACE writes a LAMMPS data
+  file and input script for a UFF or UFF4MOF single point, minimization (atoms
+  only, or cell and atoms with a pressure check and a second minimization; the
+  force norm `max`, `two` or `inf`) or Langevin NVT run, with the supercell, box
+  and coefficients recorded. MACE's UFF typing puts a conjugated chain's double
+  bonds on its shorter bonds (the order the neighbors are listed in never
+  decides; an exact tie keeps a fixed order), so polyacetylene and a structure
+  from an MD frame keep the Kekulé structure their geometry shows.
+- `mace convert --code qe` and `mace convert --code lammps` write Quantum
+  ESPRESSO and LAMMPS inputs from a CIF (or from a finished run of that code),
+  asking the questions in CRYSTAL's order: a summary of every default, "keep
+  these default settings?", then each section with its expert settings behind a
+  gate, and one question that says what is optimized; `--batch`,
+  `--options_file`, `--explain-defaults` and `--overwrite` work as for CRYSTAL
+  (`--explain-defaults` names LAMMPS's default force field); `--qe-vacuum`
+  applies to 2D and 1D structures without `--qe-periodicity`; a CIF given after
+  `--k-grid N1 N2 N3` is read; a refused choice whose options are all
+  unavailable says why once, without "must be one of" or "needs a value" lines
+  (the Builder's refusals too). `mace qe pseudo list|install|cite|unpack`
+  manages the bundled pseudopotential families. `mace submit` (with or without
+  `--track`) takes QE and LAMMPS inputs, MACE-written or hand-written QE ones;
+  CRYSTAL decks are submitted exactly as before.
+- LAMMPS job scripts: `mace run <name>.lmp` and `mace submit` of a MACE-written
+  LAMMPS input generate a job script with the site's modules, account and job
+  sizes (`[lammps]`, `[modules] lammps`/`lammps_gpu`, `[resources.lammps]` and
+  `[resources.lammps.SP|OPT|MD]`), CRYSTAL's scratch guard and copy-back
+  (`--no-scratch` keeps the run in the input's folder), and a GPU variant when
+  `gpus` is set (device from `[lammps] gpu_device`, default 0);
+  `[lammps] gpu_type` asks SLURM for a GPU type (`--gpus=<type>:<n>`), and
+  without it the script asks `--gpus=<n>`. `mace site set` and `mace site unset`
+  now edit the QE and LAMMPS settings too (e.g.
+  `mace site set qe.pseudo_dir …`).
+- `--no-scratch` (`mace submit`, `mace run`, the GUI's Submit and Run on This
+  Node as "No scratch folder", the MCP job tool) runs a LAMMPS input in its own
+  folder, and CRYSTAL decks and QE inputs in the input's folder too (crys23/ or
+  qe/ subfolder), with a warning; scratch stays the default. GUI Submit lists
+  the folder an in-place run fills.
+- Charged 3D Quantum ESPRESSO cells: `--net-charge` (CRYSTAL's flag) sets pw.x's
+  `tot_charge`; an odd electron count follows CRYSTAL's rule (the spin lock
+  must have the electron count's parity; without one the run stays
+  spin-polarized with smearing), and the run notes that pw.x adds a compensating
+  background. Charged 2D and 1D QE cells are refused with the reason.
+- Calculation Setup writes Quantum ESPRESSO and LAMMPS inputs. Pick the code in
+  the Code menu: the form shows the same sections and labels as
+  `mace convert --code`, basic settings first and each section's expert settings
+  folded, one control that says what is optimized, and for QE a table of other
+  pw.x keys; every value shows its default and where it comes from. Write input,
+  Run on This Node and Submit run the same `mace convert`, `mace run` and
+  `mace submit` commands the pane shows. QE results appear in the bottom panel's
+  Properties tab with the run's code, version, method and net charge, and the
+  final structure opens from there; a QE run that stopped on a pseudopotential
+  checksum shows there too. QE's automatic k-point label shows the mesh the
+  input gets.
+- MACE reads LAMMPS runs: the energy, the per-term energies and forces per input
+  cell, the final structure (rotated back and folded to the input cell), the MD
+  trajectory and thermo series, and a class for every finished run (completed, a
+  minimization stop, an input error, lost atoms, a crash, a time limit; a box
+  relaxation counts as converged only when the cell is), so `mace run`,
+  `mace submit --track` and `mace convert --code lammps <run>` work on finished
+  LAMMPS runs; a child of a finished LAMMPS run keeps the parent's supercell
+  only when you set it, and asks first when the child's structure is itself a
+  supercell, such as an MD frame (`--lammps-supercell-from rule|parent` answers
+  under `--batch`). An MD frame or an unfolded supercell records how many copies
+  of the input cell it holds.
+- A scheduler setting, `[scheduler] backend` in site.toml
+  (`mace site set scheduler.backend …`; default `auto`, which picks SLURM or
+  PBS by the tools it finds, or MACE's local queue on a machine with neither):
+  MACE's job submission, queue reads and the GUI's cancel and release now go
+  through one scheduler interface, so other schedulers can be added; SLURM job
+  scripts and commands are unchanged.
+- MACE detects which version of each code a site runs: from a run's output
+  banner (CRYSTAL 14, 17 and 23, QE, LAMMPS), from the module name, and for
+  LAMMPS from `lmp -h`. `mace site check` stores what it finds, with LAMMPS's
+  packages and styles, in `site_detected.json` beside your site.toml (a version
+  you pin there wins), and `mace codes` shows each code's reference and
+  installed version. Each code's version table (below) decides what a version
+  is offered or refused and which notes it gets.
+- LAMMPS results in materials.db: the force-field energy per input cell and per
+  atom with its bond, angle, torsion, inversion and van der Waals parts, the
+  largest force and the per-atom forces, the 3D pressure and stress (2D:
+  in-plane stress per area), the supercell and UFF types, the minimization stop,
+  the final and input structures, and for MD runs the mean temperature and its
+  spread, the potential energy per atom, the energy drift, the 3D pressure,
+  volume and density over the equilibrated frames, the frame count, the
+  simulated time and the whole thermo series; the trajectory is recorded with
+  its checksum and written as `<name>_traj.extxyz`. LAMMPS rows record their run
+  type (`calc_subtype`), and an MD run's results are stored in one pass over its
+  trajectory. They appear in the bottom panel's Properties tab.
+  `md.analysis.mser_batch` and `md.analysis.mser_min_batches` both take effect,
+  a minimum below 4 batches included. QE hybrid runs also store their EXX loop
+  (outer iterations, each dexx, the last estimate, whether it converged), and
+  every QE run its MPI processes and k-point pools.
+- Automatic recovery for Quantum ESPRESSO and LAMMPS runs. A QE SCF that does
+  not converge is retried once with a smaller mixing factor (mixing_beta 0.3), a
+  failed diagonalization once with the cg solver, and a relax that stopped
+  (maximum steps, a BFGS failure or the time limit) up to twice from its last
+  geometry; a LAMMPS minimization killed by the time limit restarts once from
+  its last saved frame. Input errors, changed pseudopotentials, memory stops and
+  crashes are never retried, and a single point or MD run that ran out of time
+  asks you to raise the walltime. The job callback, `mace recover` (plan,
+  `--dry-run`, `--yes`) and `--prepare-only` use the same tables; earlier
+  attempts are kept as `.prev<N>` files and recorded with the run, and every
+  limit and value can be changed under `codes:` in recovery_config.yaml. With
+  automatic recovery off, a failed run's note names `mace recover` only for a
+  class it retries, and otherwise says the run needs a person;
+  `mace recover --dry-run` names the job script `mace run` wrote
+  (`.mace_local/<name>.sh`), and its lineage total counts an attempt prepared
+  with `--prepare-only` and run with `mace run --track`.
+- The GUI gains a Build tab in the bottom panel: for a structure made with the
+  Builder, or a material saved from one, it shows every field of its build
+  record, links the parent, rebuilds it and reports whether the result is the
+  same, saves it to materials.db with its record, and saves it as a material
+  class.
+- A live 3D preview in every Builder dialog, updated as you change a value (with
+  an Auto-update switch), with the formula, size and warnings beside it; Create
+  gives what the preview shows.
+- `mace build` makes structures from the command line with every Builder kind
+  (`list`, `run KIND` with one flag per parameter, `save`, `show`, `rebuild`,
+  `jobs`, `class`, `setup`), records how each was built, and matches the GUI's
+  Build tab; the MCP server gains one tool per Builder kind plus `builder_list`,
+  `builder_save`, `builder_rebuild` and `builder_show`.
+- The Builder fetches structures from COD, the PDB (RCSB), AlphaFold DB, OQMD
+  and the Materials Project (`fetch.*` kinds on every surface), recording each
+  source's license and attribution with the result; the Materials Project key is
+  read from `MP_API_KEY` only and never stored, `fetch.mp` asks only for
+  commercially usable (`BY-C`) data, and non-commercial data needs the separate,
+  acknowledged `fetch.mp_all`.
+- The Builder's fetch kinds (COD, OQMD, the Materials Project, AlphaFold DB, the
+  PDB and the open-database search) start with the preview's Auto-update switch
+  off: press Fetch to preview, or turn the switch on (it is remembered for these
+  kinds); every other kind previews by itself.
+- The GUI's Properties tab shows a Thermo view for MD runs (temperature,
+  potential and total energy, and pressure for 3D cells against time, with the
+  equilibration cut and the stored averages) and plays the run's trajectory
+  frames; `mace plotting --thermo RUN` draws the same view from materials.db, or
+  writes its numbers with `--format json`. A LAMMPS dump (`.lammpstrj`) opens in
+  the Timeline, which plays, pauses and steps through its frames (the stored
+  frames when the file is gone).
+- `mace completion` also lists Quantum ESPRESSO and LAMMPS runs in the folder,
+  each classified by its own code (finished by calculation type, failed by
+  error, still running); CRYSTAL outputs are reported as before.
+- A local job queue for machines without a job scheduler: where no SLURM is
+  found (and the machine is not a login node), `mace submit` and `mace workflow`
+  run jobs on this machine, at most `[scheduler.none] cores` cores at once
+  (default half of the machine's cores, never all of them;
+  `mace site set scheduler.none.cores N`), each through its usual job script,
+  and workflows advance when a job ends; `mace site set scheduler.backend none`
+  chooses it explicitly; `mace status` lists the queue and the GUI's cancel
+  works on it. GUI Submit and the workflow builder submit to the local queue
+  under `[scheduler] backend = "none"`, as `mace submit` does (the preview still
+  queues nothing, and its job scripts keep the account line the run keeps); the
+  Submit dialog shows SLURM's account, node exclusion and `sbatch --test-only`
+  check only for SLURM, the local queue's core limit under it, and a QE or
+  LAMMPS input's own modules. `mace run` still runs a deck right away. SLURM job
+  scripts and commands are unchanged, and SLURM is used wherever it is found.
+  With PBS or the local queue, MACE reads and names only that scheduler.
+- CRYSTAL: a k-point mesh setting for new decks (SHRINK), a restart from the
+  parent's density matrix for follow-ups (GUESSP), an external pressure for 3D
+  optimizations (EXTPRESS, in GPa, 0 = none), the dispersion form as a list
+  (D3(BJ), D3(BJ) + three-body, D3(zero), D3(zero) + three-body as in Quantum
+  ESPRESSO, D2), the gCP correction (GCPAUTO, for the basis sets CRYSTAL23
+  parametrizes) and fixed atoms for optimizations (FRAGMENT); all opt-in: decks
+  set up as before are unchanged. CRYSTAL's capability record lists the
+  dispersion forms MACE writes.
+- CRYSTAL's 3c methods record their dispersion: the DFT 3c methods (PBEh-3c,
+  HSE-3c, B97-3c, PBEsol0-3c, HSEsol-3c) as D3(BJ) with the three-body term
+  CRYSTAL adds for them (carrying such a run to a code without that term says it
+  is dropped), and HF-3c and HFsol-3c as D3 with Becke-Johnson damping, as
+  CRYSTAL prints it.
+- Workflows run steps in Quantum ESPRESSO and LAMMPS as well as CRYSTAL: each
+  step is written from the previous step's result through the cross-code handoff
+  (closest-match functional, carried moments and k mesh, a recorded frame of an
+  MD run, or one branch per frame with `sample:K`), a finished QE or LAMMPS step
+  starts the next one, and a step that cannot follow its parent is recorded on
+  the parent with the reason; in a shared database a workflow step uses only
+  runs of its own code; `mace submit` and `mace run` refuse a QE input whose
+  calculation MACE does not set up (bands, nscf, md, vc-md) with the reason; a
+  charged CRYSTAL step, a doped one (DOPING) included, hands its net charge to a
+  following QE or LAMMPS step; plans run CHARGE and POTENTIAL steps; a later OPT
+  step's D3 form and gCP reach its deck; a same-code step that sets only the
+  functional or only the dispersion keeps the parent's other half, as
+  `mace convert --code` follows up. A FREQ run on its parent's geometry as it
+  is (`--freq-geometry direct`) says so in its plots and FREQ tab and beside
+  its ZPE and Gibbs Key results.
+- On a PBS cluster, `mace submit --walltime` on a script MACE wrote earlier
+  sets its `#PBS -l walltime` (and keeps the cores of a script written from a
+  customized template), and `mace submit --array` shows each PBS member's
+  request.
+- PBS Pro, OpenPBS and Torque: on a PBS site `mace submit` writes #PBS job
+  scripts (`[scheduler] backend = "auto"` picks PBS when qsub, qstat and qdel
+  are found; `mace site set scheduler.backend pbs`; the dialect is detected or
+  set with `scheduler.pbs_variant`), with a short block after the header that
+  maps the scheduler's variables, so the CRYSTAL, QE and LAMMPS job bodies run
+  unchanged; job arrays, workflow follow-ups, `mace monitor` and the GUI's Jobs
+  panel work on PBS; the `--cancel` help, MCP's `job_cancel`, the workflow
+  monitor hint and the Jobs panel's PBS confirmations (`qrls 4103[5]`) name the
+  site's own scheduler commands, MCP's `job_status` lists and looks up jobs on
+  every scheduler, and `mace site check` labels the PBS item PBS; SLURM job
+  scripts and commands are unchanged. On PBS, `mace cluster`'s overview, nodes,
+  fit, reservations, limits and job views need SLURM. A PBS job script names an
+  account only when you set one (`slurm.account`);
+  `scheduler.pbs_account_directive` chooses `#PBS -A`, `-P` or
+  `-W group_list=`, and `scheduler.pbs_account_default` can take the name from
+  an environment variable. A workflow that asks to exclude nodes or set a node
+  constraint is refused on PBS when its spec is read, naming the setting; a
+  Torque GPU request names the count, and the GPU type as a node property.
+- materials.db stores the full band structure, DOS, final geometry, optimization
+  history, transport tensors, phonon bands and DOS, normal modes, IR/Raman
+  spectra and SCF history of each run, compressed and lossless to the printed
+  digits; `mace plotting` draws band, DOS, phonon and spectrum plots from it
+  when the files are gone, and the GUI its band and DOS plots (`[database]
+  arrays` chooses the classes).
+- QHA runs store the volume, bulk modulus and thermal expansion at 298.15 K
+  beside the 300 K values.
+- `mace database --action merge-materials` (with `--dry-run`; it also moves the
+  property history and versions, a clashing version number renumbered after the
+  material's last; a SPOLBP reference run goes under its reference structure),
+  `--action properties --calc-id`, `--action calculations --tree` and
+  `--action compare --calcs`.
+- The DOS carrier temperature is adjustable (default 298.15 K): another
+  temperature adds `*_custom` carrier values at it beside the 298.15 K and 300 K
+  ones. Set it with `mace analyze --dos-temperature`, `MACE_DOS_TEMPERATURE_K`
+  or `[properties] dos_temperature_k`, in that order of precedence (else
+  298.15 K); GUI Settings sets the DOS carrier temperature
+  (`[properties] dos_temperature_k`). A bad `[properties] dos_temperature_k` is
+  refused instead of falling back to 298.15 K.
+- SCFDIR can be switched off (NODIRECT; options, plan, CLI and GUI); Setup grays
+  Direct SCF's No for a spin-orbit run, with the manual's reason, and its
+  default reads CRYSTAL default.
+- An explicit TOLDEE or MAXCYCLE below a module's floor is written as given,
+  with a warning.
+- The bundled CRYSTAL basis libraries carry license records with their sources
+  and citations (no terms stated by any source; the article licenses quoted),
+  and two untraced legacy records are removed.
+- Calculation Setup sets up a follow-up from a finished Quantum ESPRESSO or
+  LAMMPS run: right-click its output (or input) and choose Set Up Calculation;
+  the parent's values are the defaults, marked "from the parent", as
+  `mace convert --code … <run>` writes them. A LAMMPS `job.log` opens as a
+  LAMMPS run and its chip names it, and a run written while the GUI is open is
+  ready for Set Up Calculation without a reload.
+- A LAMMPS MD follow-up (mace convert --code lammps <finished MD run>) draws its
+  own random seed; give --md-seed to repeat a seed.
+- A follow-up's .mace.json run record holds run.parent (the parent run's path,
+  sha256 and calc id) and sets run.geometry_source_calc_id when the queue knows
+  the parent.
+- LAMMPS's box gap setting is labeled "Vacuum" (flag --lammps-box-margin).
+- LAMMPS optimizations ask the force tolerance as a Convergence list: a tier
+  (0-3) or 4 (Custom…) and then the force and energy tolerances; --min-force-tol
+  and --min-energy-tol set them directly.
+- QE runs default to at most 300 SCF cycles (electron_maxstep), and a Tight QE
+  optimization uses a force tolerance of 3e-4 Ry/bohr (forc_conv_thr); at the
+  Loose SCF tier a QE optimization converges the SCF to 1e-5 Ry (conv_thr).
+- materials.db: the derived-property registry lists `thermo` (LAMMPS MD runs).
+- MCP: `setup_code_options`, `setup_code_preview` and `setup_code_write` set up
+  Quantum ESPRESSO and LAMMPS inputs with the same options, defaults and
+  refusals as `mace convert --code` and GUI Setup, each value in its option's
+  display unit as Setup shows it; `outputs_scan`, `output_summary` and
+  `output_properties` read every code's outputs; `properties_thermo` returns an
+  MD run's thermo view.
+- The Properties tab's frame player and Animate play Quantum ESPRESSO
+  optimizations (every step of a .pwo, from the input geometry, with its energy
+  and cell) and LAMMPS dumps (optimizations and MD, with element names and
+  energies from the log), as they play CRYSTAL optimizations; the player keeps a
+  molecule in view, and its Play button fits a 1280 × 800 window.
+- The Explorer creates folders, renames, moves (drag a selection onto a folder,
+  or Move to…) and moves files to a MACE Trash with Undo; the Trash (File ›
+  Trash…) restores or empties items, and its folder and retention (default: kept
+  7 days, emptied at the next `mace gui` start) are settings (Settings › Files
+  and data, or `[gui] trash_dir` and `trash_retention` in site.toml). Files a
+  queued or running job uses are refused with the job named, and the Undo note
+  about running jobs appears only when the moved items hold job files; long
+  names keep their details visible.
+- `mace convert --code lammps --min-tier` picks a LAMMPS optimization
+  convergence tier by name.
+- Build › Surfaces › Twisted Bilayer (Moiré): a twisted bilayer of one 2D layer
+  or two, at a commensurate angle MACE lists with its atom count (and the strain
+  for two layers), kept in MACE's 2D frame; a layer given in a rectangular cell
+  is reduced to its primitive cell, and a nearly hexagonal bottom layer is built
+  without a seam.
+- Build › Packing: a box of molecules, guests in the pores of a framework and a
+  solvated slab, placed by Packmol (when installed) with counts from a number or
+  a density; the builds are seeded and replayable. Packing's refusals name what
+  can change the result and where to make a rectangular supercell; Packmol's
+  work files go in the build's own folder.
+- Builder enumeration jobs: a deterministic, resumable job folder (`job.json`,
+  `candidates/`, `index.jsonl`) with a cap of 10,000 candidates by default, a
+  time and disk estimate shown before every run and a confirmation for large
+  runs (thresholds adjustable through `MACE_BUILDER_LARGE_COUNT`,
+  `MACE_BUILDER_LARGE_GB`, `MACE_BUILDER_LARGE_MINUTES`); `mace build class
+  apply` and `mace build run --resume` now work.
+- `requirements-optional.txt` lists the Builder's optional packages (RDKit,
+  pymatgen, bsym, icet, PyXtal, Packmol, PDBFixer with OpenMM, PeptideBuilder
+  with Biopython, PDB2PQR, PROPKA), each with its license in a comment; all are
+  commercial-safe, none is needed for `mace` to start, and a missing one grays
+  out only its Builder kinds (a broken one is refused like a missing one). icet
+  installs from source and needs a C++ compiler.
+- `mace workflow --spec` takes the mixed-code answers on the command line:
+  `--step-code STEP=CODE`, `--frame`, `--freq-geometry`, `--md-supercell`,
+  `--handoff-dispersion-drop` and `--lammps-supercell-from` fill the spec's
+  per-step keys where a step has none (a step's own value wins).
+- A workflow that samples K frames of an MD run (`sample:K`) runs its later
+  CRYSTAL steps once per frame too, each in its own branch; a TRANSPORT step
+  there runs after the DOSS it waits for, and a TAU step there is refused when
+  the plan is checked.
+- The workflow builder can give each step a code (Quantum ESPRESSO, LAMMPS or
+  CRYSTAL); its spec is version 2 only when a step is not CRYSTAL, and a cloned
+  workflow keeps each step's code and settings.
+- `mace workflow --status` and the GUI's workflow view count each step by its
+  own runs (a Quantum ESPRESSO OPT2 is its own step, not a second OPT attempt)
+  and show each step's code, where its geometry came from ("geometry from LAMMPS
+  NVT, frame 100"), one entry per sampled frame, and a step that could not
+  follow its parent with the reason; the Properties tab's run strip shows the
+  same hand-off record, and a sampled step's frames have their file buttons.
+- `mace convert --code qe|lammps --save-options` saves the answers; a folder's
+  `mace-folder.toml` `[setup] qe_options`/`lammps_options` is used as the
+  options file, and `[setup] qe_functional`/`lammps_force_field` (Settings ›
+  Calculation defaults) set the default method of a new QE or LAMMPS input.
+- The QE and LAMMPS Setup panes have CRYSTAL's Options file (JSON) section:
+  view, load and save the same file `mace convert --code` reads.
+- QE's pseudopotential family list offers a family installed from a tarball
+  (CLI, GUI and MCP).
+- `mace convert --code qe|lammps --cif-dir DIR [--output-dir DIR]` sets up a
+  folder of CIFs (answers asked once, or from the options file with `--batch`),
+  and `--preview` shows the input without writing anything; the inputs go to the
+  CIF folder or `--output-dir`, as CRYSTAL's decks do (one CIF still writes in
+  the current folder unless `--output-dir` is given), and a folder run's options
+  file is saved in the current folder. Batch Setup (Batch Prepare + Submit…)
+  works for Quantum ESPRESSO and LAMMPS and takes the Settings method as the
+  code pane does.
+- The Database document is an explorer: Materials and Calculations views with
+  filters (the CLI's `--filter` grammar), a Material page (Key results with
+  their source runs, the calculations as a lineage tree, a timeline or a table),
+  a Calculation page (every stored property in the Properties tab's table, plots
+  drawn from the database, settings, provenance, files) and Compare (values,
+  plots, structures; energies only within one method); `mace database --action
+  calculations --summary` prints the Key results. Key results come from a
+  material's highest-level method; a LAMMPS or Quantum ESPRESSO run's cell is
+  labeled as the cell it ran; a run's node and CPU model are shown; the property
+  filter takes `gap`; the columns `codes`, `band_gap` and `finished_at` can be
+  set; Compare shows each run's method, an academic model with its tag; at
+  1280 px the Materials table shows five columns and a "+N columns" mark, and
+  it writes organic formulas carbon first (C3H4O3).
+- `mace examples hydrate` builds the example suite's materials.db with MACE's
+  own build (relative paths, rebuilt when MACE or the suite changes;
+  `--rebuild-db`); Help › Open Example Database opens it.
+- A Quantum ESPRESSO run stored in materials.db without its MACE record keeps
+  its method.
+- Quantum ESPRESSO sets up molecules (0D): `mace convert --code qe`, GUI Setup
+  and MCP write a Martyna-Tuckerman box (`assume_isolated =
+  'martyna-tuckerman'`; vacuum 20 Å, adjustable), and Makov-Payne in a cubic box
+  on request; QE is no longer marked "periodic". Validated on real pw.x with
+  PBE and with the default HSE06-D3 input (the example suite's ethylene
+  carbonate, SP and OPT).
+- QE's ESM option for 2D slabs is written as pw.x needs it: the slab centered at
+  z = 0 and `esm_bc='bc1'` unless you set it.
+- Quantum ESPRESSO runs charged molecules (0D): under Martyna-Tuckerman by
+  default, with no compensating background, or under Makov-Payne in a cubic box;
+  charged 2D and 1D cells stay refused, with the reason.
+- A charged simple-cubic 3D cell can be run with pw.x's Makov-Payne option
+  (`--qe-assume-isolated makov-payne`); MACE stores the uncorrected total and
+  keeps pw.x's Makov-Payne terms as notes, since they assume no dielectric
+  screening.
+- QE moment flags take CIF site labels: `mace convert --code qe
+  --qe-starting-magnetization Ni1=0.6 --qe-starting-magnetization Ni2=-0.6` (or
+  `Ni1=0.6,Ni2=-0.6`; and the same rows in GUI Setup and MCP) sets an
+  antiferromagnet; MACE writes one species per distinct moment.
+- Magnetic CIF files (`.mcif`, collinear) are read on the QE and LAMMPS routes
+  and in the GUI viewer; their moments become QE's starting magnetization;
+  `--cif-dir` and Batch Setup read them for every code.
+- `mace convert` sets CRYSTAL's starting spins (ATOMSPIN) from CIF site labels
+  (`--atomspin Ni1=1 --atomspin Ni2=-1`, the same Starting spins row in
+  Calculation Setup and in MCP `setup_d12_*`) or from a magnetic CIF (`.mcif`,
+  by default; `--atomspin none` turns it off), and writes the deck in the
+  symmetry the spins allow; MACE's hand-off from another code uses the same
+  path. One refused file no longer ends a folder conversion. In an opt2d12
+  config, `"atomspin"` takes only `"none"`; any other value is refused.
+- `mace convert` (CRYSTAL MOLECULE and POLYMER decks, Quantum ESPRESSO, LAMMPS)
+  writes a molecule, chain or layer stack that the cell boundary cuts whole,
+  together with what touches it across the boundary; atoms that touch nothing
+  there stay where the file puts them. Each case prints one line. `--rejoin
+  touching|nearest|off` and `--rejoin-margin` (or `MACE_REJOIN`,
+  `MACE_REJOIN_MARGIN`) change it; `off` keeps the file's positions.
+- Quantum ESPRESSO and LAMMPS setup prints the run record's notes after the
+  "Wrote" lines (MCP returns them), refuses a spin lock together with starting
+  moments, and records a 2D or 0D cell's isolated-system treatment.
+- `mace submit --exclude-amd20` applies to Quantum ESPRESSO and LAMMPS jobs when
+  site.toml sets `[crystal] node_features`; a job SLURM stopped for memory is
+  recorded as MEMORY; every run records its node and CPU model. A QE or LAMMPS
+  run that ended without a verdict is looked up in the scheduler's accounting
+  for `[queue] accounting_max_age_days` (default 3), then recorded as not in
+  accounting.
+- A short volume view keeps the atoms of a range seen along an axis inside it;
+  `mace gui connect`'s nested hop tries another port when its port on the
+  gateway is taken.
+- `[paths] scratch_fallback` in site.toml (or `MACE_SCRATCH_FALLBACK`) sets the
+  directory a job script tries after `$SCRATCH` and `[paths] scratch` (default
+  `/mnt/scratch/$USER`, unchanged; `""` turns it off); `mace run`, `mace site
+  check` and the OPT restart read the same value; with it set, the job script's
+  comment list names the directories its scratch guard tries, in order.
+- Builder: frameworks from RCSR topologies and building blocks with PORMAKE
+  (Build › Frameworks; `mace build run
+  framework.build|framework.enumerate|framework.swap_slot`), run in its own
+  environment that `mace build setup pormake` creates; every result cites
+  PORMAKE (MIT License) and, as a courtesy, ToBaCCo, CoRE MOF 2019 and RCSR, and
+  says that MACE asserts no license on the generated structure (a record stored
+  earlier keeps the lines it was stored with); the PORMAKE build gives the same
+  structure on every CPU.
+- Builder: Enumerate functional groups (Build › Enumerate; `mace build run
+  enumerate.groups`): every symmetry-distinct placement of a set of groups on
+  chosen sites of a molecule, chain, slab or crystal, written as a resumable job
+  with a count and time estimate first; it can be canceled, and
+  `--groups-symprec` sets its symmetry tolerance.
+- Builder: Repair Protein (PDBFixer), Protonate (PDB2PQR and PROPKA) and Trim to
+  a Cluster Model (Build › Biomolecules; `mace build run
+  bio.repair|bio.protonate|bio.trim`), keeping chain and residue names from the
+  PDB file or the fetched structure, also for a PDB file opened in the GUI.
+- Builder screening: remove duplicates (spglib, or pymatgen's StructureMatcher),
+  pre-screen with one machine-learned potential per run (on the configured GPU
+  device) and rank within that model (Build › Screen; `mace build run
+  screen.*`); survivors are saved as runs in materials.db (code: MACE MLIP
+  engine) with their model, tier and training reference, listed in the Database
+  explorer's Calculations view; counts, the status report, the next workflow
+  step, reference energies, automatic submission, the batch view and the cluster
+  history leave them out, and `mace database --action stats`, `mace status`, the
+  status report and the explorer name the MLIP pre-screens they leave out.
+  Survivors are saved from the CLI, the GUI and MCP (Save survivors, on by
+  default); repeating a pre-screen adds no second row; academic-only models are
+  listed only when asked (`--academic`), and their results carry "(academic
+  license)".
+- Replace Fragment…, Attach Group… and Remove and Cap… show the new atoms and
+  the cut bonds on the structure behind the dialog and can change the open
+  structure in place
+  (Result: This structure, the default, or New tab), undone in one step; the
+  Build menu's Frameworks, Enumerate, Biomolecules and Screen submenus have
+  icons.
+- Site settings for the account line and the group-nodes exclusion:
+  `[slurm] account = ""` writes no `#SBATCH -A` line (`mace site set
+  slurm.account ""`, Settings › Advanced › No account line, or `none` as the
+  Account answer of `mace submit -i` and the workflow planner);
+  `[slurm] exclude_group` is the node list `--exclude-mendoza` and the menus'
+  group choice exclude (built in: the five nodes 1.1.6 excluded; `[]` hides the
+  choice) and `exclude_group_partition` the partition it is checked against;
+  `[slurm] general_accounts`, `detect_account` (`MACE_ACCOUNT_DETECT`),
+  `[scheduler] pbs_account_directive` and `pbs_account_default` are read,
+  checked, shown by `mace site` and edited with `mace site set`.
+- `mace next <run>` sets up the next calculation from a finished run of any
+  code: it lists what each code can run next (grayed with the reason where it
+  cannot), defaults to the parent's code and values, hands CRYSTAL runs to `mace
+  opt2d12`/`mace opt2d3`, and writes another code's input through the cross-code
+  handoff; `mace convert --code`, GUI Setup and the MCP setup tools take another
+  code's finished run the same way and list what can follow it. After a Quantum
+  ESPRESSO or LAMMPS run, `mace next --code crystal` and a workflow's CRYSTAL
+  step take the converter's symmetry options and CRYSTAL's settings or a
+  settings file (`--config-file`, `--options-file`), as after a CRYSTAL run;
+  GUI Setup and MCP `setup_d12_preview`/`setup_d12_write` write the same deck.
+- The workflow builder (New Workflow…) sets each step's code (CRYSTAL, Quantum
+  ESPRESSO, LAMMPS), draws each step's settings in that code's own form and
+  colors each link by whether the result can follow, with the reason and the
+  fix; Open Workflow Spec… loads a saved spec into the builder to check, change
+  and submit.
+- materials.db also stores each run's cube files and trajectories (LAMMPS MD
+  frames, Quantum ESPRESSO relaxation steps) and the final geometry,
+  optimization and SCF history of Quantum ESPRESSO and LAMMPS runs; the Volume
+  document, the Frames view, `mace plotting --cube`, `mace slice` and `mace
+  animate` draw them when the files are gone (`[database] arrays` chooses the
+  classes).
+- The example suite (`mace examples`) has Quantum ESPRESSO and LAMMPS sections
+  beside the CRYSTAL archetypes, each a real run (and NiO with its moments from
+  a magnetic CIF; its QE cell stays at PBE and says why, the HSE06 run is
+  planned for the MACE 1.2.0 full release), and the example database includes
+  them; a variant cell sits in `<type>-<variant>/` (`OPT-atoms-only/`), so the
+  GUI lists it; `examples/workflows/` holds a LAMMPS → Quantum ESPRESSO →
+  CRYSTAL workflow spec.
+- MACE's support for older code versions comes from each code's version table
+  (recorded feature checks and hand-written rows): `mace codes`,
+  `mace convert --code`, `mace next`, workflow plans, the GUI's code setup and
+  the MCP tools refuse or annotate a feature by the installed CRYSTAL, Quantum
+  ESPRESSO or LAMMPS version. `docs/versions.md` lists what was checked on
+  CRYSTAL17 and on older Quantum ESPRESSO builds; QE's rows for 7.3.1, 7.3 and
+  7.2 are generated from feature checks recorded against 7.4.1.
+- `mace opt2d3` and the GUI's Calculation Setup offer bonding populations
+  (COOP/COHP, type 8), stored in the database with their integrals to the Fermi
+  level, drawn in the GUI and by `mace plotting --coop`, and available as a
+  workflow step; the charge density can be written as the difference from the
+  superposition of atomic densities (PATO).
+- `mace opt2d3` and the GUI's Calculation Setup offer X-ray structure factors
+  (XFAC, type 9), with the pattern in `mace analyze pxrd` and the GUI's PXRD
+  tab, and spontaneous polarization by the Berry phase (SPOLBP, type 10) from a
+  structure and a reference structure; POTENTIAL offers a 2D potential map
+  (POTM), and 2D maps are stored in the database and drawn by `mace plotting
+  --map`.
+- Builder: Build › Frameworks › Identify Topology (RCSR, or CrystalNets.jl when
+  Julia and the package are installed) draws the net over the structure, with 2D
+  sketches of the building units; EPINET nets are an opt-in for non-commercial
+  work after a dated acknowledgment (`mace build setup epinet`), fetched from
+  their record, never shipped, and every result is tagged "(non-commercial)".
+- Builder: Peptide from a Sequence (PeptideBuilder) and DNA or RNA Helix (MACE's
+  fiber models, or 3DNA's `fiber` when installed) under Build › Biomolecules,
+  with chain, residue and atom names; Secondary Structure… reports helices and
+  strands. 3DNA v2.4.9 or later (BSD-3-Clause) runs as is; v2.4.8 (CC-BY-NC-4.0)
+  or a 3DNA whose version cannot be read runs only after the dated academic
+  acknowledgment (`mace build setup 3dna-nc`), its results tagged.
+- Biomolecules in the viewer: color by chain or residue, a sequence strip that
+  selects residues, Hide water and Hide ions, and protein cartoons (ribbons,
+  strand arrows, coil tubes) colored by chain, residue type, secondary
+  structure, position or B-factor; proteins over 5,000 atoms open view-only.
+- Builder: enumerating kinds open an Enumerate panel that shows the number of
+  candidates and the time and disk they take before anything runs, writes them
+  to a job folder you choose (with Cancel and Resume) and a gallery to save the
+  ones you pick; a pool build keeps its work files in a Work folder you choose.
+- Builder: Build › Generate makes random symmetric crystals, layers, rods,
+  clusters and molecular crystals with PyXtal, and crystals with MatterGen in
+  its own environment (`mace build setup mattergen`) on the configured GPU.
+- Builder: Build › Screen opens one Screen panel with the ranking table (model,
+  tier and training reference beside every energy) and Send to Workflow, which
+  writes the top candidates and a workflow spec with MACE's defaults (`mace
+  build run funnel.to_workflow`) and opens New Workflow on that spec, keeping
+  the first step's dimensionality.
+- Builder: Build › Surfaces › Interface (Lattice Matched) and Adsorbate on a
+  Surface (pymatgen, when installed): a second 2D layer matched within area and
+  strain limits, and a molecule on an ontop, bridge or hollow site, both in
+  MACE's 2D frame.
+- Builder: Build › Polymers makes periodic chains, capped oligomers and
+  copolymers from monomer SMILES with [*:1]/[*:2] attachment points, with
+  tacticity.
+- Builder: Build › Molecule › Sketch Molecule… draws a molecule and gives it in
+  3D; the drawing tool, Ketcher (Apache-2.0), is downloaded once on request
+  (`mace build setup ketcher`), and without it the dialog takes a pasted Molfile
+  or SMILES.
+- Builder: Strain/Deform Cell… (uniaxial, biaxial or hydrostatic strain, or a
+  strain matrix), Molecule into a Pore… and Stack Structures: Two Layers….
+- Builder: Enumerate Substitutions (bsym), Enumerate Orderings (enumlib, with
+  your own `enum.x` and `makestr.x`) and Special Quasirandom Structures (icet)
+  under Build › Enumerate, each a resumable job with a count estimate first.
+- Builder: multi-element nanostructures: Nanoparticle from Crystal…, Nanotube
+  from Sheet… (any 2D sheet rolled by (n, m)), Set Composition… (random alloy,
+  core-shell, Janus or ordered layers, with a shell table and live preview) and
+  Enumerate Ordered Arrangements….
+- Reduce Symmetry also lists subgroups that need another cell, origin or axes,
+  and moves the structure into the subgroup's standard cell (`mace build run
+  crystal.reduce --reduce-group 139`; `--reduce-subgroups cell` gives the
+  earlier list).
+- Documentation: `docs/QE.md` and `docs/LAMMPS.md` (what MACE runs in each code,
+  installing, the commands, what is stored, licenses and citations),
+  `docs/developer/code_integration.md` (adding a code), `docs/workflows.md`
+  (workflows whose steps run in different codes), `docs/schedulers.md` (SLURM,
+  PBS Pro, OpenPBS, Torque and the local queue) and `docs/builder.md` (every
+  Builder kind, what it needs and its license; `docs/citations.md` says what to
+  cite).
+
+- `mace opt2d12 --atomspin ATOM=SPIN` (and Setup's Starting spins row for a
+  follow-up, the MCP setup tools, a configuration file's `atomspin` map) changes
+  a follow-up's starting spins by atom number or element, or drops them with
+  `none`. A step that restarts from its parent's density matrix (GUESSP) hands
+  its starting spins on to its own follow-up.
+- One setting joins a molecule or chain split across the cell edge on every
+  route: `rejoin` (`touching`, `nearest` or `off`) and `rejoin_margin` (Å), as
+  `mace convert --rejoin` and `--rejoin-margin`, an options file, `MACE_REJOIN`,
+  a folder file's `[setup]` keys, Settings › Calculation defaults, a workflow's
+  first CIF step and the MCP setup tools. The note that a non-periodic axis has
+  no gap wider than a bond names its CIF. CRYSTAL Setup reads `rejoin` from the
+  folder file beside the CIF, as QE Setup does.
+- `--explain-defaults` says what the written input holds, and Quantum ESPRESSO
+  pseudopotentials unpack under `$XDG_DATA_HOME/mace/pseudo` when it is set.
+- A chain, a crystal, a framework or a generated candidate whose atoms come
+  closer than its limit (a setting: Overlap limit, Contact limit) is refused; a
+  PyXtal candidate is drawn again.
+- ICOOP and ICOHP to the Fermi level are CRYSTAL's band sums; the GUI draws
+  −COHP too, on a signed axis; a slab's or chain's powder pattern is refused;
+  each 2D-map extreme names its nearest atom; an XFAC deck of the atomic
+  superposition (PATO) is written as `<name>_xfac_pato.d3`, beside the SCF
+  density's `<name>_xfac.d3`.
+- A workflow's FREQ or QHA step takes `freq_rod_group`, and a molecule written
+  in its point group no longer warns about the CIF's space group.
+- A material's headline method follows the method with the higher rung, then the
+  more finished runs, then the newest optimization; exported, filtered and
+  compared values of every stored key of a Key result (`band_gap`,
+  `direct_band_gap`, `fermi_energy_au`, ...) are the cells the Database view
+  shows.
+- Setup's Run and Submit write a Quantum ESPRESSO or LAMMPS input first, as for
+  CRYSTAL; Preview opens the input as a document; the LAMMPS data file is listed
+  beside its input; GUI Submit and Run on This Node show a hand-edited input's
+  line in a Notes row, as `mace run` prints it.
+- A CIF the Builder wrote saves with its record whatever its cell's orientation;
+  `mace build save` agrees with `mace build rebuild` on a machine that does not
+  rebuild a record bit for bit; the GUI rebuilds and saves an example recipe
+  from the folder that holds its inputs, and shows a report's and a job
+  candidate's record. A hand-edited structure saves as unedited only when it
+  equals its rebuild; a stored kind's job candidate can be saved; `job.json`
+  holds what the recipe reproduces and `job.run.json` the run's clock; MCP
+  `builder_rebuild` takes `root`, as `mace build rebuild --root`.
+- The interactive planner plans a custom sequence that starts with another
+  code's step (MD from the CIFs), and stops with one sentence when an Expert
+  step's setup writes nothing. An Expert CRYSTAL step with no CRYSTAL deck
+  before it (after another code's step) starts from the deck of the plan's CIF
+  at the method the plan converts its CIFs with (CRYSTAL's default when the
+  plan names none), not a minimal template.
+- The magnetic-order core (`mace.magnetic`): starting moments by element, the
+  symmetry-distinct collinear orderings of a cell or of cells up to 4× the
+  primitive cell, their symmetry and descriptions; the magnetic CIF writer and
+  the oxidation-number reader (`mace.utils.mcif`); one declaration of the
+  Magnetic order options and their texts; magnetic studies (one folder per
+  ordering, one material) and the files that tie a run to its ordering. No
+  command, GUI pane or MCP tool uses it yet.
+- `mace convert --layer-group N` and `--rod-group N` name a slab's or chain's
+  group, as `mace next` does.
+- `mace convert --explain-defaults` prints CRYSTAL's default settings and exits,
+  as it does for Quantum ESPRESSO and LAMMPS.
+- The CPHF polarizability of a slab, chain or molecule (and of its FREQ run with
+  INTCPHF) is stored: its six components and its trace / 3 in Bohr³, a component
+  CRYSTAL leaves out as equal by symmetry filled from the one it equals.
+- A slab's or chain's QHA area or length, isothermal modulus and areal or linear
+  expansion at 298.15 K are stored, in the units CRYSTAL prints.
+- A potential map whose maximum lies on a nucleus says so beside the value, with
+  the atom and the distance.
+- A phonon plot has Frequency from and to in the unit shown; the Brillouin zone
+  sketch keeps each label beside its point.
+- Export ▾ › In another style writes one PNG or SVG of the plot in any other
+  Plot style of its family (Publication, Presentation, Print grayscale,
+  Colorblind safe, Default; VESTA-like for maps) without changing the plot
+  shown.
+- Settings › Files and data › Scratch folder and Fallback scratch folder show
+  and change the site's [paths] scratch and scratch_fallback (as `mace site set`
+  does); site/settings answers both with where each comes from.
+- An MD run's LAMMPS input says it is the input cell and how many cells and
+  atoms the run's box holds; Open the Run's Box opens the run's trajectory at
+  its first frame.
+- `mace convert --dimensionality 0|1|2|3` names the periodic dimensions, as
+  `--code qe` and `--code lammps` take it.
+- `mace site check --code CODE` limits the check to the named codes (once per
+  code).
+- A crystal's SP, FREQ, CPHF, ELASTIC, EOS and QHA runs store their density and
+  conventional cell, as an OPT did.
+- The Raman intensities of a crystal's or slab's FREQ run are stored (its
+  POLYCRYSTALLINE ISOTROPIC INTENSITIES table), as a molecule's and a polymer's
+  were.
+- A gap read from a properties run's own k mesh (NEWK) is stored with a note
+  naming that mesh.
+- `mace queue status --json` gives `other_databases`, the paths of databases
+  another MACE install registered; `mace queue status` and `mace queue drain`
+  say how many jobs those hold and where.
+- A QHA output's modes document has a Quasi-harmonic Results button that opens
+  its quasi-harmonic results.
+- A run's multi-frame extended XYZ (its `_traj.extxyz`) opens in the Timeline
+  with its frames, times and energies; a Quantum ESPRESSO relaxation output says
+  which of its frames it shows.
+- The MCP instructions name the Quantum ESPRESSO and LAMMPS setup tools, the
+  Builder, analyses and quick calculations; every argument of MACE's own MCP
+  tools is described (lengths in Å, files as "Path of …"); CRYSTAL runs carry
+  `code`, `outcome`, `calc_kind` and `error_class` in `outputs_scan` and
+  `output_summary` like every code's; `setup_code_options` marks a later
+  release's choice `later` and names codes in full.
+- The Explorer lists a workflow's own database under the workflow's name,
+  "<name> (workflow database)"; it opens in the Database view and is read-only
+  in the GUI.
+- A symmetry-aware Delete or Add Atom that changes more atoms than picked says
+  how many, with Undo ("Deleted Mg1 and its 3 symmetry copies", "Added 192 O
+  atoms (one orbit)").
+- Spin-polarized CRYSTAL and Quantum ESPRESSO runs store their magnetic moments
+  (total, absolute, per site, largest) and the state they reached; runs of a
+  magnetic study also store the order set, the ordering, whether it was kept,
+  the symmetry without moments and the energy against the study's ferromagnetic
+  run per formula unit, and, for a run that did not keep its order or converged
+  under its spin lock, a note that says so and what to do.
+- `mace next --code crystal` after a Quantum ESPRESSO or LAMMPS run shows the
+  settings the CRYSTAL deck will be written with (the parent's mapped method,
+  CRYSTAL's defaults, the carried dimensionality) and asks `mace convert`'s
+  questions for that calculation type, except the dimensionality, the
+  calculation type and the symmetry handling the parent's structure fixes; Enter
+  writes the deck as before; `--batch` prints the settings before writing.
+- `mace codes CODE` shows what this build of a code runs, feature by feature:
+  each row of its version table under Calculation types, Methods or Keywords,
+  with its status on the installed version (validated, checked, untested, "needs
+  CRYSTAL 23", or "not in this build") and a note; `--json` gives the same rows.
+- `mace codes` prints a "Features:" line per code with the counts, and its JSON
+  a `features` object; `mace codes --features` prints every code's table in one
+  output.
+- A magnetic CIF's moments reach the editor; the Atoms table shows them in a
+  read-only column, Moment (μB).
+- The Atoms table's Label column shows a CIF's own site labels (Mg1, O2), kept
+  through edits; a file without labels shows the element and its number as
+  before.
+- `mace convert --code qe` asks Magnetic order for a structure with an element
+  that can carry a magnetic moment (for a folder once, as the rule for every
+  file, with a summary before anything is written), takes the same choices as
+  `--magnetic-*` flags, and writes one input per chosen ordering in a folder of
+  its own (the ordering in the name's last part, the material unchanged), with a
+  study file that keeps the orderings of one structure together; a follow-up of
+  such a run stays a run of its ordering. LAMMPS shows Magnetic order grayed.
+<!-- with MAG-c it may name mace convert's own flags again -->
+- `mace opt2d3 --name FILE=NAME` and `--dry-run`; `mace opt2cif --name
+  FILE=NAME` and `--overwrite`.
+- A LAMMPS dump without its run record plays in the Timeline when its atoms
+  carry an element column ("No run record: energies and times are not shown");
+  `mace animate` reads such a dump too.
+- MCP: `magnetic_orderings` lists a structure's magnetic orderings as `mace
+  convert --magnetic-list` does; `setup_d12_preview` and `setup_d12_write` take
+  `magnetic` and write one deck per ordering.
+- The Material page shows where a material came from: its input file and every
+  input joined to it, a file in this folder opened from the page.
+- Batch Setup lists magnetic CIFs (.mcif) for CRYSTAL as for the other codes.
+- Batch Setup takes one Magnetic order rule for all files: the Preview shows
+  what each structure gets (Magnetic, Writes, Symmetry left) and the inputs it
+  writes, and the studies land in the batch folder.
+- The workflow builder takes a Magnetic order rule on a CIF start's first step
+  and writes it into the spec; with several orderings it says how many jobs run.
+- A workflow file can run several magnetic orderings of a structure side by
+  side: `inputs.magnetic` takes the rule or the studies MACE wrote, and the
+  check prints each structure's orderings and the job count.
+- The workflow planner's Magnetic order question plans every ordering of its
+  answer through the workflow, as a workflow file does, and says the job count
+  before the closing question.
+- A workflow with several magnetic orderings of a structure and the rule
+  "lowest" goes on with the lowest after its first step (`mace workflow
+  --choose` decides by hand; `--resume` records a screening job the scheduler
+  killed).
+- A long LAMMPS dump's frames are read on demand, one frame or a range; a dump
+  that grew is indexed from its last frame on; the run's energies are parsed
+  once.
+- The comparison of two trajectory frames (`properties/frames/compare`), by atom
+  id, unwrapped where the dump says so.
+- A dump with no id column opens (its frames are shown; no comparison).
+- Four Settings keys for a trajectory's playback.
+- A trajectory's Play has a Speed (×¼ to ×1024) in the Inspector's Playback
+  section, and says what it draws.
+- Go to a frame or a timestep in a trajectory's Steps group, and Go to Step… in
+  the palette.
+- A long LAMMPS dump's Timeline reaches every frame of its file; Last finds
+  frames a running job wrote since the open.
+- Magnetic order in Calculation Setup for CRYSTAL and Quantum ESPRESSO: Not set,
+  Nonmagnetic, Ferromagnetic, Antiferromagnetic, Ferrimagnetic or Custom. MACE
+  lists the symmetry-distinct up/down orderings of the cell, or of cells up to
+  2× or 4× the primitive cell, shows each on the 3D view with the symmetry it
+  leaves, and writes one input per ordering you tick, each in its own folder.
+- Under Custom, Setup's Starting moments take one row per element or, with Per
+  site…, one per set of symmetry-equivalent atoms; Set atoms separately… says
+  when the structure's symmetry makes them equivalent and offers to reduce the
+  symmetry or set them separately, and the input is written in the highest
+  symmetry that keeps the moments. Flip selected turns the selected atoms'
+  starting moments over.
+- The 3D view draws spin arrows: the starting pattern while a magnetic order is
+  set, the spins of a magnetic CIF or a spin-polarized input, and the computed
+  moments of a finished run, with the atoms that changed marked.
+- The Database's Material page shows the magnetic orderings of a material:
+  energy per formula unit against the lowest and against the ferromagnetic run,
+  the state each run reached and whether it kept the order set; Continue With…
+  copies the orderings to go on with and opens Batch Setup or the workflow
+  builder on them (`mace database --action orderings`; `--select lowest
+  --copy-to DIR` collects the lowest ordering of each material for the next
+  workflow, `--code` names the code of a material run in two).
+- Runs of one magnetic study are recorded as calculations of one material,
+  whatever their cells and space groups.
+- `mace workflow --status`, the Workflows view and the Material page's Magnetic
+  orderings card show which ordering a workflow chose after its first step, its
+  warnings, or what the choice waits for and the command that releases it.
+- Calculation Setup opens on a Quantum ESPRESSO input, or a LAMMPS input MACE
+  wrote, without its run: a new calculation of its structure, the values it
+  gives shown from the input and the Note lines of `mace convert`; Write Input
+  writes an unchanged input MACE wrote again byte for byte. File > Save
+  Structure as Magnetic CIF… (and a button in Setup) saves a document's
+  structure and starting spins as a magnetic CIF and opens Setup on it.
+
+### Changed
+
+- Batch Setup: the settings step and the per-file Override dialog are the
+  Calculation Setup form; Submit says what it submitted and opens the Jobs view
+  on request.
+- The workflow builder draws each step's settings with the Calculation Setup
+  form; the code menus name each code by its product name.
+- A plain `mace run` in a workflow's folder runs unrecorded and says so in one
+  line.
+- The Workflows view lists under each workflow's state the steps that need you
+  (Failed, Not submitted, Held), says a failed step's cause in words, opens the
+  workflow's own database (Open Database) and a failed step's Calculation page
+  (Open Calculation), and its Cancel dialog names the command it runs under
+  Details.
+- `mace workflow --status` prints a hand-off's answers in words, one line each
+  ("MD supercell: used"), "Flagged: not a stationary point", and a blocked
+  frame's reason as "SP (step 2), frame 100 failed".
+- `mace convert --code qe` names an ordering's input with its folder (`Wrote
+  NiO/FM/..._FM.pwi`); its `--help` says it reads a Quantum ESPRESSO input too.
+- The Build menu lists the Builder's kinds under one Builder submenu.
+- Calculation › Set Up LAMMPS Input… opens Calculation Setup with LAMMPS (it was
+  under File › Export Structure).
+- The command search shows the files mode as a Files chip and names the = mode
+  fractional ↔ Cartesian.
+- Setup's tooltip says what it does.
+- Batch Setup's first step names the batch's code ("Code: <product>").
+- Calculation Setup (CRYSTAL): the Save step has no Write decks now box: Write
+  Input writes the settings file and the deck, Save Settings JSON… the settings
+  file only.
+- Calculation Setup: CRYSTAL's rows are drawn by the same form as the Quantum
+  ESPRESSO and LAMMPS panes; what is posted and the decks are unchanged.
+- `mace workflow --spec` shows the names first when a workflow file lists two
+  structure files of one name, and runs both, each under the name with its
+  folder added; a `{"file": ..., "name": ...}` entry names a file yourself.
+- `mace workflow --execute` and `--quick-start` read a listed `NiO.CIF`, name
+  each structure that did not start in one closing line and end with exit status
+  1.
+- Export Image's "Include the axis triad" starts checked for PNG and unchecked
+  for SVG, as in 1.1.6; switching the format sets it to that format's default
+  unless you changed it.
+- `mace database --action calculations` prints a run's parent and node on a
+  second line under its row.
+- The GUI's previews and `mace submit --nosubmit` only read `site_detected.json`
+  and no longer refresh it; `MACE_SITE_RECORD_READ_ONLY=1` keeps any command
+  from writing it.
+- A job script that already names an account (an edited script, or a workflow
+  copy whose line is not in MACE's own template form) is used as written, and
+  MACE says so once per script: "MACE: <script> keeps the account line already
+  in it or in its copy, <name>: used as written".
+- The GUI's file explorer lists JSON-lines files (`.jsonl`) and opens them as
+  text.
+- Band structures load faster in the GUI, in `mace plotting` and in
+  `mace analyze`, and `mace analyze` parses each BAND.DAT once for the band
+  edges and the effective masses (the same values, bit for bit).
+- Live progress of a long CRYSTAL run refreshes faster in the GUI and in
+  `mace cluster job --follow`: each refresh scans only the new part of the
+  output for the calculation type, and FREQ normal modes load faster (the same
+  readings).
+- Charge-density and potential cubes open faster and with less memory in the
+  GUI, `mace plotting` and `mace analyze` (the same values, bit for bit).
+- The GUI's file explorer lists large folders several times faster (the same
+  files, in the same order).
+- `mace status` (`mace monitor --status`) starts about a third of a second
+  sooner: ASE's database module is now loaded only when a structure store is
+  used (the same output).
+- CRYSTAL's output readers (`property_extractor`, `calc_detection`,
+  `completion_checker`, `out_convergence`, `fermi_level`, `transport_mesh`,
+  `dat_file_processor`, `settings_extractor`, `formula_extractor`) now live in
+  `mace/codes/crystal/`; the old import paths and scripts keep working
+  unchanged until after MACE 1.2.0.
+- The Clean geometry spring model now lives in `mace/preopt/clean.py`, and
+  `d12_atoms` and the covalent radii in `mace/preopt/structure_util.py`;
+  `mace.gui.clean` and `mace.gui.structures` keep every name until after
+  MACE 1.2.0.
+- A spin-orbit step whose functional has no two-component form is refused the
+  same way by opt2d12 and the workflow builder, naming one list of the
+  functionals CRYSTAL23's two-component SCF takes.
+- `mace submit --help` says that no route excludes nodes by default and how to
+  keep CRYSTAL jobs to chosen node types.
+- `mace site check` names the mace and numpy its Completion Python check
+  imported.
+- `d12_parsers.py` is split into `d12_deck_text.py`, `d12_input_parser.py` and
+  `d12_output_parser.py`; every name is still importable from `d12_parsers`.
+- The workflow engine writes decks and stages restarts through the CRYSTAL
+  backend; no output changes.
+- `mace submit` uses CRYSTAL's one submit core for `.d12` and `.d3` decks; no
+  output changes.
+- The CRYSTAL error table and the recovery detector live in
+  `mace.codes.crystal.recovery`; the old import paths keep working.
+- `Crystal_d12/` and `Crystal_d3/` import the MACE package plainly: the guarded
+  fallbacks (UI shims, constant literals, inline and by-path copies) are gone,
+  and the six entry scripts find the package through `_mace_path.py` (its own
+  install, else `MACE_HOME`); `copy_dependencies` copies `_mace_path.py`.
+- The recovery engine takes its handlers from the CRYSTAL code
+  (`recovery_handlers()`, keyed by handler name); same names, same fixes.
+- The queue manager imports its error classes from `mace.codes.crystal.recovery`
+  and keeps its early-failure check as one named list.
+- The Builder core (`mace.builder`: kind registry, build records that keep
+  license tags through derived builds, variant names, license gate) and
+  `mace.utils.license_ack`, which now holds preopt's academic acknowledgment
+  unchanged.
+- The GUI's Properties tab and `mace database --action properties` mark the
+  carrier concentrations (and the intrinsic Fermi level beside them) of a
+  molecule in a periodic box, a structure with at least 5 Å of vacuum along
+  all three cell vectors, "molecule in a periodic box: not meaningful"; the
+  stored values do not change.
+- The first MACE 1.2.0 command that opens a materials.db adds six columns to
+  its calculations table (the code of each run and its method; existing rows
+  read as CRYSTAL) and an empty table for stored arrays; MACE 1.1.6 still reads
+  the file.
+- The GUI's cell builders (supercell, slab, defects, standardize, symmetrize)
+  now live in the code-neutral Builder (`mace/builder/cell.py`); the GUI,
+  `mace supercell` and the MCP tools call the same functions as before.
+- The Builder saves a built structure to its file, a build record beside it and
+  one materials.db row (no schema change), refusing names MACE's name matching
+  would confuse, and keeps material classes as versioned JSON in the project
+  and user libraries; saved materials are found from any working directory.
+- The GUI server has the Builder's API (`/api/builder/`: kind manifest, forms,
+  builds through the registry, enumeration job listings, tool setup) and serves
+  fetched Builder assets under their own sandboxing policy; a build's job folder
+  and database are checked before it runs; today's builder dialogs and
+  documents are unchanged.
+- The `Crystal_d12/` and `Crystal_d3/` scripts and their data now live in
+  `mace/codes/crystal/d12/` and `mace/codes/crystal/d3/`; the old paths keep
+  working (on PATH, as imports where the `mace` package is importable, and as
+  copies) until after MACE 1.2.0. The EXTERNAL basis-set prompt shows the
+  bundled basis sets in their new folder.
+- A job the running-job check cancels (for example an out-of-memory kill seen
+  while it is still queued) is now recorded as failed with the end-of-job error
+  type and recovered the same way.
+- The `mace monitor` report gives the job monitor's answer for an MPI abort
+  with no CRYSTAL message and calls a collapsed optimization step recoverable.
+- An HSE-type hybrid crash on an odd-electron open-shell system gets its own
+  `mace completion` folder (`screened_hybrid_odd`) and GUI hint to change the
+  functional.
+- A run that reached CRYSTAL's normal last line with no error counts as
+  finished without a TOTAL CPU TIME line (a QHA run): results stored, workflow
+  continues.
+- The QE basis-set drift after a vc-relax is stored and shown in meV/atom.
+- "High-symmetry points only" phonon decks offer a supercell choice in opt2d12,
+  Setup, the workflow builder and plans: auto computes the smallest supercell
+  that makes the path's points exact; 1 1 1 (the Γ-only deck) is the default.
+- The example suite's manifest is schema 2: it has sections for QE, LAMMPS
+  and Builder examples in their own folders (`qe/`, `lammps/`,
+  `builder/`), separate from the CRYSTAL archetype tree, which is unchanged;
+  `mace examples` reads schemas 1 and 2.
+- The Builder can make nanotubes, graphene nanoribbons, nanowires cut from a
+  bulk crystal, Wulff nanoparticles and icosahedral, octahedral and decahedral
+  clusters, in MACE's standard orientation (a 1D structure along x) with no
+  vacuum stored; a nanotube's saved recipe records its length.
+- The Builder can make a molecule from SMILES, a molfile or an SDF record (a
+  seeded RDKit 3D embedding, then RDKit's MMFF or UFF and optionally MACE's
+  Clean), re-embed one, find the bonds and bond orders of a 3D molecule such as
+  a CRYSTAL output, and give its 2D drawing, SMILES or molfile; RDKit is an
+  optional dependency (BSD-3-Clause).
+- The Builder can replace a selected fragment of a molecule or crystal with a
+  library group or a SMILES fragment, attach a group in place of a hydrogen (or
+  to an atom with a free direction), and remove atoms with hydrogen caps; new
+  fragments are aligned on the cut bonds, periodic images included, and MACE's
+  Clean runs afterwards unless turned off; the summary states the result's
+  total charge and unpaired electrons.
+- The GUI lists every Builder kind in the Build menu and the command palette,
+  grouped by area and grayed with the reason when it cannot run here, and opens
+  each in one generic dialog whose fields come from the kind's options:
+  nanotubes, nanoribbons, Wulff particles, clusters and molecules from SMILES
+  or a file open without a structure, the other kinds on the open structure.
+- QE and LAMMPS setup questions use short labels, show defaults as round numbers
+  in each code's own units with where they come from, ask the advanced settings
+  of each section behind its own question, number every list (grouped lists
+  restart per group), show the ensembles as NVE (microcanonical) … NμPT
+  (osmotic) in lists and messages, and refuse a dimensionality the code does not
+  run at the first question.
+- QE setup follows CRYSTAL23's layout: Structure, Method (the method type, then
+  the functionals grouped LDA → GGA → meta-GGA → hybrid → Composite (3c),
+  numbered as in CRYSTAL23, each group's entries from 1, the groups QE does not
+  offer shown grayed; the nonlocal vdW functionals under GGA), k-points and SCF,
+  Optimization, Charged system, each with Basic and Advanced settings; defaults
+  in Ry, Ry/bohr, bohr and kbar; QE's maximum SCF cycles default is 300 and the
+  Tight optimization force tolerance is 3e-4 Ry/bohr.
+- LAMMPS setup is grouped into Method, Optimization and Molecular dynamics with
+  Basic and Advanced settings; the force field, thermostat, initial velocities,
+  minimizer and force norm are lists; the Langevin damping is set as a damping
+  time in fs (same written value).
+- Option forms show yes/no settings as switches, numbered and grouped lists,
+  each default with where it comes from, and a Basic/Advanced switch per
+  section.
+- Calculation Setup shows QE and LAMMPS in CRYSTAL23's frame (1 Structure, 2
+  Settings with the numbered calculation grid, collapsible sections, Preview),
+  gives every section a Basic/Advanced switch like the Inspector's (CRYSTAL23
+  too, whose Dimensionality and Symmetry rows now sit in 1 Structure), and shows
+  the method only in the Method section.
+- Codes are grouped by method family (Gaussian-type orbitals, plane waves,
+  classical force fields) with their full names in `mace codes`, Calculation
+  Setup and the Calculation menu's new Code submenu; menus, Analysis reasons and
+  Settings › Calculation defaults cover CRYSTAL23, Quantum ESPRESSO and LAMMPS;
+  QE and LAMMPS files open in the GUI.
+- A band structure and its DOS (and phonon bands and phonon DOS) now pair by
+  themselves when they sit in sibling step folders of the same material, such as
+  the example suite's BAND/ and DOSS/, and `--all`, `--band-dos` and the Plot
+  Gallery's band + DOS panes pair the same way; every pair is checked (formula,
+  cell, Fermi level or supercell), so a same-folder pair whose Fermi levels
+  differ by more than 0.05 eV is now drawn with the DOS shifted onto the band
+  run's Fermi level, and the combined figure opens by default, with a switch to
+  show one half alone.
+- Builder dialogs: the periodic-table picker for elements, the selection as atom
+  chips, switches and choice buttons, units and clearer labels, sections with
+  Basic and Advanced, refusals under their field, Title Case menu entries; the
+  Build tab shows atom numbers from 1.
+- MACE's own code imports the CRYSTAL deck generators from
+  `mace.codes.crystal.d12`/`d3` and no longer puts the
+  `Crystal_d12/`/`Crystal_d3/` folders on `sys.path`; the old folders keep their
+  stand-ins, on PATH and as imports, until after MACE 1.2.0. Help text and the
+  GUI's default-source notes name the moved files. The GUI's CLI cache now also
+  follows edits in the moved modules.
+- QE setup asks the smearing width only with smearing on, and no cell-relaxation
+  setting for a hybrid optimization (which runs atoms only); the defaults
+  summary lists each merged question once by its own label.
+- A Loose QE optimization converges the SCF to 1e-5 Ry (was 1e-6, the same as
+  Standard).
+- `mace convert`'s flags read --cif-dir, --output-dir, --save-options and
+  --options-file; every multi-word flag of `mace convert`, `mace convert
+  --code`, `mace opt2d12` and `mace opt2d3` reads in either spelling.
+- QE/LAMMPS Setup lists mark unavailable entries "(not available)" and give each
+  reason under the row ("Grayed: ..."); merged questions sit where the CLI asks
+  them (Functional before Wavefunction cutoff); and the Dimensionality, Method
+  type and Ensemble lines name their source. Numbers have no spinners. Rows,
+  segment and Add key match CRYSTAL's. QE's Spin-orbit coupling is shown grayed
+  with its note. The footer says when the command matches the settings.
+- The Phonopy step in Calculation Setup uses opt2d12's automatic supercell
+  unless you type a size.
+- The Explorer hides `*_pre116_backup_*.db` files (they are kept), and its Setup
+  filter lists `.pwi` and `.lmp` inputs.
+- `mace codes` and the GUI's Code select name CRYSTAL23 without a scope suffix
+  (`mace codes`: "CRYSTAL23 (crystal)").
+- CRYSTAL Setup sorts its settings into Basic and Advanced by the CLI's flow;
+  default lines name the value and where it comes from; labels have no keywords
+  (the keyword is in the help line, which sits under the control); long choices
+  are shortened (the detail is in the help line); charged-system switches say
+  what happens when not set; the DFT grid's keyword-less choice is named; the
+  Code select grays a code that cannot set up the structure's dimensionality;
+  CRYSTAL's footer is every code's launch row; Optimization type names its
+  target; option groups are numbered; a later workflow step's CRYSTAL form has
+  no Method row (the method is the first step's).
+- CRYSTAL's command-line menus (optimization type, basis set type, the internal
+  and external basis sets, the DFT integration grid and the CIF space-group
+  choice) are printed once instead of twice, and the 2022 update's menu line
+  reads as its library name; prompts, answers and decks are unchanged.
+- `mace opt2d12` follow-ups keep a parent deck's EXTPRESS pressure and its
+  FRAGMENT (ATOMFREE), FIXCOOR and GCPAUTO records instead of dropping them, and
+  CRYSTAL's capability record lists the dispersion forms MACE now writes.
+- `mace workflow`'s method menus ask the method type first (Hartree-Fock, DFT,
+  Post-HF for later), then the functional's group and the functional, with the
+  same groups, numbers, functionals and defaults as `mace convert`; pressing
+  Enter still gives HSE06 with D3. PZ and PWLDA, which CRYSTAL23 does not take
+  as functional keywords, are no longer offered, and the workflow template menu
+  is printed once. Answer files that chose a method by number need the new
+  numbers.
+- Plain Hartree-Fock defaults to UHF when spin polarization is on (the default)
+  in `mace convert`, `mace opt2d12` and the GUI, as `mace workflow` already did,
+  and to RHF when it is off; a typed RHF and a parent's RHF are kept.
+- LAMMPS optimizations ask the convergence as a list like CRYSTAL and Quantum
+  ESPRESSO: Loose, Standard, Tight and Very tight force tolerances (0.06, 0.02,
+  0.006, 0.002 eV/Å) or Custom… for your own values; Standard is the 0.02 eV/Å
+  used before, so inputs set up as before are unchanged.
+- Internal: the handoff rules between CRYSTAL, Quantum ESPRESSO and LAMMPS are
+  in place for mixed-code workflows: a functional the next code lacks is
+  replaced by its closest match (ties go to the higher rung, and a functional
+  you set for the step always wins), a D3 correction the next code has no
+  parameters for is dropped with a banner (or refused, if you choose), a
+  spin-orbit parent runs collinear in QE with a banner, CRYSTAL's Mulliken spins
+  become QE's starting moments, CRYSTAL's k mesh carries into QE, and an MD
+  frame that is a supercell asks before a DFT step uses it; LDA now ranks below
+  GGA on the functional ladder.
+- Internal: CRYSTAL accepts a structure from Quantum ESPRESSO or LAMMPS through
+  the same CIF route `mace convert` uses (the deck `mace convert` writes from
+  the CIF MACE keeps beside it), with QE's magnetic moments written as ATOMSPIN
+  starting spins on a symmetry that keeps the spin pattern; a restart file from
+  another code is refused; and a k mesh carried from CRYSTAL into QE is fitted
+  to the cell QE writes instead of being refused.
+- A workflow spec may set the code of each step (`code`, with the step's
+  `options` and `handoff` answers); such specs and their plans are version 2 and
+  need MACE 1.2.0 or later, CRYSTAL-only workflows are unchanged, `mace workflow
+  --spec --json` checks every cross-code edge and inserts an OPT before a FREQ
+  that would start from another code's geometry, and the interactive planner
+  asks for each step's code when a second code is configured. The OPT a
+  workflow puts before a FREQ takes the FREQ's resources; a spec may set that
+  OPT under the key the check names (the resources it names win, the others stay
+  the FREQ's). A workflow's first step in another code gets its spec resources
+  (node exclusion, walltime, job size), as its later steps do.
+- Workflow plans offer CHARGE and POTENTIAL steps; the planner's first step asks
+  the k-point mesh, target pressure, fixed atoms, D3 form and gCP as
+  `mace convert` does, and later OPT steps ask the target pressure (3D
+  structures only) and fixed atoms with the parent step's values as defaults
+  (the D3 form and gCP when the step changes the method; gCP on an inherited
+  basis, as `mace opt2d12` does); the planner's questions, the later OPT steps'
+  included, are indented to their step; `mace workflow --spec` carries PPAN to
+  later steps as the planner does.
+- `mace database` prints properties with the labels and units of the GUI's
+  Properties tab; the LaTeX export reports the corrected total energy and labels
+  the plain one.
+- `mace convert --help` lists the other codes by category.
+- Calculation Setup shows CRYSTAL's remaining CLI questions as named rows in
+  each section's Advanced (HISTDIIS, memory sizes, MAXTRADIUS, symmetry details,
+  frequency, charge-density, potential and transport settings) and tiers the
+  ELASTIC, EOS, QHA and CPHF forms; untouched decks are unchanged.
+- CRYSTAL's Setup pane: your own basis folder can be chosen in the GUI (option
+  3; never a hidden or credential folder); the k-point mesh is a numbered list
+  (From the structure or Custom…); Target pressure is shown grayed with its
+  reason outside 3D, and a follow-up of a parent with a kept CVOLOPT does not
+  offer it and names the parent deck as its source; an empty Fixed atoms row
+  reads "Not set: every atom moves"; every default line names its real source;
+  the footer fits two rows at 1280 px. A follow-up keeps its parent's NODIRECT,
+  and GUESSP restarts accept it.
+- MCP `job_submit` submits any code's inputs through the configured scheduler
+  (the local queue included) and names and keeps every code's finished results
+  (File History); `calc_run` passes `--vacuum-threshold` and `structure_inspect`
+  takes the vacuum threshold of its dimensionality hint.
+- Setup polish: unavailable options are no longer cut off, LAMMPS calls the box
+  gap "Vacuum" like the other codes, the workflow builder labels the k-point
+  mesh as Setup does and notes grayed choices, the Builder's Fetch menu has its
+  icon and full titles and grays a search database that cannot be searched;
+  `mace analyze --list-properties` and the GUI's property list show which code
+  each property comes from; band + DOS figures in the GUI show the E<sub>F</sub>
+  key, and the GUI and `mace plotting` draw no crowded tick label at the panel
+  seam and name the region outside the DOS window (no data) in the legend.
+- The Quantum ESPRESSO and LAMMPS Setup panes show each unit after its field, as
+  CRYSTAL's does; each code keeps its own unit.
+- The planner's sequence display names every step kind by its step-menu name (a
+  kind outside its own table showed its raw key), and its first-step summary
+  lists the k-point mesh, target pressure, fixed atoms, D3 form and gCP answers.
+- Frequency decks of a molecule written in its point group use central
+  differences (`NUMDERIV 2`) by default.
+- MACE's own messages wrap at the terminal's width with a hanging indent and
+  never break a path; output sent to a pipe or a file is not wrapped.
+- Color follows one rule: color and bold only when the output is a terminal,
+  NO_COLOR is unset, TERM is not dumb and, on Linux and macOS, TERM is set.
+  NO_COLOR now also removes the banner's bold.
+- A piped run that runs out of answers, or whose answers are out of step, says
+  so in one line that names the command, and in `mace convert`, `mace opt2d12`
+  and `mace opt2d3` the question.
+- Opening a database whose schema MACE updates now says so in one line (`<file>:
+  updated to the current schema`, with the copy's name when one was made); a new
+  file says nothing (1.1.6 printed up to five "Adding ... column" lines).
+- `mace run` counts inputs and ranks with real plurals.
+- `mace opt2cif` prints one line per file and "Converted N, skipped N[, failed
+  N]"; `mace opt2d12 --directory DIR` on a missing folder and `mace convert
+  --batch` without its options file say so in one line.
+- `mace convert`'s default symmetry screen says the origin follows the CIF's
+  atom positions (AUTO); saved options no longer carry the unused
+  `origin_choice` key.
+- `mace opt2d3` names a crystal's lattice and a slab's layer group plainly,
+  prints the SeeK-path lines once, says which shrink factor the BAND deck uses,
+  names files as typed and says the DOS window sentence once; `mace opt2d3
+  --help` has an example for every calculation type.
+- `mace convert`'s last question names the options file it writes.
+- A band or DOS plot's toolbar fits on one row at 1280x800: Axes & Ranges is the
+  first group of ⋯ Plot Options, as on every other plot.
+- A transport plot of all temperatures draws one hue from faint to strong with a
+  T (K) color bar instead of a legend entry per temperature.
+- Transport and spectrum subtitles say what is plotted (Seebeck coefficient S,
+  15 temperatures (BOLTZTRA); IR spectrum, 4,001 points (CRYSTAL IRSPEC.DAT)).
+- Export ▾ › Publication Figure (no "…") says in its tooltip that it is the
+  figure mace plotting writes.
+- A 2D map's log color bar is labeled with round values (0.03, 0.1, 0.3, 1 …)
+  and no log₁₀ in its title.
+- Settings › Calculation defaults numbers every list as Setup does: "1 -
+  <default> (default)" first, then the other choices; a saved choice equal to
+  the default is listed by its name.
+- Settings › Viewport's rows are grouped under ten sub-headings; Cartoon,
+  Volumes and Pores start folded.
+- Settings speaks plainly: the rows that do nothing yet are hidden, the
+  variables and file keys behind a value are in its label's tooltip, shortcuts
+  read as typed on this keyboard, and the Keyboard list's When column wraps.
+- The Settings dialog grows with the window (up to 1100 x 760) and opens each
+  section at its top; Plot style is in Plots, IR line shape in Plots,
+  Normal-mode amplitude in Viewport, the DOS carrier temperature in Files and
+  data.
+- The toolbar is one Tab stop; the arrow keys move between its buttons.
+- `mace codes` gives each code's methods, installed and reference versions and
+  the calculation types it runs in plain words; `--json` is `mace.codes.list/2`,
+  with typed values beside the `/1` keys.
+- `mace site check`, `mace site --help`, `site.toml`, the launcher and the
+  LAMMPS MLIP and xtb refusals name the release that brings each missing feature
+  (1.2.1, a later release or the 1.2.0 full release).
+- One sentence for the queue budget: "MACE keeps at most 900 of your jobs queued
+  (…)".
+- `mace recover` lists each failed run in two lines with its error in words
+  ("out of memory"), names the files it would write relative to the folder, and
+  counts a run whose fix changes nothing apart (`no_fix`); `--action stats`
+  counts failures in words and no longer stops on a run not classified yet.
+- `mace workflow --quick-start` prints the plan file, one line per submitted job
+  and the command that follows the workflow.
+- MCP `builder_list` answers a short index of the Builder's kinds (id, title,
+  group, available, reason, license); `kind: "<id>"` gives one kind's form and
+  `full: true` every form, as `mace build list --json`.
+- An input's Structure / Text switch shows the text in the structure's place and
+  closes it again on the way back: one tab per file (a text opened from the
+  Explorer stays).
+- Closing a modified document asks in MACE's own dialog (Save…, Close Without
+  Saving, Cancel), and Close All, Close Others and Close to the Right ask once
+  for all modified documents.
+- The Quantum ESPRESSO and LAMMPS defaults banner and `--explain-defaults` name
+  each choice by its label, list what the input gets for a setting left unset
+  (the slab's Coulomb cutoff, the pseudopotential family, the written cell) and
+  a magnetic file's starting moments, and say where each value comes from in
+  words; `--explain-defaults-all` also lists the settings left at the code's
+  defaults.
+- The Quantum ESPRESSO and LAMMPS questions read in lower case after the code's
+  name ("QE spin polarized? [Y/n]"), the key-table gate reads "QE set other pw.x
+  keys?", the save question names its file, and Enter at "keep these default
+  settings?" asks nothing more in Quantum ESPRESSO.
+- In `mace convert --code qe|lammps` and `mace next` a wrong answer says "Enter
+  a number from 1 to 4.", "Enter y or n." or "<setting> must be a number (you
+  typed '…')."; option values are read without regard to case; the help page
+  ends with the calculation type's flags; an existing input's name is refused
+  before the first question; `mace next` groups the kinds another code's run
+  cannot reach.
+- `mace submit --exclude-amd20` and `--exclude-type` say in one line which nodes
+  they exclude.
+- `mace status` says once that it is `mace monitor --status`; `mace manager
+  --status` says the queue budget once, in one sentence.
+- `mace convert --help` lists `--code` with its options instead of a block after
+  the examples.
+- A slab's or chain's power factor and thermal conductivities say they are per
+  the nominal thickness or cross-section CRYSTAL assumes, and the power factor
+  is a Key result of bulk crystals only.
+- MCP refusals name the tools' own arguments: a CRYSTAL deck after an MD
+  supercell frame says `set md_supercell to "use"`; `job_submit` names the
+  inputs it takes (.d12, .d3, .pwi, .lmp) and asks for the inputs of one code
+  per call; `setup_d3_preview` without the run's wavefunction says so in one
+  sentence; an unknown ensemble is "ensemble must be one of nve, nvt, npt, nph,
+  muvt, osmotic (lower case)" on every surface (MCP, `mace convert --code`, GUI
+  Setup).
+- MCP `structure_clean` refuses an unknown method before its replace preview;
+  `job_submit` refuses a malformed walltime in its preview; `job_cancel` says
+  "queued or running"; `deck_preflight` with `static_only` answers the verdict
+  "structural check only: CRYSTAL was not run"; `mace mcp --transport sdk
+  --check` fails with "the mcp package is not installed" when it is not.
+- MCP `setup_templates` describes every D3 template.
+- GUI Setup, Quantum ESPRESSO and LAMMPS: a changed row's default line names
+  your value and the default it replaces ("GGA 2 - PBE · yours (default: Hybrid
+  4 - HSE06)").
+- GUI Setup, the code pane's and the Builder's forms: a list wider than its
+  column stays beside its label, cut with an ellipsis and whole in its tooltip,
+  as every row's.
+- GUI Setup after another code's run, the default code's pane: the kinds that
+  cannot follow the run are listed one line per reason ("After an SP in CRYSTAL:
+  BAND, DOSS, …"); the MD supercell stop says to set the MD supercell row to
+  Use; Preview shows it is busy while it runs.
+- GUI Setup, Quantum ESPRESSO Preview: at a pseudopotential family's first use
+  the preview names the family in one line first and puts the unpack and license
+  note under the other notes; the empty Other pw.x keys table reads "No other
+  pw.x keys set."
+- When Run on This Node ends, the Problems panel has one entry per input
+  (finished in how long, or failed and why) with Open Output, and one notice
+  offers Open Output and Reveal in Explorer.
+- Submit's Site block on SLURM: the account reads "Account: <name> (<source>) ·
+  Change…"; the site values fold under "Site settings (N, …)"; Exclude's text
+  box sits under its choices; the list is "Inputs (n)" for every code; a deck
+  with too few finished runs to estimate from reads one line, its details one
+  click away.
+- On a PBS site, a job script written for SLURM is shown as such beside
+  Regenerate job scripts, not as a failed submission.
+- Submit under MACE's local queue or PBS shows only the site rows that scheduler
+  uses and says once what it leaves out.
+- A slab's or chain's structure says "Space groups apply to 3D cells. A slab has
+  a layer group, a chain a rod group." (it named spglib and CRYSTAL).
+- The cells picker's link toggle reads "Same on all axes".
+- Settings › Viewport prints depth cueing as a percentage, as the Inspector does
+  ("40 %").
+- Inspector › Rendering opens with one group, Atoms: Style, Atom Style, Atom
+  Colors, Element Colors and Atom Size. Atom Style and Element Colors (the two
+  unlabeled lists that were under Display) now have labels and still apply to
+  every document.
+- A missing input of mace preflight, mace supercell and mace transform is named
+  in one line as typed (`mace <command>: <path>: no such file`).
+- `mace transform` names the atom it moved ("moved atom 1 by ..."), `mace
+  supercell` writes its repeats as 2 × 2 × 2 and the dimensionality as 3D, and
+  `mace preflight --static-only` says "structural check only: CRYSTAL was not
+  run" once, the words of MCP's deck_preflight, then "1 deck checked: 1
+  structure-only".
+- `mace completion` writes every code's block alike: sentence-case titles
+  ("Geometry optimization (OPT)") and its own "Total files scanned".
+- `mace mlip list` and `mace calc list` print a status in words ("needs setup")
+  and a hint one step per line; `--json` keeps the ids. Their listings and `mace
+  tau`'s report wrap to the terminal.
+- `mace examples list` shows a system only where a code has an example of it, a
+  legend of one line per word, and the Builder recipes in two columns; the
+  suite's README tables follow the same rule.
+- An old property name is read with "Note: ... the old name is still read; use
+  the new one".
+- The example suite's phonon notes say their supercells keep the examples fast
+  and are not converged; its Builder list no longer names four limits that are
+  fixed.
+- `mace plotting` prints one line per figure for cubes, orbitals and vibration
+  modes, without the engines' cube blocks and lattice vectors.
+- A figure `mace plotting` cannot draw is named once, in one line on stderr,
+  with the file as typed; an unknown option names the nearest one.
+- `mace plotting --thermo` titles the figure with the material, the code, the
+  ensemble and the temperature ("diamond: LAMMPS MD, NVT 298.15 K"); the footer
+  names the file.
+- `mace plotting --bz` sets the point labels clear of the k path with a white
+  halo and dashes the zone's back edges.
+- `mace plotting --gallery` (and the GUI's Plot Gallery) titles each pane with
+  the material's name, draws one pane per structure, keeps k labels from
+  overlapping, ticks optimization steps at integers, and prints a caption table
+  only when a database gave a value.
+- `mace plotting` draws no title by default on the plotly band and DOS figures
+  and the cube, Raman, structure and 2D map figures; `--title TEXT` sets one.
+  The Raman intensity axis reads "Intensity (arb. units)" and fits the peaks.
+- `mace plotting --view slice-all` draws 12 flat slices across the layer
+  (`--slices N`), labeled with their positions in Å; a single slice says its
+  position in Å.
+- `mace plotting --transport` draws coinciding components once ("xx = yy = zz")
+  and all temperatures in one hue with a T (K) color bar; a log 2D map's color
+  bar reads round values.
+- Calculation Setup (CRYSTAL): CHARGE+POTENTIAL shows its questions as the
+  Charge density and Potential rows CHARGE and POTENTIAL have; DOSS, COOP and
+  TRANSPORT say "the Fermi energy" in words; TRANSPORT's ranges show their units
+  beside the box; FREQ's rows are Template and Frequency type; a follow-up's
+  k-point mesh comes first; POTC no longer shows a grid it does not ask.
+- Calculation Setup (CRYSTAL): an OPT follow-up shows the parent's convergence
+  level and maximum step as the defaults; SPOLBP asks for its reference
+  structure without an error; a UHF parent's follow-up has no Spin polarized row
+  (both answers write the same deck); a magnetic CIF whose moments differ on
+  equivalent sites is not offered a symmetrized copy.
+- Recover in the Jobs tab and the Workflows view shows the cause and the change
+  of each calculation and how many jobs it resubmits, with `mace recover
+  --dry-run`'s text under Details; with nothing to resubmit, Resubmit is grayed
+  with the reason, and a resubmit that submits nothing says why once per
+  calculation.
+- A CRYSTAL optimization's Timeline has First, Previous, Play, Next and Last as
+  a LAMMPS dump's has, and counts its steps as the .out counts its points
+  ("Initial geometry", then "Step 3 of 6 · E = … Ha"); the slider is named Step.
+- A setting outside the tables reads "non-standard axes" (Range, Transform Cell,
+  mace build).
+- MCP: 44 tools (all 30 of 1.1.6's; the Builder through builder_list,
+  builder_describe, builder_run, builder_report, builder_show, builder_rebuild
+  and builder_save).
+- The Builder's MCP tools are `builder_list`, `builder_describe`, `builder_run`
+  and `builder_report` in place of one tool per kind; every tool's description
+  says what it does, when to use it and what it needs; the tool list is about 59
+  kB (it had grown to 188 kB).
+- A run recorded under a name the database already has joins that material only
+  when it is the same input file, continues one of its runs, or is the same
+  structure; otherwise it becomes its own material with its folder added
+  (`NiO_projB`), and one line says so (`mace run --track`, `mace submit
+  --track`, another code's recorded runs).
+- `mace database`'s pages read Usage, Options and Examples within 79 columns;
+  the properties overview counts materials; a workflow folder's database is
+  named in one first line.
+- `mace database --action properties --units NAME:UNIT` converts through the
+  units of the GUI's Properties tab, in the material and the calculation views,
+  and refuses a name or unit it cannot show (exit status 2); `--all-units` lists
+  the stored names with their units.
+- `mace database --action query` prints one heading and the Materials view's
+  columns (Material, Formula, Dimensionality, Symmetry, Runs, Finished);
+  `--material-id` prints the Material page's header lines; `properties
+  --material-id` lists the rows under each run; `compare --materials` without
+  `--properties` shows the Key results and refuses an unknown id, a single id
+  and an unknown `--output-format` (2); `calculations --tree` needs
+  `--material-id` (2).
+- The Timeline's step buttons are icon buttons with tooltips; its readout says
+  "Step k of M", with the step's energy in its tooltip.
+- `--db PATH` and `--db-path PATH` both name the database on every command that
+  reads one (`mace database`, `monitor`, `workflow`, `analyze
+  --extract-properties`, `engine`, `recover`, `queue drain`, `build`,
+  `plotting`, `cluster estimate`); the help prints `--db`. `mace manager` has no
+  database option: it reads `materials.db` in its folder.
+- The workflow planner's summary before submission gives the job count (`Jobs: 6
+  (2 structures × 3 steps)`).
+<!-- held: no approved sentence yet; the line:
+  `mace workflow --quick-start` with an OPT deck and an SP deck of one material
+  refuses them and names `mace workflow --spec` and `mace submit --progress`,
+  which run them as two steps; 1.1.6 ran both as first steps (`NiO`, `NiO_2`). -->
+- Whether two runs of one name are one structure is decided by counted work,
+  never by time: the same answer on any machine at any load; a pair too large to
+  compare is recorded apart as "could not be compared", never as another
+  structure (`[naming]` work counts in site.toml).
+- `--db` in every spelling argparse takes (`--db=PATH`, `--db-path PATH`,
+  `--db-path=PATH`, `--db-p PATH`) names the database on every command that
+  takes it; `mace analyze --extract-properties`, `mace monitor` and `mace
+  status` read the named database also in a folder with a workflow, and say
+  which workflow database they leave.
+- A run or a pair of decks MACE did not compare says why: the count it reached,
+  the count allowed and the `[naming]` key of site.toml that sets it.
+- The Inspector no longer carries the 1.1.x editor card "More editing
+  (classic)": each of its controls has a newer home in the menus, the toolbar,
+  the Inspector's sections or the Move tool.
+- CRYSTAL's settings summaries (`mace convert`, `mace opt2d12`, `mace opt2d3`)
+  say Yes and No, not True and False.
+- `mace --help` has the same form as the command pages.
+
+### Removed
+
+- The unused `code/OldSLURMTemplates/` templates, and workflow-executor code
+  that nothing called; MACE behaves as before.
+- `Crystal_d3/Archived/` (old scripts and basis-set folders; still in the git
+  history); its spin-orbit ECPs, which SOC decks read, moved to
+  `mace/codes/crystal/d12/basis_sets/sopseud/`, and
+  `mace_config.get_template_path` with its three template folders went with it.
+
+### Fixed
+
+- `mace database --action validate` checks every run's value and accepts a
+  formula such as C2.
+- The interactive database explorer's filter, query, save, compare and value
+  commands work.
+- `mace database --action workflow` counts a workflow's steps by its CRYSTAL
+  runs and times them by the runs' own times.
+- `mace database --action missing` expects a lattice key only at the
+  dimensionalities that store it.
+- `mace database --action aggregate` groups by the stored crystal system (a
+  slab's or chain's group is its layer or rod group) and names the energy unit
+  (Ha).
+- `mace database --action export --format latex` keeps the columns
+  `--include-property` names, names the file before writing it and prints one
+  install hint; an export that finds no materials names the database file.
+- `mace database --action correlate` and `--action distribution` leave out pairs
+  of one quantity in two units and keys of one value, and say so; the Values
+  line is capped.
+- A TRANSPORT inside a sampled-frame branch shows the DOSS MACE adds for it as a
+  step of its own (status and Workflows view).
+- `mace convert --cif-dir` with `NiO.cif` and `NiO.mcif` in one folder writes
+  two decks (`NiO_cif_...`, `NiO_mcif_...`) instead of one written over the
+  other; an output folder named with `--output-dir` keeps a record of which CIF
+  wrote each deck, so a second run keeps the names.
+- `mace convert --code qe|lammps --cif-dir` writes two CIFs of one name
+  (`NiO.cif`, `NiO.mcif`) as two inputs, each with its own sidecar and data file
+  or pseudopotential record, also with `--overwrite`; a CIF that is refused or
+  cannot be read is reported and the others are written (exit status 1), no
+  traceback. An existing sidecar, data file or pseudopotential record of the
+  input's name is refused like the input unless `--overwrite`.
+- A magnetic study written from another structure into a folder that already
+  holds a study of the same name gets its own folder and name (`NiO_B/`,
+  `NiO_B.mcif`) and is recorded as another material; the same structure for
+  another code still goes to `NiO-2/`.
+- A slab's or a polymer's phonon deck (SCELPHONO 2x2 or one integer) is read
+  again: it no longer stops the deck reader, and `mace submit` and `mace run`
+  register its material as BN or CH, not BNF or C2H2.
+- A child cell equal to its parent's within rounding, in another basis, keeps
+  the parent's k mesh instead of one more point per axis.
+- View > Tasks shows the Tasks tab also on the Welcome screen.
+- At 1280 px a task's buttons move under its row instead of being cut at the
+  panel's edge.
+- A click on a status-bar button is no longer lost when the bar updates during
+  the click.
+- The Inspector's Basic/Advanced switch no longer covers the Setup tab.
+- Folder headings in the Explorer read as they are on disk.
+- With split editors, Open Editors lists both groups' documents and marks the
+  active one; the right group's Inspector has its close button.
+- A wave function, a results document and Batch Setup of another code are named
+  in the panels' placeholders.
+- The read-only structure card and the Atoms banner of a plot or volume fit
+  their column with long file names.
+- Compact density reaches text buttons.
+- Floating panels and the remaining dialogs follow the UI scale.
+- Log axes of the Timeline's cards label whole decades (10⁻⁵), and an axis whose
+  values lie inside one decade also labels 2 and 5 of it.
+- The Explorer's kind chips are one Tab stop.
+- View › Style and the command search set the drawing style wherever the focus
+  is; Alt+1 to Alt+4 still work only in the 3D view.
+- Analysis › Plot Band Structure and Plot Density of States are offered only for
+  the run that wrote the band or DOS file.
+- Set Coordinates…, Duplicate, Delete and Cut with nothing selected say Select
+  atoms first.
+- The Replace tool with atoms selected says how to use it.
+- Calculation Setup's footer marks an error it cuts with "…" and shows the whole
+  error as the line's tooltip.
+- A second output in a folder with one tracked run, extracted without Register,
+  no longer files its values on that run's calculation.
+- The workflow view's grayed buttons, its details and its list pass the
+  accessibility checks.
+- The active bottom tab stays in view after a UI scale change.
+- The Problems list no longer carries a list role the accessibility checks
+  reject.
+- The command search's placeholder fits its box at 1280x800; with the box empty,
+  the line under it names every mode in full.
+- Quantum ESPRESSO and LAMMPS Setup say a detected dimensionality as CRYSTAL's
+  does ("2D (slab) · detected from the structure").
+- An extended XYZ or a Quantum ESPRESSO output without MACE's run record beside
+  it plays its frames; the Timeline says that energies and times are not shown.
+- Calculation Setup: the preview tab no longer reads Out of date for a CRYSTAL
+  deck that matches its settings.
+- Calculation Setup: beside a view with no structure (Workflows, Jobs, Batch)
+  the pane asks for one and no longer offers Save As CIF.
+- Calculation Setup: the clicked calculation keeps the focus; the title stays on
+  one line.
+- Calculation Setup: a molecule or chain CIF in a folder whose mace-folder.toml
+  sets the rejoin rule previews the deck Save writes (the rule is written into
+  the settings file).
+- Calculation Setup: SPOLBP's Reference structure lists only outputs whose
+  <name>.f9 or .f98 is beside them.
+- A workflow no longer converts an MCIF it does not list beside the listed CIFs
+  (it replaced the listed `NiO.cif`'s deck), and one whose first step runs in
+  Quantum ESPRESSO or LAMMPS runs two structure files of one name as two inputs
+  in two folders.
+- The workflow's converters keep no name record in its step folders; `mace
+  workflow --status` lists the structures by the names they run under.
+- `mace plotting -o` names apart the figures of two inputs of one name: band,
+  DOS and band + DOS figures (also from a fort.25), cube views, Brillouin zones,
+  FREQ mode pages and IR/Raman spectra; COOP/COHP figures and 2D maps the same
+  way.
+- `mace submit` uses an existing job script only for the input its copy line
+  names: one MACE wrote for another input is written again, an edited one is
+  refused.
+- `mace plotting --coop` says a COOP/COHP file it cannot read once.
+- The Database view's Materials list shows twelve rows or more at 1280 x 800:
+  Refresh and Update from Folder… stand in the top row, the counts are one line
+  with the per-type counts behind By type, four filters show with More filters
+  for the rest, and the columns a narrow window hides are named in words.
+- A property filter the Database view cannot read says why under its box; Space
+  selects a material and Enter opens its page.
+- A material names each code once and its source in words; a molecule's
+  HOMO–LUMO gap shows in the Materials list, and a gap from the SCF mesh is
+  marked; the Calculations view keeps dates on one line and says a failure in
+  words.
+- The Material page never hides a finished run under a newer failed one; Key
+  results lead with the primary method and other methods fold under one line;
+  check boxes pick runs for Compare from the keyboard; Timeline bars are
+  numbered and never overlap; an academic-only model's runs carry an Academic
+  chip, and a License filter finds them.
+- Magnetic and Spin Moment no longer call a spin-polarized run closed-shell when
+  its output has no Mulliken spin block; they say the spin moments are needed.
+- An error notice stays until you close it or use its button, as in 1.1.6 (it
+  closed after 8 s in the preview's earlier builds).
+- Calculation Setup (LAMMPS): a value for a setting the code does not use here
+  (Magnetic order) is refused with the row's reason and never reaches the
+  command, the written input, the preview or the options file.
+- When the menu bar is too narrow for every menu (a small window, a large UI
+  scale, a zoomed browser), a More menus button lists the menus that are cut.
+- Build › Frameworks: a framework is no longer built on another net than the one
+  asked for. PORMAKE finds a net's edges from distances and reads some net files
+  as another net (in PORMAKE 0.2.3 its own hjm, sxt, ulf and yyz, and about
+  0.6 % of the EPINET files it accepts). MACE now compares the net PORMAKE holds
+  with RCSR's record, or, for an EPINET net, proves it against the net's own
+  graph, and refuses with the reason when it is not the net.
+- The pore wireframe stays joined at cell faces with any BLAS library (OpenBLAS
+  rounds some zero coordinates to about 1e-17, which split vertices).
+- The FREQ SCF-level menus stop piped answers that end after a 0 with a message
+  instead of a traceback.
+- The workflow builder's spin-orbit functional menu offers exactly the
+  functionals the spin-orbit deck accepts: mPW1PW91, mPW1K, PBESOL, SOGGA,
+  PWGGA, VBH and WCGGA are offered (1.1.6 grayed them out although the deck took
+  them), and PBE without D3, which the deck refuses, is no longer offered (PBE
+  with D3 still is).
+- The right editor group takes its window's theme and settings even when it
+  opens while a change is being saved.
+- Opening an orbitals file under load no longer hangs on Reading the orbitals…
+  (or reports it lost after a reconnect); the index shows in the Tasks panel
+  while it runs.
+- Keyboard navigation in a menu is no longer undone by a hover the pointer did
+  not make.
+- The structure reader's temporary copy is removed before an error answer is
+  sent (no visible change).
+- Setup now asks for TRANSPORT's chemical potentials as absolute energies when
+  the run has no trustworthy Fermi energy, as `mace opt2d3` does, instead of
+  stopping.
+- The GUI's volume slice, plane, check and surface-potential tasks no longer
+  wait forever when they take longer than a moment; they show in the Tasks panel
+  while they run.
+- `mace site` and the GUI's site view show `[crystal] node_features` (the node
+  types CRYSTAL jobs may run on).
+- The properties table says the carrier concentrations are computed at
+  298.15 K and 300 K.
+- The connect script asks for the node to run on before the jump host, and a
+  Ctrl+Z inside an answer ends input instead of being saved.
+- The cluster installer's check no longer writes a database into the folder it
+  runs from.
+- Calculation Setup asks whether to write PPAN.
+- A workflow's later SCF steps can turn PPAN off or on (the workflow builder's
+  PPAN row, which was locked, and the planner's question), and follow the step
+  they are built from.
+- opt2d12's interactive route and Calculation Setup ask HSEsol-3c's integration
+  grid (XLGRID by default) and warn when it is coarser; `mace workflow`'s
+  planner warns when the grid is planned. opt2d12 on several files with shared
+  settings writes the HSEsol-3c grid you choose or keep (it wrote XLGRID),
+  XLGRID on a switch to HSEsol-3c, and warns when that grid is coarser.
+- opt2d12 and the workflow planner say that "High-symmetry points only"
+  phonons are the Γ-point frequencies on a 1×1×1 supercell.
+- A finished output that the database records relative to its own folder (as
+  `examples/gui/materials.db` does) is no longer registered twice by
+  `mace analyze --register` or the GUI's Extract: recorded and scanned paths
+  are compared in one resolved form.
+- opt2d12 shared mode switched to a 3c method no longer fails when the parents
+  use an EXTERNAL basis.
+- With `MACE_HOSTNAME` set, the CRYSTAL-module notice in job scripts and
+  `mace submit` output names that host, as MACE's other host checks do.
+- `mace convert --code qe|lammps` refuses a calculation type or method MACE
+  lists as unavailable with the same reason the GUI gives (e.g. "FREQ in QE
+  arrives in MACE 1.2.1").
+- QE run names keep runs with TS or MBD dispersion apart (`-TS`, `-MBD`).
+- `mace convert --code lammps --opt-type FULLOPTG|ATOMONLY` sets the box
+  relaxation instead of being refused.
+- A bare `mace convert --code <name> --batch` reads `<name>_options.json` in
+  the current folder when it exists, as CRYSTAL's `--batch` does.
+- The QE questions ask the dimensionality once (the periodic dimensionality
+  written moved behind the Structure expert gate) and show the structure's
+  values (dimensionality, k-point mesh) in the defaults banner; "Type b to go
+  back" is printed once, and "b" at the save question goes back to the last
+  question.
+- `[qe] bin_dir` without `[modules] qe` no longer breaks the QE job script.
+  `gpus` is read only at `[resources.lammps]`/`[resources.lammps.<KIND>]`: a
+  `[resources]` or `[resources.<TYPE>]` `gpus` (warned as unknown) no longer
+  makes LAMMPS jobs GPU jobs, `[resources.qe] gpus` is now warned as unknown,
+  and a generic `ntasks` keeps one task per GPU. `mace run` refuses a LAMMPS
+  job of two or more GPUs (it uses the one GPU of `[lammps] gpu_device`).
+- QE: a spin lock on a closed-shell run, a spin lock whose parity differs from
+  the electron count, and a fractional net charge with fixed occupations are
+  refused with the fix (pw.x stops on each).
+- QE: the net charge is per written cell; a charged run whose `qe.cell` changes
+  the atom count is refused (set `qe.cell` to `input`).
+- Builder: Perceive and the 2D depiction no longer give FSI⁻ (LiFSI) a false
+  sulfur stereocenter.
+- `mace examples`: a schema-2 suite manifest missing `code`, `sections` or an
+  entry's `codes` is refused with a message instead of a traceback.
+- The QE and LAMMPS Setup pane writes the method `mace convert --code` writes by
+  default (HSE06-D3 for QE), and switching the Code resets a calculation or
+  method the new code does not run to that code's default; a document closed
+  before a picked code's first form answer reopens without the previous code's
+  calculation or method that the picked code does not offer.
+- The QE and LAMMPS Setup pane no longer writes an input from the saved file
+  after an unsaved structure edit, and Run on This Node and Submit stay disabled
+  until the input on screen is written.
+- Run on This Node on a folder of QE or LAMMPS inputs runs its inputs.
+- The GUI's background tasks keep working after a worker process stops or a
+  Builder kind refuses in one; before, every later task (every Builder preview
+  among them) failed with "the process pool is not usable anymore" until the GUI
+  was restarted. The task whose worker stopped says so, and a refusal lists its
+  reasons.
+- Builder › Save refuses a database or folder outside the served folder, or a
+  folder that does not exist, before it reads the structure (an install without
+  ASE answered 503).
+- `mace recover --yes` on a recovery prepared with `--prepare-only` names the
+  job and row it submitted.
+- The shipped recovery_config.yaml names `codes:` and lists the QE and LAMMPS
+  recovery defaults as comments.
+- Properties tab: QE and LAMMPS values and the MD thermo series have written
+  labels.
+- Band + DOS refusals and notes name the other half by its path from the band
+  file's folder, as the GUI.
+- `mace plotting`: a found band + DOS pair with POTC files beside one half is
+  drawn on E_F, as `--partner` and the GUI; the combined figure says the band's
+  Fermi-level note on the matplotlib backend too.
+- QE and LAMMPS `--help` lines show one unit and the pw.x key; unset QE toggles
+  show pw.x's own default in the CLI as in the GUI; `mace site` and Settings
+  print the built-in value of unset QE/LAMMPS keys; `mace run` refuses a LAMMPS
+  job of two or more GPUs before it starts; a vdW-DF functional grays every
+  dispersion correction.
+- A vdW-DF functional (nonlocal vdW family) defaults the QE dispersion
+  correction to none (was D3(BJ), which the writer dropped).
+- The FREQ IR-method menu marks CPHF (3), its real default.
+- cif2d12/opt2d12 summaries say the dimensionality as the menu does (3D (bulk):
+  CRYSTAL).
+- `mace run`, `mace recover` and `mace plotting` help name CRYSTAL23, Quantum
+  ESPRESSO and LAMMPS.
+- An unset QE toggle was drawn No while pw.x uses Yes (it now shows the value
+  pw.x uses); Preview in a read-only folder; a Builder "Not set:" line under a
+  set value; prefilled atoms marked changed; a switch with nothing to reveal.
+- The Builder dialog's disabled Create looks disabled; the seed shows only with
+  its row; the Name waits for a preview; molecule ghosts lie on their source;
+  Wulff asks for a surface energy as a hint until a facet is touched; labels and
+  the nanotube's Type no longer wrap or clip; the depiction follows the theme;
+  the refused band + DOS switch is grayed; the gallery shows a pane's note; Open
+  Structure opens a Builder-saved material; a LAMMPS dump without its run record
+  is listed and opened as text and says so; the structure chip shows 3D (bulk)
+  on QE/LAMMPS files.
+- A follow-up set up with `mace convert --code` from a finished run shows the
+  parent's values as its defaults, as it writes them.
+- MACE's local queue: Cancel signals only the job it started (a job left by a
+  reboot is shown as failed and no longer holds the queue); each job runs with
+  its own submitter's environment, and a changed core limit applies at once;
+  `[scheduler.none] keep_days` sets how long finished entries are kept (default
+  7 days).
+- `mace status`, `mace workflow --status` and `mace workflow --cancel` work with
+  MACE's local queue (and every other scheduler MACE submits to); the job texts
+  name the scheduler in use; `mace site` (and `--json`) lists every setting
+  table, each code's own too.
+- A Quantum ESPRESSO or LAMMPS job that left the queue with no accounting record
+  is classified from its output instead of staying running.
+- `mace completion`: in a folder with several codes' runs, CRYSTAL's block has
+  its code's title, and a run with no end line is shown as such; an output that
+  cannot be read is listed as not readable.
+- `mace workflow --cancel` cancels each job through the scheduler that took it,
+  named by its id in its folder: a SLURM job is never left running because
+  MACE's local queue is in use here (it is canceled through SLURM, or the cancel
+  is refused before anything changes), a job id both schedulers hold for one
+  folder is refused, and a local-queue job is canceled under SLURM, also when
+  squeue fails; the submit help, its closing line and the GUI's workflow Cancel
+  name the scheduler in use.
+- A follow-up set up with `mace convert --code` from a finished Quantum ESPRESSO
+  or LAMMPS run takes the parent's functional and dispersion (or force field)
+  and the values the parent was given, recomputes the values MACE derives for
+  the child's own method (the hybrid's screening, the optimization's cell rule),
+  refuses a parent that did not complete, and `--explain-defaults` shows those
+  values; a CRYSTAL child of a QE parent with D3(zero), D2 or three-body D3 now
+  writes that form.
+- An ML-potential calculation on the output of a CRYSTAL deck with DOPING takes
+  the net charge from the Mulliken electron count (it read the count before the
+  doping); a fractional doping asks for --charge.
+- A thinned LAMMPS dump's frames keep their own spacing.
+- `mace opt2d12` follow-ups keep a parent deck's missing PPAN (the settings
+  summary says the value comes from the parent) and its GCPAUTO (where the new
+  functional and basis set run it), and no longer ask a target pressure a kept
+  CVOLOPT would drop; `mace convert` no longer asks fixed atoms for a
+  symmetrized slab or chain MACE cannot number, and says why; answering No at
+  "Apply Eckart conditions" now writes NOECKART, and a follow-up of a NOECKART
+  deck defaults to No; a deck with an opt-in dispersion form names that form
+  (-D2, -D3ZERO, -D3-3B, -D3ZERO-3B, as QE's run names do); `mace workflow`'s
+  copy of a fully named input keeps its material id.
+- GUI Submit keeps a finished Quantum ESPRESSO or LAMMPS result (the overwrite
+  tick and a File History copy, as for CRYSTAL), previews another code's run
+  without copying its outputs, and offers the queue `mace submit` uses (MACE's
+  local queue where `auto` takes it).
+- `mace build` and the Builder MCP tools: `save` stays inside the served folder
+  and takes `--root`; `run` refuses `--input` for a kind that takes no
+  structure; nanotube ids name their chirality; default file names follow the
+  GUI's; a refusal never ends in a traceback.
+- The Builder's GUI Rebuild compares with the saved file, reads a reopened
+  file's build record, and counts atoms as the dialog numbers them.
+- The thermo view fits the 1280 × 800 window, its PNG/SVG/PDF footer uses real
+  subscripts, and its frames load on first play.
+- Saving or rebuilding a reopened built file in the GUI reads its .build.json.
+- An output that mentions DOSS and prints a Fermi energy is no longer stored as
+  a DOSS run.
+- Folder builds of the materials database keep one material per system, record
+  each run's own start and end dates, infer the lineage of properties runs, and
+  fill the run's code version and method; QE and LAMMPS outputs enter the
+  database through `mace analyze --extract-properties` and Update from Folder,
+  where a LAMMPS run without its data file is skipped with that reason instead
+  of stopping the build.
+- A job's completion step drains held work only in the databases of its own MACE
+  install (a test or second install no longer submits another install's held
+  jobs).
+- CRYSTAL job scripts keep FREQINFO.DAT and HESSFREQ.DAT and stage FREQINFO.DAT
+  for a restart, so a FREQ run cut by its walltime can restart (FREQCALC
+  RESTART).
+- On MSU's HPCC the completion step loads the SciPy-bundle module
+  (`SciPy-bundle/2023.07-gfbf-2023a`; numpy no longer comes from ~/.local), and
+  stops with a message naming `[modules] python` when numpy is missing.
+- UFF bond orders no longer depend on the neighbor search's order (conjugated
+  chains such as polyacetylene).
+- `mace recover` goes on with the next calculation when a code's recovery table
+  cannot be loaded; looking up CRYSTAL's code no longer imports the properties
+  tools.
+- `mace convert` writes the LEVSHIFT, HISTDIIS and BIPOSIZE/EXCHSIZE answers it
+  asks for; carrier-concentration and band-edge results stored before 1.2.0 are
+  offered re-extraction; MSD and QHA report 298.15 K values beside the 300 K
+  ones.
+- A LAMMPS MD follow-up draws its own random seed instead of repeating the
+  parent's; follow-ups record their parent run in the sidecar; pw.x inputs with
+  blank-separated namelist values are read; a charge MACE wrote is no longer
+  listed as unvalidated; a value typed in the GUI's display unit is written as
+  typed; a QE follow-up shows the parent's cutoff and mesh as the matching
+  choices; the Explorer shows formula, atoms and space group for .pwi, .pwo,
+  .lmp and .lammpstrj files.
+- A LAMMPS follow-up's banner names a tolerance that matches no tier in one
+  line.
+- GUI Submit and Run on This Node take a folder's inputs as `mace submit` does,
+  so a LAMMPS log or a backup copy is no longer taken as an input.
+- The QE defaults banner names MACE (not the manual) as the source of the HSE06
+  and D3(BJ) defaults; the Builder's nanowire name prefill follows the wire's
+  direction; the MSER options' help says what they apply to.
+- A Builder kind grayed because a package was missing becomes available once the
+  package is installed, without restarting `mace gui`.
+- A packing kind's build record names the Packmol version its wheel installed,
+  not "unknown".
+- File › Export Structure › Quantum ESPRESSO Input and LAMMPS Input open
+  Calculation Setup with that code; the Explorer's Submit… works on .pwi and
+  .lmp inputs.
+- The command search's Color Theme list previews a theme under the pointer only
+  once the pointer moves; a list drawn under a resting pointer (Chromium)
+  previewed the theme under it.
+- The workflow builder's later SCF steps offer the Method type (Hartree-Fock or
+  DFT, with their groups), the D3 form, gCP, GUESSP restart and direct SCF as
+  Calculation Setup's follow-up does, and write what the interactive planner
+  writes for the same answers.
+- MACE reads CRYSTAL17 outputs as it reads CRYSTAL23's: an ECH3/POT3 run is
+  recognized by its timing lines, no crystallographic cell is read from a row
+  cut at the 5000th character, a FREQ run stores its dielectric constants and a
+  QHA run its Grüneisen table; values CRYSTAL17 does not print are left out, not
+  guessed.
+- A band structure and a DOS computed from the same run pair in the GUI and in
+  `mace plotting` even when they are in unrelated folders; transport and
+  normal-mode plots are drawn from the database when the files are gone; layer,
+  rod and point groups show for 2D, 1D and 0D materials instead of space group
+  1, and a molecule file without a cell shows its point group; phonon runs read
+  "Phonon bands (FREQ)".
+- An OPT2 or OPT3 workflow step no longer stops with a TypeError when the
+  material has a stored OPT run without an input deck (a run recorded from its
+  output alone).
+- `copy_dependencies.py` reported 'All dependencies successfully copied' and
+  exited 0 when the target folder did not exist or a copy failed; it now names
+  the missing folder and exits 1.
+- A protein mmCIF (from the PDB or AlphaFold DB) opens in the GUI, and a Builder
+  result with chain and residue names keeps them when it is saved, written with
+  `--out` or rebuilt, so the biomolecule kinds run on it again.
+
+- The command palette runs Cut, Copy, Paste, Undo and Redo on the structure
+  again, and large files are sent to the GUI without reading them into memory.
+- At a 1024-px window the toolbar and Setup's calculation buttons fit when the
+  system font is DejaVu Sans.
+- The vacuum MACE reports along a cell vector no longer depends on the order of
+  atoms at one height (it moved with the numpy version and the CPU): a plane of
+  atoms reaches out by its largest radius.
+- The frequency table is read past an IR intensity CRYSTAL prints as asterisks
+  (stored as missing); the modes after it were lost.
+- `mace opt2d12` ends with one sentence and writes no deck when piped answers
+  run out, instead of an EOFError traceback.
+- `mace database` on a file that is not a materials database says so ("<name>
+  is not a MACE materials database", exit 2) instead of a traceback.
+- A material registered without a source file takes the .d12 or .cif input of
+  its first calculation that has one.
+- `mace gui connect` no longer says it is trying another port when it has
+  stopped trying.
+- A `mace gui` server killed while a pool worker was starting no longer leaves
+  that worker and its resource tracker running.
+- MACE GUI restarts idle pool workers past 60 % of a node's CPU-time limit (a
+  finite `ulimit -t` was read once and the check skipped), and names the limit
+  when it stops a task.
+- `mace gui` no longer starts a math-library thread per core, at every start
+  and, with an MKL numpy, at the server's first linear-algebra call; those
+  threads spent CPU time against a node's per-process limit.
+- `mace opt2d12 --calc-type PHONOPY` no longer starts a math-library thread per
+  core while it writes the displaced cells, which could exhaust a shared node's
+  CPU-time limit.
+- When a completion step's Python cannot import a module error recovery needs
+  (PyYAML), MACE says so once, in one sentence that names the module, what stops
+  working (a failed run is recorded but not fixed and resubmitted automatically)
+  and the site key `[modules] python`; 1.1.6 printed a vaguer warning.
+- `mace analyze phonopy` leaves the three acoustic modes at Gamma out of the
+  thermal properties, so they no longer depend on the signs of their rounding
+  noise.
+- An input file opened as a structure has a Structure | Text switch, and View ›
+  Open as Text.
+- A new Plot Gallery opens at its first pane (it kept the last gallery's scroll
+  and left panes undrawn).
+- `mace examples path` prints only the folder, so `$(mace examples path)` works.
+- A folder build on an install without ASE says which reader a run's formula
+  needs, instead of leaving it unknown without a word.
+- The structure view keeps the whole structure after a theme or Element Colors
+  change when atom labels, a measurement, polyhedra or a pore overlay are shown,
+  and Export Image draws it whole; it kept only part of the structure, and the
+  export wrote the broken picture.
+- On a machine whose temporary folder is reached through a symbolic link, the
+  workflow builder's Review works; it failed for every chain ("… is not in the
+  subpath of …").
+- Choosing another calculation in Setup keeps the settings that still apply (a
+  changed Functional or Dimensionality went back to its default) and names what
+  does not apply in a message with Undo.
+- With Reduce motion on, the first structure of a session fits the 3D view; it
+  could overflow the view or fill only part of it.
+- The run card's table no longer runs past the Inspector; the energy without
+  D3/gCP/SRB has a row of its own.
+- A structure opens faster: the check of its setting rows' symmetry operators is
+  about 14 times faster (16-atom diamond cell: 6 ms instead of 83 ms).
+- `mace run --track` says which input could not be recorded and why, and the
+  summary repeats it with the command that records it afterwards.
+- After an untracked run that did not complete, `mace run` advises Update from
+  Folder only when a folder build would record the run.
+- A tracked run stopped at its timeout keeps its partial output on its row.
+- Update from Folder records a hand-written Quantum ESPRESSO run whose
+  pseudopotential files are not there, noted as not verified; `mace run` and
+  `mace submit` still refuse it.
+- Update from Folder records a failed LAMMPS run that has no run record from its
+  input and data file, and says which file is missing when it cannot.
+- Update from Folder says how many compressed outputs (.xz) it skipped and how
+  to unpack them.
+- Quantum ESPRESSO and LAMMPS materials are stored with the reduced formula (the
+  cell's in `cell_formula`) and the dimensionality the run declared, on every
+  route.
+- A magnetic Quantum ESPRESSO cell stores the group of its spin arrangement (NiO
+  AFM: R-3m).
+- A hybrid Quantum ESPRESSO run's SCF cycles count its outer EXX iterations; the
+  last inner loop's cycles are kept beside them.
+- A Quantum ESPRESSO chain's stress note names its cross-section.
+- A Quantum ESPRESSO gap below 0.1 meV is stored as 0, with a note; a single
+  point stores no relaxation history.
+- A LAMMPS run under a second stores its loop time as its wall time.
+- An MD run's E_tot drift is taken over the rows the means use, with a note
+  under a thermostat.
+- A plot's open menu or options popover now closes when another document is
+  shown.
+- A 2D map's range in Plot options is a line of text with its unit as markup, no
+  longer an upper-cased heading.
+- When CRYSTAL wrote no Fermi level, the band plot says where E_F comes from in
+  two short sentences on a line of its own; the full reason is in its tooltip.
+- Plot options lists read Settings: X and Average of xx, yy, zz; their boxes
+  take the column's width.
+- Copy CLI Command of a COOP or COHP plot writes mace plotting --coop with the
+  run's file and quantity; it used the document's title.
+- A plot's SVG keeps real quotes in its font lists, so drawing programs match
+  the named fonts.
+- Traces ▾ of a COOP plot no longer offers DOS options, and Band style is grayed
+  on a spin-polarized band plot with the reason.
+- With Units ▾ at Ha, meV, kJ/mol or kcal/mol, the energy window and the Fermi
+  shift are shown and typed in that unit.
+- ⋯ Plot Options puts the zoom boxes under Zoom; Reference ▾'s choices are no
+  longer cut.
+- Background › Custom… and Color pair › Custom… open the color picker.
+- A band plot with no run output beside it says No Brillouin zone in a sentence
+  of its own.
+- Settings › ML potentials says how to set up an ML environment for a model that
+  needs one.
+- Settings › Appearance › UI scale offers 80 to 150 %, the range of View › Zoom
+  UI, so a scale set there is shown.
+- With two editor groups, the status bar described the left group's structure
+  while the right group had the focus.
+- When the MACE server could not be reached, menus and views showed the
+  browser's error with an internal address, or nothing; the page now says once
+  that the server is not reachable and nothing was changed, shows the banner at
+  once, keeps the open document, and opens the view on the next click once the
+  server answers. After a server restart it says Disconnected without waiting
+  for a click.
+- The Run card shows long values under their label, dates as 2026-01-10 17:43,
+  the dimensionality as 3D (bulk), and the time left in two lines.
+- Copy CLI on the Run card copied a command that does not exist (`mace check`);
+  it now copies `mace analyze --convergence <file>`.
+- Opening a second side panel (Export Image, Structure Analysis) left the first
+  one open under it; it now closes.
+- On a PBS site and with `[scheduler] backend = "none"`, the Cluster view shows
+  only Storage and says once what it covers; Overview, Nodes, Will It Start? and
+  Limits no longer open there to say "No SLURM on this machine (sinfo not
+  found)".
+- The Cluster view's Storage tab heads an NFS home quota (`server:/home` in
+  `quota`) Home, not Other, and `mace cluster quota` types it Home.
+- The Job view says "1 core on 1 node" and leaves out SLURM's "None" and
+  "(null)" reasons; a queued job's output in the served folder reads "Not
+  written yet", not "Outside the folders this GUI may open".
+- `mace next --list` lists the kinds another code's run cannot reach in one line
+  per cause ("After an SP in CRYSTAL: …", "From a finished CRYSTAL run only:
+  …"); `--json` rows gain `group`.
+- `mace next` on a compressed output says to unpack it first (`xz -d`).
+- `mace site check` finds a CRYSTAL or Quantum ESPRESSO module the module system
+  lists under its full name, and names each code with what it found or why not;
+  `mace codes` says which version MACE assumes when none is found.
+- `mace site` lists a settings table only when you set a key in it, and the
+  account line no longer gives a name and "not determined yet" at once.
+- `mace site set` on an unknown key names the three nearest keys instead of
+  every key; `mace site`, `mace site check`, `mace codes` and `mace next --list`
+  wrap to the terminal.
+- Quantum ESPRESSO's libxc functionals give no "not validated" note on a QE
+  newer than 7.4.1, as the other functionals.
+- LAMMPS's supercell rule no longer adds a copy for a ratio a millionth above an
+  integer (hBN at supercell_stretch 1.0: 4 × 4, was 5 × 5).
+- `mace monitor`'s dashboard names its rows Runs, Queue, Files, Last 24 h and
+  Performance, counts failed runs, shows the time without microseconds and fits
+  80 columns.
+- A wrong argument to `mace monitor` names `mace monitor`, not the script.
+- The queue manager's start-up and log lines ("Error recovery enabled", "Queue
+  locking enabled", "Enhanced QM: …", the recovery attempts) appear only in a
+  job's completion step; a command you run does not print them.
+- Without PyYAML, a command that tracks runs says error recovery is off for this
+  run; a job's completion step still says for this completion step.
+- `mace cluster` names its limits ("limits: 520 running, 1,000 submitted"),
+  prints fairshare once to two decimals, says "1 core on 1 node", and gives
+  SLURM's pending reason only when there is one.
+- A job the completion step submits at its own end says "Queued: submitted at
+  the end of this step", not "queue budget full"; `mace workflow --status` and
+  `mace monitor --status` read the queue fresh.
+- `mace workflow --quick-start --cif-dir ./cifs` (a relative folder, the help's
+  own example) works; a CIF the plan lists that is missing is named.
+- `mace engine` without `--material-id` shows every material's summary; an
+  unknown material is one sentence.
+- `mace recover`, `mace engine`, `mace workflow` name themselves in their
+  errors; `mace workflow` alone prints its help.
+- `mace recover` no longer repeats the recovery engine's log lines between its
+  own; `mace recover` with no tracked database answers in the form "mace
+  recover: no materials.db in ...; nothing to recover."
+- A folder build's closing lines agree: "could not be read" counts the outputs
+  nothing was extracted from, recorded failed runs are said after the new count,
+  and their materials are counted.
+- With `--relative-paths` the band and DOS files a run's analysis read are
+  recorded relative to the database's folder.
+- A wrong argument to `mace analyze --extract-properties` names that command,
+  not an internal script.
+- The Modes tab's IR and Raman strip has a wavenumber axis; its columns read IR
+  (km/mol) and Raman (arb. units); translations and rotations show no activity.
+- Inspector › Mode's True size sentence reads across the section.
+- Structure Analysis shows its command line on a row of its own with a Copy
+  button, keeps each label beside its box and names every field for screen
+  readers; the radiation reads Cu Kα; a measured pattern is chosen with Choose
+  File….
+- A volume's slice map uses a robust color range (a density in log₁₀), so a
+  plane through an atom shows its structure; its toolbar shows on hover.
+- An insulator whose valence top on the band path lies a little above CRYSTAL's
+  Fermi level (hBN at K) is no longer drawn as a metal: Band style Auto decides
+  by the run's electron count, and when Overlay is drawn its dashed line has a
+  legend entry.
+- The DOS or COOP panel beside a band structure labels its ticks with a true
+  minus, keeps them horizontal (at most three in a narrow panel) and shows its
+  0; one spin shown alone is drawn on a positive axis.
+- COOP and COHP legends head the curves Interactions; a run whose α and β curves
+  are the same draws them once with one line α = β (non-magnetic); otherwise the
+  spin keys are line styles in the curve's own color, and the legend sits
+  outside the frame.
+- Band and DOS axes print plain numbers (−5000 meV) and powers of ten on a log
+  DOS axis, never SI prefixes (10k, 100μ).
+- With Units at Ha, meV, kJ/mol or kcal/mol the DOS axis reads states per that
+  unit.
+- Publication and Presentation figures get the margins their larger text needs;
+  the DOS smoothing note and a phonon DOS's no-data note sit under the DOS axis
+  title.
+- A DOS projection keeps its color in the light and dark themes.
+- Builder panels: labels wrap instead of being cut; one prompt rule (Enter …,
+  Choose …); the MLIP pre-screen names its model's force threshold and step
+  count; Build Crystal's refusals name their field and the preview says when the
+  values are refused; Reduce Symmetry's rows are whole.
+- Builder jobs: MLIP zeros print as 0, one count of screened candidates, no
+  second Rank on a ranked result, Create All (N), Build record rows as
+  sentences.
+- `mace build run KIND --help` says what each off switch does; an unknown kind
+  names the nearest ones instead of all.
+- The Builder's MCP refusals name the tools' arguments (`tube_m`, `db`, `path`)
+  instead of flags and dotted keys.
+- A build record (`.build.json`) and a run record (`.mace.json`) open indented,
+  the build record with Show Build Record (the bottom Build tab); they showed
+  one unwrapped line and Open in Setup.
+- A dropped Quantum ESPRESSO or LAMMPS file says it opens from the Explorer (it
+  said MACE can't open it), the welcome text says the same, and a dropped .d12's
+  tab carries the d12 chip, not CIF.
+- Open as Text is available for a LAMMPS dump; Volume Difference no longer fills
+  its second volume with an unrelated cube; the dialog for leaving a special
+  position starts with its sentence, capitalized; About opens with the focus on
+  its button; the View-along button shows an eye and says what a click offers.
+- Quantum ESPRESSO: Enter after the GGA functional category takes PBE (it took
+  BLYP and wrote it beside PBE pseudopotentials) and after meta-GGA r2SCAN.
+- A detected dimensionality is no longer saved in
+  `qe_options.json`/`lammps_options.json`, so a later `--batch` run no longer
+  writes a slab as a crystal.
+- Quantum ESPRESSO: the per-site starting magnetization is asked before the
+  uniform value, with the structure's sites named.
+- Ctrl-C at a question ends `mace` with one line, `mace <command>: canceled.`,
+  instead of a traceback (status 130 as before).
+- An unknown command is named in one sentence with the nearest commands (`mace:
+  unknown command 'convrt'. Did you mean convert or recover? ...`).
+- `mace help --help` lists every command of each group; `mace --no-banner
+  credits` prints the credits; `mace version` names the codes this installation
+  runs.
+- mace's help pages no longer name script paths or flags they do not list; `mace
+  analyze --help` lists `symmetry FILE`.
+- `mace <command> --help` pages fit in 79 columns.
+- Property rows are listed in one order on every page and in `mace database
+  --action properties`; the Lattice group reads a, b, c, α, β, γ.
+- Compare shows one row per quantity, converts a value stored in the other unit,
+  and prints a non-magnetic run's magnetization as 0.
+- Compare's columns name their run's material, type, code and method and which
+  cell their rows are of; runs of different methods show one line in place of
+  their energies.
+- `mace database --action compare --calcs` fits 100 columns for three runs, with
+  whole ids in a legend.
+- A failure class, a calculation type and a phonon or slab XFAC run's plots are
+  named in words on the Database pages.
+- The structure panel of a cube found beside several SCF runs uses the
+  properties run that wrote it.
+- Labels: Metallic (BAND.DAT); a stress tensor says its sign; units K⁻¹, Ha, s;
+  an electronic ZT is an upper bound; an MD run's averages keep their digits.
+- `mace mcp --list-tools` fits the terminal (piped output unchanged) and tags
+  only a site's own plugins; `mace mcp --help` has MACE's help form.
+- A piped `mace convert`, `mace opt2d12` or `mace opt2d3` run in which a
+  question refused an answer writes nothing and ends with exit status 2, naming
+  each refused answer.
+- GUI Setup, Options file: the Load… and Save… message is on its own line under
+  the buttons and is scrolled into view.
+- Submit and Run on This Node: the note beside the button names it by its label
+  ("Nothing runs until you click Run 1 input.").
+- Submit is disabled, with the reason, when the chosen queue cannot take jobs on
+  this machine (MACE's local queue on a login node).
+- Submit no longer offers CRYSTAL's workflows for Quantum ESPRESSO and LAMMPS
+  inputs, and shows a refusal in the command's own words without "[ERROR]
+  Error:".
+- Submit for another code's inputs shows none of CRYSTAL's job sizes and node
+  types, and its Check checks that code only.
+- Submit's Scratch directory box shows its default whole.
+- Open as Text shows the live chip and Follow (tail) only for a run's output or
+  log that is still being written, and drops the chip when the run ends.
+- The page's tunnel line is empty when no login host is known; the terminal's
+  hint keeps its placeholder.
+- A file the Explorer does not list says why: below the four folder levels it
+  lists (with File › Open Folder…), does not exist, or a kind MACE does not
+  open; a workflow's step files open from the Workflow and Job views at any
+  depth, a step's output as its run; an open during the first listing waits for
+  it.
+- A file's chip reads the same in the Explorer, its tab, Open Editors, Recent
+  and the status bar; the Explorer's counts no longer change after the first
+  paint.
+- The Explorer's footer counts what a filter shows ("2 of 86 files"); an empty
+  folder says "This folder has no files MACE opens." without empty chips;
+  middle-cut names have no gap.
+- A request that cannot reach the server says "The MACE server is not reachable.
+  Nothing was changed." once.
+- A style or atom color that cannot apply says why in its grayed option's
+  tooltip, in one sentence; the paragraph under Inspector › Rendering › Style
+  that listed them is gone.
+- Inspector › Range reads how many atoms the view drew and how many the cell
+  holds ("27 atoms drawn (8 in the cell)"); the Cell and Symmetry buttons line
+  up from the left.
+- The camera refits after Show Polyhedra, after Orthographic / Perspective, and
+  when a structure with chain and residue names opens (framed on its atoms).
+- Export Image draws the axis triad whole, with its letters, at the picture's
+  lower left at every size; an SVG export can include the triad.
+- Print patterns › Every element hatches the whole sphere.
+- The status bar's hovered-atom readout clears after an edit.
+- The Orbit readout shows one angle; Measure says how to start another
+  measurement; Lasso and Orbit have their own cursors; a Lasso click on empty
+  space clears the selection; the Move by and Rotate panels keep clear of the
+  gizmo and the Rotate wheels stay inside the view; Rotate › View says it turns
+  about the view's center.
+- On a short window the volume document scrolls and its slice map no longer
+  covers the 3D view.
+- A database build keeps the runs of one magnetic study in one material instead
+  of splitting them by the space group each ordering leaves.
+- The workflow planner no longer asks CRYSTAL's CIF conversion questions or
+  prints CRYSTAL's method for a first step another code runs (MD in LAMMPS).
+- The planner's OPT put before a FREQ (its geometry from another code or an MD
+  run) gets the FREQ's job size, walltime and excluded nodes, as a spec's does.
+- `mace workflow --spec FILE` names each step's code and says what each link
+  between codes hands on; a job script without an account line says so.
+- A refused link's fix is its own sentence: '<reason>. Fix: add SP@crystal
+  before BAND_3'.
+- The planner asks a link's questions right after the step they belong to, names
+  Quantum ESPRESSO in full and asks the MD supercell question as yes or no
+  (default: stop).
+- After a LAMMPS MD run whose supercell question is still open, Quantum
+  ESPRESSO's `--explain-defaults` and form no longer say the functional,
+  dispersion and spin come from the parent.
+- `mace next --overwrite` no longer replaces the finished parent run's own
+  input; it stops and points to `--output-dir DIR`.
+- GUI Setup's Options file no longer saves the detected dimensionality, so it
+  matches `--save-options`.
+- `mace convert --code qe|lammps` and `mace next` with piped answers write
+  nothing and end with status 2 when an answer is refused.
+- The Quantum ESPRESSO net-charge refusal names the flag `--qe-cell input`.
+- A workflow step's own CRYSTAL method in `overrides` after another code's step
+  is the method the step records (it recorded CRYSTAL's default), and a DFT grid
+  alone no longer replaces the carried method.
+- `mace examples hydrate --force` on a copy made by `mace examples copy` says
+  there is nothing to rewrite.
+- `mace plotting --cube`, `--diff` and `--orbitals` refuse the isosurface view
+  in one line when scikit-image is not installed, instead of writing an empty
+  box; `--view slice` works without it. scikit-image is listed in
+  requirements-optional.txt.
+- `mace plotting --freq FILE --format png` says once that the vibration view is
+  written as HTML (or `--gif`).
+- `mace plotting --cube FILE` draws only the files given; the difference against
+  the PATO cube is `--diff`.
+- `mace plotting --band` says how many of the file's bands fall in the energy
+  window.
+- `mace plotting --help` and its argparse help say that `--e-lower` and
+  `--e-upper` are in eV whatever `--units` is.
+- `mace plotting --structure` writes the format `--format` asks for (SVG and PNG
+  by default), draws a coordination-number legend with `--color-by-coord`, and
+  no longer draws bonds that end at the supercell's edge.
+- `mace plotting --band --backend matplotlib` no longer labels the energy axis E
+  − E_F for a band file whose Fermi level is not known.
+- The Jobs tab keeps each job on one line with icon actions and fits a 1280 px
+  window with the side panels open (Input, CPUs and Reason or Node move into
+  tooltips there); its column "Deck" reads "Input"; a job you submit from this
+  window shows at once.
+- The optimization document keeps a 280 px 3D view at 1280x800 and wraps the
+  legend's cell line instead of cutting it.
+- The Inspector's formula has real subscripts; a protein gets no slab hint.
+- The Explorer's file list is one Tab stop.
+- Tools › Compare Two Structures… shows its page with lists A and B and a way
+  back to the document.
+- A phonon run's .PHONBANDS.DAT or .PHONDOS.DAT points to its .f25 and offers to
+  open it.
+- A Builder candidate or a build record's parent below four folder levels opens;
+  a workflow database opened by its path is titled by its workflow.
+- Supercell and Transform Cell keep each atom's names and magnetic moment; where
+  atoms merge with different values the step says which were dropped, as Reduce
+  Symmetry does.
+- The Atoms table's coordinate headers name their unit: x, y, z for fractions,
+  (Å) for Cartesian and non-periodic directions.
+- Biomolecule switches report their state to screen readers; Edit Cell's two
+  choices are one group ("Keep Cartesian positions"); the empty Trash is a
+  sentence; the Trash says "Emptied after 7 days, at start".
+- Transform Cell's Cell choice is a 2 × 2 grid; "Read this file as…" stays on
+  one line.
+- Export Animation names a trajectory's frames, and gives small files in kB.
+- Copy Diagnostics keeps "crystal on PATH" when the served folder is named
+  crystal.
+- Calculate Bonds shows "Drawn atoms only" whole; Report a Problem's link uses
+  the app's link color; Update MACE says "No release found." and, like the
+  Tunnel dialog, focuses its first control.
+- GUI Setup at a slab, chain or molecule CIF previews the deck the converter
+  writes, the one Save's printed command writes; where the converter refuses the
+  file, the preview shows and Save writes the cell without symmetry (P1), with
+  one line saying why.
+- The Wulff nanoparticle builder asks for a surface energy in one sentence,
+  "Enter at least one surface energy", in the Builder pane, under a facet and in
+  `mace build run`.
+- `mace mcp --read-only` offers the Builder's report kinds (special positions,
+  topology identification, secondary structure, 2D depiction) through
+  `builder_report`.
+- MCP `job_cancel`'s preview names only your own jobs, and every other id with
+  the reason it cannot be canceled.
+- `mace workflow --interactive` names the MD supercell's size in its question,
+  for example "Run CRYSTAL on the MD supercell (216 atoms)? [y/N]".
+- `mace workflow --interactive` says a refused piped answer and writes nothing
+  when the refusal comes before a CRYSTAL step's Expert sample after another
+  code's step; before, it ended with exit status 2 and no reason.
+- `mace database --action history --operation compare --version N --version2 M`
+  compares two snapshots (the top-level --version took the flag since 1.1.6).
+- `mace database ... --action A ... --help` (or -h) prints A's page in any
+  order.
+- `mace database`'s line naming a workflow's database wraps to the terminal.
+- The ELASTIC 3D surfaces open with the whole surface and its axis titles in
+  view, in a short or a tall window.
+- Results documents write units and small numbers as the rest of the page does
+  (TPa⁻¹, 1.9 × 10⁻⁴), never cut a tile's label or number, and say in their note
+  what they show.
+- Run Analysis prints powers of ten on its log axes (no 100µ, 1n), draws no
+  empty axes under Tracked, shows SCF cycle counts in a neutral color, keeps the
+  SCF legend beside the two panels in a narrow card, and its view strip (like a
+  results document's) is a segmented control in the interface font.
+- The Frames view shows the mace animate command on one line under the player.
+- A CPHF results document shows CRYSTAL's own ε∞ and n even when MACE does not
+  complete the printed tensor, and its index ellipsoid's ticks follow the theme.
+- The QHA results document shows the thermal expansion the Material page stores
+  (CRYSTAL's Grüneisen table at 300 K) in its tile, table, export and α(T) plot,
+  writes it as 4.31 × 10⁻⁷ K⁻¹, and draws V(T) and B(T) as the printed points.
+- In a narrow window or at a large UI scale the toolbar no longer scrolls
+  sideways or loses Clean… and Setup: groups that do not fit move into ⋯ (More
+  tools), and the menu bar and status bar keep their important items in view.
+- The bottom panel's tab strip has ⋯ (All tabs) to reach every tab when they do
+  not fit.
+- Dialogs and the command search follow the UI scale and stay inside the window.
+- Open Editors shows whole rows.
+- A notice's action is never cut.
+- The Jobs tab also follows a Run on This Node when it ends.
+- `mace plotting --band` (plotly) labels a lone band file whose Fermi level is
+  not known "Energy (eV), E_F not known" and draws no E_F line, as the
+  matplotlib figure does.
+- The activity bar and the explorer's Recent rows are one Tab stop each (arrow
+  keys move inside).
+- The read-only banner of a run's Atoms, Coordination and Measurements panels
+  names CRYSTAL's POINT for a restart.
+- The sign-in page uses MACE's colors (light and dark), its logo, one sentence,
+  the box, the button and the error under the box; "Where is my link?" holds the
+  terminal lines.
+- The Tasks tab lists Setup's questions, the Builder's preview and Find in a
+  text file once they have run 2 s, or when they fail (with the error); a
+  running task's time counts up.
+- A 404 from the GUI server says its sentence without "not found:".
+- A SLAB deck in any of CRYSTAL's 80 layer groups is read as every atom of its
+  cell: the viewer, `mace preopt`, `mace calc`, the deck's formula and a run's
+  material before its output exists no longer need the run's output.
+- Without ase, MACE registers a deck that lists every atom, or holds one
+  element, with its formula (CH, not C2H2; C, not C96); 1.1.6 stored the
+  atom-line formula. Any other deck keeps the formula it had and MACE says it
+  can be wrong: install ase for the right one. The fresh-database tool
+  (`create_fresh_database.py`) stores the deck's formula instead of
+  `Material_<n>elements` where it can be sure of it.
+- The interactive workflow planner reads magnetic CIF files (`.mcif`) in its
+  input folder, as `mace convert` and workflow files do.
+- Batch Setup for Quantum ESPRESSO and LAMMPS writes two CIFs that share a name
+  as two inputs (`NiO_A`, `NiO_B`) instead of refusing them.
+- Batch Setup no longer shows a run as next in a workflow because another file
+  of that name is in the workflow's plan; a plan's decks are matched by their
+  paths.
+- Batch Setup's Preview says "same as the default deck" for an unchanged deck,
+  and its row buttons stay inside the pane.
+- `mace database --filter` no longer warns that no material stores a name it
+  matches (`band_gap`), and `--units` takes a Key result's display name or
+  family name (`band_gap:meV`, `gap:meV`).
+- The status bar reads View for the Cluster view and a job's details, and Saved
+  for Run Analysis, never Unsaved.
+- Two open databases no longer read alike: a database in a subfolder is titled
+  by its folder (suite/materials.db).
+- A Problems row from Calculation Setup names its document (Setup: Si_sp.out).
+- `mace workflow --resume` and `--process` no longer erase a refusal a step
+  stored on the row it ran from (only the three processed marks are written
+  back).
+- An organized submission (`manager.py --organize --submit-file`) no longer
+  writes over a deck copied there from another input; it is refused with both
+  paths and exits 2.
+- The MCP magnetic write asks before it replaces an ordering written before.
+- A plotting failure line names its file once.
+- Settings' Custom number of days is grayed while it is off, and its label is
+  readable.
+- The Build tab of a material not saved from the Builder says so in neutral
+  words.
+- Transport quantities with long names get a short y-axis title, in the GUI and
+  on the command line.
+- An IR or Raman spectrum whose drawn curve is zero says so, in the GUI and on
+  the command line.
+- A transport plot's Atoms tab finds the run of an upper-case `.DAT` file.
+- Recent no longer calls an existing file in a deep folder Missing.
+- The Magnetic style colors a magnetic CIF by its moments.
+- Calculation pages give the gap source and the Fermi notes in words.
+- Effective masses show their unit as mₑ.
+- The keymap, Quick Open, History, Update Database, the headings and the status
+  bar have their screen-reader roles.
+- An optimization view's axis triad stays on its 3D view.
+- Setup: a FREQ after an SP with Loose SCF tolerances loads, with "Reset for
+  FREQ: SCF tolerances (Loose is not offered here)."; it stopped at "Asking mace
+  convert for its defaults".
+- Setup: Quantum ESPRESSO's order changed to one without "Search in" no longer
+  refuses the old cell; Custom shows Starting moments in Basic; the footer gives
+  the CLI's reason when no deck was written.
+- Setup, Batch Setup and New Workflow: default and grayed lines are readable in
+  Catppuccin Latte; grayed buttons say why to screen readers; the orderings list
+  spans its row.
+- New Workflow: the review says in one sentence why the later steps could not be
+  previewed, and Submit is grayed when it would send no job.
+
+### Testing
+
+- CI runs the regression suite in parallel, each test file running whole on one
+  worker (pytest-xdist, `-n auto --dist loadfile`), on Ubuntu 24.04;
+  `requirements-test.txt` adds `pytest-xdist`.
+- A golden harness (`tests/corpus_golden/run.py`) records what 1.1.6 produces,
+  case by case, so each 1.2.0 change can show that only its listed cases differ.
+- A startup-import guard fails when `mace --help` starts importing a heavy
+  package (ase, scipy, phonopy, plotly, matplotlib, torch, pandas, pyarrow and
+  others) or a module that is not in its baseline.
+- New tests share `tests/helpers.py` (a `mace_cli` runner with a clean
+  environment, the `test/` corpus locator, synthetic CRYSTAL output builders
+  checked against real outputs) and the `isolated_dir` fixture.
+- A ratchet test fails a new test that reads, by name, its `tmp_path`'s parent
+  or pytest's basetemp, where other tests' folders are.
+- Golden items record what the 1.2.0 base produces, case by case: item 1 the decks
+  `mace convert` writes for every corpus and suite CIF (defaults), for the
+  7 templates and 9 example configs on one 3D, 2D, 1D and 0D CIF, and with the
+  slab and molecule configs on every corpus slab and molecule CIF; item 2 the
+  decks `mace opt2d12` writes from every corpus and suite OPT/SP output for its
+  eight calculation types, PHONOPY's displaced set included; item 3 the decks
+  `mace opt2d3` writes (BAND in four k-path modes, DOSS, TRANSPORT at each k
+  preset, CHARGE+POTENTIAL and ORBITALS); item 4 the job scripts `mace submit`,
+  `mace submit --array` and `mace run` write for every calculation type on five
+  site setups; item 5 the plan, job scripts and first-step decks
+  `mace workflow --spec --write-plan` gives each workflow template for a CIF
+  and a deck start; item 6 the extraction of every corpus and suite output and
+  a fresh `materials.db` built from each folder, with the derived-property
+  provenance rows; items 7 and 8 how every corpus and suite file is classified
+  (calculation type, bucket, error class, convergence facts) and the material
+  id each of the four naming rules gives it; items 9 and 10 the questions
+  Calculation Setup, the batch prepare and the workflow builder ask the CLI
+  along the recorded answer routes, with the answers and decks, and the Setup schema tables; item 11 the verdict
+  of every dimensionality detector on every corpus and suite output, deck and
+  CIF; item 12 what every k-point function gives on the corpus, the suite and
+  fixed grids, the transport mesh notes and Fermi levels included; item 13 the
+  final structure each of the five output readers gives for every corpus and
+  suite output.
+- Golden item 16 records what the workflow engine writes after each step
+  completes (decks, staged wavefunctions, step folders, job scripts and
+  submissions) for every workflow template and for sequences that reach every
+  follow-up type, from a 3D, 2D, 1D and 0D start; golden item 17 records, bit
+  for bit (the DOS analysis summary to 9 decimals), the band and DOS arrays every
+  reader and the GUI's band and DOS data give for each BAND and DOSS file
+  (BAND.DAT, DOSS.DAT and fort.25).
+- A test resumes workflow folders written by MACE 1.1.6 (every template, from a
+  CIF and a deck start) with the current engine, and re-checks 1.1.6 workflow
+  specs.
+- Seven GUI tests no longer fail on a busy machine: the polyhedra draw and the
+  output-index timing checks keep their strict budgets only with
+  `MACE_GUI_BENCH=1` and a loose one otherwise; the linked-cameras check uses
+  the harness's default wait; the builder check waits until "This structure"
+  is enabled; the ML check replaces a run only after the model has loaded; the
+  editor check counts only edit requests; and the profile check waits for the
+  inspector's override marker.
+- The golden records keep why `mace opt2d3` refused a deck, and the extraction
+  records name the numerics they were captured with (numpy 1.x built on MKL),
+  so a numpy upgrade skips those cases by name instead of failing them.
+  PHONOPY's displaced coordinates are recorded to 9 decimals, so the math
+  library numpy is built on no longer changes them.
+- The volume color bar no longer carries literal fallback colors (a token check
+  forbids them); every theme defines its colors, so nothing changes on screen.
+- The sodalite pocket-tiling browser test is skipped when ase is not installed,
+  instead of failing.
+- Golden item 21 records `mace recover --prepare-only`'s files and commands for
+  the corpus failure outputs.
+- A test drives the generated prompts of the development fake codes and checks
+  they give the same values as the command-line flags; the surface-parity check
+  now compares the GUI's Setup form.
+- Tests for a plain-functional OPT's total energy (the last point), the Fermi
+  placeholder tolerance and the M10 adapter's private folder; golden items 6
+  and 18 keep 9 significant digits for the intrinsic carrier concentration (of
+  a 3D, 2D or 1D cell) and the cell size.
+- `tests/test_phonon_high_symmetry_text.py`; D58-G1-grid's interactive, Setup
+  and builder cases.
+- `tests/test_ps_bootstrap.py` (launch conditions) and the
+  no-guarded-`mace`-import ratchet (rule 6 of `test_no_cross_contamination.py`).
+- `tests/test_recovery_injection.py`: a failure injected for every recovery
+  handler through the job callback and fake SLURM.
+- End-to-end test of a CRYSTAL OPT handing its structure to a development fake
+  code through fake SLURM and a temporary database.
+- End-to-end tests of a CRYSTAL OPT feeding development fake MD and MC codes,
+  and an MD frame feeding a CRYSTAL SP, stored only through the existing tables.
+- The golden harness reports a case whose child was killed by a signal as an
+  error, never as changed, and never writes it as the golden.
+- Unit tests of the golden rounding that keeps 9 significant digits (a bare
+  pair, a pair inside a JSON string and a properties row).
+- About 100 test files import the CRYSTAL deck generators from
+  `mace.codes.crystal.d12`/`d3` instead of by their old bare names.
+- The rest of the test files, and the golden harness where it imports from its
+  own tree, import the CRYSTAL deck generators from
+  `mace.codes.crystal.d12`/`d3` instead of putting the old
+  `Crystal_d12`/`Crystal_d3` folders on `sys.path`; the session-wide paths in
+  `tests/conftest.py` and the harness stay until P3M-B decides.
+- A parity test checks LAMMPS's UFF energies (per term and in total), forces and
+  3D pressure on real LAMMPS outputs against `mace calc`'s UFF on the same
+  structures, to 1e-11 eV, 1e-10 eV/Å and 1e-10 GPa once the two kcal/mol
+  constants (MACE's CODATA 2018, ASE's CODATA 2014; 7.9e-9 relative) and
+  LAMMPS's own pressure unit are matched; the one known difference, LAMMPS's
+  improper sign at pyramidal group-15 centers with bond angles below 90°
+  (already flagged on the run), is reproduced exactly.
+- Stale tests brought to the merged tip (registry entries, tier numbers,
+  `choice_groups`, `--no-band-dos`, display-unit TUI answers), the cheatsheet
+  PDF count, two rule-7 limit cases, the MSER defaults agreement.
+- End-to-end LAMMPS tests follow MD, minimization and single-point runs on a
+  molecule, a chain, a layer and a bulk crystal from the CIF through `mace
+  convert --code lammps`, `mace submit --track`, the job's completion callback,
+  `materials.db` (properties, the MD thermo series and file records) and the
+  GUI's Properties tab, plus a job stopped by the time limit and the refusals
+  `mace convert` gives.
+- An end-to-end Quantum ESPRESSO test follows a run from the CIF through `mace
+  convert --code qe`, `mace submit --track`, the job's completion callback,
+  `materials.db` and the GUI's Properties tab, with a follow-up SP that takes
+  the finished optimization's values, a hand-written pw.x input, 1D and 2D
+  cells, and a failed optimization through automatic recovery.
+- The Builder's license table is checked against its source document, the
+  requirements files and the code (excluded components are never imported, run
+  or fetched; opt-in kinds are never a default).
+- Golden items 6 and 18 compare each stored array's header exactly and its
+  decoded values at 9 significant digits (near-zero noise in the final geometry
+  as 0.0), so a CPU's last-bit difference no longer reads as a change (checked
+  on three node types).
+- CRYSTAL17 outputs of the example decks (diamond SP, OPT, FREQ, phonons, CPHF,
+  elastic, EOS, QHA and its properties runs) are test data with a per-feature
+  verdict.
+- Optional container test clusters in `tests/docker/` with a stub CRYSTAL: SLURM
+  and OpenPBS on Docker (`MACE_DOCKER_TESTS=1`), SLURM in user
+  space on Singularity (`MACE_SINGULARITY_TESTS=1`, `MACE_SLURM_SIF`); `python
+  -m pytest -m docker tests/test_docker_clusters.py` runs them.
+- CI's GUI smoke tests run in two parallel jobs, each under 20 minutes; a test
+  checks that every smoke test runs in exactly one of them.
+- CI's job with the optional packages runs in two parallel jobs, the corpus
+  golden items with the Builder tests and every other test, since in one piece
+  it passed its 90-minute timeout; a test checks that every test file runs in
+  exactly one of them.
+- The test suite never writes pseudopotentials into the user's data folder.
+- Live end-to-end checks on SLURM and OpenPBS test clusters in Docker and on the
+  local queue: a job and a two-step workflow submitted with `mace submit`,
+  finished with the completion callback and stored in the database; the OpenPBS
+  test outputs are recorded from a live OpenPBS 23.06.06 server, and Torque is
+  covered by its documented outputs.
+- Three plain CPHF outputs (bulk hBN, and MgO strained to a tetragonal and to an
+  orthorhombic cell) are test data in `tests/data/uxr2_cphf/`.
+
 ## [1.1.6] - 2026-10-23
 
 This is the final 1.1.6. A preview of this release was tagged `v1.1.6-preview` on
