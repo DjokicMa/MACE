@@ -1,0 +1,206 @@
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+MPI startup(): Warning: I_MPI_PMI_LIBRARY will be ignored since the hydra process manager was found
+ PROCESS            0  OF            8  WORKING
+ PROCESS            7  OF            8  WORKING
+ PROCESS            2  OF            8  WORKING
+ PROCESS            5  OF            8  WORKING
+ PROCESS            6  OF            8  WORKING
+ PROCESS            1  OF            8  WORKING
+ PROCESS            3  OF            8  WORKING
+ PROCESS            4  OF            8  WORKING
+
+         
+ *******************************************************************************
+ *                                                                             *
+ *                               CRYSTAL23                                     *
+ *                      public : 1.0.1 - October 2022                          *
+ *                       HTTP://WWW.CRYSTAL.UNITO.IT                           *
+ *                                                                             *
+ *                              MAIN AUTHORS                                   *
+ *                                                                             *
+ *  R. DOVESI(1,11), V.R. SAUNDERS(2), C. ROETTI(1,11), R. ORLANDO(1,11),      *
+ *  C.M. ZICOVICH-WILSON(1,3), F. PASCALE(4), B. CIVALLERI(1,11),              *
+ *  K. DOLL(5), N.M. HARRISON(6), I.J. BUSH(7), Ph. D'ARCO(8),                 *
+ *  M. LLUNELL(9), M. CAUSA'(10), Y. NOEL(8), L. MASCHIO(1,11), A. ERBA(1,11)  *
+ *  M. RE'RAT(14), S. CASASSA(1,11), B.G. SEARLE(2), J.K. DESMARAIS(1)         *
+ *                                                                             *
+ *        CONTRIBUTIONS TO THE CODE HAVE ALSO BEEN GIVEN BY                    *
+ *                                                                             *
+ *  M. FERRABONE(1,11), M. DE LA PIERRE(1,11), M. FERRERO(1,11),               *
+ *  J. BAIMA(1,11), E. ALBANESE(1,11), M.F. PEINTINGER(12), R. BAST(13),       *
+ *  B. KIRTMAN(15), V. LACIVITA(1,11), R. DEMICHELIS(1,16)                     *
+ *  G. BRANDEBURG(17), S. SALUSTRO(1,11), G. SANSONE(1,11)                     *
+ *  M.T. RUGGIERO(18), L.E. DAGA(1), L. DONA'(1), A. COSSARD(1)                *
+ *                                                                             *
+ * (1) THEORETICAL CHEMISTRY GROUP - UNIVERSITA' DI TORINO - TORINO (ITALY)    *
+ * (2) SCIENTIFIC COMPUTING DEPARTMENT - STFC DARESBURY (UK)                   *
+ * (3) UNIVERSIDAD AUTONOMA DEL ESTADO DE MORELOS - CUERNAVACA (MEXICO)        *
+ * (4) UNIVERSITE' DE LORRAINE - NANCY (FRANCE)                                *
+ * (5) UNIVERSITAET STUTTGART- STUTTGART (GERMANY)                             *
+ * (6) IMPERIAL COLLEGE - LONDON (UK)                                          *
+ * (7) SCIENTIFIC COMPUTING DEPARTMENT - STFC RAL (UK)                         *
+ * (8) UPMC - SORBONNE UNIVERSITES - PARIS (FRANCE)                            *
+ * (9) UNIVERSIDAD DE BARCELONA - BARCELONA (SPAIN)                            *
+ *(10) UNIVERSITA' DI NAPOLI "FEDERICO II" - NAPOLI (ITALY)                    *
+ *(11) NIS - NANOSTRUCTURED INTERFACES AND SURFACES - TORINO (ITALY)           *
+ *(12) MPI FUER CHEMISCHE ENERGIEKONVERSION - MUELHEIM AN DER RUHR (GERMANY)   *
+ *(13) UNIVERSITY OF TROMSO - TROMSO (NORWAY)                                  *
+ *(14) UNIVERSITE' DE PAU ET DES PAYS DE L'ADOUR - PAU (FRANCE)                *
+ *(15) UNIVERSITY OF CALIFORNIA SANTA BARBARA - SANTA BARBARA (USA)            *
+ *(16) CURTIN UNIVERSITY - PERTH (AUSTRALIA)                                   *
+ *(17) UNIVERSITY COLLEGE LONDON - LONDON (UK)                                 *
+ *(18) UNIVERSITY OF VERMONT - BURLINGTON (USA)                                *
+ *                                                                             *
+ *******************************************************************************
+ EEEEEEEEEE STARTING  DATE 19 11 2026 TIME 14:17:56.0
+ INFORMATION **** SET_MPP **** PCRYSTAL CALCULATION
+
+ *******************************************************************************
+ hBN_ref_SLAB_SP_P1_HSESOL3C_SOLDEF2MSVP                                         
+ CRYSTAL - PROPERTIES - TYPE OF CALCULATION :  UNRESTRICTED OPEN SHELL
+ *******************************************************************************
+ SPIN POLARIZED SYSTEM: SUMMED SPIN DENSITY    0.00000000
+
+ KOHN-SHAM HAMILTONIAN
+
+ (EXCHANGE)[CORRELATION] FUNCTIONAL:(HSEsol GGA)[PBEsol]
+
+ RANGE-SEPARATED HYBRID FUNCTIONAL 
+ OMEGA (SHORT-RANGE)[LONG-RANGE]:(    0.1100)[    0.0000]
+
+ HYBRID EXCHANGE - PERCENTAGE OF FOCK EXCHANGE    25.0000
+
+ SPIN POLARIZED DFT SELECTED
+
+ DIRECT LATTICE VECTOR COMPONENTS (ANGSTROM)
+         2.16061   -1.24743    0.00000
+         0.00000    2.49486    0.00000
+         0.00000    0.00000  500.00000
+
+ LATTICE PARAMETERS  (ANGSTROM AND DEGREES) - PRIMITIVE CELL
+       A          B          C         ALPHA      BETA     GAMMA        VOLUME
+    2.49486    2.49486  500.00000     90.0000   90.0000  120.0000       5.39041
+ *******************************************************************************
+ N. OF ATOMS PER CELL         2 COULOMB OVERLAP TOL          (T1) 10**   -8
+ NUMBER OF SHELLS            14 COULOMB PENETRATION TOL      (T2) 10**   -8
+ NUMBER OF AO                30 EXCHANGE OVERLAP TOL         (T3) 10**   -8
+ N. OF ELECTRONS PER CELL    12 EXCHANGE PSEUDO OVP (F(G))   (T4) 10**   -9
+ CORE ELECTRONS PER CELL      4 EXCHANGE PSEUDO OVP (P(G))   (T5) 10**  -24
+ N. OF SYMMETRY OPERATORS     1 POLE ORDER IN MONO ZONE                   4
+ *******************************************************************************
+   ATOM N.AT.  SHELL    X(A)      Y(A)      Z(A)      EXAD       N.ELECT.
+ *******************************************************************************
+    1    5 B     7    -1.440     0.000     0.000   8.880E-01       4.331
+    2    7 N     7    -0.720    -1.247     0.000   8.000E-01       7.669
+ *******************************************************************************
+ DE(K)                   0.000E+00  ENERGY LEVEL SHIFTING        0.00000
+ TOTAL ENERGY -7.9410402393742E+01  CONVERGENCE ON ENER        7.586E-11
+ KIN. ENERGY   7.8862408341122E+01  VIR. COEFF.           1.05167696E+00
+ N. OF SCF CYCLES                7  FERMI ENERGY              -0.237E+00
+ WEIGHT OF F(I) IN F(I+1)      30
+ SHRINK. FACT.(MONKH.)    18 18  1  SHRINKING FACTOR(GILAT NET)       36
+ NUMBER OF K POINTS IN THE IBZ 164  CELL VOLUME (A.U.)         19.249502
+ *******************************************************************************
+
+ GCALCO - MAX INDICES DIRECT LATTICE VECTOR    83    83     0
+ NO.OF VECTORS CREATED 6999 STARS  503 RMAX   207.28141 BOHR
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT gordsh1     TELAPSE        1.29 TCPU        0.40
+
+ MATRIX SIZE: P(G)   41214, F(G)    7689, P(G) IRR   22598, F(G) IRR    8165
+ MAX G-VECTOR INDEX FOR 1- AND 2-ELECTRON INTEGRALS 151
+
+
+ CAPPA:IS1 18;IS2 18;IS3  1; K PTS MONK NET 164; SYMMOPS:K SPACE   2;G SPACE   1
+
+
+ CAPPA:IS1 18;IS2 18;IS3  1; K PTS MONK NET 164; SYMMOPS:K SPACE   2;G SPACE   1
+
+ *******************************************************************************
+ RESTART WITH NEW K POINTS NET
+ *******************************************************************************
+ POINTS IN THE IBZ                 164 POINTS(GILAT NET)               650
+ SHRINK FACTORS(MONK.)        18 18  1 SHRINK FACTOR(GILAT)             36
+ *******************************************************************************
+ *** K POINTS COORDINATES (OBLIQUE COORDINATES IN UNITS OF IS = 18)
+   1-R(  0  0  0)   2-C(  1  0  0)   3-C(  2  0  0)   4-C(  3  0  0)
+   5-C(  4  0  0)   6-C(  5  0  0)   7-C(  6  0  0)   8-C(  7  0  0)
+   9-C(  8  0  0)  10-R(  9  0  0)  11-C(  0  1  0)  12-C(  1  1  0)
+  13-C(  2  1  0)  14-C(  3  1  0)  15-C(  4  1  0)  16-C(  5  1  0)
+  17-C(  6  1  0)  18-C(  7  1  0)  19-C(  8  1  0)  20-C(  9  1  0)
+  21-C( 10  1  0)  22-C( 11  1  0)  23-C( 12  1  0)  24-C( 13  1  0)
+  25-C( 14  1  0)  26-C( 15  1  0)  27-C( 16  1  0)  28-C( 17  1  0)
+  29-C(  0  2  0)  30-C(  1  2  0)  31-C(  2  2  0)  32-C(  3  2  0)
+  33-C(  4  2  0)  34-C(  5  2  0)  35-C(  6  2  0)  36-C(  7  2  0)
+  37-C(  8  2  0)  38-C(  9  2  0)  39-C( 10  2  0)  40-C( 11  2  0)
+  41-C( 12  2  0)  42-C( 13  2  0)  43-C( 14  2  0)  44-C( 15  2  0)
+  45-C( 16  2  0)  46-C( 17  2  0)  47-C(  0  3  0)  48-C(  1  3  0)
+  49-C(  2  3  0)  50-C(  3  3  0)  51-C(  4  3  0)  52-C(  5  3  0)
+  53-C(  6  3  0)  54-C(  7  3  0)  55-C(  8  3  0)  56-C(  9  3  0)
+  57-C( 10  3  0)  58-C( 11  3  0)  59-C( 12  3  0)  60-C( 13  3  0)
+  61-C( 14  3  0)  62-C( 15  3  0)  63-C( 16  3  0)  64-C( 17  3  0)
+  65-C(  0  4  0)  66-C(  1  4  0)  67-C(  2  4  0)  68-C(  3  4  0)
+  69-C(  4  4  0)  70-C(  5  4  0)  71-C(  6  4  0)  72-C(  7  4  0)
+  73-C(  8  4  0)  74-C(  9  4  0)  75-C( 10  4  0)  76-C( 11  4  0)
+  77-C( 12  4  0)  78-C( 13  4  0)  79-C( 14  4  0)  80-C( 15  4  0)
+  81-C( 16  4  0)  82-C( 17  4  0)  83-C(  0  5  0)  84-C(  1  5  0)
+  85-C(  2  5  0)  86-C(  3  5  0)  87-C(  4  5  0)  88-C(  5  5  0)
+  89-C(  6  5  0)  90-C(  7  5  0)  91-C(  8  5  0)  92-C(  9  5  0)
+  93-C( 10  5  0)  94-C( 11  5  0)  95-C( 12  5  0)  96-C( 13  5  0)
+  97-C( 14  5  0)  98-C( 15  5  0)  99-C( 16  5  0) 100-C( 17  5  0)
+ 101-C(  0  6  0) 102-C(  1  6  0) 103-C(  2  6  0) 104-C(  3  6  0)
+ 105-C(  4  6  0) 106-C(  5  6  0) 107-C(  6  6  0) 108-C(  7  6  0)
+ 109-C(  8  6  0) 110-C(  9  6  0) 111-C( 10  6  0) 112-C( 11  6  0)
+ 113-C( 12  6  0) 114-C( 13  6  0) 115-C( 14  6  0) 116-C( 15  6  0)
+ 117-C( 16  6  0) 118-C( 17  6  0) 119-C(  0  7  0) 120-C(  1  7  0)
+ 121-C(  2  7  0) 122-C(  3  7  0) 123-C(  4  7  0) 124-C(  5  7  0)
+ 125-C(  6  7  0) 126-C(  7  7  0) 127-C(  8  7  0) 128-C(  9  7  0)
+ 129-C( 10  7  0) 130-C( 11  7  0) 131-C( 12  7  0) 132-C( 13  7  0)
+ 133-C( 14  7  0) 134-C( 15  7  0) 135-C( 16  7  0) 136-C( 17  7  0)
+ 137-C(  0  8  0) 138-C(  1  8  0) 139-C(  2  8  0) 140-C(  3  8  0)
+ 141-C(  4  8  0) 142-C(  5  8  0) 143-C(  6  8  0) 144-C(  7  8  0)
+ 145-C(  8  8  0) 146-C(  9  8  0) 147-C( 10  8  0) 148-C( 11  8  0)
+ 149-C( 12  8  0) 150-C( 13  8  0) 151-C( 14  8  0) 152-C( 15  8  0)
+ 153-C( 16  8  0) 154-C( 17  8  0) 155-R(  0  9  0) 156-C(  1  9  0)
+ 157-C(  2  9  0) 158-C(  3  9  0) 159-C(  4  9  0) 160-C(  5  9  0)
+ 161-C(  6  9  0) 162-C(  7  9  0) 163-C(  8  9  0) 164-R(  9  9  0)
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT NEWK        TELAPSE        1.58 TCPU        0.51
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT SMAT        TELAPSE        4.48 TCPU        1.20
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT POLAR2      TELAPSE        4.50 TCPU        1.21
+
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ %%                                                                           %%
+ %%                         SPONTANEOUS POLARIZATION                          %%
+ %%                       THROUGH BERRY PHASE APPROACH                        %%
+ %%                                                                           %%
+ %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+                     THIS CALCULATION REFERS TO JUST ONE OF
+                THE TWO GEOMETRIES REQUIRED IN THE EVALUATION OF
+                THE SPONTANEOUS POLARIZATION / PIEZOELECTRICITY
+
+                    DATA HAVE BEEN STORED IN FORTRAN UNIT 27
+
+                 NOW RUN THE CALCULATION FOR THE OTHER GEOMETRY
+                               (IF NOT DONE YET)
+        THEN RUN A THIRD CALCULATION WITH THE KEYWORD "SPOLBP" / "PIEZOBP"
+
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT POLARI      TELAPSE        4.58 TCPU        1.24
+ ENDPROP   
+ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT END         TELAPSE        4.58 TCPU        1.24
+ EEEEEEEEEE TERMINATION  DATE 19 11 2026 TIME 14:17:59.7
+NODE    0 CPU TIME =         1.238
+NODE    1 CPU TIME =         1.311
+NODE    2 CPU TIME =         1.408
+NODE    3 CPU TIME =         1.487
+NODE    4 CPU TIME =         1.051
+NODE    5 CPU TIME =         1.213
+NODE    6 CPU TIME =         1.293
+NODE    7 CPU TIME =         1.255
+    TOTAL CPU TIME =        10.256
+scratch: removed <scratch>/scr/crys23/prop/hBN_disp_spolbp_ref after the run (--scratch)

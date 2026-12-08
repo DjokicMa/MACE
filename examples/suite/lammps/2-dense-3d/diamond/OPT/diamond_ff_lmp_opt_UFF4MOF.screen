@@ -1,0 +1,134 @@
+LAMMPS (2 Aug 2023 - Update 2)
+  using 1 OpenMP thread(s) per MPI task
+Reading data file ...
+  triclinic box = (0 0 0) to (10.634433 10.634433 10.634433) with tilt (0 0 0)
+  1 by 2 by 2 MPI processor grid
+  reading atoms ...
+  216 atoms
+  scanning bonds ...
+  4 = max bonds/atom
+  scanning angles ...
+  6 = max angles/atom
+  scanning dihedrals ...
+  36 = max dihedrals/atom
+  reading bonds ...
+  432 bonds
+  reading angles ...
+  1296 angles
+  reading dihedrals ...
+  3888 dihedrals
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+    12 = max # of 1-3 neighbors
+    48 = max # of 1-4 neighbors
+    40 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+  read_data CPU = 0.015 seconds
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        1       
+  special bond factors coul:  0        0        0       
+     4 = max # of 1-2 neighbors
+    12 = max # of 1-3 neighbors
+    48 = max # of 1-4 neighbors
+    40 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+Generated 0 of 0 mixed pair_coeff terms from arithmetic mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 14.5
+  ghost atom cutoff = 14.5
+  binsize = 7.25, bins = 2 2 2
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/charmm/coul/charmm, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton/tri
+      stencil: half/bin/3d/tri
+      bin: standard
+Setting up cg style minimization ...
+  Unit style    : metal
+  Current step  : 0
+WARNING: Inconsistent image flags (src/domain.cpp:815)
+Per MPI rank memory allocation (min/avg/max) = 23.09 | 23.09 | 23.09 Mbytes
+   step           pe           evdwl          ebond          eangle         edihed          eimp           fmax          fnorm          press           vol      
+         0  54.9040084928299 52.0284499597559 2.87555580113383 2.73194017050348e-06 9.17017404513865e-16 0 2.57627252864268e-13 2.92957434570511e-12 400622.805272241 1202.6604195462
+         1  54.9040084928298 52.0284499597558 2.87555580113382 2.73194016973e-06 3.09677570968094e-15 0 9.72353707967555e-14 1.33947875893727e-12 400622.805272241 1202.6604195462
+Loop time of 0.00387956 on 4 procs for 1 steps with 216 atoms
+
+99.9% CPU use with 4 MPI tasks x 1 OpenMP threads
+
+Minimization stats:
+  Stopping criterion = force tolerance
+  Energy initial, next-to-last, final = 
+      54.9040084928299   54.9040084928299   54.9040084928298
+  Force two-norm initial, final = 2.9295743e-12 1.3394788e-12
+  Force max component initial, final = 2.5762725e-13 9.7235371e-14
+  Final line search alpha, max atom move = 1 9.7235371e-14
+  Iterations, force evaluations = 1 2
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.0022922  | 0.0023919  | 0.0024393  |   0.1 | 61.66
+Bond    | 0.00013139 | 0.00013291 | 0.00013447 |   0.0 |  3.43
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.0010324  | 0.0010897  | 0.0011993  |   0.2 | 28.09
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 0.000265   |            |       |  6.83
+
+Nlocal:             54 ave          54 max          54 min
+Histogram: 4 0 0 0 0 0 0 0 0 0
+Nghost:           7888 ave        7888 max        7888 min
+Histogram: 4 0 0 0 0 0 0 0 0 0
+Neighs:          62100 ave       62100 max       62100 min
+Histogram: 4 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 248400
+Ave neighs/atom = 1150
+Ave special neighs/atom = 40
+Neighbor list builds = 0
+Dangerous builds = 0
+WARNING: New thermo_style command, previous thermo_modify settings will be lost (src/output.cpp:903)
+WARNING: No fixes with time integration, atoms won't move (src/verlet.cpp:60)
+Generated 0 of 0 mixed pair_coeff terms from arithmetic mixing rule
+Setting up Verlet run ...
+  Unit style    : metal
+  Current step  : 1
+  Time step     : 0.001
+WARNING: Inconsistent image flags (src/domain.cpp:815)
+Per MPI rank memory allocation (min/avg/max) = 21.95 | 21.95 | 21.95 Mbytes
+   step           pe           evdwl          ebond          eangle         edihed          eimp          press           pxx            pyy            pzz            pxy            pxz            pyz            vol      
+         1  54.9040084928298 52.0284499597559 2.87555580113382 2.73194016508917e-06 1.82836721073037e-15 0 400622.805272241 400622.805272241 400622.805272241 400622.805272241 4.79383156972847e-10 1.66720950106508e-09 1.78486226819041e-09 1202.6604195462
+Loop time of 2.6175e-06 on 4 procs for 0 steps with 216 atoms
+
+28.7% CPU use with 4 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 2.617e-06  |            |       |100.00
+
+Nlocal:             54 ave          54 max          54 min
+Histogram: 4 0 0 0 0 0 0 0 0 0
+Nghost:           7888 ave        7888 max        7888 min
+Histogram: 4 0 0 0 0 0 0 0 0 0
+Neighs:          62100 ave       62238 max       61962 min
+Histogram: 1 0 0 0 1 1 0 0 0 1
+
+Total # of neighbors = 248400
+Ave neighs/atom = 1150
+Ave special neighs/atom = 40
+Neighbor list builds = 0
+Dangerous builds = 0
+System init for write_data ...
+Generated 0 of 0 mixed pair_coeff terms from arithmetic mixing rule
+Total wall time: 0:00:00

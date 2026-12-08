@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "inputs": {
+    "type": "cif",
+    "files": [
+      "../suite/2-dense-3d/diamond/OPT/diamond_opt.cif"
+    ]
+  },
+  "label": "mixed-lammps-qe-crystal",
+  "sequence": [
+    "MD",
+    "OPT",
+    "SP"
+  ],
+  "steps": {
+    "MD_1": {
+      "code": "lammps"
+    },
+    "OPT_2": {
+      "code": "qe",
+      "handoff": {
+        "frame": "last",
+        "md_supercell": "use"
+      }
+    }
+  }
+}

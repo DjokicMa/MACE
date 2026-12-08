@@ -1,0 +1,35 @@
+# Magnetic ordering AFM-1 (antiferromagnetic) of CrI3.cif, written by MACE
+# Request: order antiferromagnetic, cell this; listed as AFM-1
+data_CrI3
+_cell_length_a     6.8670000000
+_cell_length_b     6.8670000000
+_cell_length_c     18.1200000000
+_cell_angle_alpha  90.0000000000
+_cell_angle_beta   90.0000000000
+_cell_angle_gamma  120.0000000000
+_space_group_magn.number_BNS 1.1
+_space_group_magn.name_BNS 'P 1'
+loop_
+_space_group_symop_magn_operation.xyz
+x,y,z,+1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Cr1 Cr 0.333333333300 0.666666666700 0.500000000000
+Cr2 Cr 0.666666666700 0.333333333300 0.500000000000
+I1 I 0.000000000000 0.318000000000 0.586092715232
+I2 I 0.000000000000 0.682000000000 0.413907284768
+I3 I 0.318000000000 0.000000000000 0.586092715232
+I4 I 0.318000000000 0.318000000000 0.413907284768
+I5 I 0.682000000000 0.000000000000 0.413907284768
+I6 I 0.682000000000 0.682000000000 0.586092715232
+loop_
+_atom_site_moment.label
+_atom_site_moment.crystalaxis_x
+_atom_site_moment.crystalaxis_y
+_atom_site_moment.crystalaxis_z
+Cr1 0.0000 0.0000 4.0000
+Cr2 0.0000 0.0000 -4.0000

@@ -1,0 +1,27 @@
+data_image0
+_chemical_formula_structural       BN
+_chemical_formula_sum              "B1 N1"
+_cell_length_a       2.504
+_cell_length_b       2.5039999999999965
+_cell_length_c       20.0
+_cell_angle_alpha    90.0
+_cell_angle_beta     90.0
+_cell_angle_gamma    120.00000000000004
+
+_space_group_name_H-M_alt    "P 1"
+_space_group_IT_number       1
+
+loop_
+  _space_group_symop_operation_xyz
+  'x, y, z'
+
+loop_
+  _atom_site_type_symbol
+  _atom_site_label
+  _atom_site_symmetry_multiplicity
+  _atom_site_fract_x
+  _atom_site_fract_y
+  _atom_site_fract_z
+  _atom_site_occupancy
+  B   B1        1.0  0.3333333333  0.6666666667  0.4999999999999999  1.0000
+  N   N1        1.0  0.6666666666999999  0.33333333329999987  0.4999999999999999  1.0000

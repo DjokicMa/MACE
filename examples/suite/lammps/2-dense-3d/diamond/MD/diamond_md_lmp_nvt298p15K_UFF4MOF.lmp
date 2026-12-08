@@ -1,0 +1,35 @@
+# MACE 1.2.0 LAMMPS input: diamond_md_lmp_nvt298p15K_UFF4MOF (MD, UFF4MOF, 3D, supercell 3 3 3)
+units           metal
+atom_style      full
+boundary        p p p
+read_data       diamond_md_lmp_nvt298p15K_UFF4MOF.data
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.0045532309453891 3.43085096355845
+bond_style      harmonic
+bond_coeff      1 15.1685858430428 1.514
+angle_style     fourier
+angle_coeff     1 9.28910372399941 0.343737290051187 0.374971754988513 0.281245763350396
+dihedral_style  harmonic
+dihedral_coeff  1 0.0051049187160209 1 3
+special_bonds   lj 0.0 0.0 1.0
+timestep        0.001
+compute_modify  thermo_temp extra/dof 0
+velocity        all create 298.15 20261117 dist gaussian mom yes rot no temp thermo_temp
+fix             mace_nve all nve
+fix             mace_tstat all langevin 298.15 298.15 0.1 20261117
+thermo_style    custom step time temp pe ke etotal press vol density evdwl ebond eangle edihed eimp
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname time time colname temp temp colname pe pe colname ke ke colname etotal etotal colname press press colname vol vol colname density density colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp
+thermo          10
+dump            mace_traj all custom 10 diamond_md_lmp_nvt298p15K_UFF4MOF.lammpstrj id type element x y z ix iy iz
+dump_modify     mace_traj sort id element C format float %.15g
+run             1000
+undump          mace_traj
+unfix           mace_tstat
+unfix           mace_nve
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+write_dump      all custom diamond_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element C format float %.15g
+write_data      diamond_md_lmp_nvt298p15K_UFF4MOF_final.data nocoeff

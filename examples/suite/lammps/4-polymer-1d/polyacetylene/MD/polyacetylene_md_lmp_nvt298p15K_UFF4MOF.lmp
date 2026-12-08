@@ -1,0 +1,44 @@
+# MACE 1.2.0 LAMMPS input: polyacetylene_md_lmp_nvt298p15K_UFF4MOF (MD, UFF4MOF, 1D, supercell 4 1 1)
+units           metal
+atom_style      full
+boundary        p m m
+read_data       polyacetylene_md_lmp_nvt298p15K_UFF4MOF.data
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.0045532309453891 3.43085096355845
+pair_coeff      1 2 0.00294748339766745 2.97004655417721
+pair_coeff      2 2 0.00190802058663924 2.57113370055302
+bond_style      harmonic
+bond_coeff      1 16.98439757072 1.458
+bond_coeff      2 22.712356159875 1.32338693591105
+bond_coeff      3 15.5000819438112 1.08141804032679
+angle_style     cosine/periodic
+angle_coeff     1 4.69390425642936 -1 3
+angle_coeff     2 2.23882650825797 -1 3
+angle_coeff     3 2.67718714910409 -1 3
+dihedral_style  harmonic
+dihedral_coeff  1 0.0542051303022512 -1 2
+dihedral_coeff  2 0.211256647249171 -1 2
+improper_style  fourier
+improper_coeff  1 0.0867282084836019 1 -1 0 1
+special_bonds   lj 0.0 0.0 1.0
+timestep        0.001
+compute_modify  thermo_temp extra/dof 0
+velocity        all create 298.15 20261117 dist gaussian mom yes rot no temp thermo_temp
+fix             mace_nve all nve
+fix             mace_tstat all langevin 298.15 298.15 0.1 20261117
+thermo_style    custom step time temp pe ke etotal press vol density evdwl ebond eangle edihed eimp
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname time time colname temp temp colname pe pe colname ke ke colname etotal etotal colname press press colname vol vol colname density density colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp
+thermo          10
+dump            mace_traj all custom 10 polyacetylene_md_lmp_nvt298p15K_UFF4MOF.lammpstrj id type element x y z ix iy iz
+dump_modify     mace_traj sort id element C H format float %.15g
+run             1000
+undump          mace_traj
+unfix           mace_tstat
+unfix           mace_nve
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+write_dump      all custom polyacetylene_md_lmp_nvt298p15K_UFF4MOF_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element C H format float %.15g
+write_data      polyacetylene_md_lmp_nvt298p15K_UFF4MOF_final.data nocoeff

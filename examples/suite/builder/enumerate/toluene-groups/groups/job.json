@@ -1,0 +1,211 @@
+{
+ "capped": false,
+ "count": 5,
+ "error": null,
+ "estimate": {
+  "bytes_per_candidate": 946,
+  "cell": null,
+  "count": 5,
+  "count_is_bound": false,
+  "n_atoms": 15,
+  "summary": "5 symmetry-distinct placements of 1 group on 8 sites (5 orbits, 2 symmetry operations)"
+ },
+ "id": "d0922b1add8f",
+ "kind": "enumerate.groups",
+ "max_candidates": 8,
+ "recipe": {
+  "components": {
+   "ase": "3.29.0",
+   "mace": "1.1.6",
+   "numpy": "2.5.5",
+   "python": "3.12.16",
+   "rdkit": "2026.9.2",
+   "spglib": "2.8.0"
+  },
+  "inputs": [
+   {
+    "path": "C7H8.extxyz",
+    "sha256": "31846d9f27f91b55726eba50280d258613c26f86462430e68628b54e0fa2bc63"
+   }
+  ],
+  "kind": "enumerate.groups",
+  "params": {
+   "groups.clean": true,
+   "groups.max_per_cell": 1,
+   "groups.set": "F",
+   "groups.sites": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "jobs.max_candidates": 8
+  },
+  "seed": 1
+ },
+ "record": {
+  "building_blocks": [],
+  "material_class": null,
+  "modifications": [
+   "molecule.from_smiles: C7H8, 15 atoms; ETKDG v3 seed 1; MMFF94",
+   "enumerate.groups"
+  ],
+  "parent": "07168207271eac3786a4c33a92a36cb21cbc76db4478455b9b25e1ee10b6378d",
+  "provenance": [
+   [
+    "options",
+    "{\"groups.clean\":{\"note\":\"\",\"origin\":\"manual\",\"value\":true},\"groups.max_per_cell\":{\"note\":\"\",\"origin\":\"user\",\"value\":1},\"groups.set\":{\"note\":\"\",\"origin\":\"user\",\"value\":\"F\"},\"groups.sites\":{\"note\":\"\",\"origin\":\"user\",\"value\":[7,8,9,10,11,12,13,14]},\"groups.symprec\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"jobs.max_candidates\":{\"note\":\"\",\"origin\":\"user\",\"value\":8},\"seed\":{\"note\":\"\",\"origin\":\"user\",\"value\":1}}"
+   ]
+  ],
+  "recipe": "{\"components\":{\"ase\":\"3.29.0\",\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"python\":\"3.12.16\",\"rdkit\":\"2026.9.2\",\"spglib\":\"2.8.0\"},\"inputs\":[{\"path\":\"C7H8.extxyz\",\"sha256\":\"31846d9f27f91b55726eba50280d258613c26f86462430e68628b54e0fa2bc63\"}],\"kind\":\"enumerate.groups\",\"params\":{\"groups.clean\":true,\"groups.max_per_cell\":1,\"groups.set\":\"F\",\"groups.sites\":[7,8,9,10,11,12,13,14],\"jobs.max_candidates\":8},\"seed\":1}",
+  "site_block": [],
+  "tool": "mace-builder 1.1.6",
+  "topology": null,
+  "variant": null
+ },
+ "schema": "mace.builder.job/1",
+ "source": {
+  "bonds": [],
+  "charge": 0,
+  "groups": [],
+  "labels": [],
+  "lattice": [
+   null,
+   null,
+   null
+  ],
+  "magmoms": [],
+  "n_unpaired": null,
+  "numbers": [
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "origin": {
+   "building_blocks": [],
+   "material_class": null,
+   "modifications": [
+    "molecule.from_smiles: C7H8, 15 atoms; ETKDG v3 seed 1; MMFF94"
+   ],
+   "parent": null,
+   "provenance": [
+    [
+     "options",
+     "{\"seed\":{\"note\":\"\",\"origin\":\"user\",\"value\":1},\"smiles.clean\":{\"note\":\"\",\"origin\":\"manual\",\"value\":false},\"smiles.forcefield\":{\"note\":\"\",\"origin\":\"manual\",\"value\":\"mmff\"},\"smiles.hydrogens\":{\"note\":\"\",\"origin\":\"manual\",\"value\":true},\"smiles.text\":{\"note\":\"\",\"origin\":\"user\",\"value\":\"Cc1ccccc1\"}}"
+    ],
+    [
+     "fingerprint",
+     "2f238838b752ec882c4b19c6596c3a5c23c6d9d24a70729bf1d240453bd57208"
+    ]
+   ],
+   "recipe": "{\"components\":{\"ase\":\"3.29.0\",\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"python\":\"3.12.16\",\"rdkit\":\"2026.9.2\"},\"inputs\":[],\"kind\":\"molecule.from_smiles\",\"params\":{\"smiles.clean\":false,\"smiles.forcefield\":\"mmff\",\"smiles.hydrogens\":true,\"smiles.text\":\"Cc1ccccc1\"},\"seed\":1}",
+   "site_block": [],
+   "tool": "mace-builder 1.1.6",
+   "topology": null,
+   "variant": null
+  },
+  "positions": [
+   [
+    12.87629811,
+    9.63444672,
+    8.55461088
+   ],
+   [
+    11.38234236,
+    9.64694757,
+    8.68644874
+   ],
+   [
+    10.65548817,
+    8.45114766,
+    8.63340991
+   ],
+   [
+    9.26256824,
+    8.46574319,
+    8.72453242
+   ],
+   [
+    8.58430062,
+    9.67572421,
+    8.85883066
+   ],
+   [
+    9.29799067,
+    10.87207941,
+    8.89779227
+   ],
+   [
+    10.69092979,
+    10.85878059,
+    8.80676741
+   ],
+   [
+    13.15943518,
+    9.70616478,
+    7.5
+   ],
+   [
+    13.29766659,
+    8.71422208,
+    8.97277038
+   ],
+   [
+    13.32354874,
+    10.47260396,
+    9.09929566
+   ],
+   [
+    11.17081225,
+    7.5,
+    8.52149101
+   ],
+   [
+    8.70680159,
+    7.53260046,
+    8.68777232
+   ],
+   [
+    7.5,
+    9.68664648,
+    8.92882459
+   ],
+   [
+    8.76986695,
+    11.81673669,
+    8.99623371
+   ],
+   [
+    11.23411896,
+    11.80064967,
+    8.83115387
+   ]
+  ],
+  "provenance": [],
+  "symmetry": {
+   "layer_group": null,
+   "point_group": null,
+   "rod_group": null,
+   "source": "",
+   "space_group": null
+  },
+  "velocities": []
+ },
+ "status": "done"
+}

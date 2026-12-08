@@ -1,0 +1,166 @@
+{
+ "capped": false,
+ "count": 1,
+ "error": null,
+ "estimate": {
+  "bytes_per_candidate": 2351,
+  "cell": null,
+  "count": 1,
+  "count_is_bound": false,
+  "n_atoms": 32,
+  "summary": "1 quasirandom structure of 32 atoms (Au16Cu16 on 32 mixed sites)"
+ },
+ "id": "708ddc87c426",
+ "kind": "enumerate.sqs",
+ "max_candidates": 1,
+ "recipe": {
+  "components": {
+   "ase": "3.29.0",
+   "icet": "4.0",
+   "mace": "1.1.6",
+   "numpy": "2.5.5",
+   "python": "3.12.16"
+  },
+  "inputs": [
+   {
+    "path": "Cu4_build.cif",
+    "sha256": "a1718cc1703de52ad081fe83d206794c92d16ea57a0623c06b3d260f5dd7f7ce"
+   }
+  ],
+  "kind": "enumerate.sqs",
+  "params": {
+   "jobs.max_candidates": 1,
+   "sqs.composition": {
+    "Au": 0.5,
+    "Cu": 0.5
+   },
+   "sqs.cutoffs": "6.0",
+   "sqs.steps": 10000,
+   "sqs.supercell": [
+    [
+     2,
+     0,
+     0
+    ],
+    [
+     0,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     2
+    ]
+   ]
+  },
+  "seed": 1
+ },
+ "record": {
+  "building_blocks": [],
+  "material_class": null,
+  "modifications": [
+   "crystal.build: Cu4, 4 atoms, Fm-3m (No. 225)",
+   "enumerate.sqs"
+  ],
+  "parent": "e24d4e2d2ed8ac77a0eb79a14007962ae3bf9ee955dd6c0e9e2d0385deefdcea",
+  "provenance": [
+   [
+    "options",
+    "{\"jobs.max_candidates\":{\"note\":\"\",\"origin\":\"user\",\"value\":1},\"seed\":{\"note\":\"\",\"origin\":\"user\",\"value\":1},\"sqs.composition\":{\"note\":\"\",\"origin\":\"user\",\"value\":{\"Au\":0.5,\"Cu\":0.5}},\"sqs.cutoffs\":{\"note\":\"\",\"origin\":\"manual\",\"value\":\"6.0\"},\"sqs.steps\":{\"note\":\"\",\"origin\":\"manual\",\"value\":10000},\"sqs.supercell\":{\"note\":\"\",\"origin\":\"user\",\"value\":[[2,0,0],[0,2,0],[0,0,2]]}}"
+   ]
+  ],
+  "recipe": "{\"components\":{\"ase\":\"3.29.0\",\"icet\":\"4.0\",\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"python\":\"3.12.16\"},\"inputs\":[{\"path\":\"Cu4_build.cif\",\"sha256\":\"a1718cc1703de52ad081fe83d206794c92d16ea57a0623c06b3d260f5dd7f7ce\"}],\"kind\":\"enumerate.sqs\",\"params\":{\"jobs.max_candidates\":1,\"sqs.composition\":{\"Au\":0.5,\"Cu\":0.5},\"sqs.cutoffs\":\"6.0\",\"sqs.steps\":10000,\"sqs.supercell\":[[2,0,0],[0,2,0],[0,0,2]]},\"seed\":1}",
+  "site_block": [],
+  "tool": "mace-builder 1.1.6",
+  "topology": null,
+  "variant": null
+ },
+ "schema": "mace.builder.job/1",
+ "source": {
+  "bonds": [],
+  "charge": 0,
+  "groups": [],
+  "labels": [],
+  "lattice": [
+   [
+    3.61,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    3.61,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    3.61
+   ]
+  ],
+  "magmoms": [],
+  "n_unpaired": null,
+  "numbers": [
+   29,
+   29,
+   29,
+   29
+  ],
+  "origin": {
+   "building_blocks": [],
+   "material_class": null,
+   "modifications": [
+    "crystal.build: Cu4, 4 atoms, Fm-3m (No. 225)"
+   ],
+   "parent": null,
+   "provenance": [
+    [
+     "options",
+     "{\"crystal.a\":{\"note\":\"\",\"origin\":\"user\",\"value\":3.61},\"crystal.alpha\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.as_group\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.as_pick\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.as_setting\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.as_variant\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.b\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.beta\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.c\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.gamma\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.group\":{\"note\":\"\",\"origin\":\"user\",\"value\":225},\"crystal.overlap\":{\"note\":\"\",\"origin\":\"manual\",\"value\":0.5},\"crystal.setting\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.sites\":{\"note\":\"\",\"origin\":\"user\",\"value\":\"Cu 0 0 0\"},\"crystal.symprec\":{\"note\":\"\",\"origin\":\"manual\",\"value\":0.001}}"
+    ],
+    [
+     "fingerprint",
+     "e24d4e2d2ed8ac77a0eb79a14007962ae3bf9ee955dd6c0e9e2d0385deefdcea"
+    ]
+   ],
+   "recipe": "{\"components\":{\"ase\":\"3.29.0\",\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"python\":\"3.12.16\",\"spglib\":\"2.8.0\"},\"inputs\":[],\"kind\":\"crystal.build\",\"params\":{\"crystal.a\":3.61,\"crystal.as_pick\":1,\"crystal.as_setting\":1,\"crystal.as_variant\":1,\"crystal.group\":225,\"crystal.overlap\":0.5,\"crystal.setting\":1,\"crystal.sites\":\"Cu 0 0 0\",\"crystal.symprec\":0.001}}",
+   "site_block": [],
+   "tool": "mace-builder 1.1.6",
+   "topology": null,
+   "variant": null
+  },
+  "positions": [
+   [
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.805,
+    1.805
+   ],
+   [
+    1.805,
+    0.0,
+    1.805
+   ],
+   [
+    1.805,
+    1.805,
+    0.0
+   ]
+  ],
+  "provenance": [],
+  "symmetry": {
+   "layer_group": null,
+   "point_group": null,
+   "rod_group": null,
+   "source": "",
+   "space_group": null
+  },
+  "velocities": []
+ },
+ "status": "done"
+}

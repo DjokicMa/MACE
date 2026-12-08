@@ -1,0 +1,16 @@
+HKUST-1, Cu3(BTC)2, built by MACE's Builder (mace build run framework.build) with PORMAKE.
+
+The framework: the RCSR net tbo; the nodes N10 (the benzene-1,3,5-triyl core of BTC; source: ToBaCCo) and N409
+(the copper paddle-wheel; source: CoRE MOF 2019, public set, entry ACUFEK_clean); no edge block.
+
+Built with PORMAKE (MIT License). Cite: Lee et al., ACS Appl. Mater. Interfaces 13, 23647 (2021),
+doi:10.1021/acsami.1c02471. PORMAKE's block library draws on ToBaCCo (Colón, Gómez-Gualdrón, Snurr, Cryst.
+Growth Des. 17, 5801 (2017)) and CoRE MOF 2019 (Chung et al., J. Chem. Eng. Data 64, 5985 (2019)); net
+topologies from RCSR (O'Keeffe et al., Acc. Chem. Res. 41, 1782 (2008)).
+
+MACE asserts no license on the generated structure. Upstream terms for reference: PORMAKE MIT; ToBaCCo code
+LGPL-3.0 / GPL-3.0; CoRE MOF 2019 dataset CC BY 4.0; some PORMAKE blocks originate from Cambridge Structural
+Database entries.
+
+HKUST-1 was first reported by S.S.Y. Chui, S.M.F. Lo, J.P.H. Charmant, A.G. Orpen and I.D. Williams, Science 283,
+1148 (1999).

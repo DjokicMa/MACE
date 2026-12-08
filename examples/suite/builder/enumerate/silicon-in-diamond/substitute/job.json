@@ -1,0 +1,189 @@
+{
+ "capped": false,
+ "count": 2,
+ "error": null,
+ "estimate": {
+  "bytes_per_candidate": 919,
+  "cell": null,
+  "count": 2,
+  "count_is_bound": false,
+  "n_atoms": 8,
+  "summary": "2 symmetry-distinct substitutions of Si on 8 sites (1 orbit, 192 symmetry operations)"
+ },
+ "id": "497307e53f9d",
+ "kind": "enumerate.substitute",
+ "max_candidates": 8,
+ "recipe": {
+  "components": {
+   "bsym": "2.2.0",
+   "mace": "1.1.6",
+   "numpy": "2.5.5",
+   "pymatgen": "2026.10.24",
+   "python": "3.12.16"
+  },
+  "inputs": [
+   {
+    "path": "C8_build.cif",
+    "sha256": "14e8a8fb385d436f8b847148b1149b5c4a43443240d4eb9ee6efce13dd34addf"
+   }
+  ],
+  "kind": "enumerate.substitute",
+  "params": {
+   "jobs.max_candidates": 8,
+   "subst.fraction": 0.25,
+   "subst.site": "C",
+   "subst.supercell": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "subst.vacancy": false,
+   "subst.with": [
+    "Si"
+   ]
+  }
+ },
+ "record": {
+  "building_blocks": [],
+  "material_class": null,
+  "modifications": [
+   "crystal.build: C8, 8 atoms, Fd-3m (No. 227)",
+   "enumerate.substitute"
+  ],
+  "parent": "18a3841c0644d982b25f2359776f5fe6127c0103655f62610c1ae741e4464798",
+  "provenance": [
+   [
+    "options",
+    "{\"jobs.max_candidates\":{\"note\":\"\",\"origin\":\"user\",\"value\":8},\"subst.fraction\":{\"note\":\"\",\"origin\":\"user\",\"value\":0.25},\"subst.site\":{\"note\":\"\",\"origin\":\"user\",\"value\":\"C\"},\"subst.supercell\":{\"note\":\"\",\"origin\":\"manual\",\"value\":[[1,0,0],[0,1,0],[0,0,1]]},\"subst.vacancy\":{\"note\":\"\",\"origin\":\"manual\",\"value\":false},\"subst.with\":{\"note\":\"\",\"origin\":\"user\",\"value\":[\"Si\"]}}"
+   ]
+  ],
+  "recipe": "{\"components\":{\"bsym\":\"2.2.0\",\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"pymatgen\":\"2026.10.24\",\"python\":\"3.12.16\"},\"inputs\":[{\"path\":\"C8_build.cif\",\"sha256\":\"14e8a8fb385d436f8b847148b1149b5c4a43443240d4eb9ee6efce13dd34addf\"}],\"kind\":\"enumerate.substitute\",\"params\":{\"jobs.max_candidates\":8,\"subst.fraction\":0.25,\"subst.site\":\"C\",\"subst.supercell\":[[1,0,0],[0,1,0],[0,0,1]],\"subst.vacancy\":false,\"subst.with\":[\"Si\"]}}",
+  "site_block": [],
+  "tool": "mace-builder 1.1.6",
+  "topology": null,
+  "variant": null
+ },
+ "schema": "mace.builder.job/1",
+ "source": {
+  "bonds": [],
+  "charge": 0,
+  "groups": [],
+  "labels": [],
+  "lattice": [
+   [
+    3.5448112,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    3.5448112,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    3.5448112
+   ]
+  ],
+  "magmoms": [],
+  "n_unpaired": null,
+  "numbers": [
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6,
+   6
+  ],
+  "origin": {
+   "building_blocks": [],
+   "material_class": null,
+   "modifications": [
+    "crystal.build: C8, 8 atoms, Fd-3m (No. 227)"
+   ],
+   "parent": null,
+   "provenance": [
+    [
+     "options",
+     "{\"crystal.a\":{\"note\":\"\",\"origin\":\"user\",\"value\":3.5448112},\"crystal.alpha\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.as_group\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.as_pick\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.as_setting\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.as_variant\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.b\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.beta\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.c\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.gamma\":{\"note\":\"\",\"origin\":\"none\",\"value\":null},\"crystal.group\":{\"note\":\"\",\"origin\":\"user\",\"value\":227},\"crystal.overlap\":{\"note\":\"\",\"origin\":\"manual\",\"value\":0.5},\"crystal.setting\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1},\"crystal.sites\":{\"note\":\"\",\"origin\":\"user\",\"value\":\"C 0 0 0\"},\"crystal.symprec\":{\"note\":\"\",\"origin\":\"manual\",\"value\":0.001}}"
+    ],
+    [
+     "fingerprint",
+     "18a3841c0644d982b25f2359776f5fe6127c0103655f62610c1ae741e4464798"
+    ]
+   ],
+   "recipe": "{\"components\":{\"ase\":\"3.29.0\",\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"python\":\"3.12.16\",\"spglib\":\"2.8.0\"},\"inputs\":[],\"kind\":\"crystal.build\",\"params\":{\"crystal.a\":3.5448112,\"crystal.as_pick\":1,\"crystal.as_setting\":1,\"crystal.as_variant\":1,\"crystal.group\":227,\"crystal.overlap\":0.5,\"crystal.setting\":1,\"crystal.sites\":\"C 0 0 0\",\"crystal.symprec\":0.001}}",
+   "site_block": [],
+   "tool": "mace-builder 1.1.6",
+   "topology": null,
+   "variant": null
+  },
+  "positions": [
+   [
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.7724056,
+    1.7724056
+   ],
+   [
+    1.7724056,
+    1.7724056,
+    0.0
+   ],
+   [
+    1.7724056,
+    0.0,
+    1.7724056
+   ],
+   [
+    2.6586084,
+    0.8862028,
+    2.6586084
+   ],
+   [
+    0.8862028,
+    0.8862028,
+    0.8862028
+   ],
+   [
+    0.8862028,
+    2.6586084,
+    2.6586084
+   ],
+   [
+    2.6586084,
+    2.6586084,
+    0.8862028
+   ]
+  ],
+  "provenance": [],
+  "symmetry": {
+   "layer_group": null,
+   "point_group": null,
+   "rod_group": null,
+   "source": "",
+   "space_group": null
+  },
+  "velocities": []
+ },
+ "status": "done"
+}

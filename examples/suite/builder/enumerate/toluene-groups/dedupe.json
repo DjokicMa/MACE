@@ -1,0 +1,12 @@
+{
+ "kind": "screen.dedupe",
+ "run": "groups/screen-db685f7d",
+ "index": "groups/screen-db685f7d/index.jsonl",
+ "job": "groups",
+ "counts": {
+  "input": 5,
+  "survived": 5,
+  "kept": 5
+ },
+ "deduped_as": "spglib"
+}

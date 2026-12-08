@@ -1,0 +1,28 @@
+# Magnetic ordering FM (ferromagnetic) of NiO.cif, written by MACE
+# Request: order antiferromagnetic, cell 2x; listed as FM
+data_NiO
+_cell_length_a     2.9486352775
+_cell_length_b     2.9486352775
+_cell_length_c     2.9486352775
+_cell_angle_alpha  60.0000000000
+_cell_angle_beta   60.0000000000
+_cell_angle_gamma  60.0000000000
+_space_group_magn.number_BNS 1.1
+_space_group_magn.name_BNS 'P 1'
+loop_
+_space_group_symop_magn_operation.xyz
+x,y,z,+1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+O1 O 0.500000000000 0.500000000000 0.500000000000
+Ni1 Ni 0.000000000000 0.000000000000 0.000000000000
+loop_
+_atom_site_moment.label
+_atom_site_moment.crystalaxis_x
+_atom_site_moment.crystalaxis_y
+_atom_site_moment.crystalaxis_z
+Ni1 0.0000 0.0000 2.0000

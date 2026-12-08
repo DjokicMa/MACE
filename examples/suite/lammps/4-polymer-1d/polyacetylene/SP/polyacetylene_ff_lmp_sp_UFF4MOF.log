@@ -1,0 +1,119 @@
+LAMMPS (2 Aug 2023 - Update 2)
+  using 1 OpenMP thread(s) per MPI task
+# MACE 1.1.6 LAMMPS input: polyacetylene_ff_lmp_sp_UFF4MOF (SP, UFF4MOF, 1D, supercell 4 1 1)
+units           metal
+atom_style      full
+boundary        p m m
+read_data       polyacetylene_ff_lmp_sp_UFF4MOF.data
+Reading data file ...
+  orthogonal box = (0 -10.924019 -9.5) to (9.84 20.924019 19.5)
+  1 by 2 by 2 MPI processor grid
+  reading atoms ...
+  16 atoms
+  scanning bonds ...
+  3 = max bonds/atom
+  scanning angles ...
+  3 = max angles/atom
+  scanning dihedrals ...
+  8 = max dihedrals/atom
+  scanning impropers ...
+  1 = max impropers/atom
+  reading bonds ...
+  16 bonds
+  reading angles ...
+  24 angles
+  reading dihedrals ...
+  32 dihedrals
+  reading impropers ...
+  8 impropers
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     3 = max # of 1-2 neighbors
+     4 = max # of 1-3 neighbors
+     8 = max # of 1-4 neighbors
+    11 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+  read_data CPU = 0.004 seconds
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.0045532309453891 3.43085096355845
+pair_coeff      1 2 0.00294748339766745 2.97004655417721
+pair_coeff      2 2 0.00190802058663924 2.57113370055302
+bond_style      harmonic
+bond_coeff      1 16.98439757072 1.458
+bond_coeff      2 22.712356159875 1.32338693591105
+bond_coeff      3 15.5000819438112 1.08141804032679
+angle_style     cosine/periodic
+angle_coeff     1 4.69390425642936 -1 3
+angle_coeff     2 2.23882650825797 -1 3
+angle_coeff     3 2.67718714910409 -1 3
+dihedral_style  harmonic
+dihedral_coeff  1 0.0542051303022512 -1 2
+dihedral_coeff  2 0.211256647249171 -1 2
+improper_style  fourier
+improper_coeff  1 0.0867282084836019 1 -1 0 1
+special_bonds   lj 0.0 0.0 1.0
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        1       
+  special bond factors coul:  0        0        0       
+     3 = max # of 1-2 neighbors
+     4 = max # of 1-3 neighbors
+     8 = max # of 1-4 neighbors
+    11 = max # of special neighbors
+  special bonds CPU = 0.000 seconds
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+WARNING: No fixes with time integration, atoms won't move (src/verlet.cpp:60)
+Generated 0 of 1 mixed pair_coeff terms from arithmetic mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 14.5
+  ghost atom cutoff = 14.5
+  binsize = 7.25, bins = 2 5 4
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/charmm/coul/charmm, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton
+      stencil: half/bin/3d
+      bin: standard
+WARNING: Inconsistent image flags (src/domain.cpp:815)
+Per MPI rank memory allocation (min/avg/max) = 10.45 | 10.76 | 11.22 Mbytes
+   step           pe           evdwl          ebond          eangle         edihed          eimp          press           pxx            pyy            pzz            pxy            pxz            pyz            vol      
+         0  0.469654676780142 0.19423016222333 0.152929581163863 0.122494933392948 8.58857991105521e-16 0 -115.325552910548 -542.425789337256 196.449130605612 0 897.735186683972 0 0 9088.1562692136
+Loop time of 2.9425e-06 on 4 procs for 0 steps with 16 atoms
+
+25.5% CPU use with 4 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 2.943e-06  |            |       |100.00
+
+Nlocal:              4 ave           8 max           0 min
+Histogram: 2 0 0 0 0 0 0 0 0 2
+Nghost:             58 ave          62 max          54 min
+Histogram: 2 0 0 0 0 0 0 0 0 2
+Neighs:             80 ave         244 max           0 min
+Histogram: 2 0 0 1 0 0 0 0 0 1
+
+Total # of neighbors = 320
+Ave neighs/atom = 20
+Ave special neighs/atom = 9
+Neighbor list builds = 0
+Dangerous builds = 0
+write_dump      all custom polyacetylene_ff_lmp_sp_UFF4MOF_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element C H format float %.15g
+write_data      polyacetylene_ff_lmp_sp_UFF4MOF_final.data nocoeff
+System init for write_data ...
+Generated 0 of 1 mixed pair_coeff terms from arithmetic mixing rule
+Total wall time: 0:00:00
+MACE: 8 files in <scratch>/runs/lammps-polyacetylene-SP/scr/lammps/polyacetylene_ff_lmp_sp_UFF4MOF/run-local-869475
+scratch: removed <scratch>/runs/lammps-polyacetylene-SP/scr/lammps/polyacetylene_ff_lmp_sp_UFF4MOF after the run (--scratch)

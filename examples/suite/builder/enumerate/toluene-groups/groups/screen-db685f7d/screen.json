@@ -1,0 +1,15 @@
+{
+ "counts": {
+  "input": 5,
+  "kept": 5,
+  "survived": 5
+ },
+ "input": "../index.jsonl",
+ "input_sha256": "13396ff3675b9759fe7001584123cc12a6b83d91078cb9008043fd22171a0d66",
+ "kind": "screen.dedupe",
+ "params": {
+  "dedupe.symprec": 0.001,
+  "dedupe.volume_tol": 0.01
+ },
+ "schema": "mace.builder.screen/1"
+}

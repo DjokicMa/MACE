@@ -1,0 +1,43 @@
+# MACE 1.2.0 LAMMPS input: EC_ff_lmp_sp_UFF4MOF (SP, UFF4MOF, 0D, supercell 1 1 1)
+units           metal
+atom_style      full
+boundary        m m m
+read_data       EC_ff_lmp_sp_UFF4MOF.data
+pair_style      lj/charmm/coul/charmm 11 12.5
+pair_coeff      1 1 0.0045532309453891 3.43085096355845
+pair_coeff      1 2 0.00344191906952659 3.2707632961553
+pair_coeff      1 3 0.0045532309453891 3.43085096355845
+pair_coeff      1 4 0.00294748339766745 2.97004655417721
+pair_coeff      2 2 0.00260184625450806 3.11814551349119
+pair_coeff      2 3 0.00344191906952659 3.2707632961553
+pair_coeff      2 4 0.00222808801820565 2.83146057944754
+pair_coeff      3 3 0.0045532309453891 3.43085096355845
+pair_coeff      3 4 0.00294748339766745 2.97004655417721
+pair_coeff      4 4 0.00190802058663924 2.57113370055302
+bond_style      harmonic
+bond_coeff      1 15.1685858430428 1.514
+bond_coeff      2 22.3243726657294 1.415558432451
+bond_coeff      3 14.3565274857359 1.10940079487774
+bond_coeff      4 23.6787636815708 1.38803754878716
+bond_coeff      5 31.8107613940259 1.25794851771629
+angle_style     hybrid fourier cosine/periodic
+angle_coeff     1 fourier 12.3127605685367 0.343737290051187 0.374971754988513 0.281245763350396
+angle_coeff     2 fourier 5.08741958110186 0.343737290051187 0.374971754988513 0.281245763350396
+angle_coeff     3 fourier 6.98149803317219 0.343737290051187 0.374971754988513 0.281245763350396
+angle_coeff     4 fourier 3.27393634414023 0.343737290051187 0.374971754988513 0.281245763350396
+angle_coeff     5 cosine/periodic 5.77467400058439 -1 3
+angle_coeff     6 cosine/periodic 6.85215379771499 -1 3
+angle_coeff     7 cosine/periodic 7.88848239359067 -1 3
+dihedral_style  harmonic
+dihedral_coeff  1 0.0051049187160209 1 3
+dihedral_coeff  2 0.0144547014139336 1 3
+dihedral_coeff  3 0.108410260604502 -1 2
+improper_style  fourier
+improper_coeff  1 0.722735070696682 1 -1 0 1
+special_bonds   lj 0.0 0.0 1.0
+thermo_style    custom step pe evdwl ebond eangle edihed eimp press pxx pyy pzz pxy pxz pyz vol
+thermo_modify   format float %.15g
+thermo_modify   colname step step colname pe pe colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp colname press press colname pxx pxx colname pyy pyy colname pzz pzz colname pxy pxy colname pxz pxz colname pyz pyz colname vol vol
+run             0
+write_dump      all custom EC_ff_lmp_sp_UFF4MOF_final.lammpstrj id type element x y z ix iy iz fx fy fz modify sort id element C O C H format float %.15g
+write_data      EC_ff_lmp_sp_UFF4MOF_final.data nocoeff

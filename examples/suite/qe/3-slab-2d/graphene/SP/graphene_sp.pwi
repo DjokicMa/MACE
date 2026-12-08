@@ -1,0 +1,28 @@
+&CONTROL
+  calculation = 'scf'
+  prefix = 'graphene'
+  outdir = './out'
+  pseudo_dir = './pseudo'
+  tprnfor = .true.
+/
+&SYSTEM
+  ibrav = 4
+  celldm(1) = 4.65102
+  celldm(3) = 8.12612
+  nat = 2
+  ntyp = 1
+  ecutwfc = 82
+  occupations = 'smearing'
+  smearing = 'mv'
+  degauss = 0.02
+/
+&ELECTRONS
+  conv_thr = 1.0d-8
+/
+ATOMIC_SPECIES
+  C 12.011 C_std.upf
+ATOMIC_POSITIONS crystal
+  C 0.000000000 0.000000000 0.000000000
+  C 0.333333333 0.666666667 0.000000000
+K_POINTS automatic
+  12 12 1 0 0 0

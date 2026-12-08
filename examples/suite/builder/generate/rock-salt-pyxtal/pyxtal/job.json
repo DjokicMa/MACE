@@ -1,0 +1,62 @@
+{
+ "capped": false,
+ "count": 2,
+ "error": null,
+ "estimate": {
+  "bytes_per_candidate": 1043,
+  "cell": null,
+  "count": 2,
+  "count_is_bound": false,
+  "n_atoms": 8,
+  "summary": "2 3D structures in group 225"
+ },
+ "id": "b8a65e738799",
+ "kind": "generate.pyxtal",
+ "max_candidates": 10000,
+ "recipe": {
+  "components": {
+   "mace": "1.1.6",
+   "numpy": "2.5.5",
+   "pymatgen": "2026.10.24",
+   "python": "3.12.16",
+   "pyxtal": "1.1.5"
+  },
+  "inputs": [],
+  "kind": "generate.pyxtal",
+  "params": {
+   "jobs.max_candidates": 10000,
+   "pyxtal.count": 2,
+   "pyxtal.dim": 3,
+   "pyxtal.group": 225,
+   "pyxtal.overlap": 0.5,
+   "pyxtal.species": {
+    "Cl": 4.0,
+    "Na": 4.0
+   },
+   "pyxtal.volume_factor": 1.1
+  },
+  "seed": 1
+ },
+ "record": {
+  "building_blocks": [],
+  "material_class": null,
+  "modifications": [
+   "generate.pyxtal"
+  ],
+  "parent": null,
+  "provenance": [
+   [
+    "options",
+    "{\"jobs.max_candidates\":{\"note\":\"\",\"origin\":\"manual\",\"value\":10000},\"pyxtal.count\":{\"note\":\"\",\"origin\":\"user\",\"value\":2},\"pyxtal.dim\":{\"note\":\"\",\"origin\":\"user\",\"value\":3},\"pyxtal.group\":{\"note\":\"\",\"origin\":\"user\",\"value\":225},\"pyxtal.overlap\":{\"note\":\"\",\"origin\":\"manual\",\"value\":0.5},\"pyxtal.species\":{\"note\":\"\",\"origin\":\"user\",\"value\":{\"Cl\":4.0,\"Na\":4.0}},\"pyxtal.volume_factor\":{\"note\":\"\",\"origin\":\"manual\",\"value\":1.1},\"seed\":{\"note\":\"\",\"origin\":\"user\",\"value\":1}}"
+   ]
+  ],
+  "recipe": "{\"components\":{\"mace\":\"1.1.6\",\"numpy\":\"2.5.5\",\"pymatgen\":\"2026.10.24\",\"python\":\"3.12.16\",\"pyxtal\":\"1.1.5\"},\"inputs\":[],\"kind\":\"generate.pyxtal\",\"params\":{\"jobs.max_candidates\":10000,\"pyxtal.count\":2,\"pyxtal.dim\":3,\"pyxtal.group\":225,\"pyxtal.overlap\":0.5,\"pyxtal.species\":{\"Cl\":4.0,\"Na\":4.0},\"pyxtal.volume_factor\":1.1},\"seed\":1}",
+  "site_block": [],
+  "tool": "pyxtal 1.1.5",
+  "topology": null,
+  "variant": null
+ },
+ "schema": "mace.builder.job/1",
+ "source": null,
+ "status": "done"
+}
