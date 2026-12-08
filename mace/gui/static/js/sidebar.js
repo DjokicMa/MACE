@@ -201,7 +201,9 @@ export function initSidebar(o) {
   /* ---- a header: its menu, Alt+Up/Down, dragging it to another place */
   const headOf = (e) => e.target.closest && e.target.closest("#explorer > .side-section > .section-label");
   const keyOf = (h) => h.parentElement.dataset.section;
-  function menu(k, x, y) { o.openAt(MENU, x, y, `${SECTIONS[k].title} section menu`, { section: k }); }
+  // the Files section's menu also makes a folder in the served folder and opens the Trash (js/fileops.js)
+  const menuOf = (k) => (k === "files" ? [...MENU, "-", "explorer.newFolder", "file.trash"] : MENU);
+  function menu(k, x, y) { o.openAt(menuOf(k), x, y, `${SECTIONS[k].title} section menu`, { section: k }); }
   ex.addEventListener("contextmenu", (e) => {
     const h = headOf(e);
     if (!h) return;

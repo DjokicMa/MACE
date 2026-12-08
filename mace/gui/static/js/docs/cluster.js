@@ -6,6 +6,15 @@
 const TABS = [["overview", "Overview"], ["nodes", "Nodes"], ["fit", "Will It Start?"], ["storage", "Storage"], ["limits", "Limits"],
   ["software", "Software"]];
 const SNAP = "Free now is a snapshot: priority, limits and backfill decide the real start.";
+/* What the view covers on a site without SLURM, by the site's scheduler (capabilities.scheduler); the
+ * capabilities' views list the tabs drawn there. */
+const SITE_SCOPE = {
+  pbs: "PBS site: MACE reads the queue for your jobs and the storage quotas. Node and limit views need SLURM.",
+  none: "No scheduler on this machine: MACE's local queue runs your jobs. Storage is shown.",
+};
+/* SLURM's word for "no reason" (squeue and scontrol print None or (null)) is not a reason. */
+const realReason = (r) => { const s = String(r ?? "").trim(); return s === "None" || s === "(null)" ? "" : s; };
+const plural = (n, word) => `${n} ${word}${String(n) === "1" ? "" : "s"}`;
 
 function fmtDur(s) {
   if (s === null || s === undefined || !isFinite(s)) return "unknown";
@@ -42,6 +51,7 @@ export function createClusterView(host, H) {
     <div class="clv-head"><h2 class="clv-title">Cluster</h2><span class="clv-strip muted small" aria-live="polite"></span>
       <button type="button" class="tb-btn-text clv-refresh">${icon("refresh-cw")}<span>Refresh</span></button></div>
     <div class="clv-alloc small" hidden></div>
+    <p class="clv-scope small" hidden></p>
     <div class="clv-tabs" role="tablist" aria-label="Cluster">${TABS.map(([k, t]) =>
       `<button role="tab" data-tab="${k}" id="clv-tab-${k}" aria-controls="clv-pane" aria-selected="false" tabindex="-1"${k === "software" ? " hidden" : ""}>${t}</button>`).join("")}</div>
     <div class="clv-errors small" role="status"></div>
@@ -134,7 +144,7 @@ export function createClusterView(host, H) {
     if (r.storage) cards.push(card("Storage", `${esc(r.storage.label)} ${r.storage.percent} %`, r.storage.level));
     else cards.push(card("Storage", "No quota warnings"));
     const soon = r.reservations_soon || [];
-    cards.push(card("Maintenance", soon.length ? soon.map((x) => `${x.maintenance ? "Maintenance" : "Reservation"} starts in ${fmtDur(x.starts_in_s)} (${esc(x.name)})`).join("<br>") : "none scheduled", soon.length ? "warning" : ""));
+    cards.push(card("Maintenance", soon.length ? soon.map((x) => `${x.maintenance ? "Maintenance" : "Reservation"} starts in ${x.approx_start ? "about " : ""}${fmtDur(x.starts_in_s)} (${esc(x.name)})`).join("<br>") : "none scheduled", soon.length ? "warning" : ""));
     const t = r.totals || {};
     const jobs = (data.jobs && data.jobs.jobs) || [];
     pane.innerHTML = `<div class="clv-cards">${cards.join("")}</div>
@@ -199,7 +209,7 @@ export function createClusterView(host, H) {
     if (!out || !fitResult) return;
     const p = fitResult.predict;
     const rows = (fitResult.partitions || []).map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.max_time || "")}</td><td>Fits now on ${x.fits_now} node${x.fits_now === 1 ? "" : "s"}</td><td class="muted">${esc(x.note || "")}</td></tr>`).join("");
-    const res = (fitResult.reservations || []).map((x) => `<div class="clv-warn">${icon("triangle-alert")}${x.maintenance ? "Maintenance" : "Reservation"} ${esc(x.name)} starts in ${fmtDur(x.starts_in_s)} on nodes this job could use.</div>`).join("");
+    const res = (fitResult.reservations || []).map((x) => `<div class="clv-warn">${icon("triangle-alert")}${x.maintenance ? "Maintenance" : "Reservation"} ${esc(x.name)} starts in ${x.approx_start ? "about " : ""}${fmtDur(x.starts_in_s)} on nodes this job could use.</div>`).join("");
     let pred = "";
     if (p) {
       if (p.throttled) pred = `<p class="warn">${esc(p.reason)}</p>`;
@@ -350,14 +360,19 @@ export function createClusterView(host, H) {
       if (!caps) { try { caps = await api("cluster/capabilities"); } catch (e) { caps = {}; } }
       const a = $(".clv-alloc");
       if (caps.in_allocation) { a.hidden = false; a.textContent = `MACE GUI runs inside job ${caps.in_allocation.job} on ${caps.in_allocation.node}.`; } else a.hidden = true;
-      const soft = host.querySelector('[role=tab][data-tab="software"]');
-      soft.hidden = !caps.software;
-      if (soft.hidden && tab === "software") tab = "overview";
-      if (caps.slurm === false) {
-        $(".clv-title").textContent = "Cluster";
-        if (tab !== "storage") tab = "storage";
-      }
-      if (d && d.tab) { tab = d.tab; d.tab = null; }
+      // only the tabs this site can fill (capabilities.views); a site without SLURM is told once what is covered
+      const views = Array.isArray(caps.views) ? caps.views : TABS.map(([k]) => k).filter((k) => k !== "software" || caps.software);
+      host.querySelectorAll("[role=tab]").forEach((b) => { b.hidden = !views.includes(b.dataset.tab); });
+      const scope = $(".clv-scope");
+      if (!views.includes("overview")) {
+        let say = SITE_SCOPE[caps.scheduler] || "";
+        if (!say) { try { await api("cluster/overview"); } catch (e) { say = e.message; } }
+        scope.textContent = say;
+        scope.hidden = !say;
+      } else scope.hidden = true;
+      if (caps.slurm === false) $(".clv-title").textContent = "Cluster";
+      if (d && d.tab) { if (views.includes(d.tab)) tab = d.tab; d.tab = null; }
+      if (!views.includes(tab)) tab = views[0] || "storage";
       setTab(tab);
       clearInterval(ticker);
       ticker = setInterval(() => { const r = data[tab]; if (r && host.isConnected && host.offsetParent) strip(r); }, 1000);
@@ -428,6 +443,8 @@ export function createJobView(host, H) {
     const files = (j.file_entries || []).map((f) => {
       let act = "";
       if (f.access === "in_root" && f.exists !== false) act = `<button type="button" class="tb-btn-text" data-open="${esc(f.rel)}" data-kind="${f.kind}">${icon("external-link")}<span>Open</span></button>`;
+      // in this folder, not written yet (a queued job's output): not "outside"
+      else if (f.access === "in_root") act = `<span class="muted small">Not written yet</span> <button type="button" class="tb-btn-text" data-copy="${esc(f.path)}">${icon("copy")}<span>Copy Path</span></button>`;
       else if (f.access === "other_root") act = `<button type="button" class="tb-btn-text" data-copy="${esc(f.command)}" title="Run this command to open that folder in a new GUI window">${icon("copy")}<span>Open in a New Window Rooted at ${esc(f.open_dir)}…</span></button>`;
       else act = `<span class="muted small">Outside the folders this GUI may open</span> <button type="button" class="tb-btn-text" data-copy="${esc(f.path)}">${icon("copy")}<span>Copy Path</span></button>`;
       return `<tr><td>${esc(f.label)}</td><td class="mono small">${esc(f.path)}</td><td>${act}</td></tr>`;
@@ -437,10 +454,10 @@ export function createJobView(host, H) {
         ${j.nodelist ? `<span class="small">on ${esc(j.nodelist)}</span>` : ""}<span class="small muted jbv-age">${age === null ? "" : `Updated ${age} s ago`}</span>
         <button type="button" class="tb-btn-text" data-act="refresh">${icon("refresh-cw")}<span>Refresh</span></button></div>
       ${j.state_note ? `<p class="small">${esc(j.state_note)}</p>` : ""}
-      ${j.reason && j.reason !== "None" ? `<p class="small">Reason: ${esc(j.reason)}${j.state === "PENDING" && j.start && j.start !== "N/A" ? ` · expected start ${esc(localTime(j.start))}` : ""}</p>` : ""}
+      ${realReason(j.reason) ? `<p class="small">Reason: ${esc(realReason(j.reason))}${j.state === "PENDING" && j.start && j.start !== "N/A" ? ` · expected start ${esc(localTime(j.start))}` : ""}</p>` : ""}
       <div class="jbv-time"><span class="small">Elapsed ${fmtDur(j.elapsed_s)} of ${fmtDur(j.limit_s)}</span><span class="clv-bar ${risk.level === "likely to exceed" ? "critical" : risk.level === "tight" ? "warning" : ""}" role="meter" aria-label="Elapsed of the walltime" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span></div>
       ${banner}${prog}${totals}
-      <h3>Resources</h3><p class="small">${esc(j.ncpus || "?")} cores on ${esc(j.nnodes || "?")} node(s), partition ${esc(j.partition || "?")}, account ${esc(j.account || "?")}</p>
+      <h3>Resources</h3><p class="small">${plural(esc(j.ncpus || "?"), "core")} on ${plural(esc(j.nnodes || "?"), "node")}, partition ${esc(j.partition || "?")}, account ${esc(j.account || "?")}</p>
       <div class="jbv-eff small">${effHtml(eff)}</div>
       <p class="small">${j.state === "RUNNING" ? `<button type="button" class="tb-btn-text" data-act="live">${d._liveEff ? "Update Live Use" : "Show Live Use"}</button>` : ""}<span class="jbv-live small muted">${esc(d._liveNote || "")}</span></p>
       ${arrayTasks(j.array_tasks)}

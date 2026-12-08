@@ -13,14 +13,15 @@ Applied to every field and then once more to the whole text, in this order:
 3. names known to the session (files and folders listed, opened or
    switched to): a file becomes ``<file>.ext``, a folder ``<folder-name>``,
    a bare stem ``<name>``; matched as whole tokens; names shorter than 3
-   characters and MACE's own static file names are exempt;
+   characters, MACE's own static file names and the words of the report's
+   own labels ("crystal on PATH", the codes' names) are exempt;
 4. any token ending in a CRYSTAL/MACE/structure extension: ``<file>.ext``;
 5. patterns: absolute and relative paths, ``file://`` URLs, ``token=`` and
    ``login=`` values, the user name, host names, IP addresses, e-mail
    addresses, SLURM job ids, long base64url or hex runs;
 6. a final check for every exact secret, location and known name (counted).
 
-Standard library only.
+Standard library only, but for the report's own labels (``label_words``).
 """
 from __future__ import annotations
 
@@ -66,6 +67,28 @@ def _static_names() -> Set[str]:
 PRODUCT_NAMES = _static_names()
 
 
+def label_words() -> Set[str]:
+    """The words of the report's own labels, which rule 3 leaves alone (U-227: a served folder named ``crystal`` ate
+    the label "crystal on PATH"): the keys ``diagnostics.external_codes`` gives, split into words, read from the
+    function itself with no detection run (a state with no cleaning methods), and the registered codes' names. A
+    path under such a folder is still removed by rules 2 and 5."""
+    import threading
+    from types import SimpleNamespace
+    words: Set[str] = set()
+    try:
+        from . import diagnostics
+        keys = diagnostics.external_codes(SimpleNamespace(clean_methods_lock=threading.Lock(), clean_methods=None))
+        words.update(w for k in keys for w in str(k).split())
+    except Exception:                 # boundary: without the labels, rule 3 scrubs as before
+        pass
+    try:
+        from mace import codes
+        words.update(codes.names())
+    except Exception:                 # boundary: without the codes' names, rule 3 scrubs as before
+        pass
+    return words
+
+
 def decode(text: str) -> str:
     """Percent-decoding (two passes) and + -> space inside query strings."""
     def q(m):
@@ -80,7 +103,8 @@ def decode(text: str) -> str:
 
 class Redactor:
     def __init__(self, secrets: Iterable[str] = (), nonce: str = "", locations: Optional[Dict[str, str]] = None,
-                 names: Iterable[str] = (), users: Iterable[str] = (), hosts: Iterable[str] = ()):
+                 names: Iterable[str] = (), users: Iterable[str] = (), hosts: Iterable[str] = (),
+                 keep: Iterable[str] = ()):
         self.secrets = sorted({s for s in secrets if s and len(s) >= 6}, key=len, reverse=True)
         self.nonce = nonce
         locs = {}
@@ -88,7 +112,7 @@ class Redactor:
             if path and len(path) > 1:
                 locs[path.rstrip("/") or path] = label
         self.locations = sorted(locs.items(), key=lambda kv: len(kv[0]), reverse=True)
-        self.names = self._names(names)
+        self.names = self._names(names, keep)
         self.users = sorted({u for u in users if u and len(u) >= 2}, key=len, reverse=True)
         hs = set()
         for h in hosts:
@@ -99,15 +123,17 @@ class Redactor:
         self.extra_hits = 0
 
     @staticmethod
-    def _names(names: Iterable[str]) -> List[Tuple[str, str]]:
-        """(needle, replacement) for every known file/folder name and stem, longest first."""
+    def _names(names: Iterable[str], keep: Iterable[str] = ()) -> List[Tuple[str, str]]:
+        """(needle, replacement) for every known file/folder name and stem, longest first; a part that is one of
+        ``keep`` (``label_words``) is not one."""
+        keep = set(keep)
         out: Dict[str, str] = {}
         for n in names:
             n = (n or "").strip().strip("/")
             if not n:
                 continue
             for part in n.split("/"):
-                if len(part) < 3 or part in PRODUCT_NAMES or part.startswith("<"):
+                if len(part) < 3 or part in PRODUCT_NAMES or part in keep or part.startswith("<"):
                     continue
                 m = _EXT_RE.fullmatch(part)
                 if m:
@@ -240,4 +266,4 @@ def default_redactor(token: str = "", nonce: str = "", root: Optional[str] = Non
         if h:
             hosts.add(h)
     return Redactor(secrets=[token, *extra_secrets], nonce=nonce, locations=locs, names=names, users=users,
-                    hosts=hosts)
+                    hosts=hosts, keep=label_words())

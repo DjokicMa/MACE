@@ -77,10 +77,10 @@ export function render(host, opts) {
     <p class="kp-help">${help}</p>
     <div class="kp-strip" role="list" aria-labelledby="kp-t-${esc(opts.id)}">${strip}</div>${msgs}
     <div class="kp-acts">
-      <button type="button" data-kp-act="jumps_first"${many ? "" : " disabled"} data-tip="Put the parts after a jump (|) before the main path">Jumps first</button>
-      <button type="button" data-kp-act="jumps_last"${many ? "" : " disabled"} data-tip="Put the parts after a jump (|) after the main path">Jumps last</button>
-      <button type="button" data-kp-act="continuous_only"${many ? "" : " disabled"} data-tip="${esc(keepText(segs))}">Continuous only</button>
-      <button type="button" class="${edited ? "primary" : ""}" data-kp-act="reset"${edited || opts.segs ? "" : " disabled"} data-tip="Back to the path as computed">Reset to computed path</button></div>`;
+      <button type="button" data-kp-act="jumps_first"${many ? "" : " disabled"} data-tip="Put the parts after a jump (|) before the main path">Jumps First</button>
+      <button type="button" data-kp-act="jumps_last"${many ? "" : " disabled"} data-tip="Put the parts after a jump (|) after the main path">Jumps Last</button>
+      <button type="button" data-kp-act="continuous_only"${many ? "" : " disabled"} data-tip="${esc(keepText(segs))}">Continuous Only</button>
+      <button type="button" class="${edited ? "primary" : ""}" data-kp-act="reset"${edited || opts.segs ? "" : " disabled"} data-tip="Back to the path as computed">Reset to Computed Path</button></div>`;
   if (calc) {
     h += `<form class="kp-add" data-kp-add novalidate aria-label="Add a point">
       <span class="kp-sub">Add point</span>
@@ -88,7 +88,7 @@ export function render(host, opts) {
       <input class="k" name="kx" placeholder="k1" aria-label="First fractional coordinate" inputmode="decimal">
       <input class="k" name="ky" placeholder="k2" aria-label="Second fractional coordinate" inputmode="decimal">
       <input class="k" name="kz" placeholder="k3" aria-label="Third fractional coordinate" inputmode="decimal">
-      <button type="submit" data-tip="Add a segment from the last point to this one (fractional coordinates of the deck's cell)">Add point</button>
+      <button type="submit" data-tip="Add a segment from the last point to this one (fractional coordinates of the deck's cell)">Add Point</button>
       <span class="kp-msg err kp-addmsg" role="alert"></span></form>`;
     const used = new Set(K.visible(segs).flatMap((g) => [K.canonical(g.from), K.canonical(g.to)]));
     const pts = Object.entries({ ...K.points(computed), ...K.points(segs) }).filter(([l]) => used.has(l));
@@ -102,7 +102,7 @@ export function render(host, opts) {
       <button type="button" data-kp-act="preset_apply"${list.some((p) => p.ok) ? "" : " disabled"} data-tip="Use this preset on this plot">Apply</button>
       <button type="button" data-kp-act="preset_remove"${list.length ? "" : " disabled"} data-tip="Delete this preset">Delete</button>
       <input data-kp-preset-name placeholder="name" aria-label="Preset name" spellcheck="false">
-      <button type="button" data-kp-act="preset_save" data-tip="Save this path as a preset for any plot with the same points">Save as preset</button></div>`;
+      <button type="button" data-kp-act="preset_save" data-tip="Save this path as a preset for any plot with the same points">Save as Preset</button></div>`;
   }
   // opts.bzSlot false: the zone view is drawn elsewhere (a band plot's Inspector › Brillouin zone) and follows the strip
   if (opts.bz && opts.bzSlot !== false) h += '<div class="kp-bzslot"></div>';
@@ -135,7 +135,7 @@ export function keepText(segs) {
 
 /* ---------------------------------------------------------------- linked highlights
  * The plot and the Brillouin zone view show what a control would do before it is used: the
- * segments a point's × hides or joins, the part Continuous only keeps; and the segment under the
+ * segments a point's × hides or joins, the part Continuous Only keeps; and the segment under the
  * pointer, in the strip or in the zone view, is marked in both. */
 const hosts = new Map();        // editor id -> host element (the one drawn last)
 export function highlight(id, indices, kind = "hover") {
@@ -182,7 +182,7 @@ export function pickFromBZ(id, label, point) {
   const seg = { from: last ? last.to : "GAMMA", to: K.canonical(label) };
   if (last && "k_to" in last) seg.k_from = last.k_to;
   if (!known) seg.k_to = point.k.slice();
-  change(host, [...segs, seg], `Add point ${K.plain(label)}`);
+  change(host, [...segs, seg], `Add Point ${K.plain(label)}`);
 }
 
 const fmt = (x) => { const r = Math.round(x * 1e6) / 1e6; return String(r); };
@@ -234,8 +234,8 @@ function bind(host) {
     const act = b.dataset.kpAct;
     if (!act) return;
     if (act === "reset") { sel.delete(o.id); return o.onChange(null, "Reset the k-path"); }
-    if (act === "jumps_first") return change(host, K.jumpsFirst(segs), "Jumps first");
-    if (act === "jumps_last") return change(host, K.jumpsLast(segs), "Jumps last");
+    if (act === "jumps_first") return change(host, K.jumpsFirst(segs), "Jumps First");
+    if (act === "jumps_last") return change(host, K.jumpsLast(segs), "Jumps Last");
     if (act === "continuous_only") return change(host, K.continuousOnly(segs), "Continuous path only");
     const p = o.presets;
     if (p && act === "preset_apply") { const v = host.querySelector("[data-kp-preset]").value; if (v) p.apply(v); return; }
@@ -282,7 +282,7 @@ function bind(host) {
       msg.textContent = `${K.plain(lab)} is already a point of this path, at ${known.map(fmt).join(" ")}: use another label`;
       return;
     }
-    change(host, K.addPoint(segs, lab, k), `Add point ${K.plain(lab)}`);
+    change(host, K.addPoint(segs, lab, k), `Add Point ${K.plain(lab)}`);
   });
   host.addEventListener("keydown", (e) => {
     const o = host.__kp, segs = cur();

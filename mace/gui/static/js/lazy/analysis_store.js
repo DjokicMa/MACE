@@ -1,6 +1,6 @@
 /* The Structure Analysis results of every document and their 3D overlays
  * (1.1.6), one store for the page: the Structure Analysis panel writes it,
- * the bottom panel's Analysis tab lists it, the Inspector's 3D Overlays
+ * the bottom panel's Analysis tab lists it, the Inspector's 3D overlays
  * section edits its overlays, and Analyze Structures… (a batch over files
  * in the Explorer) adds to it.
  *

@@ -22,6 +22,10 @@ from typing import Any, Dict, Optional
 HEAD = 256 * 1024
 TAIL = 64 * 1024
 FULL_READ_MAX = 64 * 1024 * 1024     # an output whose tells are not in the head or tail is read whole up to this
+# QE and LAMMPS files that open as a structure through their code's own reader (structures._code_structure),
+# as text when it finds none (a .lammpstrj is "trj"; LAMMPS's log.lammps is a "log", text by its content); a
+# magnetic CIF (.mcif) through MACE's magnetic CIF reader, the one the codes' setup reads it with
+CODE_STRUCTURE_KINDS = ("pwi", "pwo", "lmp", "trj", "mcif")
 
 _BAND_SUFFIXES = (".BAND.DAT", ".band.band.dat", "_band.dat")
 _DOS_SUFFIXES = (".DOSS.DAT", "_doss.dat")
@@ -31,6 +35,8 @@ _TRANSPORT = re.compile(r"\.(SEEBECK|SIGMAS|SIGMA|KAPPA|TDF)\.dat$", re.I)
 _CRYSTAL_DATA = ("FREQINFO.DAT", "BORN.DAT", "HESSOPT.DAT", "IRREFR.DAT", "IRDIEL.DAT", "OPTINFO.DAT",
                  "SCFOUT.LOG", "POTC.DAT")
 _LOG_SUFFIX = re.compile(r"\.(log|e|err|o\d+|e\d+)$", re.I)
+# MaterialDatabase's backup name, <stem>_pre116_backup_<time>.db (dbsafety.snapshot_backup)
+_PRE116_BACKUP = re.compile(r"_pre116_backup_\d{8}_\d{6}(_\d+)?\.db$", re.I)
 
 
 class KindConflict(ValueError):
@@ -50,9 +56,11 @@ class NoGeometry(KindConflict):
 def kind_by_name(name: str) -> str:
     """The explorer kind of a file name; "" hides it. Unchanged for every
     name the explorer listed before (cif, d12, d3, band, dos, ir, raman, out,
-    db, json, image, html)."""
+    db, json, image, html), except a database's pre-1.1.6 backup, hidden."""
     low = name.lower()
     up = name.upper()
+    if low.endswith(".mcif"):
+        return "mcif"               # a magnetic CIF: its own kind, never CRYSTAL's cif2d12 CIF
     if low.endswith(".cif"):
         return "cif"
     if low.endswith(".d12"):
@@ -70,9 +78,11 @@ def kind_by_name(name: str) -> str:
     if low.endswith((".out", ".o")):
         return "out"
     if low.endswith(".db"):
-        return "db"
-    if low.endswith(".json"):
-        return "json"
+        # the one-time copy of a database before its 1.1.6 schema update (materials.py, kept, never pruned):
+        # not a database to open, so not listed (FIX-W20 cB2, the UX-BLD1 carry)
+        return "" if _PRE116_BACKUP.search(name) else "db"
+    if low.endswith(".json") or low == "index.jsonl":
+        return "json"               # and a pre-screen's index.jsonl, opened as text; other JSON lines hidden, as in 1.1.6
     if low.endswith((".png", ".svg", ".jpg", ".jpeg", ".gif")):
         return "image"
     if low.endswith((".html", ".htm")):
@@ -104,8 +114,28 @@ def kind_by_name(name: str) -> str:
         return "wavefunction"
     if low.endswith(".sh"):
         return "script"
+    if low.endswith(".pwi"):
+        return "pwi"                # a QE input
+    if low.endswith(".pwo"):
+        return "pwo"                # a QE output
+    if low.endswith(".lmp"):
+        return "lmp"                # a LAMMPS input
+    if low.endswith(".lammpstrj"):
+        return "trj"                # a LAMMPS dump trajectory
+    if low == "log.lammps":
+        return "log"
     if _LOG_SUFFIX.search(name):
         return "log"
+    return ""
+
+
+def beside_input(name: str, names) -> str:
+    """The kind of a file listed only beside the input that reads it, ``names`` being its folder's names: "data" for
+    a LAMMPS data file ``<stem>.data`` beside ``<stem>.lmp`` (the name the LAMMPS reader opens,
+    ``mace/codes/lammps/read.py``: ``inp.with_suffix(".data")``; LIV-SPEC D5), else "". ``kind_by_name`` is unchanged:
+    a ``.data`` alone stays hidden."""
+    if name.lower().endswith(".data") and name[:-len(".data")] + ".lmp" in names:
+        return "data"
     return ""
 
 
@@ -114,7 +144,9 @@ def f25_sub(path: Path) -> str:
     to the next header), else "" (the listing's chip: a BAND or DOSS f25 is plot data, plotted like the
     .DAT of the run)."""
     from mace.plotting import f25
-    return f25.sniff_kind(path, first=True) or ""
+    kind = f25.sniff_kind(path, first=True) or ""
+    # a COOP/COHP run's fort.25 opens in the DOS figure (results.dos_data reads it with f25.read_coop)
+    return "DOSS" if kind == "COOP" else kind
 
 
 def f25_phonon(path: Path) -> bool:
@@ -196,12 +228,29 @@ def head_tail(path: Path, head: int = HEAD, tail: int = TAIL):
     return h, t, size
 
 
-def role_of(name: str, head: str, tail: str) -> str:
-    """crystal_out | properties_out | joblog | text, from the text (the name only breaks ties)."""
+def _other_code_output(path: Optional[Path], head_bytes: Optional[bytes] = None) -> bool:
+    """Whether a registered code other than the default claims ``path`` as its output (``codes.for_output``, by
+    content): a LAMMPS ``job.log``, a pw.x output. ``head_bytes``: the head already read, so the file is read once."""
+    if path is None:
+        return False
+    from mace import codes
+    try:
+        return codes.for_output(path, head=head_bytes).name != codes.code_or_default(None)
+    except (codes.UnknownCode, codes.CodeUnavailable):
+        return False
+
+
+def role_of(name: str, head: str, tail: str, path: Optional[Path] = None,
+            head_bytes: Optional[bytes] = None) -> str:
+    """crystal_out | properties_out | joblog | text, from the text (the name only breaks ties). A file another
+    registered code claims as its output (``path``: the codes are asked first) is that code's run, never a job log:
+    it opens as text, and its file details name the code; the job-log rules apply only to files no code claims."""
     if _PROPERTIES in head:
         return "properties_out"
     if _BANNER.search(head):
         return "crystal_out"
+    if _other_code_output(path, head_bytes):
+        return "text"
     if _LOG_NAME.search(name) or any(m in head for m in _QUEUE_MARKERS):
         return "joblog"
     if Path(name).suffix.lower() in (".e", ".err") or _LOG_SUFFIX.search(name):
@@ -228,7 +277,7 @@ def refine(path: Path) -> Dict[str, Any]:
     h, t, size = head_tail(path)
     head = h.decode("utf-8", "replace")
     tail = t.decode("utf-8", "replace")
-    role = role_of(path.name, head, tail)
+    role = role_of(path.name, head, tail, path, h)
     out: Dict[str, Any] = {"role": role, "calc": None, "dim": None, "refined": True}
     if role not in ("crystal_out", "properties_out"):
         return out
@@ -246,23 +295,10 @@ def refine(path: Path) -> Dict[str, Any]:
 
 
 def dim_of_head(lines) -> int:
-    """structures._out_dimensionality on the first 400 lines; when those hold
-    neither a banner nor a dimensionality line (a long input echo), the first
-    dimensionality line further on."""
+    """structures._out_dimensionality of ``lines``: the one reader reads every
+    line given, past a long input echo too."""
     from . import structures as S
-    dim = S._out_dimensionality(lines)
-    if dim != 3:
-        return dim
-    first = lines[:400]
-    if any(b in x and "PCRYSTAL" not in x for x in first for b, _ in S._DIM_BANNERS) or \
-            any("DIMENSIONALITY OF THE SYSTEM" in x for x in first):
-        return dim
-    for x in lines[400:]:
-        if "DIMENSIONALITY OF THE SYSTEM" in x:
-            m = S._DIM_LINE.search(x)
-            if m:
-                return int(m.group(1))
-    return dim
+    return S._out_dimensionality(lines)
 
 
 def role_only(st, path: Path) -> str:
@@ -273,7 +309,7 @@ def role_only(st, path: Path) -> str:
     if hit is not None:
         return hit
     h, t, _ = head_tail(path)
-    r = role_of(path.name, h.decode("utf-8", "replace"), t.decode("utf-8", "replace"))
+    r = role_of(path.name, h.decode("utf-8", "replace"), t.decode("utf-8", "replace"), path, h)
     st.parse_cache.put(key, r, 64)
     return r
 
@@ -356,8 +392,9 @@ def info_payload(path: Path, kind: str) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------ properties outputs
 _PROPS_SKIP = ("script", "wavefunction", "log", "d3", "d12")
-_PROPS_STEP_SUFFIXES = ("_band", "_doss", "_charge+potential", "_transport", "_orbitals", "_BAND", "_DOSS",
-                        "_TRANSPORT", "_CHARGE+POTENTIAL", "_ORBITALS", ".band", ".doss")
+_PROPS_STEP_SUFFIXES = ("_band", "_doss", "_charge+potential", "_transport", "_orbitals", "_coop", "_charge_pato", "_xfac_pato",
+                        "_xfac", "_spolbp_ref", "_spolbp_pol", "_spolbp",
+                        "_BAND", "_DOSS", "_TRANSPORT", "_CHARGE+POTENTIAL", "_ORBITALS", "_COOP", "_XFAC", "_SPOLBP", ".band", ".doss")
 
 
 def rel_inside(st, path: Optional[Path]) -> Optional[str]:

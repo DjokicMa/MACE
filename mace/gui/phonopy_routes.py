@@ -13,7 +13,7 @@ GET  phonopy/status?dir=REL                 one set: its manifest, each displace
                                             and the result files collect wrote
 GET  phonopy/data?dir=REL                   band.yaml, total_dos.dat and
                                             thermal_properties.yaml as plot data (THz)
-POST phonopy/generate {parent, d12?, dim, amplitude?, pm?, cry_sym?, keep_shrink?,
+POST phonopy/generate {parent, d12?, dim?, amplitude?, pm?, cry_sym?, keep_shrink?,
                        output_dir?, force?, root_gen}
                                             -> task: mace opt2d12 --calc-type PHONOPY
                                             (the set's folder goes in output_dir,
@@ -273,11 +273,13 @@ def generate_argv(st, body) -> (List[str], Path, Path):
     parent = st.resolve(str(body.get("parent") or ""))
     if parent.suffix.lower() != ".out":
         raise PhonopyRouteError("the parent is a CRYSTAL output (.out) of a finished 3D OPT or SP run")
+    # no dim: opt2d12's own automatic supercell (each lattice vector at least 10 A), as the CLI without --dim
+    # (round 70 Q4 (a): one default on both surfaces)
     dim = str(body.get("dim") or "").strip()
-    if not _DIM_RE.match(dim) or len(dim.split()) not in (3, 9):
-        raise PhonopyRouteError('dim is "N N N" or 9 integers')
+    if dim and (not _DIM_RE.match(dim) or len(dim.split()) not in (3, 9)):
+        raise PhonopyRouteError('dim is "N N N" or 9 integers, or none for the automatic supercell')
     argv = ["--no-banner", "opt2d12", "--out-file", str(parent), "--calc-type", "PHONOPY",
-            "--non-interactive", "--dim", *dim.split()]
+            "--non-interactive"] + (["--dim", *dim.split()] if dim else [])
     if body.get("d12"):
         argv += ["--d12-file", str(st.resolve(str(body["d12"])))]
     where = parent.parent
@@ -349,7 +351,9 @@ def _run(st, argv: List[str], cwd: Path, ctx, timeout: float) -> Dict[str, Any]:
 def get(handler, route: str, query):
     st = handler.state
     if route == "phonopy/info":
-        return handler._json(info())
+        # with the displaced decks' form (mace.optionform/1, UXR2-SF1 A.5), whose keys are phonopy/generate's body
+        from . import setup as gui_setup
+        return handler._json({**info(), "form": gui_setup.phonopy_form()})
     if route == "phonopy/sets":
         base = st.resolve(_q(query, "dir", "") or ".")
         if base.is_file():

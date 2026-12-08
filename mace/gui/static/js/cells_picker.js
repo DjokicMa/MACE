@@ -7,7 +7,7 @@
  *
  * Each axis takes 1 to 10. A direction the structure is not periodic along
  * (a slab's c, a polymer's b and c) stays 1 unless the view repeats it at the
- * vacuum spacing (repeatNonPeriodic); a molecule gets no picker. "=" links
+ * vacuum spacing (repeatNonPeriodic); a molecule gets no picker. "Same on All Axes" links
  * the periodic axes (off until pressed; remembered per picker while the page
  * is open, as the views rebuild their pickers). Values commit on change
  * (Enter, the spinner, leaving the field). */
@@ -15,7 +15,7 @@
 export const MAX = 10;
 const clamp = (x) => Math.max(1, Math.min(MAX, Math.round(Number(x)) || 1));
 const PRESETS = [[1, 1, 1], [2, 2, 2], [3, 3, 3], [2, 2, 1], [3, 3, 1], [4, 4, 1]];
-const LINKED = new Map();           // picker id -> "=" pressed
+const LINKED = new Map();           // picker id -> "Same on All Axes" pressed
 
 /**
  * opts: { id: prefix of the input ids, cells: [n1, n2, n3], pbc: [bool × 3],
@@ -40,7 +40,7 @@ export function cellsPicker(opts) {
       `id="${id}-${k}" data-axis="${k}" value="${cells[k]}" aria-label="Cells along ${"abc"[k]}"` +
       `${free(k) ? (pbc[k] ? "" : ` title="Not periodic along ${"abc"[k]}: more than 1 repeats it at the vacuum spacing"`)
         : ` disabled title="Not periodic along ${"abc"[k]}: drawn once"`}>`).join("")}</span>
-    <button type="button" class="icon-btn sm cells-link" aria-pressed="${linked}" title="Same along every periodic direction" aria-label="Same along every periodic direction">=</button>
+    <button type="button" class="tb-btn-text sm cells-link" aria-pressed="${linked}" title="Same along every periodic direction">Same on All Axes</button>
     <select class="field cells-preset" aria-label="Cells presets"><option value="">Presets</option>${presets.map((p) =>
       `<option value="${p.join(",")}">${p.join("×")}</option>`).join("")}</select>` +
     (opts.build ? `<button type="button" class="tb-btn-text sm cells-build" title="Build › Supercell…: a new structure with these cells (the view range only draws them)">Build…</button>` : "");
@@ -66,7 +66,7 @@ export function cellsPicker(opts) {
   }));
   inputs.forEach((inp) => inp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); inp.dispatchEvent(new Event("change")); }
-    e.stopPropagation();          // digits and arrows belong to the field, not the viewport's keys
+    if (e.key !== "Escape") e.stopPropagation();          // digits and arrows belong to the field, not the viewport's keys; Esc closes the panel
   }));
   el.querySelector(".cells-link").addEventListener("click", () => {
     linked = !linked;

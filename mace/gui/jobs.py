@@ -10,6 +10,10 @@ finished-job events, and a guarded cancel.
 * A job seen pending or running that leaves the queue gives one ``sacct``
   call and one ``jobs.finished`` server event {id, name, state, workdir,
   out_rel} (the toast and the Problems entry listen to it).
+* A successful poll settles the rows of jobs `mace submit` recorded in the
+  served folder's own materials.db whose job left the queue
+  (``run_record.settle_left_queue``, from that poll's answer: no second
+  squeue), on a thread of its own, under the database's one-writer lock.
 * A pending job whose reason is ``JobHeldUser`` or ``JobHeldAdmin`` is held:
   its row says ``held`` ("user" or "admin"). Release runs ``scontrol release J``
   only for a job of yours that squeue lists as held by you (an administrator's
@@ -22,20 +26,21 @@ finished-job events, and a guarded cancel.
 
 The own-jobs query goes through Area F's shared reader
 (``mace.cluster.reader.squeue_own``: one cached squeue for the Jobs panel,
-the Cluster view and ``mace cluster``); the module's own query below is the
-fallback when that package is missing.
+the Cluster view and ``mace cluster``). ``parse_squeue`` and ``SQUEUE_FORMAT``
+below are this module's own format, kept for the MCP job tools.
 """
 from __future__ import annotations
 
 import getpass
 import os
-import re
 import sqlite3
 import subprocess
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from mace.queue.slurm_ids import JOB_ID_RE, split_pipe_fields
 
 from .childenv import login_env
 
@@ -44,7 +49,7 @@ FIELDS = ("id", "name", "state", "elapsed", "limit", "nodes", "cpus", "reason", 
 MIN_INTERVAL_S = 10.0
 POLL_DEFAULT_S = 60
 POLL_RANGE = (30, 300)          # cluster.pollSeconds, as the Cluster view (settings.py)
-ID_RE = re.compile(r"^\d+(_\d+)?$")
+ID_RE = JOB_ID_RE
 ACTIVE = ("PENDING", "RUNNING", "CONFIGURING", "COMPLETING", "SUSPENDED", "REQUEUED", "RESIZING")
 
 
@@ -85,12 +90,9 @@ def parse_squeue(text: str) -> List[Dict[str, str]]:
     for line in (text or "").splitlines():
         if not line.strip():
             continue
-        parts = line.split("|")
-        if len(parts) < len(FIELDS):
-            continue
-        if len(parts) > len(FIELDS):
-            parts = [parts[0], "|".join(parts[1:len(parts) - 7])] + parts[len(parts) - 7:]
-        rows.append({k: v.strip() for k, v in zip(FIELDS, parts)})
+        r = split_pipe_fields(line, FIELDS)
+        if r is not None:
+            rows.append(r)
     return rows
 
 
@@ -104,34 +106,20 @@ class OwnJobs:
         self.ok = False
         self.error = ""
         self.calls = 0
+        self.forced_at = 0.0          # when a forced read (fresh="force") last gave rows
 
     def available(self) -> bool:
+        backend, _ = _scheduler(_env())
+        if backend is not None and backend.name != "slurm":
+            # MACE's local queue: its list needs no SLURM tool; PBS: its own tools (qsub, qstat, qdel)
+            return backend.name == "none" or backend.available(_env())[0]
         return bool(_which("squeue", _env()))
 
     def get(self, max_age: float = POLL_DEFAULT_S, fresh: bool = False) -> Tuple[List[Dict[str, str]], float]:
         """(rows, polled_at): the cached rows when younger than ``max_age``;
         ``fresh`` asks SLURM now (at most once per 10 s unless the caller
         needs it for a cancel or a preview, ``fresh == 'force'``)."""
-        if _shared_reader() is not None:
-            return self._get_shared(max_age, fresh)
-        with self.lock:
-            age = time.time() - self.at
-            if fresh != "force" and (age < MIN_INTERVAL_S or (not fresh and age < max_age)):
-                return list(self.rows), self.at
-            env = _env()
-            exe = _which("squeue", env)
-            if not exe:
-                self.rows, self.at, self.ok, self.error = [], time.time(), False, "no squeue"
-                return [], self.at
-            self.calls += 1
-            r = _run([exe, "-h", "-r", "-u", user(), "-o", SQUEUE_FORMAT], env)
-            if r is None or r.returncode != 0:
-                self.error = (r.stderr.strip() if r is not None else "squeue did not answer")[:300]
-                self.at = time.time()
-                return list(self.rows), self.at
-            self.rows, self.at, self.ok, self.error = parse_squeue(r.stdout), time.time(), True, ""
-            return list(self.rows), self.at
-
+        return self._get_shared(max_age, fresh)
 
     def _get_shared(self, max_age: float, fresh) -> Tuple[List[Dict[str, str]], float]:
         """``get`` through the Cluster view's shared, cached reader (one squeue for both)."""
@@ -144,6 +132,10 @@ class OwnJobs:
                 res = reader.squeue_own(fresh=True, tag="jobs")
             else:
                 res = reader.squeue_own(max_age=max_age, refresh=bool(fresh), tag="jobs")
+                # a forced read (after a submit or a cancel) is newer than the shared cache, which it does not
+                # write: the rows it gave stand until the cache is newer (a job just submitted shows at once)
+                if res.value is not None and (res.fetched_at or 0) < self.forced_at:
+                    return list(self.rows), self.at
             if res.source in ("fetch", "fresh"):
                 self.calls += 1
             if res.value is None:
@@ -152,16 +144,9 @@ class OwnJobs:
                 return list(self.rows), self.at
             self.rows = [_from_shared(r) for r in res.value]
             self.at, self.ok, self.error = res.fetched_at or time.time(), True, ""
+            if fresh == "force":
+                self.forced_at = self.at
             return list(self.rows), self.at
-
-
-def _shared_reader():
-    """Area F's reader (mace/cluster/reader.py), or None."""
-    try:
-        from mace.cluster import reader
-        return reader
-    except ImportError:
-        return None
 
 
 def _from_shared(r: Dict[str, Any]) -> Dict[str, str]:
@@ -236,6 +221,10 @@ def describe(root: Path, rows: List[Dict[str, str]], scope: str, own_ids: Sequen
         deck = out_rel = None
         name = r["name"]
         log = (wd / f"{name}-{jid}.o") if wd else None        # the job script's "#SBATCH -o <name>-%J.o"
+        if log is not None and "_" not in jid and r["state"] != "PENDING" and not log.is_file():
+            # a PBS job: MACE's script logs to <deck>-<id>.o (the deck's name, which the job's may differ from), and
+            # PBS's own file is "<job name>.o<sequence number>" (qsub(1B))
+            log = next((p for p in [*sorted(wd.glob(f"*-{jid}.o")), wd / f"{name}.o{jid}"] if p.is_file()), log)
         if manifests and arr in manifests and task:
             m = manifests[arr].get(task)
             if m:
@@ -274,18 +263,56 @@ def forget_manifests() -> None:
         _MANIFESTS.clear()
 
 
-def manifests_in(root: Path, max_files: int = 400, max_age: float = MANIFEST_TTL_S) -> Dict[str, Dict[str, Dict[str, str]]]:
-    """{array id: {task: manifest row}} from the folder's .mace_arrays/*/submitted.json.
-    The walk of the folder is kept ``max_age`` seconds (the poll must not walk
-    a large tree every time; a submit from the GUI clears it)."""
-    key = str(root)
+def manifests_in(root: Path, workdirs: Optional[Sequence[Any]] = None, max_files: int = 400,
+                 max_age: float = MANIFEST_TTL_S) -> Dict[str, Dict[str, Dict[str, str]]]:
+    """{array id: {task: manifest row}} from the submitted.json of the arrays the poll's rows run in.
+    With ``workdirs`` (the rows' working folders) no folder is walked: an array is submitted from its own
+    folder ``<base>/.mace_arrays/<tag>`` (job_array.submit_prepared), so a task's row reads
+    ``<workdir>/submitted.json``; a row in a plain folder reads ``<workdir>/.mace_arrays/*/submitted.json``.
+    Only working folders inside ``root``. Each folder's read is kept ``max_age`` seconds (a submit from the
+    GUI clears it). Without ``workdirs``: the walk of the whole folder, kept the same way."""
+    if workdirs is None:
+        return _cached(str(root), max_age, lambda: _manifests_walk(root, max_files))
+    top = os.path.realpath(str(root))
+    out: Dict[str, Dict[str, Dict[str, str]]] = {}
+    for wd in sorted({str(w) for w in workdirs if w}):
+        real = os.path.realpath(wd)
+        if real != top and not real.startswith(top.rstrip(os.sep) + os.sep):
+            continue
+        p = Path(real)
+        if p.parent.name == ".mace_arrays":
+            out.update(_cached(real, max_age, lambda p=p: _manifests_read([p / "submitted.json"])))
+        else:
+            out.update(_cached(real, max_age, lambda p=p: _manifests_read(p.glob(".mace_arrays/*/submitted.json"))))
+    return out
+
+
+def _cached(key: str, max_age: float, read) -> Dict[str, Dict[str, Dict[str, str]]]:
     with _MANIFESTS_LOCK:
         hit = _MANIFESTS.get(key)
         if hit is not None and time.time() - hit[0] < max_age:
             return hit[1]
-    out = _manifests_walk(root, max_files)
+    out = read()
     with _MANIFESTS_LOCK:
         _MANIFESTS[key] = (time.time(), out)
+    return out
+
+
+def _manifests_read(files) -> Dict[str, Dict[str, Dict[str, str]]]:
+    import json
+    out: Dict[str, Dict[str, Dict[str, str]]] = {}
+    try:
+        for f in files:
+            try:
+                data = json.loads(Path(f).read_text())
+            except (OSError, ValueError):
+                continue
+            a = data.get("array_job_id")
+            if a:
+                out[str(a)] = {str(m.get("task")): {**m, "_array_dir": str(Path(f).parent)}
+                               for m in data.get("members") or []}
+    except OSError:
+        pass
     return out
 
 
@@ -311,12 +338,26 @@ def _manifests_walk(root: Path, max_files: int) -> Dict[str, Dict[str, Dict[str,
     return out
 
 
+def _scheduler(env: Dict[str, str]):
+    """(the site's scheduler backend, None), or (None, why) when it cannot act here
+    (mace.submission.scheduler; the settings and PATH of ``env``, the children's)."""
+    from mace.submission import scheduler
+    try:
+        return scheduler.for_site(env=env), None
+    except scheduler.SchedulerUnavailable as exc:
+        return None, str(exc)
+
+
 def sacct_state(job_id: str) -> Optional[str]:
     env = _env()
-    exe = _which("sacct", env)
+    backend, _ = _scheduler(env)
+    if backend is None:
+        return None
+    argv = backend.state_argv(job_id)
+    exe = _which(argv[0], env)
     if not exe:
         return None
-    r = _run([exe, "-n", "-P", "-X", "-j", job_id, "-o", "State"], env, timeout=15)
+    r = _run([exe, *argv[1:]], env, timeout=15)
     if r is None or r.returncode != 0:
         return None
     for line in r.stdout.splitlines():
@@ -329,6 +370,9 @@ def sacct_state(job_id: str) -> Optional[str]:
 def recent_finished(root: Path) -> List[Dict[str, str]]:
     """Own jobs that ended in the last two days, inside the folder (sacct)."""
     env = _env()
+    backend, _ = _scheduler(env)
+    if backend is not None and backend.name != "slurm":
+        return _recent_finished_other(root, backend, env)
     exe = _which("sacct", env)
     if not exe:
         return []
@@ -345,6 +389,30 @@ def recent_finished(root: Path) -> List[Dict[str, str]]:
             continue
         out.append({"id": f[0], "name": f[1], "state": f[2].split()[0], "elapsed": f[3],
                     "workdir_rel": _rel(root, Path(f[4]))})
+    return out[-200:]
+
+
+def _recent_finished_other(root: Path, backend, env: Dict[str, str]) -> List[Dict[str, str]]:
+    """recent_finished for a backend other than slurm: its accounting of every entry it keeps."""
+    argv = backend.accounting_argv(user(), [], ("JobID", "JobName", "State", "Elapsed", "WorkDir", "End"))
+    exe = _which(argv[0], env)
+    r = _run([exe, *argv[1:]], env, timeout=20) if exe else None
+    if r is None or r.returncode != 0:
+        return []
+    from datetime import datetime, timedelta
+    since = datetime.now() - timedelta(days=2)
+    out = []
+    for rec in backend.parse_accounting(r.stdout).values():
+        state = (rec.get("State") or "").split()[0] if (rec.get("State") or "").strip() else ""
+        wd = rec.get("WorkDir") or ""
+        try:
+            ended = datetime.fromisoformat(rec.get("End") or "")
+        except ValueError:
+            continue
+        if not state or state in ACTIVE or ended < since or not _inside(wd, root):
+            continue
+        out.append({"id": rec.get("JobID", ""), "name": rec.get("JobName", ""), "state": state,
+                    "elapsed": rec.get("Elapsed", ""), "workdir_rel": _rel(root, Path(wd))})
     return out[-200:]
 
 
@@ -414,6 +482,39 @@ class Jobs:
         self.stop = threading.Event()
         self.thread: Optional[threading.Thread] = None
         self.lock = threading.Lock()
+        self.settling = threading.Lock()                # one settle read at a time
+        self.settled: List[str] = []                    # its lines ("Settled <id>: ...")
+        self.watcher.hooks.append(self.settle)
+
+    def settle(self, root: Path, rows: List[Dict[str, Any]]) -> None:
+        """The Watcher hook of the recorded runs: after a poll that succeeded, the rows `mace submit` recorded in
+        the served folder's own materials.db (never another database) whose job left the queue get their end
+        state (``run_record.settle_left_queue``, its own rule of what it touches), with the queue as this poll
+        read it (``self.own.rows``: no second squeue). It runs on a thread of its own, never in a request, under
+        the database's one-writer lock (``dbwriters.holding(db, "Settle")``): busy, this poll settles nothing."""
+        db = self.root / "materials.db"
+        if not self.own.ok or not db.is_file() or not self.settling.acquire(blocking=False):
+            return
+        from mace.queue.budget import Snapshot
+        snap = Snapshot(rows=[(str(r.get("id") or ""), str(r.get("state") or ""), str(r.get("name") or ""))
+                              for r in list(self.own.rows)])
+
+        def work():
+            try:
+                from mace.database import run_record
+
+                from . import dbwriters
+                try:
+                    with dbwriters.holding(db, "Settle"):
+                        lines = run_record.settle_left_queue(db, snapshot=snap, out=lambda line: None)
+                except dbwriters.WriterBusy:
+                    return
+                self.settled = (self.settled + lines)[-50:]
+            except Exception:  # boundary: its own thread; a failure leaves the rows to the next poll
+                pass
+            finally:
+                self.settling.release()
+        threading.Thread(target=work, name="mace-jobs-settle", daemon=True).start()
 
     def interval(self) -> int:
         try:
@@ -431,7 +532,7 @@ class Jobs:
         rows, at = self.own.get(max_age=self.interval(), fresh=refresh)
         from mace.queue.slurm_ids import own_job_ids
         own_ids = sorted(own_job_ids(login_env()))
-        man = manifests_in(self.root)
+        man = manifests_in(self.root, [x.get("workdir") for x in rows])
         folder = describe(self.root, rows, "folder", own_ids, man)
         self.last_rows.update({r["id"]: r for r in folder})
         self.watcher.update(self.root, folder) if at and self.own.ok else None
@@ -472,7 +573,7 @@ class Jobs:
                     rows, at = self.own.get(max_age=self.interval())
                     from mace.queue.slurm_ids import own_job_ids
                     folder = describe(self.root, rows, "folder", sorted(own_job_ids(login_env())),
-                                      manifests_in(self.root))
+                                      manifests_in(self.root, [x.get("workdir") for x in rows]))
                     self.last_rows.update({r["id"]: r for r in folder})
                     if self.own.ok:
                         self.watcher.update(self.root, folder)
@@ -485,7 +586,8 @@ class Jobs:
         if not self.own.available():
             return []
         rows, _ = self.own.get(max_age=POLL_DEFAULT_S)
-        return [r for r in describe(self.root, rows, "folder", [], manifests_in(self.root)) if r["state"] in ACTIVE]
+        return [r for r in describe(self.root, rows, "folder", [], manifests_in(self.root, [x.get("workdir") for x in rows]))
+                if r["state"] in ACTIVE]
 
     def deck_reason(self, path: Path) -> Optional[str]:
         """saving.JOB_STATE_PROVIDER (C19-b): why a deck of a queued or running job is not written."""
@@ -516,7 +618,8 @@ class Jobs:
     def queued_decks(self) -> Dict[str, str]:
         """{real path of a queued deck: job id} from the cached rows (C19-b)."""
         out = {}
-        for r in describe(self.root, self.own.rows, "folder", [], manifests_in(self.root)):
+        for r in describe(self.root, self.own.rows, "folder", [],
+                          manifests_in(self.root, [x.get("workdir") for x in self.own.rows])):
             if r["state"] in ACTIVE and r.get("deck_rel"):
                 out[os.path.realpath(str(self.root / r["deck_rel"]))] = r["id"]
         return out
@@ -525,19 +628,59 @@ class Jobs:
 # ------------------------------------------------------------------ cancel
 HELD_WORDS = {"budget": "queue budget full", "workflow_cap": "the workflow's max_jobs reached",
               "slurm_limit": "SLURM refused it (submit limit)"}
+_DRAIN_PATHS: Dict[str, Any] = {}           # _drain_paths' last answer: its registry key, time and paths
+
+
+def _drain_paths(budget) -> List[str]:
+    """The databases this install's drain releases from (``budget.drain_paths``, read without stamping).
+    It reads the held job scripts of each entry an earlier MACE registered, so the Jobs poll reuses it for
+    one poll interval while the registry file is unchanged."""
+    path = budget._registry_path()
+    try:
+        st = path.stat()
+        key = (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = (str(path), None, None)
+    now = time.time()
+    if _DRAIN_PATHS.get("key") == key and now - _DRAIN_PATHS.get("t", 0.0) < POLL_DEFAULT_S:
+        return list(_DRAIN_PATHS["paths"])
+    paths = budget.drain_paths()[0]
+    _DRAIN_PATHS.update(key=key, t=now, paths=list(paths))
+    return paths
 
 
 def queue_budget_view(root: Path, rows: List[Dict[str, Any]], scope: str = "folder") -> Dict[str, Any]:
     """The user-wide queue budget and the jobs held under it (this folder's,
-    or every registered database's for scope 'all'): mace queue status."""
-    out: Dict[str, Any] = {"budget": None, "limit": None, "used": None, "held": [], "held_counts": {}}
+    or, for scope 'all', those of every database this install's drain
+    releases from: the ones it registered and earlier MACE's entries whose
+    held job scripts record it): mace queue status.
+    Also the site's scheduler backend: its name, the commands its Cancel and
+    Release run as a user types them (None for MACE's local queue, whose
+    commands are internal), and, when no backend can act here, why (the
+    pane's no-scheduler note). The budget is SLURM's submit budget: only
+    under SLURM (or when no backend can act, as before)."""
+    out: Dict[str, Any] = {"budget": None, "limit": None, "used": None, "held": [], "held_counts": {},
+                           "backend": None, "commands": {"cancel": "scancel", "release": "scontrol release"},
+                           "note": None}
+    try:
+        from mace.submission.scheduler.local import user_command
+        backend, why = _scheduler(_env())
+        if backend is None:
+            out["note"] = (why or "").rstrip(".") + "." if why else None
+        else:
+            out["backend"] = backend.name
+            out["commands"] = {"cancel": user_command(backend.cancel_argv([])),
+                               "release": user_command(backend.release_argv([]))}
+    except Exception:  # boundary: the Jobs poll never fails on a backend read (SLURM's words, as before)
+        backend = None
     try:
         from mace.queue import budget
-        cfg = budget.resolve(quiet=True)
-        out.update(budget=cfg.budget, limit=cfg.limit, reserve=cfg.reserve, source=cfg.source)
-        out["used"] = sum(1 for r in rows if str(r.get("state", "")).upper() in budget.LIVE_SLURM_STATES)
+        if backend is None or backend.name == "slurm":
+            cfg = budget.resolve(quiet=True)
+            out.update(budget=cfg.budget, limit=cfg.limit, reserve=cfg.reserve, source=cfg.source)
+            out["used"] = sum(1 for r in rows if str(r.get("state", "")).upper() in budget.LIVE_SLURM_STATES)
         root = Path(root).resolve()
-        for db in budget.registered_dbs():
+        for db in _drain_paths(budget):
             if scope == "folder" and not _inside(db, root):
                 continue
             for c in budget.held_rows(db):
@@ -569,6 +712,11 @@ def held_by(state: str, reason: str) -> Optional[str]:
 def release(root: Path, ids: Sequence[str]) -> Dict[str, Any]:
     """scontrol release for the held jobs of yours among `ids`; the others with the reason."""
     env = _env()
+    backend, why = _scheduler(env)
+    if backend is None:
+        return {"released": [], "refused": [{"id": str(i), "reason": why} for i in ids]}
+    if backend.name != "slurm":
+        return _release_other(ids, backend, env)
     if not _which("scontrol", env) or not _which("squeue", env):
         return {"released": [], "refused": [{"id": str(i), "reason": "no SLURM on this machine"} for i in ids]}
     me = user()
@@ -599,7 +747,8 @@ def release(root: Path, ids: Sequence[str]) -> Dict[str, Any]:
         allowed.append(jid)
     released = []
     for jid in allowed:
-        r = _run([_which("scontrol", env), "release", jid], env, timeout=30)
+        argv = backend.release_argv([jid])
+        r = _run([_which(argv[0], env), *argv[1:]], env, timeout=30)
         if r is not None and r.returncode == 0:
             released.append(jid)
         else:
@@ -607,11 +756,50 @@ def release(root: Path, ids: Sequence[str]) -> Dict[str, Any]:
     return {"released": released, "refused": refused, "argv": ["scontrol", "release", *allowed] if allowed else None}
 
 
-def cancel(root: Path, ids: Sequence[str]) -> Dict[str, Any]:
-    """scancel for the ids that pass every check; the others with the reason."""
+def owned(root: Path, ids: Sequence[str]) -> Tuple[List[str], List[Dict[str, str]]]:
+    """The owner check of Cancel, alone: ``(allowed, refused)``, the ids MACE may cancel for you and the others
+    as ``{"id", "reason"}``, each in the order given. An id is allowed when it is a job or a task id, your
+    scheduler lists it among your own queued or running jobs, it is not a whole job array, it is not the job
+    MACE GUI runs in, and MACE's array guard (``slurm_ids.scancel_refusal``) agrees. Nothing is canceled."""
     env = _env()
+    backend, why = _scheduler(env)
+    if backend is None:
+        return [], [{"id": str(i), "reason": why} for i in ids]
+    if backend.name != "slurm":
+        rows = _rows_other(backend, env)
+        if rows is None:
+            return [], [{"id": str(i), "reason": f"{backend.label}: the queue could not be read"} for i in ids]
+        return _owned_rows(root, ids, rows)
+    if not _which("squeue", env):
+        return [], [{"id": str(i), "reason": "no SLURM on this machine"} for i in ids]
+    return _owned_slurm(root, ids, env)
+
+
+def cancel(root: Path, ids: Sequence[str]) -> Dict[str, Any]:
+    """scancel for the ids that pass every check (``owned``); the others with the reason."""
+    env = _env()
+    backend, why = _scheduler(env)
+    if backend is None:
+        return {"canceled": [], "refused": [{"id": str(i), "reason": why} for i in ids]}
+    if backend.name != "slurm":
+        return _cancel_other(root, ids, backend, env)
     if not _which("scancel", env) or not _which("squeue", env):
         return {"canceled": [], "refused": [{"id": str(i), "reason": "no SLURM on this machine"} for i in ids]}
+    allowed, refused = _owned_slurm(root, ids, env)
+    canceled = []
+    if allowed:
+        argv = backend.cancel_argv(allowed)
+        r = _run([_which(argv[0], env), *argv[1:]], env, timeout=30)
+        if r is not None and r.returncode == 0:
+            canceled = allowed
+        else:
+            msg = (r.stderr.strip() if r is not None else "scancel did not answer")[:300]
+            refused += [{"id": j, "reason": msg} for j in allowed]
+    return {"canceled": canceled, "refused": refused, "argv": ["scancel", *allowed] if allowed else None}
+
+
+def _owned_slurm(root: Path, ids: Sequence[str], env: Dict[str, str]) -> Tuple[List[str], List[Dict[str, str]]]:
+    """owned under SLURM: a fresh squeue per id (yours, then its array tasks)."""
     me = user()
     from mace.queue.slurm_ids import own_job_ids, scancel_refusal
     own_gui = own_job_ids(login_env())
@@ -643,15 +831,111 @@ def cancel(root: Path, ids: Sequence[str]) -> Dict[str, Any]:
             refused.append({"id": jid, "reason": why})
             continue
         allowed.append(jid)
+    return allowed, refused
+
+
+def _rows_other(backend, env: Dict[str, str]) -> Optional[List[Dict[str, Any]]]:
+    """The user's jobs from a backend other than slurm (one read of its own list), or None."""
+    from mace.cluster import reader
+    argv = backend.own_jobs_argv(user(), reader.SQUEUE_FORMAT)
+    exe = _which(argv[0], env)
+    r = _run([exe, *argv[1:]], env) if exe else None
+    if r is None or r.returncode != 0:
+        return None
+    return backend.parse_own_jobs(r.stdout)
+
+
+def _mine(rows: List[Dict[str, Any]], jid: str) -> List[Dict[str, Any]]:
+    return [x for x in rows if str(x.get("id", "")) == jid or str(x.get("id", "")).startswith(jid + "_")]
+
+
+def _release_other(ids: Sequence[str], backend, env: Dict[str, str]) -> Dict[str, Any]:
+    """release for a backend other than slurm (MACE's local queue, PBS): the same checks on its own list."""
+    rows = _rows_other(backend, env)
+    if rows is None:
+        return {"released": [], "refused": [{"id": str(i), "reason": f"{backend.label}: the queue could not be read"}
+                                            for i in ids]}
+    from mace.queue.slurm_ids import own_job_ids
+    own_gui = own_job_ids(login_env())
+    allowed, refused = [], []
+    for raw in ids:
+        jid = str(raw).strip()
+        if not ID_RE.match(jid):
+            refused.append({"id": jid, "reason": f"{jid} is not a job id (digits, or <array>_<task>)"})
+            continue
+        mine = _mine(rows, jid)
+        if not mine:
+            refused.append({"id": jid, "reason": f"{jid} is not one of your queued jobs"})
+            continue
+        if jid in own_gui or jid.split("_")[0] in own_gui:
+            refused.append({"id": jid, "reason": "This is the job MACE GUI runs in"})
+            continue
+        by = {held_by(str(x.get("state", "")), str(x.get("reason", ""))) for x in mine}
+        if "admin" in by:
+            refused.append({"id": jid, "reason": f"{jid} is held by an administrator; only they can release it"})
+            continue
+        if by != {"user"}:
+            refused.append({"id": jid, "reason": f"{jid} is not held"})
+            continue
+        allowed.append(jid)
+    released = []
+    for jid in allowed:
+        argv = backend.release_argv([jid])
+        r = _run([_which(argv[0], env), *argv[1:]], env, timeout=30)
+        if r is not None and r.returncode == 0:
+            released.append(jid)
+        else:
+            refused.append({"id": jid, "reason": (r.stderr.strip() if r is not None else "the release did not answer")[:300]})
+    return {"released": released, "refused": refused, "argv": backend.release_argv(allowed) if allowed else None}
+
+
+def _cancel_other(root: Path, ids: Sequence[str], backend, env: Dict[str, str]) -> Dict[str, Any]:
+    """cancel for a backend other than slurm (MACE's local queue, PBS): the same checks on its own list."""
+    rows = _rows_other(backend, env)
+    if rows is None:
+        return {"canceled": [], "refused": [{"id": str(i), "reason": f"{backend.label}: the queue could not be read"}
+                                            for i in ids]}
+    allowed, refused = _owned_rows(root, ids, rows)
     canceled = []
     if allowed:
-        r = _run([_which("scancel", env), *allowed], env, timeout=30)
+        argv = backend.cancel_argv(allowed)
+        r = _run([_which(argv[0], env), *argv[1:]], env, timeout=30)
         if r is not None and r.returncode == 0:
             canceled = allowed
         else:
-            msg = (r.stderr.strip() if r is not None else "scancel did not answer")[:300]
+            msg = (r.stderr.strip() if r is not None else "the cancel did not answer")[:300]
             refused += [{"id": j, "reason": msg} for j in allowed]
-    return {"canceled": canceled, "refused": refused, "argv": ["scancel", *allowed] if allowed else None}
+    return {"canceled": canceled, "refused": refused, "argv": backend.cancel_argv(allowed) if allowed else None}
+
+
+def _owned_rows(root: Path, ids: Sequence[str], rows: List[Dict[str, Any]]) -> Tuple[List[str], List[Dict[str, str]]]:
+    """owned under a backend other than slurm (MACE's local queue, PBS): the checks on its own list ``rows``."""
+    from mace.queue.slurm_ids import own_job_ids, scancel_refusal
+    own_gui = own_job_ids(login_env())
+    allowed, refused = [], []
+    for raw in ids:
+        jid = str(raw).strip()
+        if not ID_RE.match(jid):
+            refused.append({"id": jid, "reason": f"{jid} is not a job id (digits, or <array>_<task>)"})
+            continue
+        listed = _mine(rows, jid)
+        if not listed:
+            refused.append({"id": jid, "reason": f"{jid} is not one of your queued jobs"})
+            continue
+        if "_" not in jid and any(str(x.get("id", "")).startswith(jid + "_") for x in listed):
+            refused.append({"id": jid, "reason": f"{jid} is a job array; cancel its tasks one by one "
+                                                 "(MACE never cancels a whole array)"})
+            continue
+        if jid in own_gui or jid.split("_")[0] in own_gui:
+            refused.append({"id": jid, "reason": "This is the job MACE GUI runs in"})
+            continue
+        workdirs = [str(x.get("workdir") or "") for x in listed if x.get("workdir")]
+        why = scancel_refusal(jid, db=_db_for(root), search_dirs=[str(root)] + workdirs)
+        if why:
+            refused.append({"id": jid, "reason": why})
+            continue
+        allowed.append(jid)
+    return allowed, refused
 
 
 class _ReadOnlyDb:

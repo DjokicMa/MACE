@@ -187,6 +187,21 @@ def _abbrev(path: Optional[str]) -> Optional[str]:
     return "~" + path[len(home):] if path.startswith(home + "/") else path
 
 
+def _scheduler_word() -> Optional[str]:
+    """The site's scheduler as ``[scheduler] backend`` names it (``auto``
+    resolved here): the one MACE submits to, or the one the site sets when it
+    cannot act on this machine; None when the settings cannot be read."""
+    from mace.submission import scheduler
+    try:
+        try:
+            return scheduler.for_site().name
+        except scheduler.SchedulerUnavailable:
+            from mace.submission import site as site_mod
+            return getattr(site_mod.load(), "scheduler", None) or None
+    except Exception:  # boundary: the capabilities answer never fails on the scheduler's name
+        return None
+
+
 def _shell_path(p: str) -> str:
     """A path for a command to copy: quoted, with a leading ``~/`` left
     outside the quotes so the shell still expands it."""
@@ -295,6 +310,11 @@ def get(handler, route: str, query_args) -> None:
         from mace.cluster import software
         caps["module_system"] = software.module_system()
         caps["software"] = software.available() and _loopback(handler)
+        # the tabs this site can fill: the node, limit and start views read SLURM (its routes answer 503 here
+        # without it); Storage reads the quota tools or df everywhere
+        caps["views"] = (["overview", "nodes", "fit", "storage", "limits"] if svc.slurm else ["storage"]) + \
+            (["software"] if caps["software"] else [])
+        caps["scheduler"] = _scheduler_word()
         return handler._json(caps)
     if route in ("overview", "nodes", "reservations", "limits", "jobs") and not svc.slurm:
         return handler._json({"error": views.NO_SLURM, "no_slurm": True}, 503)

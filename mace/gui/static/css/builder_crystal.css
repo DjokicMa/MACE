@@ -1,0 +1,93 @@
+/* Build Crystal (js/lazy/builder_crystal.js): the sections of the form, the lattice grid, the atom table and the
+ * special-position list, on the builder frame's classes (builders.css, builder_preview.css). Tokens only. */
+dialog.builder-dialog.bc-dialog.bp-wide { width: min(980px, calc(100vw - 32px)); }
+.bc-body.bp-split { grid-template-columns: minmax(400px, 1.3fr) minmax(320px, 1fr); }
+.bc-form { gap: var(--s-2); }
+.bc-sec { display: grid; gap: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border); min-width: 0; }
+.bc-sec:first-child { border-top: 0; padding-top: 0; }
+.bc-sec :is(h3, h4) { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.bc-sec-h { display: flex; align-items: center; gap: var(--s-3); }
+.bc-sec-h :is(h3, h4) { flex: 1 1 auto; }
+.bc-group { display: flex; gap: var(--s-2); min-width: 0; }
+.bc-group .bc-filter { flex: 0 0 9em; min-width: 0; height: var(--h-control); }
+.bc-group .bc-sg { flex: 1 1 auto; min-width: 0; height: var(--h-control); }
+.bc-lat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2) var(--s-3); }
+/* a, b and c on one line whatever lines a fixed field adds under it (rows at the top, U-061) */
+.bc-lf { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); align-items: center; align-content: start; column-gap: var(--s-1); font-size: var(--fs-sm); color: var(--text-2); }
+.bc-lf .unit-in { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
+.bc-lf .unit-in input { flex: 1; min-width: 0; height: var(--h-control); }
+.bc-lf input[readonly] { color: var(--text-2); background: var(--surface-2); border-style: dashed; }
+.bc-lf .bc-why { grid-column: 2; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-lf .bld-field-refusal, .bc-sec > .bld-field-refusal { grid-column: 1 / -1; }
+.bc-atoms { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.bc-atoms th { text-align: left; font-weight: 500; color: var(--text-2); font-size: var(--fs-xs); padding: 0 var(--s-1) var(--s-1); }
+.bc-atoms td { padding: 2px var(--s-1); vertical-align: middle; }
+.bc-atoms tr[aria-selected="true"] td { background: var(--accent-soft); }
+.bc-atoms tr[aria-selected="true"] td:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.bc-atoms tr[aria-selected="true"] td:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.bc-atoms .bc-xyz { width: 5.6em; height: var(--h-control); font-family: var(--font-mono); text-align: right; }
+.bc-atoms .bc-xyz[readonly] { color: var(--text-2); background: var(--surface-2); border-style: dashed; }
+.bc-atoms .bc-at, .bc-atoms .bc-n { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
+.bc-add { justify-self: start; }
+.bc-pos { max-height: 168px; }
+.bc-pos li b { min-width: 3.2em; font-family: var(--font-mono); font-weight: 600; }
+.bc-pos li .bc-ss { min-width: 4.5em; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-2); }
+.bc-pos li:focus-visible, .bc-sub-list li:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.bc-lower { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.bc-subs { display: grid; gap: var(--s-2); }
+.bc-subs[hidden] { display: none; }
+.bc-sub-filter { height: var(--h-control); max-width: 14em; }
+.bc-sub-list { max-height: 168px; }
+.bc-sub-list li b { min-width: 2.4em; font-family: var(--font-mono); }
+.bc-adv summary { cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); }
+.bc-adv .bld-row { margin-top: var(--s-2); }
+.bc-adv input { width: 8em; }
+/* Show all positions: the frame's switch (builder_preview.css), here in the form */
+.bc-all { display: inline-flex; align-items: center; gap: var(--s-2); cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); }
+.bc-all input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: var(--border-strong); position: relative;
+  cursor: pointer; margin: 0; flex: none; transition: background var(--dur-2) var(--ease); }
+.bc-all input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--e1); transition: transform var(--dur-2) var(--ease); }
+.bc-all input:checked { background: var(--accent); }
+.bc-all input:checked::after { transform: translateX(12px); }
+.bc-all input:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+@media (max-width: 899px) {
+  dialog.builder-dialog.bc-dialog.bp-wide { width: min(560px, calc(100vw - 32px)); }
+  .bc-body.bp-split { grid-template-columns: minmax(0, 1fr); }
+  .bc-group .bc-filter { flex-basis: 6em; }
+}
+/* Reduce Symmetry (js/lazy/builder_reduce.js): the group found, the subgroup list and the orientation (the kind's
+ * own select and number stay the values and are not shown), the list's filter and muted line, the site readout */
+.br-dialog .sf-field[data-key="reduce.group"], .br-dialog .sf-field[data-key="reduce.variant"] { display: none; }
+/* Repeat: three multiples; the kind's own 3 × 3 field stays the value and shows under Matrix */
+.br-dialog .sf-field[data-key="reduce.repeat"] .sf-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.br-dialog .sf-field[data-key="reduce.repeat"] .sf-grid { display: none; flex: 0 1 204px; }
+.br-dialog .sf-field[data-key="reduce.repeat"].br-matrix .sf-grid { display: grid; }
+.br-dialog .sf-field[data-key="reduce.repeat"].br-matrix .br-rep { display: none; }
+.br-dialog .br-rep { flex: none; flex-wrap: nowrap; }
+.br-dialog .br-rep input[type="number"] { flex: 0 0 56px; width: 56px; height: var(--h-control); text-align: right; font-family: var(--font-mono); }
+.br-orient { grid-template-columns: 172px minmax(0, 1fr); }
+.br-orient[hidden] { display: none; }
+.br-orient select { justify-self: start; min-width: 8em; }
+.br-head { display: grid; gap: var(--s-2); }
+.br-found { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.br-found b { color: var(--text); font-weight: 600; }
+.br-to { align-items: start; }
+.br-pick { display: grid; gap: var(--s-2); min-width: 0; }
+.br-filter { height: var(--h-control); max-width: 14em; }
+.br-list { max-height: 196px; }
+.br-list li b { min-width: 2.4em; font-family: var(--font-mono); }
+.br-list li[aria-disabled="true"] { color: var(--text-3); cursor: default; }
+/* a row that changes the cell: its tag beside the index, its cell line under the symbol (cut with an ellipsis; the
+ * whole line is its title) */
+.br-list li .sub, .bc-sub-list li .sub { flex: none; white-space: nowrap; }
+.br-list li .bld-term, .bc-sub-list li .bld-term { flex: 1 1 auto; }
+.br-list li .bld-term > span:first-child, .bc-sub-list li .bld-term > span:first-child { display: flex; gap: var(--s-3); }      /* the number's column, as a one-line row's */
+.br-list li .br-cell, .bc-sub-list li .br-cell { flex: 1 1 auto; }
+/* a row's cell change wraps to a second line, never cut at the dialog's width (U-064) */
+.br-list li .bld-term .sub.br-cell, .bc-sub-list li .bld-term .sub.br-cell { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.br-list li .br-tag, .bc-sub-list li .br-tag { color: var(--accent); }
+.br-list li:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.br-ref[hidden] { display: none; }
+.br-sites { margin: 0; font-size: var(--fs-sm); font-family: var(--font-mono); color: var(--text); }
+.br-sites:empty, .br-change:empty { display: none; }

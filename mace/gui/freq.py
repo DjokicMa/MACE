@@ -80,6 +80,35 @@ def parse_job(ctx=None, path: str = "", start: int = 0, end: int = 0, tmpdir: Op
             "born": born}
 
 
+def stored(path, db=None) -> Optional[Dict[str, Any]]:
+    """parse_job's result for a FREQ output that is gone, from the normal modes materials.db stored at extraction
+    (mace.database.arrays.stored_modes; ``db``: that database, None the nearest beside or above ``path``, "none"
+    none): the same modes and displacements, "source" "database". The arrays hold no more of the output's text:
+    "gamma" is None (not known), "classical" and "born" False (not known to be printed). None without them."""
+    import numpy as np
+    if isinstance(db, str) and db.lower() == "none":
+        return None
+    from mace.database import arrays
+    got = arrays.stored_modes(path, db)
+    if got is None:
+        return None
+    return {"modes": got["modes"], "section_bytes": 0, "gamma": None, "classical": False, "born": False,
+            "displacements": {k: np.asarray(v, dtype=np.float32) for k, v in got["displacements"].items()},
+            "source": "database"}
+
+
+def read_modes(path, db=None, tmpdir: Optional[str] = None) -> Dict[str, Any]:
+    """The normal modes of the FREQ output ``path``: parse_job's of the whole file when it is there, else the
+    ones the database stored (``stored``). Raises FileNotFoundError with neither."""
+    p = Path(path)
+    if p.is_file():
+        return {**parse_job(None, path=str(p), start=0, end=p.stat().st_size, tmpdir=tmpdir), "source": "file"}
+    got = stored(p, db)
+    if got is None:
+        raise FileNotFoundError(f"{p.name} is not here and no database stores its normal modes")
+    return got
+
+
 from mace.constants import BOHR_TO_ANGSTROM as BOHR  # noqa: E402
 
 

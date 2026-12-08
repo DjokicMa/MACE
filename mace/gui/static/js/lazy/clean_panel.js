@@ -3,7 +3,7 @@
  * The viewport shows the proposal with the original as a 30% ghost and arrows
  * from each atom to where it goes; the summary reads "max shift 0.012 Å ·
  * RMS 0.004 Å · 6 bonds changed · group Fm-3m → Fm-3m · converged in 41
- * steps". Accept (Enter) is one undo step "Clean Geometry"; Discard (Esc,
+ * steps". Apply (Enter) is one undo step "Clean Geometry"; Discard (Esc,
  * Cancel, Mod+Z, closing) leaves none.
  *
  * Methods (GET /api/clean/methods): Springs (the default: the spring model,
@@ -106,7 +106,7 @@ export function open(H) {
   }
 
   return openBuilder(H, {
-    id: "clean", title: "Clean Geometry", route: "clean", results: [], defaultResult: "inplace", primary: "Accept", debounce: 400,
+    id: "clean", title: "Clean Geometry", route: "clean", results: [], defaultResult: "inplace", primary: "Apply", debounce: 400,
     render(host, api) {
       const meta = docMeta(api), hints = meta.hints || {}, deck = meta.deck || {};
       const q = hints.charge !== undefined && hints.charge !== null ? String(hints.charge) : (deck.charge_records && deck.charge_records.length ? "" : "0");
@@ -220,7 +220,7 @@ export function open(H) {
         lines.push(`<p data-k="summary">${esc(r.summary)}</p>`);
         for (const w of r.warnings || []) lines.push(`<p class="warn" data-k="warning">${esc(w)}</p>`);
         if (r.starting_geometry_note) lines.push(`<p class="warn" data-k="opt-next">${esc(r.starting_geometry_note)}</p>`);
-        if (r.citation) lines.push(`<p class="insp-hint" data-k="citation">Cite: ${esc(r.citation.split("\n")[0])}… <button type="button" class="tb-btn-text" data-k="copy-cite">Copy citation</button></p>`);
+        if (r.citation) lines.push(`<p class="insp-hint" data-k="citation">Cite: ${esc(r.citation.split("\n")[0])}… <button type="button" class="tb-btn-text" data-k="copy-cite">Copy Citation</button></p>`);
         ro = lines.join("");
       } else ro = kind === "springs" ? "<p>…</p>" : "<p class=\"insp-hint\">Press Run to start (GFN-FF and ML runs take a minute or more)</p>";
       return { params: p, n: api.structure().numbers.length, readout: ro, blocked: !prop };

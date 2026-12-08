@@ -99,6 +99,7 @@ bind("#e-supercell", () => {
 });
 bind("#e-primitive", () => window.__mace.run("build.transform", { kind: "primitive" }));
 bind("#e-symmetrize", () => window.__mace.run("build.symmetrize"));
+bind("#e-reduce", () => window.__mace.run("build.crystal.reduce"));
 bind("#e-settol", () => ed() && E().editing.setSymprec(ed(), num("#e-symprec")));
 $("#e-locked") && $("#e-locked").addEventListener("change", (e) => {
   const d = ed();

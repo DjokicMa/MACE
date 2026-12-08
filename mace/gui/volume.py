@@ -34,10 +34,17 @@ def _engine():
 
 
 def read(path: str, skip_vacuum: bool = False):
-    """CubeFile, its progress prints kept out of the server's log."""
-    E = _engine()
-    with contextlib.redirect_stdout(io.StringIO()):
-        c = E.CubeFile(str(path), skip_vacuum_detection=skip_vacuum)
+    """CubeFile, its progress prints kept out of the server's log. A cube file that is gone: the grid materials.db
+    stored for it at extraction (mace.database.arrays.stored_cubefile: the same reading after the file's), its
+    ``source`` "database"."""
+    c = None
+    if not Path(path).is_file():
+        from mace.database import arrays
+        c = arrays.stored_cubefile(path, skip_vacuum=skip_vacuum)
+    if c is None:
+        E = _engine()
+        with contextlib.redirect_stdout(io.StringIO()):
+            c = E.CubeFile(str(path), skip_vacuum_detection=skip_vacuum)
     from .filekind import cube_type
     token = cube_type(Path(path).name)
     if token == "orbital":
@@ -324,7 +331,8 @@ def payload(c, path: Path, quality: str = "medium", name: Optional[str] = None, 
             "quality": quality, **meta, "lattice": lat.round(8).tolist(), "periodic": any(_periodic_axes(c)),
             "atoms": atoms, "stats": stats(c, path), "level": default_level(c), "nbytes": int(g.nbytes),
             "pbc": _periodic_axes(c), "box": grid_box(c),
-            "comment": [c.comment1[:200], c.comment2[:200]]}, g
+            "comment": [c.comment1[:200], c.comment2[:200]],
+            **({"source": "database"} if getattr(c, "source", None) == "database" else {})}, g
 
 
 # ---------------------------------------------------------------- pool jobs
@@ -336,7 +344,22 @@ def load_job(ctx=None, path: str = "", quality: str = "medium", points=None, ups
         ctx.check()
         ctx.progress(0.7, "Statistics on the full grid")
     meta, g = payload(c, Path(path), quality, points=points, upsample=upsample)
+    pair = pato_pair_meta(path)
+    if pair:
+        meta["pair"] = pair
     return {"meta": meta, "grid": g.tobytes()}
+
+
+def pato_pair_meta(path) -> Optional[Dict[str, str]]:
+    """The difference density's pair a cube belongs to (related.pato_pair), as the names of the two files in the
+    cube's folder: ``scf`` the SCF density, ``pato`` the superposition of atomic densities, ``role`` which of the
+    two this cube is. The Volume document's Difference… starts from SCF − PATO. None for any other cube."""
+    from . import related
+    found = related.pato_pair(path)
+    if not found:
+        return None
+    scf, pato = found
+    return {"scf": scf.name, "pato": pato.name, "role": "pato" if Path(path).name == pato.name else "scf"}
 
 
 def slice_job(ctx=None, path: str = "", axis: str = "c", index: int = 0, paths: Sequence[str] = (),
@@ -666,7 +689,7 @@ def plane_route(handler, query):
         p = S._cube_path(st, q("path"))
         job["path"] = str(p)
         title = f"Plane of {p.name}"
-    t = st.tasks.submit("volume", title, "volume.plane", job, client=handler.headers.get("X-Mace-Client"), quiet=True)
+    t = st.tasks.submit("volume", title, "volume.plane", job, client=handler.headers.get("X-Mace-Client"))
     return gui_tasks.answer(handler, st.tasks, t, 120)
 
 

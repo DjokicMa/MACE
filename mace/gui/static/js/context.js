@@ -9,6 +9,7 @@
  * is the fallback (and serves the keyboard). */
 import { openAt } from "./menus.js";
 import { CONTEXT } from "./actions.js";
+import { registry } from "./commands.js";
 
 const HIT_PX = 14, MAX_HIT_ATOMS = 4000;
 let hooks = null, viewerHandled = 0;
@@ -38,7 +39,7 @@ export function initContext(h) {
     if (file) {
       e.preventDefault();
       const { x, y } = pointOf(e, file);
-      openAt(CONTEXT.explorer, x, y, "Explorer menu", { path: file.dataset.path });
+      openAt(explorerItems(file.dataset.path), x, y, "Explorer menu", { path: file.dataset.path });
     }
     const folder = e.target.closest && e.target.closest("#file-list .folder[data-dir]");
     if (folder) {
@@ -47,6 +48,26 @@ export function initContext(h) {
       openAt(CONTEXT.folder, x, y, "Folder menu", { dir: folder.dataset.dir });
     }
   });
+}
+
+/* The Explorer's menu for a file: without the commands that can never apply to its kind (a command's `kinds`:
+ * the file kinds it can ever act on; none: every kind). It acts on the file, or on the Explorer's picks when the
+ * file is one of them: a command stays when one of those files is of its kinds. What applies but not now stays,
+ * grayed with its reason; the menu bar and the palette still list every command. */
+function explorerItems(path) {
+  const M = window.MACE, kindOf = (p) => (M && M.fileByPath && M.fileByPath(p) ? M.fileByPath(p).kind : "");
+  const picked = [...((M && M.state && M.state.selected) || [])];
+  const kinds = new Set((picked.includes(path) ? picked : [path]).map(kindOf).filter(Boolean));
+  if (!kinds.size) return CONTEXT.explorer;
+  const out = [];
+  for (const it of CONTEXT.explorer) {
+    const c = typeof it === "string" && it !== "-" ? registry.get(it) : null;
+    if (c && c.kinds && !c.kinds.some((k) => kinds.has(k))) continue;
+    if (it === "-" && (!out.length || out[out.length - 1] === "-")) continue;
+    out.push(it);
+  }
+  while (out[out.length - 1] === "-") out.pop();
+  return out;
 }
 
 /* A keyboard-opened menu has no pointer position: the element's center. */
@@ -94,7 +115,7 @@ export function openForFocus() {
   const tab = el.closest(".doc-tab");
   const wrap = el.closest(".viewer-wrap");
   const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
-  if (file) { openAt(CONTEXT.explorer, x, r.bottom, "Explorer menu", { path: file.dataset.path }); return true; }
+  if (file) { openAt(explorerItems(file.dataset.path), x, r.bottom, "Explorer menu", { path: file.dataset.path }); return true; }
   if (tab) { openAt(CONTEXT.tab, x, r.bottom, "Tab menu", { docId: Number(tab.dataset.doc) }); return true; }
   if (wrap) {
     const h = hooks.hovered();
@@ -112,5 +133,6 @@ export function openForFocus() {
 export const contextAt = (x, y) => openViewport(hit(x, y), x, y);
 export function contextFor(kind, args, x = 200, y = 200) {
   const label = { atom: "Atom menu", empty: "Viewport menu", explorer: "Explorer menu", tab: "Tab menu", folder: "Folder menu" }[kind];
-  return openAt(CONTEXT[kind], x, y, label, args || null);
+  const items = kind === "explorer" && args && args.path ? explorerItems(args.path) : CONTEXT[kind];
+  return openAt(items, x, y, label, args || null);
 }

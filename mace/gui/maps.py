@@ -1,5 +1,6 @@
 """2D maps from a properties run's fort.25 (plan E6): ECHG charge (and spin)
-density, POTM and CLAS potentials, written as "MAPN" blocks.
+density, POTM and CLAS potentials, written as "MAPN" blocks; materials.db stores
+them (the map arrays, mace.database.arrays.stored_map) for a run whose file is gone.
 
 The layout is CRYSTAL's (manual, Appendix D, "CLAS - ECHG - POTM - EMDPDM"),
 in fixed-width fields (numbers can touch: "1.10358E-03-8.01115E-02"):
@@ -100,6 +101,10 @@ def read_f25(path: Path, max_values: int = 4_000_000) -> List[Dict[str, Any]]:
 
 # the units in plot markup (mace.utils.plot_labels)
 _KEYWORD_LABEL = {"POTM": ("Electrostatic potential", _L.unit("Ha/e")), "CLAS": ("Classical potential", _L.unit("Ha/e"))}
+# POTM with IDER 1 (manual p. 353): five blocks, the potential, its three first derivatives and the field's modulus
+# ("ELECTROSTATIC POTENTIAL FIRST DERIVATIVES (X,Y,Z)", "FIELD MODULUS": CRYSTAL23 on HPCC, 0D to 3D), in a.u.
+_FIELD_UNIT = f"Ha e<sup>{_L.MINUS}1</sup> bohr<sup>{_L.MINUS}1</sup>"
+_POTM_FIELD = (("∂V/∂x", _FIELD_UNIT), ("∂V/∂y", _FIELD_UNIT), ("∂V/∂z", _FIELD_UNIT), ("Field modulus |∇V|", _FIELD_UNIT))
 
 
 def map_kinds(f25: Path) -> List[Dict[str, str]]:
@@ -130,8 +135,10 @@ def map_kinds(f25: Path) -> List[Dict[str, str]]:
             elif ln.lstrip().startswith("TTTTTTTTTT"):
                 parts = ln.split()
                 key = parts[1] if len(parts) > 1 else ""
-                for s in slots[open_from:]:
+                group = slots[open_from:]
+                for j, s in enumerate(group):
                     s["keyword"] = key
+                    s["index"], s["count"] = j, len(group)
                 open_from = len(slots)
     return slots
 
@@ -141,20 +148,31 @@ def _label(kinds: List[Dict[str, str]], k: int, n: int):
         kw = kinds[k]["keyword"]
         if kw == "ECHG":
             return ("Spin density", _L.unit("e/bohr3")) if kinds[k]["density"] == "spin" else ("Charge density", _L.unit("e/bohr3"))
+        if kw == "POTM" and kinds[k].get("count") == 1 + len(_POTM_FIELD) and kinds[k].get("index"):
+            return _POTM_FIELD[kinds[k]["index"] - 1]
         if kw in _KEYWORD_LABEL:
             return _KEYWORD_LABEL[kw]
     # no properties output beside it: CRYSTAL's fort.25 does not say what a map is
     return ("2D map" if n == 1 else f"Map {k + 1}"), "a.u."
 
 
-def map_payload(path: Path) -> Dict[str, Any]:
+def map_payload(path: Path, db=None) -> Dict[str, Any]:
     """The plot's data: each map's values on its in-plane axes (x along the rows' direction, y at the
     angle COSXY gives), the corner labels A, B, C and the extremes. Each map is named by the
-    properties output beside it (map_kinds); without one it is "Map k"."""
-    blocks = read_f25(path)
+    properties output beside it (map_kinds); without one it is "Map k". A file that is gone is read
+    from the arrays materials.db stored (``db``, else the nearest beside or above it: ``source``)."""
+    source = "file"
+    if Path(path).is_file():
+        blocks = read_f25(path)
+        kinds = map_kinds(path)
+    else:
+        from mace.database import arrays as A
+        stored = A.stored_map(path, db)
+        if stored is None:
+            raise FileNotFoundError(f"{Path(path).name} is not here and no database stores its maps")
+        blocks, kinds, source = stored["blocks"], stored["kinds"], "database"
     if not blocks:
         raise ValueError(f"{Path(path).name} holds no 2D map (MAPN block)")
-    kinds = map_kinds(path)
     out = []
     for k, b in enumerate(blocks):
         flat = [v for col in b["values"] for v in col]
@@ -168,5 +186,5 @@ def map_payload(path: Path) -> Dict[str, Any]:
                     "values": b["values"], "min": min(flat), "max": max(flat), "A": b["A"], "B": b["B"], "C": b["C"],
                     "ldim": b["ldim"]})
     units = {m["unit"] for m in out}
-    return {"name": Path(path).name, "maps": out, "unit": units.pop() if len(units) == 1 else "a.u.",
+    return {"name": Path(path).name, "maps": out, "unit": units.pop() if len(units) == 1 else "a.u.", "source": source,
             "named_by": "output" if kinds else None}

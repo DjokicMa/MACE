@@ -1,0 +1,29 @@
+/* Sketch Molecule… (lazy/builder_sketch.js): the sketch area at the head of the form column, Ketcher's frame or the
+ * Molfile or SMILES box; colors through tokens only. */
+dialog.builder-dialog.bp-wide.bsk-dialog[open] { width: min(1180px, calc(100vw - 32px)); }
+.bsk-dialog .bld-body.bp-split { grid-template-columns: minmax(420px, 1.7fr) minmax(300px, 1fr); }
+.bsk-area { display: grid; gap: var(--s-2); min-width: 0; }
+.bsk-head { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; font-size: var(--fs-sm); color: var(--text-2); }
+.bsk-title { font-weight: 600; color: var(--text); }
+.bsk-gap { flex: 1 1 auto; }
+.bsk-paste[hidden], .bsk-line[hidden], .bsk-refusal[hidden] { display: none; }
+.bsk-stage:empty { display: none; }
+.bsk-frame { display: block; width: 100%; height: clamp(320px, 56vh, 560px); border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--surface); }
+.bsk-line { margin: 0; padding: var(--s-2) var(--s-3); border: 1px dashed var(--border-strong); border-radius: var(--r-md); color: var(--text-2);
+  font-size: var(--fs-sm); }
+.bsk-line.bsk-busy { color: var(--text); }
+.bsk-refusal { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
+.bsk-carried { display: none !important; }
+.builder-dialog textarea.bsk-box, #bsk-paste-dlg textarea.bsk-box { width: 100%; min-height: 9em; resize: vertical; font-family: var(--font-mono);
+  font-size: var(--fs-xs); white-space: pre; overflow: auto; }
+.bsk-paste-label { display: block; margin-bottom: var(--s-2); color: var(--text-2); font-size: var(--fs-sm); }
+.bsk-kv { border-collapse: collapse; margin: var(--s-2) 0; }
+.bsk-kv td { padding: 2px var(--s-3) 2px 0; vertical-align: top; text-align: left; }
+.bsk-kv td:first-child { color: var(--text-2); white-space: nowrap; }
+.bsk-note { margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+@media (max-width: 899px) {
+  .bsk-dialog .bld-body.bp-split { grid-template-columns: minmax(0, 1fr); }
+  .bsk-dialog .bld-body.bp-split > .bsk-area { order: -1; }          /* one column: the drawing first, then its 3D */
+  .bsk-frame { height: clamp(300px, 50vh, 460px); }
+}

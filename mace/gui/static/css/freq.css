@@ -10,6 +10,7 @@
 .fv-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); min-width: 0; }
 .fv-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fv-mode { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.fv-flag:not([hidden]) { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--warning); box-shadow: inset 3px 0 0 var(--warning); background: var(--surface); font-size: var(--fs-sm); overflow-wrap: anywhere; }   /* plot_note: a nonstationary FREQ */
 .fv-play kbd { font: 500 var(--fs-xs)/1 var(--font-mono); }
 .fv-view { position: relative; isolation: isolate; flex: 1; min-height: 0; }
 /* the view fills what the head leaves, however little (the structure views' 280 px floor would overflow it) */
@@ -19,7 +20,8 @@
 .fv-msg[hidden] { display: none; }
 /* the modes table (bottom panel) */
 .fm { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.fm-spec { flex: none; width: 100%; height: 80px; }
+/* the IR and Raman sticks (80 px) over their wavenumber axis (20 px) */
+.fm-spec { flex: none; width: 100%; height: 100px; }
 .fm-spec .axis { stroke: var(--border-strong); }
 .fm-spec .ir { stroke: var(--plot-10); stroke-width: 2; }
 .fm-spec .ra { stroke: var(--plot-1); stroke-width: 2; }
@@ -42,7 +44,7 @@
 .fm-spec[data-plot-preset="presentation"] .lab { font-size: 13px; }
 .fm-grid { flex: 1; min-height: 0; overflow: auto; font-size: var(--fs-sm); outline: none; }
 .fm-grid:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.fm-head, .fm-row { display: grid; grid-template-columns: 52px 92px 74px 88px 88px minmax(80px, 1fr); align-items: center; height: 26px; padding: 0 var(--s-3); }
+.fm-head, .fm-row { display: grid; grid-template-columns: 52px 92px 74px 104px 148px minmax(80px, 1fr); align-items: center; height: 26px; padding: 0 var(--s-3); }
 .fm-head { position: sticky; top: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); font-weight: 600; color: var(--text-2); z-index: 1; }
 .fm-row { border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: default; }
 .fm-row:hover { background: var(--surface-2); }

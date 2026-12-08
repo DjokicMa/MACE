@@ -8,10 +8,11 @@
  *            --non-interactive --elastic-settings JSON (mace/gui/mechanics_routes.py)
  *   8        mace opt2d12 --out-file PARENT.out --calc-type PHONOPY --non-interactive
  *            --dim N N N ... (phonopy_routes.py)
- * What the runs give is read under Analysis: Mechanical Properties Results
+ * What the runs give is read under Analysis: Results
  * (mace analyze elastic) and Phonons with Phonopy (forces, then mace analyze
  * phonopy). One form per document and entry, kept while the page is open. */
 import { val } from "../lazy/mx_util.js";
+import * as TIER from "./section_tier.js";
 
 /* in opt2d12's menu order (Crystal_d12/d12_interactive.py, get_calculation_type).
  * Their numbers, groups and what the file needs: setup/schema calc_groups (mace/workflow/common/constants.py) */
@@ -47,7 +48,7 @@ const FIELDS = [
   ["temperat", "Temperatures (TEMPERAT)", "triple", "N Tmin Tmax (N ≥ 50): 50 10 300"],
   ["scelphono", "Phonon supercell (SCELPHONO)", "triple", "2 2 2 (empty: Γ only)"],
   ["neglefre", "Leave out frequencies (NEGLEFRE)", "triple", "cm⁻¹, space separated"],
-  ["cphf_dynamic", "Wavelengths (DYNAMIC)", "triple", "1 589, or NSTEPS FIRST LAST (nm); pure LDA/GGA only"],
+  ["cphf_dynamic", "Wavelengths (DYNAMIC)", "triple", "1 589 or NSTEPS FIRST LAST", "nm; pure LDA/GGA only"],
   ["damping", "Damping, Ha (DAMPING)", "float", "0.001-0.003"],
   ["histdiis", "DIIS history (HISTDIIS)", "int", "all cycles"],
   ["seledir", "Iterations per direction (SELEDIR)", "triple", "NX NY NZ"],
@@ -61,6 +62,14 @@ const FLAGS = [["preoptgeom", "Pre-optimize first (PREOPTGEOM)"], ["hessnum2", "
   ["fourth", "Second hyperpolarizability γ (FOURTH)"], ["nodiis", "No DIIS (NODIIS)"], ["diisallk", "DIIS at every k point (DIISALLK)"],
   ["print", "Extended printing (PRINT, recommended)"]];
 const LISTS = ["range", "prange", "vrange", "broyden", "temperat", "scelphono", "neglefre", "cphf_dynamic", "seledir"];
+/* Basic: the module's own questions, the ones mace opt2d12 asks for it (d12_calc_elastic.configure_elastic: the mode,
+ * NUMDERIV/STEPSIZE and the relaxation, the pressure, DYNAMIC, RANGE/PRANGE, STEP/POINTS/TEMPERAT/SCELPHONO,
+ * THIRD/FOURTH, HESSNUM2, PREOPTGEOM, PRINT; TOLALPHA for PIEZOCP); the rest Advanced (AUD-CRY-TIERS §2, "Module
+ * rest": asked through --elastic-settings only), behind the form's Basic / Advanced switch. Layout only: the
+ * --elastic-settings JSON the form sends is unchanged. */
+const MODULE_BASIC = new Set(["numderiv", "stepsize", "relax", "pressure", "dynamic", "range", "prange", "qstep", "points",
+  "temperat", "scelphono", "cphf_dynamic", "third", "fourth", "hessnum2", "preoptgeom", "print"]);
+const basicIn = (key, mode) => MODULE_BASIC.has(key) || (key === "tolalpha" && mode === "PIEZOCP");
 const VOIGT = ["xx", "yy", "zz", "yz", "xz", "xy"];
 // the same fields in the workflow builder's ELASTIC, EOS, QHA and CPHF steps (lazy/workflow_dialog.js)
 export { FIELDS as MODULE_FIELDS, FLAGS as MODULE_FLAGS, LISTS as MODULE_LISTS, VOIGT as MODULE_VOIGT };
@@ -83,8 +92,31 @@ export function formFor(S, U, d, calc) {
 export function forget(docId) { for (const k of [...forms.keys()]) if (k.startsWith(`${docId}:`)) forms.delete(k); }
 
 const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+// the help line under the row's default line, its own line (as Setup's rows, panel.js helpLine): never beside it
+const helpLine = (esc, hint) => `<span class="su-h su-ro-h sf-meta"${hint ? "" : " hidden"}>${esc(hint)}</span>`;
 const row = (esc, id, label, ctl, hint = "") => `<div class="su-row su-mod-row"><label class="su-l" for="${id}">${esc(label)}</label>
-  <div class="su-ctl">${ctl}</div><div class="su-meta"><span class="su-h">${esc(hint)}</span></div></div>`;
+  <div class="su-ctl">${ctl}</div>${helpLine(esc, hint)}</div>`;
+
+/** A list whose longest entry is wider than its control column goes under its label at the row's full width (as the
+ * QE and LAMMPS forms' lists, schema_form.js fitLists): the module rows' lists ("Optimize atoms in each strained
+ * cell (default)") are drawn whole. Measured in the list's own font once the form is in the page. */
+let fitCtx = null;
+function fitRows(box) {
+  requestAnimationFrame(() => {
+    if (!box.isConnected) return;
+    fitCtx = fitCtx || document.createElement("canvas").getContext("2d");
+    for (const r of box.querySelectorAll(".su-mod-row")) {
+      const s = r.querySelector(":scope > .su-ctl > select");
+      if (!s || !s.options.length) continue;
+      const cs = getComputedStyle(s);
+      fitCtx.font = cs.font;
+      const need = Math.max(...[...s.options].map((o) => fitCtx.measureText(o.text).width)) + 28
+        + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const label = r.classList.contains("su-wide") ? 140 : (r.querySelector(".su-l") || {}).offsetWidth + 12 || 144;
+      r.classList.toggle("su-wide", need > r.clientWidth - label + 1);
+    }
+  });
+}
 
 /** Step 3 of an entry: its button, the state line, the command, the log and what comes next. */
 function writePart(U, verb, button) {
@@ -123,19 +155,19 @@ function elasticForm(S, U, d, calc) {
     settings.innerHTML = (own ? "" : row(esc, id("mode"), "Module", `<select id="${id("mode")}" data-mf="mode">${subs.map((m, i) =>
       `<option value="${esc(m.mode)}">${i + 1} - ${esc(m.title)}</option>`).join("")}</select>`)) +
       `<p class="su-note su-mod-what" data-mk="what"></p><div data-mk="fields"></div>
-      ${row(esc, id("output_dir"), "Output folder", `<input id="${id("output_dir")}" data-mo="output_dir" spellcheck="false" placeholder="next to the parent">`)}
+      ${row(esc, id("output_dir"), "Output folder", `<input id="${id("output_dir")}" data-mo="output_dir" spellcheck="false" placeholder="beside the parent">`)}
       <p class="su-note">${U.icon("info")}<span>The deck keeps the parent's functional, basis, spin and SCF settings; SCF TOLDEE is kept at 8 or
         tighter (the modules' own threshold). Two-component (SOC) parents are refused: these modules optimize strained cells.
-        Read the finished run with Analysis › Mechanical Properties Results.</span></p>`;
+        Read the finished run with Analysis › Results.</span></p>`;
     const sel = settings.querySelector('[data-mf="mode"]');
     const mode = () => (own ? calc : sel.value);
-    const fieldHtml = ([key, label, kind, ph], m) => {
+    const fieldHtml = ([key, label, kind, ph, help], m) => {
       const fid = id(`f-${key}`);
       if (m === "CPHF" && key === "maxcycle") { label = "SC-CP iterations (MAXCYCLE)"; ph = "100"; }
       if (m === "CPHF" && key === "tolalpha") ph = "3 (CPHF)";
       if (m === "CPHF" && key === "fmixing") ph = "no mixing";
       if (kind === "deform") return `<div class="su-row su-mod-row"><span class="su-l">${esc(label)}</span><div class="su-ctl su-mod-checks" data-f="deform" role="group" aria-label="${esc(label)}">${VOIGT.map((v, i) =>
-        `<label class="su-check"><input type="checkbox" data-d="${i}"> ${v}</label>`).join("")}</div><div class="su-meta"><span class="su-h">${esc(ph)}</span></div></div>`;
+        `<label class="su-check"><input type="checkbox" data-d="${i}"> ${v}</label>`).join("")}</div>${helpLine(esc, ph)}</div>`;
       if (kind === "relax") return row(esc, fid, label, `<select id="${fid}" data-f="relax">
         <option value="opt">Optimize atoms in each strained cell (default)</option>
         <option value="nuchess">Internal-strain Hessian (NUCHESS, recommended)</option>
@@ -145,7 +177,7 @@ function elasticForm(S, U, d, calc) {
       const step = kind === "float" ? ' step="any"' : kind === "int" ? ' step="1"' : "";
       const type = kind === "float" || kind === "int" ? "number" : "text";
       const placeholder = key === "stepsize" ? String((meta.modes.find((x) => x.mode === m) || {}).step ?? "") : ph;
-      return row(esc, fid, label, `<input id="${fid}" type="${type}"${step} data-f="${key}" placeholder="${esc(placeholder)}" spellcheck="false">`);
+      return row(esc, fid, label, `<input id="${fid}" type="${type}"${step} data-f="${key}" placeholder="${esc(placeholder)}" spellcheck="false">`, help || "");
     };
     const render = () => {
       const m = meta.modes.find((x) => x.mode === mode());
@@ -154,10 +186,39 @@ function elasticForm(S, U, d, calc) {
       settings.querySelector('[data-mk="what"]').innerHTML = `${U.icon("info")}<span>${esc(m.what.charAt(0).toUpperCase() + m.what.slice(1))}. ${esc(m.manual)}.` +
         (m.pcrystal_only ? " Runs with Pcrystal only (not MPPcrystal)." : "") + (m.dims.length < 3 ? ` ${m.dims.map((x) => x + "D").join("/")} only.` : "") + "</span>";
       const flags = FLAGS.filter(([key]) => keys.has(key));
-      settings.querySelector('[data-mk="fields"]').innerHTML = FIELDS.filter(([key]) => (key === "relax" ? relaxable : keys.has(key))).map((x) => fieldHtml(x, m.mode)).join("") +
-        (flags.length ? `<div class="su-row su-mod-row"><span class="su-l">Options</span><div class="su-ctl su-mod-checks" role="group" aria-label="Options">${flags.map(([key, label]) =>
-          `<label class="su-check"><input type="checkbox" data-f="${key}"${key === "print" ? " checked" : ""}> ${esc(label)}</label>`).join("")}</div><div class="su-meta"></div></div>` : "");
+      const adv = (html) => html.replace('<div class="su-row su-mod-row"', '<div class="su-row su-mod-row" data-mod-adv="1"');
+      const shown = FIELDS.filter(([key]) => (key === "relax" ? relaxable : keys.has(key)));
+      const opts = (list, label, isAdv) => (list.length ? (isAdv ? adv : (x) => x)(`<div class="su-row su-mod-row"><span class="su-l">${esc(label)}</span><div class="su-ctl su-mod-checks" role="group" aria-label="${esc(label)}">${list.map(([key, lab]) =>
+          `<label class="su-check"><input type="checkbox" data-f="${key}"${key === "print" ? " checked" : ""}> ${esc(lab)}</label>`).join("")}</div><div class="su-meta"></div></div>`) : "");
+      const basicFlags = flags.filter(([key]) => basicIn(key, m.mode)), advFlags = flags.filter(([key]) => !basicIn(key, m.mode));
+      const html = shown.map((x) => (basicIn(x[0], m.mode) ? fieldHtml(x, m.mode) : adv(fieldHtml(x, m.mode)))).join("") +
+        opts(basicFlags, "Options", false) + opts(advFlags, advFlags.length && basicFlags.length ? "More options" : "Options", true);
+      const hasAdv = html.includes("data-mod-adv");
+      settings.querySelector('[data-mk="fields"]').innerHTML = (hasAdv ? `<div class="su-sec-top su-mod-tier">${TIER.switchHtml("crystal", tierSec, `${calc} settings`)}</div>` : "") + html;
+      tierView();
+      fitRows(settings);
     };
+    // the form's Basic / Advanced switch (the profile's ui.setupTier, "crystal|module:<calc>"): in Basic an Advanced row
+    // stays in sight while it holds a value, and the last row counts the hidden ones
+    const tierSec = `module:${calc}`;
+    const filled = (r) => [...r.querySelectorAll("input, select")].some((x) => (x.type === "checkbox" ? x.checked : x.value !== ""));
+    const tierView = () => {
+      const box = settings.querySelector('[data-mk="fields"]');
+      const basic = TIER.tierOf("crystal", tierSec) === "basic";
+      box.querySelectorAll("[data-su-tier]").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.suTier === "basic") === basic)));
+      let hidden = 0;
+      box.querySelectorAll("[data-mod-adv]").forEach((r) => { const h = basic && !filled(r); r.style.display = h ? "none" : ""; hidden += h ? 1 : 0; });
+      const more = box.querySelector("[data-su-more]");
+      if (more) more.remove();
+      if (hidden) box.insertAdjacentHTML("beforeend", TIER.moreHtml(hidden));
+    };
+    settings.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-su-tier], [data-su-more]");
+      if (!b || !settings.contains(b)) return;
+      e.stopPropagation();          // the module form keeps what was typed: no redraw of the panel
+      TIER.setTier("crystal", tierSec, b.matches("[data-su-more]") ? "advanced" : b.dataset.suTier);
+      tierView();
+    });
     if (sel) sel.addEventListener("change", render);
     render();
     f.settingsOf = () => {
@@ -216,12 +277,12 @@ function phonopyForm(S, U, d) {
   const settings = el(`<div class="su-mod" data-mod="PHONOPY">
     <p class="su-note" data-mk="info">${U.icon("info")}<span>Looking for phonopy…</span></p>
     <div class="su-row su-mod-row"><span class="su-l" id="${id("dim-l")}">Supercell</span><div class="su-ctl su-mod-dim" role="group" aria-labelledby="${id("dim-l")}">${[0, 1, 2].map((n) =>
-      `<input type="number" min="1" max="8" step="1" value="2" data-dim="${n}" aria-label="N${n + 1}">`).join("<span aria-hidden=\"true\">×</span>")}</div>
-      <div class="su-meta"><span class="su-h">diagonal; radius ≥ 10 Å recommended</span></div></div>
-    ${row(esc, id("amp"), "Displacement (Å)", `<input id="${id("amp")}" type="number" data-pk="amplitude" step="0.001" min="0.001" max="0.1" placeholder="0.01 (phonopy's default)">`)}
+      `<input inputmode="numeric" class="mono" data-dim="${n}" aria-label="N${n + 1}" placeholder="auto" spellcheck="false" autocomplete="off">`).join("<span aria-hidden=\"true\">×</span>")}</div>
+      <div class="su-meta"><span class="su-badge">Default Automatic (each lattice vector ≥ 10 Å) · MACE</span></div>${helpLine(esc, "diagonal N×N×N; type all three for another size")}</div>
+    ${row(esc, id("amp"), "Displacement (Å)", `<input id="${id("amp")}" inputmode="decimal" class="mono" data-pk="amplitude" spellcheck="false" autocomplete="off" placeholder="0.01 (phonopy's default)">`)}
     ${row(esc, id("pm"), "± displacements", `<select id="${id("pm")}" data-pk="pm"><option value="auto">auto</option><option value="yes">yes</option><option value="no">no</option></select>`)}
     ${row(esc, id("d12"), "Parent deck", `<input id="${id("d12")}" data-pk="d12" spellcheck="false" placeholder="default: same name, .d12">`)}
-    ${row(esc, id("out"), "Output folder", `<input id="${id("out")}" data-pk="output_dir" spellcheck="false" placeholder="next to the parent (the set's own folder goes in it)">`)}
+    ${row(esc, id("out"), "Output folder", `<input id="${id("out")}" data-pk="output_dir" spellcheck="false" placeholder="beside the parent">`, "the set's own folder goes in it")}
     <div class="su-row su-mod-row"><span class="su-l">Options</span><div class="su-ctl su-mod-checks" role="group" aria-label="Options">
       <label class="su-check"><input type="checkbox" data-pk="cry_sym"> Symmetry in each displaced cell (CRY_SYM)</label>
       <label class="su-check"><input type="checkbox" data-pk="keep_shrink"> Keep the parent's SHRINK</label>
@@ -238,7 +299,10 @@ function phonopyForm(S, U, d) {
   write.querySelector('[data-mact="write"]').addEventListener("click", async () => {
     const b = { parent: d.path };
     settings.querySelectorAll("[data-pk]").forEach((x) => { const v = val(x); if (v !== undefined && v !== false) b[x.dataset.pk] = v; });
-    b.dim = [...settings.querySelectorAll("[data-dim]")].map((i) => String(Math.max(1, Math.round(Number(i.value) || 1)))).join(" ");
+    // the automatic supercell unless a size is typed (round 70 Q4 (a): no --dim, as the CLI's default); a box left
+    // empty beside a typed one reads 1
+    const dims = [...settings.querySelectorAll("[data-dim]")].map((i) => i.value.trim());
+    if (dims.some(Boolean)) b.dim = dims.map((v) => String(Math.max(1, Math.round(Number(v) || 1)))).join(" ");
     showRun(write, U, null, true, "Writing the displaced decks…");
     k("next").hidden = true;
     try {

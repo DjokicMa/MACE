@@ -13,10 +13,13 @@
  *  - a build that takes longer than 300 ms: "Building… 45%" with Cancel in the
  *    dialog; closing the dialog hands it to the Tasks panel. */
 import { panel, loadCss } from "./lazy_util.js";
+import { grayWhy } from "../setup/schema_form.js";
 
 const css = Promise.all([loadCss(import.meta.url, "../../css/dialogs.css"), loadCss(import.meta.url, "../../css/builders.css")]);
 export const EDIT_MAX = 5000, PREVIEW_MAX = 2000;
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,60}$/;
+const NAME_WHY = "Name: letters, digits, _, . and - only, starting with a letter or digit";
+const STILL_READING = "The dialog is still reading the structure.";
 const resultKey = (id) => `mace.gui.builder.${id}.result`;
 const load = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } };
@@ -31,7 +34,7 @@ export const stemOf = (t) => String(t || "structure").split("/").pop().replace(/
 /** Open a builder on the active structure document. spec: {id, title, route,
  * results: ["new", "inplace"] | ["new"], defaultResult, primary, render(host, api),
  * params(api) -> {params, error?, n?, cell?, name, label, readout?, inPlace?: {op, args, label}},
- * drawPreview?(resp, api) -> preview object for the scene, onOpen?(api), onClose?(api)} */
+ * drawPreview?(resp, api) -> preview object for the scene, onOpen?(api), onClose?(api), onHide?(api), onShow?(api)} */
 export async function openBuilder(H, spec) {
   const S = H.shell(), d = S.activeDoc();
   if (!d || d.kind !== "structure") { H.toast(`${spec.title}: Needs a structure`, "info"); return null; }
@@ -85,7 +88,7 @@ class Frame {
     const { H, spec } = this, esc = H.esc;
     const body = document.createElement("div");
     body.className = "bld-body";
-    const seg = this.results.length === 0 ? "" : this.results.length > 1
+    const seg = this.results.length === 0 || spec.hideResult ? "" : this.results.length > 1
       ? `<span class="segment bld-result" role="radiogroup" aria-label="Result">
           <button role="radio" data-r="new" aria-checked="false">New tab</button><button role="radio" data-r="inplace" aria-checked="false">This structure</button></span>`
       : `<span class="segment bld-result" role="radiogroup" aria-label="Result" data-tip="Result" data-desc="${esc(spec.onlyNewReason || "Opens as a new document")}">
@@ -106,7 +109,7 @@ class Frame {
       if (stale.__frame && !stale.__frame.closed) stale.__frame.discard("replaced");
       stale.remove();
     }
-    this.dlg = panel(H, { id: `builder-${spec.id}`, title: spec.title, body, foot, onClose: () => this.closedByPanel() });
+    this.dlg = panel(H, { id: `builder-${spec.id}`, title: spec.title, body, foot, onClose: () => this.closedByPanel(), wide: !!spec.wide, resizable: !!spec.wide });
     this.dlg.classList.add("builder-dialog");
     this.dlg.__frame = this;
     // a closed builder leaves no stale dialog behind (a later one with this id makes its own)
@@ -118,6 +121,8 @@ class Frame {
     this.error = this.dlg.querySelector(".bld-error");
     this.nameEl = this.dlg.querySelector(".bld-name input");
     this.goBtn = this.dlg.querySelector(".bld-go");
+    const only = this.dlg.querySelector('.bld-result [data-r="new"][aria-disabled="true"]');
+    if (only) grayWhy(only, spec.onlyNewReason || "Opens as a new document");
     spec.render(this.params, this.api);
     this.dlg.querySelectorAll(".bld-result [data-r]").forEach((b) => b.addEventListener("click", () => {
       if (b.getAttribute("aria-disabled") === "true") { H.toast(b.dataset.reason || "Not available", "info"); return; }
@@ -167,7 +172,7 @@ class Frame {
   validateName() {
     const ok = NAME_RE.test(this.nameEl.value);
     this.nameEl.setAttribute("aria-invalid", String(!ok));
-    if (!ok && this.result === "new") this.setError("Name: letters, digits, _, . and - only, starting with a letter or digit");
+    if (!ok && this.result === "new") this.setError(NAME_WHY);
     else if (this.error.dataset.kind === "name" || /^Name:/.test(this.error.textContent)) this.setError("");
     this.updateGo();
     return ok;
@@ -176,6 +181,7 @@ class Frame {
     const p = this.cur || {};
     const nameOk = this.result !== "new" || this.results.length === 0 || NAME_RE.test(this.nameEl.value);
     this.goBtn.disabled = !!this.busy || !!p.error || !nameOk || p.blocked === true;
+    grayWhy(this.goBtn, this.busy || !this.goBtn.disabled ? "" : p.error || (!nameOk ? NAME_WHY : "") || STILL_READING);
   }
   updateResult(p) {
     const n = p.n || 0, block = this.ed ? this.ed.editBlock && this.inPlaceBlock() : "No editable structure";
@@ -185,7 +191,8 @@ class Frame {
     const ip = this.dlg.querySelector('.bld-result [data-r="inplace"]');
     if (ip) {
       ip.setAttribute("aria-disabled", String(!!why));
-      if (why) { ip.dataset.reason = why; ip.title = why; } else { delete ip.dataset.reason; ip.removeAttribute("title"); }
+      if (why) ip.dataset.reason = why; else delete ip.dataset.reason;
+      grayWhy(ip, why);
     }
     let r = this.result;
     if (r === "inplace" && why) r = "new";
@@ -344,10 +351,12 @@ class Frame {
     this.hidden = true;
     this.dlg.hidden = true;
     if (this.S.previewKeysOwner() === this.keysFn) this.S.setPreviewKeys(null);
+    if (this.spec.onHide) this.spec.onHide(this.api);
   }
   show() {
     this.hidden = false;
     this.dlg.hidden = false;
+    if (this.spec.onShow) this.spec.onShow(this.api);
     this.keysFn = (e) => this.onKey(e);
     this.S.setPreviewKeys(this.keysFn);
     if (this.lastPreview) requestAnimationFrame(() => this.drawPreview(this.lastPreview));

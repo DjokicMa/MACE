@@ -84,7 +84,8 @@ function body() {
   if (r && r.current && r.current.version) {
     const t = r.target || {};
     parts.push(`<table class="kv upd-versions"><tr><td>Installed</td><td><b>${H.esc(ver(r.current))}</b> <span class="muted">(${H.esc(r.current.describe || "")}${r.current.branch ? `, on ${H.esc(r.current.branch)}` : ", detached"})</span></td></tr>
-      <tr><td>${H.esc(CHANNELS.find((c) => c[0] === r.channel)?.[1] || r.channel)}</td><td><b>${H.esc(t.version || "?")}</b> <span class="muted">(${H.esc(t.ref || "")}${t.commits ? `, ${t.commits} commit${t.commits === 1 ? "" : "s"} ahead` : ""})</span></td></tr>
+      <tr><td>${H.esc(CHANNELS.find((c) => c[0] === r.channel)?.[1] || r.channel)}</td><td>${!t.version && !t.ref ? "No release found."
+        : `<b>${H.esc(t.version || "?")}</b> <span class="muted">(${H.esc(t.ref || "")}${t.commits ? `, ${t.commits} commit${t.commits === 1 ? "" : "s"} ahead` : ""})</span>`}</td></tr>
       <tr><td>Install</td><td><code>${H.esc(s.home || r.home || "")}</code></td></tr></table>`);
     if (!r.available) parts.push(`<p id="upd-uptodate">${r.state === "newer" ? H.esc(r.message) : r.state === "current" ? `MACE is up to date on this channel.` : ""}</p>`);
   }
@@ -137,11 +138,20 @@ function foot() {
 function render() {
   if (!dlg || !dlg.open) return;
   const scroll = dlg.querySelector(".dlg-body")?.scrollTop || 0;
+  // the focus on the dialog itself (it opens with "Loading…") or on a control the new body replaces: back on that
+  // control, else on the first one (U-214 d), never left on the page behind the dialog
+  const had = document.activeElement;
+  const refocus = had && (had === dlg || dlg.contains(had)) ? (had.id || "") : null;
   dlg.querySelector(".dlg-body").innerHTML = body();
   let f = dlg.querySelector(".dlg-foot");
   if (!f) { f = document.createElement("div"); f.className = "dlg-foot"; dlg.appendChild(f); }
   f.innerHTML = foot();
   dlg.querySelector(".dlg-body").scrollTop = scroll;
+  if (refocus !== null && (document.activeElement === dlg || !dlg.contains(document.activeElement))) {
+    const again = (refocus && dlg.querySelector("#" + CSS.escape(refocus)))
+      || dlg.querySelector(".dlg-body :is(select, input, textarea, button, a[href])");
+    if (again) again.focus();
+  }
 }
 
 function adopt(d) {

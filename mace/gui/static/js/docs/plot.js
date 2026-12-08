@@ -12,10 +12,33 @@ import * as KE from "../kpath_editor.js";
 import { createBZ } from "../bz_view.js";
 import * as BF from "./bandfig.js";
 import { cliCommand } from "./clicmd.js";
+import { loadCss } from "../lazy/lazy_util.js";
 import { robustRange } from "../maprange.js";
 import * as L from "../labels.js";
 
 const MERGE_MS = 800;
+
+/** Settings' value of a key, or the fallback when it is unset or blank (`get` is the host's setting reader). */
+export const settingOf = (get) => (k, dflt) => { try { const v = get ? get(k) : undefined; return v === undefined || v === null || v === "" ? dflt : v; } catch (e) { return dflt; } };
+/** The user's defaults for a band or DOS figure's style (Settings › Appearance › Plot style, Settings › Plots), by the
+ *  presets.py STYLE_OPTIONS names: the plot document's and the Database's Calculation page's. `setting` is a
+ *  settingOf reader, `preset(family)` the family's Plot style. */
+export function plotLook(setting, preset) {
+  return { style: preset ? preset("band") : "default", spin_colors: setting("plots.spinColors", "auto"),
+    spin_up_color: setting("plots.spinUp", ""), spin_down_color: setting("plots.spinDown", ""),
+    band_color: setting("plots.bandColor", ""), band_style: setting("plots.bandStyle", "auto"),
+    spin_down_style: setting("plots.spinDownDash", "dash"), dos_colors: setting("plots.dosColors", "auto"),
+    dos_spin: setting("plots.spinDos", "auto"), dos_total: setting("plots.dosTotal", true) !== false,
+    dos_smooth: Number(setting("plots.dosSmooth", 0)) || 0 };
+}
+/** A new band or DOS figure's options: bandfig.js's defaults with Settings' energy window and Fermi shift (a folder's
+ *  mace-folder.toml [plots] may set them), energy unit and line width (1.5): the plot document's and the Calculation
+ *  page's. */
+export function plotBandOptions(setting) {
+  const win = setting("plots.energyWindow", null);
+  const band = Array.isArray(win) && win.length === 2 ? { emin: Number(win[0]), emax: Number(win[1]), shift: Number(setting("plots.fermiShift", 0)) || 0 } : {};
+  return { ...BF.FIGURE_DEFAULTS, ...band, unit: setting("energyUnit", "eV"), width: Number(setting("plots.lineWidth", 1.5)) || 1.5 };
+}
 
 export function createPlotView(host, optsHost, H) {
   const { api, q, esc, icon, toast, loadPlotly, apiTask, download } = H;
@@ -81,12 +104,8 @@ export function createPlotView(host, optsHost, H) {
 
   /* ------------------------------------------------------------ options and their history */
   const DEFAULTS = {
-    bands: { emin: -6, emax: 6, shift: 0, spin: "both", width: 1.5, hidden: null, kpath: null,
-      // the plot's own style (Plot options › Style; null: Settings), by the presets.py STYLE_OPTIONS names
-      style: null, spin_colors: null, spin_up_color: null, spin_down_color: null, band_color: null, band_style: null, spin_down_style: null, dos_colors: null, dos_spin: null, dos_total: null, dos_smooth: null,
-      // Reference and Labels (the toolbar's menus): the energy zero (null: auto), the dotted E_F line, the k-point labels and the spin words;
-      // a fort.25: electronic or phonon (null: from the run) and which of its runs (null: the last)
-      reference: null, fermi_line: true, k_labels: true, spin_labels: true, f25_domain: null, f25_run: null },
+    // a band / DOS plot (its style, Reference and Labels, a fort.25's half and run, a phonon window, the pairing): bandfig.js's
+    bands: BF.FIGURE_DEFAULTS,
     spectrum: { xmin: null, xmax: null, normalize: false, component: "total", average: false, width: 1.5, style: null },
     // BOLTZTRA transport data (plan E8): the quantity (null: the opened file's own; another file of the run
     // beside it, or one derived from them: pf, kappa_e, zt, lorenz, sigma_tau, pf_tau), the temperature (a
@@ -104,18 +123,17 @@ export function createPlotView(host, optsHost, H) {
     modes: { xmin: null, xmax: null, normalize: false, component: "total", average: false, width: 1.5, fwhm: null, shape: "lorentzian", eta: 1, style: null },
   };
   // the shared options (plotkit): log axes, units, ranges; new documents take the Settings defaults
-  const setting = (k, dflt) => { try { const v = H.setting ? H.setting(k) : undefined; return v === undefined || v === null || v === "" ? dflt : v; } catch (e) { return dflt; } };
+  const setting = settingOf(H.setting);
   const isSpec = (d) => d.kind === "ir" || d.kind === "raman";
   // the plots of plan E (a fort.25 map, Compare Convergence, BOLTZTRA data) keep their own options only
   const isOwn = (d) => d.kind === "map" || d.kind === "convergence" || d.kind === "transport";
   const defaultsFor = (d) => {
     if (isOwn(d)) return { background: null, background_color: null, ...(d.kind === "map" ? DEFAULTS.map : d.kind === "convergence" ? DEFAULTS.convergence : DEFAULTS.transport) };
-    const own = d.source === "modes" ? { ...DEFAULTS.modes, shape: H.lineShape ? H.lineShape(d.kind) : "lorentzian" } : isSpec(d) ? DEFAULTS.spectrum : DEFAULTS.bands;
-    // band/DOS: Settings' energy window and Fermi shift (a folder's mace-folder.toml [plots] may set them)
-    const win = own === DEFAULTS.bands ? setting("plots.energyWindow", null) : null;
-    const band = Array.isArray(win) && win.length === 2 ? { emin: Number(win[0]), emax: Number(win[1]), shift: Number(setting("plots.fermiShift", 0)) || 0 } : {};
-    return { ...own, ...band, background: null, background_color: null, ylog: false, xlog: false, xr: null, yr: null,
-      unit: isSpec(d) ? "cm-1" : setting("energyUnit", "eV"), width: Number(setting("plots.lineWidth", 1.5)) || 1.5 };   // Settings › Plots › Line width (1.5)
+    const own = d.source === "modes" ? { ...DEFAULTS.modes, shape: H.lineShape ? H.lineShape(d.kind) : "lorentzian" } : isSpec(d) ? DEFAULTS.spectrum : null;
+    const none = { background: null, background_color: null, ylog: false, xlog: false, xr: null, yr: null };
+    // band/DOS: Settings' energy window, Fermi shift, unit and line width (plotBandOptions)
+    if (!own) return { ...plotBandOptions(setting), ...none };
+    return { ...own, ...none, unit: isSpec(d) ? "cm-1" : setting("energyUnit", "eV"), width: Number(setting("plots.lineWidth", 1.5)) || 1.5 };   // Settings › Plots › Line width (1.5)
   };
   const key = (d) => `mace.gui.plot.${H.dirHash()}.${d.path}${d.source ? `|${d.source}|${d.kind}` : ""}`;
   function load(d) {
@@ -150,7 +168,7 @@ export function createPlotView(host, optsHost, H) {
 
   /* ------------------------------------------------------------ data */
   // the options the data are read with (the energy zero, a fort.25's domain and run): a change reads them again
-  const dataKey = (d) => { const o = d.opts || {}; return JSON.stringify([o.reference || null, o.f25_domain || null, o.f25_run || null, o.pair || null]); };
+  const dataKey = (d) => { const o = d.opts || {}; return JSON.stringify([o.reference || null, o.f25_domain || null, o.f25_run || null, o.pair || null, o.auto_pair !== false, o.coop || null]); };
   const staleData = (d) => !!(d.data && d.dataKey && d.dataKey !== dataKey(d) && (d.kind === "band" || d.kind === "dos"));
   async function fetchData(d) {
     if (d.data) return d.data;
@@ -179,12 +197,13 @@ export function createPlotView(host, optsHost, H) {
       if (d.opts && d.opts.average && d.data.group) d.data.average = await api("spectrum?" + q({ path: d.path, average: 1 })).catch(() => null);
       return d.data;
     }
-    const o = d.opts || {}, extra = { ...(o.reference ? { reference: o.reference } : {}), ...(o.f25_domain ? { domain: o.f25_domain } : {}), ...(o.f25_run ? { run: o.f25_run } : {}) };
+    const o = d.opts || {}, extra = { ...(o.reference ? { reference: o.reference } : {}), ...(o.f25_domain ? { domain: o.f25_domain } : {}), ...(o.f25_run ? { run: o.f25_run } : {}), ...(o.coop ? { coop: o.coop } : {}) };
     d.dataKey = dataKey(d);
     const first = await api((d.kind === "dos" ? "dos" : "bands") + "?" + q({ path: d.path, ...extra }));
     let band = d.kind === "dos" ? null : first, dos = d.kind === "dos" ? first : null;
-    // the other half: Add DOS… / Add Band… (o.pair, from any folder), else the same run's beside the file
-    const other = o.pair || first.partner;
+    // the other half: Add DOS… / Add Band… (o.pair, from any folder), else the one results.partners found (the
+    // same run's beside the file, or a sibling step folder's: BAND/ and DOSS/), unless Band structure + DOS is off
+    const other = o.pair || (o.auto_pair === false ? null : first.partner);
     let pair = null;
     if (other) {
       try {
@@ -192,12 +211,14 @@ export function createPlotView(host, optsHost, H) {
         if (d.kind === "dos") band = half; else dos = half;
       } catch (e) { if (o.pair) pair = { path: o.pair, error: e.message }; }
     }
-    if (o.pair && band && dos) {
-      try { pair = await pairData(d, band, dos, extra); } catch (e) { pair = { path: o.pair, error: e.message }; }
+    // every pair is checked, found or chosen (bandos-pair): a refusal draws the opened half alone and says why
+    if (other && band && dos) {
+      try { pair = await pairData(d, band, dos, extra, other); } catch (e) { pair = { path: other, error: e.message }; }
       if (pair.error) { if (d.kind === "dos") band = null; else dos = null; }
       else ({ band, dos } = pair.halves);
+      if (!o.pair) pair.found = true;
     }
-    d.data = { band, dos, pair };
+    d.data = { band, dos, pair, partner: first.partner || null, partners: first.partners || [] };
     return d.data;
   }
 
@@ -217,10 +238,10 @@ export function createPlotView(host, optsHost, H) {
     while (k < a.length && k < b.length - 1 && a[k] === b[k]) k++;
     return [...a.slice(k).map(() => ".."), ...b.slice(k)].join("/");
   }
-  async function pairData(d, band, dos, extra) {
-    const bandPath = d.kind === "dos" ? d.opts.pair : d.path, dosPath = d.kind === "dos" ? d.path : d.opts.pair;
+  async function pairData(d, band, dos, extra, other = d.opts.pair) {
+    const bandPath = d.kind === "dos" ? other : d.path, dosPath = d.kind === "dos" ? d.path : other;
     const check = await api("bandos-pair?" + q({ band: bandPath, dos: dosPath }));
-    if (check.error) return { path: d.opts.pair, error: check.error, check };
+    if (check.error) return { path: other, error: check.error, check };
     // one energy zero: a POTC run beside one half only puts that half on the vacuum scale, so both are read on E_F
     if (band.reference !== dos.reference) {
       const fx = { ...extra, reference: "fermi" };
@@ -229,7 +250,7 @@ export function createPlotView(host, optsHost, H) {
     // on E_F the DOS moves onto the band run's E_F when the two runs' differ (the vacuum scale is one already)
     const s = band.reference === "fermi" && dos.reference === "fermi" ? Number(check.dos_shift) || 0 : 0;
     if (s) dos = { ...dos, energy: dos.energy.map((e) => e + s) };
-    return { path: d.opts.pair, check, shift: s, halves: { band, dos } };
+    return { path: other, check, shift: s, halves: { band, dos } };
   }
   /* A phonon dispersion and a phonon DOS pair the same way (Add Phonon DOS…, Add Phonon Bands…): only with each other
      (the server refuses an electronic half and another supercell), on zero frequency and the plot's one unit. */
@@ -255,9 +276,12 @@ export function createPlotView(host, optsHost, H) {
     const me = mat(d.path), home = dirOf(d.path).split("/");
     const near = (p) => { const s = dirOf(p).split("/"); let k = 0; while (k < s.length && k < home.length && s[k] === home[k]) k++; return k; };
     // a phonon plot lists the phonon runs' files (the listing's domain), an electronic one the others
-    return (H.files ? H.files() || [] : []).filter((f) => f.path !== d.path && halfKind(f) === want && (f.domain === "phonon") === ph)
+    // the files results.partners found for this run (the server's order) first, then the served folder's
+    const found = ((d.data && d.data.partners) || []).map((p) => ({ path: p, name: p.split("/").pop(), dir: dirOf(p), same: true, near: near(p) }));
+    const seen = new Set(found.map((x) => x.path));
+    return found.concat((H.files ? H.files() || [] : []).filter((f) => f.path !== d.path && !seen.has(f.path) && halfKind(f) === want && (f.domain === "phonon") === ph)
       .map((f) => ({ path: f.path, name: f.name || f.path.split("/").pop(), dir: dirOf(f.path), same: mat(f.path) === me, near: near(f.path) }))
-      .sort((a, b) => (b.same - a.same) || (b.near - a.near) || a.path.localeCompare(b.path));
+      .sort((a, b) => (b.same - a.same) || (b.near - a.near) || a.path.localeCompare(b.path)));
   }
   function pickPair() {
     const d = doc, w = pairWords(d), want = d.kind === "dos" ? w.bandText : w.dosText;
@@ -300,28 +324,21 @@ export function createPlotView(host, optsHost, H) {
   // what the energy axis reads: E - E_F, or E - E_vac with a POTC run (the API's reference)
   // the readout's energy: E − E_F, or with a Fermi shift E − (E_F + s) as the axis title (bandfig.js energyTitle)
   // (a textContent: the markup as text, L.plain)
-  const eLabel = (d) => isPhonon(d) ? "ω" : L.plain(BF.energyTitle(((d.data && (d.data.band || d.data.dos)) || {}).reference, (d.opts && d.opts.shift) || 0));
+  const eLabel = (d) => { const r = (d.data && (d.data.band || d.data.dos)) || {};
+    return isPhonon(d) ? "ω" : L.plain(BF.energyTitle(r.reference, (d.opts && d.opts.shift) || 0, r.fermi_label)); };
   const kLabel = BF.kLabel;
 
   /* the user's defaults for a plot's style (Settings › Appearance › Plot style, Settings › Plots), by the
      presets.py STYLE_OPTIONS names; a plot's own choices (its options of the same names) go over them */
-  function settingsLook() {
-    return { style: H.plotPreset ? H.plotPreset("band") : "default", spin_colors: setting("plots.spinColors", "auto"),
-      spin_up_color: setting("plots.spinUp", ""), spin_down_color: setting("plots.spinDown", ""),
-      band_color: setting("plots.bandColor", ""), band_style: setting("plots.bandStyle", "auto"),
-      spin_down_style: setting("plots.spinDownDash", "dash"), dos_colors: setting("plots.dosColors", "auto"),
-      dos_spin: setting("plots.spinDos", "auto"), dos_total: setting("plots.dosTotal", true) !== false,
-      dos_smooth: Number(setting("plots.dosSmooth", 0)) || 0 };
-  }
-  /* the figure's page-side inputs (bandfig.js env): the plot's look, its preset's tokens, the pane's width */
+  function settingsLook() { return plotLook(setting, H.plotPreset); }
+  /* the figure's page-side inputs (bandfig.js figureEnv): the plot's look, its preset's tokens, the pane's size */
   function envOf(o, fermiKey = false) {
     const PP = H.presets ? H.presets() : null;
     const look = PP ? BF.lookOf(o, settingsLook(), PP) : settingsLook();
     const pid = PP ? PP.resolveId(look.style, "band") : "default";
     const css = o && o.style && H.plotVarIn ? (n) => H.plotVarIn(n, pid, surfaceOf(doc)) : tokenOf("band");
-    return { css, look, tone: toneOf(doc), paper: paper(), presets: PP,
-      elementColors: H.elementColors ? H.elementColors() : {},
-      width: el.clientWidth || 900, height: el.clientHeight || 420, marginR: el._fullLayout && el._fullLayout.margin ? el._fullLayout.margin.r : 14, fermiKey };
+    return BF.figureEnv({ css, presets: PP, tone: toneOf(doc), paper: paper(), elementColors: H.elementColors ? H.elementColors() : {} }, look,
+      { width: el.clientWidth || 900, height: el.clientHeight || 420, marginR: el._fullLayout && el._fullLayout.margin ? el._fullLayout.margin.r : 14 }, fermiKey);
   }
   // How a DOS is drawn (bandfig.js dosLook): the plot's look, its DOS colors
   const dosLook = (dos, css, o = {}) => BF.dosLook(dos, envOf(o), o);
@@ -353,7 +370,7 @@ export function createPlotView(host, optsHost, H) {
   }
   /* what an editor control would do, on the plot before it is used: the segments a point's ×
      hides (or the one under the pointer, in the strip or the Brillouin zone view) shaded; the part
-     Continuous only keeps, with the rest grayed */
+     Continuous Only keeps, with the rest grayed */
   function plotPreview(p) {
     if (!doc || !el.layout || !el.layout.shapes) return;
     const base = el.layout.shapes.filter((x) => !String(x.name || "").startsWith("kp-"));
@@ -369,8 +386,33 @@ export function createPlotView(host, optsHost, H) {
     }
     window.Plotly.relayout(el, { shapes: [...base, ...add] });
   }
+  /* a phonon plot's Frequency from / to (eV, the readers' scale) as the axis range in the unit shown; a zoom wins */
+  const phF = (d) => PK.PHONON_UNITS[d.opts.unit] || PK.PHONON_UNITS["cm-1"];
+  function phononOpts(d) {
+    const o = d.opts;
+    if (!isPhonon(d) || o.yr || (o.fmin === null || o.fmin === undefined) && (o.fmax === null || o.fmax === undefined)) return o;
+    const auto = BF.phononWindow(d.data.band, d.data.dos), f = phF(d);
+    return { ...o, yr: [(o.fmin ?? auto[0]) * f, (o.fmax ?? auto[1]) * f] };
+  }
+  /* the energy rows (Energy from / to, Fermi shift) in the unit Units ▾ shows, by the factor the energy axis uses
+     (PK.ENERGY_UNITS); the options stay in eV */
+  const eF = (d) => PK.ENERGY_UNITS[d.opts.unit] || 1;
+  const eU = (d) => (PK.ENERGY_UNITS[d.opts.unit] ? PK.UNIT_LABEL[d.opts.unit] || d.opts.unit : "eV");
+  const eShow = (d, v) => (v === null || v === undefined || v === "" ? v : Number((Number(v) * eF(d)).toPrecision(6)));
+  const eStep = (d, s) => (eF(d) === 1 ? s : "any");
+  /* the value a Frequency row shows, in the unit shown (six significant digits), and the eV a typed one is */
+  const fShow = (d, v) => (v === null || v === undefined ? "" : String(Number((v * phF(d)).toPrecision(6))));
+  const fRows = (d, row) => row("fmin", "Frequency from", fShow(d, d.opts.fmin)) + row("fmax", "Frequency to", fShow(d, d.opts.fmax));
+  function setFrequency(d, k, text) {
+    const v = text === "" ? null : Number(text) / phF(d);
+    if (text !== "" && !Number.isFinite(v)) return;
+    setOpt(d, { [k]: v }, `Frequency ${k === "fmin" ? "from" : "to"} ${text || "auto"}`, `opt:${k}`);
+  }
   function bandFigure(d) {
-    const fig = BF.bandFigure(bandView(d), d.data.dos, d.opts, envOf(d.opts));
+    // the dotted E_F line's legend entry, as mace plotting's figure has it, wherever a DOS is drawn (the legend beside
+    // the panels has room; a band plot alone keeps its one-row legend, the note line above it names the dotted line);
+    // Plot options › Dotted Fermi level line hides both
+    const fig = BF.bandFigure(bandView(d), d.data.dos, phononOpts(d), envOf(d.opts, !!d.data.dos));
     d.absShown = fig.absShown;
     if (fig.dosMode) d.dosMode = fig.dosMode;
     return { traces: fig.traces, layout: fig.layout, legendBase: fig.legendBase };
@@ -456,9 +498,39 @@ export function createPlotView(host, optsHost, H) {
       }
     }
     if (d.source === "modes") lay.yaxis.title.text = o.normalize ? "Normalized" : d.data.spectra[0].ylabel;
+    // every curve drawn is zero (diamond's IR absorbance): the sentence in the plot, so the flat line does not read as
+    // a broken plot (spectra_api.zero_note, the CLI's note too); an average of several files is not this file
+    const s0 = d.data.spectra[0], zc = new Set((s0 && s0.zero_columns) || []);
+    const zero = !(o.average && d.data.average) && shown.size && [...shown].every((c) => zc.has(c)) ? s0.zero_note : "";
+    if (zero) {
+      // above the middle, so the flat line at zero does not run through the words
+      lay.annotations = [...(lay.annotations || []), { xref: "paper", yref: "paper", x: 0.5, y: 0.75, showarrow: false,
+        name: "zero-note", font: { size: 13, color: css("--text-2") }, text: esc(zero) }];
+    }
+    // a nonstationary FREQ (mace.workflow.status.plot_note): its sentence under the axis, in the figure, so an export
+    // carries it; below the plot, clear of the title, the legend and the peaks' top axis; colored as the axis text
+    const note = d.data.spectra[0] && d.data.spectra[0].note;          // the spectrum answer's own (api/spectrum)
+    if (note) {
+      // plotly does not wrap an annotation: lines broken at the words to the figure's width (11 px text, ~6.5 px a letter)
+      const per = Math.max(30, Math.floor(((el.clientWidth || 900) - 24) / 6.5)), lines = [];
+      for (const w of `Note: ${note}`.split(" ")) {
+        if (lines.length && (lines[lines.length - 1] + " " + w).length <= per) lines[lines.length - 1] += " " + w; else lines.push(w);
+      }
+      lay.margin.b += 16 * lines.length + 26;          // under the axis title (about 60 px below the plot)
+      lay.annotations = [...(lay.annotations || []), { xref: "paper", yref: "paper", x: 0, y: 0, xanchor: "left", yanchor: "top",
+        xshift: -lay.margin.l + 8, yshift: -64, showarrow: false, align: "left", font: { size: 11, color: css("--text") },
+        text: lines.map(esc).join("<br>") }];
+    }
     return { traces, layout: lay, legendBase: { t: 10, r: 14 } };
   }
 
+  /* a log color axis's ticks: 1 and 3 of every decade within the range (log10 of the value), their text the value */
+  function logTicks(zr) {
+    const vals = [];
+    for (let e = Math.floor(zr[0]) - 1; e <= Math.ceil(zr[1]); e++) for (const m of [1, 3]) { const v = Math.log10(m) + e; if (v >= zr[0] - 1e-9 && v <= zr[1] + 1e-9) vals.push(v); }
+    const text = (v) => { const x = Math.pow(10, v); return String(Number(x.toPrecision(1))); };
+    return vals.length >= 2 ? { tickmode: "array", tickvals: vals, ticktext: vals.map(text) } : {};
+  }
   /* a 2D map: contours in the plane of A, B, C (Å), the corners labeled */
   function mapFigure(d) {
     const m = d.data.map.maps[Math.min(d.opts.which || 0, d.data.map.maps.length - 1)], o = d.opts, css = tokenOf("maps");
@@ -487,8 +559,9 @@ export function createPlotView(host, optsHost, H) {
       zauto: false, zmin: zr[0], zmax: zr[1], autocontour: false,
       contours: { coloring: cstyle === "lines" ? "lines" : "heatmap", showlines: cstyle !== "filled", start: zr[0], end: zr[1], size: step },
       line: { width: cstyle === "lines" ? 1.2 : 0.6, ...(darkLines && cstyle === "both" ? { color: "rgba(0,0,0,0.55)" } : {}) },
-      // the colorbar names the quantity and its unit, as mace plotting's cube slices (plot markup: labels.js)
-      colorbar: { title: { text: `${log ? `${L.SYMBOLS.log10} ` : ""}${L.html(m.label)}${m.unit ? `<br>(${m.unit})` : ""}` }, thickness: 12 },
+      // the colorbar names the quantity and its unit, as mace plotting's cube slices (plot markup: labels.js); a log
+      // scale is labeled with round values (0.03, 0.1, 0.3, 1, 3, 10 ...) at their logarithms, so nobody raises 10 to a tick
+      colorbar: { title: { text: `${L.html(m.label)}${m.unit ? `<br>(${m.unit})` : ""}` }, thickness: 12, ...(log ? logTicks(zr) : {}) },
       hovertemplate: `%{x:.3f}, %{y:.3f} Å: ${log ? "10<sup>%{z:.3f}</sup>" : "%{z:.4g}"}${m.unit ? ` ${m.unit}` : ""}<extra>${L.html(m.label)}</extra>` };
     return { traces: [trace], layout: { margin: { l: 56, r: 14, t: 10, b: 44 }, ...paper(),
       font: { color: css("--text"), size: 12, family: css("--font-sans") },
@@ -588,7 +661,8 @@ export function createPlotView(host, optsHost, H) {
     }
     return out;
   }
-  const trNote = (t) => `${L.html(t.label)} from BOLTZTRA (${t.blocks[0].T === null ? "against energy" : `${t.blocks.length} temperature${t.blocks.length === 1 ? "" : "s"}`}), read with the database extractor's own reader`;
+  // the subtitle says what is plotted: the quantity, how many temperatures (or against energy), and the program
+  const trNote = (t) => `${L.html(t.label)}, ${t.blocks[0].T === null ? "against energy" : `${t.blocks.length.toLocaleString("en-US")} temperature${t.blocks.length === 1 ? "" : "s"}`} (BOLTZTRA)`;
   /* ZT with κ_L: the y axis spans the total, so the dashed ZTₑ bound (no lattice term: it runs up where κₑ is
      tiny, in the gap) does not flatten it (transport_plot.y_range) */
   const trYRange = (t, curves) => {
@@ -599,20 +673,37 @@ export function createPlotView(host, optsHost, H) {
   // the axis titles: transport_plot.x_title, y_title (plot markup: labels.js)
   const trXTitle = (t, o) => (t.x === "energy" ? L.withUnit("Energy", "eV") : o.x === "carriers" ? (t.dim === 3 ? L.withUnit("Carrier concentration |n|", "cm-3") : "Carriers per cell |N|")
     : L.withUnit("Chemical potential μ", "eV"));
-  const trYTitle = (t) => (t.quantity === "zt" ? (t.upper_bound ? `${L.SYMBOLS.ZT_e} (${L.SYMBOLS.kappa_L} = 0, an upper bound)` : "Figure of merit ZT") : L.withUnit(t.label, t.unit));
+  const trYTitle = (t) => (t.quantity === "zt" ? (t.upper_bound ? `${L.SYMBOLS.ZT_e} (${L.SYMBOLS.kappa_L} = 0, an upper bound)` : "Figure of merit ZT") : L.withUnit(t.axis || t.label, t.unit));
   function transportFigure(d) {
     const t = d.data.transport, o = d.opts, css = tokenOf("band"), pal = PAL(css), grid = css("--line");
     const unit = t.unit ? ` ${L.html(t.unit)}` : "";
     const curves = transportTraces(t, o), yr = trYRange(t, curves);
+    // all temperatures: one hue from faint to strong as the temperature rises (the first series color, every step
+    // readable on the plot's background) and a color bar "T (K)" in place of a legend entry per temperature
+    const PP = H.presets ? H.presets() : null, Ts = t.blocks.map((b) => b.T);
+    const ramp = String(o.T) === "all" && Ts.length > 1 && Ts[0] !== null && PP && PP.shade ? Ts.map((_, k) => PP.shade(pal[0], null, css("--plot-bg"), 3, 1 - k / (Ts.length - 1))) : null;
+    const colorOf = (c) => (ramp ? ramp[c.color % ramp.length] : pal[c.color % pal.length]);
     const traces = curves.map((c) => ({ x: c.x, y: c.y, mode: "lines", type: "scatter", name: c.name, meta: c.meta, connectgaps: false,
-      line: c.role === "reference" ? { color: css("--text-3") || grid, width: 1, dash: "dot" } : { color: pal[c.color % pal.length], width: o.width, dash: c.dash },
+      ...(ramp && c.role !== "reference" ? { showlegend: false } : {}),
+      line: c.role === "reference" ? { color: css("--text-3") || grid, width: 1, dash: "dot" } : { color: colorOf(c), width: o.width, dash: c.dash },
       hovertemplate: c.role === "reference" ? `${L.html(c.name)}<extra></extra>` : `%{x:.4g}: %{y:.4g}${unit}<extra>${L.html(c.name)}</extra>` }));
+    // the color bar rides on the hottest curve (a line keeps its own color; its unseen markers carry the scale), so the
+    // traces stay those mace plotting --transport draws
+    const top = ramp ? traces.filter((x, i) => curves[i].role !== "reference").pop() : null;
+    if (top) {
+      const lo = Math.min(...Ts), hi = Math.max(...Ts);
+      // plotly draws a marker scale only for a trace with markers: unseen ones (no size, no ink), so the line looks as the others
+      top.mode = "lines+markers";
+      top.marker = { size: 0, opacity: 0, line: { width: 0 }, color: top.y.map(() => hi), cmin: lo, cmax: hi, showscale: true, colorscale: Ts.map((T, k) => [(T - lo) / ((hi - lo) || 1), ramp[k]]),
+        colorbar: { title: { text: "T (K)" }, thickness: 12, len: 0.8, outlinewidth: 0, tickfont: { color: css("--text") } } };
+    }
     const carriers = o.x === "carriers" && t.x !== "energy";
-    const lay = { margin: { l: 70, r: 14, t: 10, b: 44, autoexpand: false }, showlegend: traces.length > 1, hovermode: carriers ? "closest" : "x unified", legend: PK.legendTop(),
+    const lay = { margin: { l: 70, r: ramp ? 90 : 14, t: 10, b: 44, autoexpand: false }, showlegend: traces.filter((x) => x.showlegend !== false).length > 1 || (!!ramp && traces.some((x) => x.meta === "reference")), hovermode: carriers ? "closest" : "x unified", legend: PK.legendTop(),
       ...paper(), font: { color: css("--text"), size: 12, family: css("--font-sans") },
       xaxis: { title: { text: trXTitle(t, o) }, type: carriers ? "log" : "linear", exponentformat: "power", gridcolor: grid, showline: true, mirror: true, linecolor: grid, zeroline: !carriers, zerolinecolor: grid },
       yaxis: { title: { text: trYTitle(t) }, ...(yr ? { range: yr } : t.quantity === "zt" ? { rangemode: "tozero" } : {}), exponentformat: "power", gridcolor: grid, showline: true, mirror: true, linecolor: grid, zeroline: true, zerolinecolor: grid } };
-    return { traces, layout: lay, legendBase: { t: 10, r: 14 } };
+    // the color bar sits right of the plot: room for it in the right margin
+    return { traces, layout: lay, legendBase: { t: 10, r: ramp ? 90 : 14 } };
   }
 
   let again = false;
@@ -623,6 +714,9 @@ export function createPlotView(host, optsHost, H) {
   async function redraw() {
     if (!doc || !doc.data) return;
     if (staleModes(doc)) { const d = doc; d.data = null; try { await fetchData(d); } catch (e) { toast(e.message, "error"); return; } if (doc !== d) return; note(d); }
+    // a COOP/COHP run's data changed (its quantity): opened again, so its title and subtitle name the quantity;
+    // the options stay (load keeps d.opts)
+    if (staleData(doc) && doc.data.dos && doc.data.dos.coop) { const d = doc; d.data = null; return view.open(d); }
     if (staleData(doc)) { const d = doc; d.data = null; try { await fetchData(d); } catch (e) { toast(e.message, "error"); return; } if (doc !== d) return; note(d); renderOptions(); if (kit) kit.refresh(); }
     if (staleTr(doc)) {
       const d = doc;
@@ -639,7 +733,7 @@ export function createPlotView(host, optsHost, H) {
     try {
       await loadPlotly();
       if (!window.Plotly) throw new Error("plotly is not installed in this Python; pip install plotly");
-      const fig = doc.kind === "map" ? mapFigure(doc) : doc.kind === "convergence" ? convergenceFigure(doc) : doc.kind === "transport" ? transportFigure(doc) : doc.kind === "ir" || doc.kind === "raman" ? spectrumFigure(doc) : bandFigure(doc);
+      const fig = figureOf(doc);
       // another document, or other subplots (a band plot after a band+DOS one): a new figure, not an update;
       // plotly's react cannot add a second x axis to an existing figure
       const sig = `${doc.path}${doc.kind === "transport" ? `|${doc.data.transport.quantity}|${doc.opts.x}` : ""}|${Object.keys(fig.layout).filter((k) => /^[xy]axis/.test(k)).sort().join(",")}`;
@@ -669,6 +763,7 @@ export function createPlotView(host, optsHost, H) {
       chips();
       el.dataset.drawn = doc.path;
       beyondNote();
+      pairNote();
       performance.mark("plot:drawn");
     } catch (e) { $(".pv-note").classList.remove("one"); $(".pv-note").textContent = e.message; } finally {
       building = false;
@@ -679,11 +774,11 @@ export function createPlotView(host, optsHost, H) {
   function chips() {
     const o = doc.opts, c = $(".pv-chips");
     const parts = [];
-    if (doc.kind !== "ir" && doc.kind !== "raman" && o.shift) parts.push(`<span class="pv-chip" title="Fermi shift (drag the dotted line; Plot options)">E<sub>F</sub> ${o.shift > 0 ? "+" : "−"} ${Math.abs(o.shift).toFixed(2)} eV</span>`);
+    if (doc.kind !== "ir" && doc.kind !== "raman" && o.shift) parts.push(`<span class="pv-chip" title="Fermi shift (drag the dotted line; Plot options)">${((doc.data && (doc.data.band || doc.data.dos)) || {}).fermi_label === "HOMO" ? "HOMO" : "E<sub>F</sub>"} ${o.shift > 0 ? "+" : "−"} ${Math.abs(o.shift).toFixed(2)} eV</span>`);
     if (doc.absShown) parts.push(`<span class="pv-chip" title="A log axis cannot show zero or negative values">|value| shown</span>`);
     // a band + DOS pair from two folders: the other file, and why it is not drawn or how it was aligned
     const pr = doc.data && doc.data.pair;
-    if (pr && pr.error) parts.push(`<span class="pv-chip warn" title="${esc(pr.error)}">${esc(pr.path.split("/").pop())} not drawn</span>`);
+    if (pr && pr.error) parts.push(`<span class="pv-chip warn" title="${esc(pr.error)}">${esc(relPath(dirOf(doc.path), pr.path))} not drawn</span>`);
     else if (pr) parts.push(`<span class="pv-chip" title="${esc([pr.path, ...((pr.check && pr.check.warnings) || []), ...((pr.check && pr.check.notes) || [])].join("\n"))}">with ${esc(relPath(dirOf(doc.path), pr.path))}${pr.shift ? ` · DOS ${pr.shift > 0 ? "+" : "−"}${Math.abs(pr.shift).toFixed(2)} eV` : ""}</span>`);
     c.innerHTML = parts.join("");
   }
@@ -808,7 +903,10 @@ export function createPlotView(host, optsHost, H) {
     // another band file (Add Band… picked another one, or removed it): its own zone and path facts
     if (d.bz && (!band || d.bzPath !== band.path)) { d.bz.destroy(); d.bz = null; d.kinfo = null; }
     if (!d.bz && band && band.path) {
-      d.bz = createBZ({ api, path: band.path, onHover: (i) => KE.hoverFromBZ("plot", i), onSelect: (i) => KE.selectFromBZ("plot", i) });
+      // no run output beside the band file (the server's 404): the page says it in its own words, with the file's name
+      const file = String(band.path).split("/").pop();
+      d.bz = createBZ({ api, path: band.path, onHover: (i) => KE.hoverFromBZ("plot", i), onSelect: (i) => KE.selectFromBZ("plot", i),
+        noZone: (e) => (e && e.status === 404 ? `No Brillouin zone: no CRYSTAL output beside ${file} to read the cell from.` : null) });
       d.bzPath = band.path;
     }
     return d.bz || null;
@@ -847,12 +945,14 @@ export function createPlotView(host, optsHost, H) {
     if (!d.kinfo && band.path) {
       d.kinfo = { loading: true };
       api("kpath?" + q({ path: band.path })).then((r) => { d.kinfo = r; }, (e) => { d.kinfo = { error: e.message }; })
-        .then(() => { if (doc === d) { const f = optsHost.querySelector(".po-kinfo"); if (f) kFacts(f); if (d.bz && !d.opts.kpath) d.bz.update(bzSegs(d)); } });
+        // (the data may be reading again meanwhile: Band structure + DOS switched, a pair added or removed)
+        .then(() => { if (doc === d && d.data) { const f = optsHost.querySelector(".po-kinfo"); if (f) kFacts(f); if (d.bz && !d.opts.kpath) d.bz.update(bzSegs(d)); } });
     }
     if (facts) kFacts(facts);
   }
   function kFacts(el) {
-    const d = doc, band = d.data.band, info = d.kinfo || {};
+    const d = doc, band = d && d.data && d.data.band, info = (d && d.kinfo) || {};
+    if (!band) return;
     const segs = bzSegs(d), named = pathSegments(band) || [];
     const lab = (l) => (l ? K.display(l) : "?");
     // the path as the plot's ticks read (U|K: a jump)
@@ -1002,7 +1102,7 @@ export function createPlotView(host, optsHost, H) {
     const pp = H.presets ? H.presets() : null;
     if (!pp || !doc) return "";
     const sel = (c) => `<label class="po-row" for="${c.id}"><span>${esc(c.label)}</span><select id="${c.id}">` +
-      `<option value=""${c.value === null || c.value === undefined ? " selected" : ""}>Settings (${esc(c.settings)})</option>` +
+      `<option value=""${c.value === null || c.value === undefined ? " selected" : ""}>Settings: ${esc(c.settings)}</option>` +
       c.choices.map(([v, t]) => `<option value="${esc(v)}"${c.value === v ? " selected" : ""}>${esc(t)}</option>`).join("") + "</select></label>";
     const tip = (c) => (c.title ? ` title="${esc(c.title)}"` : "");
     const adv = (c, html) => (ADV_CTRL.has(c.id) ? `<div data-tier="advanced">${html}</div>` : html);
@@ -1055,18 +1155,27 @@ export function createPlotView(host, optsHost, H) {
      (catPop), Axes & Ranges the shared Plot Options popover with the energy window added (extraAxes). Another
      plot has the one Style menu. */
   const STYLE_GROUPS = { style: ["plot", "colors"], traces: ["bands", "dos"] };
+  /* the menus offer what changes the drawing: a COOP/COHP is not a DOS (its DOS controls are left out), and a
+     spin-polarized run draws one line per spin (Band style grayed, its reason as the tooltip) */
+  const COOP_SKIP = new Set(["po-dosc", "po-dspin", "po-dtotal", "po-dsmooth", "po-dsigma"]);
+  const SPIN_BANDS = "Spin-polarized: one line per spin.";
   function styleMenu(cat = "") {
     if (!doc) return [];
     const want = STYLE_GROUPS[cat] || null;
     const items = [];
-    styleControls().filter((g) => !want || want.includes(g.key)).forEach((g, k) => {
+    const coop = !!(doc.data && doc.data.dos && doc.data.dos.coop), spinBands = !!(doc.data && doc.data.band && doc.data.band.spin_polarized);
+    styleControls().filter((g) => !want || want.includes(g.key)).map((g) => (coop ? { ...g, ctrls: g.ctrls.filter((c) => !COOP_SKIP.has(c.id)) } : g))
+      .filter((g) => g.ctrls.length).forEach((g, k) => {
       if (k) items.push("-", { head: g.head, group: g.key });
       else if (g.key !== "plot") items.push({ head: g.head, group: g.key });
       for (const c of g.ctrls) {
         if (c.type === "select" || c.type === "number") {
           if (c.type === "number" || g.key !== "plot" || c !== g.ctrls[0]) items.push({ head: c.label });
           else items.push({ head: g.head, group: g.key });
-          c.choices.forEach(([v, t]) => items.push({ v: `${c.mv}:${v}`, label: t, checked: String(c.current) === String(v) }));
+          const why = spinBands && c.id === "po-bstyle" ? SPIN_BANDS : null;
+          // Background › Custom… and Color pair › Custom… open the color picker (styleSet), as Custom band color… does
+          const pick = (v) => v === "custom" && (c.mv === "bg" || c.mv === "spin");
+          c.choices.forEach(([v, t]) => items.push({ v: `${c.mv}:${v}`, label: pick(v) ? `${t}…` : t, checked: String(c.current) === String(v), ...(why ? { disabled: true, title: why } : {}) }));
         } else if (c.type === "toggle") items.push({ v: c.mv, label: c.label, checked: !!c.current, toggle: true });
         else items.push({ v: c.mv, label: `${c.label}…` });
       }
@@ -1099,7 +1208,7 @@ export function createPlotView(host, optsHost, H) {
     if (isPhonon(doc)) {
       h += `<p class="po-note">Phonon frequencies: the axis unit is in Units ▾ (cm⁻¹, THz, meV).</p>`;
     } else {
-      h += `<label class="pk-row"><span>Fermi shift</span><input type="number" step="0.01" id="pr-shift" value="${o.shift ?? 0}" aria-label="Fermi shift (eV)"><span class="po-u">eV</span></label>` +
+      h += `<label class="pk-row"><span>Fermi shift</span><input type="number" step="${eStep(doc, "0.01")}" id="pr-shift" value="${eShow(doc, o.shift ?? 0)}" aria-label="Fermi shift (${esc(eU(doc))})"><span class="po-u">${esc(eU(doc))}</span></label>` +
         `<label class="pk-row"><span>Energy zero</span><select id="pr-ref" aria-label="Energy zero">${opt("auto", ERW.auto)}${opt("fermi", ERW.fermi)}${opt("vacuum", ERW.vacuum, !er.has_potc)}</select></label>` +
         `<label class="pk-row"><input type="checkbox" id="pr-fl"${o.fermi_line !== false ? " checked" : ""}> Dotted Fermi level line</label>`;
     }
@@ -1109,16 +1218,20 @@ export function createPlotView(host, optsHost, H) {
       const n = er.n_runs || 1;
       if (n > 1) h += `<label class="pk-row" data-tier="advanced"><span>Run</span><select id="pr-run" aria-label="Run of the fort.25">${Array.from({ length: n }, (_, k) =>
         `<option value="${k + 1}"${(o.f25_run || n) === k + 1 ? " selected" : ""}>${k + 1} of ${n}${k + 1 === n ? " (last)" : ""}</option>`).join("")}</select></label>`;
+      // a COOP/COHP run's fort.25 with both quantities: mace plotting --coop-quantity's two (one signed axis each)
+      const cp = (doc.data && doc.data.dos) || {};
+      if (cp.coop && (cp.quantities || []).length > 1) h += `<label class="pk-row"><span>Quantity</span><select id="pr-coop" aria-label="Quantity">${[["COOP", "COOP"], ["COHP", "−COHP"]].map(([v, t]) => `<option value="${v}"${cp.coop === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
     }
     return h;
   }
   function refChange(t) {
     if (!doc) return false;
     const d = doc;
-    if (t.id === "pr-shift") { const v = Number(t.value); setOpt(d, { shift: Number.isFinite(v) ? v : 0 }, `Fermi shift ${t.value || 0}`, "opt:shift"); return true; }
+    if (t.id === "pr-shift") { const v = Number(t.value) / eF(d); setOpt(d, { shift: Number.isFinite(v) ? v : 0 }, `Fermi shift ${t.value || 0}`, "opt:shift"); return true; }
     if (t.id === "pr-ref") { setOpt(d, { reference: t.value === "auto" ? null : t.value }, `Energy zero ${ERW[t.value] ? ERW[t.value].split(" (")[0] : t.value}`); return true; }
     if (t.id === "pr-fl") { setOpt(d, { fermi_line: t.checked }, t.checked ? "Fermi level line" : "No Fermi level line"); return true; }
     if (t.id === "pr-dom") { setOpt(d, { f25_domain: t.value || null }, `fort.25 as ${t.value || "the run says"}`); return true; }
+    if (t.id === "pr-coop") { setOpt(d, { coop: t.value }, `Quantity ${t.value === "COHP" ? "−COHP" : "COOP"}`); return true; }
     if (t.id === "pr-run") { const n = Number(t.value); const last = ((d.data && (d.data.band || d.data.dos)) || {}).n_runs || 1; setOpt(d, { f25_run: n === last ? null : n }, `Run ${n}`); return true; }
     return false;
   }
@@ -1136,15 +1249,18 @@ export function createPlotView(host, optsHost, H) {
     return false;
   }
   const catPop = (key) => key === "ref" ? { html: doc ? refPop() : "", change: refChange } : { html: doc ? labelsPop() : "", change: labelsChange };
-  /* Axes & Ranges ▾ (the Plot Options popover): the energy window leads it */
+  /* Axes & Ranges, the energy window, leads the ⋯ Plot Options popover */
   function extraAxes() {
     if (!doc || !isBandDos(doc)) return null;
     const o = doc.opts, ph = isPhonon(doc);
-    const f = (id, lab, v) => `<label class="pk-row"><span>${lab}</span><input type="number" step="0.5" data-e="${id}" value="${v ?? ""}" aria-label="${lab}"><span class="po-u">${ph ? "eV" : "eV"}</span></label>`;
-    return { html: ph ? "" : f("emin", "Energy from", o.emin) + f("emax", "Energy to", o.emax),
+    const u = ph ? PK.UNIT_LABEL[o.unit] || o.unit : eU(doc);
+    const f = (id, lab, v) => `<label class="pk-row"><span>${lab}</span><input type="number" step="${ph ? "any" : eStep(doc, "0.5")}" data-e="${id}" value="${v ?? ""}" placeholder="auto" aria-label="${lab} (${esc(u)})"><span class="po-u">${esc(u)}</span></label>`;
+    // under its heading at the top of the shared ⋯ Plot Options popover (one toolbar button for every plot kind)
+    return { html: `<div class="pk-head" role="presentation">Axes &amp; Ranges</div>` + (ph ? fRows(doc, f) : f("emin", "Energy from", eShow(doc, o.emin)) + f("emax", "Energy to", eShow(doc, o.emax))),
       change: (t) => {
         if (!t.dataset.e) return false;
-        const v = t.value === "" ? defaultsFor(doc)[t.dataset.e] : Number(t.value);
+        if (t.dataset.e === "fmin" || t.dataset.e === "fmax") { setFrequency(doc, t.dataset.e, t.value); return true; }
+        const v = t.value === "" ? defaultsFor(doc)[t.dataset.e] : Number(t.value) / eF(doc);
         setOpt(doc, { [t.dataset.e]: v }, `Energy ${t.dataset.e === "emin" ? "from" : "to"} ${t.value || "default"}`, `opt:${t.dataset.e}`);
         return true;
       } };
@@ -1170,12 +1286,24 @@ export function createPlotView(host, optsHost, H) {
     }
     const c = styleControl((x) => x.mv === k);
     if (!c) return;
+    // Custom… of Background or Color pair: the picker of the color row it opens (one undoable change with the color picked)
+    if (val === "custom" && k === "bg") {
+      return pickColor({ label: "Background color", current: bgHex(doc) || H.cssVar("--viewport-white"),
+        apply: (v) => [{ background: "custom", background_color: v }, `Background ${v}`, "opt:po-bgc"] });
+    }
+    if (val === "custom" && k === "spin") {
+      const pp = H.presets(), look = lookNow(doc), pair = pp.spinColors(pp.resolveId(look.style, "band"), "band", toneOf(doc), look.spin_colors || "auto", look.spin_up_color, look.spin_down_color);
+      return pickColor({ label: "First color", current: pair.up,
+        apply: (v) => [{ spin_colors: "custom", spin_up_color: v, spin_down_color: pair.down }, `Color pair custom ${v}`] });
+    }
     if (c.type === "toggle") styleApply(c, !c.current);
     else if (c.type === "color") pickColor(c);
     else styleApply(c, val);
   }
   /* Copy CLI Command (clicmd.js): mace plotting with this plot's file, window, energy zero, unit and look */
-  const cliKind = (d) => (!d || !d.data ? null : d.data.band && d.data.dos ? (isPhonon(d) ? "phbandos" : "bandos") : d.data.band ? "band" : d.data.dos ? "dos"
+  // a COOP/COHP run (its own document, or beside its bands): mace plotting --coop with the quantity shown
+  const cliKind = (d) => (!d || !d.data ? null : d.data.dos && d.data.dos.coop ? (d.data.dos.coop === "COHP" ? "cohp" : "coop")
+    : d.data.band && d.data.dos ? (isPhonon(d) ? "phbandos" : "bandos") : d.data.band ? "band" : d.data.dos ? "dos"
     : d.kind === "ir" || d.kind === "raman" ? (d.source === "modes" ? null : d.kind) : d.kind === "transport" && d.data.transport ? "transport" : null);
   /* a transport plot's options as mace plotting --transport takes them (the quantity, temperature and x axis always named) */
   function transportOpts(d) {
@@ -1188,10 +1316,17 @@ export function createPlotView(host, optsHost, H) {
     const kind = cliKind(d);
     if (!kind) throw new Error("no mace plotting command draws this plot");
     if (kind === "transport") return cliCommand({ kind, file: d.data.transport.name, look: lookNow(d), transport: transportOpts(d) });
+    // the COOP run's own file (never the document's title), relative to the opened file's folder when it is the other half
+    if (kind === "coop" || kind === "cohp") {
+      const cp = d.kind === "dos" ? d.path : (d.data.pair && d.data.pair.path) || d.data.partner || d.path;
+      return cliCommand({ kind, file: relPath(dirOf(d.path), cp), emin: d.opts.emin, emax: d.opts.emax, look: { style: lookNow(d).style } });
+    }
     const er = d.data.band || d.data.dos;
     let file = kind === "dos" ? d.data.dos.name : kind === "band" || kind === "bandos" || kind === "phbandos" ? d.data.band.name : d.title, partner = null;
     // a band + DOS pair from two folders: run in the opened file's folder, the other half relative to it
     if ((kind === "bandos" || kind === "phbandos") && d.opts.pair && d.data.pair && !d.data.pair.error) { file = d.path.split("/").pop(); partner = relPath(dirOf(d.path), d.opts.pair); }
+    // the other half found in a sibling step folder: the opened file, mace plotting --band-dos finds it the same way
+    else if ((kind === "bandos" || kind === "phbandos") && d.data.pair && d.data.pair.found && dirOf(d.data.pair.path) !== dirOf(d.path)) file = d.path.split("/").pop();
     return cliCommand({ kind, file, partner, emin: d.opts.emin, emax: d.opts.emax, shift: d.opts.shift || 0,
       reference: isPhonon(d) ? "auto" : er && er.reference === "vacuum" ? "vacuum" : "fermi", unit: d.opts.unit || "eV", look: lookNow(d),
       menus: menuArgs(d.opts),
@@ -1214,7 +1349,8 @@ export function createPlotView(host, optsHost, H) {
         `<label class="po-row" for="po-crange"><span>Color range</span><select id="po-crange">${[["robust", "Auto (1st–99th percentile)"], ["full", "Full (min to max)"], ["custom", "Custom"]].map(([v, t]) =>
           `<option value="${v}"${(o.crange || "robust") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>` +
         (o.crange === "custom" ? num("po-zmin", "Color from", o.zmin, o.log ? "log₁₀" : "", "any") + num("po-zmax", "Color to", o.zmax, o.log ? "log₁₀" : "", "any") : "");
-      if (M) { const m = M.maps[o.which || 0]; h += `<p class="po-h">${esc(m.label)}: min ${m.min.toPrecision(4)} · max ${m.max.toPrecision(4)} (${L.html(m.unit || M.unit)})</p>`; }
+      // the map's range: a line of text under the controls, not a heading (the heading style upper-cases it)
+      if (M) { const m = M.maps[o.which || 0]; h += `<p class="po-note">${esc(m.label)}: min ${m.min.toPrecision(4)} · max ${m.max.toPrecision(4)} ${L.html(m.unit || M.unit)}</p>`; }
       h += styleSection() + resetButton();
       optsHost.innerHTML = h;
       return;
@@ -1237,7 +1373,7 @@ export function createPlotView(host, optsHost, H) {
           + `<span class="segment po-tq" role="radiogroup" aria-label="Derived quantity">${TQ_DERIVED.map(btn).join("")}</span></div>`;
         if (t.blocks[0].T !== null) h += `<label class="po-row" for="po-temp"><span>Temperature</span><select id="po-temp">${t.blocks.map((b) =>
           `<option value="${b.T}"${String(o.T ?? t.blocks[0].T) === String(b.T) ? " selected" : ""}>${b.T} K</option>`).join("")}<option value="all"${String(o.T) === "all" ? " selected" : ""}>All temperatures</option></select></label>`;
-        const comps = [["avg", `Average ${t.avg_label.replace(/ /g, "")}`], ...t.components.map((c) => [c, c])];
+        const comps = [["avg", `Average of ${t.components.join(", ")}`], ...t.components.map((c) => [c, c])];
         if (t.components.length > 1 && String(o.T) !== "all") comps.push(["all", t.components.join(", ")]);
         h += `<label class="po-row" for="po-tcomp"><span>Component</span><select id="po-tcomp">${comps.map(([v, l]) =>
           `<option value="${v}"${(o.component || "avg") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
@@ -1265,14 +1401,25 @@ export function createPlotView(host, optsHost, H) {
       const band = doc.data && doc.data.band, dos = doc.data && doc.data.dos;
       const spin = (band && band.spin_polarized) || (dos && dos.spin_polarized);
       const ph = isPhonon(doc);
-      let axes = ph ? `<p class="po-note">Phonon frequencies; pick the unit in Units ▾.</p>` : num("po-emin", "Energy from", o.emin, "eV") + num("po-emax", "Energy to", o.emax, "eV");
+      let axes = ph ? fRows(doc, (id, lab, v) => num(`po-${id}`, lab, v, PK.UNIT_LABEL[o.unit] || o.unit, "any")) : num("po-emin", "Energy from", eShow(doc, o.emin), eU(doc), eStep(doc, "0.5")) + num("po-emax", "Energy to", eShow(doc, o.emax), eU(doc), eStep(doc, "0.5"));
       axes += `<div data-tier="advanced">${num("po-width", "Line width", o.width, "px", "0.2")}</div>`;
       if (spin) axes += `<div class="po-row"><span>Spin</span><span class="segment po-spin" role="radiogroup" aria-label="Spin">${["both", "up", "down"].map((s) =>
         `<button role="radio" aria-checked="${o.spin === s}" data-spin="${s}">${s === "both" ? "Both" : s === "up" ? "α" : "β"}</button>`).join("")}</span></div>`;
+      // Band structure + DOS (on): the other half results.partners found is drawn with this one; off: this half alone
+      if (doc.data && doc.data.partner && !o.pair) {
+        loadCss(import.meta.url, "../../css/setup.css");          // the switch's look (Calculation Setup's)
+        const on = o.auto_pair !== false, lab = ph ? "Phonon bands + DOS" : "Band structure + DOS";
+        // FIX-W20 b24: a refused pair (the opened half drawn alone) grays the switch, the refusal its title
+        const pr = doc.data.pair, refused = !!(on && pr && pr.found && pr.error);
+        const tip = refused ? pr.error : `${on ? "Drawn with" : "Draw with"} ${doc.data.partner.split("/").pop()}`;
+        h += `<div class="po-row po-pair${refused ? " refused" : ""}" title="${esc(tip)}"><span id="po-autopair-l">${lab}</span><span class="su-switch"><input type="checkbox" role="switch" id="po-autopair"`
+          + ` aria-labelledby="po-autopair-l" aria-checked="${on && !refused}"${on && !refused ? " checked" : ""}${refused ? ' disabled aria-disabled="true"' : ""} title="${esc(tip)}">`
+          + `<span aria-hidden="true">${refused ? "Not drawn" : on ? "On" : "Off"}</span></span></div>`;
+      }
       h += sec("axes", "Axes & ranges", axes, { open: true });
       const er = (doc.data && (band || dos)) || {};
       if (!ph) {
-        const rf = num("po-shift", "Fermi shift", o.shift, "eV", "0.01") +
+        const rf = num("po-shift", "Fermi shift", eShow(doc, o.shift), eU(doc), eStep(doc, "0.01")) +
           `<div data-tier="advanced"><label class="po-row" for="po-ref"><span>Energy zero</span><select id="po-ref">${[["auto", "Auto"], ["fermi", "Fermi level"], ["vacuum", "Vacuum"]]
             .map(([v, t]) => `<option value="${v}"${(o.reference || "auto") === v ? " selected" : ""}${v === "vacuum" && !er.has_potc ? " disabled" : ""}>${t}</option>`).join("")}</select></label></div>` +
           `<label class="chk po-row"><input type="checkbox" id="po-fl"${o.fermi_line !== false ? " checked" : ""}> Dotted Fermi level line</label>`;
@@ -1327,13 +1474,21 @@ export function createPlotView(host, optsHost, H) {
     const t = e.target, o = doc.opts;
     const v = (x) => (x === "" ? null : Number(x));
     if (t.id === "po-ref") { setOpt(doc, { reference: t.value === "auto" ? null : t.value }, `Energy zero ${t.value}`); return; }
+    if (t.id === "po-autopair") {
+      const w = pairWords(doc), alone = doc.kind === "dos" ? w.dosText : w.bandText;
+      setOpt(doc, { auto_pair: t.checked }, t.checked ? (isPhonon(doc) ? "Phonon bands + DOS" : "Band structure + DOS") : `${alone[0].toUpperCase()}${alone.slice(1)} alone`);
+      return;
+    }
     if (t.id === "po-fl") { setOpt(doc, { fermi_line: t.checked }, t.checked ? "Fermi level line" : "No Fermi level line"); return; }
     // (po-kl is the transport view's κ_L field: the k-point labels box has its own id)
     if (t.id === "po-klabels") { setOpt(doc, { k_labels: t.checked }, t.checked ? "k-point labels" : "No k-point labels"); return; }
     if (t.id === "po-sl") { setOpt(doc, { spin_labels: t.checked }, t.checked ? "Spin labels" : "No spin labels"); return; }
+    if (t.id === "po-fmin" || t.id === "po-fmax") { setFrequency(doc, t.id.slice(3), t.value); return; }
     const map = { "po-emin": ["emin", "Energy from"], "po-emax": ["emax", "Energy to"], "po-shift": ["shift", "Fermi shift"],
       "po-width": ["width", "Line width"], "po-xmin": ["xmin", "Wavenumber from"], "po-xmax": ["xmax", "Wavenumber to"] };
-    if (map[t.id]) { const [k, l] = map[t.id]; const val = v(t.value); setOpt(doc, { [k]: k === "shift" || k === "width" ? (val ?? defaultsFor(doc)[k]) : val }, `${l} ${t.value || "auto"}`, `opt:${k}`); }
+    if (map[t.id]) { const [k, l] = map[t.id]; let val = v(t.value);
+      if (val !== null && (k === "emin" || k === "emax" || k === "shift")) val /= eF(doc);       // typed in the unit shown
+      setOpt(doc, { [k]: k === "shift" || k === "width" ? (val ?? defaultsFor(doc)[k]) : val }, `${l} ${t.value || "auto"}`, `opt:${k}`); }
     else if (t.id === "po-norm") setOpt(doc, { normalize: t.checked }, t.checked ? "Normalize" : "No normalization");
     else if (t.id === "po-avg") {
       const d = doc;
@@ -1387,11 +1542,51 @@ export function createPlotView(host, optsHost, H) {
   });
 
   /* ------------------------------------------------------------ export and the shared options (plotkit) */
-  const stemOf = (d) => d.title.replace(/\.[^.]+(\.[^.]+)?$/, "");
-  async function image(fmt) {
-    const scale = fmt === "png" ? Number(setting("plots.exportScale", 2)) || 2 : 1;
-    const url = await window.Plotly.toImage(el, { format: fmt, scale, width: el.clientWidth, height: el.clientHeight });
-    download(PK.dataUrlBlob(url), `${stemOf(doc)}.${fmt}`);
+  const stemOf = (d) => d.title.replace(/\.[^.]+(\.[^.]+)?$/, "") + (d.data && d.data.dos && d.data.dos.coop ? `.${d.data.dos.coop}` : "");   // a COOP/COHP figure: mace plotting --coop's names
+  /* Export ▾ › PNG, SVG: the figure as shown. With Background "Theme" the figure's paper is see-through on the
+     pane's surface (.pv-plot's --plot-bg): the file gets that surface as its page (a white page in a light theme,
+     the dark one in a dark theme); a plot's own White, Black or custom background, or a forced plot surface, is
+     the paper already. Only Image… writes a see-through page. */
+  const seeThrough = (d) => !bgHex(d) && !["light", "dark"].includes(setting("plots.surface", "theme"));
+  const pageOf = (d) => (seeThrough(d) ? tokenOf(familyOf(d))("--plot-bg") : "");
+  async function toFile(fig, fmt, name) {
+    const scale = fmt === "png" ? Number(setting("plots.exportScale", 2)) || 2 : 1, page = pageOf(doc);
+    const layout = { ...fig.layout, ...(page ? { paper_bgcolor: page, plot_bgcolor: page } : {}) };
+    const url = await window.Plotly.toImage({ data: fig.data, layout, config: { displaylogo: false } }, { format: fmt, scale, width: el.clientWidth, height: el.clientHeight });
+    download(PK.dataUrlBlob(fmt === "svg" ? PK.svgDataUrl(url) : url), name);
+  }
+  async function image(fmt) { await toFile({ data: el.data, layout: el.layout }, fmt, `${stemOf(doc)}.${fmt}`); }
+  const figureOf = (d) => (d.kind === "map" ? mapFigure(d) : d.kind === "convergence" ? convergenceFigure(d) : d.kind === "transport" ? transportFigure(d)
+    : d.kind === "ir" || d.kind === "raman" ? spectrumFigure(d) : bandFigure(d));
+  /* Export ▾ › In Another Style: the Plot styles of this plot's family (Style ▾'s and Settings' list), the one shown left out */
+  function exportStyles() {
+    const pp = H.presets ? H.presets() : null;
+    if (!pp || !doc || !doc.data) return [];
+    const fam = familyOf(doc), now = presetOf(fam);
+    return pp.SHARED.order.filter((id) => pp.SHARED.presets[id].families.includes(fam) && id !== now).map((id) => ({ id, label: PRESET_LABEL(id) }));
+  }
+  /* one file in that style: the figure built again with the preset in place of the plot's own (doc.opts.style for
+     the build only, put back at once: no setOpt, no History entry, the pane not redrawn), drawn in a detached box of
+     the pane's size where its legends are fitted as on screen, written, and dropped */
+  async function exportStyled(pid, fmt) {
+    if (!doc || !doc.data || !window.Plotly) return;
+    const d = doc, o = d.opts, keep = { style: o.style, absShown: d.absShown, dosMode: d.dosMode };
+    let fig;
+    try {
+      o.style = pid;
+      fig = figureOf(d);
+      if (H.styleFigure) H.styleFigure(fig.traces, fig.layout, familyOf(d), pid, surfaceOf(d));
+    } finally { o.style = keep.style; d.absShown = keep.absShown; d.dosMode = keep.dosMode; }
+    if (fig.legendBase && fig.layout.margin) fig.legendBase.t = Math.max(fig.legendBase.t, fig.layout.margin.t);
+    const w = el.clientWidth, h = el.clientHeight, box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = `position:fixed;left:${-(w + 200)}px;top:0;width:${w}px;height:${h}px;pointer-events:none`;
+    document.body.appendChild(box);
+    try {
+      await window.Plotly.newPlot(box, fig.traces, { ...fig.layout, width: w, height: h }, { displaylogo: false, staticPlot: true });
+      if (fig.legendBase) await PK.fitLegends(box, fig.legendBase, (r) => (d.data.band && box.layout.xaxis ? bandTickLayout(d.data.band, box.layout.xaxis.range, d.data.dos, r) : {}));
+      await toFile({ data: box.data, layout: box.layout }, fmt, `${stemOf(d)}_${pid}.${fmt}`);
+    } finally { window.Plotly.purge(box); box.remove(); }
   }
   kit = PK.attach($(".pv-acts"), {
     get name() { return doc ? stemOf(doc) : "plot"; },
@@ -1405,14 +1600,15 @@ export function createPlotView(host, optsHost, H) {
       return { logY: !bandOnly, logX: !!doc && isSpec(doc),
         ...(both ? { logYLabel: "Log DOS", logYTitle: "Logarithmic DOS axis (the band energies stay linear)" } : {}),
         units: doc && isSpec(doc) ? "wavenumber" : isPhonon(doc) ? "phonon" : "energy", range: true, width: true,
-        png: true, svg: true, image: true, csv: true, pub: !(doc && doc.source === "modes"), style: true, cli: !!cliKind(doc),
-        ...(bd ? { moreLabel: "Axes & Ranges", moreTitle: "Energy window, axis ranges, line width and Reset Zoom" } : {}) };
+        png: true, svg: true, image: true, csv: true, pub: !(doc && doc.source === "modes"), style: true, cli: !!cliKind(doc) };
     },
     get: () => (doc ? doc.opts : {}),
     set: (patch, label) => doc && setOpt(doc, patch, label),
-    axes: () => (doc && isSpec(doc) ? { x: "Wavenumber", y: "Intensity" } : { x: "k-path / DOS", y: "Energy" }),
+    // the zoom's rows (under "Zoom", after the energy window of a band or DOS plot): the x axis and the energy
+    axes: () => (doc && isSpec(doc) ? { x: "Wavenumber", y: "Intensity" } : { x: "x", y: isPhonon(doc) ? "Frequency" : "Energy" }),
     table: () => tableOf(doc),
     png: () => image("png"), svg: () => image("svg"), image: () => exportImage(),
+    styles: () => exportStyles(), exportStyled: (id, fmt) => exportStyled(id, fmt),
     pub: () => publication(),
     styleMenu: (cat) => styleMenu(cat), styleSet: (v) => styleSet(v), cli: () => cliText(),
     categories: () => categories(), catPop: (key) => catPop(key), extra: () => extraAxes(),
@@ -1482,7 +1678,21 @@ export function createPlotView(host, optsHost, H) {
     const w = el.clientWidth, h = el.clientHeight;
     H.exportImage({ stem: stemOf(doc), format: "png", plot: { size: [w, h],
       renderPng: (W) => window.Plotly.toImage(el, { format: "png", width: w, height: h, scale: W / w }),
-      renderSvg: async () => decodeURIComponent((await window.Plotly.toImage(el, { format: "svg", width: w, height: h })).replace(/^data:image\/svg\+xml,/, "")) } });
+      renderSvg: async () => PK.svgQuotes(decodeURIComponent((await window.Plotly.toImage(el, { format: "svg", width: w, height: h })).replace(/^data:image\/svg\+xml,/, ""))) } });
+  }
+  /* a map's value column: its quantity and unit in ASCII, from the payload (maps.py label and unit):
+     potential_Ha_per_e, charge_density_e_per_bohr3, dV_dx_Ha_per_e_per_bohr, a map MACE cannot name map_au */
+  const MAP_QTY = { "Electrostatic potential": "potential", "Classical potential": "classical_potential" };
+  function mapColumn(m) {
+    const name = MAP_QTY[m.label] || String(m.label || "map").replace(/∂/g, "d").replace(/∇/g, "grad").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
+      .replace(/^[A-Z][a-z]+(?=_|$)/, (w) => w.toLowerCase()) || "map";
+    // "Ha e<sup>−1</sup>" (or "Ha e⁻¹") -> Ha_per_e, "e bohr<sup>−3</sup>" -> e_per_bohr3, "a.u." -> au
+    const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    const unit = String(m.unit || "").replace(/⁻([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, n) => `<sup>−${[...n].map((c) => SUP.indexOf(c)).join("")}</sup>`).split(/\s+/).filter(Boolean).map((t) => {
+      const p = /^(.+?)<sup>[−-](\d+)<\/sup>$/.exec(t);
+      return p ? `per_${p[1]}${p[2] === "1" ? "" : p[2]}` : t.replace(/<[^>]*>/g, "").replace(/\./g, "");
+    }).join("_");
+    return unit ? `${name}_${unit}` : name;
   }
   /** The plotted data as {columns, rows}, in the plotted units (CSV, Copy as TSV). */
   function tableOf(d) {
@@ -1490,7 +1700,7 @@ export function createPlotView(host, optsHost, H) {
     if (d.kind === "map") {
       const m = d.data.map.maps[d.opts.which || 0];
       m.values.forEach((col, j) => col.forEach((v, i) => rows.push([m.x[i], m.y[j], v])));
-      return { columns: ["x_A", "y_A", "value"], rows };
+      return { columns: ["x_A", "y_A", mapColumn(m)], rows };
     }
     if (d.kind === "convergence") {
       for (const r of d.data.convergence.runs) r.energies.forEach((e, i) => rows.push([r.name, i + 1, e ?? "", r.n_atoms, r.status || ""]));
@@ -1518,15 +1728,27 @@ export function createPlotView(host, optsHost, H) {
     const { dos } = d.data, band = bandView(d), ph = isPhonon(d), shift = ph ? 0 : d.opts.shift || 0;
     const pu = ph ? (PK.PHONON_UNITS[d.opts.unit] ? d.opts.unit : "cm-1") : PK.ENERGY_UNITS[d.opts.unit] ? d.opts.unit : "eV";
     const f = (ph ? PK.PHONON_UNITS : PK.ENERGY_UNITS)[pu] || 1, u = pu || "eV";
+    /* each column named by its quantity and unit, as plotted: the k distance in the file's unit (CRYSTAL's BAND.DAT
+       and fort.25: bohr⁻¹), E − E_F (E_vac with the POTC files, E_HOMO for a molecule; a Fermi shift named) in the
+       unit shown, at most 6 decimals; a band structure's DOS a second block after one empty line */
+    const er = band || dos, zero = er.reference === "vacuum" ? "Evac" : er.fermi_label === "HOMO" ? "EHOMO" : "EF";
+    const eName = ph ? `frequency_${u}` : `E-${shift ? `(${zero}${shift > 0 ? "+" : "-"}${Math.abs(shift)}eV)` : zero}_${u}`;
+    const r6 = (v) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toFixed(6)) : v);
+    const dosBlock = () => {
+      const coop = dos.coop ? dos.coop.toLowerCase() : null, ds = ph ? 1 / f : 1;
+      const lab = (p) => (p.label === "Total" ? "total" : String(p.label).trim().replace(/\s+/g, "_"));
+      const qty = (p, s) => (coop ? `${coop}_${lab(p)}${s}` : `dos_${lab(p)}${s}_states/${ph ? u : "eV"}`);
+      const out = [];
+      dos.energy.forEach((e, i) => out.push([r6((e - shift) * f), ...dos.projections.flatMap((p) => (dos.spin_polarized ? [p.up[i], p.down[i]] : [p.up[i]]).map((v) => r6(coop ? v : v * ds)))]));
+      return { columns: [eName, ...dos.projections.flatMap((p) => (dos.spin_polarized ? [qty(p, "_up"), qty(p, "_down")] : [qty(p, "")]))], rows: out };
+    };
     if (band) {
-      const cols = ["path", ...band.up.map((_, k) => `${ph ? "mode" : "band"}${k + 1}${band.spin_polarized ? "_up" : ""}_${u}`), ...(band.down || []).map((_, k) => `band${k + 1}_down_${u}`)];
-      band.x.forEach((x, i) => { if (x !== null) rows.push([x, ...band.up.map((b) => (b[i] - shift) * f), ...(band.down || []).map((b) => (b[i] - shift) * f)]); });
-      if (!dos) return { columns: cols, rows };
-      return { columns: cols, rows };
+      const bn = (k, s) => (ph ? `mode${k + 1}${s}_${u}` : `band${k + 1}${s}_${eName}`);
+      const cols = ["k_distance_bohr-1", ...band.up.map((_, k) => bn(k, band.spin_polarized ? "_up" : "")), ...(band.down || []).map((_, k) => bn(k, "_down"))];
+      band.x.forEach((x, i) => { if (x !== null) rows.push([r6(x), ...band.up.map((b) => r6((b[i] - shift) * f)), ...(band.down || []).map((b) => r6((b[i] - shift) * f))]); });
+      return { columns: cols, rows, ...(dos ? { next: dosBlock() } : {}) };
     }
-    const cols = [`${ph ? "frequency" : "energy"}_${u}`, ...dos.projections.flatMap((p) => (dos.spin_polarized ? [`${p.label}_up`, `${p.label}_down`] : [p.label]))];
-    dos.energy.forEach((e, i) => rows.push([(e - shift) * f, ...dos.projections.flatMap((p) => (dos.spin_polarized ? [p.up[i], p.down[i]] : [p.up[i]]))]));
-    return { columns: cols, rows };
+    return dosBlock();
   }
 
   /** "Broadened from 54 IR-active modes (Lorentzian, FWHM 8 cm⁻¹, CRYSTAL's default)" */
@@ -1545,10 +1767,39 @@ export function createPlotView(host, optsHost, H) {
     if (band && band.n_beyond > 0 && !isPhonon(d)) {
       const W = Number(band.window_ev) || 25, sh = Number(d.opts.shift) || 0;
       if (Number(d.opts.emin) + sh < -W || Number(d.opts.emax) + sh > W)
-        text = ` · ${band.n_beyond} band${band.n_beyond === 1 ? "" : "s"} more than ${W} eV from E<sub>F</sub> not loaded (mace plotting draws them)`;
+        text = ` · ${band.n_beyond} band${band.n_beyond === 1 ? "" : "s"} more than ${W} eV from ${band.fermi_label === "HOMO" ? "HOMO" : "E<sub>F</sub>"} not loaded (mace plotting draws them)`;
     }
-    // CRYSTAL wrote no Fermi level (a spin-locked SCF): where the plot's E_F is from (mace.utils.fermi_level)
-    if (band && band.fermi_note && !isPhonon(d)) text = ` · <span class="pv-fermi">${esc(band.fermi_note)}</span>` + text;
+    if (span.innerHTML !== text) span.innerHTML = text;
+    // CRYSTAL wrote no Fermi level (a spin-locked SCF): where the plot's E_F is from (mace.utils.fermi_level), on a line
+    // of its own under the subtitle that wraps; the server's whole sentence (the SPINLOCK detail) in its tooltip
+    const fe = $(".pv-note .pv-fermi"), fn = band && band.fermi_note && !isPhonon(d) ? band.fermi_note : "";
+    if (fe) {
+      const html = !fn ? "" : /^E_F derived: CRYSTAL wrote none/.test(fn) ? "E<sub>F</sub> is derived: CRYSTAL wrote none. It is set to the top of the occupied bands."
+        : esc(fn).replace(/E_F/g, "E<sub>F</sub>");
+      if (fe.innerHTML !== html) fe.innerHTML = html;
+      fe.hidden = !fn;
+      if (fn) fe.title = fn; else fe.removeAttribute("title");
+    }
+  }
+  /* the pair's check in the notice line, kept up to date as beyondNote: a refused other half (the opened one is
+     drawn alone) and the cell and Fermi-level warnings of a pair drawn (results.pair_check); its notes (the phonon
+     note, a run without its output) stay in the pair chip's tooltip, as for a pair added with Add DOS… */
+  /* The file names the title shows: both halves, but only the opened one while the pair chip names the other
+     (FIX-W20 b25: "with ../DOSS/x.DOSS.DAT" beside the title; the two names cut the title at 1920) */
+  function halves(d) {
+    const band = d.data && d.data.band, dos = d.data && d.data.dos, pr = d.data && d.data.pair;
+    if (band && dos && pr && !pr.error && (d.kind === "band" || d.kind === "dos")) return [(d.kind === "dos" ? dos : band).name];
+    return [band && band.name, dos && dos.name].filter(Boolean);
+  }
+  function pairNote() {
+    const span = $(".pv-note .pv-pair-note"), pr = doc && doc.data && doc.data.pair;
+    if (!span) return;
+    // the title names the halves drawn (Band structure + DOS switched, a pair added or removed)
+    const files = halves(doc);
+    if (files.length) setTitle(files.join("  +  "));
+    const said = !pr ? [] : pr.error ? [pr.error] : ((pr.check && pr.check.warnings) || []);
+    // first in the line, so a narrow window's ellipsis never hides it
+    const text = said.map((t) => `<span class="pv-pair-said${pr.error ? " warn" : ""}">${esc(t)}</span> · `).join("");
     if (span.innerHTML !== text) span.innerHTML = text;
   }
   function note(d) {
@@ -1560,9 +1811,11 @@ export function createPlotView(host, optsHost, H) {
   function rebuild() { if (doc && doc.data && el.offsetWidth > 0) { el.__sig = null; redraw(); } }
   document.addEventListener("mace-theme", rebuild);
 
-  return {
+  const view = {
     async open(d) {
       doc = d;
+      // not drawn until this document's figure is: the IR and the Raman spectrum of one .out share its path
+      el.dataset.drawn = "";
       $(".pv-img").hidden = true; $(".pv-frame").hidden = true; el.hidden = false; $(".pv-acts").hidden = false;
       setTitle(d.title);
       $(".pv-readout").textContent = "";
@@ -1589,35 +1842,37 @@ export function createPlotView(host, optsHost, H) {
           notes.push(trNote(t));
           help.push(...notes, "Plot options › Quantity: the run's files beside this one and what they give (ZT, power factor, Lorenz number, ...)");
         } else if (band || dos) {
-          const files = [band && band.name, dos && dos.name].filter(Boolean);
-          setTitle(files.join("  +  "));
+          setTitle(halves(d).join("  +  "));
           // one short line; the longer guidance is in the help icon's tooltip
           const meV = band && Math.max(1, Math.round(band.spin_max_diff * 1000));
           const sw = BF.dashWord(envOf(d.opts).look.spin_down_style || "dash");
           // phonons: frequencies, no spin and no Fermi level
           if (isPhonon(d)) notes.push(band ? `${band.up.length} phonon branches` : "phonon DOS");
           else notes.push(band ? (band.spin_polarized ? `spin-polarized (α and β up to ${meV} meV apart): α solid, β <span class="pv-bword">${sw}</span>`
-            : band.spin_identical ? `spin-polarized · α = β (non-magnetic, ≤${meV} meV)` : "closed shell")
+            : band.spin_identical ? (band.spin_max_diff === 0 ? "spin-polarized · α = β, identical (non-magnetic)" : `spin-polarized · α = β (non-magnetic, ≤${meV} meV)`) : "closed shell")
             : dos.spin_polarized ? "spin-polarized" : dos.spin_summed ? "spin-polarized · α = β (non-magnetic): total α + β drawn" : "closed shell");
-          if (band && band.truncated) notes.push(`the ${band.up.length} bands nearest E<sub>F</sub> of ${band.n_bands}`);
+          if (band && band.truncated) notes.push(`the ${band.up.length} bands nearest ${band.fermi_label === "HOMO" ? "HOMO" : "E<sub>F</sub>"} of ${band.n_bands}`);
           // the bands more than ±25 eV from E_F are not loaded: say so when the window reaches past them
           // (mace plotting and Copy CLI Command draw them)
           // (kept up to date when the window or the Fermi shift changes: beyondNote, in redraw)
-          if (!isPhonon(d)) notes.push((band || dos).reference === "vacuum" ? "vacuum scale · dotted = E<sub>F</sub>, drag to shift" : "dotted = Fermi level, drag to shift");
-          if (band && band.spin_identical) help.push(`α and β agree within ${meV} meV, so one set of bands is drawn`);
-          if (dos && dos.spin_polarized) help.push("DOS: ↑ to the right, ↓ mirrored to the left (total hatched)");
+          const homo = (band || dos).fermi_label === "HOMO";      // a molecule's E_F is its HOMO
+          if (!isPhonon(d)) notes.push((band || dos).reference === "vacuum" ? `vacuum scale · dotted = ${homo ? "HOMO" : "E<sub>F</sub>"}, drag to shift`
+            : homo ? "dotted = HOMO, drag to shift" : "dotted = Fermi level, drag to shift");
+          if (band && band.spin_identical) help.push(band.spin_max_diff === 0 ? "α and β are identical, so one set of bands is drawn" : `α and β agree within ${meV} meV, so one set of bands is drawn`);
+          if (dos && dos.spin_polarized && !dos.coop) help.push("DOS: ↑ to the right, ↓ mirrored to the left (total hatched)");
+          if (dos && dos.coop) { notes.push(...(dos.notes || [])); if (dos.spin_polarized) help.push("β dashed on the same signed axis"); }
           if (dos && dos.window) help.push(`DOS computed from ${dos.window[0].toFixed(2)} to ${dos.window[1].toFixed(2)} eV${dos.edge_pileup ? " (its edge bin, the states beyond it, is left out)" : ""}`);
           // a band-index DOS (a 1D material's default) that stops below E_F + 15 eV (mace.utils.doss_reach)
           if (dos && dos.reach_note) {
-            notes.push(`DOS ends at E<sub>F</sub>${dos.window ? `+${dos.window[1].toFixed(1)}` : ""} eV (bands by index; the help says how to reach higher)`);
+            notes.push(`DOS ends at ${homo ? "HOMO" : "E<sub>F</sub>"}${dos.window ? `+${dos.window[1].toFixed(1)}` : ""} eV (bands by index; the help says how to reach higher)`);
             help.unshift(dos.reach_note);
           }
-          if ((band || dos).reference === "vacuum") help.push("energies on the vacuum scale (POTC run found); the dotted line is E_F");
+          if ((band || dos).reference === "vacuum") help.push(`energies on the vacuum scale (POTC run found); the dotted line is ${homo ? "the HOMO" : "E_F"}`);
           if (!isPhonon(d)) help.push("dragging the dotted line shifts the energy reference");
         } else if (d.data && d.data.spectra) {
           const s = d.data.spectra[0];
           if (d.source === "modes") notes.push(sourceNote(d));
-          else notes.push(`CRYSTAL ${d.kind === "ir" ? "IRSPEC" : "RAMSPEC"}.DAT · ${s.n_points.toLocaleString("en-US")} points, read with mace plotting's reader${s.broadening ? `; broadening ${esc(s.broadening)}` : ""}`);
+          else notes.push(`${d.kind === "ir" ? "IR" : "Raman"} spectrum, ${s.n_points.toLocaleString("en-US")} point${s.n_points === 1 ? "" : "s"} (CRYSTAL ${d.kind === "ir" ? "IRSPEC" : "RAMSPEC"}.DAT)${s.broadening ? `; broadening ${esc(s.broadening)}` : ""}`);
           if (d.data.out && d.data.peaks.length) notes.push("click a peak to animate its mode");
         }
         const drag = "Drag to zoom, double-click to reset; Mod+Z undoes an option.";
@@ -1625,8 +1880,8 @@ export function createPlotView(host, optsHost, H) {
         if (!help.length) help.push(...notes);
         const tip = esc(L.plain(`${help.join(" · ")}. ${drag}`));        // a title attribute: the markup as text
         $(".pv-note").classList.add("one");
-        $(".pv-note").innerHTML = `<span class="pv-note-line">${notes.join(" · ")}<span class="pv-beyond"></span></span>`
-          + `<span class="pv-help" data-help tabindex="0" role="img" title="${tip}" aria-label="${tip}">${icon("circle-help")}</span>`;
+        $(".pv-note").innerHTML = `<span class="pv-note-line"><span class="pv-pair-note"></span>${notes.join(" · ")}<span class="pv-beyond"></span></span>`
+          + `<span class="pv-help" data-help tabindex="0" role="img" title="${tip}" aria-label="${tip}">${icon("circle-help")}</span><span class="pv-fermi" hidden></span>`;
         renderOptions();
         if (kit) kit.refresh();           // a band or DOS plot's categories (Style, Traces, Reference, Labels) follow its data
         await redraw();
@@ -1635,7 +1890,12 @@ export function createPlotView(host, optsHost, H) {
           // a job is still writing the file: not an error; Retry reads it again
           $(".pv-note").innerHTML = `${esc(e.message)} <button class="tb-btn-text" data-act="retry-read">Retry</button>`;
           const b = $(".pv-note [data-act=retry-read]");
-          b.addEventListener("click", () => { if (doc === d) { d.data = null; this.open(d); } }, { once: true });
+          clearTimeout(d.liveRead);
+          b.addEventListener("click", () => { clearTimeout(d.liveRead); if (doc === d) { d.data = null; this.open(d); } }, { once: true });
+          // the run beside it is live: read again on the live interval (runplot's) while this message still shows
+          // (another document shown hides the plot host: no more reads; showing this one again reads it again)
+          const again = () => { if (doc !== d || !b.isConnected || b.offsetParent === null) return; if (document.hidden) { d.liveRead = setTimeout(again, 15000 * (window.__maceLiveScale || 1)); return; } d.data = null; this.open(d); };
+          if (e.data.run_live) d.liveRead = setTimeout(again, 15000 * (window.__maceLiveScale || 1));
           return;
         }
         $(".pv-note").textContent = e.message;
@@ -1666,10 +1926,11 @@ export function createPlotView(host, optsHost, H) {
         tau_fs: doc.data.transport.tau_fs, kappa_l_source: doc.data.transport.kappa_l_source } : null },
     figure: () => (el.data ? { traces: el.data.map((t) => ({ name: t.name, meta: t.meta, n: (t.x || []).length })), layout: el.layout } : null),
     setOpt: (patch, label) => doc && setOpt(doc, patch, label),
-    /** Publication Figure… (mace plotting's SVG, downloaded); the task's result. */
+    /** Publication Figure (mace plotting's SVG, downloaded); the task's result. */
     publication: () => (doc ? publication() : Promise.resolve(null)),
     /** Copy CLI Command's text (clicmd.js), or null when no mace plotting command draws this plot. */
     cliText: () => { try { return doc ? cliText() : null; } catch (e) { return null; } },
     el: () => el,
   };
+  return view;
 }

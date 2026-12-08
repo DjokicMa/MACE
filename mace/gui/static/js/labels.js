@@ -13,6 +13,7 @@ export const MINUS = "−";
 /** a symbol with its sub- or superscript */
 export const SYMBOLS = {
   E_F: "E<sub>F</sub>",
+  HOMO: "HOMO",
   E_vac: "E<sub>vac</sub>",
   E_ref: "E<sub>ref</sub>",
   E_min: "E<sub>min</sub>",
@@ -68,13 +69,13 @@ export const withUnit = (name, u) => (u ? `${name} (${unit(u)})` : name);
 /** " + 0.50 eV" for a Fermi shift (toFixed(2)), "" without one */
 export const shiftText = (shift) => (shift ? ` ${shift > 0 ? "+" : MINUS} ${Math.abs(shift).toFixed(2)} eV` : "");
 /** The energy axis of a band or DOS plot: E − E_F, E − E_vac on the vacuum scale, and with a Fermi shift s
- *  (the data move by −s) E − (E_F + s). */
-export const energyTitle = (ref, shift) => {
-  const zero = ref === "vacuum" ? SYMBOLS.E_vac : SYMBOLS.E_F;
+ *  (the data move by −s) E − (E_F + s); a molecule's (label "HOMO", the payload's fermi_label) E − HOMO. */
+export const energyTitle = (ref, shift, label) => {
+  const zero = ref === "vacuum" ? SYMBOLS.E_vac : label === "HOMO" ? SYMBOLS.HOMO : SYMBOLS.E_F;
   return shift ? `E ${MINUS} (${zero}${shiftText(shift)})` : `E ${MINUS} ${zero}`;
 };
-/** The dotted Fermi line's legend entry: E_F, or E_F + s. */
-export const fermiKey = (shift) => `${SYMBOLS.E_F}${shiftText(shift)}`;
+/** The dotted Fermi line's legend entry: E_F, or E_F + s; a molecule's HOMO. */
+export const fermiKey = (shift, label) => `${label === "HOMO" ? SYMBOLS.HOMO : SYMBOLS.E_F}${shiftText(shift)}`;
 
 /* ------------------------------------------------------------ the markup for other targets */
 const TAG = /<(sub|sup)>([\s\S]*?)<\/\1>/g;

@@ -176,10 +176,58 @@ def format_problem(name: str, fmt: str) -> Optional[str]:
     return f"format must be one of {', '.join(FORMATS)}"
 
 
-def render(sess, fmt: str, cif_mode: str = "p1") -> bytes:
-    """The session's structure in a file format, as bytes."""
+def safe_name(text: str) -> str:
+    """A name the server writes (a file's stem, a CIF's data block): runs of anything but letters, digits, ``_``,
+    ``.`` and ``-`` become one ``_``; at most 60 characters; "structure" when nothing is left."""
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", text)[:60] or "structure"
+
+
+def cif_names(sess, site_labels: Optional[list] = None) -> Dict[str, Any]:
+    """What a CIF the user writes (Export, Save, Save As) is named by (U-225, round 247 item 8): the data block,
+    the document's name without its extension made safe (``data_MgO``), and the atom labels the Atoms table shows
+    (the file's site label, else the element and the atom's number: ``O5``), each once (``unique_labels``).
+    ``site_labels``: a file's own (its structure payload's), for a structure with no session."""
+    from .editor import site_labels_extra
+    name = str(getattr(sess, "name", "") or "structure")
+    stem = name.rsplit(".", 1)[0] if re.search(r"\.[A-Za-z0-9]{1,8}$", name) else name
+    atoms = sess.atoms
+    site = site_labels_extra(atoms).get("site_labels") if atoms.has("labels") and not atoms.has("groups") else None
+    syms = atoms.get_chemical_symbols()
+    if site is None and site_labels is not None and len(site_labels) == len(syms):
+        site = [str(x) for x in site_labels]
+    labels = [(site[i] if site and site[i] else f"{s}{i + 1}") for i, s in enumerate(syms)]
+    return {"block": safe_name(stem).strip("._-") or "structure", "labels": unique_labels(labels)}
+
+
+def unique_labels(labels: list) -> list:
+    """``_atom_site_label`` is the key of a CIF's atom loop, so each is written once (U6-EH-11): a label that occurs
+    once stays as it is; one that occurs more than once gets ``_<n>`` on every occurrence, in file order (the site
+    ``Mg1`` of MgO's four atoms: ``Mg1_1`` to ``Mg1_4``), skipping a number that gives another label of the list."""
+    count: Dict[str, int] = {}
+    for x in labels:
+        count[x] = count.get(x, 0) + 1
+    taken = set(labels)
+    nxt: Dict[str, int] = {}
+    out = []
+    for x in labels:
+        if count[x] == 1:
+            out.append(x)
+            continue
+        n = nxt.get(x, 0) + 1
+        while f"{x}_{n}" in taken:
+            n += 1
+        nxt[x] = n
+        taken.add(f"{x}_{n}")
+        out.append(f"{x}_{n}")
+    return out
+
+
+def render(sess, fmt: str, cif_mode: str = "p1", block: Optional[str] = None,
+           labels: Optional[list] = None) -> bytes:
+    """The session's structure in a file format, as bytes; a CIF's data block and atom labels as
+    ``cif_text`` names them (``block``, ``labels``: as before when not given)."""
     if fmt == "cif":
-        text = sess.cif_text(cif_mode)
+        text = sess.cif_text(cif_mode, block=block, labels=labels)
         pre = (getattr(sess, "doc_meta", None) or {}).get("preopt")
         if isinstance(pre, dict) and pre.get("method_ran") not in (None, "", "springs"):
             # a document accepted from a GFN-FF/ML Clean: the same marker line as
@@ -212,8 +260,9 @@ def render(sess, fmt: str, cif_mode: str = "p1") -> bytes:
             except TypeError:
                 buf = io.StringIO()
                 ase.io.write(buf, atoms, format="xyz")                 # an ase whose "xyz" is plain already
-        else:                         # "xyz" (Save As keeps the cell) and "extxyz"
-            ase.io.write(buf, atoms, format="extxyz")
+        else:                         # "xyz" (Save As keeps the cell) and "extxyz", with a protein's names
+            from .structures import names_for_disk
+            ase.io.write(buf, names_for_disk(atoms), format="extxyz")
     return buf.getvalue().encode()
 
 
@@ -369,7 +418,7 @@ def save(state, sess, rel: str, fmt: str = "cif", cif_mode: str = "p1", overwrit
                                {"changed_on_disk": True, **(now or {"mtime_ns": None, "size": None})})
     if exists and not overwrite:
         raise SaveConflict(f"{target.name} already exists", {"needs_overwrite": True})
-    data = render(sess, fmt, cif_mode)
+    data = render(sess, fmt, cif_mode, **(cif_names(sess) if fmt == "cif" else {}))
     bak = keep_backup(target) if (exists and backup) else None
     title = getattr(sess, "name", None) or getattr(sess, "title", None)
     hist = write_atomic(target, data, expected=(expected if expected is not None else (None if not exists else _UNSET)),

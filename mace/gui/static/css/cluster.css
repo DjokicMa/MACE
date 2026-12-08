@@ -10,6 +10,7 @@
 .clv-strip { margin-left: auto; }
 .clv-refresh[aria-disabled="true"] { opacity: .6; }
 .clv-alloc { color: var(--info); }
+.clv-scope { margin: 0; color: var(--text-2); }
 .clv-tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--border); }
 .clv-tabs [role=tab] { height: var(--h-control); padding: 0 var(--s-3); border: 0; border-bottom: 2px solid transparent; background: none;
   color: var(--text-2); cursor: pointer; font: 500 var(--fs-md)/1 var(--font-sans); }

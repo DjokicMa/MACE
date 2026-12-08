@@ -29,7 +29,7 @@ export function createMechView(host, H) {
   const { api, q, esc, toast, loadPlotly, download } = H;
   host.innerHTML = `<div class="mv pv" tabindex="-1">
     <div class="pv-head"><div class="pv-title"></div><div class="pv-chips"></div><div class="pv-acts"></div></div>
-    <div class="rp-tabs mv-tabs" role="tablist" aria-label="Results and plots"></div>
+    <div class="rp-tabs mv-tabs mv-seg" role="tablist" aria-label="Results and plots"></div>
     <div class="pv-note muted small" aria-live="polite"></div>
     <div class="mv-body" tabindex="0" aria-label="Results"></div>
     <div class="pv-plot mv-plot" tabindex="0" aria-label="Plot" hidden></div></div>`;
@@ -44,6 +44,12 @@ export function createMechView(host, H) {
   const rich = (t) => esc(String(t === undefined || t === null ? "" : t)).replace(/&lt;(\/?)(sub|sup)&gt;/g, "<$1$2>");
   /* a plain unit of the JSON (TPa^-1, C/m^2, A^3) as HTML */
   const uhtml = (u) => rich(String(u || "").replace(/\bA\^3/g, "Å^3").replace(/\^(-?\d+)/g, (m, e) => `<sup>${e.replace("-", "−")}</sup>`));
+  /* a number in scientific form as the page writes one: 1.9 × 10<sup>−4</sup>, never 1.9e−4 */
+  const pow10 = (v, d = 1) => {
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) return "–";
+    const [m, e] = Number(v).toExponential(d).split("e"), k = Number(e);
+    return k === 0 ? m.replace("-", "−") : `${m.replace("-", "−")} × 10<sup>${String(k).replace("-", "−")}</sup>`;
+  };
 
   function load(d) {
     if (d.opts) return;
@@ -64,12 +70,12 @@ export function createMechView(host, H) {
       + `<span class="rp-tabopts">${shapeSeg()}${phaseSeg()}</span>`;
   }
   const FITS = [["birch_murnaghan", "Birch-Murnaghan"], ["murnaghan", "Murnaghan"], ["poirier_tarantola", "Poirier-Tarantola"], ["vinet", "Vinet"]];
-  /* the enthalpy tab: the other phases compared (each removable), Add phase… and the fit the comparison uses */
+  /* the enthalpy tab: the other phases compared (each removable), Add Phase… and the fit the comparison uses */
   function phaseSeg() {
     if (!doc || doc.tab !== "enthalpy") return "";
     const ph = doc.opts.phases || [];
     return `<span class="mv-phases">${ph.map((p) => `<span class="mv-phase" title="${esc(p)}">${esc(p.split("/").pop())}<button class="mv-phase-x" data-unphase="${esc(p)}" aria-label="Remove ${esc(p)}">×</button></span>`).join("")}
-      <button class="tb-btn-text" data-addphase title="Compare the enthalpy with another phase's EOS output (same composition): mace analyze elastic --compare">Add phase…</button>${
+      <button class="tb-btn-text" data-addphase title="Compare the enthalpy with another phase's EOS output (same composition): mace analyze elastic --compare">Add Phase…</button>${
       ph.length ? `<select class="mv-fit" aria-label="Fit of the comparison">${FITS.map(([k, l]) => `<option value="${k}"${(doc.opts.fit || "birch_murnaghan") === k ? " selected" : ""}>${l}</option>`).join("")}</select>` : ""}</span>
       <span class="mv-addphase" hidden><input class="mv-phase-in" list="mv-eos-list" placeholder="another EOS output" spellcheck="false" aria-label="Another phase's EOS output">
       <datalist id="mv-eos-list">${(H.outputs ? H.outputs("EOS") : []).filter((p) => p !== doc.path && !ph.includes(p)).map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
@@ -99,6 +105,7 @@ export function createMechView(host, H) {
     const x = e.target.closest("[data-unphase]");
     if (x) setPhases((doc.opts.phases || []).filter((p) => p !== x.dataset.unphase));
   });
+  document.addEventListener("mace-theme", () => { if (doc && doc.mech && doc.tab !== "results" && host.offsetParent !== null) { el.__sig = null; draw(); } });
   $(".mv-tabs").addEventListener("change", (e) => {
     if (doc && e.target.closest(".mv-fit")) { doc.opts.fit = e.target.value; persist(doc); draw(); }
   });
@@ -229,7 +236,7 @@ export function createMechView(host, H) {
       tens.push(section(`Stiffness C <span class="mv-u">(${esc(el.unit)}${el.system ? ", " + esc(el.system.toLowerCase()) : ""})</span>`,
         matrixTable(el.matrix, { cols: labels, rows: labels, digits: 3 })));
     }
-    if (D.compliance) tens.push(section(`Compliance S <span class="mv-u">(${esc(D.compliance.unit)})</span>`,
+    if (D.compliance) tens.push(section(`Compliance S <span class="mv-u">(${uhtml(D.compliance.unit)})</span>`,
       matrixTable(D.compliance.matrix, { cols: VOIGT, rows: VOIGT, digits: 4 })));
     if (dim === 2 && mod.c2d) tens.push(section(`In-plane stiffness <span class="mv-u">(${esc(mod.unit)})</span>`,
       matrixTable(mod.c2d, { cols: ["xx", "yy", "xy"], rows: ["xx", "yy", "xy"], digits: 3 })));
@@ -292,7 +299,7 @@ export function createMechView(host, H) {
       Object.entries(f).map(([n, x]) => `<tr><td class="l">${esc(EOS_NAMES[n] || n)}</td><td>${num(x.volume_ang3, 4)}</td><td>${num(x.energy_au, 8)}</td><td>${num(x.bulk_modulus_gpa, 2)}</td><td>${num(x.bulk_modulus_prime, 2)}</td></tr>`).join("")}</table>`));
     const qual = e.quality || {};
     if (Object.keys(qual).length) parts.push(section("Fit quality", `<table class="mx-table"><tr><th class="l">Equation of state</th><th>RMS (meV)</th><th>Largest (meV)</th><th>RMS / spread</th><th></th></tr>${
-      Object.entries(qual).map(([n, x]) => `<tr><td class="l">${esc(EOS_NAMES[n] || n)}</td><td>${sig(x.rms_mev, 3)}</td><td>${sig(x.max_abs_mev, 3)}</td><td>${Number(x.rms_relative).toExponential(1).replace("-", "−")}</td><td><span class="mx-badge ${x.quality === "good" ? "ok" : x.quality === "fair" ? "run" : "bad"}">${x.quality}</span></td></tr>`).join("")}</table>
+      Object.entries(qual).map(([n, x]) => `<tr><td class="l">${esc(EOS_NAMES[n] || n)}</td><td>${sig(x.rms_mev, 3)}</td><td>${sig(x.max_abs_mev, 3)}</td><td>${pow10(x.rms_relative, 1)}</td><td><span class="mx-badge ${x.quality === "good" ? "ok" : x.quality === "fair" ? "run" : "bad"}">${x.quality}</span></td></tr>`).join("")}</table>
       <p class="note">Residuals of the computed energies from each fit (the Residuals tab draws them); the RMS relative to the spread of the computed energies: good below 10<sup>−3</sup>, fair below 10<sup>−2</sup>.</p>`));
     if (pts.length) {
       const v0 = m.data.volume_ang3, emin = Math.min(...pts.map((p) => p[1]));
@@ -301,51 +308,64 @@ export function createMechView(host, H) {
     }
     return `${parts[0] || ""}<div class="mv-pair">${parts.slice(1).join("")}</div>`;
   }
+  /* α_V at temperature t from the table the database's qha_thermal_expansion_* keys read (the server's qha_expansion:
+   * CRYSTAL's Grüneisen table, or the Helmholtz table's column); null where that table has no row at t */
+  const alphaAt = (ex, t) => { const k = ex.temperature_k.findIndex((x) => Math.abs(x - t) < 1e-6); return k < 0 ? null : ex.alpha_per_k[k]; };
   function qhaHtml(m) {
     const qd = m.data.qha, T = qd.temperature_k, n = T.length;
-    const at = (t) => { let b = 0; T.forEach((x, i) => { if (Math.abs(x - t) < Math.abs(T[b] - t)) b = i; }); return b; };
-    const i3 = at(300);
+    const ex = m.qha_expansion || { source: "helmholtz", temperature_k: T, alpha_per_k: qd.alpha_v_per_k, value_300k: null };
+    const near = (X, t) => X.reduce((b, x, i) => (Math.abs(x - t) < Math.abs(X[b] - t) ? i : b), 0);
+    const at = (t) => near(T, t);
+    const i3 = at(300), e3 = near(ex.temperature_k, 300);
+    const a3 = ex.value_300k != null ? ex.value_300k : ex.alpha_per_k[e3];
     const step = Math.max(1, Math.round(n / 12)), pick = [...new Set([...Array.from({ length: n }, (_, i) => i).filter((i) => i % step === 0), i3, n - 1])].sort((a, b) => a - b);
-    return `<div class="mv-tiles">${tile(`V(${num(T[i3], 0)} K)`, num(qd.volume_ang3[i3], 4), "Å<sup>3</sup>")}${tile(`α<sub>V</sub>(${num(T[i3], 0)} K)`, Number(qd.alpha_v_per_k[i3]).toExponential(3).replace("-", "−"), "K<sup>−1</sup>")}${
+    return `<div class="mv-tiles">${tile(`V(${num(T[i3], 0)} K)`, num(qd.volume_ang3[i3], 4), "Å<sup>3</sup>")}${tile(`α<sub>V</sub>(${num(ex.temperature_k[e3], 0)} K)`, pow10(a3, 2), "K<sup>−1</sup>")}${
       tile(`B<sub>T</sub>(${num(T[i3], 0)} K)`, num(qd.bulk_modulus_t_gpa[i3], 3), "GPa")}${tile(`B<sub>S</sub>(${num(T[i3], 0)} K)`, num(qd.bulk_modulus_s_gpa[i3], 3), "GPa")}${tile("Temperatures", `${num(T[0], 0)}–${num(T[n - 1], 0)}`, "K", `${n} temperatures`)}</div>`
       + section(`Thermal properties at P = 0 <span class="mv-u">(${pick.length} of ${n} temperatures; Export ▾ › CSV on a plot has every one)</span>`,
         `<table class="mx-table"><tr><th>T (K)</th><th>V (Å<sup>3</sup>)</th><th>α<sub>V</sub> (K<sup>−1</sup>)</th><th>B<sub>T</sub> (GPa)</th><th>B<sub>S</sub> (GPa)</th><th>C<sub>p</sub>−C<sub>v</sub> (J/mol·K)</th></tr>${
-          pick.map((i) => `<tr${i === i3 ? ' class="mv-hl"' : ""}><td>${num(T[i], 1)}</td><td>${num(qd.volume_ang3[i], 4)}</td><td>${Number(qd.alpha_v_per_k[i]).toExponential(3)}</td><td>${num(qd.bulk_modulus_t_gpa[i], 3)}</td><td>${num(qd.bulk_modulus_s_gpa[i], 3)}</td><td>${num(qd.cp_minus_cv_j_mol_k[i], 3)}</td></tr>`).join("")}</table>`)
-      + qhaThermoHtml(qd, m.gruneisen_300k);
+          pick.map((i) => `<tr${i === i3 ? ' class="mv-hl"' : ""}><td>${num(T[i], 1)}</td><td>${num(qd.volume_ang3[i], 4)}</td><td>${pow10(alphaAt(ex, T[i]), 2)}</td><td>${num(qd.bulk_modulus_t_gpa[i], 3)}</td><td>${num(qd.bulk_modulus_s_gpa[i], 3)}</td><td>${num(qd.cp_minus_cv_j_mol_k[i], 3)}</td></tr>`).join("")}</table>${
+          ex.source === "gruneisen" ? '<p class="note">α<sub>V</sub> from CRYSTAL\'s Grüneisen table, as the database stores it (the Helmholtz table\'s last rows are a numerical end effect); V and B from the Helmholtz free energy.</p>' : ""}`)
+      + qhaThermoHtml(qd, m.gruneisen_300k, m.gruneisen_298k);
   }
-  /* CRYSTAL's mode γ: the row nearest 300 K the database stores (qha_gamma_mode_300k, mace/elastic/properties.py
-   * nearest_300k: the server sends its index), else the highest temperature when no row is within 15 K */
-  function gammaTile(g, i) {
+  /* CRYSTAL's mode γ at 298.15 K, linear between the two rows around it (qha_gamma_mode_298k, mace/elastic/properties.py
+   * bracket_298k: the server sends the rows and the value); else the row nearest 300 K the database stores
+   * (qha_gamma_mode_300k, nearest_300k: its index), else the highest temperature when no row is within 15 K */
+  function gammaTile(g, i, g298) {
+    if (g298 && g298.gamma != null) {
+      const [a, b] = g298.rows, rows = a === b ? `the row at ${num(g.temperature_k[a], 2)} K` : `linear between the rows at ${num(g.temperature_k[a], 2)} K and ${num(g.temperature_k[b], 2)} K`;
+      return tile("γ (mode, 298.15 K)", num(g298.gamma, 3), "", `CRYSTAL's Grüneisen table, ${rows} (the database's value)`);
+    }
     if (i != null && g.gamma[i] != null)
       return tile(`γ (mode, ${num(g.temperature_k[i], 0)} K)`, num(g.gamma[i], 3), "", "CRYSTAL's Grüneisen table, the row nearest 300 K (the database's value)");
     return tile("γ (mode, CRYSTAL)", num(g.gamma[g.gamma.length - 1], 3), "", "CRYSTAL's Grüneisen table, highest temperature");
   }
   /* F, S, C_v, C_p and γ along V(T) (each volume's harmonic thermodynamics) and CRYSTAL's Grüneisen γ */
-  function qhaThermoHtml(qd, gi) {
+  function qhaThermoHtml(qd, gi, g298) {
     const th = qd.thermo, g = qd.gruneisen, parts = [];
     if (th) {
       const Tt = th.temperature_k, j3 = Tt.reduce((b, x, i) => (Math.abs(x - 300) < Math.abs(Tt[b] - 300) ? i : b), 0);
       parts.push(`<div class="mv-tiles">${tile(`S(${num(Tt[j3], 0)} K)`, num(th.entropy_j_mol_k[j3], 3), "J/(mol·K)")}${tile(`C<sub>v</sub>(${num(Tt[j3], 0)} K)`, num(th.cv_j_mol_k[j3], 3), "J/(mol·K)")}${
         tile(`C<sub>p</sub>(${num(Tt[j3], 0)} K)`, num(th.cp_j_mol_k[j3], 3), "J/(mol·K)")}${th.gamma_th[j3] !== null ? tile(`γ<sub>th</sub>(${num(Tt[j3], 0)} K)`, num(th.gamma_th[j3], 3), "") : ""}${
-        g ? gammaTile(g, gi) : ""}</div>`);
+        g ? gammaTile(g, gi, g298) : ""}</div>`);
       parts.push(section(`Thermodynamic functions along V(T) <span class="mv-u">(per mole of cells; ${Tt.length} temperatures every volume prints)</span>`,
         `<table class="mx-table"><tr><th>T (K)</th><th>F − F(T<sub>0</sub>) (kJ/mol)</th><th>S (J/(mol·K))</th><th>C<sub>v</sub> (J/(mol·K))</th><th>C<sub>p</sub> (J/(mol·K))</th><th>γ<sub>th</sub></th></tr>${
           Tt.map((t, i) => `<tr${i === j3 ? ' class="mv-hl"' : ""}><td>${num(t, 1)}</td><td>${num(th.f_kj_mol[i] - th.f_kj_mol[0], 4)}</td><td>${num(th.entropy_j_mol_k[i], 4)}</td><td>${num(th.cv_j_mol_k[i], 4)}</td><td>${num(th.cp_j_mol_k[i], 4)}</td><td>${th.gamma_th[i] === null ? "–" : num(th.gamma_th[i], 3)}</td></tr>`).join("")}</table>
         <p class="note">F = EL + E0 + ET − TS, S and C<sub>v</sub> of each computed volume, interpolated to V(T) by an order-${th.polynomial_order} polynomial through the ${th.volumes_ang3.length} volumes; C<sub>p</sub> = C<sub>v</sub> + (C<sub>p</sub> − C<sub>v</sub>); γ<sub>th</sub> = α<sub>V</sub> B<sub>T</sub> V<sub>m</sub>/C<sub>v</sub>.</p>`));
     } else if (g) {
-      parts.push(`<div class="mv-tiles">${gammaTile(g, gi)}</div>`);
+      parts.push(`<div class="mv-tiles">${gammaTile(g, gi, g298)}</div>`);
     }
     return parts.join("");
   }
   function cphfHtml(m) {
     const D = m.data, de = D.dielectric, c = m.cphf, parts = [];
+    const pe = de && de.principal_epsilon, ri = de && de.refractive_indices;
+    // three principal values, or one when the crystal is optically isotropic (they are equal)
+    const three = (v, label) => (Math.max(...v) - Math.min(...v) <= 1e-6 * Math.abs(v[0])
+      ? tile(`${label} <span class="mv-u">(isotropic)</span>`, num(v[0], 4), "") : tile(`${label} <span class="mv-u">(AA, BB, CC)</span>`, `<span class="mv-small">${v.map((x) => num(x, 4)).join(" · ")}</span>`, ""));
+    // CRYSTAL's own ε∞ and n whenever the run prints them; α, the frequency and the tensors only with the completed tensor (c)
+    if (pe || ri || (de && c)) parts.push(`<div class="mv-tiles">${pe ? three(pe, "ε<sub>∞</sub>") : ""}${ri ? three(ri, "Refractive index n") : ""}${de && c ? `${
+      tile("α (trace / 3)", num((c.alpha[0][0] + c.alpha[1][1] + c.alpha[2][2]) / 3, 4), "bohr<sup>3</sup>")}${tile("Frequency", c.frequency_ev ? `${num(c.frequency_ev, 3)} eV` : "static", "", c.n_frequencies > 1 ? `${c.n_frequencies} frequencies: the ε(ω) tab draws them` : "")}` : ""}</div>`);
     if (de && c) {
-      const pe = de.principal_epsilon, ri = de.refractive_indices;
-      // three principal values, or one when the crystal is optically isotropic (they are equal)
-      const three = (v, label) => (Math.max(...v) - Math.min(...v) <= 1e-6 * Math.abs(v[0])
-        ? tile(`${label} <span class="mv-u">(isotropic)</span>`, num(v[0], 4), "") : tile(`${label} <span class="mv-u">(AA, BB, CC)</span>`, `<span class="mv-small">${v.map((x) => num(x, 4)).join(" · ")}</span>`, ""));
-      parts.push(`<div class="mv-tiles">${pe ? three(pe, "ε<sub>∞</sub>") : ""}${ri ? three(ri, "Refractive index n") : ""}${
-        tile("α (trace / 3)", num((c.alpha[0][0] + c.alpha[1][1] + c.alpha[2][2]) / 3, 4), "bohr<sup>3</sup>")}${tile("Frequency", c.frequency_ev ? `${num(c.frequency_ev, 3)} eV` : "static", "", c.n_frequencies > 1 ? `${c.n_frequencies} frequencies: the ε(ω) tab draws them` : "")}</div>`);
       const lab = ["x", "y", "z"];
       parts.push(`<div class="mv-pair">${section(`Dielectric tensor ε<sub>∞</sub> <span class="mv-u">(${c.frequency_ev ? num(c.frequency_ev, 3) + " eV" : "static"})</span>`, matrixTable(c.epsilon, { cols: lab, rows: lab, digits: 4 }))}${
         section("Polarizability α <span class=\"mv-u\">(bohr<sup>3</sup>)</span>", matrixTable(c.alpha, { cols: lab, rows: lab, digits: 4 }))}${
@@ -477,10 +497,14 @@ export function createMechView(host, H) {
   }
   function surfaceFigure(f) {
     const lay = base(), grid = cssVar("--line"), ink = cssVar("--text");
-    const ax = (t) => ({ title: { text: t }, gridcolor: grid, zerolinecolor: grid, color: ink, backgroundcolor: "rgba(0,0,0,0)", showbackground: false });
+    // the tick labels and titles in the theme's ink, as the color bar's (a Dark theme draws them light)
+    const ax = (t) => ({ title: { text: t, font: { color: ink } }, tickfont: { color: ink }, gridcolor: grid, zerolinecolor: grid, color: ink, backgroundcolor: "rgba(0,0,0,0)", showbackground: false });
     lay.margin = { l: 0, r: 0, t: 8, b: 0 };
     lay.showlegend = false;
-    lay.scene = { aspectmode: "data", xaxis: ax("x"), yaxis: ax("y"), zaxis: ax("z"), camera: { eye: { x: 1.25, y: 1.1, z: 0.85 } } };   // true proportions
+    // the opening camera keeps the surface and its axis titles in the frame (U-151): farther than plotly's default,
+    // and farther again in a frame taller than wide (its width then limits the view); true proportions kept
+    const box = el.getBoundingClientRect(), k = 1.7 * Math.max(1, (box.height || 1) / (box.width || 1));
+    lay.scene = { aspectmode: "data", xaxis: ax("x"), yaxis: ax("y"), zaxis: ax("z"), camera: { eye: { x: 1.25 * k, y: 1.1 * k, z: 0.85 * k } } };
     const u = f.unit ? ` ${f.unit}` : "";
     if (f.envelopes) {
       // ELATE's style: the minimum over m opaque green, the maximum a translucent blue shell, negative values red
@@ -499,7 +523,7 @@ export function createMechView(host, H) {
     const lim = neg ? Math.max(...s.value.flat().map((v) => Math.abs(v || 0))) : undefined;
     return { traces: [{ type: "surface", x: s.x, y: s.y, z: s.z, surfacecolor: s.value, colorscale: neg ? "RdBu" : "Viridis", cmid: neg ? 0 : undefined,
       cmin: neg ? -lim : undefined, cmax: neg ? lim : undefined,
-      colorbar: { title: { text: `${f.symbol}${f.unit ? ` (${f.unit})` : ""}`, side: "right" }, thickness: 14, len: 0.75, tickfont: { color: ink }, outlinewidth: 0 },
+      colorbar: { title: { text: `${f.symbol}${f.unit ? ` (${f.unit})` : ""}`, side: "right", font: { color: ink } }, thickness: 14, len: 0.75, tickfont: { color: ink }, outlinewidth: 0 },
       hovertemplate: `${f.symbol} = %{surfacecolor:.5g}${u}<extra></extra>`, lighting: { ambient: 0.75, diffuse: 0.5, specular: 0.05 }, name: f.label }], layout: lay };
   }
   function planesFigure(f) {
@@ -589,7 +613,7 @@ export function createMechView(host, H) {
   function noteOf(m) {
     const d = m.data || {};
     const what = { 3: "3D crystal", 2: "slab", 1: "polymer", 0: "molecule" }[d.dimensionality] || "";
-    return `${KIND_TITLE[m.kind] || ""} results of ${m.name}${what ? ` (${what})` : ""}, read as mace analyze elastic reads them`;
+    return `${KIND_TITLE[m.kind] || ""} results of ${m.name}${what ? ` (${what})` : ""}.`;
   }
 
   /* ------------------------------------------------ exports */
@@ -625,7 +649,8 @@ export function createMechView(host, H) {
     for (const k of ["piezo_e", "piezo_d", "pockels", "piezo_optic"]) if (D[k]) mat(k, D[k].matrix, D[k].unit, k.startsWith("piezo_") && k !== "piezo_optic" ? AXES : VOIGT, VOIGT);
     for (const [n, f] of Object.entries((D.eos && D.eos.fits) || {})) for (const [k, v] of Object.entries(f)) rows.push([`${n} ${k}`, v, ""]);
     ((D.eos && D.eos.points) || []).forEach((p) => rows.push([`point V=${p[0]}`, p[1], "Ha"]));
-    if (D.qha) D.qha.temperature_k.forEach((t, i) => QHA_COLS.forEach(([k, u]) => rows.push([`${k} T=${t}`, D.qha[k][i], u])));
+    const qx = doc.mech.qha_expansion;
+    if (D.qha) D.qha.temperature_k.forEach((t, i) => QHA_COLS.forEach(([k, u]) => rows.push([`${k} T=${t}`, k === "alpha_v_per_k" && qx ? alphaAt(qx, t) : D.qha[k][i], u])));
     const th = D.qha && D.qha.thermo;
     if (th) th.temperature_k.forEach((t, i) => [["f_kj_mol", "kJ/mol"], ["entropy_j_mol_k", "J/(mol K)"], ["cv_j_mol_k", "J/(mol K)"], ["cp_j_mol_k", "J/(mol K)"], ["gamma_th", ""]]
       .forEach(([k, u]) => rows.push([`${k} T=${t}`, th[k][i], u])));
@@ -694,7 +719,7 @@ export function createMechView(host, H) {
         $(".pv-note").innerHTML = `<span class="spinner"></span> Reading ${esc(d.path.split("/").pop())}…`;
         try { await fetchDoc(d); } catch (e) { if (doc === d) { $(".pv-note").textContent = e.message; body.innerHTML = ""; } return; }
         if (doc !== d) return;
-        // opened before its kind was known (Mechanical Properties Results…, a file not yet classified): name it now
+        // opened before its kind was known (Results…, a file not yet classified): name it now
         if (d.mech.kind && / · results$/.test(d.title)) { d.title = d.title.replace(/ · results$/, ` · ${d.mech.kind}`); d.calc = d.mech.kind; $(".pv-title").textContent = d.title; }
         if (H.loaded) H.loaded(d);
       }

@@ -515,7 +515,19 @@ export function createGallery(host, H) {
     const atoms = a.x.map((x, i) => `<circle cx="${x.toFixed(3)}" cy="${fy(a.y[i])}" r="${Math.max(0.2, a.r[i] * 0.4).toFixed(3)}" fill="${esc(a.color[i])}" stroke="var(--text-2)" stroke-width="${(H2 / 400).toFixed(3)}"><title>${esc(a.symbol[i])}</title></circle>`).join("");
     return `<svg class="gal-atoms" viewBox="${x0.toFixed(3)} 0 ${(x1 - x0).toFixed(3)} ${H2.toFixed(3)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(pl.formula || "structure")}">${cell}${atoms}</svg>`;
   }
+  /* A pane's note (FIX-W20 cPb, UX-PAIR carry): why a band pane draws without its DOS (the pair refused, or
+     no DOSS file beside it), under the figure, the full text as its tooltip */
+  function paneNote(el, d) {
+    const fig = el.closest("figure");
+    if (!fig) return;
+    let n = fig.querySelector(".gal-pane-note");
+    if (!d || !d.note || d.error) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement("p"); n.className = "gal-pane-note"; fig.appendChild(n); }
+    n.textContent = d.note;
+    n.title = d.note;
+  }
   async function draw(el, d, big) {
+    paneNote(el, d);
     if (d.error || !(d.panels || []).length) {
       el.dataset.state = "error";
       el.innerHTML = `<p class="gal-err">${esc(d.error || "Nothing to draw")}</p>`;
@@ -651,7 +663,9 @@ export function createGallery(host, H) {
       const fresh = doc !== d;
       if (fresh && doc) unloadAll();
       doc = d;
-      if (fresh) { cache.clear(); return collect(); }
+      // a new gallery starts at its first pane: the scroll the last one left (its long caption table still below
+      // the emptied grid) kept the new panes above the view, where they were never drawn (F2-GALLERY-CR)
+      if (fresh) { cache.clear(); scroller.scrollTop = 0; return collect(); }
       renderBar();
       return null;
     },

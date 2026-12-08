@@ -28,6 +28,7 @@ database backup), ``dbwriters`` (one GUI writer per database) and
 """
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import hmac
@@ -129,6 +130,7 @@ class Selection:
     decks: List[Path]                  # every deck the commands may submit
     folder: bool                       # the target is a folder (job arrays need one)
     mixed: bool = False                # a folder with .d12 and .d3 decks
+    code: Optional[str] = None         # another code's inputs (claimed by content): the CLI's own rules apply
 
 
 def _rel(root: Path, p: Path) -> str:
@@ -148,14 +150,43 @@ def selection(root: Path, paths: Sequence[Path]) -> Selection:
         raise SubmitError("Select a deck (.d12 or .d3) or a folder of decks")
     dirs = [p for p in paths if p.is_dir()]
     files = [p for p in paths if p.is_file()]
+    from .code_setup import claimed_input
+    claimed = {}
     for f in files:
         if f.suffix not in DECK_SUFFIXES:
-            raise SubmitError(f"{f.name} is not a deck (.d12 or .d3)")
+            # another code's input, by content (mace run / mace submit <file> take it; their refusals are the CLI's)
+            b = claimed_input(f)
+            if b is None:
+                raise SubmitError(f"{f.name} is not a deck (.d12 or .d3)")
+            claimed[f] = b
     if dirs and (len(dirs) > 1 or files):
         raise SubmitError("Submit one folder at a time, or decks of one folder")
+    if claimed and len(files) > 1:
+        raise SubmitError(f"Submit one {next(iter(claimed.values())).label} input at a time, or a folder of them")
+    if claimed:
+        f = files[0]
+        sel = Selection(f.parent, [f.name], [f], False, code=claimed[f].name)
+        if not path_ok(f):
+            raise SubmitError(f"File names with spaces or shell characters cannot be submitted; rename {f.name} "
+                              f"(or its folder)")
+        return sel
     if dirs:
         d = dirs[0]
         decks = sorted(x for x in d.iterdir() if x.is_file() and x.suffix in DECK_SUFFIXES)
+        # another code's inputs by mace submit <folder>'s rule (the code's input suffix, then its content): never a
+        # job log or a backup copy of an input
+        from mace.codes.inputs import code_input_files
+        inputs = [] if decks else [(x, claimed_input(x)) for x in code_input_files(d)]
+        inputs = [(x, b) for x, b in inputs if b is not None]
+        if not decks and inputs:
+            # a folder of another code's inputs: mace submit <folder> submits them (the CLI's mixed-folder note)
+            cwd = d.parent if d != root else root
+            sel = Selection(cwd, [d.name if d != root else "."], [x for x, _ in inputs], True, code=inputs[0][1].name)
+            for x, _ in inputs:
+                if not path_ok(x):
+                    raise SubmitError(f"File names with spaces or shell characters cannot be submitted; rename "
+                                      f"{x.name} (or its folder)")
+            return sel
         if not decks:
             raise SubmitError(f"No D12 or D3 files found in {_rel(root, d) or '.'}")
         cwd = d.parent if d != root else root
@@ -225,10 +256,78 @@ def _opt_int(v, lo, hi, name) -> Optional[int]:
     return n
 
 
+def _scratch(options: Dict[str, Any], cwd: Path) -> Optional[str]:
+    """The Scratch directory field as `--scratch` takes it (empty: None, the job script's default list):
+    local_run.scratch_choice, so a relative path is made absolute against the decks' folder here and the
+    preview's staged copy writes the same path the real run does; its refusals in the CLI's words."""
+    value = str(options.get("scratch") or "").strip()
+    if not value:
+        return None
+    from mace.submission import local_run
+    try:
+        return local_run.scratch_choice(value, cwd)
+    except local_run.Refusal as e:
+        raise SubmitError(str(e))
+
+
+def no_scratch_why(sel: Selection) -> str:
+    """Why the dialog's "No scratch folder" choice (`--no-scratch`) does not apply to this selection, in the
+    CLI's words ("" when it does): the first input whose code's job template (its prelude expanded) has neither
+    the in-place branch nor the scratch guard that local_run.NO_SCRATCH_GUARD follows. CRYSTAL decks take it
+    (Marcus, round 207)."""
+    from mace import codes
+    from mace.submission import local_run, site
+    for p in sel.decks:
+        if p.suffix in DECK_SUFFIXES:
+            continue
+        backend = codes.for_input(p)
+        if backend is None:
+            return f"{p.name} is not an input of a registered code"
+        try:
+            template = Path(backend.job_template("scf"))
+            text = site.expand_prelude(template.read_text(errors="ignore"), generator=template)
+        except (NotImplementedError, OSError, ValueError):
+            text = ""
+        if not local_run.has_scratch_anchors(text, local_run.NO_SCRATCH):
+            return local_run.no_scratch_refusal(codes.entry(backend.name).label)
+    return ""
+
+
+def _no_scratch_warning() -> str:
+    """The warning beside the dialog's "No scratch folder" box: mace run's and mace submit's (Marcus, round 206)
+    without the flag's name."""
+    from mace.submission import local_run
+    text = local_run.NO_SCRATCH_WARNING.split(": ", 1)[1]
+    return text[:1].upper() + text[1:] + "."
+
+
+def _no_scratch(options: Dict[str, Any], sel: Selection, scratch: Optional[str], tracked: bool = False) -> bool:
+    """True when the dialog asks for `--no-scratch`; refused as the CLI refuses it (with a Scratch directory,
+    on a SLURM route the queue manager runs (``tracked``: --track or --progress), for a selection whose code
+    always runs in a scratch folder)."""
+    if not options.get("no_scratch"):
+        return False
+    from mace.submission import local_run
+    if scratch:
+        raise SubmitError(local_run.NO_SCRATCH_WITH_DIR)
+    if tracked:
+        raise SubmitError(local_run.NO_SCRATCH_TRACKED_REFUSAL)
+    why = no_scratch_why(sel)
+    if why:
+        raise SubmitError(why)
+    return True
+
+
 def exclude_groups() -> Dict[str, str]:
     """{kind: switch} of the named exclusions `mace submit` takes (node_exclusion.SUBMIT_GROUPS)."""
     from mace.utils import node_exclusion
     return {k: sw for k, (sw, _label) in node_exclusion.SUBMIT_GROUPS.items()}
+
+
+def managed(options: Dict[str, Any]) -> bool:
+    """Whether a Submit goes through the queue manager (the dialog's "Let the queue manager resubmit failed jobs",
+    ``mace submit --track``). ``record`` (default true) is Record in materials.db: cleared, ``--no-track``."""
+    return bool((options or {}).get("managed"))
 
 
 def build_commands(root: Path, where: str, sel: Selection, options: Dict[str, Any],
@@ -246,11 +345,18 @@ def build_commands(root: Path, where: str, sel: Selection, options: Dict[str, An
             if not TIMEOUT_RE.match(t):
                 raise SubmitError("Timeout: 90s, 30m, 1h or H:MM:SS")
             args += ["--timeout", t]
-        if options.get("track"):
-            args.append("--track")
+        if options.get("record") is False:          # mace run records the run by default
+            args.append("--no-track")
+        scratch = _scratch(options, sel.cwd)
+        if _no_scratch(options, sel, scratch):
+            args.append("--no-scratch")
+        elif scratch:
+            args += ["--scratch", scratch]
         if dry_run:
             args.append("--dry-run")
-        names = [d.name for d in sel.decks] if not sel.folder else [sel.targets[0]]
+        # a folder of another code's inputs: mace run takes its files, never the folder ("no decks to run")
+        names = ([_rel(sel.cwd, x) for x in sel.decks] if sel.code and sel.folder
+                 else [d.name for d in sel.decks] if not sel.folder else [sel.targets[0]])
         args += names
         shown = [a for a in args if a != "--dry-run"]
         return [Command(args, None, sel.cwd, show_cd + "mace " + " ".join(shlex.quote(a) for a in shown))]
@@ -258,7 +364,9 @@ def build_commands(root: Path, where: str, sel: Selection, options: Dict[str, An
         raise SubmitError("where is slurm or local")
     flags: List[str] = []
     array = bool(options.get("array"))
-    if array:
+    if array and sel.code:
+        flags.append("--array")             # another code's input: the CLI refuses it with its own text
+    elif array:
         if not sel.folder:
             raise SubmitError("Job arrays submit a whole folder. Use Batch Setup to collect these decks in their own folder.")
         flags.append("--array")
@@ -268,15 +376,19 @@ def build_commands(root: Path, where: str, sel: Selection, options: Dict[str, An
     elif options.get("max_running") not in (None, ""):
         raise SubmitError("Max running at once applies to job arrays")
     progress = str(options.get("progress") or "").strip()
-    if progress:
+    if progress and sel.code:
+        flags += ["--progress", progress]   # the CLI's own refusal for another code's input
+    elif progress:
         ok = {t["name"]: t for t in templates_for([deck_calc_type(d) for d in sel.decks])}
         if progress not in ok:
             raise SubmitError(f"{progress} is not a workflow template the GUI can start")
         if not ok[progress]["ok"]:
             raise SubmitError(f"{progress} {ok[progress]['why']}")
         flags += ["--progress", progress]
-    elif options.get("track"):
+    elif managed(options):                  # the queue manager writes the job scripts and resubmits
         flags.append("--track")
+    elif options.get("record") is False:    # mace submit records the jobs by default
+        flags.append("--no-track")
     w = str(options.get("walltime") or "").strip()
     if w:
         if not WALLTIME_RE.match(w):
@@ -297,6 +409,14 @@ def build_commands(root: Path, where: str, sel: Selection, options: Dict[str, An
         flags.append(exclude_groups()[kind])
     elif kind != "none":
         raise SubmitError("Exclude is none, nodes, type or one of the named groups")
+    scratch = _scratch(options, sel.cwd)
+    if _no_scratch(options, sel, scratch, tracked=bool(progress or managed(options))):
+        flags.append("--no-scratch")
+    elif scratch:
+        if progress or managed(options):
+            from mace.submission.local_run import SCRATCH_TRACKED_REFUSAL
+            raise SubmitError(SCRATCH_TRACKED_REFUSAL)
+        flags += ["--scratch", scratch]
     if options.get("overwrite_sh") and not progress:      # --progress writes no script beside a deck
         flags.append("--overwrite-sh")
     stdin = None
@@ -378,7 +498,16 @@ def stage_plan(sel: Selection, root: Path, progress: bool = False) -> Tuple[List
     folders = {sel.cwd} | {d.parent for d in sel.decks}
     for d in sel.decks:
         add(d, "file")
+        if sel.code:
+            # another code's input: the files of its run beside it, whole (its run record, checksums, data file);
+            # its outputs and trajectories (finished_results) one-byte stand-ins, as CRYSTAL's .f9 (FC4 #4)
+            import glob
+            outs = set(p for p, _ in _code_results(d, sel.code))
+            for x in sorted(d.parent.glob(glob.escape(d.stem) + ".*")):
+                if x.is_file() and not x.is_symlink():
+                    add(x, "stub" if x in outs else "file")
         add(d.with_suffix(".sh"), "file")
+        add(d.parent / (d.stem + ".handoff") / "handoff.json", "file")     # its parent record (mace submit reads it)
         add(d.with_suffix(".f9"), "stub")
         if progress:
             add(d.with_suffix(".out"), "file")
@@ -608,9 +737,171 @@ def context_dbs(folders: Sequence[Path]) -> List[Path]:
     return sorted(set(out))
 
 
+_RESULTS: Dict[Tuple[Any, ...], List[Tuple[Path, str]]] = {}
+#: the word a finished result of another code is shown with (its restart artifact's kind)
+RESULT_WORDS = {"structure": "final structure", "trajectory": "trajectory", "log": "log"}
+
+
+def _deck_code(d: Path, sel_code: Optional[str]) -> Optional[str]:
+    """The code of an input: None for a CRYSTAL deck, else the selection's code or the one that claims it."""
+    if d.suffix in DECK_SUFFIXES:
+        return None
+    if sel_code:
+        return sel_code
+    from .code_setup import claimed_input
+    b = claimed_input(d)
+    return b.name if b is not None else None
+
+
+def _code_results(d: Path, code: str) -> List[Tuple[Path, str]]:
+    """[(file, word)]: the finished results a run of another code's input ``d`` writes again, where they exist: its
+    output (``output_for``: QE's .pwo, LAMMPS's .log; the word is its code's classification) and the files a
+    follow-up reads (``restart_artifacts``: QE's .xml, LAMMPS's final frame and trajectory). Cached by the names,
+    sizes and times of the run's files (``restart_artifacts`` hashes a trajectory, which may be large)."""
+    import glob
+    from mace import codes
+    try:
+        sig = tuple(sorted((x.name, x.stat().st_size, x.stat().st_mtime_ns)
+                           for x in d.parent.glob(glob.escape(d.stem) + "*") if x.is_file()))
+    except OSError:
+        sig = ()
+    key = (str(d), code, sig)
+    if key in _RESULTS:
+        return list(_RESULTS[key])
+    backend = codes.get(code)
+    out: List[Tuple[Path, str]] = []
+    main = Path(backend.output_for(d))
+    if main.is_file():
+        try:
+            word = str(backend.classify(main)[0] or "unknown")
+        except Exception:  # boundary: a code's classifier is not trusted to be total
+            word = "unknown"
+        out.append((main, word))
+    try:
+        from mace.core.run import RunHandle
+        run = RunHandle(material_id=d.stem, code=backend.name, work_dir=str(d.parent), job_name=d.stem)
+        for a in backend.restart_artifacts(run):
+            p = Path(a.path)
+            if p.is_file() and p not in [q for q, _ in out]:
+                out.append((p, RESULT_WORDS.get(a.kind, a.kind)))
+    except Exception:  # boundary: a code's artifact list is not trusted to be total
+        pass
+    if len(_RESULTS) > 256:
+        _RESULTS.clear()
+    _RESULTS[key] = list(out)
+    return out
+
+
+def finished_results(sel: Selection) -> List[Path]:
+    """The finished results a run of the selection writes again, where they exist (D23; the one rule of GUI Submit
+    and MCP's ``job_submit``): each CRYSTAL deck's .out; each other code's input's output and restart artifacts
+    (``_code_results``). A CRYSTAL deck's .f9 is a wavefunction (``conflicts``), not a result."""
+    out: List[Path] = []
+    for d in sel.decks:
+        code = _deck_code(d, sel.code)
+        files = [d.with_suffix(".out")] if code is None else [p for p, _ in _code_results(d, code)]
+        for f in files:
+            if f.is_file() and f not in out:
+                out.append(f)
+    return out
+
+
+def job_writes_of(root: Path, sel: Selection, d: Path, local: bool = False) -> List[str]:
+    """What a run of input ``d`` writes beside it, served-relative: a CRYSTAL deck's .out (and its .f9 on the
+    cluster); another code's output (``output_for``: QE's .pwo, LAMMPS's .log) and, on the cluster, the restart
+    files it has (``_code_results``)."""
+    code = _deck_code(d, sel.code)
+    if code is None:
+        return [_rel(root, d.with_suffix(".out"))] + ([] if local else [_rel(root, d.with_suffix(".f9"))])
+    from mace import codes
+    out = [_rel(root, Path(codes.get(code).output_for(d)))]
+    if not local:
+        out += [w for w in (_rel(root, p) for p, _ in _code_results(d, code)) if w not in out]
+    return out
+
+
+def in_place_writes(root: Path, sel: Selection, decks: Sequence[Path]) -> List[str]:
+    """The folders a ``--no-scratch`` run of ``decks`` fills in their own folders, served-relative, with ``/``:
+    ``local_run.in_place_dir``'s rule (CRYSTAL's ``crys23/<job>/``, ``crys23/prop/<job>/`` for a .d3, QE's
+    ``qe/<job>/``); none for an input that runs in its folder itself (LAMMPS: its outputs are listed already)."""
+    from mace import codes
+    from mace.submission import local_run
+    out: List[str] = []
+    for d in decks:
+        code = _deck_code(d, sel.code)
+        try:
+            where = Path(local_run.in_place_dir(local_run.Deck(d, None if code is None else codes.get(code))))
+        except Exception:  # boundary: an input its code refuses is the CLI's to refuse (the preview says why)
+            continue
+        if where != d.parent:
+            out.append(_rel(root, where) + "/")
+    return list(dict.fromkeys(out))
+
+
+def input_notes(sel: Selection, decks: Sequence[Path]) -> List[str]:
+    """The line ``mace run`` and ``mace submit`` print for an input of another code before it runs (its runtime's
+    ``foreign_inputs``, read only here: a hand-edited input's ``EDIT_LINE``), once each: the dialog's Notes row on
+    both routes (F456-208). A CRYSTAL deck has none; an input its check refuses is the CLI's to refuse."""
+    from mace import codes
+    from mace.submission import local_run
+    out: List[str] = []
+    for d in decks:
+        code = _deck_code(d, sel.code)
+        if code is None:
+            continue
+        foreign = getattr(local_run._code_rt(codes.get(code)), "foreign_inputs", None)
+        if foreign is None:
+            continue
+        try:
+            line = foreign(d, write=False)
+        except (ValueError, OSError):
+            continue
+        if isinstance(line, str) and line and line not in out:
+            out.append(line)
+    return out
+
+
+def code_texts(sel: Selection) -> Dict[str, Any]:
+    """The dialog's words for the selection's code: ``code`` (crystal or the code's name), ``unit`` (deck or
+    input, as the CLI names them) and ``scratch_default`` (the job script's own first scratch folder:
+    ``$SCRATCH/crys23`` for CRYSTAL, ``$SCRATCH/<code's subfolder>`` for another code)."""
+    if not sel.code:
+        return {"code": "crystal", "unit": "deck", "scratch_default": "$SCRATCH/crys23"}
+    from mace import codes
+    try:
+        sub = codes.get(sel.code).scratch_subdir("scf")
+    except Exception:  # boundary: a code without a scratch rule keeps the job script's default unnamed
+        sub = ""
+    return {"code": sel.code, "unit": "input", "scratch_default": f"$SCRATCH/{sub}" if sub else ""}
+
+
+def code_modules(sel: Selection, env: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """The modules another code's job script loads (the code's ``runtime(site)``: ``[modules] <code>`` when a
+    settings file sets it, else the code's built-in list), for the dialog's Site row in place of CRYSTAL's module;
+    None for CRYSTAL decks (the row shows ``site.describe``'s CRYSTAL module)."""
+    if not sel.code:
+        return None
+    from mace import codes
+    from mace.submission import site as site_mod
+    try:
+        s = site_mod.load(env)
+        mods = list(codes.get(sel.code).runtime(s).modules)
+    except Exception as exc:  # boundary: an invalid [modules] value; mace submit reports it too (the preview's log)
+        return {"modules": [], "source": "", "error": str(exc)}
+    written = ((getattr(s, "code_values", None) or {}).get("modules") or {})
+    return {"modules": mods, "source": f"[modules] {sel.code}" if sel.code in written else "built-in"}
+
+
 def conflicts(root: Path, sel: Selection, decks: Sequence[Path], own_jobs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
     finished, wave, queued = [], [], []
     for d in decks:
+        code = _deck_code(d, sel.code)
+        if code is not None:                # another code's run: its own output and restart artifacts, each once
+            for p, word in _code_results(d, code):
+                if _rel(root, p) not in [f["out_rel"] for f in finished]:
+                    finished.append({"deck": d.name, "out_rel": _rel(root, p), "bucket": word,
+                                     "bytes": p.stat().st_size})
+            continue
         out = d.with_suffix(".out")
         if out.is_file():
             finished.append({"deck": d.name, "out_rel": _rel(root, out), "bucket": out_bucket(out),
@@ -713,7 +1004,8 @@ class Preview:
     needs: Dict[str, bool]
     scripts: Dict[str, str] = field(default_factory=dict)       # real <deck>.sh -> normalized preview text
     modified: List[str] = field(default_factory=list)            # real rel paths the CLI changes
-    tracked: bool = False
+    tracked: bool = False                   # through the queue manager (--track, --progress): lock and backup
+    recorded: bool = False                  # the default route records the jobs: lock only
     used: bool = False
 
 
@@ -765,14 +1057,63 @@ def _module_lines(script_text: str) -> List[str]:
             if l.strip().startswith("module load ") and "crystal" in l.lower()]
 
 
+#: what the commands put before a refusal (``ui.err``'s tag, plain or rich, and the command's own "Error: "): the
+#: dialog shows the refusal's sentence without it (U-043); a line that does not start with one is kept as it is
+REFUSAL_TAGS = ("[ERROR] Error: ", "✗ Error: ")
+
+
+def refusal_text(log: str) -> str:
+    """``log`` with each line's refusal tag (``REFUSAL_TAGS``) cut."""
+    out = []
+    for line in log.split("\n"):
+        tag = next((t for t in REFUSAL_TAGS if line.startswith(t)), "")
+        out.append(line[len(tag):])
+    return "\n".join(out)
+
+
 def _cli_warnings(log: str) -> List[str]:
     out = []
     for line in log.splitlines():
-        s = line.strip()
+        # the plain terminal's level tag ("[WARN] Warning: ...") is not part of the sentence shown
+        s = re.sub(r"^\[(?:WARN|WARNING|ERROR|INFO)\]\s*", "", line.strip())
         if s.lower().startswith(("warning", "⚠")) or "warning:" in s.lower():
             if s not in out:
                 out.append(s)
     return out[:20]
+
+
+def foreign_scripts(root: Path, decks: Sequence[Path], options: Dict[str, Any],
+                    env: Dict[str, str]) -> List[Dict[str, str]]:
+    """The job scripts a submit here would reuse that were written for another scheduler (U-048): ``[{script,
+    written_for, has, lacks}]`` (the script relative to the root, that scheduler's label, its directive and the queue's).
+    A script is written for a scheduler when it has that scheduler's directive lines (``Scheduler.directive``) and none
+    of the queue's own (``scheduler.for_site``, the queue ``mace submit`` uses); a queue with no directive of its own
+    (MACE's local queue reads SLURM's) finds none. Nothing when the scripts are written again (Regenerate)."""
+    if options.get("overwrite_sh"):
+        return []
+    from mace.submission import scheduler
+    try:
+        here = scheduler.for_site(env=env)
+    except Exception:  # boundary: no queue here; the preview's mace submit says why
+        return []
+    own = here.directive
+    if not own:
+        return []
+    others = [b for b in (scheduler.get(n) for n in scheduler.names() if n != here.name)
+              if b.directive and b.directive != own]
+    out = []
+    for d in decks:
+        sh = d.with_suffix(".sh")
+        try:
+            lines = [l.lstrip() for l in sh.read_text(errors="replace").splitlines()] if sh.is_file() else []
+        except OSError:
+            continue
+        if not lines or any(l.startswith(own) for l in lines):
+            continue
+        b = next((b for b in others if any(l.startswith(b.directive) for l in lines)), None)
+        if b is not None:
+            out.append({"script": _rel(root, sh), "written_for": b.label, "has": b.directive, "lacks": own})
+    return out
 
 
 def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict[str, Any],
@@ -800,20 +1141,28 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
                               "stdin": real_cmds[0].stdin if real_cmds else None,
                               "cwd_rel": _rel(root, sel.cwd), "decks": [_rel(root, d) for d in decks],
                               "conflicts": dict(conf, finished=[], wavefunction=[]) if progress else conf,
-                              "warnings": warnings, "mixed": sel.mixed,
-                              "templates": templates_for(sorted({deck_calc_type(d) for d in decks})) if where == "slurm" else [],
+                              "warnings": warnings, "notes": input_notes(sel, decks), "mixed": sel.mixed,
+                              "no_scratch_why": no_scratch_why(sel),
+                              "no_scratch_warning": _no_scratch_warning(),
+                              # CRYSTAL's chains (mace submit --progress takes decks only; another code's inputs: none)
+                              "templates": templates_for(sorted({deck_calc_type(d) for d in decks}))
+                              if where == "slurm" and not sel.code else [],
                               "existing_scripts": [] if progress else [_rel(root, d.with_suffix(".sh")) for d in decks
                                                                        if d.with_suffix(".sh").exists()],
-                              "n_decks": len(decks)}
+                              "n_decks": len(decks), **code_texts(sel), "code_modules": code_modules(sel, env),
+                              # the codes of the inputs (the Site row's Check: mace site check --code, U-044); "code"
+                              # itself becomes the command's exit status below
+                              "codes": [code_texts(sel)["code"]]}
     if where == "local":
         # mace run --dry-run on the selected decks, in the real folder: it writes nothing (spike S3)
         cmds = build_commands(root, where, sel, options, mixed_choice, dry_run=True)
         r = clirun.run(mace_argv(*cmds[0].argv), sel.cwd, ctx, timeout=PREVIEW_TIMEOUT_S, env=local_env())
-        log = r.log.replace(str(root) + os.sep, "")
+        log = refusal_text(r.log.replace(str(root) + os.sep, ""))
         result.update(code=r.returncode, cli_log=log[-8000:], writes=[], job_writes=[], resources=[],
-                      arrays=[], refused=(r.stderr.strip() if r.returncode else ""),
+                      arrays=[], refused=(refusal_text(r.stderr).strip() if r.returncode else ""),
                       run_writes=sorted({_rel(root, x.parent / ".mace_local") + "/" for x in decks})
-                      + [_rel(root, x.with_suffix(".out")) for x in decks])
+                      + (in_place_writes(root, sel, decks) if options.get("no_scratch") else [])
+                      + list(dict.fromkeys(w for x in decks for w in job_writes_of(root, sel, x, local=True))))
         p = Preview(id="", created=time.time(), where=where, cmds=real_cmds, decks=decks, fp=fp, result=result,
                     needs={})
         return p, result
@@ -824,10 +1173,16 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
     log_file = work / "shim.log"
     real = {t: which(t, env) for t in shim.TOOLS}
     shim.install(shim_dir, real, log_file)
-    if not real.get("sbatch"):
-        warnings.append("No SLURM here: the preview uses default cluster limits")
+    # the warning names the queue `mace submit` uses here (MACE's local queue without SLURM)
+    queue_name = scheduler_info(env)["name"]
+    no_slurm = NO_SLURM_LOCAL if queue_name == "none" else NO_SLURM
+    if not real.get("sbatch") and queue_name in ("slurm", "none"):
+        warnings.append(no_slurm)
     penv = dict(env)
     penv["PATH"] = f"{shim_dir}{os.pathsep}{env.get('PATH', '')}"
+    # the preview never queues a job for real (preview_env: the local queue's folder unwritable, and a site that
+    # names the local queue itself previewed through a copy of its site.toml that says auto)
+    penv.update(preview_env(env, work, penv["PATH"], log_file))
     # the staged copy reads the real folder's mace-folder.toml, as the real run will (or none)
     from mace.utils import folder_settings
     ff = folder_file(sel.cwd, env)
@@ -840,8 +1195,8 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
         codes.append(r.returncode)
     after = listing(mirror)
     calls = [json.loads(l) for l in log_file.read_text().splitlines() if l.strip()] if log_file.exists() else []
-    if any(c.get("no_slurm") for c in calls) and "No SLURM here: the preview uses default cluster limits" not in warnings:
-        warnings.append("No SLURM here: the preview uses default cluster limits")
+    if any(c.get("no_slurm") for c in calls) and no_slurm not in warnings and queue_name in ("slurm", "none"):
+        warnings.append(no_slurm)
 
     def unmirror(argv):
         return [a.replace(str(mirror), str(root)) for a in argv]
@@ -852,7 +1207,7 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
     modified = sorted(k for k in writes if k in before)
     log = "\n".join(logs)
     log = log.replace(str(mirror) + os.sep, "").replace(str(mirror), ".")
-    sbatches = [c for c in calls if c["tool"] == "sbatch" and c.get("intercepted")]
+    sbatches = [c for c in calls if c["tool"] in SUBMIT_TOOLS and c.get("intercepted")]
     resources, arrays, singles, scripts = [], [], [], {}
     from mace.submission.job_array import read_manifest
     for c in sbatches:
@@ -892,18 +1247,28 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
                               "reused_script": bool(existed and not options.get("overwrite_sh")),
                               "modules": _module_lines(text)})
             scripts[srel] = normalize(text, mirror, root)
-    job_writes = []
-    for d in decks:
-        job_writes += [_rel(root, d.with_suffix(".out")), _rel(root, d.with_suffix(".f9"))]
+    job_writes = list(dict.fromkeys(w for d in decks for w in job_writes_of(root, sel, d)))
     if progress:            # beside the job scripts in the step folders
         job_writes = [w for rel in scripts if ".mace_arrays/" not in rel for w in (rel[:-3] + ".out", rel[:-3] + ".f9")]
+    elif options.get("no_scratch"):         # the folders an in-place run fills (RF456-R3-5)
+        job_writes = in_place_writes(root, sel, decks) + job_writes
     intercepted = [c["argv"] for c in calls if c.get("intercepted")]
     passed = [c["argv"] for c in calls if c.get("passed")]
-    warnings += [w for w in _cli_warnings(log) if w not in warnings]
-    tracked = bool(options.get("track") or options.get("progress"))
-    result.update(code=max(codes) if codes else 0, cli_log=log[-8000:], writes=writes, modified=modified,
+    # a reused script written for another scheduler is a state the dialog says itself (with Regenerate beside it);
+    # when every input the command did not submit is one of those, its failure lines are left out of the preview
+    foreign = [] if progress else foreign_scripts(root, decks, options, env)
+    n_jobs = len(singles) + sum(a["tasks"] for a in arrays)
+    foreign_only = bool(foreign) and any(codes) and len(decks) - n_jobs == len(foreign)
+    names = [Path(f["script"]).name for f in foreign]
+    warnings += [w for w in _cli_warnings(log) if w not in warnings
+                 and not (foreign_only and any(n in w for n in names))]
+    # the queue manager's route (backup and lock as before); the default route records the jobs and only locks
+    tracked = bool(managed(options) or options.get("progress"))
+    recorded = not tracked and options.get("record") is not False
+    result.update(foreign_scripts=foreign, foreign_only=foreign_only)
+    result.update(code=max(codes) if codes else 0, cli_log=refusal_text(log)[-8000:], writes=writes, modified=modified,
                   job_writes=job_writes, resources=resources, arrays=arrays, singles=singles,
-                  staged_bytes=staged, intercepted=intercepted, passed=passed, tracked=tracked,
+                  staged_bytes=staged, intercepted=intercepted, passed=passed, tracked=tracked, recorded=recorded,
                   n_jobs=len(singles) + sum(a["tasks"] for a in arrays),
                   # the size-aware suggestion per deck, and whether [resources] auto applied it
                   suggestions=suggestions(root, decks, env))
@@ -912,7 +1277,7 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
     needs = {"overwrite": bool(conf["finished"] or conf["wavefunction"]) and not progress,
              "duplicate": bool(conf["queued"])}
     p = Preview(id="", created=time.time(), where=where, cmds=real_cmds, decks=decks, fp=fp, result=result,
-                needs=needs, scripts=scripts, modified=modified, tracked=tracked)
+                needs=needs, scripts=scripts, modified=modified, tracked=tracked, recorded=recorded)
     return p, result
 
 
@@ -1049,6 +1414,32 @@ class _NoLock:
         return False
 
 
+@contextlib.contextmanager
+def _record_lock(db: Path):
+    """The one GUI writer of a recorded (not queue-managed) submission: yields None while it holds the database,
+    or the holder's sentence when another GUI writer has it (the jobs are then submitted unrecorded)."""
+    try:
+        from . import dbwriters
+    except ImportError:
+        yield None
+        return
+    try:
+        token = dbwriters.acquire(db, "Submit (mace submit)")
+    except dbwriters.WriterBusy as exc:
+        yield str(exc)
+        return
+    try:
+        yield None
+    finally:
+        dbwriters.release(db, token)
+
+
+def _unrecorded(c: Command) -> Command:
+    """``c`` (a ``mace submit``) with --no-track: the database is another GUI writer's at the moment."""
+    return Command([c.argv[0], "--no-track", *c.argv[1:]], c.stdin, c.cwd,
+                   c.display.replace("mace submit ", "mace submit --no-track ", 1))
+
+
 def _writer_lock(db: Path, tracked: bool):
     if not tracked:
         return _NoLock()
@@ -1115,6 +1506,59 @@ def job_ids_of(log: str, dirs, since: float) -> List[str]:
     return ids
 
 
+def run_marks(decks: Sequence[Path]) -> List[Tuple[Any, Any, Any]]:
+    """Before a local run: each input as ``mace run`` runs it (``local_run.Deck``: the output and the job log it
+    writes for that input) with the signatures of those two files, so ``local_runs`` reads only what this run wrote."""
+    from mace.submission import local_run
+    marks = []
+    for d in decks:
+        try:
+            deck = local_run.Deck(Path(d), local_run.input_backend(Path(d)))
+        except Exception:  # boundary: an input mace run refuses is reported by mace run itself
+            continue
+        marks.append((deck, local_run.file_sig(deck.out), local_run.file_sig(deck.log)))
+    return marks
+
+
+def local_runs(root: Path, marks, t0: float) -> List[Dict[str, Any]]:
+    """One row per input a local run ran (U-039): ``input`` and ``output_rel`` (None when it wrote no output),
+    ``state`` (completed or failed), ``seconds``, ``error_type`` and ``error_text`` (``failure_text.sentence``).
+
+    ``mace run`` keeps no per-input record a program can read unless it tracks the run (each input's job log holds
+    sentences only), so the state and the class come from the output the input wrote, read by its code's own
+    ``classify`` (what ``mace run``'s verdict reads), and the seconds from the job log's write times: ``mace run``
+    writes it when the input starts and last when it ends, and the inputs run one after another, so an input
+    starts when the one before it ended (the first when the run started). An input whose job log this run did not
+    write did not run: no row."""
+    from mace import codes
+    from mace.recovery import failure_text
+    from mace.submission import local_run
+    ran = []
+    for deck, out_before, log_before in marks:
+        if not local_run.rewritten(deck.log, log_before):
+            continue
+        try:
+            ran.append((deck.log.stat().st_mtime, deck, out_before))
+        except OSError:
+            continue
+    rows, start = [], t0
+    for end, deck, out_before in sorted(ran, key=lambda x: x[0]):
+        written = local_run.rewritten(deck.out, out_before)
+        if written:
+            status, error_type = (deck.backend or codes.get()).classify(deck.out)
+            # an output that names no cause
+            error_type = error_type or "unknown_error"
+        else:
+            status, error_type = "failed", "no_output"
+        ok = status == "completed"
+        rows.append({"input": _rel(root, deck.path), "output_rel": _rel(root, deck.out) if written else None,
+                     "state": "completed" if ok else "failed", "seconds": round(max(0.0, end - start), 1),
+                     "error_type": None if ok else error_type,
+                     "error_text": None if ok else failure_text.sentence(error_type)})
+        start = end
+    return rows
+
+
 def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output=None) -> Dict[str, Any]:
     """The real run of a checked preview (submit: no cancel, no time limit)."""
     env = submit_env()
@@ -1131,6 +1575,7 @@ def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output
             tmo = local_run.parse_duration(str(_opt_of(p.cmds[0].argv, "--timeout") or "30m"))
         except Exception:
             tmo = local_run.DEFAULT_TIMEOUT
+        marks = run_marks(p.decks)
         try:
             r = clirun.run(mace_argv(*p.cmds[0].argv), p.cmds[0].cwd, ctx, timeout=n * tmo + 300, env=local_env(),
                            nice=False, stopper=stopper, on_output=on_output)
@@ -1139,7 +1584,8 @@ def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output
                 problems("mace run did not stop in %d s; check for leftover CRYSTAL processes with: "
                          "pgrep -u $USER -f Pcrystal" % grace)
         log = r.log.replace(str(root) + os.sep, "")
-        return {"code": r.returncode, "log": log[-8000:], "job_ids": [], "script_drift": []}
+        return {"code": r.returncode, "log": log[-8000:], "job_ids": [], "script_drift": [],
+                "runs": local_runs(root, marks, t0)}
     # SLURM
     store.running += 1
     try:
@@ -1152,22 +1598,27 @@ def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output
         db = cwd / "materials.db"
         backups = []
         logs, codes = [], []
-        with _writer_lock(db, p.tracked):
+        cmds, not_recorded = p.cmds, []
+        with (_writer_lock(db, True) if p.tracked else _record_lock(db) if p.recorded else _NoLock()) as held:
             if p.tracked:
                 b = _backup_db(db)
                 if b:
                     backups.append(str(Path(b).relative_to(root)))
+            elif p.recorded and held:
+                # busy: the jobs go in all the same, unrecorded, in mace submit's own sentence (never a 409)
+                cmds = [_unrecorded(c) for c in p.cmds]
+                not_recorded = [f"mace submit: {c.argv[-1]} is not recorded in materials.db: {held}." for c in p.cmds]
             try:
                 from . import history as _history          # File History (area C), when present
             except ImportError:
                 _history = None
             before = _file_names(cwd) if _history is not None else set()
-            for c in p.cmds:
+            for c in cmds:
                 r = clirun.run(mace_argv(*c.argv), c.cwd, ctx, timeout=None, stdin_text=c.stdin, env=env,
                                nice=False, cancelable=False, on_output=on_output)
                 logs.append(r.log)
                 codes.append(r.returncode)
-        log = "\n".join(logs)
+        log = "\n".join(not_recorded + logs)
         ids = job_ids_of(log, array_dirs(p.cmds), t0)
         for j in ids:
             store.session_jobs[j] = {"t": time.time(), "workdir": str(cwd)}
@@ -1195,8 +1646,8 @@ def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output
         code = max(codes) if codes else 0
         if code and problems:
             problems("mace submit exited with %d:\n%s" % (code, "\n".join(log.splitlines()[-40:])))
-        return {"code": code, "log": log.replace(str(root) + os.sep, "")[-8000:], "job_ids": ids,
-                "script_drift": drift, "backups": backups, "history": kept}
+        return {"code": code, "log": refusal_text(log.replace(str(root) + os.sep, ""))[-8000:], "job_ids": ids,
+                "script_drift": drift, "backups": backups, "history": kept, "not_recorded": not_recorded}
     finally:
         store.running -= 1
 
@@ -1210,6 +1661,213 @@ def _opt_of(argv: Sequence[str], name: str) -> Optional[str]:
 
 
 # ------------------------------------------------------------------ capabilities
+NO_SLURM = "No SLURM here: the preview uses default cluster limits"
+#: provisional
+NO_SLURM_LOCAL = ("No SLURM here: mace submit queues these jobs in MACE's local queue on this machine; the preview "
+                  "shows the job scripts it queues, with default cluster limits")
+#: the dialog's words for the queue `mace submit` uses (its "Run on" choice and the dialog's title; provisional)
+QUEUE_WORDS = {"slurm": ("SLURM (sbatch)", "Submit to SLURM"),
+               "none": ("This machine's queue (MACE's local queue)", "Submit to MACE's local queue")}
+
+
+#: The Submit dialog's Site rows (its keys) and, per queue, those it does not draw because the queue cannot answer
+#: them (U-049; round 228, item 19 (a): hide what the backend cannot answer and say once what the view covers). Each
+#: row becomes a job script option: Resources and By type --ntasks (and By type --time), Walltime --time, QOS --qos,
+#: Constraint and Node types --constraint, Extra its own #SBATCH lines; MPI launch, Scratch, Executables and
+#: Suggestions are the job script's own text, which every queue runs. PBS has no form for --qos and --constraint
+#: (``scheduler/pbs.py`` ``render`` refuses them, ``_refusal`` says why). MACE's local queue reads only --ntasks,
+#: --cpus-per-task, --array and --job-name of a script, whose other #SBATCH lines are comments there
+#: (``scheduler/local.py`` ``submit``), so walltime, QOS, constraints, node types and extra lines do not reach it.
+SITE_ROWS = ("resources", "walltime", "by-type", "suggestions", "mpi-launch", "scratch", "qos", "constraint",
+             "node-types", "extra", "executables")
+NOT_ANSWERED = {"pbs": ("qos", "constraint", "node-types"),
+                "none": ("walltime", "qos", "constraint", "node-types", "extra")}
+SITE_NOTES = {"pbs": "PBS site: the QOS, constraint and node-type settings are SLURM's and are not shown.",
+              "none": "No scheduler on this machine: jobs run in MACE's local queue, at most {cores} at once. "
+                      "No account applies."}
+
+
+def scheduler_info(env: Dict[str, str]) -> Dict[str, Any]:
+    """The queue ``mace submit`` uses here (``scheduler.for_site``, the CLI's own choice): ``name``, ``label``,
+    the dialog's ``choice`` and ``title``, ``can_submit`` and its ``reason``; for MACE's local queue also the facts
+    ``mace submit`` prints after a submit (``local.queued_line``): ``cores`` (at most that many at once here),
+    ``cores_source`` and ``cores_note``. A site that names ``none`` itself submits there as ``mace submit`` does;
+    its preview queues nothing (``preview_env``)."""
+    from mace.submission import scheduler, site as site_mod
+    try:
+        explicit = getattr(site_mod.load(env), "scheduler", scheduler.AUTO) or scheduler.AUTO
+    except Exception:  # boundary: an unreadable site file (mace submit reports it); the queue reads keep auto
+        explicit = scheduler.AUTO
+    try:
+        backend = scheduler.for_site(env=env)
+        ok, why = backend.available(env)
+    except scheduler.SchedulerUnavailable as exc:
+        backend, ok, why = scheduler.get(explicit), False, str(exc)
+    if not ok and explicit == scheduler.AUTO:
+        # auto found no queue it can use here: no SLURM, and why MACE's local queue cannot run jobs here either
+        none_ok, none_why = scheduler.get("none").available(env)
+        why = "No SLURM on this machine" + ("" if none_ok or not none_why else f". {none_why}")
+    choice, title = QUEUE_WORDS.get(backend.name, (backend.label, f"Submit to {backend.label}"))
+    out = {"name": backend.name, "label": backend.label, "choice": choice, "title": title, "can_submit": bool(ok),
+           "reason": "" if ok else why}
+    # the Site rows this queue can answer, and the one line that says what the dialog leaves out (U-049)
+    out["site_rows"] = [k for k in SITE_ROWS if k not in NOT_ANSWERED.get(backend.name, ())]
+    if backend.name in SITE_NOTES:
+        out["site_note"] = SITE_NOTES[backend.name]
+    if backend.name == "none":
+        from mace.submission.scheduler import local
+        try:
+            s = site_mod.load(env)
+        except site_mod.SiteConfigError:
+            s = site_mod.Site()
+        limit, note = local.core_limit(s)
+        out.update(cores=limit, cores_note=note, cores_source="[scheduler.none] cores" if s.scheduler_none_cores
+                   else "built-in: half this machine's cores")
+        out["site_note"] = out["site_note"].format(cores=f"{limit} core" + ("" if limit == 1 else "s"))
+    return out
+
+
+#: the commands that submit, in the preview's call log (the scripts the preview shows)
+SUBMIT_TOOLS = ("sbatch", "qsub")
+_RECORDER = """import fcntl, json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+log, counter = json.load(open(os.path.join(here, "record.json")))["log"], os.path.join(here, "counter")
+tool, args = sys.argv[1], sys.argv[2:]
+entry = {"tool": tool, "argv": [tool] + args, "cwd": os.getcwd(), "intercepted": True}
+out = ""
+if tool == "qsub":
+    script = next((a for a in reversed(args) if not a.startswith("-")), None)
+    text = ""
+    if script:
+        path = os.path.abspath(script)
+        try:
+            text = open(path, errors="replace").read()
+        except OSError:
+            text = ""
+        entry["script"] = path
+    entry["script_text"] = text
+    if not script or not text:
+        sys.stderr.write("qsub: script file cannot be loaded\\n")
+        status = 1
+    else:
+        with open(counter, "a+") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            fh.seek(0)
+            raw = fh.read().strip()
+            n = int(raw) + 1 if raw.isdigit() else 900000000
+            fh.seek(0)
+            fh.truncate()
+            fh.write(str(n))
+        entry["job_id"] = str(n)
+        array = any(line.startswith(("#PBS -J", "#PBS -t")) for line in text.splitlines())
+        out = f"{n}[].preview\\n" if array else f"{n}.preview\\n"
+        status = 0
+else:
+    status = 0
+with open(log, "a") as fh:
+    fcntl.flock(fh, fcntl.LOCK_EX)
+    fh.write(json.dumps(entry) + "\\n")
+sys.stdout.write(out)
+sys.exit(status)
+"""
+
+
+def _record_launchers(work: Path, tools: Sequence[str], log: Path) -> Path:
+    """A folder of recording launchers for ``tools`` (each call goes to ``log``, as the SLURM shim's do; qsub
+    answers a made-up id from 900000000 up); nothing they are named after is ever run."""
+    d = Path(work) / "shim-recorded"
+    d.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (d / "record.py").write_text(_RECORDER)
+    (d / "record.json").write_text(json.dumps({"log": str(log)}))
+    for tool in tools:
+        # the launcher names no folder of the user's (PBS's wrapper check reads a qsub's first lines for "slurm")
+        p = d / tool
+        p.write_text(f"#!/bin/sh\nexec '{sys.executable}' -I \"$(dirname \"$0\")/record.py\" {tool} \"$@\"\n")
+        os.chmod(p, 0o700)
+    return d
+
+
+def _staged_site(env: Dict[str, str], work: Path, backend: str) -> str:
+    """A copy of the user's site.toml in ``work`` that says ``[scheduler] backend = <backend>`` (``site_edit``:
+    every other line as written; a new file when the user has none)."""
+    from mace.submission import site as site_mod, site_edit
+    src = site_mod.config_path(env)
+    try:
+        text = src.read_text() if src is not None and src.is_file() else ""
+        staged, _ = site_edit.edit_text(text, ("scheduler",), "backend", backend)
+        copy = Path(work) / "preview-site.toml"
+        copy.write_text(staged)
+        copy.chmod(0o600)
+    except (OSError, site_edit.EditError) as exc:
+        raise SubmitError(f"The preview cannot keep the scheduler from running these jobs: {exc}")
+    return str(copy)
+
+
+def preview_env(env: Dict[str, str], work: Path, path: Optional[str] = None,
+                log: Optional[Path] = None) -> Dict[str, str]:
+    """The variables a preview's CLI children get over ``env`` (``path``: the preview's PATH, the SLURM recording
+    shim first; ``log``: that shim's call log) so that the preview reaches no submit command on any backend (the
+    GUI never submits on its own) and renders the job scripts the real run writes:
+
+    * SLURM: the shim records sbatch and SLURM's other state changes;
+    * PBS (auto's pick here, or named): recording launchers for qsub and PBS's job actions go first on PATH (qstat
+      reads pass through), the SLURM shim covers only the SLURM commands this machine has, and the preview's site
+      copy names ``pbs``; the scripts get PBS's header as the real run's do;
+    * MACE's local queue: its folder is one the children cannot write; a site that names it itself
+      (``[scheduler] backend = "none"``) would refuse that folder, so the preview's site copy says ``auto``, which
+      takes the shim's SLURM (the local queue's scripts are SLURM's form);
+    * a backend that declares no preview (``Scheduler.preview`` empty): no preview (SubmitError).
+
+    Each backend declares which of these is its own (``Scheduler.preview``: "shim", "recorded" with its
+    ``preview_launchers``, "local").
+
+    The site copy is the user's site.toml with that one line (``_staged_site``); the real run reads the user's own
+    file. No account is built in, so the preview's job scripts name the account exactly as the real run's do.
+    Submit's preview and the workflow builder's take the same variables. A preview reads the site record
+    (site_detected.json) and never writes it: versions.READ_ONLY_ENV (brief PX-ACCT section 8.2)."""
+    from mace.codes import versions
+    out = {"MACE_LOCAL_QUEUE_DIR": os.path.join(os.devnull, "mace-preview-queue"), versions.READ_ONLY_ENV: "1"}
+    from mace.submission import scheduler, site as site_mod
+    try:
+        conf = site_mod.load(env)
+    except Exception:  # boundary: an unreadable site file; the preview's mace submit refuses it, as the real one does
+        return out
+    named = getattr(conf, "scheduler", scheduler.AUTO) or scheduler.AUTO
+    try:
+        backend = scheduler.for_site(conf, env).name
+    except scheduler.SchedulerUnavailable:
+        # the named backend cannot act here: the preview's mace submit refuses it as the real one does
+        backend = named
+        if scheduler.get(backend).preview == "recorded":
+            return out
+    sched = scheduler.get(backend)
+    if sched.preview == "recorded":
+        d = _record_launchers(work, sched.preview_launchers, Path(log) if log else Path(work) / "shim.log")
+        # SLURM's recording shim only for the SLURM commands this machine has (a SLURM command on PATH makes the
+        # workflow's scripts keep SLURM's form, so the shim's full set would show scripts the run does not write)
+        front = [d]
+        shim_dir = Path(path.split(os.pathsep, 1)[0]) if path else None
+        if shim_dir is not None and (shim_dir / "sbatch").is_file():
+            import shutil
+            here = Path(work) / "shim-present"
+            here.mkdir(mode=0o700, exist_ok=True)
+            for tool in shim.TOOLS:
+                if shutil.which(tool, path=env.get("PATH", os.defpath)) and not (here / tool).exists():
+                    (here / tool).symlink_to(shim_dir / tool)
+            front.append(here)
+        out["PATH"] = os.pathsep.join([*map(str, front), env.get("PATH", "")])
+        if named != backend:
+            out["MACE_SITE_CONFIG"] = _staged_site(env, work, backend)
+    elif sched.preview == "local":
+        # the site names the local queue itself (auto is never a registry name: for_site resolved it above)
+        if named != scheduler.AUTO and scheduler.get(named).preview == "local":
+            out["MACE_SITE_CONFIG"] = _staged_site(env, work, scheduler.AUTO)
+    elif sched.preview != "shim":
+        raise SubmitError(f"A preview cannot keep {sched.label} from running these jobs yet; "
+                          "use mace submit --nosubmit in a terminal to see the job scripts")
+    return out
+
+
 def capabilities(network: bool) -> Dict[str, Any]:
     from mace.utils import node_exclusion
     env = submit_env()
@@ -1221,7 +1879,11 @@ def capabilities(network: bool) -> Dict[str, Any]:
         user = ""
     tools = {t: bool(which(t, env)) for t in ("sbatch", "squeue", "scancel", "sacct")}
     le = login_env()
+    # the runtime estimate's least number of similar finished runs (mace cluster estimate's rule), for its one line
+    from mace.cluster.history import MIN_NEIGHBORS
     return {**tools, "in_slurm_job": bool(le.get("SLURM_JOB_ID")), "slurm_job_id": le.get("SLURM_JOB_ID") or None,
             "own_job_ids": sorted(own_job_ids(le)), "user": user,
             "local_run_hint": gateway_reason(le, socket.gethostname()), "network": network,
-            "auto_preview_max": AUTO_PREVIEW_MAX, "exclude_groups": node_exclusion.submit_groups(env)}
+            "auto_preview_max": AUTO_PREVIEW_MAX, "exclude_groups": node_exclusion.submit_groups(env),
+            "estimate_min_runs": MIN_NEIGHBORS,
+            "scheduler": scheduler_info(env)}

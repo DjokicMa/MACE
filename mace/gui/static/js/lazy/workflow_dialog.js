@@ -10,7 +10,10 @@
  * set here) and has a Reset. Loaded on first use. */
 import { loadCss } from "./lazy_util.js";
 import * as M from "../setup/model.js";
-import { MODULE_FIELDS, MODULE_FLAGS, MODULE_LISTS, MODULE_VOIGT } from "../setup/modules.js";
+import { MODULE_FIELDS, MODULE_LISTS, MODULE_VOIGT } from "../setup/modules.js";
+// the code form as GUI Setup's pane draws it, every section: one function for both (F456-122)
+import { formPart, codeRowExtra } from "../setup/code_switch.js";
+import { grayWhy } from "../setup/schema_form.js";
 
 const SECTIONS = [
   { id: "inputs", title: "Structures", sub: "What to calculate" },
@@ -20,12 +23,12 @@ const SECTIONS = [
   { id: "review", title: "Review and submit", sub: "Exactly what will run" },
 ];
 const RES_COLS = [
-  { k: "ntasks", label: "Cores", hint: "MPI processes (--ntasks)", ph: "32" },
-  { k: "mem", label: "Memory", hint: "per job or per core", ph: "48G" },
-  { k: "walltime", label: "Time limit", hint: "D-HH:MM:SS; the job stops when it runs out", ph: "1-00:00:00" },
-  { k: "partition", label: "Partition", hint: "empty: SLURM's default", ph: "default" },
-  { k: "account", label: "Account", hint: "empty: your site setting or SLURM's default", ph: "default" },
-  { k: "exclude", label: "Avoid nodes", hint: "node names to skip, e.g. node[01-03]", ph: "none" },
+  { k: "ntasks", label: "Cores", hint: "MPI processes (--ntasks)" },
+  { k: "mem", label: "Memory", hint: "per job or per core" },
+  { k: "walltime", label: "Time limit", hint: "D-HH:MM:SS; the job stops when it runs out" },
+  { k: "partition", label: "Partition", hint: "empty: SLURM's default" },
+  { k: "account", label: "Account", hint: "empty: your site setting or SLURM's default" },
+  { k: "exclude", label: "Avoid nodes", hint: "node names to skip, e.g. node[01-03]" },
 ];
 const ORIGIN = (o) => {
   const s = String(o || "builtin");
@@ -35,10 +38,15 @@ const ORIGIN = (o) => {
   return { kind: "default", text: "MACE default" };
 };
 const DEBOUNCE_MS = 500;
+// why "array tasks running at once" is grayed (Resources)
+const ARRAY_FIRST = "Turn on \u201cSubmit the first step as a job array\u201d first.";
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const stepKey = (seq, i) => `${seq[i]}_${i + 1}`;
 const baseOf = (t) => String(t).replace(/\d+$/, "");
 const D12_STEPS = ["OPT", "SP", "FREQ"];
+// the first step's Magnetic order rows (one rule for every structure, as Batch Setup's): the spec's inputs.magnetic
+const MAG = "magnetic.";
+const magneticOf = (answers) => Object.fromEntries(Object.entries(answers || {}).filter(([k]) => k.startsWith(MAG)));
 // an ELASTIC, EOS, QHA or CPHF step's module block as the spec gets it: PRINT on unless it was unticked
 // (print: false), as the CLI's questions, the planner and Calculation Setup have it; PIEZOCP, QHA and CPHF have no PRINT
 const MODULE_STEPS = ["ELASTIC", "EOS", "QHA", "CPHF"], NO_PRINT = ["PIEZOCP", "QHA", "CPHF"];
@@ -71,21 +79,30 @@ export async function open(H, { targets = [], clone = null } = {}) {
   const opener = document.activeElement;
   let meta = { templates: [], calc_types: {} };
   try { meta = await H.api("workflow/templates"); } catch (e) { H.toast(`Workflows: ${e.message}`, "error"); }
-  // Clone (the Workflows view): the structures, steps and settings of an existing workflow (GET workflow/clone)
+  // the codes a step can run (workflow/templates codes: the registry's, CRYSTAL first and the default)
+  const CODES = meta.codes || [];
+  const DEFAULT_CODE = (CODES.find((c) => c.default) || { name: "crystal" }).name;
+  // Clone (the Workflows view: GET workflow/clone) and Open Workflow Spec… (GET workflow/open-spec): the structures,
+  // steps and settings of an existing workflow or of a spec file, one seed for both
   const fresh = !!clone || !last || (targets && targets.length);
-  const cloned = clone ? { inputs: null, steps: {}, execution: {}, ...JSON.parse(JSON.stringify(clone.draft || {})) } : null;
+  const seedOf = (c) => ({ targets: c.targets || [], clone: { source: c.source, notes: c.notes || [], kind: c.kind, file: c.file || "" },
+    draft: { inputs: null, steps: {}, execution: {}, ...JSON.parse(JSON.stringify(c.draft || {})) } });
+  const seed = clone ? seedOf(clone) : null;
   const state = {
     sec: 0,
-    targets: clone ? (clone.targets || []) : fresh ? (targets || []) : last.targets,
+    targets: seed ? seed.targets : fresh ? (targets || []) : last.targets,
     inputs: fresh ? null : last.inputs,
-    clone: clone ? { source: clone.source, notes: clone.notes || [], kind: clone.kind } : null,
-    draft: cloned || (fresh ? { inputs: null, label: "", template: "full_electronic", sequence: ["OPT", "SP", "BAND", "DOSS"], steps: {}, execution: {} } : last.draft),
+    clone: seed ? seed.clone : null,
+    draft: seed ? seed.draft : (fresh ? { inputs: null, label: "", template: "full_electronic", sequence: ["OPT", "SP", "BAND", "DOSS"], steps: {}, execution: {} } : last.draft),
     inputsError: "", folder: fresh ? null : last.folder,
     defaults: null, defaultsError: "", defaultsBusy: false,
     forms: {}, formBusy: {}, formError: {}, formSeq: {}, formStep: null,
     preview: null, previewing: false, previewError: "", stale: true, defSeq: 0, prevSeq: 0,
     running: false, runError: "", ticks: {},
     visited: new Set([0]),            // the sections looked at: a check mark on Settings or Resources means you were there
+    verdicts: {},                     // each edge's verdict (the CLI's edge check, workflow/defaults), by the child step
+    edited: !fresh,                   // a change made here (Open Workflow Spec… asks before it replaces the draft)
+    specPick: null, specError: "", specBusy: false,
   };
   const d = document.createElement("dialog");
   d.id = "wfb-dialog";
@@ -93,7 +110,10 @@ export async function open(H, { targets = [], clone = null } = {}) {
   d.setAttribute("aria-labelledby", "wfb-title");
   document.getElementById("wfb-dialog")?.remove();
   document.body.appendChild(d);
-  d.innerHTML = `<div class="dlg-head"><h2 id="wfb-title">${clone ? "New Workflow (a copy)" : "New Workflow"}</h2><button type="button" class="icon-btn sm" data-close aria-label="Close">${H.icon("x")}</button></div>
+  const titleOf = (c) => (!c ? "New Workflow" : c.source === "file" ? "New Workflow (from a spec)" : "New Workflow (a copy)");
+  d.innerHTML = `<div class="dlg-head"><h2 id="wfb-title">${titleOf(state.clone)}</h2>
+    <button type="button" class="tb-btn-text sm wfb-open-spec" data-act="open-spec" aria-haspopup="true" aria-expanded="false" title="Load a saved workflow spec (the file mace workflow --spec runs)">Open Workflow Spec…</button>
+    <button type="button" class="icon-btn sm" data-close aria-label="Close">${H.icon("x")}</button></div>
     <div class="wfb-main"><nav class="wfb-nav" aria-label="Workflow builder sections"><ol></ol></nav>
       <section class="wfb-sec" tabindex="-1" aria-live="polite"></section></div>
     <div class="dlg-foot"><span class="wfb-note">Nothing is submitted until you click Submit.</span>
@@ -102,10 +122,13 @@ export async function open(H, { targets = [], clone = null } = {}) {
       <button type="button" class="tb-btn-text primary" data-act="submit" disabled>Submit</button></div>`;
   const nav = d.querySelector(".wfb-nav ol"), sec = d.querySelector(".wfb-sec");
   const btnBack = d.querySelector('[data-act="back"]'), btnNext = d.querySelector('[data-act="next"]'), btnSubmit = d.querySelector('[data-act="submit"]');
+  const btnSpec = d.querySelector('[data-act="open-spec"]');
   const esc = H.esc, icon = H.icon;
   const seq = () => state.draft.sequence;
   const keys = () => seq().map((t, i) => stepKey(seq(), i));
   const stepOf = (k) => (state.draft.steps[k] = state.draft.steps[k] || {});
+  const stepCode = (k) => ((state.draft.steps[k] || {}).code || DEFAULT_CODE);
+  const codeOf = (name) => CODES.find((c) => c.name === name) || { name, label: name, short: name, kinds: [] };
   const caps = { network: false };
   try { const c = await H.api("submit/capabilities"); Object.assign(caps, c || {}); } catch (e) { /* the run route says so too */ }
 
@@ -116,10 +139,27 @@ export async function open(H, { targets = [], clone = null } = {}) {
       const s = state.draft.steps[k];
       if (!s) continue;
       const o = {};
+      // another code's step (decision 30): its code and the values of its code's form (spec keys); an edge's answers
+      if (s.code && s.code !== DEFAULT_CODE) {
+        o.code = s.code;
+        if (s.options && Object.keys(s.options).length) o.options = JSON.parse(JSON.stringify(s.options));
+      }
+      if (s.handoff && Object.keys(s.handoff).length) o.handoff = { ...s.handoff };
+      // an opened or cloned spec's own settings of this step, written back as they were until its Settings change
+      if (s.kept) o.kept = JSON.parse(JSON.stringify(s.kept));
+      if (o.code) {
+        const res = {};
+        for (const [rk, v] of Object.entries(s.resources || {})) if (v !== "" && v !== null && v !== undefined) res[rk] = v;
+        if (Object.keys(res).length) o.resources = res;
+        steps[k] = o;
+        continue;
+      }
       // a CIF start's first step: the form's answers (the server asks the CLI what they change)
       if (k === keys()[0] && state.inputs && state.inputs.type === "cif") {
         if (Object.keys(s.answers || {}).length) o.answers = { ...s.answers };
         if (Object.keys(s.patches || {}).length) o.patches = { ...s.patches };
+        // what continues after the first step when the rule gives a structure several orderings
+        if (s.magnetic_choice && magSeveral()) o.magnetic_choice = { ...s.magnetic_choice };
       } else if (k !== keys()[0] && D12_STEPS.includes(baseOf(seq()[keys().indexOf(k)])) && Object.keys(s.answers || {}).length) {
         // a later SCF step: the form's answers (basis set, SCF convergence, ...); the server asks the CLI what they change
         o.answers = { ...s.answers };
@@ -144,8 +184,21 @@ export async function open(H, { targets = [], clone = null } = {}) {
     if (e.array) ex.job_arrays = { first_step: true, ...(e.max_running ? { max_running: Number(e.max_running) } : {}) };
     if (e.max_jobs) ex.max_jobs = Number(e.max_jobs);
     if (e.auto_progression === false) ex.auto_progression = false;      // kept from a cloned workflow
-    return { inputs: state.inputs ? { type: state.inputs.type, files: state.inputs.files } : null,
+    if (e.guessp_restart === true) ex.guessp_restart = true;
+    if (e.walltime) ex.walltime = e.walltime;                          // an opened or cloned spec's one time limit
+    const out = { inputs: state.inputs ? { type: state.inputs.type, files: inputEntries(state.inputs.files) } : null,
       label: state.draft.label || "", template: state.draft.template, sequence: seq(), steps, execution: ex };
+    // the spec's own keys the forms do not hold (kept as the spec had them)
+    for (const x of ["description", "version", "inputs_directory"]) if (state.draft[x] !== undefined && state.draft[x] !== null) out[x] = state.draft[x];
+    return out;
+  }
+  /** A step's own settings (the forms', not its resources) were changed: an opened spec's kept entry for it is
+   * no longer written back; its note (what the forms do not hold) goes to Review. */
+  function dropKept(k) {
+    const s = state.draft.steps[k];
+    if (!s || !s.kept) return;
+    if (s.kept.note) state.draft.lost = [...new Set([...(state.draft.lost || []), s.kept.note])];
+    delete s.kept;
   }
   /** The chain with a step put in or taken out: the other steps keep their settings under their new keys
    * (SP_3 -> SP_2). ``to(j)`` is old step j's new index, or null when it goes. */
@@ -164,16 +217,53 @@ export async function open(H, { targets = [], clone = null } = {}) {
   function insertStep(i, type) { const old = [...seq()], s = [...old]; s.splice(i, 0, type); rechain(s, old, (j) => (j < i ? j : j + 1)); }
   function removeStep(i) { const old = [...seq()], s = [...old]; s.splice(i, 1); rechain(s, old, (j) => (j === i ? null : j < i ? j : j - 1)); }
   function changed(what) {
+    state.edited = true;
+    if (what === "settings" && state.formStep) dropKept(state.formStep);
     if (what === "inputs" || what === "chain") autoLabel();
+    if (what === "inputs" || what === "chain" || what === "code") state.verdicts = {};
     state.stale = true;
     state.preview = null;
     state.prevSeq++;
     state.previewing = false;
+    // the Review's error was the old draft's: Review asks the CLI again when it is shown (U-055 h)
+    state.previewError = "";
     // a step's form is built from the steps before it: a changed step keeps its own, the chain or the structures keep none
     if (what === "settings") state.forms = Object.fromEntries(Object.entries(state.forms).filter(([k]) => k === state.formStep));
-    else if (what === "chain" || what === "inputs") state.forms = {};
+    else if (what === "chain" || what === "inputs" || what === "code") state.forms = {};
     remember();
     scheduleDefaults();
+  }
+  /** Whether the first step's Magnetic order rule can give a structure several orderings (Antiferromagnetic or
+   * Ferrimagnetic beyond the first one, or an "also write" entry beside the order): "Continue with" is asked then, and
+   * a TAU step and a fitted relaxation time are grayed with the reason the spec check gives. */
+  function magSeveral() {
+    const k0 = keys()[0];
+    if (!k0 || !state.inputs || state.inputs.type !== "cif" || stepCode(k0) !== DEFAULT_CODE) return false;
+    const a = (state.draft.steps[k0] || {}).answers || {}, order = a["magnetic.order"];
+    if (!order) return false;
+    const yes = (v) => [true, "y", "Yes", "yes"].includes(v);
+    let n = 1;
+    if (order === "antiferromagnetic" || order === "ferrimagnetic") {
+      const pick = String(a["magnetic.pick"] || "all");
+      n = pick.startsWith("first:") ? Number(pick.slice(6)) || 1 : 2;
+      if (yes(a["magnetic.with_fm"])) n += 1;
+    }
+    if (order !== "nonmagnetic" && yes(a["magnetic.with_nm"])) n += 1;
+    return n > 1;
+  }
+  const magInfo = () => meta.magnetic || {};
+  /** "Continue with" under the first step's form (MAG-SPEC §12.2): what goes on after the first step when the rule
+   * gives several orderings. While the choice is not built every ordering runs through every step, said in one line. */
+  function magChoice(k, r) {
+    if (r.mode !== "cif2d12" || !r.magnetic || !r.magnetic.rule || !magSeveral()) return "";
+    const info = r.magnetic;
+    if (!info.choice_available) return `<p class="sub-line" data-part="magnetic-every">${esc(info.every)}</p>`;
+    const c = stepOf(k).magnetic_choice || { rule: "lowest" }, id = "wfb-magchoice";
+    const mev = c.within_mev !== undefined ? c.within_mev : info.within_mev;
+    return `<div class="su-sec wfb-magchoice" data-sec="magnetic-choice"><div class="su-rows"><div class="su-row">
+      <label class="su-l" for="${id}">${esc(info.label)}</label><div class="su-ctl">
+        <select id="${id}" data-mag-choice="rule">${info.choices.map((x) => `<option value="${esc(x.value)}"${x.value === c.rule ? " selected" : ""}>${esc(x.value === "within" ? x.label.replace("{mev}", mev) : x.label)}</option>`).join("")}</select>
+        ${c.rule === "within" ? `<input class="mono" data-mag-choice="mev" value="${esc(mev)}" aria-label="Energy window in meV per formula unit" spellcheck="false"><span class="su-unit">meV</span>` : ""}</div></div></div></div>`;
   }
   /** A name until the student types one: the folder and the chain ("cifs-full_electronic"). */
   function autoLabel() {
@@ -184,18 +274,40 @@ export async function open(H, { targets = [], clone = null } = {}) {
   }
   function uiDraft() {
     const x = JSON.parse(JSON.stringify(state.draft));
-    delete x.inputs; delete x.labelAuto;
+    delete x.inputs; delete x.labelAuto; delete x.lost;
     return x;
   }
   function remember() { last = { targets: state.targets, inputs: state.inputs, draft: state.draft, folder: state.folder }; }
   const rootGen = () => { const i = H.info(); return i && i.root_gen !== undefined ? i.root_gen : window.__maceRootGen; };
 
   /* ------------------------------------------------------------ server calls */
+  /** The names typed in "Runs as" ({file: name}; a CIF start's own, kept while the file stays picked). */
+  function givenNames() {
+    return Object.fromEntries(((state.inputs && state.inputs.names) || []).filter((x) => x.given).map((x) => [x.file, x.runs_as]));
+  }
+  /** The picked files as the workflow file lists them: a path, or {file, name} for a name typed in "Runs as". */
+  function inputEntries(files) {
+    const g = givenNames();
+    return files.map((f) => (g[f] ? { file: f, name: g[f] } : f));
+  }
+  /** A name typed in "Runs as" (empty: the name MACE gives it): checked by the server as the CLI checks it; a
+   * refused name keeps the list as it was, with the reason under it. */
+  async function rename(file, name) {
+    const g = givenNames();
+    if (name) g[file] = name; else delete g[file];
+    state.namesError = "";
+    try {
+      const r = await H.api("workflow/inputs", { body: { targets: state.inputs.files.map((f) => (g[f] ? { file: f, name: g[f] } : f)), type: state.inputs.type } });
+      state.inputs = r;
+    } catch (e) { state.namesError = e.message; render(); return; }
+    changed("inputs");
+    render();
+  }
   async function scanInputs(targetsNow, kind) {
-    state.inputsError = "";
+    state.inputsError = ""; state.namesError = "";
     if (!targetsNow.length) { state.inputs = null; render(); return; }
     try {
-      const r = await H.api("workflow/inputs", { body: { targets: targetsNow, ...(kind ? { type: kind } : {}) } });
+      const r = await H.api("workflow/inputs", { body: { targets: inputEntries(targetsNow), ...(kind ? { type: kind } : {}) } });
       state.inputs = r;
       state.targets = targetsNow;
       // a deck start begins with the decks' own calculation type
@@ -206,7 +318,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
         state.draft.template = pick ? pick.name : null;
         state.draft.steps = {};
       }
-      if (r.type === "cif" && !["OPT", "SP"].includes(seq()[0])) { state.draft.sequence = ["OPT", "SP", "BAND", "DOSS"]; state.draft.template = "full_electronic"; }
+      // (another code's first step runs its own kinds: an MD in LAMMPS)
+      if (r.type === "cif" && stepCode(keys()[0]) === DEFAULT_CODE && !["OPT", "SP"].includes(seq()[0])) { state.draft.sequence = ["OPT", "SP", "BAND", "DOSS"]; state.draft.template = "full_electronic"; }
     } catch (e) { state.inputs = null; state.inputsError = e.message; }
     changed("inputs");
     render();
@@ -221,10 +334,13 @@ export async function open(H, { targets = [], clone = null } = {}) {
     try {
       const r = await S.apiTask("workflow/defaults", { draft: draftForServer(), doc: "wfbuilder" });
       if (my !== state.defSeq) return;
-      state.defaults = r; state.defaultsError = "";
+      // a version 2 draft: every edge's verdict (beside the steps, or with the CLI's refusal of a refused edge)
+      state.verdicts = (r && r.verdicts) || {};
+      if (r && r.ok === false) { state.defaults = null; state.defaultsError = r.error || "the CLI refused the spec"; }
+      else { state.defaults = r; state.defaultsError = ""; }
     } catch (e) {
       if (my !== state.defSeq || e.state === "canceled") return;
-      state.defaultsError = e.message;
+      state.defaultsError = e.message; state.verdicts = {};
     } finally {
       if (my === state.defSeq) { state.defaultsBusy = false; if ([1, 2, 3].includes(state.sec)) render(); }
     }
@@ -295,7 +411,12 @@ export async function open(H, { targets = [], clone = null } = {}) {
   function canSubmit() {
     const p = state.preview;
     if (!p || state.stale || state.previewing || state.running) return false;
-    return !(p.code || (p.blocked || []).length || caps.network || p.network);
+    // two decks not shown to be one material: neither is started (the CLI refuses the same files)
+    if (state.inputs && state.inputs.refusal) return false;
+    // a refused link: the CLI refuses the same spec (D-3)
+    if (Object.values(state.verdicts).some((v) => v && v.status === "refused")) return false;
+    // a preview that sent no job: Submit would send none either
+    return !(p.code || (p.blocked || []).length || caps.network || p.network || !(p.n_jobs || 0));
   }
   async function submit() {
     if (!canSubmit()) return;
@@ -340,83 +461,130 @@ export async function open(H, { targets = [], clone = null } = {}) {
       <span class="wfb-num${done(i) ? " ok" : ""}">${done(i) && i !== state.sec ? icon("check") : i + 1}</span>
       <span class="wfb-tab-t"><b>${esc(s.title)}</b><span class="small muted">${esc(s.sub)}</span></span></button></li>`).join("");
   }
+  /** Why Submit is grayed now, in one sentence (its tooltip and its description), or "". */
+  function submitWhy() {
+    const p = state.preview;
+    if (state.running) return "Submitting now.";
+    if (caps.network || (p && p.network)) return "Submitting is turned off while MACE GUI is open to the network.";
+    if (state.inputs && state.inputs.refusal) return state.inputs.refusal;
+    if (state.previewing || !p || state.stale) return "Wait for the preview of what Submit sends.";
+    if (Object.values(state.verdicts).some((v) => v && v.status === "refused")) return "A step cannot follow the step before it: see Steps.";
+    if (p.code) return "The CLI refused this workflow: its reason is above.";
+    if ((p.blocked || []).length) return "These structures already have unfinished steps in a workflow in this folder.";
+    if (!(p.n_jobs || 0)) return "Nothing to submit: the preview sent no job (its notes are above).";
+    return "";
+  }
   function renderFoot() {
     btnBack.disabled = state.sec === 0 || state.running;
+    grayWhy(btnBack, btnBack.disabled ? (state.running ? "Submitting now." : "This is the first section.") : "");
     btnNext.hidden = state.sec === SECTIONS.length - 1;
     btnNext.disabled = !state.inputs || state.running;
+    grayWhy(btnNext, btnNext.disabled && !btnNext.hidden ? (state.running ? "Submitting now." : "Choose the structures first.") : "");
     btnSubmit.hidden = state.sec !== SECTIONS.length - 1;
     btnSubmit.disabled = !canSubmit();
+    grayWhy(btnSubmit, btnSubmit.disabled ? submitWhy() : "");
     const n = state.preview ? state.preview.n_jobs || 0 : 0;
     btnSubmit.textContent = state.running ? "Submitting…" : `Submit ${plural(n, "job")}`;
     d.querySelectorAll("[data-close]").forEach((x) => { x.disabled = state.running; });
   }
 
   function secInputs() {
-    const files = (H.files() || []).filter((f) => /\.(cif|d12)$/i.test(f.path || f.name || ""));
+    const files = (H.files() || []).filter((f) => /\.(m?cif|d12)$/i.test(f.path || f.name || ""));
     const folders = [...new Set(files.map((f) => dirOf(f.path)))].sort();
     const cur = state.inputs;
     const t0 = state.targets[0];
     let folder = state.folder;
-    if (folder === null) folder = cur ? cur.folder_rel : t0 ? (/\.(cif|d12)$/i.test(t0) ? dirOf(t0) : t0.replace(/\/$/, "").replace(/^\.$/, "")) : (folders[0] || "");
+    if (folder === null) folder = cur ? cur.folder_rel : t0 ? (/\.(m?cif|d12)$/i.test(t0) ? dirOf(t0) : t0.replace(/\/$/, "").replace(/^\.$/, "")) : (folders[0] || "");
     const here = files.filter((f) => dirOf(f.path) === folder).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
     const chosen = new Set(cur ? cur.files : []);
     const kind = cur ? cur.type : null;
     let html = `<h3>Structures</h3>
       <p class="wfb-intro">A workflow runs the same chain of calculations for every structure you pick, one after another, without you submitting each step.
-        Pick <b>CIF files</b> (MACE writes the first input deck for you) or <b>.d12 decks</b> you already made, from one folder.</p>`;
+        Pick <b>CIF files</b> (MACE writes the first input deck for you; a magnetic CIF, .mcif, gives each site its starting moment) or <b>.d12 decks</b> you already made, from one folder.</p>`;
     html += `<div class="wfb-row"><label class="f" for="wfb-folder">Folder</label><select id="wfb-folder" class="field">
       ${folders.map((f) => `<option value="${esc(f)}"${f === folder ? " selected" : ""}>${esc(f || "this folder")}</option>`).join("")}
       ${folders.includes(folder) ? "" : `<option value="${esc(folder)}" selected>${esc(folder || "this folder")}</option>`}</select>
       <span class="muted small">The workflow's files (plans, inputs, outputs) are written in this folder.</span></div>`;
-    if (!here.length) html += `<p class="wfb-empty">No CIF or .d12 files in ${esc(folder || "this folder")}. Save a structure as CIF, or pick another folder.</p>`;
+    if (!here.length) html += `<p class="wfb-empty">No CIF, .mcif or .d12 files in ${esc(folder || "this folder")}. Save a structure as CIF, or pick another folder.</p>`;
     else {
-      const nC = here.filter((f) => /\.cif$/i.test(f.path)).length, nD = here.length - nC;
+      const nC = here.filter((f) => /\.m?cif$/i.test(f.path)).length, nD = here.length - nC;
       html += `<div class="wfb-pick"><div class="wfb-pick-acts">
         ${nC ? `<button type="button" class="tb-btn-text sm" data-all="cif">All ${plural(nC, "CIF")}</button>` : ""}
         ${nD ? `<button type="button" class="tb-btn-text sm" data-all="d12">All ${plural(nD, "deck")}</button>` : ""}
         <button type="button" class="tb-btn-text sm" data-all="none">None</button></div>
-        <ul class="wfb-files" role="list">${here.map((f) => {
-          const k = /\.cif$/i.test(f.path) ? "cif" : "d12";
+        <ul class="wfb-files">${here.map((f) => {
+          const k = /\.m?cif$/i.test(f.path) ? "cif" : "d12";
           const m = cur && (cur.materials || []).find((x) => x.file === f.path);
           const off = kind && kind !== k && chosen.size;
           return `<li><label class="tog${off ? " off" : ""}"><input type="checkbox" data-file="${esc(f.path)}"${chosen.has(f.path) ? " checked" : ""}${off ? ` disabled title="A workflow starts from CIF files or from decks, not both"` : ""}>
-            <span class="kb ${k}">${k.toUpperCase()}</span><span class="mono">${esc(f.name || f.path.split("/").pop())}</span>
+            <span class="kb ${k}">${/\.mcif$/i.test(f.path) ? "MCIF" : k.toUpperCase()}</span><span class="mono">${esc(f.name || f.path.split("/").pop())}</span>
             ${m ? `<span class="muted small">→ named <b>${esc(m.material_id)}</b> in MACE</span>` : ""}</label></li>`;
         }).join("")}</ul></div>`;
     }
     if (state.inputsError) html += `<p class="sub-line bad" role="alert">${esc(state.inputsError)}</p>`;
-    if (cur) html += `<p class="wfb-ok">${icon("circle-check")}<span>${plural(cur.files.length, cur.type === "cif" ? "CIF file" : "deck")} picked.
+    if (cur && cur.names) html += namesTable(cur);
+    if (cur && cur.refusal) html += `<p class="sub-line bad" role="alert" data-part="names-refusal">${esc(cur.refusal)}</p>`;
+    if (cur && !cur.refusal) html += `<p class="wfb-ok">${icon("circle-check")}<span>${plural(cur.files.length, cur.type === "cif" ? "CIF file" : "deck")} picked.
       ${cur.type === "cif" ? "The first step converts each CIF to a deck with the settings you choose under Settings." : "The first step runs your decks as they are."}</span></p>`;
     return html;
+  }
+
+  /** Files that give one material name (mace.core.names, as the CLI prints it before anything is written): File,
+   * Runs as (a CIF's name can be typed; a deck runs under its material name) and Why. */
+  function namesTable(cur) {
+    const base = (p) => String(p || "").split("/").pop();
+    const rows = cur.names.map((x) => {
+      const why = [x.why, x.identical_to ? `identical to ${base(x.identical_to)}` : ""].filter(Boolean).join("; ");
+      const runs = cur.names_editable
+        ? `<input class="field mono" data-runas="${esc(x.file)}" value="${esc(x.runs_as)}" spellcheck="false" aria-label="${esc(`Runs as: ${base(x.file)}`)}">`
+        : `<span class="mono">${esc(x.runs_as)}</span>`;
+      return `<tr><td class="mono">${esc(base(x.file))}</td><td>${runs}</td><td class="small">${esc(why)}</td></tr>`;
+    }).join("");
+    return `<div class="wfb-label" id="wfb-names-h">${esc(cur.names_line)}</div>
+      <div class="wfb-grid-wrap"><table class="wfb-grid" data-part="names" aria-labelledby="wfb-names-h"><thead><tr><th scope="col">File</th><th scope="col">Runs as</th><th scope="col">Why</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+      ${state.namesError ? `<p class="sub-line bad" role="alert" data-part="names-error">${esc(state.namesError)}</p>` : ""}`;
   }
 
   function secChain() {
     const t = meta.calc_types || {};
     const cur = seq();
-    const temps = (meta.templates || []).filter((x) => !state.inputs || state.inputs.type !== "d12" || x.sequence[0] === cur[0]);
+    // in the order of the numbers they show (1 to 9, then 10), each keeping its id (U-055 a)
+    const temps = (meta.templates || []).filter((x) => !state.inputs || state.inputs.type !== "d12" || x.sequence[0] === cur[0])
+      .map((x, j) => [x, j]).sort((a, b) => ((Number(a[0].num) || Infinity) - (Number(b[0].num) || Infinity)) || a[1] - b[1]).map(([x]) => x);
     let html = `<h3>Steps</h3><p class="wfb-intro">Each structure goes through these steps in order. A step starts by itself when the step it is built from finishes
       (for example the single point (SP) starts from the optimized structure of OPT).</p>`;
     html += `<div class="wfb-label">Start from a ready-made chain</div><div class="wfb-chips" role="radiogroup" aria-label="Ready-made chains">${temps.map((x) =>
       `<button type="button" role="radio" class="wfb-chip${state.draft.template === x.name ? " on" : ""}" aria-checked="${state.draft.template === x.name}" data-template="${esc(x.name)}" title="${esc(x.help)}">
         <b>${x.num ? `${esc(x.num)} - ` : ""}${esc(x.sequence.join(" → "))}</b><span class="small muted">${esc(x.help)}</span></button>`).join("")}</div>`;
-    if (state.defaultsError) html += `<p class="sub-line bad" role="alert" data-part="chain-error">This chain cannot run: ${esc(state.defaultsError)}</p>`;
+    if (state.defaultsError) html += `<p class="sub-line bad" role="alert" data-part="chain-error">This chain cannot run: ${esc(chainError())}</p>`;
     html += `<div class="wfb-label">Your chain${state.draft.template ? "" : " (custom)"}</div><ol class="wfb-chain">${cur.map((s, i) => {
       const k = stepKey(cur, i);
       const par = state.defaults && state.defaults.steps && state.defaults.steps[k] ? state.defaults.steps[k].parent : null;
-      return `<li class="wfb-node"><span class="wfb-node-n">${i + 1}</span><span class="wfb-node-t"><b>${esc(s)}</b>
-        <span class="small muted">${esc((t[baseOf(s)] || {}).name || "")}${i === 0 ? " · first step" : par ? ` · from ${esc(par.replace(/_\d+$/, ""))}` : ""}${baseOf(s) === "TAU" ? ` · ${state.forms[k] && state.forms[k].n_runs ? esc(plural(state.forms[k].n_runs, "strained SP")) : "4 strained SPs per axis"}` : ""}</span></span>
-        ${i > 0 || cur.length > 1 ? `<button type="button" class="icon-btn sm" data-remove="${i}" aria-label="Remove ${esc(s)}" title="Remove this step">${icon("x")}</button>` : ""}</li>`;
-    }).join(`<li class="wfb-arrow" aria-hidden="true">${icon("chevron-right")}</li>`)}</ol>`;
+      const node = `<div class="wfb-node" data-node="${esc(k)}"><span class="wfb-node-n">${i + 1}</span><span class="wfb-node-t"><b>${esc(s)}</b>
+        <span class="small muted">${esc((t[baseOf(s)] || {}).name || "")}${i === 0 ? ((t[baseOf(s)] || {}).name ? " · " : "") + "first step" : par ? ` · from ${esc(par.replace(/_\d+$/, ""))}` : ""}${baseOf(s) === "TAU" ? ` · ${state.forms[k] && state.forms[k].n_runs ? esc(plural(state.forms[k].n_runs, "strained SP")) : "4 strained SPs per axis"}` : ""}</span>
+        ${codeSelect(k, i, s)}</span>
+        ${i > 0 || cur.length > 1 ? `<button type="button" class="icon-btn sm" data-remove="${i}" aria-label="Remove ${esc(s)}" title="Remove this step">${icon("x")}</button>` : ""}</div>`;
+      // the link into a step stays on the step's line: a wrapped chain never leaves a chip at the end of the line above
+      return `<li class="wfb-link">${i ? edgeChip(k, stepKey(cur, i - 1)) : ""}${node}</li>`;
+    }).join("")}</ol>`;
+    html += edgeList(cur);
     const next = nextTypes(cur);
     // steps these structures cannot have (ORBITALS from two-component decks): grayed out, the reason as tooltip
     const refused = (state.inputs && state.inputs.refused) || {};
+    const kindName = (x) => (t[baseOf(x)] || {}).name || `run in ${otherCodes(baseOf(x)).map((c) => c.label).join(" or ")}`;
     html += `<div class="wfb-row"><label class="f" for="wfb-add">Add a step</label><select id="wfb-add" class="field"><option value="">choose…</option>
       ${next.map((x) => refused[baseOf(x)]
-        ? `<option value="${esc(x)}" disabled title="${esc(refused[baseOf(x)])}">${esc(x)}: ${esc((t[baseOf(x)] || {}).name || "")} (not for two-component runs)</option>`
-        : `<option value="${esc(x)}">${esc(x)}: ${esc((t[baseOf(x)] || {}).name || "")}</option>`).join("")}</select></div>`;
+        ? `<option value="${esc(x)}" disabled title="${esc(refused[baseOf(x)])}">${esc(x)}: ${esc(kindName(x))} (not for two-component runs)</option>`
+        : baseOf(x) === "TAU" && magSeveral()
+          ? `<option value="${esc(x)}" disabled title="${esc(magInfo().tau_refused || "")}" data-mag-grayed="1">${esc(x)}: ${esc(kindName(x))} (not with several orderings)</option>`
+          : `<option value="${esc(x)}">${esc(x)}: ${esc(kindName(x))}</option>`).join("")}</select></div>`;
+    if (magSeveral() && cur.some((x) => baseOf(x) === "TAU")) html += `<p class="sub-line bad" role="alert" data-part="magnetic-tau">${esc(magInfo().tau_refused || "")}</p>`;
     const refusedNow = [...new Set(cur.map(baseOf))].filter((b) => refused[b]);
     if (refusedNow.length) html += `<p class="sub-line bad" role="alert" data-part="refused-step">${esc(refused[refusedNow[0]])}</p>`;
-    html += `<dl class="wfb-glossary">${[...new Set(cur.map(baseOf))].map((b) => `<div><dt>${esc(b)}</dt><dd>${esc((t[b] || {}).help || "")}</dd></div>`).join("")}</dl>`;
+    // each <dt>/<dd> a child of the <dl> itself (a <div> per pair under display: contents leaves screen readers a
+    // term outside its list)
+    html += `<dl class="wfb-glossary">${[...new Set(cur.map(baseOf))].map((b) => `<dt>${esc(b)}</dt><dd>${esc((t[b] || {}).help || "")}</dd>`).join("")}</dl>`;
     html += `<div class="wfb-row"><label class="f" for="wfb-label">Name <span class="muted small">(optional)</span></label>
       <input id="wfb-label" class="field" value="${esc(state.draft.label || "")}" placeholder="e.g. perovskites-hse" spellcheck="false" maxlength="64">
       <span class="muted small">Shown in the Workflows view. Letters, digits and . _ + - (no spaces).</span></div>`;
@@ -434,69 +602,128 @@ export async function open(H, { targets = [], clone = null } = {}) {
       if (n && !v.repeatable) continue;
       out.push(n ? `${b}${n + 1}` : b);
     }
+    // the kinds only another code runs (MD in LAMMPS): numbered as OPT and SP are (decision 30, a version 2 spec)
+    for (const b of [...new Set(CODES.flatMap((c) => c.kinds))].filter((x) => !(x in t))) {
+      const n = have.filter((h) => h === b).length;
+      out.push(n ? `${b}${n + 1}` : b);
+    }
     return out;
   }
+  /** The codes other than CRYSTAL that run kind ``b``. */
+  const otherCodes = (b) => CODES.filter((c) => c.name !== DEFAULT_CODE && c.kinds.includes(b));
 
-  // the Spin polarized row's value in a later step's badge: the spin treatment, not Yes/No; a row that names
-  // its inherited value in the deck's own words (the k-point mesh: "SHRINK 8 16") shows those
-  const spinWord = (f, v) => (f.id === "spin" && (v === "Yes" || v === "No") ? (v === "Yes" ? "spin-polarized" : "closed shell")
-    : f.default_label && v !== undefined && v !== null && String(v) === String(f.default) ? f.default_label : v);
-
-  function fieldRow(k, r, f) {
-    const s = stepOf(k);
-    const id = `wfb-f-${k}-${f.id}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80);
-    const editable = !r.editable || r.editable.includes(f.id);
-    const follow = r.mode === "opt2d12", first = r.mode === "cif2d12";
-    const answered = f.id in (s.answers || {});
-    let badge;
-    if (first) {
-      const was = (r.base_values || {})[f.id];
-      if (!editable) badge = { kind: "parent", text: "set by the chain and the structures" };
-      else if (answered) badge = { kind: "changed", text: `changed from the workflow default (was ${was ?? "—"})` };
-      else badge = { kind: "default", text: "workflow default" };
-    } else if (!editable) badge = { kind: "parent", text: `inherited from ${stepName(r.parent)} (each structure's own)` };
-    else if (f.changed || answered) badge = { kind: "changed", text: `changed from ${follow ? "the step before" : "default"} (was ${follow ? spinWord(f, f.default) ?? "—" : f.default ?? "—"})` };
-    else if (follow) {
-      // the parent step's value (shown for the first structure); a deck start's structures each keep their own
-      const pv = spinWord(f, f.default ?? f.value);
-      const own = state.inputs && state.inputs.type === "d12" ? `, each structure's own; ${r.material_id || "the first"}'s` : "";
-      badge = { kind: "parent", text: `inherited from ${stepName(r.parent)}${pv !== undefined && pv !== null && pv !== "" ? ` (${own ? own + ": " : ""}${pv})` : own ? ` (${own.slice(2)})` : ""}` };
-    } else badge = { kind: "default", text: "default" };
-    let ctl;
-    const dis = editable ? "" : " disabled";
-    if (f.kind === "menu") {
-      const cur = answered ? String(s.answers[f.id]) : f.value;
-      // a later step keeps its parent's method (Hartree-Fock or DFT): the Hartree-Fock variants are the first step's choice
-      const opts = (f.options || []).filter((o) => !(r.mode === "opt2d12" && o.family === "hf"));
-      // a SOC step: no internal basis set (a SOC deck needs explicit basis input), only the functionals the
-      // two-component SCF takes (CRYSTAL23 manual ch. 6)
-      const sg = r.soc_group || {}, socNow = r.mode === "opt2d12" && sg.applies && socOn(s);
-      const keepInternal = sg.basis && sg.basis.parent_kind === "INTERNAL";
-      const offWhy = (o) => !socNow ? "" : f.id === "basis_set" && (/^Internal/.test(o.group || "") || (o.head === "Keep the parent's basis set" && keepInternal))
-        ? "a spin-orbit (SOC) deck needs an external basis set" : f.id === "functional" && sg.functionals && !sg.functionals.includes(o.head)
-          ? "no two-component form in CRYSTAL23 (manual ch. 6)" : "";
-      const groups = new Map();
-      for (const o of opts) { const g = o.group || ""; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(o); }
-      const optHtml = [...groups.entries()].map(([g, os]) => {
-        const inner = os.map((o) => { const why = o.head === cur ? "" : offWhy(o); return `<option value="${esc(o.head)}"${o.head === cur ? " selected" : ""}${why ? " disabled" : ""} title="${esc(why || o.text)}">${esc(M.optionLabel(o))}</option>`; }).join("");
-        return g ? `<optgroup label="${esc(g)}">${inner}</optgroup>` : inner;
-      }).join("");
-      const missing = cur && !opts.some((o) => o.head === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : "";
-      ctl = `<select id="${id}" data-field="${esc(f.id)}"${dis}>${missing}${optHtml}</select>`;
-    } else if (f.kind === "yesno") {
-      const on = answered ? [true, "y", "Yes"].includes(s.answers[f.id]) : f.value === "Yes";
-      ctl = `<span class="su-switch"><input type="checkbox" role="switch" id="${id}" data-field="${esc(f.id)}" aria-checked="${on}"${on ? " checked" : ""}${dis}><span aria-hidden="true">${on ? "Yes" : "No"}</span></span>`;
-    } else {
-      const v = answered ? s.answers[f.id] : (f.value ?? "");
-      // values the row offers besides typing one (the k-point mesh: auto, the inherited mesh)
-      const sug = editable && (f.suggestions || []).length ? `${id}-dl` : "";
-      ctl = `<input id="${id}" class="mono" data-field="${esc(f.id)}" value="${esc(v)}" spellcheck="false" autocomplete="off"${sug ? ` list="${sug}"` : ""}${dis}>`
-        + (sug ? `<datalist id="${sug}">${f.suggestions.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist>` : "");
+  /* ------------------------------------------------------------ codes per step and the links between them */
+  // an edge's status (mace.core.handoff HANDOFF_STATUS) as the chip's class and word
+  const EDGE = { ok: ["ok", "OK"], geometry_only: ["geo", "Geometry only"], ask: ["ask", "Question"], refused: ["bad", "Refused"] };
+  const edgeId = (k) => `wfb-edge-${k}`.replace(/[^A-Za-z0-9_-]/g, "_");
+  /** A chain node's Code select: every code, in the registry's order (CRYSTAL first); a code that does not run
+   * the step's kind is grayed with that reason as its text (round 58), never hidden. */
+  function codeSelect(k, i, s) {
+    if (CODES.length < 2) return "";
+    const b = baseOf(s), cur = stepCode(k), id = `wfb-code-${i}`;
+    const opts = CODES.map((c) => {
+      const can = c.kinds.includes(b);
+      return `<option value="${esc(c.name)}"${c.name === cur ? " selected" : ""}${can ? "" : " disabled"}>${esc(c.label || c.short)}${can ? "" : ` (does not run ${esc(b)})`}</option>`;
+    }).join("");
+    // one element per step's Code row (round 229 item 9): the menu, then an empty hook a later part fills
+    return `<span class="wfb-node-code" id="wf-code-row-${esc(k)}"><label class="small muted" for="${id}">Code</label><select id="${id}" class="wfb-code" data-code-step="${esc(k)}"
+      aria-label="Code of ${esc(stepName(k))}">${opts}</select><span class="code-row-extra"></span></span>`;
+  }
+  /** The link into step ``k``: a chip with the edge check's status word (a button to its line below), else an arrow.
+   * ``prev`` is the step drawn before it: a link from another step names that step ("from SP"), U-055 c. */
+  function edgeChip(k, prev) {
+    const v = state.verdicts[k];
+    if (!v) return `<span class="wfb-arrow" aria-hidden="true">${icon("chevron-right")}</span>`;
+    const [cls, word] = EDGE[v.status] || ["ok", v.status];
+    const from = v.parent && v.parent !== prev ? `<span class="wfb-edge-from">from ${esc(String(v.parent).replace(/_\d+$/, ""))}</span>` : "";
+    return `<span class="wfb-edge ${cls}" data-edge="${esc(k)}">${from}${icon("chevron-right")}<button type="button" class="wfb-edge-chip" data-edge-go="${esc(k)}"
+      aria-label="Link into ${esc(stepName(k))}: ${esc(word)}">${esc(word)}</button></span>`;
+  }
+  /** Each link's line under the chain: what the check says (the server's words: reason and fix, the notes, the
+   * substitutions' banner lines, what is not carried), its questions with their choices (the CLI's default marked;
+   * the answer is the step's handoff), and the steps it can put in. */
+  function edgeList(cur) {
+    const ks = cur.map((s, i) => stepKey(cur, i)).slice(1).filter((k) => state.verdicts[k]);
+    if (!ks.length) return "";
+    return `<div class="wfb-label">Links between steps</div><ul class="wfb-edges" role="list">${ks.map(edgeRow).join("")}</ul>`;
+  }
+  function edgeRow(k) {
+    const v = state.verdicts[k], s = stepOf(k), ho = s.handoff || {};
+    const [cls, word] = EDGE[v.status] || ["ok", v.status];
+    const from = `${stepName(v.parent)} (${codeOf(v.parent_code || DEFAULT_CODE).short})`, to = `${stepName(k)} (${codeOf(stepCode(k)).short})`;
+    let html = `<li class="wfb-edge-row ${cls}" id="${edgeId(k)}" tabindex="-1" data-edge-row="${esc(k)}"><div class="wfb-edge-h"><span class="wfb-edge-chip static">${esc(word)}</span>
+      <b>${esc(from)} → ${esc(to)}</b></div>`;
+    for (const r of v.refusals || []) html += `<p class="sub-line bad" data-part="edge-refusal">${esc(r.reason)}${r.fix ? `${/[.!?]$/.test(r.reason) ? "" : "."} Fix: add ${esc(fixName(r.fix))} before ${esc(stepName(k))}.` : ""}</p>`;
+    for (const x of v.substitutions || []) html += `<p class="sub-line${x.warning ? " warn" : ""}" data-part="edge-substitution">${esc(x.reason)}</p>`;
+    for (const n of v.notes || []) html += `<p class="sub-line" data-part="edge-note">${esc(n)}</p>`;
+    if ((v.not_carried || []).length) html += `<p class="sub-line muted" data-part="edge-not-carried">Not carried to ${esc(stepName(k))}: ${esc(v.not_carried.join(", "))}${v.status === "geometry_only" ? " (only the geometry is)" : ""}.</p>`;
+    for (const a of v.asks || []) {
+      const id = `${edgeId(k)}-${a.id}`, cur = ho[a.id] !== undefined ? ho[a.id] : a.answered;
+      html += `<div class="wfb-ask"><label for="${id}">${esc(a.question)}</label><select id="${id}" data-handoff="${esc(a.id)}" data-step="${esc(k)}">
+        ${cur === null || cur === undefined ? `<option value="" selected>Not answered${a.id === "md_supercell" ? " (the CLI asks for an answer)" : ` (${esc(a.default)} applies)`}</option>` : ""}
+        ${(a.choices || []).map((c) => `<option value="${esc(c)}"${c === cur ? " selected" : ""}>${esc(c)}${c === a.default ? " (the CLI's default)" : ""}</option>`).join("")}</select></div>`;
     }
-    return `<div class="su-row${badge.kind === "changed" ? " changed" : ""}${editable ? "" : " locked"}" data-row="${esc(f.id)}">
-      <label for="${id}" class="su-l">${esc(f.label)}</label><div class="su-ctl">${ctl}${f.unit ? `<span class="su-unit">${esc(f.unit)}</span>` : ""}</div>
-      <div class="su-meta"><span class="su-badge ${badge.kind}">${esc(badge.text)}</span>${badge.kind === "changed" && editable ? `<button type="button" class="su-reset" data-reset="${esc(f.id)}" aria-label="Reset ${esc(f.label)}">Reset</button>` : ""}
-      <span class="su-h">${esc(f.hint || "")}</span>${f.note ? `<span class="su-h warn" data-part="field-note">${esc(f.note)}</span>` : ""}</div></div>`;
+    // a D3 correction the step's code has no parameters for (the CLI's --handoff-dispersion-drop): shown where the
+    // link drops one, as the CLI's banner, and while refuse is set (then the link is refused with the reason)
+    if ((v.substitutions || []).some((x) => x.part === "dispersion" && x.step === "dropped") || ho.dispersion_drop) {
+      const id = `${edgeId(k)}-dispersion_drop`, cur = ho.dispersion_drop === "refuse" ? "refuse" : "";
+      html += `<div class="wfb-ask"><label for="${id}">A dispersion ${esc(stepName(k))} has no parameters for</label><select id="${id}" data-handoff="dispersion_drop" data-step="${esc(k)}">
+        ${[["", "drop (the CLI's default)"], ["refuse", "refuse"]].map(([c, t]) => `<option value="${c}"${c === cur ? " selected" : ""}>${t}</option>`).join("")}</select></div>`;
+    }
+    // an MD run before this step: the frame it starts from (the CLI's --frame; representative when not set)
+    if (baseOf(String(v.parent || "").replace(/_\d+$/, "")) === "MD") {
+      const id = `${edgeId(k)}-frame`;
+      html += `<div class="wfb-ask"><label for="${id}">The frame of ${esc(stepName(v.parent))} that ${esc(stepName(k))} starts from</label>
+        <input id="${id}" class="mono" data-handoff="frame" data-step="${esc(k)}" list="${id}-dl" value="${esc(ho.frame || "")}" placeholder="representative (the CLI's default)" spellcheck="false" autocomplete="off">
+        <datalist id="${id}-dl">${["representative", "last", "sample:3", "-1"].map((x) => `<option value="${x}"></option>`).join("")}</datalist>
+        <span class="muted small">representative, last, a frame number N (negative counts from the end) or sample:K</span></div>`;
+    }
+    for (const x of v.inserts || []) {
+      html += `<p class="wfb-insert"><button type="button" class="tb-btn-text sm" data-insert="${esc(k)}" data-what="${esc(x)}">Insert ${esc(fixName(x))} before ${esc(stepName(k))}</button>
+        <span class="muted small">${v.status === "ask" ? "Leave it out and the CLI's answer applies (it puts that step in itself)." : "The check above asks for it."}</span></p>`;
+    }
+    return html + `</li>`;
+  }
+  /** "SP@crystal" as the builder names it: "SP (CRYSTAL)". */
+  function fixName(x) {
+    const [kind, code] = String(x).split("@");
+    return code ? `${kind} (${codeOf(code).short})` : kind;
+  }
+  /** Why the chain cannot run, in the step cards' words (R456-F-13): a refused link as its line under the chain says
+   * it (the step's name and the fix in words, not the spec's keys); any other refusal in the CLI's words. */
+  function chainError() {
+    const k = Object.keys(state.verdicts).find((x) => state.verdicts[x] && state.verdicts[x].status === "refused");
+    const r = k && (state.verdicts[k].refusals || [])[0];
+    if (!r) return state.defaultsError;
+    const [kind, code] = String(r.fix || "").split("@");
+    const fix = code ? `a ${codeOf(code).label} ${kind}` : kind;        // Setup's code label (CRYSTAL23)
+    return `${stepName(k)}: ${r.reason}${r.fix ? `${/[.!?]$/.test(r.reason) ? "" : "."} Fix: add ${fix} before it.` : ""}`;
+  }
+  /** Put the step a link asks for (``what`` = "KIND@code") right before ``k``: it takes the code, and the link's
+   * answers go with the link, now into the new step (as the CLI moves them when it puts an OPT in itself). */
+  function insertBefore(k, what) {
+    const [kind, code] = String(what).split("@");
+    const at = keys().indexOf(k);
+    if (at < 0 || !kind) return;
+    const n = seq().filter((x) => baseOf(x) === kind).length;
+    const name = n ? `${kind}${n + 1}` : kind;
+    const moved = stepOf(k).handoff ? { ...stepOf(k).handoff } : null;
+    insertStep(at, name);
+    const nk = keys()[at], child = keys()[at + 1];
+    if (code && code !== DEFAULT_CODE) stepOf(nk).code = code;
+    if (moved) {
+      delete moved.freq_geometry;
+      if (Object.keys(moved).length) stepOf(nk).handoff = moved;
+      delete stepOf(child).handoff;
+    }
+  }
+  /** A step's code changed: that step's own settings (options, the CRYSTAL form's answers) start again. */
+  function setCode(k, code) {
+    const s = stepOf(k);
+    dropKept(k);
+    for (const x of ["options", "answers", "patches", "method", "settings_text", "tau", "module", "relaxation_time", "soc", "from_clone"]) delete s[x];
+    if (code === DEFAULT_CODE) delete s.code; else s.code = code;
+    delete state.forms[k];
   }
 
   function secSettings() {
@@ -506,15 +733,17 @@ export async function open(H, { targets = [], clone = null } = {}) {
     const defs = (state.defaults && state.defaults.steps) || {};
     let html = `<h3>Settings</h3><p class="wfb-intro">Each step is set up the way Calculation Setup sets up one deck: these are the CLI's own questions.
       Leave a step as it is to use the defaults (the first step) or to keep the settings of the step it is built from (later steps).</p>`;
-    html += `<div class="wfb-split"><ul class="wfb-steplist" role="list">${ks.map((x) => {
+    // (a list's own role: an explicit role="list" here is one axe does not allow on these lists, FR-A-27)
+    html += `<div class="wfb-split"><ul class="wfb-steplist">${ks.map((x) => {
       const s = state.draft.steps[x] || {};
       const ch = !!(s.settings_text || s.method || socOn(s) || Object.keys(s.answers || {}).length || Object.keys(s.tau || {}).length
-        || Object.keys(s.module || {}).length
+        || Object.keys(s.module || {}).length || Object.keys(s.options || {}).length
         || (s.relaxation_time !== undefined && s.relaxation_time !== null && s.relaxation_time !== "default"));
       const o = defs[x] ? defs[x].settings_origin : "";
-      const word = ch ? "changed" : x === ks[0] ? (state.inputs && state.inputs.type === "d12" ? "your decks" : "defaults") : (/opt2d3|TAU/.test(o) ? "defaults" : "inherited");
+      const word = ch ? "changed" : s.kept ? "from the spec" : x === ks[0] ? (state.inputs && state.inputs.type === "d12" ? "your decks" : "defaults") : (/opt2d3|TAU/.test(o) ? "defaults" : "inherited");
+      const code = stepCode(x) !== DEFAULT_CODE ? ` · ${codeOf(stepCode(x)).label}` : "";
       return `<li><button type="button" class="wfb-stepbtn${x === k ? " on" : ""}" data-form="${esc(x)}" aria-current="${x === k}">
-        <b>${esc(stepName(x))}</b><span class="su-badge ${ch ? "changed" : "default"}">${esc(word)}</span></button></li>`;
+        <b>${esc(stepName(x))}${esc(code)}</b><span class="su-badge ${ch ? "changed" : "default"}">${esc(word)}</span></button></li>`;
     }).join("")}</ul><div class="wfb-form" data-step="${esc(k)}">`;
     const r = state.forms[k];
     const s = stepOf(k);
@@ -527,14 +756,17 @@ export async function open(H, { targets = [], clone = null } = {}) {
       if (!state.formBusy[k] && !state.formError[k]) setTimeout(() => loadForm(k), 0);
     } else {
       for (const w of ((defs[k] || {}).warnings || [])) html += `<p class="sub-line warn" data-part="soc-warning">${esc(w)}</p>`;
-      if (r.mode === "tau") {
+      if (r.mode === "code") {
+        html += codeStepForm(k, r);
+      } else if (r.mode === "tau") {
         html += tauForm(k, r);
       } else if (r.mode === "module") {
         html += moduleForm(k, r);
       } else if (r.mode === "deck") {
         html += `<p class="wfb-note2">${icon("info")}<span>${esc(r.note || "")} Change a deck in Calculation Setup or in the editor before starting the workflow.</span></p>
           <details class="wfb-det"><summary>${esc(r.deck_name)}</summary><pre class="wfb-pre mono">${esc(r.deck || "")}</pre></details>`;
-        html += socGroup(k, r);
+        // your decks have no form document: their SOC switch stays the builder's own, only where SOC can be set
+        if ((r.soc_group || {}).applies) html += socGroup(k, r);
       } else {
         const cmd = r.mode === "cif2d12" ? "mace convert" : r.mode === "opt2d12" ? "mace opt2d12" : "mace opt2d3";
         if (r.mode === "opt2d12") html += `<p class="wfb-note2">${icon("info")}<span>${esc(stepName(k))} starts from each structure's ${esc(stepName(r.parent))} result and keeps its settings.
@@ -545,20 +777,244 @@ export async function open(H, { targets = [], clone = null } = {}) {
         else html += `<p class="wfb-note2">${icon("info")}<span>The settings the workflow converts every CIF with (${esc(cmd)}), shown for ${esc(r.material_id)}.
           They start from the workflow's defaults; what you change here is all that differs.</span></p>`;
         html += relaxGroup(k, r);
-        // a later SCF step: the menus the CLI asks on the way to a field (functional category) are not fields of their own
-        const shown = (r.form || []).filter((f) => !(r.mode === "opt2d12" && String(f.id).startsWith("q:")));
-        for (const [name, rows] of M.sections(shown)) {
-          if (!rows.length) continue;
-          html += `<div class="su-sec" data-sec="${esc(name)}"><div class="wfb-sec-h">${esc(name)}</div><div class="su-rows">${rows.map((f) => fieldRow(k, r, f)).join("")}</div></div>`;
-        }
-        html += socGroup(k, r);
+        // the step's form document (PX-F2: Setup's, adapted for this step by the server), drawn after the section's HTML
+        if (r.optionform) html += `<div class="wfb-cryform" data-cry-form="${esc(k)}"></div>`;
+        html += magChoice(k, r);
+        html += socNotes(k, r);
         const n = Object.keys(s.answers || {}).length;
         html += `<div class="wfb-row">${n ? `<button type="button" class="tb-btn-text sm" data-reset-all="1">Reset ${plural(n, "change")}</button>` : ""}
           ${state.formBusy[k] ? `<span class="spinner sm"></span><span class="muted small">Updating…</span>` : ""}</div>`;
         if (r.deck) html += `<details class="wfb-det"><summary>${r.standin ? "Projected" : "The"} ${esc(stepName(k))} deck for ${esc(r.material_id || "the first structure")}</summary><pre class="wfb-pre mono">${esc(r.deck)}</pre></details>`;
       }
     }
+    // an opened (or cloned) spec's own settings of this step: written back as they are until this step is changed here
+    if (s.kept) {
+      const e = s.kept.entry || {};
+      html += `<div class="wfb-kept" data-part="kept"><p class="wfb-note2">${icon("info")}<span>From the spec: ${esc(Object.keys(e).join(", "))} of ${esc(stepName(k))} ${Object.keys(e).length === 1 ? "is" : "are"} written back as the spec has ${Object.keys(e).length === 1 ? "it" : "them"} until you change a setting of this step here.
+        ${s.kept.note ? esc(s.kept.note.replace(/^[^:]+: /, "Then ")) : ""}</span></p>
+        <details class="wfb-det"><summary>The spec's settings of ${esc(stepName(k))}</summary><pre class="wfb-pre mono">${esc(JSON.stringify(e, null, 2))}</pre>
+        ${Object.entries(s.kept.files || {}).map(([n, t]) => `<div class="wfb-label sm mono">${esc(n)}</div><pre class="wfb-pre mono">${esc(t)}</pre>`).join("")}</details></div>`;
+    }
     html += `</div></div>`;
+    return html;
+  }
+
+  /** Another code's step (D-2): that code's form as GUI Setup draws it (schema_form.js, mounted after the section is
+   * drawn), the edge's banner lines (decision 43: the substitutions, in the server's words) and what it says. Its
+   * values are the step's options (spec keys), never CRYSTAL's answers. */
+  function codeStepForm(k, r) {
+    const v = r.verdict || {}, s = stepOf(k);
+    let html = `<p class="wfb-note2">${icon("info")}<span>${esc(stepName(k))} runs in ${esc(r.code_label)}: its settings are ${esc(r.code_label)}'s own form, as Calculation Setup shows it${state.inputs && state.inputs.type === "cif" ? " for the first structure" : ""}.
+      ${r.parent ? `The values ${esc(stepName(r.parent))} hands on are this step's defaults (parent-mapped); change one to set it for this step only.` : ""}</span></p>`;
+    if (v.error) html += `<p class="sub-line bad" role="alert" data-part="code-verdict-error">${esc(v.error)}</p>`;
+    for (const x of v.substitutions || []) html += `<p class="sub-line${x.warning ? " warn" : ""}" data-part="code-substitution">${esc(x.reason)}</p>`;
+    for (const n of v.notes || []) html += `<p class="sub-line" data-part="code-note">${esc(n)}</p>`;
+    for (const x of v.refusals || []) html += `<p class="sub-line bad" data-part="code-refusal">${esc(x.reason)}</p>`;
+    if (r.note) html += `<p class="sub-line" data-part="code-form-note">${esc(r.note)}</p>`;
+    html += `<div class="wfb-codeform" data-code-form="${esc(k)}"></div>`;
+    const n = Object.keys(s.options || {}).length;
+    html += `<div class="wfb-row">${n ? `<button type="button" class="tb-btn-text sm" data-options-reset="1">Reset ${plural(n, "change")}</button>` : ""}
+      ${state.formBusy[k] ? `<span class="spinner sm"></span><span class="muted small">Updating…</span>` : ""}</div>`;
+    return html;
+  }
+  let SF = null;           // setup/schema_form.js, loaded with the first code step drawn
+  /** Draw the code step's form into its host (after the section's HTML is in place). */
+  function mountCodeForm() {
+    const host = sec.querySelector("[data-code-form]");
+    if (!host) return;
+    const k = host.dataset.codeForm, r = state.forms[k];
+    if (!r || !r.form) return;
+    if (!SF) {
+      host.innerHTML = `<p class="su-note"><span>Loading the form…</span></p>`;
+      import("../setup/schema_form.js").then((m) => { SF = m; if (state.sec === 2) render(); }, (e) => { state.formError[k] = e.message; render(); });
+      return;
+    }
+    const s = stepOf(k);
+    SF.render(host, formPart(r.form), s.options || {}, (values) => {
+      s.options = JSON.parse(JSON.stringify(values || {}));
+      if (!Object.keys(s.options).length) delete s.options;
+      changed("settings"); loadForm(k);
+    }, {
+      // the display questions (QE's Method type) are rows as in GUI Setup; a display question is never recorded
+      onAxis: () => {},
+    });
+  }
+
+  /** A value of row `row` that the step has with nothing changed: no answer (the first step: the chain's value; a
+   * later or properties step: the row's default, model.js isDefault). */
+  const plainValue = (r, row, v) => v === "" || (r.mode === "cif2d12" ? String((r.base_values || {})[row.id] ?? "") === v : M.isDefault(row, v));
+  /** A switch whose field names its own words (the builder's SOC switch: On / Off) shows them in place of Yes / No. */
+  function switchWords(host, fields) {
+    for (const f of fields) {
+      if (!Array.isArray(f.switch_words)) continue;
+      const c = host.querySelector(`.sf-field[data-key="${CSS.escape(f.key)}"] .sf-ctl input[type='checkbox']`);
+      const w = c && c.parentElement.querySelector(".sf-yn");
+      if (!w) continue;
+      const say = () => { w.textContent = c.checked ? f.switch_words[0] : f.switch_words[1]; };
+      say();
+      c.addEventListener("change", say);
+    }
+  }
+  /** A CRYSTAL step's values as its form document holds them (model.js valuesOf): the step's answers, and its SOC
+   * choices as the settings-file keys they are. A row the builder posts among the answers that the document posts as
+   * a patch (the k-point mesh of a later step) is read from the answers too. */
+  const cryValues = (r, s) => ({ ...M.valuesOf(r, s.answers || {}, { ...(s.answers || {}), ...(s.patches || {}), ...socPatches(s) }, {}),
+    ...magneticOf(s.answers) });
+  /** Load setup/schema_form.js once for the step forms (a CRYSTAL or module step's), then draw the form host in
+   * place: never the whole section, which would replace the step's other controls while they are in use (the TAU
+   * rows' relaxation-time list), and once per host (one load, one callback). */
+  let formCode = null;
+  function loadFormCode(k) {
+    if (formCode) return;
+    formCode = import("../setup/schema_form.js").then((m) => { SF = m; if (state.sec === 2) { mountCryForm(); mountModForm(); } },
+      (e) => { formCode = null; state.formError[k] = e.message; render(); });
+  }
+  /** Draw a CRYSTAL step's form document (PX-F2, U-022) into its host: the step's `optionform`, which the server adapts
+   * for the builder (workflow_build.workflow_form: the chain's defaults, read-only rows with their reasons, the SOC
+   * rules), drawn as Calculation Setup draws CRYSTAL's rows. */
+  function mountCryForm() {
+    const host = sec.querySelector("[data-cry-form]");
+    if (!host) return;
+    const k = host.dataset.cryForm, r = state.forms[k];
+    if (!r || !r.optionform) return;
+    if (!SF) {
+      host.innerHTML = `<p class="su-note"><span>Loading the form…</span></p>`;
+      loadFormCode(k);
+      return;
+    }
+    const doc = r.optionform;
+    // a later SCF step: the menus the CLI asks on the way to a field (functional category) are not fields of their own
+    const fields = (doc.fields || []).filter((f) => !(r.mode === "opt2d12" && String(f.key).startsWith("q:")));
+    const vals = cryValues(r, stepOf(k));
+    SF.render(host, { ...doc, fields }, vals, (next) => cryChange(k, next),
+      { tiers: true, numbers: true, unitsAfter: true, defaultLine: "all", tierKey: "workflow", magneticBatch: true });
+    switchWords(host, fields);
+    // the lines the rows had under their default line: the help, the field's note, the automatic k-point mesh
+    for (const f of fields) {
+      const x = host.querySelector(`.sf-field[data-key="${CSS.escape(f.key)}"]`);
+      if (!x) continue;
+      const meta = x.querySelector(":scope > .sf-meta"), lab = x.querySelector(":scope > label");
+      if (f.help && !f.grayed && (meta || lab)) (meta || lab).insertAdjacentHTML("afterend", `<p class="sf-meta sf-fnote sf-help">${esc(f.help)}</p>`);
+      if (f.note) x.insertAdjacentHTML("beforeend", `<p class="sf-meta sf-fnote" data-part="field-note">${esc(f.note)}</p>`);
+      const row = (r.form || []).find((y) => y.id === f.key);
+      const box = row ? x.querySelector(".sf-ctl input[data-part]:not([type='checkbox']):not([type='hidden'])") : null;
+      // a step's text box holds the value the step has with nothing changed, as the builder's own row did (the form
+      // draws a text row's default as a placeholder only): the first step's chain value, a later step's inherited
+      // one, a properties step's MACE default; an empty box says what it means ("Not set: every atom moves"); a
+      // read-only row as well (it posts nothing). The held value is no override (cryChange: plainValue). A row the
+      // builder drew as a menu (the first step's k-point mesh: "From the structure" / "Custom") keeps Setup's box with
+      // the structure's mesh as its placeholder.
+      const dv = f.default && f.default.value;
+      if (box && (f.type === "str" || f.type === "text") && !(f.key in vals) && !(row.choices || []).length) {
+        if (box.value === "" && dv !== null && dv !== undefined && plainValue(r, row, String(dv))) {
+          box.value = String(dv);
+          box.placeholder = row.unset ? `Not set: ${row.unset}` : "";
+        } else if (row.unset) box.placeholder = `Not set: ${row.unset}`;
+      }
+      if (!box) continue;
+      if (row.auto_mesh) box.placeholder = row.auto_mesh;
+      // the values the row offers besides typing one (the k-point mesh: auto, the inherited mesh)
+      if ((row.suggestions || []).length && !f.grayed) {
+        box.setAttribute("list", `${box.id}-dl`);
+        box.insertAdjacentHTML("afterend", `<datalist id="${esc(box.id)}-dl">${row.suggestions.map((v) => `<option value="${esc(v)}"></option>`).join("")}</datalist>`);
+      }
+    }
+  }
+  /** A change in a CRYSTAL step's form: each changed key goes back where the builder keeps it, as its rows wrote it. An
+   * answer is kept only when it differs from the step's value with nothing changed (the first step: the chain's value;
+   * a later step: the step before's), a yes/no as Yes or No; the SOC keys into the step's SOC choices; the GUESSP
+   * restart into the workflow's execution.guessp_restart. (model.js applyValues would post a settings-file row as a
+   * patch and a yes/no as true or false: the step's stored keys stay the builder's.) */
+  function cryChange(k, next) {
+    const s = stepOf(k), r = state.forms[k];
+    if (!r || !r.optionform) return;
+    const was = cryValues(r, s);
+    const grayed = new Set((r.optionform.fields || []).filter((f) => typeof f.grayed === "string").map((f) => f.key));
+    // a row that held its default (a box filled with it, a switch drawn at it) and still holds it is no change
+    const dflt = Object.fromEntries((r.optionform.fields || []).map((f) => [f.key, ((f.default || {}).value)]));
+    const held = (x, v) => was[x] === undefined && dflt[x] !== null && dflt[x] !== undefined && v !== undefined
+      && String(v && typeof v === "object" && "value" in v ? v.value : v) === String(dflt[x]);
+    const keys = [...new Set([...Object.keys(was), ...Object.keys(next)])]
+      .filter((x) => !grayed.has(x) && JSON.stringify(was[x]) !== JSON.stringify(next[x]) && !held(x, next[x]));
+    if (!keys.length) return;
+    const first = r.mode === "cif2d12";
+    let settings = false;
+    for (const key of keys) {
+      const raw = next[key];
+      const v0 = raw && typeof raw === "object" && !Array.isArray(raw) && "value" in raw ? raw.value : raw;
+      if (key === "soc" || M.SOC_SUB.includes(key)) { socKey(k, key, v0); settings = true; continue; }
+      if (key.startsWith(MAG)) {
+        // a Magnetic order row: its value as the form holds it (an unset row or a No: no answer)
+        s.answers = s.answers || {};
+        if (v0 === undefined || v0 === null || v0 === "" || v0 === false || (typeof v0 === "object" && !Object.keys(v0).length)) delete s.answers[key];
+        else s.answers[key] = v0;
+        settings = true; continue;
+      }
+      const f = (r.form || []).find((x) => x.id === key);
+      if (!f) continue;
+      if (f.ex) { (state.draft.execution || (state.draft.execution = {}))[f.ex] = v0 === true; continue; }
+      s.answers = s.answers || {};
+      const v = v0 === undefined || v0 === null ? "" : f.kind === "yesno" ? ([true, "y", "Yes", "yes"].includes(v0) ? "Yes" : "No") : String(v0).trim();
+      // back to the value the step has with nothing changed (or Reset, or an emptied box): no answer at all
+      const plain = v === "" || (first ? String((r.base_values || {})[f.id] ?? "") === v : M.isDefault(f, v));
+      if (plain) delete s.answers[f.id]; else s.answers[f.id] = v;
+      settings = true;
+    }
+    if (!Object.keys(s.answers || {}).length) { s.method = null; s.settings_text = null; }
+    changed(settings ? "settings" : "resources"); loadForm(k);
+  }
+  /** One SOC key of a step's form: the switch (on: a basis the server works out for the SOC deck, as before), the ECP
+   * route (STUTSC, or the official SOC basis in place of the ECP's terms) and SMEAR, the keys of opt2d12's settings file. */
+  function socKey(k, key, v) {
+    const s = stepOf(k);
+    if (key === "soc") { socEdit({ dataset: { soc: "soc" }, checked: v === true }, false); return; }
+    const x = s.soc = s.soc || {};
+    if (key === "soc_ecp") { delete x.soc_basis; if (v === "stutsc") x.soc_ecp = "stutsc"; else delete x.soc_ecp; }
+    else if (key === "soc_basis") { if (v) { x.soc_basis = v; delete x.soc_ecp; } else delete x.soc_basis; }
+    else if (v === undefined || v === null || v === "") delete x[key];
+    else x[key] = v;
+  }
+  /** A module step's values as its form document holds them: the step's module block (Nuclear relaxation as its
+   * choice, PRINT off as false, a list as the text its box takes). */
+  const modShown = (v) => (Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? x.join(" ") : x)).join(Array.isArray(v[0]) ? "; " : " ") : v);
+  function modValues(r, s) {
+    const m = s.module || {}, out = {};
+    for (const f of (r.optionform || {}).fields || []) {
+      if (f.key === "relax") { if (m.nuchess) out.relax = "nuchess"; else if (m.clampion) out.relax = "clampion"; }
+      else if (f.key === "print") { if (m.print === false) out.print = false; }
+      else if (Object.prototype.hasOwnProperty.call(m, f.key)) out[f.key] = modShown(m[f.key]);
+    }
+    return out;
+  }
+  /** Draw a module step's form document (setup.py module_form: the module's settings, as Calculation Setup draws them). */
+  function mountModForm() {
+    const host = sec.querySelector("[data-mod-form]");
+    if (!host) return;
+    const k = host.dataset.modForm, r = state.forms[k];
+    if (!r || !r.optionform) return;
+    if (!SF) {
+      host.innerHTML = `<p class="su-note"><span>Loading the form…</span></p>`;
+      loadFormCode(k);
+      return;
+    }
+    SF.render(host, r.optionform, modValues(r, stepOf(k)), (next) => {
+      const s = stepOf(k), was = modValues(r, s);
+      const keys = [...new Set([...Object.keys(was), ...Object.keys(next)])].filter((x) => JSON.stringify(was[x]) !== JSON.stringify(next[x]));
+      if (!keys.length) return;
+      for (const key of keys) moduleSet(s, key, ((r.optionform.fields || []).find((f) => f.key === key) || {}).type, next[key]);
+      changed("settings"); loadForm(k);
+    }, { tiers: true, numbers: true, unitsAfter: true, defaultLine: "all", tierKey: "workflow" });
+  }
+  /** What the CLI says about a SOC step (shown under its form): the basis the SOC deck is written with, its SOC problems
+   * and the lines it changes for SOC. */
+  function socNotes(k, r) {
+    const g = r.soc_group || {}, s = stepOf(k);
+    if (!g.applies || !socOn(s)) return "";
+    let html = "";
+    if (g.basis && g.basis.note) html += `<p class="wfb-soc-why sm" data-part="soc-basis">${icon("info")}<span>${esc(g.basis.note)}</span></p>`;
+    for (const p of (r.problems || []).filter((x) => x.field === "soc")) html += `<p class="sub-line ${p.severity === "error" ? "bad" : "warn"}"${p.severity === "error" ? ' role="alert"' : ""} data-part="soc-${p.severity}">${esc(p.message)}</p>`;
+    const sr = r.soc || {};
+    if ((sr.changes || []).length) html += `<details class="wfb-det"><summary>What the CLI changes for SOC (${sr.changes.length})</summary><pre class="wfb-pre mono" data-part="soc-changes">${esc(sr.changes.join("\n"))}</pre></details>`;
     return html;
   }
 
@@ -574,7 +1030,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
     return `<div class="su-sec" data-sec="relaxation"><div class="wfb-sec-h">Relaxation time</div><div class="su-rows">
       <div class="su-row${v === "default" ? "" : " changed"}"><label class="su-l" for="${id}">RELAXTIM</label><div class="su-ctl">
         <select id="${id}" data-relax="mode">${[["default", "Default (10 fs)"], ["fixed", "Fixed"], ["auto", "From deformation potentials"]].map(([x, l]) =>
-          `<option value="${x}"${x === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+          x === "auto" && x !== v && magSeveral() ? `<option value="${x}" disabled title="${esc(magInfo().tau_refused || "")}" data-mag-grayed="1">${l} (not with several orderings)</option>`
+            : `<option value="${x}"${x === v ? " selected" : ""}>${l}</option>`).join("")}</select>
         ${v === "fixed" ? `<input id="${id}-fs" class="mono" data-relax="fs" value="${esc(s.relaxation_time)}" aria-label="Relaxation time in fs" spellcheck="false"><span class="su-unit">fs</span>` : ""}</div>
         <div class="su-meta"><span class="su-badge ${v === "default" ? "default" : "changed"}">${v === "default" ? "default" : v === "auto" ? "automatic" : "set here"}</span><span class="su-h">${esc(help)}</span></div></div></div></div>`;
   }
@@ -614,45 +1071,20 @@ export async function open(H, { targets = [], clone = null } = {}) {
     const isSet = (f) => (f === "relax" ? "nuchess" in set || "clampion" in set : f in set);
     const row = (f, label, ctl, hint) => `<div class="su-row${isSet(f) ? " changed" : ""}" data-row="mod-${f}"><label class="su-l" for="${id(f)}">${esc(label)}</label><div class="su-ctl">${ctl}</div>
       <div class="su-meta"><span class="su-badge ${isSet(f) ? "changed" : "default"}">${isSet(f) ? "changed" : f === "print" ? "MACE default" : "CRYSTAL default"}</span>${isSet(f) ? `<button type="button" class="su-reset" data-mod-reset="${f}" aria-label="Reset ${esc(label)}">Reset</button>` : ""}<span class="su-h">${esc(hint)}</span></div></div>`;
-    const shown = (v) => (Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? x.join(" ") : x)).join(Array.isArray(v[0]) ? "; " : " ") : v ?? "");
     let html = `<p class="wfb-note2">${icon("info")}<span>${esc(stepName(k))} starts from each structure's ${esc(stepName(r.parent))} result: mace opt2d12 writes the ${esc(baseOf(r.calc_type))} deck
       with its geometry, functional, basis set and SCF settings (SCF TOLDEE at least ${esc(r.toldee)}, MAXCYCLE at least 200). Nothing is built from this step. Shown for ${esc(r.material_id)}, from a stand-in of its ${esc(stepName(r.parent))} output.</span></p>`;
     if (r.refusal) html += `<p class="sub-line bad" role="alert" data-part="module-refusal">${esc(r.refusal)}</p>`;
-    html += `<div class="su-sec" data-sec="module"><div class="wfb-sec-h">${esc(mode.title || r.module)}</div><div class="su-rows">`;
-    if ((r.modes || []).length > 1) {
-      html += row("mode", "Module", `<select id="${id("mode")}" data-modf="mode">${r.modes.map((m, i) =>
-        `<option value="${esc(m.mode)}"${m.mode === r.module ? " selected" : ""}>${i + 1} - ${esc(m.title)}</option>`).join("")}</select>`, "ELASTCON when not changed");
-    }
+    // the module's settings: its form document (setup.py module_form, adapted by workflow_build.module_form), drawn
+    // after the section's HTML; the six DEFORM boxes stay the builder's own (no field type draws them)
     if (mode.what) html += `<p class="su-note su-mod-what">${icon("info")}<span>${esc(mode.what.charAt(0).toUpperCase() + mode.what.slice(1))}. ${esc(mode.manual || "")}.${mode.pcrystal_only ? " Runs with Pcrystal only (not MPPcrystal)." : ""}</span></p>`;
-    const relaxable = keys.has("nuchess") || keys.has("clampion");
-    for (const [key, label0, kind, ph0] of MODULE_FIELDS) {
-      // RESTART continues one run from its own info file: not a workflow step's setting
-      if (key === "restart" || !(key === "relax" ? relaxable : keys.has(key))) continue;
-      let label = label0, ph = ph0;
-      if (mode.mode === "CPHF" && key === "maxcycle") { label = "SC-CP iterations (MAXCYCLE)"; ph = "100"; }
-      if (mode.mode === "CPHF" && key === "tolalpha") ph = "3 (CPHF)";
-      if (mode.mode === "CPHF" && key === "fmixing") ph = "no mixing";
-      if (key === "stepsize" && mode.step !== undefined) ph = String(mode.step);
-      let ctl;
-      if (kind === "deform") {
-        const on = Array.isArray(set.deform) ? set.deform : [];
-        ctl = `<span class="su-mod-checks" role="group" id="${id(key)}" data-deform="1">${MODULE_VOIGT.map((v, i) =>
-          `<label class="su-check"><input type="checkbox" data-modf="deform" data-d="${i}"${on[i] ? " checked" : ""}> ${v}</label>`).join("")}</span>`;
-      } else if (kind === "relax") {
-        const cur = set.nuchess ? "nuchess" : set.clampion ? "clampion" : "opt";
-        ctl = `<select id="${id(key)}" data-modf="relax">${[["opt", "Optimize atoms in each strained cell (default)"], ["nuchess", "Internal-strain Hessian (NUCHESS, recommended)"],
-          ["clampion", "Clamped ions (CLAMPION)"]].map(([v, l]) => `<option value="${v}"${cur === v ? " selected" : ""}>${l}</option>`).join("")}</select>`;
-      } else {
-        ctl = `<input id="${id(key)}" class="mono" data-modf="${key}" data-kind="${kind}" value="${esc(shown(set[key]))}" placeholder="${esc(ph)}" spellcheck="false" autocomplete="off">`;
-      }
-      html += row(key, label, ctl, kind === "deform" ? ph : "");
+    if (r.optionform) html += `<div class="wfb-modform" data-mod-form="${esc(k)}"></div>`;
+    const deform = MODULE_FIELDS.find((x) => x[2] === "deform");
+    if (deform && keys.has(deform[0])) {
+      const on = Array.isArray(set.deform) ? set.deform : [];
+      html += `<div class="su-sec" data-sec="module-deform"><div class="su-rows">` + row(deform[0], deform[1], `<span class="su-mod-checks" role="group" id="${id(deform[0])}" data-deform="1">${MODULE_VOIGT.map((v, i) =>
+        `<label class="su-check"><input type="checkbox" data-modf="deform" data-d="${i}"${on[i] ? " checked" : ""}> ${v}</label>`).join("")}</span>`, deform[3]) + `</div></div>`;
     }
-    for (const [key, label] of MODULE_FLAGS) {
-      if (!keys.has(key)) continue;
-      const on = key === "print" ? set.print !== false : !!set[key];         // PRINT: on unless unticked
-      html += row(key, label, `<span class="su-switch"><input type="checkbox" role="switch" id="${id(key)}" data-modf="${key}" data-kind="flag" aria-checked="${on}"${on ? " checked" : ""}><span aria-hidden="true">${on ? "Yes" : "No"}</span></span>`, "");
-    }
-    html += `</div></div><p class="wfb-note2" data-part="module-describe">${icon("info")}<span>${esc(r.describe || "")}</span></p>`;
+    html += `<p class="wfb-note2" data-part="module-describe">${icon("info")}<span>${esc(r.describe || "")}</span></p>`;
     const n = Object.keys(set).length;
     html += `<div class="wfb-row">${n ? `<button type="button" class="tb-btn-text sm" data-mod-reset="*">Reset ${plural(n, "change")}</button>` : ""}
       ${state.formBusy[k] ? `<span class="spinner sm"></span><span class="muted small">Updating…</span>` : ""}</div>`;
@@ -694,7 +1126,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
     };
     html += row("route", "Spin-orbit ECP", `<select id="${id("route")}" data-soc="route"${dis || off}${(st || unread.length) && on ? ` aria-describedby="${swhy}"` : ""}>${SOC_ROUTES.filter((o) => o.v === "basis" ? (g.soc_basis_families || []).length : (g.ecp_forms || []).includes(o.v))
       .map((o) => `<option value="${o.v}"${o.v === route ? " selected" : ""}${o.v === "stutsc" && st && st.all && route !== "stutsc" ? " disabled" : ""}>${esc(stLabel(o))}</option>`).join("")}</select>`,
-      on && route !== "inpsoc", "INPSOC (default)", 'written as "soc_ecp" or "soc_basis"', true);
+      on && route !== "inpsoc", "INPSOC (default)", "", true);
     if (on && g.basis && g.basis.note) html += `<p class="wfb-soc-why sm" data-part="soc-basis">${icon("info")}<span>${esc(g.basis.note)}</span></p>`;
     if ((st || unread.length) && on) html += `<p class="wfb-soc-why sm" id="${swhy}">${(st ? st.refused : []).map((x) => `${esc(x.symbol)}: ${esc(x.why)}`)
       .concat(unread.map((u) => `STUTSC not checked: ${esc(u.why)}`)).join("<br>")}</p>`;
@@ -702,10 +1134,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
       `<option value="${esc(x)}" disabled>${esc(x.toUpperCase())} (restart; not here)</option>`).join("")}</select>`,
       false, "from scratch", "", false);
     if (g.applies) html += `<p class="wfb-soc-why sm" id="${rwhy}">${esc(g.restart_reason || "")}</p>`;
-    const ms = g.metal_smear;
     html += row("smear", "SMEAR width", `<input id="${id("smear")}" class="mono" data-soc="smear" inputmode="decimal" value="${esc(on && v.smear !== undefined && v.smear !== null ? v.smear : "")}" placeholder="none" spellcheck="false" autocomplete="off"${dis || off}><span class="su-unit">Ha</span>`,
-      on && v.smear !== undefined && v.smear !== null && v.smear !== "", "none",
-      `empty: no SMEAR. For a metal, ${ms ?? 0.005} Ha is the width the HPCC Au runs converged with`, true);
+      on && v.smear !== undefined && v.smear !== null && v.smear !== "", "none", "empty: no SMEAR", true);
     html += `</div>`;
     const sr = r.soc || {};
     if (on) {
@@ -715,7 +1145,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
     }
     return html + `</fieldset>`;
   }
-  function socEdit(t) {
+  function socEdit(t, reload = true) {
     const k = state.formStep, s = stepOf(k);
     const v = s.soc = s.soc || {};
     if (t.dataset.soc === "soc") {
@@ -741,7 +1171,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
       const x = t.value.trim();
       if (x === "") delete v.smear; else v.smear = /^[0-9.eE+-]+$/.test(x) && Number.isFinite(Number(x)) ? Number(x) : x;
     } else return;
-    changed("settings"); loadForm(k);
+    if (reload) { changed("settings"); loadForm(k); }
   }
 
   function memOf(res) { return res.memory ? { v: res.memory, per: "job" } : res.memory_per_cpu ? { v: res.memory_per_cpu, per: "core" } : { v: "", per: "job" }; }
@@ -768,9 +1198,9 @@ export async function open(H, { targets = [], clone = null } = {}) {
           set = !!mm;
           origin = set ? ORIGIN("spec") : ORIGIN((d0.origins || {})[m.per === "job" ? "memory" : "memory_per_cpu"]);
           const per = mm ? mm.per : m.per;
-          html += `<td><div class="wfb-cell"><input class="field mono" data-res="mem" value="${esc(val || "")}" placeholder="${esc(c.ph)}" aria-label="${esc(stepName(k))} memory" spellcheck="false">
+          html += `<td><div class="wfb-cell"><input class="field mono" data-res="mem" value="${esc(val || "")}" placeholder="SLURM default" aria-label="${esc(stepName(k))} memory" spellcheck="false">
             <select class="field" data-res="mem-per" aria-label="${esc(stepName(k))} memory per"><option value="job"${per === "job" ? " selected" : ""}>per job</option><option value="core"${per === "core" ? " selected" : ""}>per core</option></select></div>
-            ${badgeHtml(origin, set, "mem")}</td>`;
+            ${badgeHtml(!val && origin.text === "SLURM default" ? null : origin, set, "mem")}</td>`;
           continue;
         }
         set = mine[c.k] !== undefined && mine[c.k] !== "";
@@ -783,11 +1213,13 @@ export async function open(H, { targets = [], clone = null } = {}) {
           : acct ? { kind: "default", text: "no account line" }
             : siteV ? siteV.origin : { kind: "default", text: c.k === "exclude" ? "none" : "SLURM default" };
         const bad = checks.find((x) => x.field === c.k);
-        const ph = acct && !val ? "SLURM default" : siteV ? siteV.value : c.ph;
+        // an empty box says what SLURM does, once (U-055 g); a site setting's value stands in the box
+        const ph = siteV ? siteV.value : c.k === "exclude" ? "none" : "SLURM default";
+        const empty = !set && (val === undefined || val === null || val === "");
         const warn = acct && val && !set && accountWarning(val, (d0.origins || {})[c.k]);
         html += `<td><input class="field mono${c.k === "ntasks" ? " num" : ""}" data-res="${c.k}" value="${esc(val ?? "")}" placeholder="${esc(ph)}" aria-label="${esc(stepName(k))} ${esc(c.label.toLowerCase())}"${bad ? ' aria-invalid="true"' : ""} spellcheck="false"
           ${acct && !val ? ' title="The job script has no account line: SLURM charges your default account"' : ""}>
-          ${badgeHtml(origin, set, c.k)}${bad ? `<div class="wfb-cell-err" role="alert">${esc(bad.message)}</div>` : ""}${warn ? `<div class="wfb-cell-warn" data-part="account-warning">${esc(warn)}</div>` : ""}</td>`;
+          ${badgeHtml(empty && !siteV && origin.text === ph ? null : origin, set, c.k)}${bad ? `<div class="wfb-cell-err" role="alert">${esc(bad.message)}</div>` : ""}${warn ? `<div class="wfb-cell-warn" data-part="account-warning">${esc(warn)}</div>` : ""}</td>`;
       }
       html += "</tr>";
     }
@@ -795,16 +1227,16 @@ export async function open(H, { targets = [], clone = null } = {}) {
     if (state.defaultsBusy) html += `<p class="muted small"><span class="spinner sm"></span> Checking with the CLI…</p>`;
     html += `<div class="wfb-label">Submitting</div><div class="wfb-opts">
       <label class="tog"><input type="checkbox" data-ex="array"${ex.array ? " checked" : ""}><span>Submit the first step as a job array (one SLURM job with a task per structure)</span></label>
-      <label class="f inline">At most <input class="field num" type="number" min="1" data-ex="max_running" value="${esc(ex.max_running || "")}"${ex.array ? "" : " disabled"} aria-label="Array tasks running at once"> array tasks running at once</label>
+      <label class="f inline"${ex.array ? "" : ` title="${esc(ARRAY_FIRST)}"`}>At most <input class="field num" type="number" min="1" data-ex="max_running" value="${esc(ex.max_running || "")}"${ex.array ? "" : ` disabled title="${esc(ARRAY_FIRST)}" aria-describedby="wfb-why-array"`} aria-label="Array tasks running at once"> array tasks running at once</label>${ex.array ? "" : `<span id="wfb-why-array" hidden>${esc(ARRAY_FIRST)}</span>`}
       <label class="f inline">Keep at most <input class="field num" type="number" min="1" data-ex="max_jobs" value="${esc(ex.max_jobs || "")}" placeholder="all" aria-label="Jobs queued at most" title="Empty: the workflow shares your queue budget with every other (mace queue)"> of this workflow's jobs queued</label>
       <label class="tog"><input type="checkbox" data-ex="auto_progression"${ex.auto_progression === false ? "" : " checked"}><span>Start each next step by itself when the step before finishes (off: every finished step waits until you start the next from the Workflows view, “Process now”)</span></label></div>`;
     return html;
   }
-  /** The built-in account kept where MACE could not check membership, off MSU HPCC: since 1.1.5 only
-   * where there is no SLURM at all (site.keeps_builtin_account; with SLURM the scripts get no -A line). */
+  /** A built-in account off MSU HPCC: none is built in since 1.2.0 (a step without one writes no -A line), so
+   * this says something only for a value an older plan carries as built-in. */
   function accountWarning(v, origin) {
     const cl = (caps.site || {}).cluster || {};
-    if (origin !== "builtin" || cl.msu_hpcc !== false) return "";
+    if (!v || origin !== "builtin" || cl.msu_hpcc !== false) return "";
     return `MACE's built-in account (${v}) is kept because there is no SLURM here to check your accounts; a cluster other than MSU HPCC may refuse it. Type your account, or set [slurm] account in your site settings (mace site).`;
   }
   function siteValue(k) {
@@ -815,6 +1247,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
     return { value: v.value, origin: { kind: "site", text: src === "built-in" ? "MACE default" : src.startsWith("env") ? "environment variable" : "site setting" } };
   }
   function badgeHtml(origin, set, k) {
+    // no origin: the empty box's placeholder says it (one "SLURM default", not two)
+    if (!origin) return `<div class="wfb-origin"></div>`;
     return `<div class="wfb-origin"><span class="su-badge ${origin.kind === "you" ? "changed" : "default"}" data-origin="${esc(origin.kind)}">${esc(origin.text)}</span>${set
       ? `<button type="button" class="su-reset" data-res-reset="${esc(k)}">Reset</button>` : ""}</div>`;
   }
@@ -835,6 +1269,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
       : `${esc(seq()[0])} for ${esc(((p.inputs || {}).materials || []).map((m) => m.material_id).join(", "))}`;
     html += `<p class="wfb-summary">${state.running ? "Submitting…" : `Submit sends <b>${plural(n, "job")}</b> now: ${what}.`}
       ${later.length ? ` When a structure's job finishes, its next step (${esc(later.join(", "))}) is submitted by itself.` : ""}</p>`;
+    if (p.magnetic_jobs) html += `<p class="wfb-summary" data-part="magnetic-jobs">${esc(p.magnetic_jobs)}</p>`;
+    html += reviewSteps();
     if ((p.inputs || {}).type === "d12") html += `<p class="muted small" data-part="step-folders">Each deck runs in its own folder under workflow_outputs/; the decks, outputs and job scripts in ${esc(p.folder_rel || "this folder")} are left as they are.</p>`;
     for (const f of p.finished || []) html += `<p class="sub-line" data-part="finished">${esc(f.deck)} finished already (${esc(f.out_rel)}): it is not run again, and its next step starts from that output.</p>`;
     if ((p.blocked || []).length) html += `<p class="sub-line bad" role="alert" data-part="blocked">${esc(p.blocked.join(", "))} already ${p.blocked.length === 1 ? "has" : "have"} unfinished steps in a workflow in this folder.
@@ -875,10 +1311,85 @@ export async function open(H, { targets = [], clone = null } = {}) {
     return html;
   }
 
+  /* ------------------------------------------------------------ Open Workflow Spec… (round 100 "q7 b") */
+  // the served folder's JSON files a spec can be: the Explorer's list, without the files MACE writes beside a plan
+  const NOT_SPECS = /(^|\/)(workflow_plan_[^/]*|cif_conversion_config|builder_draft|gui-docprefs)\.json$|(^|\/)step_configs\//i;
+  function specFiles() { return (H.files() || []).filter((f) => /\.json$/i.test(f.path || "") && !NOT_SPECS.test(f.path)); }
+  /** The chooser under the head: the JSON files of one folder; the route reads the one you pick as the CLI does. */
+  function specPicker() {
+    const p = state.specPick;
+    if (!p) return "";
+    const files = specFiles();
+    const folders = [...new Set(files.map((f) => dirOf(f.path)))].sort();
+    const folder = p.folder !== null && p.folder !== undefined ? p.folder : (state.inputs ? state.inputs.folder_rel : folders[0] || "");
+    const here = files.filter((f) => dirOf(f.path) === folder).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+    return `<div class="wfb-spec-pick" role="group" aria-labelledby="wfb-spec-h" data-part="spec-pick"><h4 id="wfb-spec-h">Open a workflow spec</h4>
+      <p class="muted small">The JSON file <span class="mono">mace workflow --spec</span> runs. MACE reads it as the command line does: a spec the command line refuses is refused here, with the same reason, and nothing changes.</p>
+      <div class="wfb-row"><label class="f" for="wfb-spec-folder">Folder</label><select id="wfb-spec-folder" class="field">
+        ${folders.map((f) => `<option value="${esc(f)}"${f === folder ? " selected" : ""}>${esc(f || "this folder")}</option>`).join("")}
+        ${folders.includes(folder) ? "" : `<option value="${esc(folder)}" selected>${esc(folder || "this folder")}</option>`}</select></div>
+      ${here.length ? `<ul class="wfb-files">${here.map((f) => `<li><button type="button" class="tb-btn-text sm mono" data-spec-file="${esc(f.path)}"${state.specBusy ? " disabled" : ""}>${esc(f.name || f.path.split("/").pop())}</button></li>`).join("")}</ul>`
+        : `<p class="wfb-empty">No .json files in ${esc(folder || "this folder")}.</p>`}
+      ${state.specBusy ? `<p class="muted small"><span class="spinner sm"></span> Reading the spec…</p>` : ""}
+      ${state.specError ? `<p class="sub-line bad" role="alert" data-part="spec-error">${esc(state.specError)}</p>` : ""}
+      <div class="wfb-row"><button type="button" class="tb-btn-text sm" data-act="spec-cancel">Cancel</button></div></div>`;
+  }
+  /** Read the spec ``path`` (GET workflow/open-spec): refused, its reason in the chooser and nothing changed; else,
+   * after the confirm when the draft was changed here, the builder seeded from it as a clone is. */
+  async function openSpecFile(path) {
+    state.specError = ""; state.specBusy = true;
+    render();
+    let r = null;
+    try { r = await H.api(`workflow/open-spec?path=${encodeURIComponent(path)}`); } catch (e) { state.specError = e.message; }
+    state.specBusy = false;
+    if (r && !r.available) state.specError = r.reason || "This spec cannot be opened";
+    const refocus = () => { const b = sec.querySelector(`[data-spec-file="${CSS.escape(path)}"]`); if (b) b.focus(); };
+    if (!r || !r.available) { render(); refocus(); return; }
+    if (state.edited) {
+      // the GUI's own confirmation (lazy/save_dialog.js ask, as Save and Revert File ask)
+      const m = await import("./save_dialog.js");
+      const v = await m.ask(H, { id: "wfb-spec-confirm", title: "Open Workflow Spec", body: `<p>Replace the workflow you are building with ${esc(path)}?</p>`,
+        buttons: [["cancel", "Cancel"], ["replace", "Replace", true]] });
+      if (v !== "replace") { render(); refocus(); return; }
+    }
+    const sd = seedOf(r);
+    Object.assign(state, { targets: sd.targets, clone: sd.clone, draft: sd.draft, inputs: null, folder: null, defaults: null, defaultsError: "",
+      verdicts: {}, forms: {}, formBusy: {}, formError: {}, formSeq: {}, formStep: null, preview: null, previewError: "", stale: true,
+      specPick: null, specError: "", sec: 0, visited: new Set([0]), inputsError: "" });
+    d.querySelector("#wfb-title").textContent = titleOf(state.clone);
+    render();
+    btnSpec.focus();
+    await scanInputs(state.targets, state.clone.kind);
+    state.edited = false;
+  }
+
+  /** Review: each step's code and each link's verdict (a mixed-code chain), and what an opened spec lost when a
+   * step's settings were changed here. Nothing for a CRYSTAL-only chain without an opened spec. */
+  function reviewSteps() {
+    const ks = keys();
+    const mixed = ks.some((k) => stepCode(k) !== DEFAULT_CODE) || Object.keys(state.verdicts).length;
+    let html = "";
+    if (mixed) {
+      html += `<div class="wfb-label">Steps and the links between them</div><ol class="wfb-review-steps" data-part="review-steps">${ks.map((k, i) => {
+        const v = i ? state.verdicts[k] : null, [cls, word] = v ? EDGE[v.status] || ["ok", v.status] : ["", ""];
+        const why = v ? [...(v.refusals || []).map((r) => r.reason), ...(v.asks || []).map((a) => `${a.question}: ${(stepOf(k).handoff || {})[a.id] ?? a.answered ?? `${a.default} (the CLI's default)`}`)].join(" · ") : "";
+        return `<li data-review-step="${esc(k)}"><b>${esc(stepName(k))}</b> in ${esc(codeOf(stepCode(k)).label)}${v ? ` · <span class="wfb-edge-chip static ${cls}">${esc(word)}</span> from ${esc(stepName(v.parent))}${why ? `: ${esc(why)}` : ""}` : ""}</li>`;
+      }).join("")}</ol>`;
+    }
+    const refused = ks.filter((k) => state.verdicts[k] && state.verdicts[k].status === "refused");
+    if (refused.length) html += `<p class="sub-line bad" role="alert" data-part="edge-refused">Submit is off: the link into ${esc(refused.map(stepName).join(", "))} is refused (${esc(state.verdicts[refused[0]].refusals.map((r) => r.reason).join("; "))}). Change the step, or insert the step it asks for, under Steps.</p>`;
+    for (const n of state.draft.lost || []) html += `<p class="sub-line warn" data-part="spec-lost">${esc(n)}</p>`;
+    return html;
+  }
   /** A clone says where it was copied from, and what could not be copied. */
   function cloneNote() {
     const c = state.clone;
     if (!c) return "";
+    // Open Workflow Spec…: the file mace workflow --spec runs, read as the CLI reads it
+    if (c.source === "file") {
+      return `<div class="wfb-clone-note" role="note" data-part="clone-note">${icon("file")}<div><b>Opened from ${esc(c.file || "a workflow spec")}</b>, the file <span class="mono">mace workflow --spec</span> runs.
+        Nothing is submitted until you click Submit; check or change anything first.${(c.notes || []).map((n) => `<div class="small">${esc(n)}</div>`).join("")}</div></div>`;
+    }
     const from = c.source === "builder" ? "as it was set up in New Workflow" : c.source === "spec" ? "from its workflow spec" : "from its plan";
     return `<div class="wfb-clone-note" role="note" data-part="clone-note">${icon("copy")}<div><b>A copy of an existing workflow</b>, ${esc(from)}.
       Nothing is submitted until you click Submit; change anything first.${(c.notes || []).map((n) => `<div class="small">${esc(n)}</div>`).join("")}</div></div>`;
@@ -886,12 +1397,17 @@ export async function open(H, { targets = [], clone = null } = {}) {
   function render() {
     const keep = document.activeElement && sec.contains(document.activeElement) ? document.activeElement : null;
     const keepSel = keep && (keep.id ? `#${CSS.escape(keep.id)}` : keep.dataset.res ? `tr[data-step="${CSS.escape(keep.closest("tr").dataset.step)}"] [data-res="${keep.dataset.res}"]`
-      : keep.dataset.file ? `[data-file="${CSS.escape(keep.dataset.file)}"]` : keep.dataset.ex ? `[data-ex="${keep.dataset.ex}"]` : keep.dataset.form ? `[data-form="${CSS.escape(keep.dataset.form)}"]` : null);
+      : keep.dataset.file ? `[data-file="${CSS.escape(keep.dataset.file)}"]` : keep.dataset.ex ? `[data-ex="${keep.dataset.ex}"]` : keep.dataset.form ? `[data-form="${CSS.escape(keep.dataset.form)}"]`
+        : keep.dataset.specFile ? `[data-spec-file="${CSS.escape(keep.dataset.specFile)}"]` : keep.dataset.edgeGo ? `[data-edge-go="${CSS.escape(keep.dataset.edgeGo)}"]`
+          : keep.dataset.insert ? `[data-insert="${CSS.escape(keep.dataset.insert)}"]` : null);
     const caret = keep && typeof keep.selectionStart === "number" ? [keep.selectionStart, keep.selectionEnd] : null;
     const open = new Set([...sec.querySelectorAll("details[open] > summary")].map((x) => x.textContent));
     renderNav();
-    const html = cloneNote() + [secInputs, secChain, secSettings, secResources, secReview][state.sec]();
+    const html = cloneNote() + specPicker() + [secInputs, secChain, secSettings, secResources, secReview][state.sec]();
     sec.innerHTML = html;
+    sec.querySelectorAll(".wfb-node-code > .code-row-extra").forEach((x) => codeRowExtra(x, x.parentElement.querySelector("select.wfb-code").value, { api: (u) => H.api(u) }));   // What This Build Runs…
+    if (state.sec === 2) { mountCodeForm(); mountCryForm(); mountModForm(); }
+    btnSpec.setAttribute("aria-expanded", String(!!state.specPick));
     sec.querySelectorAll("details > summary").forEach((x) => { if (open.has(x.textContent)) x.parentElement.open = true; });
     if (keepSel) { const el = sec.querySelector(keepSel); if (el) { el.focus({ preventScroll: true }); if (caret && el.setSelectionRange) try { el.setSelectionRange(...caret); } catch (_) { /* not text */ } } }
     renderFoot();
@@ -921,7 +1437,9 @@ export async function open(H, { targets = [], clone = null } = {}) {
     if (b.dataset.all) {
       const folder = sec.querySelector("#wfb-folder").value;
       const files = (H.files() || []).filter((f) => dirOf(f.path) === folder);
-      const want = b.dataset.all === "none" ? [] : files.filter((f) => new RegExp(`\\.${b.dataset.all}$`, "i").test(f.path)).map((f) => f.path).sort();
+      // All CIFs: the magnetic CIFs (.mcif) of the folder too, the start type "cif" of both
+      const re = b.dataset.all === "cif" ? /\.m?cif$/i : new RegExp(`\\.${b.dataset.all}$`, "i");
+      const want = b.dataset.all === "none" ? [] : files.filter((f) => re.test(f.path)).map((f) => f.path).sort();
       pickFiles(want);
     } else if (b.dataset.template) {
       const t = (meta.templates || []).find((x) => x.name === b.dataset.template);
@@ -950,11 +1468,6 @@ export async function open(H, { targets = [], clone = null } = {}) {
       loadForm(b.dataset.formRetry);
     } else if (b.dataset.form) {
       state.formStep = b.dataset.form; render();
-    } else if (b.dataset.reset) {
-      const k = state.formStep, s = stepOf(k);
-      delete (s.answers || {})[b.dataset.reset];
-      if (!Object.keys(s.answers || {}).length) { s.method = null; s.settings_text = null; }
-      changed("settings"); loadForm(k);
     } else if (b.dataset.socReset) {
       const k = state.formStep, s = stepOf(k), v = s.soc || {};
       if (b.dataset.socReset === "route") { delete v.soc_ecp; delete v.soc_basis; } else delete v[b.dataset.socReset];
@@ -968,12 +1481,35 @@ export async function open(H, { targets = [], clone = null } = {}) {
       s.resources = s.resources || {};
       if (b.dataset.resReset === "mem") { delete s.resources.memory; delete s.resources.memory_per_cpu; } else delete s.resources[b.dataset.resReset];
       changed("resources"); render();
+    } else if (b.dataset.edgeGo) {
+      // an edge chip: its line under the chain (the reason, the fix, its questions)
+      const row = sec.querySelector(`[data-edge-row="${CSS.escape(b.dataset.edgeGo)}"]`);
+      if (row) { row.scrollIntoView({ block: "nearest" }); row.focus({ preventScroll: true }); }
+    } else if (b.dataset.insert) {
+      insertBefore(b.dataset.insert, b.dataset.what);
+      changed("chain"); render();
+    } else if (b.dataset.optionsReset) {
+      const k = state.formStep;
+      delete stepOf(k).options;
+      changed("settings"); loadForm(k);
+    } else if (b.dataset.specFile) {
+      openSpecFile(b.dataset.specFile);
+    } else if (b.dataset.act === "spec-cancel") {
+      state.specPick = null; state.specError = ""; render(); btnSpec.focus();
     } else if (b.dataset.copy) S.copyText(b.dataset.copy, "Command copied");
     else if (b.dataset.act === "preview") preview();
+  });
+  btnSpec.addEventListener("click", () => {
+    if (state.running) return;
+    state.specPick = state.specPick ? null : { folder: null };
+    state.specError = "";
+    render();
+    if (state.specPick) { const f = sec.querySelector("[data-spec-file]") || sec.querySelector("#wfb-spec-folder"); if (f) f.focus(); sec.scrollTop = 0; }
   });
   sec.addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "wfb-folder") { state.folder = t.value; render(); return; }
+    if (t.dataset.runas !== undefined) { rename(t.dataset.runas, t.value.trim()); return; }
     if (t.dataset.file) {
       // structures of one folder: a pick in another folder starts a new set
       const same = state.inputs && dirOf(state.inputs.files[0] || "") === dirOf(t.dataset.file);
@@ -984,25 +1520,32 @@ export async function open(H, { targets = [], clone = null } = {}) {
     }
     if (t.id === "wfb-add" && t.value) {
       state.draft.sequence = [...seq(), t.value]; state.draft.template = null;
+      // a kind only another code runs (MD): the step takes the first code that runs it
+      if (!((meta.calc_types || {})[baseOf(t.value)])) { const c = otherCodes(baseOf(t.value))[0]; if (c) stepOf(keys()[keys().length - 1]).code = c.name; }
       changed("chain"); render(); return;
     }
-    if (t.id === "wfb-label") { state.draft.label = t.value.trim(); state.draft.labelAuto = !state.draft.label; autoLabel(); changed("label"); render(); return; }
-    if (t.dataset.field) {
-      const k = state.formStep, s = stepOf(k);
-      const r = state.forms[k];
-      const f = r && (r.form || []).find((x) => x.id === t.dataset.field);
-      if (!f) return;
-      s.answers = s.answers || {};
-      const v = f.kind === "yesno" ? (t.checked ? "Yes" : "No") : t.value.trim();
-      // back to the value the step has with nothing changed: no answer at all
-      // (a hand-written row left empty, the k-point mesh, is back to the inherited value too)
-      const plain = r.mode === "cif2d12" ? String((r.base_values || {})[f.id] ?? "") === String(v) : M.isDefault(f, v) || (f.how === "patch" && v === "");
-      if (plain) delete s.answers[f.id]; else s.answers[f.id] = v;
-      if (!Object.keys(s.answers).length) { s.method = null; s.settings_text = null; }
-      changed("settings"); loadForm(k); return;
+    if (t.id === "wfb-spec-folder") { state.specPick = { folder: t.value }; render(); return; }
+    if (t.dataset.codeStep) {
+      setCode(t.dataset.codeStep, t.value);
+      changed("code"); render(); return;
     }
+    if (t.dataset.handoff) {
+      // an edge's answer (the CLI's --frame, --freq-geometry, --md-supercell, ...): the step's handoff
+      const s = stepOf(t.dataset.step), v = t.value.trim();
+      s.handoff = s.handoff || {};
+      if (v === "") delete s.handoff[t.dataset.handoff]; else s.handoff[t.dataset.handoff] = v;
+      if (!Object.keys(s.handoff).length) delete s.handoff;
+      changed("handoff"); render(); return;
+    }
+    if (t.id === "wfb-label") { state.draft.label = t.value.trim(); state.draft.labelAuto = !state.draft.label; autoLabel(); changed("label"); render(); return; }
     if (t.dataset.soc) { socEdit(t); return; }
     if (t.dataset.relax) { relaxEdit(t); return; }
+    if (t.dataset.magChoice) {
+      const s = stepOf(state.formStep), c = s.magnetic_choice || { rule: "lowest" };
+      if (t.dataset.magChoice === "rule") s.magnetic_choice = t.value === "within" ? { rule: "within", within_mev: c.within_mev ?? magInfo().within_mev } : { rule: t.value };
+      else { const v = Number(t.value); s.magnetic_choice = { rule: "within", within_mev: Number.isFinite(v) && v >= 0 ? v : magInfo().within_mev }; }
+      changed("settings"); render(); return;
+    }
     if (t.dataset.tau) { tauEdit(t); return; }
     if (t.dataset.modf) { moduleEdit(t); return; }
     if (t.dataset.res) { resEdit(t); return; }
@@ -1051,32 +1594,37 @@ export async function open(H, { targets = [], clone = null } = {}) {
     if (v === "" || JSON.stringify(v) === JSON.stringify((r.defaults || {})[f])) delete s.tau[f]; else s.tau[f] = v;
     changed("settings"); loadForm(k);
   }
-  /** An ELASTIC, EOS, QHA or CPHF step's module field: kept only when set (empty is CRYSTAL's default). */
+  /** An ELASTIC, EOS, QHA or CPHF step's DEFORM boxes (the builder's own row). */
   function moduleEdit(t) {
-    const k = state.formStep, s = stepOf(k), f = t.dataset.modf;
+    const k = state.formStep, s = stepOf(k);
+    if (t.dataset.modf !== "deform") return;
+    const m = s.module = s.module || {};
+    const fl = [...t.closest("[data-deform]").querySelectorAll("[data-d]")].map((c) => (c.checked ? 1 : 0));
+    if (fl.some(Boolean)) m.deform = fl; else delete m.deform;
+    changed("settings"); loadForm(k);
+  }
+  /** One module field of a step: kept only when set (empty is CRYSTAL's default), as the CLI's --elastic-settings key.
+   * `kind` is the field's type in the module's form document; `v` its value (a flag's true or false). */
+  function moduleSet(s, f, kind, v) {
     const m = s.module = s.module || {};
     if (f === "mode") {
       // another module reads other sub-keywords: its fields start from CRYSTAL's defaults
-      s.module = t.value === "ELASTCON" ? {} : { mode: t.value };
-    } else if (f === "deform") {
-      const fl = [...t.closest("[data-deform]").querySelectorAll("[data-d]")].map((c) => (c.checked ? 1 : 0));
-      if (fl.some(Boolean)) m.deform = fl; else delete m.deform;
+      s.module = !v || v === "ELASTCON" ? {} : { mode: v };
     } else if (f === "relax") {
       delete m.nuchess; delete m.clampion;
-      if (t.value === "nuchess") m.nuchess = true; else if (t.value === "clampion") { m.clampion = true; delete m.hessnum2; }
+      if (v === "nuchess") m.nuchess = true; else if (v === "clampion") { m.clampion = true; delete m.hessnum2; }
     } else if (f === "print") {
-      if (t.checked) delete m.print; else m.print = false;             // on by default: only "off" is kept
-    } else if (t.dataset.kind === "flag") {
-      if (t.checked) m[f] = true; else delete m[f];
+      if (v === false) m.print = false; else delete m.print;           // on by default: only "off" is kept
+    } else if (kind === "bool") {
+      if (v === true) m[f] = true; else delete m[f];
     } else {
-      const v = t.value.trim();
-      if (v === "") delete m[f];
-      else if (f === "seismdir") m[f] = v.split(";").map((y) => y.trim().split(/[\s,]+/)).filter((y) => y.length === 3);
-      else if (MODULE_LISTS.includes(f)) m[f] = v.split(/[\s,]+/);
-      else if ((t.dataset.kind === "int" || t.dataset.kind === "float") && Number.isFinite(Number(v))) m[f] = Number(v);
-      else m[f] = v;
+      const x = v === undefined || v === null ? "" : String(v).trim();
+      if (x === "") delete m[f];
+      else if (f === "seismdir") m[f] = x.split(";").map((y) => y.trim().split(/[\s,]+/)).filter((y) => y.length === 3);
+      else if (MODULE_LISTS.includes(f)) m[f] = x.split(/[\s,]+/);
+      else if ((kind === "int" || kind === "float") && Number.isFinite(Number(x))) m[f] = Number(x);
+      else m[f] = x;
     }
-    changed("settings"); loadForm(k);
   }
   function resEdit(t) {
     const k = t.closest("tr").dataset.step, s = stepOf(k);
@@ -1105,7 +1653,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
   d.addEventListener("cancel", (e) => { if (state.running) e.preventDefault(); });
 
   // the page's handle for tests and the shell
-  window.__maceWfBuilder = { state: () => state, go, preview, submit, draft: () => draftForServer(), dialog: d };
+  window.__maceWfBuilder = { state: () => state, go, preview, submit, draft: () => draftForServer(), dialog: d, openSpec: (p) => openSpecFile(p) };
   return new Promise((resolve) => {
     d.addEventListener("close", () => { clearTimeout(defTimer); state.defSeq++; state.prevSeq++; if (window.__maceWfBuilder && window.__maceWfBuilder.dialog === d) window.__maceWfBuilder = null;
       if (opener && opener.focus && opener.isConnected) opener.focus(); resolve(); d.remove(); }, { once: true });
@@ -1114,9 +1662,10 @@ export async function open(H, { targets = [], clone = null } = {}) {
     sec.focus({ preventScroll: true });
     if (fresh && state.targets.length) {
       const t = state.targets;
-      const isFolder = t.length === 1 && !/\.(cif|d12)$/i.test(t[0]);
+      const isFolder = t.length === 1 && !/\.(m?cif|d12)$/i.test(t[0]);
       if (isFolder) state.folder = t[0] === "." ? "" : t[0].replace(/\/$/, "");
-      scanInputs(t, state.clone ? state.clone.kind : null);
+      // the structures it was opened with are not a change made here (Open Workflow Spec… asks only after one)
+      scanInputs(t, state.clone ? state.clone.kind : null).then(() => { state.edited = false; });
     } else if (state.inputs) scheduleDefaults();
   });
 }

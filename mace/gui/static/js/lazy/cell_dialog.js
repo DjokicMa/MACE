@@ -48,8 +48,8 @@ export async function openEditCell(H) {
       ${sym ? `<p class="note">Sym mode (${H.esc(y.international)}, ${con.system}): linked parameters change together${Object.keys(con.fixed).length ? ", fixed angles stay" : ""}. P1 mode frees them.</p>` : ""}</div>
     <div data-pane="mat" hidden><div class="grid33">${[0, 1, 2].map((r) => [0, 1, 2].map((c) => `<input class="field" data-m="${r}${c}" inputmode="decimal" value="${fmt(s.cell[r][c], 5)}" aria-label="${"abc"[r]} ${"xyz"[c]}">`).join("")).join("")}</div>
       <p class="note">Rows are a, b and c in Å (Cartesian).</p></div>
-    <div class="row"><label class="tog"><input type="radio" name="ec-keep" value="frac" checked><span>Keep atoms at fractional positions</span></label>
-      <label class="tog"><input type="radio" name="ec-keep" value="cart"><span>at Cartesian positions</span></label></div>
+    <div class="row" role="radiogroup" aria-label="Atoms when the cell changes"><label class="tog"><input type="radio" name="ec-keep" value="frac" checked><span>Keep atoms at fractional positions</span></label>
+      <label class="tog"><input type="radio" name="ec-keep" value="cart"><span>Keep Cartesian positions</span></label></div>
     <div class="row"><span>Volume</span><b class="ec-vol"></b><span class="err" role="alert"></span></div>`;
   let tab = "par";
   const err = body.querySelector(".err"), vol = body.querySelector(".ec-vol");
@@ -107,9 +107,12 @@ export async function openEditCell(H) {
 export async function openAlongUVW(H) {
   await css();
   const g = await geom();
-  const { ed, E } = H.editor();
-  if (!ed) return null;
-  const cam = E.cam(), before = cam.getView();
+  const { ed, E, doc } = H.editor(), S = H.shell();
+  // the structure view's camera (animated, with its up); any other view in use (a run's, the modes', a volume's, a
+  // preview's or the player's: js/view_target.js) turns through the shell's View Along
+  const cam = ed && E && doc && doc.kind === "structure" && !S.viewTarget() ? E.cam() : null;
+  let vw = null, before = cam ? cam.getView() : null;
+  if (!cam && !S.viewTarget() && !doc) return null;
   const body = document.createElement("div");
   body.innerHTML = `<p class="note">Look down u·a + v·b + w·c (integers).</p><div class="grid3">${["u", "v", "w"].map((k, n) =>
     `<label class="f">${k}<input class="field" data-k="${k}" inputmode="numeric" value="${n === 2 ? 1 : 0}" aria-label="${k}"></label>`).join("")}</div>
@@ -124,13 +127,14 @@ export async function openAlongUVW(H) {
     const v = read();
     body.querySelector(".err").textContent = v ? "" : "Three integers, not all zero";
     if (!v) return;
+    if (!cam) { const w = S.viewAlong(v); if (w && !vw) { vw = w; before = w.getView(); } return; }
     const s = ed.structure, dir = g.alongDirection(s.cell, v);
     cam.along(dir, g.upVector(s.cell, dir)).then(() => H.updateTriad());
   };
   body.addEventListener("input", look);
   const d = panel(H, { id: "along-uvw", title: "View Along [uvw]", body,
     foot: `<button class="tb-btn-text" data-act="cancel">Cancel</button><button class="tb-btn-text primary" data-act="apply">View</button>`,
-    onClose: () => { if (!applied) { cam.setView(before); H.updateTriad(); } } });
+    onClose: () => { if (!applied && before) { if (cam) cam.setView(before); else { vw.setView(before); vw.render(); } H.updateTriad(); } } });
   d.querySelector('[data-act="cancel"]').addEventListener("click", () => d.close());
   d.querySelector('[data-act="apply"]').addEventListener("click", () => {
     const v = read();

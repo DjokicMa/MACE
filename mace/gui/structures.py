@@ -20,11 +20,18 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_REPO = Path(__file__).resolve().parents[2]
-for _sub in ("Crystal_d12", "Crystal_d3"):
-    _p = str(_REPO / _sub)
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+
+
+
+
+
+
+# Moved to mace.preopt.structure_util in MACE 1.1.7; every name stays importable from here.
+from mace.preopt.structure_util import (  # noqa: E402,F401
+    OpenInstead, _LOW_GROUP_KEY, _LOW_GROUP_WORD, _PYYKKO_HEAVY, _RHOMBOHEDRAL, _TWO_ORIGINS,
+    _block_structure, _covalent, _deck_spacegroup, _low_dim_deck_atoms, _missing_external_message,
+    cellpar_to_cell, d12_atoms, external_keyword,
+)
 
 # The bond table (Compare, the run's bonds) keeps BOND_SCALE x the sum of the bond radii; the drawn
 # bonds, Clean and mace analyze use the viewer's rule (bond_pairs: BOND_TOLERANCE, Calculate Bonds…).
@@ -46,12 +53,6 @@ def _symbols():
     return chemical_symbols
 
 
-def cellpar_to_cell(params: Dict[str, float]) -> np.ndarray:
-    from ase.geometry import cellpar_to_cell as _c
-    return np.asarray(_c([params["a"], params["b"], params["c"],
-                          params["alpha"], params["beta"], params["gamma"]]))
-
-
 def _lattice(cell: np.ndarray) -> Dict[str, float]:
     from ase.geometry import cell_to_cellpar
     a, b, c, al, be, ga = cell_to_cellpar(cell)
@@ -62,14 +63,18 @@ def _lattice(cell: np.ndarray) -> Dict[str, float]:
 def symmetry(cell, frac, numbers, pbc=(True, True, True),
              symprec: float = 1e-3, with_ops: bool = False) -> Dict[str, Any]:
     """Space group from spglib (3D only; low-dimensional cells are reported
-    as such, since a layer/rod group needs CRYSTAL's own tables)."""
+    as such, since a layer/rod group needs CRYSTAL's own tables), with the
+    rows of the setting tool (PB-SYM §3.4: ``setting_rows``; a slab's layer
+    group, a chain's rod group, a molecule's point group: ``low_dim_rows``)."""
     if not all(pbc):
-        return {"available": False,
-                "note": "spglib space groups are for 3D cells; CRYSTAL reports "
-                        "the layer/rod group in the output"}
+        out = {"available": False,
+               "note": "Space groups apply to 3D cells. A slab has a layer group, a chain a rod group, a molecule a "
+                       "point group."}
+        out.update(low_dim_rows(cell, frac, numbers, pbc, symprec))
+        return out
     try:
         import spglib
-        from spglib_compat import attribute_dataset
+        from mace.codes.crystal.d12.spglib_compat import attribute_dataset
     except Exception as exc:  # pragma: no cover - spglib is a requirement
         return {"available": False, "note": f"spglib unavailable: {exc}"}
     ds = attribute_dataset(spglib.get_symmetry_dataset(
@@ -112,10 +117,201 @@ def symmetry(cell, frac, numbers, pbc=(True, True, True),
         "site_symmetry": site,
         "symprec": symprec,
     }
+    out.update(setting_rows(cell, frac, numbers, symprec, n_ops=n_ops))
     if with_ops:     # the operations themselves, for the browser's orbit previews
         out["rotations"] = np.asarray(get("rotations")).astype(int).tolist()
         out["translations"] = np.asarray(get("translations"), float).tolist()
     return out
+
+
+SETTING_ROWS_MAX = 5000     # atoms: the setting rows ask spglib twice more; above this they say so
+SETTING_OPS_MAX = 4096      # operations in the cell (a supercell has its lattice's too): the subset test is
+                            # quadratic in them, about 0.2 s here, so a bigger supercell's rows say so instead
+LOW_DIM_ROWS_MAX = 500      # atoms: MACE's rod and point group finder on a bigger chain or molecule is a task
+
+
+def _not_computed(limit: int, n: int) -> Dict[str, Any]:
+    return {"label": f"not computed above {limit:,} atoms ({n:,} here)"}
+
+
+def setting_rows(cell, frac, numbers, symprec: float = 1e-3, n_ops: int = 0) -> Dict[str, Any]:
+    """The setting tool's rows of a 3D cell (PB-SYM §3.4), the same in the Inspector, Transform Cell, `mace analyze
+    symmetry` and MCP ``structure_inspect``: ``setting`` (the cell's own entry of the Hall table, "standard", "origin
+    shifted by …", "non-standard axes", "N times the conventional cell"), ``origin_choice``, ``axes``,
+    ``crystal_reads_as`` (the setting a CRYSTAL deck of this cell declares, found as the converter finds it:
+    NewCifToD12._deck_hall and deck_setting_step's choice of origin 2 for a moved cell; the flags IFLAG IFHR IFSO;
+    the tolerance), ``settings`` (the list Transform Cell offers) and ``type_symbol``."""
+    if len(numbers) > SETTING_ROWS_MAX:
+        return {"setting": _not_computed(SETTING_ROWS_MAX, len(numbers))}
+    if n_ops > SETTING_OPS_MAX:
+        return {"setting": {"label": f"not computed for a cell with {n_ops:,} symmetry operations (a supercell): "
+                                     "transform its conventional cell"}}
+    from ase.geometry import cell_to_cellpar
+    from mace.codes.crystal.d12 import NewCifToD12 as C
+    from mace.utils import setting as S
+    L = np.asarray(cell, float).reshape(3, 3)
+    f = np.asarray(frac, float).reshape(-1, 3) % 1.0
+    z = [int(x) for x in numbers]
+    try:
+        default = S.setting_of(L, f, z, symprec)
+        if default is None:
+            return {}
+        number = default.number
+        a, b, c, al, be, ga = cell_to_cellpar(L)
+        cif = {"spacegroup": number, "positions": f.tolist(), "alpha": al, "beta": be, "gamma": ga,
+               "cif_origin_choice": None}
+        deck = C._deck_hall(cif, {})
+        found = default if deck == default.deck_hall else S.setting_of(L, f, z, symprec, deck=deck)
+        if found is not None and found.kind not in ("standard", "larger_cell") and number in C.MULTI_ORIGIN_SPACEGROUPS:
+            deck = C._deck_hall(cif, {}, origin=2)           # a moved cell declares CRYSTAL's default origin
+            found = S.setting_of(L, f, z, symprec, deck=deck)
+    except S.spglib_errors():
+        return {}
+    found = found or default
+    entries = {e[0]: e for e in S.hall_settings(number)}
+    standard = S._standard_hall(number)
+    current = found.deck_hall if found.kind in ("standard", "larger_cell") else found.hall
+    # a primitive cell of a centered group (what CRYSTAL prints for one) moves to the conventional cell with a
+    # change of volume: it is another cell, not another setting
+    smaller = 0
+    if found.matrix is not None and found.kind not in ("standard", "larger_cell"):
+        det = abs(float(np.linalg.det(found.matrix)))
+        if det < 1.0 - 1e-6:
+            smaller = int(round(1.0 / det))
+    if smaller:
+        label = f"primitive cell, 1/{smaller} of the conventional cell"
+    elif found.kind == "origin":
+        label = "origin shifted by (%s)" % ", ".join(S._fraction(v) for v in np.asarray(found.shift) % 1.0)
+    elif current is None:
+        label = "non-standard axes"
+    elif current == standard:
+        label = "standard"
+    else:
+        label = S.setting_label(number, current)
+    if found.kind == "larger_cell" or (found.times or 1) > 1:
+        label += f"; {found.times} times the conventional cell"
+    choice = entries[current][1] if current in entries else ""
+    two_origins = any(e[1][:1] == "1" for e in entries.values()) and any(e[1][:1] == "2" for e in entries.values())
+    origin = int(choice[0]) if two_origins and choice[:1] in ("1", "2") else None
+    r_group = any(e[1] == "R" for e in entries.values())
+    axes = None
+    if r_group:
+        axes = "rhombohedral" if (choice == "R" or (current is None and S._rhombohedral_cell(L))) else "hexagonal"
+    deck_choice = entries[deck][1]
+    name = S.setting_name(number, deck) if deck_choice in ("1", "2", "H", "R") else S.type_symbol(number)
+    if deck_choice == "H":
+        name = S.type_symbol(number)
+    reads = {"label": f"No. {number} as {name}", "symprec": symprec,
+             "flags": f"0 {1 if deck_choice == 'R' else 0} {1 if deck_choice == '1' else 0}",
+             "moved": "" if found.kind in ("standard", "larger_cell") or found.matrix is None or smaller
+             else S.change_text(found.matrix, found.shift)}
+    reads["text"] = f"{reads['label']} (at {symprec:g} Å)"
+    return {"type_symbol": S.type_symbol(number),
+            "setting": {"label": label, "kind": found.kind, "value": None if current is None else S.setting_value(number, current),
+                        "symbol": None if current is None else entries[current][2], "choice": choice or None,
+                        "times": int(found.times or 1)},
+            "origin_choice": origin, "axes": axes, "crystal_reads_as": reads,
+            "settings": [{"value": v, "label": lab, "name": S.setting_name(number, h), "current": h == current}
+                         for v, lab, h in S.setting_choices(number)]}
+
+
+def low_dim_rows(cell, frac, numbers, pbc, symprec: float = 1e-3) -> Dict[str, Any]:
+    """A slab's layer group against CRYSTAL's axes for it (mace.utils.setting.layer_setting_of, at ``symprec``), a
+    chain's rod group and a molecule's point group with what MACE writes in the deck: the converter's own decision
+    (NewCifToD12.chain_rod_group through its _chain_choice, molecule_point_group) with the default options and
+    their lines, as `mace convert` prints them."""
+    pbc = tuple(bool(p) for p in pbc)
+    try:
+        if pbc == (True, True, False):
+            return {"layer_group": _layer_row(cell, frac, numbers, symprec)}
+        if pbc == (True, False, False):
+            return {"rod_group": _rod_row(cell, frac, numbers)}
+        if pbc == (False, False, False):
+            return {"point_group": _point_row(cell, frac, numbers)}
+    except (ImportError, ValueError) as exc:
+        key = {2: "layer_group", 1: "rod_group", 0: "point_group"}.get(sum(pbc))
+        return {key: {"label": f"not determined: {exc}"}} if key else {}
+    return {}
+
+
+def _layer_row(cell, frac, numbers, symprec):
+    from mace.builder.cell import SETTING_LAYER, SETTING_NO_LAYER
+    from mace.utils import setting as S
+    if S._layer_finder() is None:
+        return {"label": SETTING_NO_LAYER, "number": None}
+    try:
+        ls = S.layer_setting_of(np.asarray(cell, float), np.asarray(frac, float), [int(z) for z in numbers], symprec)
+    except S.spglib_errors():
+        ls = None
+    if ls is None:
+        return {"label": f"layer group: none found at {symprec:g} Å", "number": None}
+    head = f"layer group {ls.number_crystal} ({ls.symbol})"
+    if ls.in_plane_standard:
+        label = head + ": on CRYSTAL's axes"
+    elif ls.matrix is not None:
+        label = head + ": not on CRYSTAL's axes; " + S.change_text(ls.matrix, ls.shift)
+    else:
+        label = head + ": not on CRYSTAL's axes"
+    if not ls.z_ok:
+        label += "; the layer is not centered on z = 0 or 1/2 of the cell"
+    return {"label": label, "number": int(ls.number_crystal), "symbol": ls.symbol,
+            "standard": bool(ls.in_plane_standard) if ls.in_plane_standard is not None else None,
+            "z_ok": bool(ls.z_ok), "symprec": symprec,
+            "settings": [{"value": "standard", "label": SETTING_LAYER, "name": SETTING_LAYER,
+                          "current": bool(ls.in_plane_standard)}]}
+
+
+def _species(numbers):
+    from ase.data import chemical_symbols
+    return [chemical_symbols[int(z)] for z in numbers]
+
+
+def _rod_row(cell, frac, numbers):
+    """The chain as handoff_in writes its deck (the box, x modulo the cell, the converter's whole-chain rule)."""
+    from types import SimpleNamespace
+    from mace.codes.crystal import handoff_in
+    from mace.codes.crystal.d12 import NewCifToD12 as C
+    from mace.utils import lowdim_groups as lg
+    if len(numbers) > LOW_DIM_ROWS_MAX:
+        return _not_computed(LOW_DIM_ROWS_MAX, len(numbers))
+    L = np.asarray(cell, float).reshape(3, 3)
+    pos = np.asarray(frac, float).reshape(-1, 3) @ L
+    st = SimpleNamespace(pbc=(True, False, False), numbers=[int(z) for z in numbers], positions=pos.tolist(),
+                         lattice=[L[0].tolist(), None, None])
+    rows, positions = handoff_in._boxed(st)
+    fr = np.asarray(handoff_in._fractions(rows, positions), float)
+    fr[:, 0] %= 1.0
+    z = [int(x) for x in numbers]
+    symbols = _species(z)
+    cif_data = {"cell_atoms": (z, fr.tolist()), "cell_symbols": symbols, "spacegroup": 1}
+    lengths = tuple(float(np.linalg.norm(r)) for r in rows)
+    from mace.utils.folder_settings import rejoin_setting
+    rejoin, margin = rejoin_setting(None, None)          # the converter's (MACE_REJOIN's, the folder file's, its default)
+    choice, joined = C._chain_choice(cif_data, {}, z, symbols, fr.tolist(), lengths, False, rejoin, margin)
+    if choice is None:
+        return {"label": "rod group: not determined", "found": None, "written": 1, "lines": []}
+    found = lg.find(joined.positions, list(zip(z, symbols)), pbc=(True, False, False), cell=lengths[0],
+                    tolerance=lg.DEFAULT_TOLERANCE)
+    lines = list(choice.lines)
+    return {"label": lines[0] if lines else ("rod group 1 (P 1): no symmetry found at %g Å" % lg.DEFAULT_TOLERANCE),
+            "found": int(found.number), "symbol": found.symbol, "written": int(choice.number), "lines": lines,
+            "refusal": choice.refusal, "symprec": lg.DEFAULT_TOLERANCE}
+
+
+def _point_row(cell, frac, numbers):
+    from mace.codes.crystal.d12 import NewCifToD12 as C
+    from mace.utils import lowdim_groups as lg
+    if len(numbers) > LOW_DIM_ROWS_MAX:
+        return _not_computed(LOW_DIM_ROWS_MAX, len(numbers))
+    z = [int(x) for x in numbers]
+    symbols = _species(z)
+    xyz = np.asarray(frac, float).reshape(-1, 3) @ np.asarray(cell, float).reshape(3, 3)
+    choice = C.molecule_point_group(z, symbols, xyz, {})
+    found = lg.find(xyz, list(zip(z, symbols)), tolerance=lg.DEFAULT_TOLERANCE)
+    lines = list(choice.lines)
+    return {"label": lines[0] if lines else ("point group 1 (C_1): no symmetry found at %g Å" % lg.DEFAULT_TOLERANCE),
+            "found": int(found.number), "schoenflies": found.schoenflies, "written": int(choice.number),
+            "lines": lines, "refusal": choice.refusal, "symprec": lg.DEFAULT_TOLERANCE}
 
 
 def _gated_symmetry(cell, frac, numbers, pbc):
@@ -158,8 +354,8 @@ def _payload(cell, frac_or_none, cart, numbers, pbc, source, extra=None, symmetr
         "frac": frac.tolist(),
         "lattice": _lattice(cell),
         "formula": _formula(numbers),
-        "reduced_formula": reduced_formula(numbers)[0],
-        "z": reduced_formula(numbers)[1],
+        "reduced_formula": display_formula(numbers)[0],
+        "z": display_formula(numbers)[1],
         "bond_scale": BOND_SCALE,
         "symmetry": symmetry_data if symmetry_data is not None else (
             _deferred_symmetry(len(numbers)) if len(numbers) > SYMMETRY_INLINE_MAX and all(pbc)
@@ -171,6 +367,144 @@ def _payload(cell, frac_or_none, cart, numbers, pbc, source, extra=None, symmetr
     return out
 
 
+# --------------------------------------------------------------------------
+# chain and residue names (BK110): the ASE per-atom string arrays labels (atom
+# names) and groups ("<chain>:<resName>:<resSeq><iCode>", "A:LEU:8"), "" for an
+# unnamed atom; "." stands for "" in a file (an empty extended-XYZ column cannot
+# be read back). On the wire a payload's ``residues``: {groups: the unique
+# groups in file order, of: each atom's index there (-1 unnamed), labels}.
+# --------------------------------------------------------------------------
+NAMES = ("labels", "groups")
+
+
+def residues_payload(labels, groups) -> Optional[Dict[str, Any]]:
+    """The payload's ``residues`` key for per-atom names; None when no atom has a group."""
+    if labels is None or groups is None or len(labels) != len(groups):
+        return None
+    name = lambda x: x if isinstance(x, str) else ""  # noqa: E731
+    groups = [name(g) for g in groups]
+    if not any(groups):
+        return None
+    order: Dict[str, int] = {}
+    of = [order.setdefault(g, len(order)) if g else -1 for g in groups]
+    return {"groups": list(order), "of": of, "labels": [name(x) for x in labels]}
+
+
+def residues_of(atoms) -> Optional[Dict[str, Any]]:
+    """``residues`` of an ase.Atoms that carries both arrays, read by the Builder's one rule (``bio.unpack_names``: a
+    file's "." is unnamed; R456-D-7)."""
+    if not all(atoms.has(k) for k in NAMES):
+        return None
+    from mace.builder import bio
+    a = bio.unpack_names(atoms.copy())
+    return residues_payload(list(a.arrays["labels"]), list(a.arrays["groups"]))
+
+
+def names_of(p: Dict[str, Any]) -> Optional[Tuple[List[str], List[str]]]:
+    """(labels, groups) per atom from a payload's ``residues`` (a packed one too); None without one, or for other
+    atoms."""
+    r = p.get("residues") if isinstance(p, dict) else None
+    n = (len(p["numbers"]) if "numbers" in p else int(p.get("n") or 0)) if isinstance(p, dict) else 0
+    if not r or len(r.get("of") or []) != n or len(r.get("labels") or []) != n:
+        return None
+    groups = [r["groups"][k] if 0 <= k < len(r["groups"]) else "" for k in r["of"]]
+    return [str(x) for x in r["labels"]], groups
+
+
+def set_names(atoms, labels, groups) -> None:
+    """The two arrays on ``atoms`` (object strings, as Structure.to_ase makes them)."""
+    for k, v in zip(NAMES, (labels, groups)):
+        if atoms.has(k):
+            atoms.set_array(k, None)
+        atoms.new_array(k, np.array([str(x) for x in v], dtype=object))
+
+
+def names_for_disk(atoms):
+    """A copy of ``atoms`` with its names in their on-disk form (what Save As writes to an extended XYZ): the Builder's
+    one rule, ``bio.pack_names`` (an empty name is ".", a run of whitespace inside one is "_"; R456-D-7)."""
+    if not any(atoms.has(k) for k in NAMES):
+        return atoms
+    from mace.builder import bio
+    return bio.pack_names(atoms.copy())
+
+
+def b_factors(residues: Optional[Dict[str, Any]], b, path: Path) -> None:
+    """``residues`` gains ``b`` (one B-factor per atom, the file's tempFactor or ``B_iso_or_equiv``) when the file
+    gives every named atom one, and ``b_name`` "pLDDT" for an AlphaFold model (its B column holds the per-residue
+    confidence, ``_ma_qa_metric``), else "B-factor" (1.1.7: the protein cartoon's B-factor colors)."""
+    if not residues or b is None or len(b) != len(residues["of"]):
+        return
+    if any(v is None or v != v for v, k in zip(b, residues["of"]) if k >= 0):
+        return
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    plddt = re.search(r"^_ma_qa_metric\.", text, re.M) is not None and "pLDDT" in text
+    residues["b"] = [round(float(v), 2) if v is not None and v == v else None for v in b]
+    residues["b_name"] = "pLDDT" if plddt else "B-factor"
+
+
+def macromolecular_cif(path: Path) -> bool:
+    """A CIF whose atoms are an mmCIF ``_atom_site`` loop with residue names (``label_comp_id``): a protein or a
+    nucleic acid from the PDB or AlphaFold DB, not a crystal CIF (``_atom_site_label``)."""
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return re.search(r"^\s*_atom_site\.label_comp_id\b", text, re.M) is not None
+
+
+def read_residue_file(path: Path) -> Dict[str, Any]:
+    """A protein's mmCIF as the viewer draws it: its deposited atoms (model 1, the first alternate location of
+    each, waters kept) as a molecule, with their names (``mace.builder.bio.read_residues``, BK110)."""
+    from mace.builder import bio
+    b: List[Any] = []
+    try:
+        s = bio.read_residues(path, waters=True, b=b)
+    except LookupError:
+        raise ValueError(f"no atoms in model 1 of {Path(path).name}") from None
+    pos = np.asarray(s.positions, float).reshape(-1, 3)
+    span = np.ptp(pos, axis=0) if len(pos) else np.ones(3)
+    out = _payload(np.diag(np.maximum(span, 0.5)), None, pos - pos.min(0), s.numbers, (False, False, False),
+                   {"kind": "cif", "path": str(path)},
+                   symmetry_data={"available": False, "note": "A protein's deposited atoms are drawn as a molecule"})
+    out["residues"] = residues_payload(s.labels, s.groups)
+    b_factors(out["residues"], b, path)
+    return out
+
+
+def pdb_names(payload: Dict[str, Any], path: Path) -> Dict[str, Any]:
+    """A PDB file's payload (ASE's geometry, as 1.1.6 read it) with the names of its atoms: each atom that the
+    residue reader reads at the same position (``bio.read_residues``: model 1, the first alternate location of each
+    atom, waters kept) gets its names; a later alternate location is unnamed. When an atom of the residue reader is
+    not among ASE's (another model), the names are left out. A file without CRYST1 is drawn from its lowest
+    corner (the molecule branch of _read_any), so its positions are compared from there."""
+    from mace.builder import bio
+    b_read: List[Any] = []
+    try:
+        s = bio.read_residues(path, waters=True, b=b_read)
+    except (ValueError, LookupError, OSError):
+        return payload
+    pos = np.asarray(s.positions, float).reshape(-1, 3)
+    if payload.get("no_cell") and len(pos):
+        pos = pos - pos.min(0)
+    where = {(int(z), tuple(np.round(np.asarray(p, float), 3))): k
+             for k, (z, p) in enumerate(zip(payload["numbers"], payload["cart"]))}
+    labels, groups = [""] * len(payload["numbers"]), [""] * len(payload["numbers"])
+    b: List[Any] = [None] * len(payload["numbers"])
+    for z, p, label, group, bv in zip(s.numbers, pos, s.labels, s.groups, b_read):
+        k = where.get((int(z), tuple(np.round(p, 3))))
+        if k is None:
+            return payload
+        labels[k], groups[k], b[k] = label, group, bv
+    res = residues_payload(labels, groups)
+    if res:
+        b_factors(res, b, path)
+        payload["residues"] = res
+    return payload
+
+
 def reduced_formula(numbers: Sequence[int]) -> Tuple[str, int]:
     """(reduced formula, Z): elements in ascending Pauling electronegativity,
     as pymatgen writes them (SiO2, GaAs, CsPbI3, NaHCO3), with the number of
@@ -179,6 +513,14 @@ def reduced_formula(numbers: Sequence[int]) -> Tuple[str, int]:
     from mace.utils.formula import count_symbols, reduced_formula as _reduced
     sym = _symbols()
     return _reduced(count_symbols(sym[int(n)] for n in numbers))
+
+
+def display_formula(numbers: Sequence[int]) -> Tuple[str, int]:
+    """(reduced formula, Z) as the viewer shows it: ``reduced_formula``'s order, an organic formula in Hill order
+    (mace.utils.formula.display_reduced, the Materials list's rule)."""
+    from mace.utils.formula import count_symbols, display_reduced
+    sym = _symbols()
+    return display_reduced(count_symbols(sym[int(n)] for n in numbers))
 
 
 def reduce_formula_text(formula: str) -> Optional[Tuple[str, int]]:
@@ -239,7 +581,7 @@ def cif_deck_origin(path: Path, atoms):
     if no not in _TWO_ORIGINS:
         return atoms
     try:
-        import NewCifToD12 as cif2d12
+        from mace.codes.crystal.d12 import NewCifToD12 as cif2d12
     except Exception:
         return atoms
     try:
@@ -266,179 +608,46 @@ def cif_deck_origin(path: Path, atoms):
                    cellpar=cellpar, onduplicates="keep")
 
 
-def read_cif(path: Path) -> Dict[str, Any]:
+def read_cif(path: Path, setting: Optional[str] = None) -> Dict[str, Any]:
+    """A CIF's payload; ``setting`` (Read as..., ``cif_setting``): the setting a file without symmetry operators
+    is in, instead of the one it names (``mace.utils.read_as``; the source then carries ``read_as``)."""
     import warnings
     from mace.utils.cif_symbols import read_cif as _read_cif
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        atoms = _p1_cif_atoms(path)
-        if atoms is None:
-            atoms = cif_deck_origin(path, _read_cif(path))
+    source = {"kind": "cif", "path": str(path)}
+    if setting is not None:
+        from mace.utils import read_as
+        atoms, line = read_as.read_atoms(path, setting)
+        source["read_as"] = dict(atoms.info["read_as"], line=line)
+    else:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            atoms = _p1_cif_atoms(path)
+            if atoms is None:
+                atoms = cif_deck_origin(path, _read_cif(path))
+    from mace.utils.mcif import site_labels     # the file's site labels, by the rule `mace convert` reads them with
+    labels = site_labels(path, atoms)
     return _payload(atoms.cell.array, atoms.get_scaled_positions(wrap=False),
-                    atoms.positions, atoms.numbers, (True, True, True),
-                    {"kind": "cif", "path": str(path)})
+                    atoms.positions, atoms.numbers, (True, True, True), source,
+                    {"site_labels": labels} if labels else None)
 
 
-_TWO_ORIGINS = frozenset({48, 50, 59, 68, 70, 85, 86, 88, 125, 126, 129, 130, 133, 134,
-                          137, 138, 141, 142, 201, 203, 222, 224, 227, 228})
+def read_as_choices(path: Path, now=None) -> Dict[str, Any]:
+    """Read this file as...'s rows for ``path`` (``mace.utils.read_as.choices``; ``now``: the document's atoms,
+    whose row is marked) and why the group is disabled (None when it is not)."""
+    from mace.utils import read_as
+    reason = read_as.refusal(path) if Path(path).suffix.lower() in (".cif", ".mcif") else READ_AS_NO_CIF
+    if reason and read_as.KEY in reason and "symmetry operators" not in reason:
+        reason = READ_AS_NO_CIF if "not one" in reason else READ_AS_NO_GROUP
+    if reason and "symmetry operators" in reason:
+        reason = READ_AS_OPERATORS
+    return {"rows": [] if reason else read_as.choices(path, now), "reason": reason}
 
 
-_RHOMBOHEDRAL = frozenset({146, 148, 155, 160, 161, 166, 167})
-
-
-def _deck_spacegroup(path: Path, parsed: Dict[str, Any]) -> int:
-    """The deck's space group number; IFLAG = 1 decks give a symbol instead,
-    which the parser leaves as None in ``spacegroup``."""
-    if parsed.get("spacegroup") is not None:
-        return int(parsed["spacegroup"])
-    from d12_constants import spacegroup_number_from_symbol
-    lines = Path(path).read_text(errors="replace").splitlines()
-    for i, line in enumerate(lines[1:], 1):
-        if line.strip() == "CRYSTAL" and i + 2 < len(lines):
-            number = spacegroup_number_from_symbol(lines[i + 2].split("#", 1)[0].strip())
-            if number:
-                return number
-            break
-    raise ValueError(f"cannot read the geometry of {Path(path).name}: "
-                     "its space group record is not a number or a symbol CRYSTAL reads")
-
-
-def external_keyword(path: Path) -> Optional[str]:
-    """EXTERNAL / DLVINPUT when the deck reads its geometry from fort.34."""
-    from mace.submission.external_geometry import deck_keyword
-    return deck_keyword(path)
-
-
-def _missing_external_message(path: Path) -> str:
-    from mace.submission.external_geometry import missing_fort34_message
-    msg = missing_fort34_message(path)
-    if msg is None:     # the staged file is there; d12_atoms still reads only inline geometry
-        return (f"{Path(path).name} reads its geometry from an external file "
-                f"(fort.34); open that file to see the structure")
-    return msg + " Or open the .out of its run to see the geometry CRYSTAL used."
-
-
-class OpenInstead(ValueError):
-    """The file cannot be drawn, but ``path`` (a file next to it, e.g. the
-    .out of a SLAB deck's run) shows the same structure: the server names it
-    and the GUI opens it instead."""
-
-    def __init__(self, message: str, path: Path):
-        super().__init__(message)
-        self.path = Path(path)
-
-
-def d12_atoms(path: Path):
-    """A 3D deck's structure as ase Atoms: the asymmetric unit expanded by the
-    space group with ase's ``crystal`` (which records the site of each atom in
-    ``spacegroup_kinds`` and the group in ``info["spacegroup"]``).
-
-    CRYSTAL's default origin (IFSO 0) is ITA origin choice 2 where a group
-    has two; ``0 0 1`` asks for choice 1.
-
-    IFSO > 1 adds the record IX IY IZ, "non-standard shift of the origin ...
-    in fractions of the crystallographic cell lattice vectors times 24"
-    (manual p.19). CRYSTAL23 applies the group's operations about the point
-    -s (s = IX IY IZ / 24) of the deck's frame: an atom at x has the image
-    R(x + s) + t - s, which is what TESTGEOM prints (P-1, s = 1/8 0 0: the
-    inversion image of x = 0.1 is -0.35). So the atoms are expanded at x + s
-    and the result moved back by s, keeping the deck's own frame.
-    """
-    from d12_parsers import CrystalInputParser
-    from ase.spacegroup import crystal
-
-    keyword = external_keyword(path)
-    if keyword:
-        raise ValueError(_missing_external_message(path))
-    parsed = CrystalInputParser(str(path)).parse()
-    dim = parsed.get("dimensionality", "CRYSTAL")
-    if dim != "CRYSTAL":
-        low = _low_dim_deck_atoms(parsed, dim)
-        if low is not None:                 # a P1 slab, polymer or molecule: its atoms are all listed (1.1.6)
-            return low, 1
-        # the words fit every reader of a deck (the GUI, mace preopt, mace calc): each reads the .out
-        out = Path(path).with_suffix(".out")
-        group = _LOW_GROUP_WORD.get(dim, "group")
-        number = parsed.get(_LOW_GROUP_KEY.get(dim, "")) or parsed.get("spacegroup")
-        what = (f"{Path(path).name} is a {dim} deck in {group} {number}" if number not in (None, "")
-                else f"{Path(path).name} is a {dim} deck in a {group} other than 1")
-        why = (f"MACE expands SLAB, POLYMER and MOLECULE decks only in group 1 (every atom listed); "
-               f"the others need CRYSTAL's {group} tables")
-        if out.is_file():
-            raise OpenInstead(f"{what}: {why}. {out.name}, the output of its run, has the structure: "
-                              "use that file instead", out)
-        packed = out.with_name(out.name + ".xz")
-        if packed.is_file():
-            raise ValueError(f"{what}: {why}. Its run's output is compressed: unpack it (xz -dk {packed.name}) "
-                             f"and use {out.name} instead")
-        raise ValueError(f"{what}: {why}. Use the .out of its run instead (CRYSTAL prints every atom there)")
-    if "cell_parameters" not in parsed or "atoms" not in parsed:
-        why = parsed.get("geometry_unparsed") or "no CRYSTAL geometry block after the title"
-        raise ValueError(f"cannot read the geometry of {Path(path).name}: {why}")
-    cp = parsed["cell_parameters"]
-    sg = _deck_spacegroup(path, parsed)
-    numbers = [int(a["atomic_number"]) % 100 for a in parsed["atoms"]]
-    basis = [[a["x"], a["y"], a["z"]] for a in parsed["atoms"]]
-    origin = (parsed.get("origin_setting") or "0 0 0").split()
-    shift = None
-    if parsed.get("origin_shift") is not None:
-        shift = np.asarray(parsed["origin_shift"], float) / 24.0
-        basis = (np.asarray(basis, float) + shift).tolist()
-    # ase's setting 2 is origin choice 2 only for the groups that have two
-    # origins; for a rhombohedral group it means rhombohedral axes, and
-    # CRYSTAL's default there is hexagonal (ase setting 1) unless the deck's
-    # IFHR is 1 (its cell record is then a, alpha of the rhombohedral cell)
-    if sg in _TWO_ORIGINS:
-        settings = [1, 2] if origin[-1:] == ["1"] else [2, 1]
-    elif parsed.get("rhombohedral_axes") and sg in _RHOMBOHEDRAL:
-        settings = [2]
-    else:
-        settings = [1]
-    last = None
-    for setting in settings:
-        try:
-            atoms = crystal(numbers, basis=basis, spacegroup=sg, setting=setting,
-                            cellpar=[cp["a"], cp["b"], cp["c"],
-                                     cp["alpha"], cp["beta"], cp["gamma"]],
-                            primitive_cell=False, onduplicates="error")
-            break
-        except Exception as exc:  # setting unavailable or overlapping atoms
-            last = exc
-    else:
-        raise ValueError(f"cannot expand space group {sg}: {last}")
-    if shift is not None:
-        atoms.set_scaled_positions(np.mod(atoms.get_scaled_positions(wrap=False) - shift, 1.0))
-    return atoms, sg
-
-
-_LOW_GROUP_WORD = {"SLAB": "layer group", "POLYMER": "rod group", "MOLECULE": "point group"}
-_LOW_GROUP_KEY = {"SLAB": "layer_group", "POLYMER": "rod_group", "MOLECULE": "point_group"}
-
-
-def _low_dim_deck_atoms(parsed: Dict[str, Any], dim: str):
-    """A SLAB / POLYMER / MOLECULE deck in group 1 (every atom listed: periodic directions
-    fractional, the others Cartesian Å) as ase Atoms with its pbc; None for another group."""
-    from ase import Atoms
-    group = parsed.get(_LOW_GROUP_KEY.get(dim, ""))
-    if group is None and dim != "MOLECULE":
-        group = parsed.get("spacegroup")
-    try:
-        group = int(group)
-    except (TypeError, ValueError):
-        return None
-    atoms = parsed.get("atoms") or []
-    if group != 1 or not atoms:
-        return None
-    n = {"SLAB": 2, "POLYMER": 1, "MOLECULE": 0}[dim]
-    cp = parsed.get("cell_parameters") or {}
-    params = {"a": cp.get("a") or 1.0, "b": cp.get("b") or 1.0, "c": 1.0, "alpha": 90.0, "beta": 90.0,
-              "gamma": cp.get("gamma") or 90.0}
-    numbers = [int(a["atomic_number"]) for a in atoms]
-    pos = [[float(a["x"]), float(a["y"]), float(a["z"])] for a in atoms]
-    s = _block_structure({"params": params, "numbers": numbers, "positions": pos}, n)
-    a = Atoms(numbers=s["numbers"], positions=s["cart"], cell=s["cell"], pbc=s["pbc"])
-    a.info["mace_origin"] = [float(x) for x in s["origin"]]
-    return a
+#: Read this file as...'s disabled reasons (the GUI's words)
+READ_AS_NO_CIF = "Read as… needs a structure opened from a CIF file"
+READ_AS_OPERATORS = "This file lists its symmetry operators and is read by them"
+READ_AS_NO_GROUP = "This file names no space group above 1: there is no setting to choose"
+READ_AS_EDITED = "Undo your edits first: Read as… builds the atoms again from the file"
 
 
 def read_d12(path: Path) -> Dict[str, Any]:
@@ -520,20 +729,13 @@ _DIM_LINE = re.compile(r"DIMENSIONALITY OF THE SYSTEM\s+(\d)\s*$")
 
 
 def _out_dimensionality(lines: List[str]) -> int:
-    """The banner (``MOLECULAR CALCULATION`` ...) when CRYSTAL printed one, else
-    the first ``DIMENSIONALITY OF THE SYSTEM n`` line, else 3. Runs restarted
-    from EXTERNAL or GUESSP data print no banner; the dimensionality line is
-    printed with every geometry (where both exist, they agree)."""
-    for line in lines[:400]:
-        for banner, dim in _DIM_BANNERS:
-            if banner in line and "PCRYSTAL" not in line:
-                return dim
-    for line in lines[:400]:
-        if "DIMENSIONALITY OF THE SYSTEM" in line:
-            m = _DIM_LINE.search(line)
-            if m and int(m.group(1)) <= 3:
-                return int(m.group(1))
-    return 3
+    """The dimensionality of a CRYSTAL output's ``lines`` from the one reader,
+    ``mace.codes.crystal.dimensionality.from_text`` (the first DIMENSIONALITY
+    line, else a properties run's primitive cell, else the banner; decision 23),
+    or 3 when it finds none. ``_DIM_BANNERS`` and ``_DIM_LINE`` no longer decide."""
+    from mace.codes.crystal.dimensionality import from_text
+    value, _ = from_text("\n".join(lines))
+    return value if value is not None else 3
 
 
 # A molecule (dimensionality 0) prints no PRIMITIVE CELL block: its geometry is
@@ -552,7 +754,7 @@ def molecule_blocks(lines: List[str]) -> List[Dict[str, Any]]:
     its last row) with as many rows as CRYSTAL announced. Atom rows are read
     by the same ``_atom_row`` the periodic parser uses. A table cut by the end
     of ``lines`` (a run still writing it) is returned with ``complete`` False."""
-    from seekpath_interface import _atom_row
+    from mace.codes.crystal.d3.seekpath_interface import _atom_row
     out: List[Dict[str, Any]] = []
     n = len(lines)
     i = 0
@@ -604,52 +806,9 @@ def molecule_blocks(lines: List[str]) -> List[Dict[str, Any]]:
     return out
 
 
-def _block_structure(block: Dict[str, Any], dim: int) -> Optional[Dict[str, Any]]:
-    params = block.get("params")
-    if not params or not block["numbers"]:
-        return None
-    pos = np.asarray(block["positions"], float)
-    numbers = [n % 100 for n in block["numbers"]]
-    pbc = [i < dim for i in range(3)]
-    if dim == 3:
-        cell = cellpar_to_cell(params)
-        return {"cell": cell, "frac": pos, "cart": pos @ cell, "numbers": numbers,
-                "pbc": pbc}
-    # low-dimensional: periodic directions fractional, the rest Cartesian.
-    # A non-periodic cell vector spans just the atoms (a SLAB has no c): the
-    # viewer draws the in-plane cell at the slab's faces, and adds vacuum
-    # padding only when asked, so the vacuum direction never dominates.
-    p = dict(params)
-    span = np.ptp(pos[:, dim:], axis=0) if dim < 3 else []
-    given = {}
-    for i, key in enumerate(("a", "b", "c")):
-        if i >= dim:
-            # the file's own length along it (CRYSTAL prints its formal 500 Å), kept as its vacuum vector
-            if params.get(key) and float(params[key]) > (span[i - dim] if len(span) else 0.0):
-                given[i] = float(params[key])
-            p[key] = float(max(span[i - dim], 0.5)) if len(span) else 0.5
-    if dim == 0:
-        p.update(alpha=90.0, beta=90.0, gamma=90.0)
-    cell = cellpar_to_cell(p)
-    cart = np.zeros_like(pos)
-    for i in range(3):
-        if i < dim:
-            cart += np.outer(pos[:, i], cell[i])
-        else:
-            cart[:, i] += pos[:, i]
-    # the drawn box starts at the lowest atom along each non-periodic axis
-    origin = np.zeros(3)
-    for i in range(dim, 3):
-        origin += cell[i] / np.linalg.norm(cell[i]) * float(
-            (cart @ (cell[i] / np.linalg.norm(cell[i]))).min())
-    vv = [cell[i] / np.linalg.norm(cell[i]) * given[i] if i in given else None for i in range(3)]
-    return {"cell": cell, "frac": None, "cart": cart, "numbers": numbers, "pbc": pbc,
-            "origin": origin, "vacuum_vectors": vv}
-
-
 def read_out_frames(path: Path) -> Dict[str, Any]:
     """Every geometry block of a CRYSTAL output, with the SCF energy of each."""
-    from seekpath_interface import _geometry_blocks
+    from mace.codes.crystal.d3.seekpath_interface import _geometry_blocks
 
     text = Path(path).read_text(errors="replace")
     lines = text.splitlines()
@@ -746,12 +905,13 @@ def read_structure(path: Path, frame: int = -1) -> Dict[str, Any]:
 def _read_structure(path: Path, frame: int = -1) -> Dict[str, Any]:
     suffix = path.suffix.lower()
     if suffix == ".cif":
-        return read_cif(path)
+        # a protein's mmCIF (its _atom_site loop names the residues) before the crystal CIF reader
+        return read_residue_file(path) if macromolecular_cif(path) else read_cif(path)
     if suffix == ".d12":
         return read_d12(path)
     if suffix in (".out", ".o", ".log"):
         return read_out(path, frame)
-    from .filekind import kind_by_name
+    from .filekind import CODE_STRUCTURE_KINDS, kind_by_name
     kind = kind_by_name(path.name)
     if kind in ("xyz", "poscar"):
         with open(path, "rb") as fh:
@@ -760,8 +920,144 @@ def _read_structure(path: Path, frame: int = -1) -> Dict[str, Any]:
     if kind == "fort34":
         return read_any(path, kind, box=False)
     if kind in ASE_ONLY:
-        return read_any(path, kind, box=False)
+        out = read_any(path, kind, box=False)
+        return pdb_names(out, path) if kind == "pdb" else out
+    if kind in CODE_STRUCTURE_KINDS:
+        return _code_structure(path, kind, frame)
     raise ValueError(f"not a structure file: {path.name}")
+
+
+def moments_extra(moments) -> Dict[str, Any]:
+    """A payload's ``moments`` key: one signed magnetic moment per atom (muB, the payload's atom order), only when at
+    least one atom has a moment; {} otherwise, so a structure without moments keeps its payload as it was."""
+    m = [float(x) for x in (moments if moments is not None else [])]
+    return {"moments": m} if any(x != 0.0 for x in m) else {}
+
+
+def _code_structure(path: Path, kind: str, frame: int = -1) -> Dict[str, Any]:
+    """A QE or LAMMPS file's structure, read by its code's own reader (no parser here): a .pwi by
+    ``qe.read.input_structure``, a .pwo by ``qe.read.final_structure`` (the final structure), a .lmp by
+    ``lammps.read.input_structure`` (its .data and run record), a .lammpstrj frame (the last by default) by
+    ``lammps.read.dump_frames`` and ``frame_structure`` (the run's record beside it). A ValueError says why
+    there is none (the explorer then opens the file as text). A magnetic CIF (.mcif) is the cell
+    ``mace.utils.mcif.read_mcif`` expands, as the codes' setup reads it (``codes.cli._read_cif``)."""
+    if kind == "mcif":
+        from mace.codes import cli
+        try:
+            atoms = cli._read_cif(path)
+        except cli._Refused as exc:
+            raise ValueError(str(exc)) from None
+        source = {"kind": kind, "path": str(path)}
+        return _payload([list(v) for v in atoms.cell[:]], None, [list(p) for p in atoms.positions],
+                        [int(z) for z in atoms.numbers], (True, True, True), source,
+                        {**({"site_labels": [str(x) for x in atoms.arrays["labels"]]} if atoms.has("labels") else {}),
+                         **moments_extra(atoms.get_initial_magnetic_moments())})
+    if kind in ("pwi", "pwo"):
+        from mace.codes.qe import read as qe_read
+        s = qe_read.input_structure(path) if kind == "pwi" else qe_read.final_structure(path)
+    else:
+        from mace.codes.lammps import read as lmp_read
+        if kind == "lmp":
+            s = lmp_read.input_structure(path)
+            # an MD run's input: its box is M copies of this input cell (LK17); the run's atoms and its dump beside
+            # the input (by name), read from the run's own files, for the Inspector's line and its Open button
+            if lmp_read.kind_of(lmp_read.read_text(path), None) == "MD":
+                fr = lmp_read.Frame(lmp_read.sidecar_of(path))
+                extra = {"run_atoms": fr.M * fr.N}
+                if path.with_suffix(".lammpstrj").is_file():
+                    extra["run_dump"] = path.with_suffix(".lammpstrj").name
+                return code_payload(s, {"kind": kind, "path": str(path)}, extra=extra)
+        else:
+            # one frame read: the last from the file's end, any other through the dump's frame index
+            head = ""
+            try:
+                head, rec = lmp_read.dump_frame(path, frame)
+                if rec is None:
+                    raise ValueError(f"no frame in {path.name}")
+                # <name>.lammpstrj and <name>_final.lammpstrj are run <name>'s (lammps/read.py's file names)
+                stem = path.stem[:-len("_final")] if path.stem.endswith("_final") else path.stem
+                run = lmp_read.Run(path.with_name(stem + ".log"))
+                if not run.path(".mace.json").is_file() and lmp_read.dump_has_elements(head):
+                    # no run record: the dump's own element names (U-200)
+                    s = lmp_read.frame_structure_alone(rec, lmp_read.dump_pbc(head))
+                    return code_payload(s, {"kind": kind, "path": str(path)}, extra={"run_record": False},
+                                        symmetry_data=frame_symmetry(len(s.numbers)))
+                s = lmp_read.frame_structure(run, rec)
+            except MemoryError:
+                from mace.core.trajectory import out_of_memory
+                try:
+                    atoms = lmp_read.dump_atoms(head or lmp_read.dump_head(path))
+                except (OSError, MemoryError):
+                    atoms = None
+                raise ValueError(out_of_memory(path, atoms)) from None
+            return code_payload(s, {"kind": kind, "path": str(path)}, symmetry_data=frame_symmetry(len(s.numbers)))
+    if s is None:
+        raise ValueError(f"no structure in {path.name}")
+    return code_payload(s, {"kind": kind, "path": str(path)})
+
+
+def code_payload(s, source, extra=None, symmetry_data=None) -> Dict[str, Any]:
+    """A code reader's ``Structure`` as the payload the viewer draws: a 3D cell as it is, a slab, polymer or molecule
+    in the box ``to_ase`` gives it, read by the low-dimensional rule."""
+    if all(s.pbc):
+        return _payload([list(v) for v in s.lattice], None, [list(p) for p in s.positions], s.numbers, s.pbc, source,
+                        extra, symmetry_data)
+    atoms = s.to_ase(vacuum=SAVE_VACUUM)
+    out = _low_dim_extxyz(atoms.cell.array, atoms.positions, atoms.numbers, s.pbc, source, symmetry_data)
+    if extra:
+        out.update(extra)
+    return out
+
+
+#: atoms of all a trajectory's frames together up to which each frame's symmetry is computed; above it the first and
+#: the last frame only (spglib or the point group finder once per frame of a long run would hold the Timeline back)
+FRAME_SYMMETRY_ATOMS = 20000
+FRAME_SYMMETRY_NOTE = "Symmetry is computed for the first and the last frame of a trajectory this large"
+#: atoms of one LAMMPS dump frame above which its symmetry is not computed when it is shown or listed (spglib took
+#: 0.4 s at 1,000 atoms, 1.6 s at 2,000, 11 s at 5,000 and 54 s at 10,000); Settings › Files changes it
+#: (``files.frameSymmetryAtoms``) and the Inspector's Compute Now asks for it
+FRAME_SYMMETRY_MAX = 2000
+
+
+def frame_symmetry_max() -> int:
+    """``FRAME_SYMMETRY_MAX``, or the GUI setting that changes it."""
+    try:
+        from . import settings as gui_settings
+        value = gui_settings.load().get("files.frameSymmetryAtoms")
+    except Exception:  # boundary: an unreadable settings file keeps the default
+        value = None
+    return int(value) if value is not None else FRAME_SYMMETRY_MAX
+
+
+def frame_symmetry(n: int, limit: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """None (computed as any structure's) for a dump frame of at most the limit's atoms, else the symmetry left to a
+    request: the Inspector's Compute Now."""
+    limit = frame_symmetry_max() if limit is None else limit
+    if n <= limit:
+        return None
+    return {"available": False, "not_computed": True,
+            "note": f"Not computed for a trajectory frame of {n:,} atoms (more than {limit:,}): Compute Now finds it"}
+
+
+def frame_payloads(frames, source, symmetry_max: Optional[int] = None) -> List[Dict[str, Any]]:
+    """A trajectory's frames (animexport's document frames: numbers, cart, cell rows, pbc, label) as the payloads
+    the viewer draws, each read as the file's own frame opens (``code_payload``): the Timeline steps them (F456-66).
+    Each frame's symmetry while all the frames hold at most FRAME_SYMMETRY_ATOMS atoms together, else the first's
+    and the last's only. ``symmetry_max`` (a dump's frames): a frame of more atoms has none computed (``frame_symmetry``)."""
+    from mace.core.structure import Structure
+    n = len(frames)
+    each = sum(len(f["numbers"]) for f in frames) <= FRAME_SYMMETRY_ATOMS
+    out = []
+    for k, f in enumerate(frames):
+        pbc = tuple(bool(p) for p in f["pbc"])
+        rows = list(f["cell"]) if f["cell"] is not None else [None, None, None]
+        s = Structure.from_cell([int(z) for z in f["numbers"]], np.asarray(f["cart"], float).tolist(),
+                                [list(r) if p else None for r, p in zip(rows, pbc)], pbc=pbc)
+        sym = None if each or k in (0, n - 1) else {"available": False, "note": FRAME_SYMMETRY_NOTE}
+        if symmetry_max is not None and sym is None:
+            sym = frame_symmetry(len(f["numbers"]), symmetry_max)
+        out.append(code_payload(s, source, None, sym))
+    return out
 
 
 # molecular and other formats ase reads (plan E10): explorer kind -> ase format.
@@ -773,10 +1069,6 @@ ASE_ONLY = {"mol": "mol", "pdb": "proteindatabank", "gen": "gen"}
 # before / after comparison (VESTA-style)
 # --------------------------------------------------------------------------
 
-# Pyykkö & Atsumi's single-bond radii (Chem. Eur. J. 15, 186, 2009) from Bk (97) to Og (118),
-# where ase.data.covalent_radii (Cordero et al. 2008) has its 0.2 Å placeholder
-_PYYKKO_HEAVY = (1.68, 1.68, 1.65, 1.67, 1.73, 1.76, 1.61, 1.57, 1.49, 1.43, 1.41, 1.34, 1.29, 1.28, 1.21,
-                 1.22, 1.36, 1.43, 1.62, 1.75, 1.65, 1.57)
 # The bond radius of the heavy cations whose ionic bonds are much longer than their covalent
 # radius (Ag-Cl 2.89 Å in AgCl, Pb-O 2.8 Å in PbTiO3: 1.17-1.35 x the covalent sum): Shannon's
 # six-coordinate ionic radius + 0.785 Å, the mean (Shannon - Cordero) of the common anions, so a
@@ -784,16 +1076,6 @@ _PYYKKO_HEAVY = (1.68, 1.68, 1.65, 1.67, 1.73, 1.76, 1.61, 1.57, 1.49, 1.43, 1.4
 # third decimal tells them from the covalent radii there); metal-metal pairs are never bonds here.
 BOND_EXTRA = {46: 1.645, 47: 1.935, 48: 1.735, 49: 1.585, 78: 1.586, 79: 1.635, 80: 1.805, 81: 2.285,
               82: 1.975, 83: 1.815}
-
-
-def _covalent(numbers):
-    """Covalent radii (Å) by atomic number (CRYSTAL's 2xx ECP numbers too), complete to Og."""
-    from ase.data import covalent_radii
-    out = []
-    for n in numbers:
-        z = int(n) % 100 or int(n) if int(n) > 118 else int(n)
-        out.append(_PYYKKO_HEAVY[z - 97] if 97 <= z <= 118 else float(covalent_radii[z]) if 0 <= z < len(covalent_radii) else 0.2)
-    return np.array(out, float)
 
 
 def _bond_radii(numbers):
@@ -891,7 +1173,7 @@ def vacuum_cell(atoms, vacuum: float = SAVE_VACUUM):
     return a
 
 
-def _low_dim_extxyz(cell, cart, numbers, pbc, source) -> Dict[str, Any]:
+def _low_dim_extxyz(cell, cart, numbers, pbc, source, symmetry_data=None) -> Dict[str, Any]:
     """An extended XYZ slab, polymer or molecule (pbc not all T) drawn as its CRYSTAL output is: each
     non-periodic cell vector keeps its direction and spans the atoms (from the lowest one, the drawing
     box's origin), the file's own vector kept as the vacuum vector when it holds the atoms."""
@@ -912,7 +1194,7 @@ def _low_dim_extxyz(cell, cart, numbers, pbc, source) -> Dict[str, Any]:
             vv[k] = cell[k].tolist()
         box[k] = u * max(height, 0.5) / cos
         origin += u * float((cart @ u).min() if len(cart) else 0.0)
-    out = _payload(box, None, cart, numbers, pbc, source)
+    out = _payload(box, None, cart, numbers, pbc, source, symmetry_data=symmetry_data)
     out["origin"] = origin.tolist()
     if any(v is not None for v in vv):
         out["vacuum_vectors"] = vv
@@ -1193,6 +1475,9 @@ def bond_pairs(cell, cart, numbers, pbc, tolerance: float = BOND_TOLERANCE, meta
         # each bond once, as core.js lists it: i < j, or the atom's own image on the positive side
         if key[0] < key[1] or (key[0] == key[1] and key[2] > (0, 0, 0)):
             out.append(key)
+    # In (i, j, image) order: ASE sorts its pairs by i with numpy's unstable argsort, whose
+    # AVX-512 kernels order the ties differently from AVX2 ones (F456-224).
+    out.sort()
     return out[:max_pairs] if max_pairs is not None else out
 
 
@@ -1291,7 +1576,8 @@ def _compare_molecule(before, after) -> Dict[str, Any]:
     }
 
 
-def compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any]:
+def compare(before: Dict[str, Any], after: Dict[str, Any], images: str = "nearest",
+            bonds: str = "carried") -> Dict[str, Any]:
     """Displacements, cell-parameter and bond-length changes between two
     structures with the same atoms in the same order.
 
@@ -1308,8 +1594,16 @@ def compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any]:
     ``before``/``after`` are the internal frame structures (cell, frac or
     None, cart, numbers, pbc). Each atom of ``after`` is taken at the periodic
     image nearest its ``before`` position, so a wrap across the cell is not a
-    displacement.
+    displacement. ``images="as_read"`` (frames of a trajectory whose
+    positions are unwrapped): each atom of ``after`` is taken as read, moved
+    by the lattice vector that brought its ``before`` atom into the cell, so a
+    move of more than half the cell is measured whole. ``bonds="nearest"``
+    (frames of a trajectory): each bonded pair of ``before`` is measured in
+    ``after`` at its minimum image, however far its atoms moved; "carried"
+    keeps the pair's ``before`` image.
     """
+    if images not in ("nearest", "as_read") or bonds not in ("carried", "nearest"):
+        raise ValueError(f"images={images!r}, bonds={bonds!r}: no such comparison")
     if list(before["numbers"]) != list(after["numbers"]):
         raise ValueError("the two structures do not hold the same atoms in the same order")
     pbc = before["pbc"]
@@ -1327,7 +1621,7 @@ def compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any]:
         if pbc[i]:
             home = np.floor(f0[:, i] + 1e-9)
             f0[:, i] -= home
-            shift[:, i] = np.round(f1[:, i] - home - f0[:, i]) + home
+            shift[:, i] = home if images == "as_read" else np.round(f1[:, i] - home - f0[:, i]) + home
     x0 = f0 @ c0
     f1u = f1 - shift
     x1u = f1u @ c1
@@ -1359,10 +1653,15 @@ def compare(before: Dict[str, Any], after: Dict[str, Any]) -> Dict[str, Any]:
         cell_rows.append({"param": k, "before": v0, "after": v1, "delta": v1 - v0,
                           "percent": (v1 - v0) / v0 * 100 if v0 else None})
 
+    nearest_pairs, periodic = bonds == "nearest", np.asarray([bool(v) for v in pbc])
     bonds = {}
     for i, j, img in _neighbor_pairs(c0, x0, numbers, pbc):
         d0 = float(np.linalg.norm(x0[j] + np.asarray(img) @ c0 - x0[i]))
-        d1 = float(np.linalg.norm(x1u[j] + np.asarray(img) @ c1 - x1u[i]))
+        if nearest_pairs:
+            df = f1u[j] - f1u[i]
+            d1 = float(np.linalg.norm(np.where(periodic, df - np.round(df), df) @ c1))
+        else:
+            d1 = float(np.linalg.norm(x1u[j] + np.asarray(img) @ c1 - x1u[i]))
         a, b = sorted((sym[numbers[i]], sym[numbers[j]]))
         key = (a, b, round(d0, 3), round(d1, 3))
         row = bonds.setdefault(key, {"pair": f"{a}-{b}", "before": d0, "after": d1,
@@ -1659,7 +1958,7 @@ def _read_any(path: Path, fmt: str, box: bool = True) -> Dict[str, Any]:
     if fmt == "fort34":
         return read_fort34(path)
     if fmt == "cif":
-        return read_cif(path)
+        return read_residue_file(path) if macromolecular_cif(path) else read_cif(path)
     if fmt == "d12":
         return read_d12(path)
     if fmt == "out":
@@ -1683,25 +1982,46 @@ def _read_any(path: Path, fmt: str, box: bool = True) -> Dict[str, Any]:
         warnings.simplefilter("ignore")
         atoms = ase.io.read(source, format=ase_fmt)
     numbers = [int(n) for n in atoms.numbers]
+    # an extended XYZ saved with chain and residue names (Save As of a protein document) keeps them
+    named = residues_of(atoms) if fmt in ("xyz", "extxyz") else None
+    names = {"residues": named} if named else None
     has_cell = atoms.cell.rank == 3 and abs(atoms.cell.volume) > 1e-6
+    cell = atoms.cell.array
+    pbc = [bool(x) for x in atoms.pbc]
+    made = []                                  # open directions made here: no vacuum vector of the file's
+    if not has_cell and fmt == "extxyz" and any(pbc) and not all(pbc):
+        # a slab or polymer whose non-periodic vectors are zero (ase.build.graphene() writes c = 0): the periodic
+        # vectors hold its lattice, the open directions are made as boxed() makes them (F456-189)
+        periodic = np.asarray(cell, float)[[k for k in range(3) if pbc[k]]]
+        if np.linalg.matrix_rank(periodic, tol=1e-6) == len(periodic):
+            made = [k for k in range(3) if not pbc[k] and np.linalg.norm(cell[k]) <= 1e-6]
+            cell, has_cell = _open_directions(cell, pbc), True
     if has_cell and fmt == "extxyz" and not atoms.pbc.all():
         # an extended XYZ that says pbc="T T F" (1.1.6), or "F F F" with a Lattice: a slab, polymer or
         # molecule, its non-periodic cell vectors the file's own vacuum (before, it opened as a 3D crystal)
-        return _low_dim_extxyz(atoms.cell.array, atoms.positions, numbers, [bool(x) for x in atoms.pbc],
-                               {"kind": fmt, "path": str(path)})
+        out = _low_dim_extxyz(cell, atoms.positions, numbers, pbc, {"kind": fmt, "path": str(path)})
+        vv = [None if k in made else v for k, v in enumerate(out.get("vacuum_vectors") or [])]
+        if any(v is not None for v in vv):
+            out["vacuum_vectors"] = vv
+        else:
+            out.pop("vacuum_vectors", None)
+        return {**out, **names} if names else out
     if not has_cell and box:
         atoms.center(vacuum=5.0)               # 5 Å each side: 10 Å between periodic images
         atoms.pbc = True
         has_cell = True
     if has_cell:
         return _payload(atoms.cell.array, atoms.get_scaled_positions(wrap=False), atoms.positions, numbers,
-                        (True, True, True), {"kind": fmt, "path": str(path)})
+                        (True, True, True), {"kind": fmt, "path": str(path)}, names)
     # no cell: a molecule, drawn in the box that holds it
     span = np.ptp(atoms.positions, axis=0) if len(atoms) else np.ones(3)
     cell = np.diag(np.maximum(span, 0.5))
     cart = atoms.positions - atoms.positions.min(0)
-    out = _payload(cell, None, cart, numbers, (False, False, False), {"kind": fmt, "path": str(path)},
-                   symmetry_data={"available": False, "note": "No cell: a molecule file has none"})
+    # its point group row, as a molecule in a box has (low_dim_rows); the note says why it has no cell (F456-168)
+    sym = _gated_symmetry(cell, np.linalg.solve(cell.T, cart.T).T, numbers, (False, False, False))
+    sym["note"] = "No cell: a molecule file has none"
+    out = _payload(cell, None, cart, numbers, (False, False, False), {"kind": fmt, "path": str(path)}, names,
+                   symmetry_data=sym)
     out["no_cell"] = True
     return out
 
@@ -1710,165 +2030,38 @@ def _read_any(path: Path, fmt: str, box: bool = True) -> Dict[str, Any]:
 # dimensionality (plan E10): a hint from the vacuum, and the cell CRYSTAL's
 # SLAB / POLYMER / MOLECULE decks need, written by the CLI's own writer
 # --------------------------------------------------------------------------
-DIM_GAP = 8.0          # Å of vacuum that marks a non-periodic direction (Settings › structure.vacuumGap)
+# the cell CRYSTAL's decks need: mace.codes.crystal.orient (moved there; these names keep working)
+from mace.codes.crystal.orient import (  # noqa: E402,F401
+    DIM_GAP, OrientError, _rotation_to, _unwrap_through_vacuum, standardize_for_dim,
+)
 _AXIS = "abc"
 
 
-def _vacuum_along(cell: np.ndarray, frac: np.ndarray, i: int) -> float:
-    """The widest empty slab between atom layers along lattice vector i (Å, measured
-    perpendicular to the other two vectors): the vacuum that direction holds."""
-    if len(frac) == 0:
-        return 0.0
-    f = np.sort(np.mod(frac[:, i], 1.0))
-    gaps = np.diff(np.concatenate([f, [f[0] + 1.0]]))
-    j, k = [x for x in range(3) if x != i]
-    n = np.cross(cell[j], cell[k])
-    height = abs(float(np.dot(cell[i], n))) / max(1e-12, float(np.linalg.norm(n)))
-    return float(gaps.max() * height)
-
-
-def dimensionality_hint(cell, cart, pbc=(True, True, True), gap: float = DIM_GAP) -> Dict[str, Any]:
+def dimensionality_hint(cell, cart, pbc=(True, True, True), vacuum_A: Optional[float] = None, *,
+                        numbers) -> Dict[str, Any]:
     """What a structure looks like: {dim, vacuum_axes, vacuum (Å per axis), oriented}.
     A molecule in a box has vacuum along all three cell vectors, a slab along exactly
-    one, a polymer along two; a molecular crystal (no vacuum) stays CRYSTAL. Only a
-    suggestion: the file never changes."""
+    one, a polymer along two; a molecular crystal (no vacuum) stays CRYSTAL. The rule
+    of ``mace calc`` and ``mace preopt``: ``core.dimensionality.detect``, at least
+    ``vacuum_A`` Å (None: 5, Settings › structure.dimVacuum) of empty space between atom
+    surfaces; ``vacuum`` is that surface gap per axis (the gap minus the covalent radii of
+    the two atoms that bound it, rounded to 0.01 Å for display). ``numbers`` (atomic
+    numbers) give the radii. Only a suggestion: the file never changes."""
     cart = np.asarray(cart, float).reshape(-1, 3)
     if not all(pbc):
         dim = int(sum(bool(p) for p in pbc))
         return {"dim": _DIM_NAMES[dim], "vacuum_axes": [_AXIS[i] for i in range(3) if not pbc[i]], "vacuum": {},
                 "oriented": True, "from": "pbc"}
+    from mace.core.dimensionality import detect, gaps
+    if vacuum_A is None:
+        from mace.core.dimensionality import DIM_VACUUM_A as vacuum_A
     cell = np.asarray(cell, float)
-    frac = np.linalg.solve(cell.T, cart.T).T
-    vac = {_AXIS[i]: round(_vacuum_along(cell, frac, i), 2) for i in range(3)}
-    axes = [a for a in _AXIS if vac[a] >= gap]
+    rad = _covalent(numbers)
+    flags = detect(cell, cart, rad, vacuum_A)
+    # the surface gap per axis, as detect and preopt.core._gaps measure it, for display
+    vac = {_AXIS[i]: round(g, 2) for i, g in enumerate(gaps(cell, cart, rad))}
+    axes = [_AXIS[i] for i in range(3) if not flags[i]]
     dim = {0: "CRYSTAL", 1: "SLAB", 2: "POLYMER", 3: "MOLECULE"}[len(axes)]
     # CRYSTAL's SLAB has its vacuum along c, a POLYMER its chain along a
     oriented = (dim == "SLAB" and axes == ["c"]) or (dim == "POLYMER" and axes == ["b", "c"]) or dim in ("CRYSTAL", "MOLECULE")
     return {"dim": dim, "vacuum_axes": axes, "vacuum": vac, "oriented": bool(oriented), "from": "vacuum"}
-
-
-class OrientError(ValueError):
-    pass
-
-
-def _rotation_to(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """The rotation taking a to x and the a-b plane to x-y (b in the +y half)."""
-    e1 = a / np.linalg.norm(a)
-    n = np.cross(a, b)
-    if np.linalg.norm(n) < 1e-9:
-        raise OrientError("the two periodic vectors are parallel")
-    e3 = n / np.linalg.norm(n)
-    e2 = np.cross(e3, e1)
-    return np.vstack([e1, e2, e3])          # rows: new x, y, z in old coordinates
-
-
-def _unwrap_through_vacuum(cell: np.ndarray, cart: np.ndarray, axes) -> np.ndarray:
-    """The atoms of a periodic cell made whole along ``axes`` (lattice indices): along
-    each, the widest empty gap between atoms becomes the cell boundary, so a molecule
-    (or a chain's cross-section) stored wrapped across a face is in one piece again.
-    Lattice translations only: every periodic image is the same structure."""
-    if len(cart) == 0:
-        return cart
-    frac = np.linalg.solve(cell.T, cart.T).T
-    for i in axes:
-        f = np.mod(frac[:, i], 1.0)
-        order = np.sort(f)
-        gaps = np.diff(np.concatenate([order, [order[0] + 1.0]]))
-        k = int(np.argmax(gaps))
-        cut = order[k]
-        # atoms above the widest gap's lower edge move down by one period: the gap is now at the face
-        frac[:, i] = np.where(f > cut + 1e-12, f - 1.0, f) if k < len(order) - 1 else f
-    return frac @ cell
-
-
-def standardize_for_dim(numbers, cart, cell, pbc, dim: str, gap: float = DIM_GAP) -> Dict[str, Any]:
-    """The cell and positions the CLI's coordinate writer handles for a SLAB,
-    POLYMER or MOLECULE deck, by a rigid motion only (every distance kept):
-
-    * MOLECULE: the Cartesian positions centered in an orthogonal cube of side
-      (largest extent + 2 x gap), so fractional x a = Cartesian x;
-    * SLAB: the two periodic vectors become a, b with a along x and the plane in
-      x-y, and c is rebuilt perpendicular to it (thickness + gap), so CRYSTAL's
-      Cartesian z is the true one;
-    * POLYMER: the periodic vector becomes a along x, b and c orthogonal to it and
-      to each other (extent + gap).
-
-    The periodic vectors are the ones ``pbc`` marks, else (a 3D cell) the ones
-    without vacuum; a cell whose vacuum is not along one (SLAB) or two (POLYMER)
-    of its vectors is refused. Returns {cell, cart, moved, note}."""
-    numbers = [int(n) for n in numbers]
-    cart = np.asarray(cart, float).reshape(-1, 3)
-    cell = np.asarray(cell, float)
-    dim = str(dim).upper()
-    if dim == "CRYSTAL":
-        return {"cell": cell, "cart": cart, "moved": False, "note": ""}
-    if dim == "MOLECULE":
-        if all(pbc) and abs(np.linalg.det(cell)) > 1e-9:
-            # a molecule in a periodic box (a CIF) may be stored wrapped across the box's faces
-            cart = _unwrap_through_vacuum(cell, cart, range(3))
-        span = np.ptp(cart, axis=0) if len(cart) else np.zeros(3)
-        side = float(max(span.max(), 1.0) + 2 * gap)
-        box = np.eye(3) * side
-        center = (cart.max(axis=0) + cart.min(axis=0)) / 2 if len(cart) else np.zeros(3)
-        new = cart - center + side / 2
-        moved = not (np.allclose(cell, box, atol=1e-6) and np.allclose(new, cart, atol=1e-6))
-        return {"cell": box, "cart": new, "moved": bool(moved), "note": f"Molecule centered in a {side:.1f} Å cubic box"}
-    want = 2 if dim == "SLAB" else 1
-    per = [i for i in range(3) if pbc[i]] if not all(pbc) else None
-    if per is None:
-        hint = dimensionality_hint(cell, cart, pbc, gap)
-        vac = [_AXIS.index(a) for a in hint["vacuum_axes"]]
-        if len(vac) != 3 - want:
-            if dim == "SLAB":
-                raise OrientError("MACE cannot orient this cell for a SLAB deck: the vacuum is not along one cell vector. "
-                                  "Rotate the cell so the vacuum is along c, or cut the slab with SLABCUT from the bulk.")
-            raise OrientError("MACE cannot orient this cell for a POLYMER deck: the chain must run along one cell vector, "
-                              "with vacuum along the other two.")
-        per = [i for i in range(3) if i not in vac]
-    if len(per) != want:
-        raise OrientError(f"a {dim} needs {want} periodic direction{'s' if want > 1 else ''}, this structure has {len(per)}")
-    if dim == "SLAB":
-        a, b = cell[per[0]], cell[per[1]]
-        if np.dot(np.cross(a, b), cell[3 - per[0] - per[1]]) < 0 and all(pbc):
-            a, b = b, a                    # keep the deck right-handed with c up
-        R = _rotation_to(a, b)
-        new = cart @ R.T
-        A, B = R @ a, R @ b
-        # one layer: unwrap along z through the vacuum, so the slab is in one piece
-        z = new[:, 2]
-        thick = float(np.ptp(z)) if len(z) else 0.0
-        if all(pbc):
-            old_c = cell[3 - per[0] - per[1]]
-            h = float(np.dot(R @ old_c, [0, 0, 1]))
-            if abs(h) > 1e-9 and thick > abs(h) - gap:
-                # the layer straddles the cell boundary: move atoms by the old c to one side of the vacuum
-                f = np.mod((z - z.min()) / abs(h), 1.0)
-                order = np.sort(f)
-                gaps = np.diff(np.concatenate([order, [order[0] + 1]]))
-                cut = order[int(np.argmax(gaps))]
-                shift = np.where(f > cut + 1e-9, -1.0, 0.0) * np.sign(h)
-                new = new + np.outer(shift, R @ old_c)
-                thick = float(np.ptp(new[:, 2]))
-        c_len = thick + gap
-        newcell = np.vstack([A, B, [0.0, 0.0, c_len]])
-        new[:, 2] += -new[:, 2].min() + gap / 2
-        return {"cell": newcell, "cart": new, "moved": True,
-                "note": f"Oriented for CRYSTAL: vacuum along z, c = {c_len:.2f} Å perpendicular to the layer"}
-    # POLYMER
-    if all(pbc):
-        # the chain may be stored wrapped across the faces of its vacuum directions
-        cart = _unwrap_through_vacuum(cell, cart, [i for i in range(3) if i not in per])
-    p = cell[per[0]]
-    other = cell[(per[0] + 1) % 3]
-    if np.linalg.norm(np.cross(p, other)) < 1e-9:
-        other = np.array([0.0, 0.0, 1.0]) if abs(p[2]) < 0.9 * np.linalg.norm(p) else np.array([0.0, 1.0, 0.0])
-    R = _rotation_to(p, other)
-    new = cart @ R.T
-    span = np.ptp(new[:, 1:], axis=0) if len(new) else np.zeros(2)
-    b_len, c_len = float(span[0] + gap), float(span[1] + gap)
-    new[:, 0] -= new[:, 0].min()              # the chain starts at x = 0 (a whole number of periods: a rigid shift)
-    new[:, 1] += -new[:, 1].min() + gap / 2
-    new[:, 2] += -new[:, 2].min() + gap / 2
-    newcell = np.array([[np.linalg.norm(p), 0, 0], [0, b_len, 0], [0, 0, c_len]])
-    return {"cell": newcell, "cart": new, "moved": True,
-            "note": f"Oriented for CRYSTAL: the chain along x, b and c orthogonal ({b_len:.1f}, {c_len:.1f} Å)"}

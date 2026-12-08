@@ -1,0 +1,14 @@
+/* The Properties table (lazy/prop_table.js), DB-14: a text value (a category, a note such as fermi_energy_note)
+ * wraps at 48 characters and reads from the left, and the label, the database key and the source wrap, so the
+ * Unit column stays in the pane; numbers keep one line (css/properties.css: .prp-table td nowrap). */
+.prp-table td.prp-val.text { white-space: normal; max-width: 48ch; text-align: left; overflow-wrap: anywhere; }
+.prp-table td.prp-label { white-space: normal; min-width: 12ch; max-width: 36ch; }
+.prp-table td.prp-key, .prp-table td.prp-src { white-space: normal; overflow-wrap: anywhere; max-width: 24ch; }
+.prp-table td.prp-key code { white-space: normal; overflow-wrap: anywhere; }
+/* a row's note (a slab's nominal thickness, a molecule's box) goes on its own line under the value and wraps */
+.prp-table td.prp-val .prp-note { display: block; white-space: normal; text-align: left; max-width: 48ch; }
+/* the Calculation page's Results (compact): a database key is a small second line under its label (the Keys switch),
+ * wrapped only after an underscore, and a source wraps between its parts only: neither breaks inside a word (U-092) */
+.prp-table.compact td.prp-label .prp-keyline { display: block; font-size: var(--fs-xs); color: var(--text-2); }
+.prp-table.compact td.prp-label .prp-keyline code { white-space: normal; overflow-wrap: normal; }
+.prp-table.compact td.prp-src { overflow-wrap: normal; }

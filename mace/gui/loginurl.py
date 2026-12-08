@@ -25,6 +25,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from mace.utils import helpfmt
+
 
 def state_files() -> List[Path]:
     out: List[Path] = []
@@ -73,7 +75,8 @@ def new_link(d: Dict[str, Any]) -> Optional[str]:
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(prog="mace gui login-url",
                                 description="Print a fresh one-time sign-in link for a MACE GUI running on this "
-                                            "machine (the link signs in once).")
+                                            "machine (the link signs in once).",
+                                formatter_class=helpfmt.MaceHelpFormatter)
     p.add_argument("--port", type=int, help="the server's port (needed when several run)")
     p.add_argument("--open", action="store_true", help="also open it in a browser on this machine")
     args = p.parse_args(argv)

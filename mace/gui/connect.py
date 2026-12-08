@@ -49,6 +49,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from mace.utils import helpfmt
+
 DEFAULT_LOCAL_PORT = 8765
 PORT_TRIES = 20
 RP_RANGE = (20000, 60999)
@@ -777,13 +779,15 @@ def host_key_leg(stderr_lines: Sequence[str], node: str, gateway: str, gateway_h
 def classify_failure(code: Optional[int], stderr_lines: Sequence[str], node: str = "", gateway: str = "",
                      stdout_lines: Sequence[str] = (), hop: str = "", trust_cmd: str = "",
                      gateway_cmd: str = "", gateway_hostname: str = "", via: Sequence[str] = (),
-                     wait_s: Optional[int] = None, add_key: str = "") -> Tuple[str, str]:
+                     wait_s: Optional[int] = None, add_key: str = "",
+                     gateway_port: Optional[int] = None) -> Tuple[str, str]:
     """(kind, message) for a session that ended before the server was ready.
     hop: the hop this session used; trust_cmd: host_key_trust_command's line
     for this hop; gateway_cmd: the same for the gateway alone (hop nested);
     gateway_hostname: the gateway's HostName (ssh -G), which ssh's messages use;
     via: the jump hosts on the way (jump_chain), wait_s: the ConnectTimeout
-    that applied, add_key: a key the agent does not hold (unloaded_key)."""
+    that applied, add_key: a key the agent does not hold (unloaded_key),
+    gateway_port: the port the nested hop forwards on the gateway (random_port)."""
     err = "\n".join(stderr_lines)
     out = "\n".join(stdout_lines)
     both = err + "\n" + out
@@ -793,6 +797,9 @@ def classify_failure(code: Optional[int], stderr_lines: Sequence[str], node: str
                               f"or use the manual tunnel ({DOCS_MANUAL}).")
     if "MACE_GUI_ERROR port-busy" in out or code == 98:
         return ("port-busy", f"The chosen port is busy on {where}; trying another.")
+    if gateway_port and f"cannot listen to port: {int(gateway_port)}" in err:
+        # the gateway's own ssh could not bind the port this connect picked there (a login node is shared)
+        return ("port-busy", f"Port {int(gateway_port)} is busy on {gateway or where}; trying another.")
     if "administratively prohibited" in err or "forwarding disabled" in err.lower():
         line = next((ln for ln in stderr_lines if "prohibited" in ln or "forwarding" in ln.lower()), "")
         return ("forwarding", f"{line.strip()}\nYour cluster turns off port forwarding on this host; ask your "
@@ -1049,7 +1056,20 @@ def windows_ssh_too_old(version_text: str) -> bool:
 
 # ----------------------------------------------------------------- prompts
 
+def _ctrl_z_ends_input(ask: Callable[[str], str]) -> Callable[[str], str]:
+    """``ask`` that raises EOFError for an answer holding Ctrl+Z (U+001A). Windows' input() returns "text" plus
+    U+001A for text, Ctrl+Z, Enter (only a line-leading Ctrl+Z is end of input there), and strip() keeps it."""
+    def answer(q: str) -> str:
+        a = ask(q)
+        if "\x1a" in a:
+            raise EOFError
+        return a
+    return answer
+
+
 def first_run_prompts(ask: Callable[[str], str], say: Callable[[str], None] = say_line) -> Dict[str, Any]:
+    # the same questions, in the same order, as scripts/mace-gui-connect.sh and .ps1
+    ask = _ctrl_z_ends_input(ask)
     say("No connection profile yet: a few questions (saved to "
         f"{config_path()}, no passwords).")
     prof: Dict[str, Any] = {}
@@ -1057,13 +1077,13 @@ def first_run_prompts(ask: Callable[[str], str], say: Callable[[str], None] = sa
     while not gw:
         gw = ask("Gateway (your cluster's login host, e.g. me@hpcc.example.edu): ").strip()
     prof["gateway"] = gw
-    j = ask("Jump host before the gateway (blank = none): ").strip()
-    if j:
-        prof["jump"] = j
     say("Login nodes are shared; prefer a dev node for MACE GUI.")
     n = ask("Node to run on (blank = the gateway itself): ").strip()
     if n:
         prof["node"] = n
+    j = ask("Jump host before the gateway (blank = none; most clusters need none): ").strip()
+    if j:
+        prof["jump"] = j
     d = ask("Folder to open there (blank = your home folder): ").strip()
     if d:
         prof["dir"] = d
@@ -1470,7 +1490,8 @@ def run(profile: Dict[str, Any], args, say: Callable[[str], None] = say_line,
                              jump_node=node if (gateway and cur == "jump") else "", hop=cur,
                              trust_cmd=host_key_trust_command(profile, cur, user_for_node),
                              gateway_cmd=host_key_trust_command(profile, "nested", user_for_node),
-                             gateway_hostname=gw_hostname, via=chain, wait_s=wait_s, add_key=add_key)
+                             gateway_hostname=gw_hostname, via=chain, wait_s=wait_s, add_key=add_key,
+                             gateway_port=gp if node and gateway and cur == "nested" else None)
         finally:
             # the readers are daemon threads: none may write to the console while Python shuts down
             sess.finish_readers()
@@ -1479,7 +1500,11 @@ def run(profile: Dict[str, Any], args, say: Callable[[str], None] = say_line,
         kind, msg = outcome
         if kind == "port-busy" and tries < 3:
             tries += 1
+            say(msg)            # why it connects again
             continue
+        if kind == "port-busy":
+            # the fourth try: nothing is tried again (the busy port's own words, then this connect's end)
+            msg = f"{msg.split(';')[0]}; no free port after {tries + 1} tries. Run mace gui connect again."
         # auto falls back on the node's refusal of the login only: a host-key
         # failure is a trust decision (or a changed key), which another hop
         # must not paper over; classify_failure says how to trust it once
@@ -1525,7 +1550,8 @@ def waiting_note(jump_node: str = "", add_key: str = "") -> str:
 
 def _drive(sess: Session, profile, args, lp: int, where: str, say, ask, jump_node: str = "",
            hop: str = "", trust_cmd: str = "", gateway_cmd: str = "", gateway_hostname: str = "",
-           via: Sequence[str] = (), wait_s: Optional[int] = None, add_key: str = "") -> Any:
+           via: Sequence[str] = (), wait_s: Optional[int] = None, add_key: str = "",
+           gateway_port: Optional[int] = None) -> Any:
     """Wait for READY, then serve; an int exit code, or (kind, message) on failure before READY."""
     t0 = time.monotonic()
     noted = False
@@ -1578,7 +1604,8 @@ def _drive(sess: Session, profile, args, lp: int, where: str, say, ask, jump_nod
             return classify_failure(code, sess.stderr_lines, str(profile.get("node") or ""),
                                     str(profile.get("gateway") or ""), sess.stdout_lines, hop=hop,
                                     trust_cmd=trust_cmd, gateway_cmd=gateway_cmd,
-                                    gateway_hostname=gateway_hostname, via=via, wait_s=wait_s, add_key=add_key)
+                                    gateway_hostname=gateway_hostname, via=via, wait_s=wait_s, add_key=add_key,
+                                    gateway_port=gateway_port)
         elif tag == "MACE_GUI_ERROR":
             sess.end(3)
             return classify_failure(98 if "port-busy" in str(data) else 1, sess.stderr_lines,
@@ -1768,8 +1795,9 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="The first run asks for the gateway, node and folder and saves them as a profile in "
                f"{config_path()} (no passwords). Ctrl+C stops the server on the node; when GUI tasks are "
                "still running it asks first, and a dropped connection leaves the server running only for "
-               "them (mace gui connect again reattaches). See docs/gui.md#first-run-from-your-computer.")
-    p.add_argument("profile", nargs="?", help="a saved profile (default: the [defaults] profile)")
+               "them (mace gui connect again reattaches). See docs/gui.md#first-run-from-your-computer.",
+        formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("profile", nargs="?", metavar="PROFILE", help="a saved profile (default: the [defaults] profile)")
     p.add_argument("--gateway", help="your cluster's login host (user@host or an ~/.ssh/config Host)")
     p.add_argument("--jump", help="bastion host(s) before the gateway, comma separated")
     p.add_argument("--node", help="the node to run on, e.g. a dev node (default: the gateway itself)")
@@ -1779,8 +1807,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mace", help="the mace command on the node (default: mace)")
     p.add_argument("--setup", help="shell line(s) run first on the node, e.g. 'module load Python'")
     p.add_argument("--conda", help="a conda environment to activate on the node")
-    p.add_argument("--local-port", type=int, help=f"port on this computer (default {DEFAULT_LOCAL_PORT}; "
-                                                  "the next free one when busy)")
+    p.add_argument("--local-port", type=int, metavar="PORT",
+                   help=f"port on this computer (default {DEFAULT_LOCAL_PORT}; the next free one when busy)")
     p.add_argument("--ssh-option", action="append", default=None, metavar="OPT",
                    help="an extra ssh argument (repeatable), e.g. --ssh-option=-oIdentityFile=~/.ssh/k")
     p.add_argument("--root", action="append", default=None, metavar="DIR",
@@ -1790,7 +1818,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="app: MACE GUI in its own window of a Chromium-family browser (Brave, Chrome, Chromium, "
                         "Edge, Vivaldi; the default when one is installed); tab: a tab of your default browser "
                         "(also the default when $BROWSER is set). [gui] open in site.toml sets your default")
-    g = p.add_argument_group("run MACE GUI as a SLURM batch job (mace gui --slurm on the node or gateway)")
+    g = p.add_argument_group("Run MACE GUI as a SLURM batch job (mace gui --slurm on the node or gateway)")
     g.add_argument("--slurm", action="store_true", default=None,
                    help="submit MACE GUI as a small batch job, wait for a compute node, and tunnel to it; the "
                         "job ends (its allocation is released) when the server stops (profile: slurm = true)")
@@ -1809,7 +1837,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--list", action="store_true", help="list the saved profiles")
     p.add_argument("--forget", metavar="NAME", help="delete a saved profile")
     p.add_argument("--dry-run", action="store_true", help="print the ssh command(s) and exit")
-    c = p.add_argument_group("check the ssh setup (read-only)")
+    c = p.add_argument_group("Check the ssh setup (read-only)")
     c.add_argument("--check", action="store_true",
                    help="check ssh, its config, keys, agent and permissions for this profile, try each hop with "
                         "only `true`, and print OK/WARN/FAIL lines, each problem with one fix line, and the "
@@ -1886,7 +1914,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("mace gui connect: no profile yet. Pass --gateway <login host> (and usually --node <dev node> "
                   "and --dir <folder>), or run it in a terminal to answer a few questions.", file=sys.stderr)
             return 2
-        got = first_run_prompts(input)
+        try:
+            got = first_run_prompts(input)
+        except EOFError:              # end of input at a question (Ctrl+D, or Ctrl+Z on Windows): nothing saved
+            print(file=sys.stderr)
+            return 2
         new_name = got.pop("_name")
         prof.update(got)
         if args.save is None:

@@ -3,7 +3,7 @@
  * both themes follow. */
 /* a non-modal dialog (show()): fixed over the window, so opening it never makes the page itself scroll */
 .mx-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: var(--z-float);
-  width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+  width: min(860px, calc(100vw / var(--dlgz, 1) - 32px)); max-height: calc(100vh / var(--dlgz, 1) - 48px); display: flex; flex-direction: column; }
 /* display: flex would keep a closed dialog drawn (it replaces the browser's dialog:not([open]) display: none) */
 .mx-dlg:not([open]) { display: none; }
 .mx-dlg .dlg-body { overflow: auto; display: grid; gap: var(--s-3); }
@@ -47,8 +47,9 @@
 #mech-host .pv-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mv-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-2); }
 .mv-tile { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); background: var(--surface); min-width: 0; }
-.mv-tile-l { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mv-tile-v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a tile never cuts its label or its number: either wraps at its spaces (a long label, the unit under the number) */
+.mv-tile-l { font-size: var(--fs-xs); color: var(--text-2); }
+.mv-tile-v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mv-u { font-size: var(--fs-xs); color: var(--text-2); font-weight: 400; }
 .mv-small { font-size: 14px; }
 .mv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: var(--s-4); align-items: start; }
@@ -63,7 +64,6 @@
 .mv-sec .note.mv-bad-note { color: var(--danger); }
 .mv-hl td { background: var(--accent-soft); }
 .mv-empty { display: grid; gap: var(--s-3); max-width: 640px; color: var(--text-2); }
-.mv-settings .rc-kv td:last-child { white-space: normal; overflow-wrap: anywhere; }
 /* the permittivity of the piezoelectric coupling k² (mace analyze elastic --epsilon) */
 .mv-eps { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; font-size: var(--fs-sm); }
 .mv-eps label { display: flex; gap: var(--s-2); align-items: center; }
@@ -75,3 +75,14 @@
 .mv-phase-x { border: 0; background: none; color: var(--text-2); cursor: pointer; padding: 0 4px; font-size: 13px; line-height: 1; }
 .mv-phase-x:hover { color: var(--danger); }
 .mv-phase-in { width: 24ch; }
+/* the view strip of a results document and of Run Analysis (mech.js, runplot.js: role="tablist", the class rp-tabs
+ * kept): the segmented control used elsewhere (shell.css .segment), in the UI font, its buttons side by side */
+.mv-seg { gap: 0; row-gap: var(--s-1); }
+.mv-seg > [role="tab"] { font: inherit; font-size: var(--fs-sm); min-height: 26px; max-width: none; margin: 0; padding: 0 var(--s-3);
+  border: 1px solid var(--border); border-radius: 0; background: var(--surface); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.mv-seg > [role="tab"] + [role="tab"] { border-left-width: 0; }
+.mv-seg > [role="tab"]:nth-child(1 of [role="tab"]:not([hidden])) { border-left-width: 1px; border-radius: var(--r-md) 0 0 var(--r-md); }
+.mv-seg > [role="tab"]:nth-last-child(1 of [role="tab"]:not([hidden])) { border-top-right-radius: var(--r-md); border-bottom-right-radius: var(--r-md); }
+.mv-seg > [role="tab"][aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.mv-seg > [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mv-seg > .rp-tabopts { padding-left: var(--s-3); }

@@ -49,36 +49,78 @@ from . import submit as sub
 from . import slurm_preview_shim as shim
 # opt2d12's modules (Crystal_d12/d12_calc_elastic.py): steps after an OPT or SP, nothing built from them
 from mace.constants import HARTREE_TO_EV
+from mace.core.calc_types import kinds as _kinds
 from mace.workflow.common.constants import MODULE_STEP_TYPES, STAND_IN_FERMI_AU
 
 SPEC_DIR = "workflow_configs/gui_specs"
+DEFAULT_CODE_NAME = "crystal"        # mace.core.run.DEFAULT_CODE: a step that names no code
 UI_DRAFT_NAME = "builder_draft.json"
 LOCK_NAME = ".gui_launch.lock"
 LOCK_STALE_S = 1800.0
 MIRROR_MARKER = ".mace_preview_mirror"
 MAX_INPUTS = 2000
-D3_TYPES = ("BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS")
+D3_TYPES = tuple(k.name for k in _kinds(domains={"electronic"}) if k.stage == "properties")
 METHOD_FIELDS = ("functional", "dispersion")
+# A later SCF step's method rows, as Calculation Setup's follow-up lists them: the method type (Hartree-Fock or DFT),
+# the functional and its dispersion, and the D3 form and gCP correction (step keys dispersion_form, gcp)
+METHOD_ROWS = ("method",) + METHOD_FIELDS + ("dispersion_form", "gcp")
+# The GUESSP restart row of every later SCF step: one value for the whole workflow, the spec's
+# execution.guessp_restart (the engine's guessp_chain), shown on each step and stored once
+GUESSP_ROW = "guessp_restart"
+GUESSP_HELP = "every SCF step of this workflow restarts from its parent step's wavefunction (GUESSP)"
 # A later SCF step's DFT grid and SCF block: each inherited from the structure's parent step unless set here
 # (the spec's grid_modifications, tolerance_modifications and scf_modifications)
 # (and its spin polarization, the spec's scf_modifications SPIN, and its k-point mesh, kpoint_modifications)
+# (and its PPAN, scf_modifications PPAN: unless set here, the structure's parent step's, ppan_of)
 # The k-point mesh row is Calculation Setup's opt2d12 patch row (k_points_for_all_files, the key opt2d12 reads
 # for a mesh): its answer goes to the CLI as that patch, and to the spec as kpoint_modifications.
 KMESH = "k_points_for_all_files"
 SCF_FIELDS = ("dft_grid", "tolerance", "maxcycle", "fmixing", "scf_method", "levshift", "levshift_values",
-              "spinlock", "smearing", "smear_width", "spin", KMESH)
+              "spinlock", "smearing", "smear_width", "spin", "ppan", "scf_direct", "histdiis", "histdiis_size",
+              "memory_sizes", "biposize", "exchsize", KMESH)
 # What a later SCF step's form can change, per step type: the functional, the basis set, the DFT grid and the
 # SCF block on every SCF step; OPT's type and convergence; FREQ's template, NUMDERIV and IR. Everything else
 # stays what the structure's parent step had.
 LATER_FIELDS = {
-    "OPT": METHOD_FIELDS + ("basis_set",) + SCF_FIELDS + ("opt_type", "opt_convergence"),
-    "SP": METHOD_FIELDS + ("basis_set",) + SCF_FIELDS,
-    "FREQ": METHOD_FIELDS + ("basis_set",) + SCF_FIELDS + ("freq_template", "numderiv", "ir"),
+    "OPT": METHOD_ROWS + ("basis_set",) + SCF_FIELDS + ("opt_type", "opt_convergence"),
+    "SP": METHOD_ROWS + ("basis_set",) + SCF_FIELDS,
+    "FREQ": METHOD_ROWS + ("basis_set",) + SCF_FIELDS + ("freq_template", "numderiv", "ir"),
 }
+# A FREQ step whose template is the phonon band structure: its supercell (SCELPHONO) too, as "auto" (the
+# smallest that makes the path's points exact, worked out from each structure's path when its deck is
+# written), "1 1 1" (Γ only) or "n1 n2 n3" (rounds 27, 28; decision 58). Unset, the template's own.
+PHONON_SUPERCELL = "phonon_supercell"
+PHONON_TEMPLATES = ("Phonon band structure", "6")
 RESOURCE_KEYS = ("ntasks", "walltime", "memory", "memory_per_cpu", "account", "constraint", "partition", "exclude")
 NO_TEMPLATES = ("custom", "interactive")
 LABEL_RE = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 STEP_KEY_RE = re.compile(r"^([A-Z+]+[0-9]*)_(\d+)$")
+# the last line of a Python traceback: "<Exception>: <message>"
+_EXC_LINE = re.compile(r"^(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*(?:Error|Exception)): (.*)$")
+_MISSING_PROGRAM = re.compile(r"No such file or directory: '([^'/]+)'$")
+_ABS_PATH = re.compile(r"(?<![\w.])/(?:[^\s'\"/]+/)*([^\s'\"/]+)")
+
+
+def projection_failure(pj: Any, stderr: Optional[str]) -> str:
+    """Why the later steps could not be previewed, as one sentence a user can act on: the projection's own refusal,
+    else the message of the error it stopped with (a missing program by its name), never the traceback, the exception's
+    class or a full path."""
+    if isinstance(pj, dict) and pj.get("error"):
+        text = str(pj["error"]).strip()
+    else:
+        lines = [x.strip() for x in (stderr or "").splitlines() if x.strip()]
+        last = next((x for x in reversed(lines) if _EXC_LINE.match(x)), lines[-1] if lines else "")
+        m = _EXC_LINE.match(last)
+        miss = _MISSING_PROGRAM.search(last) if m and m.group(1) == "FileNotFoundError" else None
+        if miss:
+            return f"{miss.group(1)} was not found on this machine."
+        text = m.group(2).strip() if m else last
+    text = _ABS_PATH.sub(lambda x: x.group(1), text)
+    if not text:
+        return "the preview stopped without saying why."
+    return text if text.endswith((".", "!", "?")) else text + "."
+
+
 NOT_WRITING = re.compile(r"Not writing \S+?\.d12: (.+)$", re.M)
 # opt2d12's refusal of an ELASTIC/EOS/QHA/CPHF deck (d12_calc_elastic.resolve_for_opt2d12)
 NOT_WRITING_MODULE = re.compile(r"Not writing the (?:ELASTIC|EOS|QHA|CPHF) deck: (.+)$", re.M)
@@ -95,6 +137,12 @@ CALC_HELP = {
     "CHARGE+POTENTIAL": "Charge density and electrostatic potential maps.",
     "ORBITALS": "Every orbital as Molden files, at Γ and the band-edge k points (one file for a molecule), "
                 "to draw single orbitals.",
+    "XFAC": "X-ray structure factors of the SCF density and the powder pattern drawn from them (mace analyze pxrd, "
+            "the PXRD tab)",
+    "SPOLBP": "Spontaneous polarization by the Berry phase, relative to a reference structure's SCF output (the "
+              "step's reference): two POLARI runs, then SPOLBP",
+    "COOP": "Bonding populations (COOP and COHP) between the bonded atoms: which energies bond and which "
+            "antibond, and each bond's integral to the Fermi level.",
     "TAU": "Relaxation time for TRANSPORT from deformation potentials: strained single points of the SP "
            "(4 per axis), fitted to E1 and C, with the masses from BAND and DOSS. TRANSPORT then runs with "
            "RELAXTIM = τ (10 fs, with the reason, when τ cannot be computed).",
@@ -134,7 +182,107 @@ def templates_info() -> Dict[str, Any]:
                  "depends_on": list(v.get("depends_on") or []), "kind": calc_kind(t),
                  "repeatable": t in ("OPT", "SP")}
              for t, v in CALC_TYPES.items()}
-    return {"templates": temps, "calc_types": types, "first_types": {"cif": ["OPT", "SP"]}}
+    return {"templates": temps, "calc_types": types, "first_types": {"cif": ["OPT", "SP"]}, "codes": code_list(),
+            "magnetic": magnetic_info()}
+
+
+# ------------------------------------------------------------------ several magnetic orderings (MAG-SPEC §12.2)
+#: "Continue with" (the first step's magnetic_choice): the page's choices, as the planner numbers them
+CONTINUE_CHOICES = (("lowest", "The lowest ordering"),
+                    ("within", "Every ordering within {mev} meV of the lowest"),
+                    ("all", "Every ordering"))
+CONTINUE_LABEL = "Continue with"
+WITHIN_MEV = 5.0
+
+
+def magnetic_info() -> Dict[str, Any]:
+    """What the page shows for a rule that can give several orderings (MAG-SPEC §12.2): whether the choice among them
+    is built (``mace.magnetic.workflow.choice_available``: without it every ordering runs through every step and no
+    "Continue with" row is shown), the choices, and why a TAU step and a fitted relaxation time are grayed then."""
+    from mace.magnetic import workflow as mag_wf
+    return {"choice_available": mag_wf.choice_available(), "every": mag_wf.EVERY_ORDERING,
+            "label": CONTINUE_LABEL, "within_mev": WITHIN_MEV,
+            "choices": [{"value": v, "label": lab} for v, lab in CONTINUE_CHOICES],
+            "tau_refused": mag_wf.TAU_REFUSED}
+
+
+def magnetic_rule(answers: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The first step's Magnetic order answers as the spec's ``inputs.magnetic`` rule (form 1: the batch rule's keys,
+    ``mace.gui.batch.magnetic_values``), None when no order is set."""
+    from . import batch
+    values = batch.magnetic_values(answers or {})
+    if not values.get("magnetic.order"):
+        return None
+    return {k[len(batch.MAGNETIC_PREFIX):]: v for k, v in values.items()}
+
+
+def plain_answers(answers: Dict[str, Any]) -> Dict[str, Any]:
+    """The first step's answers without the Magnetic order rows (they go to ``inputs.magnetic``, not to the
+    conversion settings)."""
+    return {k: v for k, v in (answers or {}).items() if not str(k).startswith("magnetic.")}
+
+
+def magnetic_choice(inp: "Inputs", draft: Dict[str, Any], seq: List[str], rule: Dict[str, Any],
+                    code: str) -> Optional[Dict[str, Any]]:
+    """The first step's ``magnetic_choice`` for ``rule``: none when no structure gets several orderings (the spec
+    refuses a choice then), ``{"rule": "all"}`` while the choice is not built, else the page's choice (the lowest by
+    default)."""
+    from mace.core import names
+    from mace.magnetic import workflow as mag_wf
+    run = {str(Path(f).resolve()): m for f, m in zip(inp.files, inp.materials)}
+    try:
+        planned = mag_wf.structures(rule=mag_wf.parse(rule, inp.folder)["rule"], studies=[], files=list(inp.files),
+                                    listed=[], run_name=lambda p: run.get(str(Path(p).resolve()), names.name(p)),
+                                    code=code,
+                                    first_type=seq[0], choice=None, base_dir=inp.folder)
+    except mag_wf.Refused:
+        return {"rule": mag_wf.RULE_ALL}        # the check refuses the rule itself, with its own sentence
+    if not planned.branched():
+        return None
+    if not mag_wf.choice_available():
+        return {"rule": mag_wf.RULE_ALL}
+    asked = ((draft.get("steps") or {}).get(f"{seq[0]}_1") or {}).get("magnetic_choice") or {}
+    if asked.get("rule") == "all":
+        return {"rule": mag_wf.RULE_ALL}
+    if asked.get("rule") == "within":
+        try:
+            mev = float(asked.get("within_mev", WITHIN_MEV))
+        except (TypeError, ValueError):
+            raise BuildError("Continue with: the energy window is a number of meV")
+        return {"rule": mag_wf.RULE_LOWEST, "within_mev": mev}
+    return {"rule": mag_wf.RULE_LOWEST}
+
+
+def code_list() -> List[Dict[str, Any]]:
+    """The codes a workflow step can run here (mace.codes: registered, not hidden, not a development fake), CRYSTAL
+    first: each with its product name and short label, its category (the Setup pane's Code row heading) and the
+    kinds it runs (its capability record, as mace convert --code lists them; CRYSTAL's: the builder's step types)."""
+    from mace import codes
+    from mace.codes import cli
+    from mace.core.run import DEFAULT_CODE
+    from mace.workflow.common.constants import CALC_TYPES
+    out = []
+    for name in codes.names(include_dev=False):
+        e = codes.entry(name)
+        try:
+            kinds = list(cli._calc_types(codes.get(name)))
+        except (codes.UnknownCode, codes.CodeUnavailable):
+            continue
+        if name == DEFAULT_CODE:
+            kinds = [k for k in CALC_TYPES if k in kinds]
+        if kinds:
+            out.append({"name": name, "label": e.display_name, "short": e.label, "category": e.category,
+                        "category_label": codes.category_label(e.category), "kinds": kinds,
+                        "default": name == DEFAULT_CODE})
+    return out
+
+
+def step_code(draft: Dict[str, Any], key: str) -> str:
+    """A draft step's code (``steps[key].code``): CRYSTAL when it names none."""
+    from mace.core.run import DEFAULT_CODE
+    s = (draft.get("steps") or {}).get(key) if isinstance(draft.get("steps"), dict) else None
+    code = s.get("code") if isinstance(s, dict) else None
+    return code if isinstance(code, str) and code else DEFAULT_CODE
 
 
 def parent_key(sequence: List[str], i: int) -> Optional[str]:
@@ -149,23 +297,36 @@ class Inputs:
     kind: str                     # cif | d12
     folder: Path                  # where the CLI runs (the structures' folder)
     files: List[Path]
-    materials: List[str]
+    materials: List[str]          # each file's run name (mace.core.names; two steps of one material share it)
+    plan: Any = None              # the names plan when the rule acted (files that give one material name)
+    given: Dict[Path, str] = field(default_factory=dict)    # a CIF's name typed in "Runs as"
+    refusal: Optional[str] = None  # why these files cannot start a workflow (two decks not shown to be one material)
+    steps: bool = False           # two decks of one material run as its steps
 
 
 def _material_id(p: Path) -> str:
     try:
-        from mace.database.materials import create_material_id_from_file
-        return create_material_id_from_file(str(p))
+        from mace.core.identity import material_id_from_file
+        return material_id_from_file(str(p))
     except Exception:
         return p.stem
 
 
 def scan_inputs(st, targets: Any, kind: Optional[str] = None) -> Inputs:
     """The structures a workflow starts from: CIFs or decks (.d12) of one
-    folder, given as files or as the folder."""
+    folder, given as files or as the folder. A magnetic CIF (.mcif) is a CIF
+    start: kind "cif" (mace convert and QE's writer read its site moments)."""
+    CIF_SUFFIXES = (".cif", ".mcif")
     if not isinstance(targets, list) or not targets or len(targets) > MAX_INPUTS:
         raise BuildError("Pick CIF or .d12 files, or one folder of them")
-    paths = [st.resolve(str(t)) for t in targets]
+    # a file is a path, or {"file": PATH, "name": NAME} (a CIF's name typed in "Runs as": the workflow file's form)
+    typed: Dict[str, str] = {}
+    for t in targets:
+        if isinstance(t, dict):
+            if set(t) - {"file", "name"} or not isinstance(t.get("file"), str) or not isinstance(t.get("name"), str):
+                raise BuildError('A file is a path or {"file": PATH, "name": NAME}')
+            typed[t["file"]] = t["name"].strip()
+    paths = [st.resolve(str(t["file"] if isinstance(t, dict) else t)) for t in targets]
     dirs = [p for p in paths if p.is_dir()]
     if dirs:
         if len(paths) > 1:
@@ -181,7 +342,7 @@ def scan_inputs(st, targets: Any, kind: Optional[str] = None) -> Inputs:
                 continue
             if (r == st.root or st.root in r.parents) and r.is_file():
                 entries.append(x)
-        cifs = sorted(x for x in entries if x.suffix.lower() == ".cif")
+        cifs = sorted(x for x in entries if x.suffix.lower() in CIF_SUFFIXES)
         d12s = sorted(x for x in entries if x.suffix.lower() == ".d12")
         if kind == "cif" or (kind is None and cifs and not d12s):
             files = cifs
@@ -198,9 +359,9 @@ def scan_inputs(st, targets: Any, kind: Optional[str] = None) -> Inputs:
         for f in files:
             if not f.is_file():
                 raise BuildError(f"{st.rel(f)} is not a file")
-    kinds = {f.suffix.lower() for f in files}
+    kinds ={".cif" if f.suffix.lower() in CIF_SUFFIXES else f.suffix.lower() for f in files}
     if kinds - {".cif", ".d12"}:
-        bad = [f.name for f in files if f.suffix.lower() not in (".cif", ".d12")]
+        bad = [f.name for f in files if f.suffix.lower() not in (*CIF_SUFFIXES, ".d12")]
         raise BuildError(f"A workflow starts from CIF or .d12 files, not {', '.join(bad[:3])}")
     if len(kinds) > 1:
         raise BuildError("Start from CIF files or from .d12 decks, not both")
@@ -211,13 +372,40 @@ def scan_inputs(st, targets: Any, kind: Optional[str] = None) -> Inputs:
             raise BuildError(f"File names with spaces or shell characters cannot run in a job; rename {f.name} "
                              f"(or its folder)")
     mats = [_material_id(f) for f in files]
-    dup = sorted({m for m in mats if mats.count(m) > 1})
-    if dup:
-        raise BuildError(f"These files give the same material name: {', '.join(dup)} (rename one)")
     k = "cif" if ".cif" in kinds else "d12"
     if kind and kind != k:
         raise BuildError(f"The draft starts from {kind.upper()} files, these are {k.upper()}")
-    return Inputs(k, files[0].parent, files, mats)
+    given = {st.resolve(f): n for f, n in typed.items() if n}
+    if given and k != "cif":
+        raise BuildError("A deck runs under its material name; a name is given to a CIF")
+    if not given and len(set(mats)) == len(mats):
+        return Inputs(k, files[0].parent, files, mats)
+    return _named_inputs(k, files, given)
+
+
+def _named_inputs(kind: str, files: List[Path], given: Dict[Path, str]) -> Inputs:
+    """Files that give one material name, named as the workflow file names them (``spec.validate_spec``): CIFs by
+    ``mace.core.names.plan`` (a name typed in "Runs as" checked as the CLI checks it), decks by
+    ``manual_progress.deck_inputs`` (two decks of one type each under a name of its own; an OPT and an SP deck shown
+    to hold one structure the steps of one material; a pair not shown so: its refusal, nothing started)."""
+    from mace.core import names
+    refusal = None
+    steps = False
+    if kind == "cif":
+        try:
+            plan = names.plan([str(f) for f in files], explicit={str(f): n for f, n in given.items()})
+        except ValueError as e:
+            raise BuildError(str(e))
+    else:
+        from mace.workflow.manual_progress import deck_inputs
+        try:
+            got = deck_inputs(files)
+            plan, steps = got.plan, bool(got.steps)
+        except ValueError as e:
+            refusal = str(e)
+            plan = names.plan([str(f) for f in files])
+    mats = [plan.by_path[str(f.resolve())].run_name for f in files]
+    return Inputs(kind, files[0].parent, files, mats, plan if plan.acted else None, given, refusal, steps)
 
 
 def inputs_view(st, inp: Inputs) -> Dict[str, Any]:
@@ -227,6 +415,19 @@ def inputs_view(st, inp: Inputs) -> Dict[str, Any]:
     if inp.kind == "d12":
         out["deck_types"] = sorted({sub.deck_calc_type(f) for f in inp.files})
         out["refused"] = input_refusals(inp)
+    if inp.plan is not None:
+        # T-N1 as the file list's table (File, Runs as, Why): shown only when the rule acted
+        from mace.core import names
+        from mace.workflow.manual_progress import inputs_table
+        rel = {**{str(f): st.rel(f) for f in inp.files}, **{str(f.resolve()): st.rel(f) for f in inp.files}}
+        out["names"] = [{"file": rel.get(r["file"], r["file"]), "runs_as": r["runs_as"], "why": r["why"],
+                         "identical_to": rel.get(r["identical_to"], r["identical_to"]) if r["identical_to"] else None,
+                         "given": r["why"] == names.WHY_USER}
+                        for r in names.rows(inp.plan)]
+        out["names_line"] = inputs_table(inp.plan, inp.steps)[0]
+        out["names_editable"] = inp.kind == "cif"
+    if inp.refusal:
+        out["refusal"] = inp.refusal
     return out
 
 
@@ -278,9 +479,22 @@ def draft_sequence(draft: Dict[str, Any]) -> Tuple[List[str], Optional[str]]:
     if not isinstance(seq, list) or not seq or not all(isinstance(s, str) for s in seq) or len(seq) > 30:
         raise BuildError("Add at least one step")
     from mace.workflow.common.constants import CALC_TYPES
-    bad = [s for s in seq if base_type(s) not in CALC_TYPES]
+    from mace.core.run import DEFAULT_CODE
+    codes_of = [step_code(draft, f"{t}_{i + 1}") for i, t in enumerate(seq)]
+    bad = [s for s, c in zip(seq, codes_of) if c == DEFAULT_CODE and base_type(s) not in CALC_TYPES]
     if bad:
         raise BuildError(f"not a workflow step type: {', '.join(bad[:3])} (the types are {', '.join(CALC_TYPES)})")
+    if any(c != DEFAULT_CODE for c in codes_of):
+        known = {c["name"]: c for c in code_list()}
+        for i, (t, c) in enumerate(zip(seq, codes_of)):
+            if c == DEFAULT_CODE:
+                continue
+            if c not in known:
+                raise BuildError(f"{t}_{i + 1}: {c} is not a code a workflow runs here "
+                                 f"(the codes are {', '.join(known)})")
+            if base_type(t) not in known[c]["kinds"]:
+                raise BuildError(f"{t}_{i + 1}: {known[c]['label']} does not run {base_type(t)} "
+                                 f"(it runs {', '.join(known[c]['kinds'])})")
     tmpl = draft.get("template")
     if tmpl and (tmpl not in WORKFLOW_TEMPLATES or list(WORKFLOW_TEMPLATES[tmpl]) != list(seq)):
         tmpl = None                   # edited after a template was picked: a custom sequence
@@ -364,16 +578,44 @@ def _soc_tables():
     """d12_constants, basis_library and soc_ecp: the deck writer's own tables."""
     from mace.workflow.spec import _d12_constants
     C = _d12_constants()
-    import basis_library as BL
-    import soc_ecp as E
+    from mace.codes.crystal.d12 import basis_library as BL
+    from mace.codes.crystal.d12 import soc_ecp as E
     return C, BL, E
 
 
-def soc_functionals() -> List[str]:
-    """The functionals a two-component deck takes (soc_ecp.TWOC_FUNCTIONALS, and those whose -D3 form it
-    takes), as the Functional row names them."""
+def soc_takes(functional: str, d3: bool) -> bool:
+    """Whether a two-component deck takes this Functional row choice with D3 on or off: the DFT block opt2d12
+    writes for it (d12_writer.write_dft_section: PBE with D3 as PBE-D3, mPW1PW91 with D3 as PW1PW-D3, PBESOL
+    as PBESOLXC) has no keyword the SOC deck check refuses (soc_ecp: TWOC_FUNCTIONALS, TWOC_D3_FUNCTIONALS,
+    the EXCHANGE/CORRELAT pairs), so bare PBE is not taken while PBE with D3 is."""
+    import io
     _, _, E = _soc_tables()
-    return sorted(set(E.TWOC_FUNCTIONALS) | {f[:-3] for f in E.TWOC_D3_FUNCTIONALS})
+    from mace.codes.crystal.d12 import d12_writer
+    buf = io.StringIO()
+    try:
+        d12_writer.write_dft_section(buf, str(functional), bool(d3), "DEFAULT", False)
+    except (TypeError, ValueError):     # a parent's own EXCHANGE/CORRELAT records: not a row choice
+        return False
+    lines = buf.getvalue().splitlines()
+    return len(lines) > 2 and not E._block3_problems(lines)[0]
+
+
+def soc_functionals(heads=None, d3: bool = False) -> List[str]:
+    """The Functional row choices (``heads``) a SOC step offers with D3 on or off: those soc_takes. Without
+    ``heads``: the functional keywords a two-component deck takes, D3-qualified as the deck names them
+    (soc_ecp.TWOC_FUNCTIONALS and TWOC_D3_FUNCTIONALS)."""
+    if heads is None:
+        _, _, E = _soc_tables()
+        return sorted(E.TWOC_FUNCTIONALS | E.TWOC_D3_FUNCTIONALS)
+    return [h for h in heads if soc_takes(h, d3)]
+
+
+def _form_d3(form: Dict[str, Any]) -> bool:
+    """Whether a step form's method has D3: a -D3 functional or the D3 dispersion row on."""
+    value = str((form.get("functional") or {}).get("value") or "")
+    disp = form.get("dispersion") or {}
+    return value.upper().endswith("-D3") or any(str(disp.get(k)).lower() in ("true", "yes", "y", "1")
+                                                for k in ("raw", "value"))
 
 
 def soc_basis_default(inp: Inputs, kind: Optional[str], name: Optional[str]) -> Dict[str, Any]:
@@ -442,20 +684,42 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
     A CIF start's first step gets ``step1_overrides`` (cif_overrides: the
     keys the CLI changed for the form's answers) merged into the workflow's
     own conversion settings; a later SCF step its method; a properties step
-    the opt2d3 settings file its form made (``settings_text``)."""
+    the opt2d3 settings file its form made (``settings_text``).
+
+    A draft opened from a spec file (Open Workflow Spec…) or cloned from a
+    launched spec carries what the builder's forms do not hold, written back
+    as it was (``workflow_actions._draft_of_spec``): a step's ``kept`` entry
+    (its overrides, settings file and note, until that step's Settings are
+    changed), the spec's ``description``, ``execution.walltime``, its
+    version 2, and ``inputs_directory`` (the structures named by their folder,
+    while they are all of that folder's files of their kind)."""
     if not isinstance(draft, dict):
         raise BuildError("draft is an object")
     seq, tmpl = draft_sequence(draft)
     if spec_dir is None:
-        files = [str(f) for f in inp.files]
+        files: List[Any] = [str(f) for f in inp.files]
     else:
         files = [os.path.relpath(f, spec_dir) for f in inp.files]
+    # a CIF named in "Runs as": the workflow file's own entry form, checked again by the CLI
+    files = [{"file": x, "name": inp.given[f]} if f in inp.given else x for f, x in zip(inp.files, files)]
     spec: Dict[str, Any] = {"version": 1, "inputs": {"type": inp.kind, "files": files}}
+    if draft.get("inputs_directory") is True and not inp.given:
+        # the folder's files as the CLI reads a directory (validate_spec: *.cif and *.mcif, or *.d12)
+        globs = ("*.cif", "*.mcif") if inp.kind == "cif" else ("*.d12",)
+        whole = sorted(p.resolve() for g in globs for p in inp.folder.glob(g))
+        if whole == sorted(f.resolve() for f in inp.files):
+            spec["inputs"] = {"type": inp.kind, "directory": str(inp.folder) if spec_dir is None
+                              else os.path.relpath(inp.folder, spec_dir)}
     label = str(draft.get("label") or "").strip()
     if label:
         if not LABEL_RE.match(label):
             raise BuildError("Name: letters, digits and . _ + - only (no spaces), at most 64 characters")
         spec["label"] = label
+    description = draft.get("description")
+    if description not in (None, ""):
+        if not isinstance(description, str) or len(description) > 10_000:
+            raise BuildError("description is the spec's text (at most 10000 characters)")
+        spec["description"] = description
     if tmpl:
         spec["template"] = tmpl
     else:
@@ -470,11 +734,36 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
         raise BuildError(f"Settings for steps that are not in the chain: {', '.join(unknown)}")
     steps: Dict[str, Any] = {}
     functionals = None
+    version2 = False
     for i, key in enumerate(keys):
         s = steps_in.get(key) or {}
         if not isinstance(s, dict):
             raise BuildError(f"{key}: settings are an object")
         entry: Dict[str, Any] = {}
+        kept = _kept_entry(key, s.get("kept"))
+        if kept is not None:
+            # the spec's own settings of this step, written back as they were: the forms' keys are not read
+            s = {k: v for k, v in s.items() if k in ("code", "options", "handoff", "resources")}
+        code = step_code(draft, key)
+        if code != DEFAULT_CODE_NAME:
+            # another code's step: its code, its options (the code's form) and its edge's answers
+            entry["code"] = code
+            crystal_keys = sorted(k for k in ("settings_text", "method", "answers", "patches", "tau", "module",
+                                              "relaxation_time", "soc") if s.get(k) not in (None, "", {}))
+            if crystal_keys:
+                from mace import codes as _codes
+                raise BuildError(f"{key}: a {_codes.entry(code).label} step takes its settings in its code's form, not "
+                                 f"{', '.join(crystal_keys)}")
+            if s.get("options") not in (None, {}):
+                if not isinstance(s["options"], dict):
+                    raise BuildError(f"{key}: options are an object of the code's settings")
+                entry["options"] = copy.deepcopy(s["options"])
+            version2 = True
+        if s.get("handoff") not in (None, {}):
+            if not isinstance(s["handoff"], dict):
+                raise BuildError(f"{key}: handoff is an object of the edge's answers")
+            entry["handoff"] = copy.deepcopy(s["handoff"])
+            version2 = True
         text = s.get("settings_text")
         if text not in (None, ""):
             if not isinstance(text, str) or len(text) > 1_000_000:
@@ -495,7 +784,7 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
             name = f"{key.replace('+', '_')}_settings.json"
             out[name] = text if text.endswith("\n") else text + "\n"
             entry["settings_file"] = name
-        if i == 0 and inp.kind == "cif" and step1_overrides:
+        if i == 0 and inp.kind == "cif" and step1_overrides and code == DEFAULT_CODE_NAME and kept is None:
             entry["overrides"] = copy.deepcopy(step1_overrides)
         m = s.get("method")
         if m:
@@ -511,11 +800,12 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
             base = re.sub(r"-D3$", "", fn, flags=re.I)
             if functionals and base.upper() not in functionals:
                 raise BuildError(f"{key}: {fn} is not a functional MACE knows")
-            if base.upper() in _hf_names():
-                raise BuildError(f"{key}: {fn} is a Hartree-Fock method; the method (Hartree-Fock or DFT) is "
-                                 f"set on the first step, and a later step keeps it")
             mods = {"new_functional": base}
-            if m.get("dispersion") is not None:
+            if base.upper() in _hf_names():
+                # a Hartree-Fock method (UHF with spin on, RHF with it off) by its name: the deck writer makes a
+                # Hartree-Fock deck of an HF name (CRYSTALOptToD12 takes the method from the functional)
+                mods = {"new_functional": base.upper()}
+            elif m.get("dispersion") is not None:
                 mods["use_dispersion"] = bool(m.get("dispersion"))
             elif re.search(r"-D3$", fn, flags=re.I):
                 mods["use_dispersion"] = True
@@ -523,7 +813,7 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
             entry["overrides"] = {"method_modifications": mods}
         # a later SCF step's other settings (basis set, SCF convergence, OPT and FREQ settings): the CLI's own
         # answers to the form (Builder.later_overrides)
-        extra = (later_overrides or {}).get(key)
+        extra = (later_overrides or {}).get(key) if kept is None else None
         if extra:
             if i == 0 or calc_kind(seq[i]) != "d12":
                 raise BuildError(f"{key}: these settings are changed only on a later SCF step (SP, OPT2, FREQ)")
@@ -586,10 +876,27 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
                 clean[k] = v
             if clean:
                 entry["resources"] = clean
+        if kept is not None:
+            entry.update(copy.deepcopy(kept[0]))
+            out.update(kept[1])
         if entry:
             steps[key] = entry
+    # the first step's Magnetic order rows: the rule of every structure (inputs.magnetic, a version 2 spec) and, when
+    # some structure gets several orderings, what continues after the first step
+    first = steps_in.get(keys[0]) or {}
+    rule = magnetic_rule(first.get("answers") or {}) if inp.kind == "cif" and isinstance(first, dict) \
+        and step_code(draft, keys[0]) == DEFAULT_CODE_NAME else None
+    if rule is not None:
+        spec["inputs"]["magnetic"] = rule
+        version2 = True
+        choice = magnetic_choice(inp, draft, seq, rule, step_code(draft, keys[0]))
+        if choice is not None:
+            steps.setdefault(keys[0], {})["magnetic_choice"] = choice
     if steps:
         spec["steps"] = steps
+    # an opened or cloned version 2 spec stays version 2 (validate_spec reads one without another code as version 1)
+    if version2 or draft.get("version") == 2:
+        spec["version"] = 2
     ex = draft.get("execution") or {}
     if not isinstance(ex, dict):
         raise BuildError("execution is an object")
@@ -610,10 +917,47 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
         execution["job_arrays"] = arr
     if ex.get("auto_progression") is False:
         execution["auto_progression"] = False
+    if ex.get(GUESSP_ROW) is True:
+        execution[GUESSP_ROW] = True
+    if ex.get("walltime") not in (None, ""):
+        # the spec's one time limit for every step (execution.walltime), kept where the spec put it
+        if not isinstance(ex["walltime"], str):
+            raise BuildError("execution.walltime is a time limit such as 1-00:00:00")
+        execution["walltime"] = ex["walltime"].strip()
     if execution:
         spec["execution"] = execution
     out["spec.json"] = json.dumps(spec, indent=2) + "\n"
     return out
+
+
+# the step keys a kept entry carries back (spec.STEP_KEYS without the ones the draft holds itself)
+KEPT_KEYS = ("overrides", "settings_file", "note")
+KEPT_MAX = 1_000_000
+
+
+def _kept_entry(key: str, kept: Any) -> Optional[Tuple[Dict[str, Any], Dict[str, str]]]:
+    """A draft step's ``kept`` ({entry, files}: the spec's own overrides, settings file and note, and the settings
+    file's text by name) as (the spec entry's keys, {settings file name: text}); None when the step has none."""
+    if kept in (None, {}):
+        return None
+    if not isinstance(kept, dict) or not isinstance(kept.get("entry"), dict):
+        raise BuildError(f"{key}: kept is the spec's own settings of this step ({{entry, files}})")
+    entry, files = kept["entry"], kept.get("files") or {}
+    bad = sorted(set(entry) - set(KEPT_KEYS))
+    if bad or not isinstance(files, dict):
+        raise BuildError(f"{key}: kept carries {', '.join(KEPT_KEYS)} only")
+    texts: Dict[str, str] = {}
+    name = entry.get("settings_file")
+    if name is not None:
+        text = files.get(name)
+        # a relative name under the spec's folder (an opened spec's subfolder kept), each part a plain name
+        parts = name.split("/") if isinstance(name, str) else []
+        if not parts or len(parts) > 4 or len(name) > 256 \
+                or not all(re.match(r"^[A-Za-z0-9._+-]{1,128}$", p) and p not in (".", "..") for p in parts) \
+                or name == "spec.json" or not isinstance(text, str) or len(text) > KEPT_MAX:
+            raise BuildError(f"{key}: kept names its settings file and holds its text")
+        texts[name] = text
+    return entry, texts
 
 
 def spec_folder_name(draft: Dict[str, Any]) -> str:
@@ -627,6 +971,7 @@ def write_files(d: Path, files: Dict[str, str], exclusive: bool = False) -> None
         raise sub.SubmitConflict(f"{d.name} exists already; preview again")
     d.mkdir(parents=True, exist_ok=not exclusive)
     for name, text in files.items():
+        (d / name).parent.mkdir(parents=True, exist_ok=True)       # a kept settings file in its subfolder
         (d / name).write_text(text)
 
 
@@ -669,20 +1014,119 @@ def check_spec(root: Path, inp: Inputs, draft: Dict[str, Any], work: Path, ctx=N
     res = parse_json(r.stdout)
     if not isinstance(res, dict):
         raise BuildError("mace workflow --spec gave no answer: " + (r.stderr or r.stdout).strip()[-600:])
+    verdicts = draft_edge_verdicts(files, d)
     if not res.get("ok"):
-        raise BuildError(res.get("error") or "the CLI refused the spec")
+        if not verdicts:
+            raise BuildError(res.get("error") or "the CLI refused the spec")
+        # a refused edge: the CLI's error for the pass/fail, every step's verdict to show beside it
+        return {"ok": False, "error": res.get("error") or "the CLI refused the spec", "verdicts": verdicts,
+                "argv": ["mace", "workflow", "--spec", "SPEC", "--json"]}
     seq, _ = draft_sequence(draft)
     env = cli_env()
     steps = res.get("steps") or {}
+    back, inserted = cli_key_map(files, d)
+    if back:
+        # the CLI put an OPT before a FREQ (its edge's verdict says so): the draft's steps by their own keys, and the
+        # steps the CLI puts in beside them (their resources are the CLI's own)
+        res["inserted"] = {back[f]: {"key": o, **(steps.get(o) or {})} for f, o in inserted.items() if f in back}
+        steps = {back[k]: v for k, v in steps.items() if k in back}
     for i, key in enumerate(list(steps)):
         s = steps[key]
         s["parent"] = parent_key(seq, i)
-        s["kind"] = calc_kind(seq[i])
+        s["kind"] = "code" if s.get("code") not in (None, DEFAULT_CODE_NAME) else calc_kind(seq[i])
         s["help"] = CALC_HELP.get(base_type(seq[i]), "")
         s["checks"] = resource_checks(s.get("resources") or {}, env)
     res["argv"] = ["mace", "workflow", "--spec", "SPEC", "--json"]
     res["steps"] = steps
+    if verdicts:
+        res["verdicts"] = verdicts
     return res
+
+
+def edge_verdicts_of(files: Dict[str, str], folder: Path) -> Dict[str, Dict[str, Any]]:
+    """{step key: verdict} of a version 2 spec's edges, from the function ``mace workflow --spec`` calls
+    (``spec.edge_verdicts`` on the validated spec, ``HandoffVerdict.to_dict()`` without the structure): status, the
+    refusals with their ``fix``, the one-click ``inserts``, the asks with their defaults. {} for a version 1 spec or
+    one the CLI's validation refuses (its error says why)."""
+    from mace.workflow import spec as S
+    raw = json.loads(files["spec.json"])
+    if raw.get("version") != 2:
+        return {}
+    try:
+        checked = S.validate_spec(raw, folder)
+        edges = S.edge_verdicts(checked)
+    except S.SpecError:
+        return {}
+    out: Dict[str, Dict[str, Any]] = {}
+    for key, e in edges.items():
+        v = e["verdict"].to_dict()
+        v.pop("structure", None)
+        out[key] = {"parent": e["parent"], "parent_code": e["parent_code"], **v}
+    return out
+
+
+def cli_key_map(files: Dict[str, str], folder: Path) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """({the checked spec's step key: the draft's}, {FREQ key: the OPT key the CLI puts before it}) of a version 2
+    spec (spec._insert_freq_opt_steps): the steps after an inserted OPT move up one. ({}, {}) when nothing is put in
+    (or the spec does not validate: its check says why)."""
+    from mace.workflow import spec as S
+    raw = json.loads(files["spec.json"])
+    if raw.get("version") != 2:
+        return {}, {}
+    try:
+        checked = S.validate_spec(copy.deepcopy(raw), folder)
+    except S.SpecError:
+        return {}, {}
+    inserted = checked.get("_inserted") or {}
+    if not inserted:
+        return {}, {}
+    from mace.workflow.common.constants import WORKFLOW_TEMPLATES
+    seq = [str(t) for t in (raw.get("sequence") or WORKFLOW_TEMPLATES.get(raw.get("template"), ()))]
+    at = {int(k.rsplit("_", 1)[1]) - 1 for k in inserted.values()}
+    back: Dict[str, str] = {}
+    j = 0
+    for n, t in enumerate(checked["sequence"]):
+        if n in at:
+            continue
+        if j < len(seq):
+            back[f"{t}_{n + 1}"] = f"{seq[j]}_{j + 1}"
+        j += 1
+    return back, inserted
+
+
+def draft_edge_verdicts(files: Dict[str, str], folder: Path) -> Dict[str, Dict[str, Any]]:
+    """``edge_verdicts_of`` keyed by the draft's own steps. Where the CLI puts an OPT before a FREQ (its geometry
+    comes from another code or an MD run, and the FREQ's freq_geometry is unset or reoptimize; spec._insert_freq_
+    opt_steps), the checked spec's keys after it move up one: they are mapped back, and the FREQ's own edge (the
+    FREQ question, as the edge check asks it when the FREQ runs on the geometry as it is) is that FREQ's verdict,
+    with the CLI's answer (reoptimize) applied and the OPT it puts in as the edge's insert."""
+    from mace.codes.handoff import FREQ_DIRECT
+    verdicts = edge_verdicts_of(files, folder)
+    raw = json.loads(files["spec.json"])
+    if raw.get("version") != 2 or not verdicts:
+        return verdicts
+    back, inserted = cli_key_map(files, folder)
+    if not inserted:
+        return verdicts
+    out = {back[k]: v for k, v in verdicts.items() if k in back}
+    freqs = [back[k] for k in inserted if k in back]
+    direct = copy.deepcopy(raw)
+    for k in freqs:
+        e = direct.setdefault("steps", {}).setdefault(k, {})
+        e["handoff"] = {**(e.get("handoff") or {}), "freq_geometry": "direct"}
+    asked = edge_verdicts_of({"spec.json": json.dumps(direct)}, folder)
+    for k in freqs:
+        v = asked.get(k)
+        if not v:
+            continue
+        answer = (((raw.get("steps") or {}).get(k) or {}).get("handoff") or {}).get("freq_geometry")
+        v["asks"] = [{**a, "answered": answer} if a.get("id") == "freq_geometry" else a for a in v.get("asks") or []]
+        v["notes"] = [x for x in v.get("notes") or [] if x != FREQ_DIRECT]
+        v["status"] = "ask"
+        code = ((raw.get("steps") or {}).get(k) or {}).get("code") or DEFAULT_CODE_NAME
+        v["inserts"] = list(v.get("inserts") or []) + [f"OPT@{code}"]
+        out[k] = v
+    return out
 
 
 def resource_checks(res: Dict[str, Any], env: Dict[str, str]) -> List[Dict[str, str]]:
@@ -751,19 +1195,21 @@ def check_form_answers(inp: Inputs, seq: List[str], i: int, body: Dict[str, Any]
     check_soc(f"{seq[i]}_{i + 1}", seq[i], {k: v for k, v in (body.get("patches") or {}).items() if k in SOC_KEYS})
     if i > 0 and calc_kind(seq[i]) == "d12":
         answers = body.get("answers") or {}
-        allowed = LATER_FIELDS.get(base_type(seq[i]), METHOD_FIELDS)
-        hf = str(answers.get("functional") or "").upper() in _hf_names()
+        # a FREQ step keeps a Phonon supercell answer while its template is another (used with the phonon one)
+        allowed = LATER_FIELDS.get(base_type(seq[i]), METHOD_FIELDS) + (
+            (PHONON_SUPERCELL,) if base_type(seq[i]) == "FREQ" else ())
         bad = sorted(set(answers) - set(allowed)) + (["the settings file"] if body.get("json_text") else []) \
-            + sorted(k for k in (body.get("patches") or {}) if k not in SOC_KEYS) \
-            + (["a Hartree-Fock method (set on the first step)"] if hf else [])
+            + sorted(k for k in (body.get("patches") or {}) if k not in SOC_KEYS)
         if bad:
-            raise BuildError(f"{seq[i]} inherits its parent's settings for each structure; only the functional, "
-                             f"dispersion, basis set, DFT grid, SCF settings and k-point mesh"
+            raise BuildError(f"{seq[i]} inherits its parent's settings for each structure; only the method, "
+                             f"basis set, DFT grid, SCF settings and k-point mesh"
                              f"{' (and the optimization settings)' if base_type(seq[i]) == 'OPT' else ''}"
                              f"{' (and the frequency settings)' if base_type(seq[i]) == 'FREQ' else ''} "
                              f"can change here (not {', '.join(bad)})")
         if KMESH in answers:
             kmesh_answer(f"{seq[i]}_{i + 1}", answers[KMESH])
+        if PHONON_SUPERCELL in answers:
+            phonon_supercell_settings({}, answers[PHONON_SUPERCELL], f"{seq[i]}_{i + 1}")
 
 
 class Builder:
@@ -824,9 +1270,18 @@ class Builder:
         if self.inp.kind != "cif":
             return None
         s = (self.draft.get("steps") or {}).get(f"{self.seq[0]}_1") or {}
-        return self.cif_overrides(s.get("answers") or {}, {**(s.get("patches") or {}), **soc_patches(s)}) or None
+        return self.cif_overrides(plain_answers(s.get("answers") or {}),
+                                  {**(s.get("patches") or {}), **soc_patches(s)}) or None
 
     # ---- a later SCF step's answers and what they change
+    def phonon_supercell(self, key: str) -> Optional[str]:
+        """A later FREQ step's Phonon supercell answer when its template is the phonon band structure, else None."""
+        ans = ((self.draft.get("steps") or {}).get(key) or {}).get("answers") or {}
+        if PHONON_SUPERCELL not in later_fields(base_type(key.rsplit("_", 1)[0]), ans):
+            return None
+        value = ans.get(PHONON_SUPERCELL)
+        return None if value in (None, "") else str(value)
+
     def step_answers(self, key: str) -> Dict[str, Any]:
         """A later SCF step's answers for Calculation Setup: the form's, with the functional and
         dispersion of its method (the draft keeps both), limited to what that step type can change."""
@@ -841,9 +1296,39 @@ class Builder:
         m = s.get("method") or {}
         if m.get("functional"):
             ans["functional"] = re.sub(r"-D3$", "", str(m["functional"]), flags=re.I)
-            if m.get("dispersion") is not None:
+            if ans["functional"].upper() in _hf_names():
+                from . import setup as gui_setup
+                ans.setdefault("method", gui_setup.HF_METHOD_LABEL)        # the Hartree-Fock list holds it
+                ans.pop("dispersion", None)
+            elif m.get("dispersion") is not None:
                 ans["dispersion"] = "Yes" if m.get("dispersion") else "No"
+        if "ppan" in allowed and "ppan" not in ans and not self.parent_ppan(int(key.rsplit("_", 1)[1]) - 1):
+            ans["ppan"] = "No"           # its parent step writes no PPAN: the spec says so (scf_modifications PPAN)
         return ans
+
+    def parent_ppan(self, i: int) -> bool:
+        """Whether step ``i``'s structure parent step writes PPAN (step_ppan)."""
+        from mace.workflow.status import parent_index
+        j = parent_index(self.seq, i)
+        return True if j is None else self.step_ppan(j)
+
+    def step_ppan(self, j: int) -> bool:
+        """Whether step ``j``'s deck writes PPAN: a later OPT, SP or FREQ step's own answer, else its structure
+        parent step's (the follow-up rule, through the plan); a CIF start's first step's "Enable PPAN?" answer
+        (yes by default); a deck start's first step yes (the engine's follow-up writes PPAN unless the plan says
+        false, and the deck is not read for it: D58-ppan)."""
+        from mace.workflow.status import parent_index
+        steps = self.draft.get("steps") or {}
+        while j:
+            if base_type(self.seq[j]) in LATER_FIELDS:
+                ans = (steps.get(f"{self.seq[j]}_{j + 1}") or {}).get("answers") or {}
+                if "ppan" in ans:
+                    return _yes(ans["ppan"])
+            j = parent_index(self.seq, j)
+        if self.inp.kind != "cif":
+            return True
+        ans = (steps.get(f"{self.seq[0]}_1") or {}).get("answers") or {}
+        return _yes(ans["ppan"]) if "ppan" in ans else True
 
     def later_overrides(self) -> Dict[str, Dict[str, Any]]:
         """{step key: overrides} for the later SCF steps whose form changed more than the method: the
@@ -852,7 +1337,7 @@ class Builder:
         stand-in parent, as for the first step) and never written by the GUI."""
         out: Dict[str, Dict[str, Any]] = {}
         for i in range(1, len(self.seq)):
-            if calc_kind(self.seq[i]) != "d12":
+            if calc_kind(self.seq[i]) != "d12" or step_code(self.draft, f"{self.seq[i]}_{i + 1}") != DEFAULT_CODE_NAME:
                 continue
             why = self.soc_basis_problem(i)
             if why:
@@ -860,13 +1345,20 @@ class Builder:
             key = f"{self.seq[i]}_{i + 1}"
             ans, kp = split_kmesh(self.step_answers(key))
             ov = {"kpoint_modifications": {"new_k_points": kmesh_answer(key, kp[KMESH])}} if kp else {}
-            if set(ans) - set(METHOD_FIELDS):
-                ov.update(self._derive_overrides(i, key, ans))
+            # a method type answered alone (Hartree-Fock picked, its method left at the CLI's default): the method
+            # the CLI saved for it, as the functional row would name it
+            own = (((self.draft.get("steps") or {}).get(key) or {}).get("method") or {}).get("functional")
+            by_type = "method" in ans and not own
+            if set(ans) - set(METHOD_FIELDS) - {"method"} or by_type:
+                ov.update(self._derive_overrides(i, key, ans, by_type))
+            phonon = self.phonon_supercell(key)
+            if phonon is not None and isinstance(ov.get("frequency_settings"), dict):
+                ov["frequency_settings"] = phonon_supercell_settings(ov["frequency_settings"], phonon, key)
             if ov:
                 out[key] = ov
         return out
 
-    def _derive_overrides(self, i: int, key: str, ans: Dict[str, Any]) -> Dict[str, Any]:
+    def _derive_overrides(self, i: int, key: str, ans: Dict[str, Any], by_type: bool = False) -> Dict[str, Any]:
         pkey = parent_key(self.seq, i)
         pdeck = self.parent_deck(int(pkey.rsplit("_", 1)[1]) - 1)
         out_path = stand_in(self.work / f"ovstandin_{i}", self.inp.materials[0], pdeck)
@@ -877,6 +1369,8 @@ class Builder:
             raise BuildError(f"{key}: the CLI wrote no settings for these answers: " + refusal_line(res))
         data = json.loads(res["json_text"])
         ov: Dict[str, Any] = {}
+        if by_type:
+            ov["method_modifications"] = method_of_settings(key, data)
         if "basis_set" in ans:
             ov["basis_modifications"] = basis_modifications(key, data)
         if "tolerance" in ans and isinstance(data.get("tolerances"), dict):
@@ -888,6 +1382,10 @@ class Builder:
         scf = scf_modifications(ans, data)
         if scf:
             ov["scf_modifications"] = scf
+        # the D3 form and gCP correction: step keys, as the planner writes them for a step that changes the method
+        for k in ("dispersion_form", "gcp"):
+            if k in ans and data.get(k) is not None:
+                ov[k] = data[k]
         if {"opt_type", "opt_convergence"} & set(ans):
             if data.get("optimization_type"):
                 ov["optimization_type"] = data["optimization_type"]
@@ -962,6 +1460,11 @@ class Builder:
                              gui_setup.source_key("cif2d12", first), schema=False)
         else:
             pkey = parent_key(seq, i)
+            if step_code(self.draft, pkey) != DEFAULT_CODE_NAME or step_code(self.draft, key) != DEFAULT_CODE_NAME:
+                from mace import codes as _codes
+                raise BuildError(f"{key}: its deck comes from a {_codes.entry(step_code(self.draft, pkey)).label} run, "
+                                 f"which the builder "
+                                 f"cannot stand in for; the engine writes it when {pkey} has finished")
             pdeck = self.parent_deck(int(pkey.rsplit("_", 1)[1]) - 1)
             out_path = stand_in(self.work / f"pstandin_{i}", self.inp.materials[0], pdeck)
             answers, kp = split_kmesh(self.step_answers(key) if calc_kind(seq[i]) == "d12" else {})
@@ -985,7 +1488,7 @@ def basis_modifications(key: str, data: Dict[str, Any]) -> Dict[str, Any]:
         try:
             from mace.workflow.spec import _d12_constants
             _d12_constants()
-            import basis_library
+            from mace.codes.crystal.d12 import basis_library
             lib = basis_library.portable_path(str(lib))
         except ImportError:                                                  # pragma: no cover
             pass
@@ -993,6 +1496,21 @@ def basis_modifications(key: str, data: Dict[str, Any]) -> Dict[str, Any]:
     if not data.get("basis_set"):
         raise BuildError(f"{key}: the CLI named no basis set for this choice")
     return {"new_basis": data["basis_set"]}
+
+
+def method_of_settings(key: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    """The spec's method_modifications for the method the CLI saved (its settings file ``data``): a Hartree-Fock
+    method by its name (UHF with spin on, RHF with it off), a DFT functional with its D3 answer."""
+    if str(data.get("method") or data.get("method_type") or "").upper() == "HF":
+        name = data.get("hf_method") or data.get("functional")
+        if not name:
+            raise BuildError(f"{key}: the CLI named no Hartree-Fock method for this choice")
+        return {"new_functional": str(name).upper()}
+    fn = str(data.get("dft_functional") or data.get("functional") or "")
+    if not fn:
+        raise BuildError(f"{key}: the CLI named no functional for this choice")
+    d3 = bool(data.get("dispersion", data.get("use_dispersion"))) or fn.upper().endswith("-D3")
+    return {"new_functional": re.sub(r"-D3$", "", fn, flags=re.I), "use_dispersion": d3}
 
 
 def scf_modifications(ans: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
@@ -1016,7 +1534,73 @@ def scf_modifications(ans: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, An
         out["SPIN"] = bool(data.get("spin_polarized", data.get("is_spin_polarized")))
     if "spinlock" in ans and out.get("SPIN") is not False:
         out["SPINLOCK"] = int(data.get("spinlock") or 0)
+    if "ppan" in ans:
+        out["PPAN"] = bool(scf.get("ppan", True))
+    if "scf_direct" in ans:
+        out["SCFDIR"] = bool(scf.get("scf_direct", True))
+    if {"histdiis", "histdiis_size"} & set(ans):
+        out["HISTDIIS"] = int(scf["histdiis"]) if scf.get("histdiis") else None
+    if {"memory_sizes", "biposize", "exchsize"} & set(ans):
+        for key in ("biposize", "exchsize"):
+            if scf.get(key) is not None:
+                out[key.upper()] = int(scf[key])
     return out
+
+
+def guessp_row(res: Dict[str, Any], draft: Dict[str, Any]) -> None:
+    """A later SCF step's GUESSP restart row: Calculation Setup's follow-up row, bound to the one workflow value
+    (the spec's execution.guessp_restart, "ex"), so every later SCF step shows the same answer."""
+    on = (draft.get("execution") or {}).get(GUESSP_ROW) is True
+    for f in res.get("form") or []:
+        if f.get("id") == GUESSP_ROW:
+            f.update(ex=GUESSP_ROW, value="Yes" if on else "No", raw=on, answered=on, hint=GUESSP_HELP)
+
+
+def _yes(value: Any) -> bool:
+    return value is True or str(value).strip().lower() in ("y", "yes", "true")
+
+
+def later_fields(calc: str, answers: Dict[str, Any]) -> Tuple[str, ...]:
+    """What a later step of type ``calc`` can change: LATER_FIELDS, and a FREQ step's phonon supercell when
+    its template is the phonon band structure."""
+    if calc == "FREQ":
+        return freq_step_fields(answers)
+    return LATER_FIELDS.get(calc, METHOD_FIELDS)
+
+
+def freq_step_fields(answers: Dict[str, Any]) -> Tuple[str, ...]:
+    """A later FREQ step's fields for these answers: the phonon supercell only with the phonon template."""
+    phonon = str((answers or {}).get("freq_template") or "").strip() in PHONON_TEMPLATES
+    return LATER_FIELDS["FREQ"] + ((PHONON_SUPERCELL,) if phonon else ())
+
+
+def phonon_supercell_settings(freq_settings: Dict[str, Any], value: Any, key: str = "FREQ") -> Dict[str, Any]:
+    """The step's frequency_settings with the Phonon supercell answer (stored as the CLI stores it: "auto",
+    [n1, n2, n3] or 9 integers, never a resolved copy)."""
+    from mace.codes.crystal.d12.d12_calc_freq import parse_phonon_supercell
+    try:
+        scel = parse_phonon_supercell(value)
+    except ValueError as e:
+        raise BuildError(f"{key}: Phonon supercell {e}")
+    return {**(freq_settings or {}), "scelphono": scel}
+
+
+def phonon_supercell_row(res: Dict[str, Any], answers: Dict[str, Any]) -> Dict[str, Any]:
+    """The Phonon supercell row of a later FREQ step with the phonon template: the template's supercell
+    (from the CLI's settings) as the default, "auto" and "1 1 1" offered beside it."""
+    try:
+        scel = (json.loads(res.get("json_text") or "{}").get("freq_settings") or {}).get("scelphono")
+    except ValueError:
+        scel = None
+    default = " ".join(str(v) for v in scel) if isinstance(scel, (list, tuple)) else (str(scel) if scel else None)
+    answered = answers.get(PHONON_SUPERCELL) not in (None, "")
+    value = str(answers[PHONON_SUPERCELL]) if answered else default
+    return {"id": PHONON_SUPERCELL, "label": "Phonon supercell (SCELPHONO)", "section": "Frequencies", "kind": "value",
+            "unit": "", "how": "cli", "question": "Phonon supercell", "default": default, "value": value, "raw": value,
+            "answered": answered, "suggestions": [s for s in ("auto", "1 1 1", default) if s],
+            "hint": "auto: the smallest supercell that makes the band path's points exact, worked out from each "
+                    "structure's path when its deck is written; 1 1 1: Γ only; or n1 n2 n3. Empty keeps the "
+                    "template's"}
 
 
 def refusal_line(res: Dict[str, Any]) -> str:
@@ -1035,6 +1619,186 @@ STAND_IN_KPATH_NOISE = re.compile(r"no computed geometry block found|seekpath li
                                   r"Shrink factor \d+ cannot represent the k-path points exactly")
 # fields of a CIF start's first step that are not changed here (the structure's own; the chain's)
 STEP1_FIXED = ("calc_type", "dimensionality")
+# The step's settings as the one Setup form draws them (PX-F2, U-022: Setup's mace.optionform/1 document, adapted
+# per step here): its default is the chain's, a row the step cannot change is read-only with its reason, and the
+# chain's spin-orbit rules gray the choices a SOC step cannot take.
+WORKFLOW_HOST = "workflow"
+SOC_NO_INTERNAL_BASIS = "a spin-orbit (SOC) deck needs an external basis set"
+SOC_NO_TWO_COMPONENT = "no two-component form in CRYSTAL23 (manual ch. 6)"
+
+
+def _step_display(row: Dict[str, Any], value: Any, later: bool = False) -> Tuple[Any, Optional[str]]:
+    """(the value as the form holds it, its words) of ``value`` in Setup's row ``row``; a later step names an inherited
+    spin as the spin treatment and a row's inherited value in the deck's own words (the k-point mesh: "SHRINK 8 16")."""
+    from . import setup as gui_setup
+    if value is None or value == "":
+        return None, None
+    if row.get("kind") == "yesno":
+        on = value in (True, "Yes", "y", "yes")
+        if later and row.get("id") == "spin":
+            return on, "spin-polarized" if on else "closed shell"
+        return on, "Yes" if on else "No"
+    if later and row.get("default_label") and str(value) == str(row.get("default")):
+        return str(value), str(row["default_label"])
+    opt = gui_setup._row_option(row, value) if row.get("kind") == "menu" else None
+    return str(value), (gui_setup._short_label(row["id"], opt) if opt else str(value))
+
+
+def _choice_value(fld: Dict[str, Any], row: Dict[str, Any], raw: Any) -> Any:
+    """The value of the document's entry for ``raw`` (the row's option head), None when the menu has none."""
+    choices = fld.get("choices") or []
+    if any(c.get("value") == raw for c in choices):
+        return raw
+    for c, o in zip(choices, row.get("options") or []):
+        if o.get("head") == raw:
+            return c.get("value")
+    return None
+
+
+SOC_SWITCH_WORDS = ("On", "Off")     # the builder's Spin-orbit coupling switch (1.1.6), not Yes/No
+SOC_OFF_LINE = "off (scalar deck)"
+
+
+def workflow_form(res: Dict[str, Any], first: bool, soc_on: bool = False) -> None:
+    """``res["optionform"]`` (run_setup's document of this step) adapted for the builder (host "workflow"):
+
+    * a CIF start's first step: each field's default is the value the chain converts with (``base_values``), its
+      line "<value> · workflow default";
+    * a later SCF step: an unchanged field's line names the step it is inherited from ("<value> · inherited from
+      SP (step 2)");
+    * a field outside ``editable`` is read-only (``grayed``) with the reason the step's row gives;
+    * a SOC step (``soc_on``, where SOC applies): an internal basis set and a functional without a two-component
+      form are offered no more, each with its reason;
+    * the Spin-orbit coupling section only where the chain lets SOC be set (elsewhere its note is the chain's
+      reason); its starting guess is a restart, not offered in a workflow;
+    * the builder's own rows: the GUESSP restart (the workflow's ``execution.guessp_restart``) and a later FREQ
+      step's Phonon supercell.
+    No value, answer or deck changes: the page posts what the step's rows post."""
+    from . import setup as gui_setup
+    doc = res.get("optionform")
+    if not isinstance(doc, dict):
+        return
+    doc = copy.deepcopy(doc)
+    doc["host"] = WORKFLOW_HOST
+    rows = {f.get("id"): f for f in res.get("form") or []}
+    editable, base = res.get("editable"), res.get("base_values") or {}
+    parent = res.get("parent")
+    m = STEP_KEY_RE.match(str(parent or ""))
+    pname = f"{m.group(1)} (step {m.group(2)})" if m else str(parent or "")
+    g = res.get("soc_group") or {}
+    socnow = soc_on and not first and bool(g.get("applies"))
+    keep_internal = ((g.get("basis") or {}).get("parent_kind") == "INTERNAL")
+    fields = doc.setdefault("fields", [])
+    # the builder's own rows beside run_setup's: a later FREQ step's Phonon supercell (the spec's frequency_settings)
+    ph = rows.get(PHONON_SUPERCELL)
+    if ph is not None and not any(f.get("key") == PHONON_SUPERCELL for f in fields):
+        at = next((n + 1 for n, f in enumerate(fields) if f.get("key") == "ir"),
+                  max((n + 1 for n, f in enumerate(fields) if f.get("section") == "freq"), default=len(fields)))
+        fields.insert(at, gui_setup._row_field(ph, None, not first, "out", {}))
+        res.setdefault("post", {})[PHONON_SUPERCELL] = "answers"
+    later = res.get("mode") == "opt2d12"
+    for fld in fields:
+        row = rows.get(fld.get("key"))
+        if row is None:
+            continue
+        d = fld.setdefault("default", {})
+        if row.get("note") and not fld.get("note"):
+            # the row's note under its box, as the builder's own row had it (a later step's spin change, its "auto"
+            # k-point mesh, a low MAXCYCLE)
+            fld["note"] = row["note"]
+        for c in fld.get("choices") or []:
+            if fld.get("key") in gui_setup.PRESET_FIELDS and c.get("title"):
+                # a preset's entry reads the values it sets, as the builder's own menu listed it ("Standard
+                # (TOLINTEG: 7 7 7 7 14, TOLDEE: 7)"), not in its title only
+                c["label"] = f"{c.get('label')} ({c.pop('title')})"
+        if row.get("ex"):
+            # the GUESSP restart: one workflow value (execution.guessp_restart), the same on every later SCF step
+            on = row.get("raw") is True
+            d.update(value=on, display="Yes" if on else "No", initial="No",
+                     line=f"{'Yes' if on else 'No'} on every later SCF step of this workflow")
+            if row.get("hint"):
+                fld["help"] = row["hint"]
+            continue
+        if editable is not None and row["id"] not in editable and not fld.get("grayed"):
+            fld["grayed"] = ("set by the chain and the structures" if first
+                             else f"inherited from {pname} (each structure's own)")
+        if first:
+            was = base.get(row["id"])
+            value, words = _step_display(row, was)
+            line = f"{words if words is not None else 'Not set'} · workflow default"
+            now = row.get("value")
+            if not fld.get("grayed") and now not in (None, "") and str(now) != str(was if was is not None else ""):
+                # a value changed here: its own words, then the chain's value it replaces
+                _, nw = _step_display(row, now)
+                d.update(value=value, display=words, initial=line, line=f"Default {nw} · yours")
+            else:
+                d.update(value=value, display=words, initial=words if words is not None else d.get("initial"), line=line)
+        elif later:
+            _, words = _step_display(row, row.get("default", row.get("value")), True)
+            line = f"{words} · inherited from {pname}" if words is not None else f"inherited from {pname}"
+            if not row.get("changed") and not row.get("answered"):
+                d["line"] = line
+            else:
+                d["initial"] = line
+        if not first and d.get("value") is None:
+            # the row shows the value the step has with nothing changed (a later step's inherited one, also on a
+            # read-only row, a properties step's MACE default), as the builder's own row did (its box held "12 24",
+            # its menu "1 - Automatic", a read-only Target pressure "0"): the default says it where run_setup's
+            # document has none
+            inh, inh_words = _step_display(row, row.get("default"))
+            if inh is not None and fld.get("choices"):
+                inh = _choice_value(fld, row, inh)
+            if inh is not None:
+                d.update(value=inh, display=inh_words)
+        if socnow and fld.get("choices") and row["id"] in ("basis_set", "functional"):
+            take = g.get("functionals")
+            for c, o in zip(fld["choices"], row.get("options") or []):
+                if c.get("value") == row.get("value"):
+                    continue
+                why = (SOC_NO_INTERNAL_BASIS if row["id"] == "basis_set" and (
+                    str(o.get("group") or "").startswith("Internal")
+                    or (o.get("head") == "Keep the parent's basis set" and keep_internal))
+                    else SOC_NO_TWO_COMPONENT if row["id"] == "functional" and take is not None
+                    and o.get("head") not in take else "")
+                if why:
+                    c.update(offered=False, reason=why)
+    if "soc_group" in res and res.get("soc_group") is not None:
+        if not g.get("applies"):
+            # the chain lets no SOC deck be written here: the section says why, nothing to set
+            doc["fields"] = [f for f in fields if f.get("section") != "soc"]
+            secs = [s for s in doc.get("sections") or [] if s.get("id") != "soc"]
+            if g.get("reason"):
+                secs.append({"id": "soc", "label": "Spin-orbit coupling", "note": str(g["reason"])})
+            doc["sections"] = secs
+        else:
+            basis_set = any(f.get("key") == "soc_basis" and (f.get("default") or {}).get("value") not in (None, "")
+                            for f in fields)
+            for f in fields:
+                d = f.setdefault("default", {})
+                unset = gui_setup.SOC_NOT_SET.get(f.get("key"))
+                if f.get("section") == "soc" and f.get("choices") is not None and unset and d.get("value") is None \
+                        and not (f.get("key") == "soc_ecp" and basis_set):
+                    # a SOC menu with nothing set shows the choice the deck is written with (Setup's "Not set:
+                    # <choice>"), as the builder's own menus did ("INPSOC", "From scratch"): its own entry where it
+                    # has one, else that choice as the menu's first entry (posting nothing); never "Not set"
+                    c = next((c for c in f["choices"] if str(c.get("label")).lower() == unset.lower()), None)
+                    if c is None:
+                        c = {"value": "", "label": unset[:1].upper() + unset[1:], "offered": True}
+                        f["choices"].insert(0, c)
+                    d.update(value=c["value"], display=c["label"])
+                if f.get("key") == "soc_guess":
+                    # a restart is not offered in a workflow: each restart entry says why (the chain's reason)
+                    why = str(g.get("restart_reason") or "a restart: not offered in a workflow")
+                    for c in f.get("choices") or []:
+                        if c.get("value"):
+                            c.update(offered=False, reason=why)
+                elif f.get("key") == "soc":
+                    # the switch reads On or Off as the builder's did; off is the scalar deck, never "Not set"
+                    f["switch_words"] = list(SOC_SWITCH_WORDS)
+                    d = f.setdefault("default", {})
+                    if d.get("value") is None:
+                        d.update(value=False, display=SOC_SWITCH_WORDS[1], initial=SOC_OFF_LINE, line=SOC_OFF_LINE)
+    res["optionform"] = doc
 
 
 def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, body: Dict[str, Any],
@@ -1058,6 +1822,8 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
     calc = base_type(seq[i])
     first = inp.files[0]
     preview_deck = body.get("preview", True) is not False
+    if step_code(draft, key) != DEFAULT_CODE_NAME:
+        return code_form(st, inp, draft, seq, i)
     if i == 0 and inp.kind == "d12":
         return {"mode": "deck", "step": key, "calc_type": seq[0], "readonly": True, "form": [],
                 "deck": first.read_text(errors="replace"), "deck_name": first.name, "parent": None,
@@ -1069,6 +1835,8 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
             raise BuildError(f"{', '.join(bad)} is set by the chain and the structures, not here")
         src = gui_setup.source_key("cif2d12", first)
         base = b.cif_base()
+        mag_answers = {k: v for k, v in answers.items() if str(k).startswith("magnetic.")}
+        answers = plain_answers(answers)
         ov = b.cif_overrides(answers, patches)
         from mace.workflow.spec import _merge
         eff = copy.deepcopy(base)
@@ -1077,11 +1845,13 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
                       first, st.rel(first), src)
         base_res = b.setup({"json_text": json.dumps(base, indent=2), "preview": False}, "cif2d12", calc, "s0b",
                            first, st.rel(first), src)
+        magnetic_rows(res, mag_answers)
         res.update(step=key, parent=None, material_id=inp.materials[0], overrides=ov,
                    base_values={f["id"]: f.get("value") for f in base_res.get("form") or []},
                    editable=[f["id"] for f in res.get("form") or [] if f["id"] not in STEP1_FIXED
                              and not str(f["id"]).startswith("q:") and f.get("how") != "patch"],
                    soc_group=soc_group(inp, seq, i))
+        workflow_form(res, True)
         return res
     pkey = parent_key(seq, i)
     pdeck = b.parent_deck(int(pkey.rsplit("_", 1)[1]) - 1)
@@ -1093,6 +1863,14 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
     mode = "opt2d3" if calc_kind(seq[i]) == "d3" else "opt2d12"
     # a stand-in output has no real structure for SeeK-path: its BAND form shows the static table path
     answers, kp = split_kmesh(body.get("answers") or {}) if mode == "opt2d12" else (body.get("answers") or {}, {})
+    # the phonon supercell is the builder's own row (the spec's frequency_settings), not a CLI answer
+    answers = {k: v for k, v in answers.items() if k != PHONON_SUPERCELL}
+    # a parent step without PPAN: this step's deck has none either unless its row says Yes (the follow-up rule)
+    ppan_parent = b.parent_ppan(i)
+    ppan_inherited = mode == "opt2d12" and "ppan" in LATER_FIELDS.get(calc, ()) and "ppan" not in answers \
+        and not ppan_parent
+    if ppan_inherited:
+        answers = {**answers, "ppan": "No"}
     res = b.setup({"answers": answers, "patches": {**(body.get("patches") or {}), **kp},
                    "json_text": body.get("json_text"), "preview": preview_deck, "stand_in_kpath": mode == "opt2d3"},
                   mode, calc, f"s{i}", out_path,
@@ -1106,17 +1884,38 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
         res["static_kpath_note"] = ("The path in this deck is the static table path of the space group: the real step "
                                     "computes SeeK-path's path (the default) from the finished output.")
     res.update(step=key, parent=pkey, material_id=inp.materials[0], standin=True,
-               editable=list(LATER_FIELDS.get(calc, METHOD_FIELDS)) if mode == "opt2d12" else None,
-               soc_group=soc_group(inp, seq, i))
+               editable=list(later_fields(calc, body.get("answers") or {})) + [GUESSP_ROW] if mode == "opt2d12"
+               else None, soc_group=soc_group(inp, seq, i))
+    if mode == "opt2d12":
+        guessp_row(res, draft)
+    if mode == "opt2d12" and PHONON_SUPERCELL in (res.get("editable") or ()):
+        row = phonon_supercell_row(res, body.get("answers") or {})
+        form = res.setdefault("form", [])
+        at = next((n + 1 for n, f in enumerate(form) if f.get("id") == "ir"), len(form))
+        form.insert(at, row)
+        if row["answered"] and res.get("json_text") and preview_deck:
+            # the projected deck with this supercell (the CLI writes it from the settings the spec carries)
+            data = json.loads(res["json_text"])
+            data["freq_settings"] = phonon_supercell_settings(data.get("freq_settings") or {}, row["value"], key)
+            text = json.dumps(data, indent=2)
+            res2 = b.setup({"json_text": text, "form": False, "preview": True}, mode, calc, f"s{i}ph", out_path,
+                           f"projected/{out_path.name}",
+                           ("wf-standin", hashlib.sha256(pdeck.encode()).hexdigest(), mode, row["value"]),
+                           schema=False)
+            if res2.get("deck"):
+                res["deck"] = res2["deck"]
     if mode == "opt2d12":
         maxcycle_hint(res, calc)
         spin_hint(res, (body.get("patches") or {}).get("soc") is True)
+        ppan_hint(res, ppan_parent, ppan_inherited)
         kmesh_hint(res, pdeck)
         g = res.get("soc_group") or {}
         if g.get("applies"):
             # inherited basis (the parent's) and what a SOC deck of this step is written with by default
             g["basis"] = soc_basis_default(inp, *b.step_basis(int(pkey.rsplit("_", 1)[1]) - 1))
-            g["functionals"] = soc_functionals()
+            form = {f.get("id"): f for f in res.get("form") or []}
+            g["functionals"] = soc_functionals([o.get("head") for o in (form.get("functional") or {}).get("options")
+                                                or []], _form_d3(form))
             if (body.get("patches") or {}).get("soc") is True:
                 # this form's answers and SOC choices, over the draft's
                 d2 = copy.deepcopy(draft)
@@ -1130,7 +1929,73 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
         rt = ((draft.get("steps") or {}).get(key) or {}).get("relaxation_time")
         res["relaxation"] = {"value": "auto" if tau else (rt if rt not in (None, "") else "default"),
                              "tau_step": f"{tau}_{seq.index(tau) + 1}" if tau else None, "default_fs": 10}
+    workflow_form(res, False, (body.get("patches") or {}).get("soc") is True)
     return res
+
+
+def magnetic_rows(res: Dict[str, Any], answers: Dict[str, Any]) -> None:
+    """A CIF start's first step: the Magnetic order rows of one rule for every structure (Batch Setup's,
+    ``mace.gui.batch.magnetic_fields``) in its form document, after Spin polarized, and as rows the page writes its
+    answers through; ``res["magnetic"]``: the rule as the spec gets it, and the page's "Continue with" choices."""
+    from . import batch
+    from . import setup as gui_setup
+    doc = res.get("optionform")
+    if not isinstance(doc, dict):
+        return
+    values = batch.magnetic_values(answers)
+    fields = batch.magnetic_fields()
+    for f in fields:
+        if f["key"] in values:
+            f["value"] = values[f["key"]]
+    at = next((n + 1 for n, f in enumerate(doc.get("fields") or []) if f.get("key") == "spin"), None)
+    if at is None:
+        at = max((n + 1 for n, f in enumerate(doc.get("fields") or []) if f.get("section") == "method"),
+                 default=len(doc.get("fields") or []))
+    doc.setdefault("fields", [])[at:at] = fields
+    doc.setdefault("values", {}).update({f["key"]: values.get(f["key"]) for f in fields})
+    res.setdefault("post", {}).update({f["key"]: "answers" for f in fields})
+    res.setdefault("form", []).extend(gui_setup._magnetic_row(f, values) for f in fields)
+    res["magnetic"] = {"rule": magnetic_rule(answers), **magnetic_info()}
+
+
+def code_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int) -> Dict[str, Any]:
+    """Another code's step: that code's form (``schema.to_form_json`` and ``code_setup.layout_json``, the JSON GUI
+    Setup's code pane draws) for the step's options, on the first structure; after a step of another code, the
+    values its edge carries (the method mirrors) are the defaults, origin ``parent-mapped`` (``spec.edge_verdicts``,
+    the plan's own check), and the edge's verdict is beside the form."""
+    from mace import codes
+    from mace.codes import schema
+    from . import code_setup
+    key = f"{seq[i]}_{i + 1}"
+    code = step_code(draft, key)
+    s = (draft.get("steps") or {}).get(key) or {}
+    body = {"selection": {"code": code, "calc_type": base_type(seq[i])}, "values": dict(s.get("options") or {})}
+    if inp.kind == "cif":
+        body["path"] = st.rel(inp.files[0])
+    ans = code_setup.resolve(st, body)
+    verdicts: Dict[str, Any] = {}
+    mapped = None
+    if i > 0:
+        from mace.workflow import spec as S
+        try:
+            checked = S.validate_spec(json.loads(spec_files(inp, draft)["spec.json"]), inp.folder)
+            edge = S.edge_verdicts(checked).get(key)
+        except S.SpecError as e:
+            edge, verdicts["error"] = None, str(e)
+        if edge is not None:
+            mapped = edge["verdict"] if edge["verdict"].status != "refused" else None
+            verdicts = edge["verdict"].to_dict()
+            verdicts.pop("structure", None)
+    form = schema.to_form_json(ans.specs, ans.sel, values=ans.canonical, host="setup", ctx=ans.ctx, mapped=mapped)
+    layout = code_setup.layout_json(codes.get(code), ans.sel, ans.specs,
+                                    schema.validate(ans.specs, ans.canonical, ans.sel, ctx=ans.ctx)[0],
+                                    schema.validate(ans.specs, {}, ans.sel, ctx=ans.ctx)[0])
+    if layout is not None:
+        form["layout"] = layout
+    e = codes.entry(code)
+    return {"mode": "code", "step": key, "calc_type": seq[i], "code": code, "code_label": e.display_name,
+            "code_category": codes.category_label(e.category), "parent": parent_key(seq, i),
+            "form": form, "verdict": verdicts or None, "note": ans.note or ""}
 
 
 def soc_problems(res: Dict[str, Any], b: "Builder", i: int) -> None:
@@ -1141,13 +2006,21 @@ def soc_problems(res: Dict[str, Any], b: "Builder", i: int) -> None:
     why = b.soc_basis_problem(i)
     if why:
         probs.insert(0, {"severity": "error", "source": "Workflow", "field": "soc", "message": why.split(": ", 1)[1]})
-    fn = next((f for f in res.get("form") or [] if f.get("id") == "functional"), None)
-    name = re.sub(r"-D3$", "", str((fn or {}).get("value") or ""), flags=re.I)
-    if name and name.upper() not in {x.upper() for x in soc_functionals()}:
-        probs.insert(0, {"severity": "error", "source": "Workflow", "field": "soc",
-                         "message": f"{name} has no two-component form in CRYSTAL23 (manual ch. 6): pick one of "
-                                    f"{', '.join(soc_functionals())} in Functional (the -D3 forms of BLYP, PBE, "
-                                    f"B3LYP, PBE0 and PW1PW too)"})
+    form = {f.get("id"): f for f in res.get("form") or []}
+    value = str((form.get("functional") or {}).get("value") or "")
+    name = re.sub(r"-D3$", "", value, flags=re.I)
+    if name:
+        # the functional this SOC step takes (soc_ecp.two_component_functional, opt2d12's own rule)
+        d3 = _form_d3(form)
+        _, _, E = _soc_tables()
+        new, note = E.two_component_functional(f"{name}-D3" if d3 else name)
+        if note:
+            probs.append({"severity": "warning", "source": "Workflow", "field": "soc", "message": note})
+            name = re.sub(r"-D3$", "", str(new), flags=re.I)
+        if not soc_takes(name, d3):
+            probs.insert(0, {"severity": "error", "source": "Workflow", "field": "soc",
+                             "message": f"{name} has no two-component form in CRYSTAL23 (manual ch. 6): pick one of "
+                                        f"{E.two_component_choices()} in Functional"})
     res["problems"] = probs
 
 
@@ -1191,6 +2064,20 @@ def spin_hint(res: Dict[str, Any], soc: bool) -> None:
                          "starts from a fresh guess: the parent's wavefunction is spin-polarized")
 
 
+def ppan_hint(res: Dict[str, Any], parent: bool, inherited: bool) -> None:
+    """A later step's PPAN row: the structure's parent step's PPAN unless set here (the follow-up rule; the
+    spec's scf_modifications PPAN). ``inherited``: the row was not answered and shows the parent's No."""
+    for f in res.get("form") or []:
+        if f.get("id") != "ppan":
+            continue
+        f["default"] = "Yes" if parent else "No"
+        if inherited:
+            f["answered"] = False
+        f["changed"] = bool(f.get("answered")) and str(f.get("value")) != f["default"]
+        f["hint"] = ("inherited from the step it is built from; No leaves the Mulliken population analysis out "
+                     "of this step and of the steps built from it")
+
+
 def _mesh_factors(text: Optional[str]) -> Optional[Tuple[int, ...]]:
     """The shrinking factors of a SHRINK record as Setup shows it ("8 16", "0 16 / 8 8 1") or of a mesh answer
     ("8 16", "8 8 4"): one-line IS ISP is IS along every direction."""
@@ -1215,7 +2102,7 @@ def kmesh_hint(res: Dict[str, Any], pdeck: str) -> None:
         lines = pdeck.splitlines()
         dim = lines[1].strip().upper() if len(lines) > 1 else "CRYSTAL"
         shrink = gui_setup._shrink_of(pdeck)
-        f["label"] = "k-point mesh (SHRINK)"
+        f["label"] = "k-point mesh"
         if not shrink or dim == "MOLECULE":
             res["editable"] = [e for e in res.get("editable") or [] if e != KMESH]
             f["hint"] = "a molecule has no k points"
@@ -1303,6 +2190,13 @@ def module_form(inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, pkey
            "settings": raw, "module": norm["mode"], "describe": E.describe(norm), "modes": modes,
            "defaults": meta["defaults"], "toldee": E.QHA_TOLDEE if calc == "QHA" else E.MODULE_TOLDEE,
            "form": [], "soc_group": None}
+    # the module's settings as Calculation Setup's form draws them (PX-F2): setup.module_form, without what is not a
+    # workflow step's setting (RESTART continues one run from its own info file; the step's folder is the workflow's)
+    from . import setup as gui_setup
+    doc = gui_setup.module_form(calc, meta)
+    doc["host"] = WORKFLOW_HOST
+    doc["fields"] = [f for f in doc.get("fields") or [] if f.get("key") not in ("restart", "output_dir")]
+    out["optionform"] = doc
     ck = ("wf-module", hashlib.sha256(pdeck.encode()).hexdigest(), calc, json.dumps(raw, sort_keys=True),
           clirun.cli_hash())
     hit = cache_get(ck)
@@ -1505,6 +2399,8 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
         warnings.append("No SLURM here: the preview uses default cluster limits")
     penv = dict(env)
     penv["PATH"] = f"{shim_dir}{os.pathsep}{env.get('PATH', '')}"
+    # the preview never queues a job for real, as Submit's (the same variables: sub.preview_env)
+    penv.update(sub.preview_env(env, work, penv["PATH"], log_file))
     before = sub.listing(mirror)
     logs: List[str] = []
     code = 0
@@ -1516,7 +2412,7 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
     commands = [f"{'cd ' + shlex.quote(folder_rel) + ' && ' if folder_rel else ''}mace "
                 + " ".join(shlex.quote(a) for a in write_argv[:-1])]
     seq, _ = draft_sequence(draft)
-    n = len(inp.materials)
+    n = len(dict.fromkeys(inp.materials))          # two decks of one material are one structure
     title = (f"{str(draft.get('label') or '').strip() or 'workflow'}: {' → '.join(seq)} for "
              f"{n} structure{'' if n == 1 else 's'}")
     result: Dict[str, Any] = {"folder_rel": folder_rel, "inputs": inputs_view(st, inp), "warnings": warnings,
@@ -1539,6 +2435,11 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
         plan_file = Path(w["plan_file"])
         result["plan"] = {"rel": sub._rel(root, Path(_unmirror(plan_file, mirror, root))),
                           "text": _unmirror(plan_file.read_text(), mirror, root)}
+        plan_data = parse_json(plan_file.read_text())
+        if isinstance(plan_data, dict) and plan_data.get("magnetic"):
+            # the job count the spec check prints for several orderings (mace.magnetic.workflow.count)
+            from mace.magnetic import workflow as mag_wf
+            result["magnetic_jobs"] = mag_wf.count(plan_data)
         result["launch"] = [_unmirror(a, mirror, root) for a in launch]
         commands.append(_display([_unmirror(a, mirror, root) for a in launch], folder))
         # 2. the launch: the first step "submitted" through the recording shim
@@ -1558,7 +2459,7 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
     for c in calls:
         c["argv"] = [_unmirror(a, mirror, root) for a in c["argv"]]
         c["cwd"] = _unmirror(c.get("cwd", ""), mirror, root)
-    sbatches = [c for c in calls if c["tool"] == "sbatch" and c.get("intercepted")]
+    sbatches = [c for c in calls if c["tool"] in sub.SUBMIT_TOOLS and c.get("intercepted")]
     from mace.submission.job_array import read_manifest
     for c in sbatches:
         text = c.get("script_text") or ""
@@ -1636,8 +2537,7 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
             if pj.get("problems"):
                 warnings.extend(f"Projection: {p}" for p in pj["problems"])
         else:
-            warnings.append("The later steps could not be projected: "
-                            + ((pj or {}).get("error") if isinstance(pj, dict) else (pr.stderr or "").strip()[-300:]))
+            warnings.append("The later steps could not be previewed: " + projection_failure(pj, pr.stderr))
     log = "\n".join(logs).replace(str(mirror) + os.sep, "").replace(str(mirror), ".")
     result["cli_log"] = log[-8000:]
     result["code"] = code

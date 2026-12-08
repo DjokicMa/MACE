@@ -13,7 +13,7 @@ import { fuzzyScore } from "./rank.js";
 export { fuzzyScore };
 export const isMac = /Mac|iPhone|iPad/.test(globalThis.navigator ? navigator.platform : "");
 
-/** id -> {id, title, category, icon, keys[], defaultKeys[], when, run, checked, enabled, later, aliases, reason} */
+/** id -> {id, title, category, icon, keys[], defaultKeys[], when, keyWhen, run, checked, enabled, later, aliases, reason} */
 export const registry = new Map();
 /** Menu mnemonics (Alt+F opens File): bound like commands, in the chord index
  * and the conflict check, but not commands (not in the palette or registry). */
@@ -29,6 +29,9 @@ export function register(cmd) {
   const c = { category: "", aliases: [], palette: true, ...cmd,
     defaultKeys: Object.freeze([...keys]), keys: [...keys], chords: keys.map(parseChord),
     whenFn: compileWhen(cmd.when) };
+  // keyWhen: the context the keys need, apart from `when` (the menus, the palette and the run): the key path is
+  // given this view of the command, whose `when` is keyWhen (lookup below)
+  if (cmd.keyWhen) c.keyView = Object.create(c, { when: { value: cmd.keyWhen }, whenFn: { value: compileWhen(cmd.keyWhen) } });
   registry.set(cmd.id, c);
   indexDirty = true;
   return c;
@@ -302,15 +305,17 @@ export function whensOverlap(w1, w2) {
 export function conflicts(chordText, when = null, exceptId = null) {
   const id = chordId(chordText);
   ensureIndex();
-  return (byChord.get(id) || []).filter((c) => c.id !== exceptId && whensOverlap(when, c.when)).map((c) => c.id);
+  return (byChord.get(id) || []).filter((c) => c.id !== exceptId && whensOverlap(when, keyContext(c))).map((c) => c.id);
 }
+/* Where a command's keys act: its keyWhen, else its when. */
+export const keyContext = (c) => c.keyWhen || c.when;
 /** Every pair of default-bound commands sharing a chord in overlapping contexts. */
 export function allConflicts() {
   ensureIndex();
   const out = [];
   for (const [id, list] of byChord) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      if (whensOverlap(list[i].when, list[j].when)) out.push([id, list[i].id, list[j].id]);
+      if (whensOverlap(keyContext(list[i]), keyContext(list[j]))) out.push([id, list[i].id, list[j].id]);
     }
   }
   return out;
@@ -395,7 +400,9 @@ function ensureIndex() {
   }
   indexDirty = false;
 }
-/** The (command, chord) pairs a key event matches, commands before mnemonics. */
+/** The (command, chord) pairs a key event matches, commands before mnemonics. A command with keyWhen comes as
+ * its key view (`when` = keyWhen), so the key is tested against the key's context; running it by its id
+ * reads the registry's own command. */
 export function lookup(e) {
   ensureIndex();
   const out = [];
@@ -403,7 +410,7 @@ export function lookup(e) {
   for (const k of [e.code, e.key]) {
     for (const hit of byKey.get(k) || []) {
       if (seen.has(hit) || !matches(hit.chord, e)) continue;
-      seen.add(hit); out.push(hit);
+      seen.add(hit); out.push(hit.cmd.keyView ? { cmd: hit.cmd.keyView, chord: hit.chord } : hit);
     }
   }
   return out.sort((a, b) => (a.cmd.pseudo === true) - (b.cmd.pseudo === true));

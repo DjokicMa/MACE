@@ -10,6 +10,22 @@ import { THEMES, THEME_GROUPS } from "./themes.js";
 const themeMenu = () => THEME_GROUPS.flatMap((g, n) => [...(n ? ["-"] : []), { head: g.label },
   ...THEMES.filter((t) => t.group === g.id).map((t) => `view.theme.${t.id}`)]);
 
+/** The Builder's part of the Build menu ({items, retry?}), set by js/lazy/builder_manifest.js. An open Build menu
+ * is drawn again when the builders arrive or cannot be listed (a change of state only); that redraw reads the items
+ * with retry off, so it never asks for the manifest itself (an open of the menu does). */
+let builderMenu = null;
+const menuState = (m) => (!m ? "loading" : m.items.length === 1 && m.items[0].disabled ? "failed" : "listed");
+export function setBuilderMenu(menu) {
+  const was = menuState(builderMenu);
+  builderMenu = menu;
+  if (was === menuState(menu)) return;
+  import("./menus.js").then((mod) => {
+    const keep = builderMenu;
+    builderMenu = keep && { ...keep, retry: false };
+    try { mod.refreshOpen(); } finally { builderMenu = keep; }
+  });
+}
+
 export function registerAll(S) {
   // owner: what the command arrives with, e.g. "arrives with the Calculation Setup panel"
   const later = (id, title, category, keys = [], icon = "", owner = "", extra = {}) =>
@@ -32,14 +48,16 @@ export function registerAll(S) {
   const notHere = (c) => (c.docKind === "trajectory" ? CMP_NO : c.docKind === "volume" ? VOL_MOLECULE : c.freqOffGamma ? OFF_GAMMA : "Needs a structure");
   const needsRange = { when: "docKind == structure|freq && !freqOffGamma || docKind == volume && !volNonPeriodic", reason: notHere };
   // 1.1.6: whole cells (n1×n2×n3) the optimization view repeats too; a fractional range stays the other views'
-  const CELLS_ONLY = "The optimization view repeats whole cells: Display Range › N × M × L…";
+  const CELLS_ONLY = "The optimization view repeats whole cells: Display Range › N × M × L… (whole cells)";
   const needsCells = { when: "docKind == structure|trajectory|freq && !freqOffGamma || docKind == volume && !volNonPeriodic",
     reason: (c) => (c.docKind === "trajectory" ? CELLS_ONLY : notHere(c)) };
   const needsFrac = { ...needsRange, reason: (c) => (c.docKind === "trajectory" ? CELLS_ONLY : notHere(c)) };
   const needsLabels = { when: "docKind == structure|freq|volume", reason: notHere };
   // Phase 3: the work is in js/editor (loaded with the first structure); S.ed runs it
   const ed = (id) => (c, a) => S.ed(id, a);
-  const editable = (extra = "") => ({ when: `docEditable${extra}`, reason: (c) => S.editReason(c) });
+  // an editable structure with nothing selected says what is missing (S.editReason has nothing to say then)
+  const editable = (extra = "") => ({ when: `docEditable${extra}`,
+    reason: (c) => S.editReason(c) || (/hasSelection/.test(extra) && !c.hasSelection ? "Select atoms first" : "") });
   // Sym mode (1.1.6): slabs, polymers and molecules edit, in P1 only (spglib's space groups are 3D)
   const sym3d = { when: "docEditable && doc3d", reason: (c) => S.editReason(c) || "Symmetry-aware editing needs a 3D crystal; slabs, polymers and molecules edit in P1" };
   const selecting = { when: "docKind == structure", reason: (c) => (c.docKind === "trajectory" ? "Trajectories are view-only. Use Edit This Step" : "Needs a structure") };
@@ -65,6 +83,9 @@ export function registerAll(S) {
     tipTitle: () => (S.dirty() ? "Save (modified)" : "Save"), desc: "A CIF in place (keeping a .bak), anything else as a new CIF", run: ed("file.save") });
   register({ id: "file.saveAs", title: "Save As…", category: "File", keys: ["Mod+Shift+S"], ...saveable,
     desc: "CIF (every atom or symmetrized), POSCAR or XYZ, in the served folder", run: (c, a) => S.ed("file.saveAs", a) });
+  register({ id: "file.saveMagneticCif", title: "Save Structure as Magnetic CIF…", category: "File",
+    enabled: () => !S.magneticCifReason(), reason: () => S.magneticCifReason(),
+    desc: "The structure and its starting spins; an input's other settings are not saved", run: () => S.saveAsMagneticCif() });
   register({ id: "file.saveAll", title: "Save All", category: "File", keys: ["Mod+Alt+S"], icon: "save-all",
     when: "anyDirty", reason: "Nothing is modified", run: () => S.saveAll() });
   register({ id: "file.revert", title: "Revert File", category: "File", when: "docKind == structure && docDirty && docHasPath",
@@ -76,12 +97,13 @@ export function registerAll(S) {
   register({ id: "file.exportLegendOpen", title: "Export Element Legend of All Open Documents…", category: "File", icon: "list",
     aliases: ["legend", "element legend"], enabled: () => S.openStructureCount() > 0, reason: "No structure is open",
     desc: "The union of the elements of every open structure", run: () => S.legendOpenDocs() });
+  // kinds (the Explorer's right-click menu, below): structure files only
   register({ id: "explorer.legend", title: "Export Element Legend…", category: "Explorer", icon: "list",
-    enabled: (c) => !!(c.args && (c.args.dir !== undefined || S.pathOf(c.args))), reason: "Right-click structure files or a folder in the Explorer",
+    kinds: ["cif", "d12", "out", "xyz", "poscar"], enabled: (c) => !!(c.args && (c.args.dir !== undefined || S.pathOf(c.args))), reason: "Right-click structure files or a folder in the Explorer",
     desc: "The elements of the selected files (or the folder's structures)", run: (c, a) => S.legendExplorer(a) });
   // 1.1.6: one Structure Analysis tool on many files, a few at a time (lazy/analysis_batch.js; mace analyze <tool> FILE... --csv)
   register({ id: "explorer.analyze", title: "Analyze Structures…", category: "Explorer", icon: "flask-conical",
-    enabled: () => S.structureFiles().length > 0, reason: "No structure files in the folder",
+    kinds: ["cif", "d12", "out", "xyz", "poscar"], enabled: () => S.structureFiles().length > 0, reason: "No structure files in the folder",
     desc: "Porosity, powder pattern, topology, ... on every selected structure, with a summary in the Analysis tab",
     run: (c, a) => S.analyzeStructures(a) });
   register({ id: "file.exportImage", title: "Export Image…", category: "File", keys: ["Mod+Shift+X"], icon: "image",
@@ -103,7 +125,27 @@ export function registerAll(S) {
     ["extXYZ", "extXYZ", "extxyz", "p1", "Extended XYZ: with the cell"]].forEach(([k, t, fmt, mode, what]) =>
     register({ id: `file.export.${k}`, title: t, category: "File: Export Structure", icon: "download", ...saveable,
       when: "docKind == structure", desc: `${what}. ${dl}`, run: () => S.exportStructure(fmt, mode) }));
-  later("file.export.QE", "Quantum ESPRESSO Input", "File: Export Structure", [], "", "needs the Quantum ESPRESSO backend");
+  // another code's input from the open structure: Calculation Setup with that code, which writes the input (one route,
+  // round 67), grayed with the Code row's reason where that code cannot set the structure up (setup/codes?path)
+  const structureCodes = {};
+  const codeReason = (code, c) => {
+    const p = S.activePath();
+    if (!p || !/\.cif$/i.test(p) || c.docDirty) return "";            // Setup itself says why, once it is open
+    if (!(p in structureCodes)) {
+      structureCodes[p] = null;
+      window.MACE.api(`setup/codes?path=${encodeURIComponent(p)}`).then((r) => { structureCodes[p] = r.codes || []; S.refresh(); },
+        () => { delete structureCodes[p]; });
+      return "";
+    }
+    const row = (structureCodes[p] || []).find((x) => x.name === code);
+    return row && !row.offered ? row.reason || `${row.product_name || code} cannot set this structure up` : "";
+  };
+  // listed in the Calculation menu (they open Setup, they download nothing); the ids keep their first name
+  [["QE", "qe", "Quantum ESPRESSO", "pw.x"], ["LAMMPS", "lammps", "LAMMPS", "lmp"]].forEach(([k, code, product, alias]) =>
+    register({ id: `file.export.${k}`, title: `Set Up ${product} Input…`, category: "Calculation", icon: "flask-conical",
+      aliases: [alias, `${product.toLowerCase()} input`], when: "docKind == structure", enabled: (c) => !codeReason(code, c),
+      reason: (c) => (c.docKind !== "structure" ? "Needs a structure" : codeReason(code, c)),
+      desc: `Calculation Setup with ${product} picked: it writes the input into the served folder`, run: () => S.run("calc.setup", { code }) }));
   register({ id: "file.copyImage", title: "Copy Image to Clipboard", category: "File", keys: ["Mod+Shift+C"], icon: "copy",
     when: "docKind == structure|volume", reason: "Needs a structure or a volume", run: () => S.copyImage() });
   register({ id: "file.closeTab", title: "Close Tab", category: "File", keys: ["Alt+W"], icon: "x",
@@ -150,18 +192,24 @@ export function registerAll(S) {
     when: "docKind == structure && hasSelection && !inputFocus && !textSelected", reason: "Select atoms first",
     desc: "The selected atoms as an XYZ block: fractional and Cartesian", run: ed("edit.copy") });
   // Mod+V goes to the browser's paste event (no prompt); the menu and palette read the clipboard
+  // with no document, File › Import from Clipboard… makes a new structure from the clipboard
   register({ id: "edit.paste", title: "Paste", category: "Edit", keys: ["Mod+V"], icon: "clipboard-paste",
-    when: "!inputFocus", reason: "A text field has focus", desc: "Copied atoms into the structure, or any structure text as a new tab",
+    when: "hasDoc && !inputFocus", reason: (c) => (!c.hasDoc ? "Needs a structure" : "A text field has focus"), desc: "Copied atoms into the structure, or any structure text as a new tab",
     run: async () => { const t = await S.readClipboard(); return S.pasteText(t); } });
   register({ id: "edit.duplicate", title: "Duplicate", category: "Edit", keys: ["Mod+D"], icon: "",
     ...editable(" && hasSelection"), desc: "Copies of the selected atoms, one step to the right, then grabbed", run: ed("edit.duplicate") });
+  // with the Explorer focused, Delete is the Explorer's Move to Trash (explorer.trashFocused)
   register({ id: "edit.delete", title: "Delete", category: "Edit", keys: ["Delete", "Backspace"], icon: "trash-2",
-    ...editable(" && hasSelection"), run: ed("edit.delete") });
+    ...editable(" && hasSelection && !explorerFocus"), run: ed("edit.delete") });
   // E with a selection opens the element picker; without one it arms the Replace tool;
   // in the Add Atom tool it edits the element to add (tool.addElement)
   register({ id: "edit.replaceElement", title: "Replace Element…", category: "Edit", keys: ["E"], icon: "replace-atom",
     when: "docEditable && hasSelection && tool != add", reason: (c) => S.editReason(c) || (c.tool === "add" ? "E edits the element to add in the Add Atom tool" : "Select atoms first"),
     run: ed("edit.replaceElement") });
+  // Calculation Setup's Magnetic order, Custom: the selected atoms' starting moments times -1 (setup/magnetic.js)
+  register({ id: "magnetic.flipSelected", title: "Flip Spin of Selected Atoms", category: "Edit", keys: ["Shift+F"],
+    when: "setupOpen && hasSelection && docKind == structure", reason: (c) => (c.setupOpen ? "Select atoms first" : "Open Calculation Setup first"),
+    run: ed("magnetic.flipSelected") });
   // Mod+Shift+T (the spec's choice) reopens a closed tab in Firefox and Chrome: reserved
   register({ id: "edit.setCoordinates", title: "Set Coordinates…", category: "Edit", keys: ["Mod+Shift+U"], icon: "crosshair",
     ...editable(" && hasSelection"), run: () => S.lazyDialog("coords_dialog", "open") });
@@ -196,9 +244,10 @@ export function registerAll(S) {
     keys: ["Alt+]"], ...needsView, run: () => S.rotateView("z", -90) });
   // 15° turns with the arrow keys (Shift: 1°) while the viewport has focus; with an angle snap
   // (Settings › Viewport) the snap's step instead of 15°
+  // keyWhen (commands.js): the keys only while the 3D view has the focus; the palette runs them from anywhere
   [["Left", "y", -1], ["Right", "y", 1], ["Up", "x", -1], ["Down", "x", 1]].forEach(([d, axis, sign]) =>
     register({ id: `view.rotate15${d}`, title: `Rotate ${d} (15° or the Angle Snap)`, category: "View", keys: [d, `Shift+${d}`],
-      when: `${view3D} && viewportFocus`, reason: "Needs a structure", desc: "15°, or the angle snap's step when one is on. Shift: 1°",
+      when: view3D, keyWhen: `${view3D} && viewportFocus`, reason: "Needs a structure", desc: "15°, or the angle snap's step when one is on. Shift: 1°",
       run: (c, a) => S.rotateView(axis, sign * (a && a.chord && a.chord.startsWith("Shift+") ? 1 : S.rotateStep())) }));
   // Settings › Viewport › Rotation and Angle snap (the toolbar's Rotation ▾ menu), and the snap to the nearest axis
   [["free", "Free (Trackball)"], ["axes", "Turntable"]].forEach(([m, t]) => register({ id: `view.rotation.${m}`,
@@ -220,9 +269,9 @@ export function registerAll(S) {
     desc: "Look along the nearest of a, b, c, a*, b*, c* and x, y, z, with the nearest axis across it as up",
     run: () => S.snapNearestAxis() });
   register({ id: "view.zoomIn3D", title: "Zoom In", category: "View", keys: ["+"], icon: "zoom-in",
-    when: `${view3D} && viewportFocus`, reason: "Needs a structure", run: () => S.zoomView(1.25) });
+    when: view3D, keyWhen: `${view3D} && viewportFocus`, reason: "Needs a structure", run: () => S.zoomView(1.25) });
   register({ id: "view.zoomOut3D", title: "Zoom Out", category: "View", keys: ["-"], icon: "zoom-out",
-    when: `${view3D} && viewportFocus`, reason: "Needs a structure", run: () => S.zoomView(0.8) });
+    when: view3D, keyWhen: `${view3D} && viewportFocus`, reason: "Needs a structure", run: () => S.zoomView(0.8) });
   register({ id: "view.reset", title: "Reset View", category: "View", keys: ["Home"], icon: "house",
     ...needsView, run: () => S.resetView() });
   register({ id: "view.frameSelection", title: "Frame Selection", category: "View", keys: ["F"], icon: "scan-search",
@@ -269,20 +318,22 @@ export function registerAll(S) {
     menuTitle: t, category: "View", radio: true, ...needsCells,
     checked: () => S.range() === n, run: () => S.setRange(n) }));
   // 1.1.6: any n1×n2×n3 (js/cells_picker.js), in the structure, optimization, mode and volume views
-  register({ id: "view.rangeCells", title: "Display Range N × M × L…", menuTitle: "N × M × L…", category: "View", radio: true,
+  // the menu entries say how the two differ (whole cells, or a fractional range of each axis)
+  register({ id: "view.rangeCells", title: "Display Range N × M × L…", menuTitle: "N × M × L… (whole cells)", category: "View", radio: true,
     ...needsCells, icon: "supercell", aliases: ["supercell view", "repeat cells", "nxmxl", "2x2x1", "cells"],
     desc: "How many cells the view draws along a, b and c (1 to 10 each); the structure does not change",
     checked: () => S.range() === 0 && S.rangeIsCells(), run: () => S.cellsDialog() });
-  register({ id: "view.rangeCustom", title: "Display Range Custom…", menuTitle: "Custom…", category: "View", radio: true,
+  register({ id: "view.rangeCustom", title: "Display Range Custom…", menuTitle: "Custom Range… (fractions)", category: "View", radio: true,
     ...needsFrac, checked: () => S.range() === 0 && !S.rangeIsCells(), run: () => S.lazyDialog("cell_dialog", "openRangeCustom") });
   register({ id: "view.rangeCycle", title: "Cycle Display Range", category: "View", keys: ["Shift+R"], icon: "supercell",
     ...needsCells, tipTitle: () => `Display range ${S.rangeText()}`,
     run: () => S.setRange(S.range() >= 3 || S.range() === 0 ? 1 : S.range() + 1) });
   // Alt+1..4 only while the viewport has focus (spec §1.3): elsewhere Linux
-  // browsers switch tabs with them, which the shell keeps from happening
+  // browsers switch tabs with them, which the shell keeps from happening. The
+  // menu and the palette set the style from anywhere (a menu takes the focus)
   [["ballstick", "Ball and Stick", "Alt+1"], ["spacefill", "Space-Filling", "Alt+2"], ["stick", "Sticks", "Alt+3"],
     ["wireframe", "Wireframe", "Alt+4"]].forEach(([v, t, k]) => register({ id: `view.style.${v}`, title: `Style: ${t}`,
-    menuTitle: t, category: "View", keys: [k], radio: true, when: `${view3D} && viewportFocus`, reason: "Needs a structure",
+    menuTitle: t, category: "View", keys: [k], radio: true, when: view3D, keyWhen: `${view3D} && viewportFocus`, reason: "Needs a structure",
     checked: () => S.style() === v, run: () => S.setStyle(v) }));
   register({ id: "view.explorer", title: "Explorer", category: "View", keys: ["Mod+B"], icon: "panel-left",
     checked: () => S.panelShown("explorer"), run: () => S.togglePanel("explorer") });
@@ -392,7 +443,7 @@ export function registerAll(S) {
   // Mod+1 (the spec's key) is Ctrl+1, browser tab 1, on the reserved list: the spec's own fallback
   register({ id: "view.focusViewport", title: "Focus Viewport", category: "View", keys: ["Mod+Alt+1"], run: () => S.focusRegion("viewport") });
   register({ id: "view.focusInspector", title: "Focus Inspector", category: "View", keys: ["Mod+Shift+I"], run: () => S.focusRegion("inspector") });
-  register({ id: "view.database", title: "Database View", category: "View", keys: ["Mod+Shift+D"], icon: "database",
+  register({ id: "view.database", title: "Database", category: "View", keys: ["Mod+Shift+D"], icon: "database",
     when: "hasDb", reason: "No materials.db in this folder", run: () => S.openDb() });
   register({ id: "view.tasks", title: "Tasks", category: "View", keys: ["Mod+Shift+Y"], icon: "list-checks", run: () => S.showBottom("tasks") });
   register({ id: "view.cluster", title: "Cluster", category: "View", icon: "activity",
@@ -419,6 +470,12 @@ export function registerAll(S) {
   register({ id: "traj.play", title: "Play / Pause", category: "Trajectory", keys: ["Space"], icon: "play",
     when: "trajSteps >= 2 && !controlFocus", reason: "Needs an optimization with steps", checked: () => S.trajPlaying(),
     run: () => S.trajPlay() });
+  // a trajectory's Go to field (a dump or an extended XYZ; a CRYSTAL run has none)
+  register({ id: "traj.goto", title: "Go to Step…", category: "Trajectory", when: "trajSteps >= 2 && docKind == trajectory && docFileKind != out",
+    reason: "Needs an optimization with steps", desc: "A frame or a timestep of the trajectory on screen",
+    run: () => { const b = document.getElementById("o-goto"); if (b && b.offsetParent) { b.focus(); b.select(); } } });
+  register({ id: "traj.reference", title: "Compare with This Step", category: "Trajectory", when: "trajSteps >= 2 && trajDump",
+    reason: "Needs an optimization with steps", desc: "The shown frame becomes the reference the comparison looks use", run: () => window.MACE.trajReference() });
   register({ id: "traj.overlay", title: "Next Comparison Look", aliases: ["overlay", "side by side", "two-tone", "displacement map"], category: "Trajectory", keys: ["Mod+Alt+O"], icon: "layers",
     when: "docKind == trajectory", reason: "Needs an optimization", run: () => S.trajLayout() });
   register({ id: "traj.editStep", title: "Edit This Step", category: "Trajectory", icon: "move",
@@ -426,8 +483,8 @@ export function registerAll(S) {
     run: () => S.editStep() });
 
   /* ---------------- Select */
-  // Mod+A in a field selects its text, as usual
-  register({ id: "select.all", title: "Select All", category: "Select", keys: ["Mod+A"], when: "docKind == structure && !inputFocus",
+  // Mod+A in a field selects its text, as usual; in the Explorer it picks every listed file (explorer.selectAll)
+  register({ id: "select.all", title: "Select All", category: "Select", keys: ["Mod+A"], when: "docKind == structure && !inputFocus && !explorerFocus",
     reason: selecting.reason, run: ed("select.all") });
   register({ id: "select.none", title: "Select None", category: "Select", keys: ["Mod+Alt+A"], when: "docKind == structure && hasSelection",
     reason: (c) => (c.docKind !== "structure" ? selecting.reason(c) : "Nothing is selected"), run: ed("select.none") });
@@ -474,7 +531,8 @@ export function registerAll(S) {
     desc: "In a supercell sized so defect images are at least Settings › Defect image distance apart",
     run: () => S.builder("defect_dialog", "open", { tab: d.toLowerCase() }) }));
   register({ id: "build.transform", title: "Transform Cell…", category: "Build", icon: "unit-cell", ...builderDoc,
-    aliases: ["primitive", "conventional", "niggli", "standardize"], desc: "Primitive, conventional or Niggli-reduced cell",
+    aliases: ["primitive", "conventional", "niggli", "standardize", "setting", "origin", "axes"],
+    desc: "Primitive, conventional or Niggli-reduced cell; another setting or origin",
     run: (c, a) => S.builder("transform_dialog", "open", a || {}) });
   register({ id: "build.symmetrize", title: "Symmetrize…", category: "Build", icon: "symmetry", ...builderDoc,
     aliases: ["refine", "tolerance", "symprec"], desc: "The space group at each tolerance; refine at the one you pick",
@@ -496,6 +554,45 @@ export function registerAll(S) {
     desc: "Edits act on whole symmetry orbits", checked: () => S.symMode() === "sym", run: ed("build.symModeSym") });
   register({ id: "build.editStructure", title: "Start Editing", category: "Build", icon: "move", aliases: ["open in structure editor"],
     ...editable(), desc: "Edit this structure in place (the first edit does this too)", run: () => S.openEditor() });
+  // the Builder's kinds (js/lazy/builder_manifest.js): their commands and Build submenus once the kind
+  // manifest has arrived. It is asked for once the page has painted (BK87), at idle, or when the Build menu is
+  // opened; a read of the menu before the paint (the menu bar, a test hook) shows "Loading the builders…".
+  // Painted is the first of: a paint entry; two frames while visible where no entry will come (no paint timing,
+  // or a page loaded or put in the background before it painted; on a visible page a frame can come before its
+  // first paint's time); the first pointer or key press (a menu opened by the user); 3 s after load. So the
+  // builders never wait on one event, whatever order the page loads in.
+  const buildMenu = MENUS.find((m) => m.label === "Build"), buildFixed = buildMenu.items;
+  const loadBuilders = () => S.builder("builder_manifest", "install").catch(() => {});
+  let painted = false, timing = false, counting = false, frames = 0;
+  const onPaint = () => {
+    if (painted) return;
+    painted = true;
+    const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f, 0));
+    idle(() => { if (!builderMenu) loadBuilders(); });
+  };
+  try {
+    new PerformanceObserver((l, o) => { if (l.getEntries().length) { o.disconnect(); onPaint(); } }).observe({ type: "paint", buffered: true });
+    timing = (PerformanceObserver.supportedEntryTypes || []).includes("paint");
+  } catch (e) { /* no paint timing: the other signals */ }
+  const frame = () => {
+    if (painted) return;
+    if (document.visibilityState !== "visible") { counting = false; return; }
+    if (++frames >= 2) onPaint(); else requestAnimationFrame(frame);
+  };
+  const count = () => { if (!painted && !counting) { counting = true; frames = 0; requestAnimationFrame(frame); } };
+  if (!timing || document.visibilityState !== "visible") count();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") count(); });
+  for (const t of ["pointerdown", "keydown"]) addEventListener(t, onPaint, { capture: true, once: true });
+  const late = () => setTimeout(onPaint, 3000);
+  if (document.readyState === "complete") late(); else addEventListener("load", late, { once: true });
+  // the kinds in one Builder submenu once they are listed (the Build menu stays short); until then, or when they could
+  // not be listed, the one grayed row that says so
+  Object.defineProperty(buildMenu, "items", { get: () => {
+    if (painted && (!builderMenu || builderMenu.retry)) loadBuilders();
+    const listed = builderMenu && !(builderMenu.items.length === 1 && builderMenu.items[0].disabled);
+    return [...buildFixed, "-", ...(listed ? [{ label: "Builder", icon: "boxes", sub: builderMenu.items }]
+      : builderMenu ? builderMenu.items : [{ label: "Loading the builders…", disabled: true, run: () => {} }])];
+  } });
 
   /* ---------------- Tools */
   const TOOLS = [["select", "Select", "V", "mouse-pointer-2", "Click an atom; Shift-click or drag to add"],
@@ -509,10 +606,13 @@ export function registerAll(S) {
   // volume and orbital views turn by dragging and with View › Rotate 90° (1.1.6: it was offered there and did nothing)
   const ROTATE_REASON = (c) => (/^(trajectory|freq|volume)$/.test(c.docKind || "")
     ? "Rotate works in a structure document; drag to turn this view, or use View › Rotate 90° (Alt+arrows)" : "Needs a structure");
+  // Replace paints atoms one by one, so it is off while atoms are selected (E replaces those) and in the Add Atom tool
+  const REPLACE_REASON = (c) => S.editReason(c) || (c.hasSelection ? "Clear the selection to paint, or press E to replace the selected atoms"
+    : c.tool === "add" ? "E edits the element to add in the Add Atom tool" : "");
   TOOLS.forEach(([t, title, key, ic, desc]) => register({ id: `tool.${t}`, title: `${title} Tool`, menuTitle: title,
     category: "Tools", keys: [key], icon: ic, desc, radio: true,
-    when: t === "replace" ? "!hasSelection && tool != add" : t === "measure" || t === "rotate" ? "docKind == structure" : EDIT_TOOLS.has(t) ? "docEditable" : undefined,
-    reason: EDIT_TOOLS.has(t) ? (c) => S.editReason(c) || "Select atoms first" : t === "rotate" ? ROTATE_REASON : undefined,
+    when: t === "replace" ? "docEditable && !hasSelection && tool != add" : t === "measure" || t === "rotate" ? "docKind == structure" : EDIT_TOOLS.has(t) ? "docEditable" : undefined,
+    reason: t === "replace" ? REPLACE_REASON : EDIT_TOOLS.has(t) ? (c) => S.editReason(c) || "Select atoms first" : t === "rotate" ? ROTATE_REASON : undefined,
     checked: () => S.tool() === t, run: t === "move" ? ed("tool.move") : () => S.setTool(t) }));
   register({ id: "tool.addElement", title: "Add Atom: Element…", category: "Tools", keys: ["E"], icon: "atom",
     when: "tool == add", reason: "Needs the Add Atom tool", desc: "Type the element to add; Enter goes back to the viewport",
@@ -544,14 +644,21 @@ export function registerAll(S) {
     run: () => S.settingsDialog("mlip") });
   register({ id: "calc.setup", title: "Calculation Setup…", category: "Calculation", keys: ["Mod+Shift+R"], icon: "flask-conical",
     aliases: ["deck", "d12", "cif2d12", "opt2d12", "opt2d3", "band", "doss", "freq"], checked: () => S.setupOpen(),
-    desc: "The CLI's own questions as a form; the deck it writes, previewed", run: (c, a) => S.toggleSetup(a && a.open ? true : undefined) });
-  register({ id: "calc.preview", title: "Preview Deck", category: "Calculation", keys: ["Mod+Enter"], icon: "file-text",
+    desc: "Set up a calculation for this structure or run",
+    // {code}: Setup with that code picked (Calculation › Code ›; setup/panel.js openWithCode)
+    run: (c, a) => (a && a.code ? setupWithCode(a.code) : S.toggleSetup(a && a.open ? true : undefined)) });
+  setupWithCode = async (code) => {
+    const m = await import("./setup/panel.js");
+    if (m.openWithCode) m.openWithCode(code);
+    S.toggleSetup(true);
+  };
+  register({ id: "calc.preview", title: "Preview Input", category: "Calculation", keys: ["Mod+Enter"], icon: "file-text",
     ...inSetup, desc: "The deck the printed command writes from these settings", run: () => S.previewDeck() });
   register({ id: "calc.saveJson", title: "Save Settings JSON…", category: "Calculation", keys: ["Mod+Alt+J"], icon: "save",
     ...inSetup, run: () => S.saveJson() });
-  register({ id: "calc.preflight", title: "Run Preflight (TESTPDIM)", category: "Calculation", icon: "list-checks",
+  register({ id: "calc.preflight", title: "Run Preflight", category: "Calculation", icon: "list-checks",
     when: "setupOpen && setupHasDeck", reason: (c) => (!c.setupOpen ? "Open Calculation Setup first" : "Preview a deck first"),
-    aliases: ["testpdim", "check deck"], run: () => S.preflight() });
+    aliases: ["testpdim", "check deck"], desc: "mace preflight on the previewed input; CRYSTAL23: TESTPDIM", run: () => S.preflight() });
   register({ id: "calc.copyCli", title: "Copy CLI Command", category: "Calculation", keys: ["Mod+Alt+C"], icon: "terminal",
     ...inSetup, aliases: ["command line", "mace convert", "mace opt2d12"], run: () => S.copyCli() });
   register({ id: "calc.exampleConfig", title: "Open Example Config…", category: "Calculation", icon: "file-json",
@@ -563,7 +670,7 @@ export function registerAll(S) {
     aliases: ["defaults", "parent's settings"], desc: "Back to the CLI's defaults (a follow-up: the parent's), one undo step", run: () => S.resetSettings() });
   // Submit, Run on This Node and Batch Setup (PLAN_submit T10): each opens its dialog or document;
   // nothing is submitted without the dialog's own Submit click, and no default shortcut is bound
-  const deckArgs = { enabled: (c) => S.submitTargets(c.args).length > 0, reason: "Pick a deck (.d12 or .d3) or a folder of decks" };
+  const deckArgs = { enabled: (c) => S.submitTargets(c.args).length > 0, reason: "Pick an input (.d12, .d3, .pwi, .lmp) or a folder" };
   register({ id: "calc.submit", title: "Submit…", category: "Calculation", icon: "play", ...deckArgs,
     aliases: ["sbatch", "mace submit", "slurm", "job array"], desc: "mace submit, previewed exactly; you confirm before anything is submitted",
     run: (c, a) => S.submit(a) });
@@ -594,19 +701,42 @@ export function registerAll(S) {
     run: (c, a) => S.batch(a) });
 
   /* ---------------- Analysis */
+  // whose band or DOS file it is: the side panels' rule (mace/gui/related.py find, through /api/related), asked for
+  // each band (DOS) file that rule could tie to the open file: in its folder, a folder inside it, or a folder beside
+  // it. Offered when the rule names the open file as the run; another run's file, or one the rule cannot settle,
+  // is not. Asked once per open file and file list; until the answers come the entry stays grayed
+  const OWN_RUNS = new Map();
+  const parentDir = (d) => (d.includes("/") ? d.slice(0, d.lastIndexOf("/")) : d ? "" : null);
+  const ownData = (kind) => {
+    const a = S.activePath(), M = window.MACE, files = (M && M.state.files) || [];
+    if (!a || !M) return "";
+    const key = `${kind}|${a}|${files.length}`;
+    if (OWN_RUNS.has(key)) return OWN_RUNS.get(key) || "";
+    if (OWN_RUNS.size > 200) OWN_RUNS.clear();
+    OWN_RUNS.set(key, null);
+    const dA = parentDir(a);
+    const near = (p) => { const d = parentDir(p); return d === dA || parentDir(d) === dA || (d !== "" && parentDir(d) === parentDir(dA)); };
+    const cands = files.filter((f) => f.kind === kind && near(f.path)).map((f) => f.path).slice(0, 40);
+    Promise.all(cands.map((p) => M.api(`related?path=${encodeURIComponent(p)}`)
+      .then((r) => (r && r.state === "found" && r.source === a ? p : null), () => null)))
+      .then((hits) => { const f = hits.find(Boolean) || null; OWN_RUNS.set(key, f); if (f) S.refresh(); });
+    return "";
+  };
   register({ id: "analysis.band", title: "Plot Band Structure", category: "Analysis", icon: "chart-line",
-    when: "hasBand", reason: "No BAND.DAT in this folder", run: () => S.openFirst("band") });
+    when: "hasBand", enabled: () => !!ownData("band"), reason: "Needs a finished band-structure run",
+    desc: "The band structure the open run wrote (its BAND.DAT)", run: () => S.openPath(ownData("band")) });
   register({ id: "analysis.dos", title: "Plot Density of States", category: "Analysis", icon: "activity",
-    when: "hasDos", reason: "No DOSS.DAT in this folder", run: () => S.openFirst("dos") });
+    when: "hasDos", enabled: () => !!ownData("dos"), reason: "Needs a finished density-of-states run",
+    desc: "The density of states the open run wrote (its DOSS.DAT)", run: () => S.openPath(ownData("dos")) });
   register({ id: "analysis.ir", title: "IR Spectrum", category: "Analysis", icon: "activity",
-    when: "hasIr || docFileKind == out && docHasIr || docIsFreq", reason: "No IRSPEC.DAT beside this output or in this folder, and no FREQ output open",
-    aliases: ["ir", "infrared", "irspec"], run: () => S.openSpectrum("ir") });
+    when: "hasIr || docFileKind == out && docHasIr || docIsFreq", reason: "Needs a finished frequency run with IR intensities",
+    desc: "The IRSPEC.DAT beside this output or in this folder, or the open FREQ output's modes", aliases: ["ir", "infrared", "irspec"], run: () => S.openSpectrum("ir") });
   register({ id: "analysis.raman", title: "Raman Spectrum", category: "Analysis", icon: "activity",
-    when: "hasRaman || docFileKind == out && docHasRaman || docIsFreq", reason: "No RAMSPEC.DAT beside this output or in this folder, and no FREQ output open",
-    aliases: ["raman", "ramspec", "polarized"], run: () => S.openSpectrum("raman") });
+    when: "hasRaman || docFileKind == out && docHasRaman || docIsFreq", reason: "Needs a finished frequency run with Raman intensities",
+    desc: "The RAMSPEC.DAT beside this output or in this folder, or the open FREQ output's modes", aliases: ["raman", "ramspec", "polarized"], run: () => S.openSpectrum("raman") });
   register({ id: "analysis.modes", title: "Vibrational Modes", category: "Analysis", icon: "waves",
-    when: "docFileKind == out && docIsFreq", reason: "Needs a FREQ .out with normal modes",
-    aliases: ["freq", "phonon", "normal modes", "animate", "imaginary"], run: () => S.openModes() });
+    when: "docFileKind == out && docIsFreq", reason: "Needs a finished frequency run with normal modes",
+    desc: "The normal modes of the open FREQ output (.out)", aliases: ["freq", "phonon", "normal modes", "animate", "imaginary"], run: () => S.openModes() });
   // 1.1.6: phonopy, mechanical properties and the transport relaxation time
   // (js/lazy/phonopy_dialog.js, elastic_dialog.js, tau_dialog.js; CLI: mace analyze phonopy | analyze elastic | tau).
   // Their decks are written in Calculation Setup (calc.mechanics, calc.phonopy below); these read the runs.
@@ -615,7 +745,7 @@ export function registerAll(S) {
     aliases: ["phonopy", "phonon dispersion", "force sets", "collect forces", "thermal properties", "mace analyze phonopy"],
     desc: "A displaced set's jobs, then its forces to phonon bands, DOS and thermal properties (the set: Calculation › Regular Calculations › 8 phonopy)",
     run: (c, a) => S.builder("phonopy_dialog", "open", { path: mxPath(a) }) });
-  register({ id: "analysis.elastic", title: "Mechanical Properties Results…", category: "Analysis", icon: "ruler",
+  register({ id: "analysis.elastic", title: "Results…", category: "Analysis", icon: "ruler",
     aliases: ["elastic constants", "elastic tensor", "bulk modulus", "young's modulus", "piezoelectric tensor", "photoelastic", "equation of state",
       "quasi-harmonic", "thermal expansion", "mace analyze elastic"],
     desc: "The tensors, moduli, EOS fits and QHA properties of a finished ELASTCON, ELAPIEZO, PIEZOCON, PHOTOELA, EOS or QHA run (the decks: Calculation › Regular Calculations › 4 ELASTIC ... 7 CPHF)",
@@ -635,19 +765,19 @@ export function registerAll(S) {
   const SP_NO = "A single-point run has one geometry: no optimization steps (its SCF is in Run Analysis › SCF)";
   const spReason = (other) => (c) => (c.docSinglePoint ? SP_NO : other);
   register({ id: "analysis.trajectory", title: "Optimization Trajectory", category: "Analysis", icon: "history",
-    when: "docKind == trajectory|structure && docFileKind == out && !docSinglePoint", reason: spReason("Needs an open .out"),
-    run: () => S.reopenActive() });
-  register({ id: "analysis.compareGroups", title: "Compare the Two Groups' Structures", category: "Analysis", icon: "layers",
+    when: "docKind == trajectory|structure && docFileKind == out && !docSinglePoint", reason: spReason("Needs a finished optimization output"),
+    desc: "The geometry steps of the open optimization output (.out)", run: () => S.reopenActive() });
+  register({ id: "analysis.compareGroups", title: "Compare Groups", category: "Analysis", icon: "layers",
     enabled: (c) => !!c.splitOpen && c.docHasPath && (c.docKind === "structure" || c.docKind === "trajectory") && !!S.otherStructurePath(),
     reason: "Needs a structure in each editor group", aliases: ["compare structures", "side by side"],
     run: () => S.compareGroups() });
   register({ id: "analysis.compareInput", title: "Compare with Input", category: "Analysis", icon: "layers",
-    when: "docFileKind == out", reason: "Needs an open .out", aliases: ["before after", "initial", "input deck", "relaxation"],
-    desc: "The output against the .d12 it ran from (or its parent CIF, or its first frame)", run: (c, a) => S.compareInput(a && a.path) });
+    when: "docFileKind == out", reason: "Needs a finished calculation output", aliases: ["before after", "initial", "input deck", "relaxation"],
+    desc: "The output (.out) against the .d12 it ran from (or its parent CIF, or its first frame)", run: (c, a) => S.compareInput(a && a.path) });
   const cmpDoc = { when: "docKind == trajectory", reason: "Needs an optimization or a comparison" };
   // Run Analysis (PLAN_analysis C4): an optimization's energy, convergence, SCF, cell and tracked measurements
-  const runDoc = { when: "docFileKind == out", reason: "Needs an open optimization output (.out)" };
-  const optRunDoc = { when: "docFileKind == out && !docSinglePoint", reason: spReason("Needs an open optimization output (.out)") };
+  const runDoc = { when: "docFileKind == out", reason: "Needs a finished optimization output" };
+  const optRunDoc = { when: "docFileKind == out && !docSinglePoint", reason: spReason("Needs a finished optimization output") };
   register({ id: "analysis.energy", title: "Energy Along the Run", category: "Analysis", icon: "chart-line",
     when: "docKind == trajectory || docKind == runplot", reason: "Needs an optimization or a comparison",
     run: () => (S.runPathOf() ? S.openRunPlot(null, "energy") : S.compareSub("energy")) });
@@ -715,6 +845,11 @@ export function registerAll(S) {
     aliases: ["slurm", "quota", "mace cluster"], run: () => S.clusterDocs() });
   register({ id: "help.docs", title: "Documentation", category: "Help", icon: "book-open",
     aliases: ["help", "guide", "manual", "docs/gui.md"], run: () => S.docsDialog() });
+  register({ id: "help.exampleDb", title: "Open Example Database", category: "Help", icon: "database",
+    aliases: ["example database", "examples", "suite", "materials.db", "mace examples hydrate"],
+    desc: "The example suite's materials.db, built by MACE's own folder build the first time",
+    run: () => import("./docs/db.js").then((m) => m.openExampleDatabase({ api: (...a) => window.MACE.api(...a),
+      toast: (...a) => window.MACE.toast(...a), openPath: (p) => S.openPath(p) })) });
   register({ id: "help.tunnel", title: "Connecting from Your Computer", category: "Help", icon: "terminal",
     aliases: ["ssh", "tunnel", "port forwarding", "mace gui connect", "vs code", "remote"], run: () => S.tunnelDialog() });
   register({ id: "help.copyDiagnostics", title: "Copy Diagnostics", category: "Help", icon: "copy",
@@ -749,25 +884,72 @@ export function registerAll(S) {
   register({ id: "tab.reveal", title: "Reveal in Explorer", category: "Tab", icon: "files",
     enabled: (c) => !!(S.tabOf(c.args) && S.tabOf(c.args).path), reason: "This document has no file", run: (c, a) => S.reveal(S.tabOf(a).path) });
 
+  /* ---------------- the Explorer's file operations (Marcus, 2026-11-05: "do it in 1.1.7"): js/fileops.js, loaded with the first one */
+  const FO = () => import("./fileops.js");
+  // the Explorer row with keyboard focus: a file, or a folder row ({dir: ""} is the served folder's own)
+  const focusedRow = () => {
+    const el = document.activeElement && document.activeElement.closest && document.activeElement.closest("#file-list .file[data-path], #file-list .folder[data-dir]");
+    return !el ? null : el.classList.contains("folder") ? { dir: el.dataset.dir } : { path: el.dataset.path };
+  };
+  const rowOf = (c) => { const a = (c && c.args) || {}; return a.dir !== undefined || a.path ? a : (focusedRow() || {}); };
+  /** What a file operation acts on: a folder row's folder, or the clicked (or focused) file together with the rest
+   * of the Explorer's picks when it is one of them; never the served folder itself. */
+  const itemsOf = (c) => {
+    const a = rowOf(c);
+    if (a.dir !== undefined) return a.dir ? [a.dir] : [];
+    if (!a.path) return [];
+    const picked = [...((window.MACE && window.MACE.state.selected) || [])];
+    return picked.includes(a.path) ? picked : [a.path];
+  };
+  const folderOf = (c) => { const a = rowOf(c); return a.dir !== undefined ? a.dir : a.path && a.path.includes("/") ? a.path.slice(0, a.path.lastIndexOf("/")) : ""; };
+  const ITEMS = { enabled: (c) => itemsOf(c).length > 0, reason: "Right-click files or a folder in the Explorer, or pick them there" };
+  register({ id: "explorer.newFolder", title: "New Folder…", category: "Explorer", icon: "folder", aliases: ["mkdir", "create folder", "new directory"],
+    desc: "A folder inside the folder you right-clicked, or in the served folder", run: (c) => FO().then((m) => m.newFolder(S, folderOf(c))) });
+  register({ id: "explorer.rename", title: "Rename…", category: "Explorer", keys: ["F2"], aliases: ["mv", "change name"],
+    enabled: (c) => !!(rowOf(c).dir || rowOf(c).path), reason: "Right-click a file or folder in the Explorer, or press F2 on one",
+    desc: "One file or folder, in its own folder", run: (c) => FO().then((m) => m.rename(S, rowOf(c).dir || rowOf(c).path)) });
+  register({ id: "explorer.moveTo", title: "Move to…", category: "Explorer", icon: "move", ...ITEMS, aliases: ["mv", "move files"],
+    desc: "Into another folder of the served folder; or drag the files onto a folder row", run: (c) => FO().then((m) => m.moveTo(S, itemsOf(c))) });
+  register({ id: "explorer.trash", title: "Move to Trash", category: "Explorer", icon: "trash-2", ...ITEMS,
+    aliases: ["delete", "remove", "rm", "recycle"], desc: "Into MACE's Trash, with Undo; File › Trash… restores or empties it",
+    run: (c) => FO().then((m) => m.trash(S, itemsOf(c))) });
+  // the Delete key on a focused Explorer row (the menus list explorer.trash; this one holds the key, so the
+  // structure's Delete keeps its own while the 3D view has the focus)
+  register({ id: "explorer.trashFocused", title: "Move to Trash", category: "Explorer", keys: ["Delete"], when: "explorerFocus", palette: false,
+    ...ITEMS, run: (c) => FO().then((m) => m.trash(S, itemsOf(c))) });
+  register({ id: "explorer.selectAll", title: "Select All Files", category: "Explorer", keys: ["Mod+A"], when: "explorerFocus", palette: false,
+    desc: "Every file the Explorer lists (its filter applies)", run: () => window.MACE.selectAllFiles() });
+  register({ id: "file.trash", title: "Trash…", category: "File", icon: "trash-2", aliases: ["recycle bin", "deleted files", "restore", "undelete"],
+    desc: "What Move to Trash put away, from every folder: restore it, or delete it forever", run: () => FO().then((m) => m.trashDialog(S)) });
+  register({ id: "file.emptyTrash", title: "Empty Trash…", category: "File", aliases: ["delete forever"],
+    desc: "Delete everything in MACE's Trash forever (it asks first)", run: () => FO().then((m) => m.emptyTrash(S)) });
+  // a selection dragged onto a folder row (app.js); the drag itself loads the drop target's look
+  document.addEventListener("mace-move-files", (e) => FO().then((m) => m.move(S, e.detail.paths, e.detail.to)));
+  document.addEventListener("mace-drag-files", () => FO().then((m) => m.prepare()));
+
+  // `kinds`: the Explorer kinds (filekind.kind_by_name) a command can ever act on; the Explorer's right-click menu
+  // leaves the others out (context.js), every other menu and the palette list them grayed. The lists follow the
+  // commands' own tests in shell.js (STRUCTURE_KINDS, STRUCT_KINDS, isText, canPlot, convergencePaths, opensAsResults)
+  const TEXT_FILES = ["cif", "d12", "d3", "out", "json", "band", "dos", "ir", "raman", "data", "trj", "pwi", "lmp"];
   const fileArgs = { enabled: (c) => !!S.pathOf(c.args), reason: "Pick a file in the Explorer" };
   register({ id: "explorer.open", title: "Open", category: "Explorer", icon: "file", ...fileArgs, run: (c, a) => S.openPath(S.pathOf(a)) });
   register({ id: "explorer.openToSide", title: "Open to the Side", category: "Explorer", icon: "columns-2", ...fileArgs,
     desc: "Open the file in the right editor group (split the editor if needed)",
     run: (c, a) => S.groups().openToSide(S.pathOf(a)) });
-  register({ id: "explorer.openAsText", title: "Open as Text", category: "Explorer", icon: "file-text", ...fileArgs,
+  register({ id: "explorer.openAsText", title: "Open as Text", category: "Explorer", icon: "file-text", ...fileArgs, kinds: TEXT_FILES,
     enabled: (c) => !!S.pathOf(c.args) && S.isText(S.pathOf(c.args)), reason: "Not a text file",
     run: (c, a) => S.openAsText(S.pathOf(a)) });
   // 1.1.6: an ELASTIC, EOS, QHA or CPHF output opens as its results document; this opens its geometry
-  register({ id: "explorer.openAsStructure", title: "Open as Structure", category: "Explorer", icon: "box", ...fileArgs,
+  register({ id: "explorer.openAsStructure", title: "Open as Structure", category: "Explorer", icon: "box", ...fileArgs, kinds: ["out", "log"],
     enabled: (c) => S.opensAsResults(S.pathOf(c.args)), reason: "Only ELASTIC, EOS, QHA and CPHF outputs open as results",
     run: (c, a) => S.openStructure(S.pathOf(a)) });
-  register({ id: "explorer.compareWithActive", title: "Compare With Active", category: "Explorer", icon: "layers",
+  register({ id: "explorer.compareWithActive", title: "Compare With Active", category: "Explorer", icon: "layers", kinds: ["cif", "d12", "out"],
     enabled: (c) => S.canCompare(S.pathOf(c.args)), reason: "Needs an open structure and another structure file",
     run: (c, a) => S.compareWith(S.pathOf(a)) });
-  register({ id: "explorer.plot", title: "Plot", category: "Explorer", icon: "chart-line",
+  register({ id: "explorer.plot", title: "Plot", category: "Explorer", icon: "chart-line", kinds: ["band", "dos", "ir", "raman", "out"],
     enabled: (c) => S.canPlot(S.pathOf(c.args)), reason: "Only BAND, DOSS, IR/Raman spectra and FREQ outputs plot",
     run: (c, a) => S.plotFile(S.pathOf(a)) });
-  register({ id: "explorer.compareConvergence", title: "Compare Convergence", category: "Explorer", icon: "chart-spline",
+  register({ id: "explorer.compareConvergence", title: "Compare Convergence", category: "Explorer", icon: "chart-spline", kinds: ["out", "log"],
     enabled: (c) => S.convergencePaths(S.pathOf(c.args)).length >= 2, reason: "Ctrl-click two or more CRYSTAL outputs in the Explorer",
     aliases: ["compare runs", "convergence", "energy per atom"], run: (c, a) => S.compareConvergence(S.convergencePaths(S.pathOf(a))) });
   register({ id: "explorer.gallery", title: "Plot Gallery", category: "Explorer", icon: "grid-3x3",
@@ -782,7 +964,7 @@ export function registerAll(S) {
     } });
   register({ id: "explorer.copyPath", title: "Copy Path", category: "Explorer", icon: "copy", ...fileArgs,
     run: (c, a) => S.copyText(S.pathOf(a), "Path copied") });
-  register({ id: "explorer.reveal", title: "Reveal in Folder", category: "Explorer", icon: "folder-open", ...fileArgs,
+  register({ id: "explorer.reveal", title: "Reveal in Explorer", category: "Explorer", icon: "folder-open", ...fileArgs,
     run: (c, a) => S.reveal(S.pathOf(a)) });
   register({ id: "explorer.history", title: "Show File History…", category: "Explorer", icon: "history", ...fileArgs,
     run: (c, a) => S.fileHistory(S.pathOf(a)) });
@@ -792,15 +974,19 @@ export function registerAll(S) {
   register({ id: "file.history", title: "Show History", category: "File", icon: "history",
     enabled: (c) => !!(S.pathOf(c.args) || S.activePath()), reason: "Open a file, or pick one in the Explorer",
     run: (c, a) => S.fileHistory(S.pathOf(a) || S.activePath()) });
-  const deckFile = { enabled: (c) => /\.(d12|d3)$/i.test(S.pathOf(c.args) || ""), reason: "Needs a .d12 or .d3 deck" };
-  register({ id: "explorer.submit", title: "Submit…", category: "Explorer", icon: "play", ...deckFile, run: (c, a) => S.submit({ paths: [S.pathOf(a)] }) });
+  // every code's input, as the Calculation menu's Submit takes them (S.submitTargets): the picked inputs with the
+  // clicked one, else the clicked (or focused) file or the active document
+  const INPUT = /\.(d12|d3|pwi|lmp)$/i;
+  const inputsOf = (c) => { const xs = itemsOf(c); return S.submitTargets({ paths: (xs.length ? xs : [S.pathOf(c.args)]).filter((p) => INPUT.test(p || "")) }); };
+  const deckFile = { enabled: (c) => inputsOf(c).length > 0, reason: "Needs an input (.d12, .d3, .pwi, .lmp)", kinds: ["d12", "d3", "pwi", "lmp"] };
+  register({ id: "explorer.submit", title: "Submit…", category: "Explorer", icon: "play", ...deckFile, run: (c) => S.submit({ paths: inputsOf(c) }) });
   register({ id: "explorer.runHere", title: "Run on This Node…", category: "Explorer", icon: "terminal", ...deckFile,
-    run: (c, a) => S.runHere({ paths: [S.pathOf(a)] }) });
+    run: (c) => S.runHere({ paths: inputsOf(c) }) });
   const dirArgs = { enabled: (c) => !!(c.args && c.args.dir !== undefined), reason: "Right-click a folder in the Explorer" };
   register({ id: "explorer.batch", title: "Batch Setup…", category: "Explorer", icon: "list-checks", ...dirArgs, run: (c, a) => S.batch(a) });
-  register({ id: "explorer.workflow", title: "New Workflow…", category: "Explorer", icon: "boxes",
-    enabled: (c) => !!(c.args && (c.args.dir !== undefined || /\.(cif|d12)$/i.test(S.pathOf(c.args) || ""))),
-    reason: "Right-click a CIF, a .d12 deck or a folder of them",
+  register({ id: "explorer.workflow", title: "New Workflow…", category: "Explorer", icon: "boxes", kinds: ["cif", "mcif", "d12"],
+    enabled: (c) => !!(c.args && (c.args.dir !== undefined || /\.(m?cif|d12)$/i.test(S.pathOf(c.args) || ""))),
+    reason: "Right-click a CIF (or .mcif), a .d12 deck or a folder of them",
     run: (c, a) => S.newWorkflow(a.dir !== undefined ? { dir: a.dir } : { paths: [S.pathOf(a)] }) });
   register({ id: "explorer.submitFolder", title: "Submit Folder…", category: "Explorer", icon: "play", ...dirArgs, run: (c, a) => S.submit(a) });
   // a phonopy set's folder or one of its files: the set's jobs and phonons (Analysis › Phonons with Phonopy)
@@ -811,11 +997,17 @@ export function registerAll(S) {
     const p = S.pathOf(a) || "";
     return PHONOPY_FILE.test(p) ? (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".") : "";
   };
-  register({ id: "explorer.phonopy", title: "Phonons with Phonopy…", category: "Explorer", icon: "audio-waveform",
+  // of a set's files only mace_phonopy.json is listed in the Explorer (the YAML and FORCE_SETS files are not)
+  register({ id: "explorer.phonopy", title: "Phonons with Phonopy…", category: "Explorer", icon: "audio-waveform", kinds: ["json"],
     enabled: (c) => !!phonopySet(c.args), reason: "Right-click a phonopy set (a <stem>_ph222_... folder) or one of its files",
     run: (c, a) => S.builder("phonopy_dialog", "open", { path: phonopySet(a) }) });
-  register({ id: "explorer.setup", title: "Set Up Calculation", category: "Explorer", icon: "flask-conical",
-    enabled: (c) => ["cif", "out", "d12"].includes(S.kindOf(S.pathOf(c.args))), reason: "Needs a CIF, an .out or a .d12",
+  register({ id: "explorer.setup", title: "Calculation Setup…", category: "Explorer", icon: "flask-conical",
+    kinds: ["cif", "out", "d12", "pwo", "pwi", "lmp", "log"],
+    // a .log only when its content is a run (a CRYSTAL output, or another code's run by its file details): a
+    // scheduler or shell log stays grayed
+    enabled: (c) => { const p = S.pathOf(c.args), k = S.kindOf(p); const r = k === "log" && window.MACE ? window.MACE.roleInfo(window.MACE.fileByPath(p)) : null;
+      return ["cif", "out", "d12", "pwo", "pwi", "lmp"].includes(k) || !!(r && (r.role === "crystal_out" || r.code)); },
+    reason: "Needs a CIF, a finished run or an input",
     run: (c, a) => S.setupFor(S.pathOf(a)) });
 
   const atomArgs = { enabled: (c) => !!S.atomOf(c.args), reason: "Right-click an atom" };
@@ -857,8 +1049,8 @@ export function registerAll(S) {
 /* The rotation part of the toolbar's View Along ▾ menu and View › Rotation: the drag's mode, its angle snap,
  * where the wheel zooms, the snap to an axis. */
 export const ROTATION_MENU = [{ head: "Rotation" }, "view.rotation.free", "view.rotation.axes", "-",
-  { head: "Angle snap" }, "view.angleSnap.off", "view.angleSnap.15", "view.angleSnap.30", "view.angleSnap.45", "view.angleSnap.90", "view.angleSnap.custom", "-",
-  { head: "Zoom toward" }, "view.zoomToward.center", "view.zoomToward.pointer", "-",
+  { head: "Angle Snap" }, "view.angleSnap.off", "view.angleSnap.15", "view.angleSnap.30", "view.angleSnap.45", "view.angleSnap.90", "view.angleSnap.custom", "-",
+  { head: "Zoom Toward" }, "view.zoomToward.center", "view.zoomToward.pointer", "-",
   "view.snapNearestAxis"];
 
 /* The atom and empty-space menus (spec §2.2), the explorer item and tab menus. */
@@ -874,24 +1066,45 @@ export const CONTEXT = {
     "file.exportImage", "file.exportLegend"],
   explorer: ["explorer.open", "explorer.openToSide", "explorer.openAsText", "explorer.openAsStructure", "explorer.compareWithActive", "explorer.plot",
     "explorer.compareConvergence", "explorer.gallery", "explorer.legend", "explorer.phonopy", "explorer.analyze", "-",
+    "explorer.rename", "explorer.moveTo", "explorer.trash", "explorer.newFolder", "-",
     "explorer.copyPath", "explorer.reveal", "explorer.history", "-", "explorer.setup", "explorer.submit", "explorer.runHere", "explorer.workflow", "explorer.dbBuild"],
   // a folder's menu (Areas B, C and D agree on the order): Batch Setup, Submit Folder, Create or Update Database
   folder: ["explorer.batch", "explorer.submitFolder", "explorer.workflow", "explorer.dbBuild", "-", "explorer.gallery", "explorer.legend", "explorer.phonopy",
-    "explorer.analyze"],
+    "explorer.analyze", "-", "explorer.newFolder", "explorer.rename", "explorer.moveTo", "explorer.trash"],
   tab: ["tab.close", "tab.closeOthers", "tab.closeRight", "-", "tab.moveToOtherGroup", "tab.moveLeft", "tab.moveRight", "-", "tab.copyPath", "tab.reveal"],
 };
 
 /* The menu bar, exactly as §1.3 lists it. `noAlt`: no Alt+letter mnemonic by
  * default: Firefox takes Alt+E and Alt+B for its own Edit and Bookmarks menus
  * (measured with real keys, plan T16); F10 reaches them. */
+/* Calculation › Code ›: the codes setup/codes lists (default first, then registration order, which follows
+ * the registry's CATEGORIES) under their category headings, by product name and not numbered (no numbered
+ * CLI question mirrors it); each opens Calculation Setup with that code. A code that cannot load is grayed
+ * with its reason; codes without a category (development fakes) are left out. Loaded on the first open. */
+let codeRows = null, codeRowsP = null, setupWithCode = () => {};
+function codeMenu() {
+  if (!codeRows) {
+    if (!codeRowsP) codeRowsP = window.MACE.api("setup/codes").then((r) => { codeRows = (r.codes || []).filter((c) => c.category); },
+      () => { codeRowsP = null; });
+    return [{ label: "Loading…", disabled: true, run: () => {} }];
+  }
+  const cats = [...new Set(codeRows.map((c) => c.category))];
+  return cats.flatMap((k) => {
+    const rows = codeRows.filter((c) => c.category === k);
+    return [{ head: rows[0].category_label }, ...rows.map((c) => (c.offered
+      ? { label: c.product_name, run: () => setupWithCode(c.name) }          // no shortcut beside it: not calc.setup's
+      : { label: c.product_name, disabled: true, title: c.reason, run: () => {} }))];
+  });
+}
+
 export const MENUS = [
   { label: "File", items: ["file.new", "file.open", "file.openFolder", { label: "Open Recent", sub: "recent" }, "file.importClipboard", "-",
-    "file.save", "file.saveAs", "file.saveAll", "file.revert", "-", "file.exportImage", "file.exportAnimation", "file.exportLegend", "file.exportLegendOpen",
-    { label: "Export Structure", sub: ["file.export.CIF", "file.export.CIFSym", "file.export.POSCAR", "file.export.XYZ", "file.export.extXYZ", "-", "file.export.QE"] },
-    "file.copyImage", "-", "file.closeTab", "file.closeAll", "-", "file.settings", "-", "file.signOut"] },
+    "file.save", "file.saveAs", "file.saveMagneticCif", "file.saveAll", "file.revert", "-", "file.exportImage", "file.exportAnimation", "file.exportLegend", "file.exportLegendOpen",
+    { label: "Export Structure", sub: ["file.export.CIF", "file.export.CIFSym", "file.export.POSCAR", "file.export.XYZ", "file.export.extXYZ"] },
+    "file.copyImage", "-", "file.closeTab", "file.closeAll", "-", "file.trash", "file.emptyTrash", "-", "file.settings", "-", "file.signOut"] },
   { label: "Edit", noAlt: true, items: ["edit.undo", "edit.redo", "-", "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete", "-",
     "edit.replaceElement", "edit.setCoordinates", "edit.editCell", "-", "edit.history"] },
-  { label: "View", items: ["view.palette", "-",
+  { label: "View", items: ["view.palette", "explorer.openAsText", "-",
     { label: "View Along", sub: ["view.alongA", "view.alongB", "view.alongC", "view.alongAStar", "view.alongBStar", "view.alongCStar", "view.alongUVW"] },
     { label: "Rotate 90°", sub: ["view.rotateLeft", "view.rotateRight", "view.rotateUp", "view.rotateDown", "view.rotateInPlaneMinus", "view.rotateInPlanePlus"] },
     { label: "Rotation and Zoom", sub: ROTATION_MENU.slice(0, -2) }, "view.snapNearestAxis",
@@ -901,27 +1114,35 @@ export const MENUS = [
     "view.axes", "view.measurements", "view.polyhedra",
     { label: "Display Range", sub: ["view.range1", "view.range2", "view.range3", "view.rangeCells", "view.rangeCustom", "-", "view.rangeCycle"] },
     { label: "Style", sub: ["view.style.ballstick", "view.style.spacefill", "view.style.stick", "view.style.wireframe"] }, "-",
-    { label: "Editor Groups", sub: ["view.splitRight", "view.moveToOtherGroup", "view.focusOtherGroup", "view.focusLeftGroup", "view.focusRightGroup", "view.closeGroup", "-", "view.linkCameras"] },
+    "view.elementColors"] },
+  // the window's panels, its views, its theme and its zoom (View keeps the camera and what is drawn). No Alt+W:
+  // Alt+W closes the tab (F10 reaches the menu)
+  { label: "Window", noAlt: true, items: [
+    { label: "Editor Groups", sub: ["view.splitRight", "view.moveToOtherGroup", "view.focusOtherGroup", "view.focusLeftGroup", "view.focusRightGroup", "view.closeGroup", "-", "view.linkCameras"] }, "-",
     "view.explorer", { label: "Explorer Sections", sub: ["view.sidebar.show.editors", "view.sidebar.show.files", "view.sidebar.show.db",
       "view.sidebar.show.recent", "-", "view.resetSidebar"] },
     "view.inspector", "view.inspectorAdvanced", { label: "Inspector Sections", sub: ["view.expandSections", "view.collapseSections"] },
-    "view.bottom", "view.activityBar", "view.hideAllPanels", "view.zen", "view.cluster", "view.workflows", "-",
-    { label: "Theme", sub: [...themeMenu(), "-", "view.themePicker", "view.themeCycle"] }, "view.elementColors",
+    "view.bottom", "view.activityBar", "view.hideAllPanels", "view.zen", "-", "view.cluster", "view.workflows", "-",
+    { label: "Theme", sub: [...themeMenu(), "-", "view.themePicker", "view.themeCycle"] },
     { label: "Zoom UI", sub: ["view.zoomIn", "view.zoomOut", "view.zoomReset"] }] },
   { label: "Select", items: ["select.all", "select.none", "select.invert", "-", "select.byElement", "select.equivalents",
     "select.within", "select.neighbors", "select.grow", "select.shrink", "select.byIndex", "select.byFrac", "-",
     "select.saveSet", { label: "Selection Sets", sub: ["select.sets"] }] },
-  { label: "Build", noAlt: true, items: ["build.addAtom", "build.replace", "build.delete", "-", "build.supercell", "build.slab",
-    { label: "Point Defect", sub: ["build.defect.vacancy", "build.defect.substitution", "build.defect.interstitial", "build.defect.antisite"] },
+  // Replace Element… has its one menu home in Edit (the command stays in the search)
+  { label: "Build", noAlt: true, items: ["build.addAtom", "build.delete", "-", "build.supercell", "build.slab",
+    { label: "Point Defect", icon: "atom", sub: ["build.defect.vacancy", "build.defect.substitution", "build.defect.interstitial", "build.defect.antisite"] },
     "build.transform", "build.symmetrize", "-", "build.clean", "build.calculateBonds", "-", "build.symMode"] },
+  // Coordination Analysis has its one menu home in Analysis (the command stays in the search)
   { label: "Tools", items: ["tool.select", "tool.lasso", "tool.orbit", "tool.rotate", "tool.pan", "tool.zoom", "tool.move", "tool.add",
     "tool.replace", "tool.measure", "tool.bond", "-", "tool.measureSelection", "tool.clearMeasurements", "-",
-    "tool.coordination", "tool.compare"] },
-  { label: "Calculation", items: ["calc.setup", "calc.preview", "calc.saveJson", "calc.preflight", "calc.copyCli", "-",
+    "tool.compare"] },
+  { label: "Calculation", items: ["calc.setup", { label: "Code", get sub() { return codeMenu(); } }, "file.export.QE", "file.export.LAMMPS", "-",
+    "calc.calculators", "calc.mlip", "-",
+    "calc.preview", "calc.saveJson", "calc.preflight", "calc.copyCli", "-",
     // the calculation types, grouped and numbered as the CLI's menus (setup/schema calc_groups); entries the
     // file in front cannot have are grayed with the reason. Filled when the menu opens (shell.js)
     { label: "Regular Calculations", calcGroup: "regular", sub: [] }, { label: "Properties Calculations", calcGroup: "properties", sub: [] },
-    "-", "calc.calculators", "calc.mlip", "-",
+    "-",
     "calc.submit", "calc.runHere", "calc.batch", "calc.newWorkflow", "view.jobs", "view.workflows", "-",
     { label: "Open Example Config", sub: [] }, "calc.resetSettings", "-", "calc.autoPreview"] },
   { label: "Analysis", items: ["analysis.band", "analysis.dos", "analysis.ir", "analysis.raman", "analysis.modes", "-",
@@ -930,9 +1151,9 @@ export const MENUS = [
     "analysis.coordination", { label: "Structure Analysis", sub: ["analysis.structure.porosity", "analysis.structure.pxrd", "analysis.structure.fit",
       "analysis.structure.topology", "-", "analysis.structure.polyhedra", "analysis.structure.bonds", "analysis.structure.morphology",
       "analysis.structure.planes", "-", "explorer.analyze"] }, "-", "analysis.trajectory", "analysis.compareInput", "analysis.compareGroups", "analysis.energy", "analysis.bondTable", "analysis.displacements",
-    { label: "Run", sub: ["analysis.runPlot", "analysis.convergence", "analysis.scf", "analysis.cellRun", "analysis.trackMeasurement", "-", "analysis.compareRuns"] }, "-",
+    { label: "Run Results", sub: ["analysis.runPlot", "analysis.convergence", "analysis.scf", "analysis.cellRun", "analysis.trackMeasurement", "-", "analysis.compareRuns"] }, "-",
     "analysis.gallery", "-", "analysis.db", "db.build", { label: "Export Table", sub: ["analysis.exportCsv", "analysis.exportJson", "analysis.exportExcel", "analysis.exportLaTeX", "analysis.exportHTML"] }, "analysis.resetPlot"] },
-  { label: "Help", items: ["help.shortcuts", "help.commands", "help.docs", "help.cluster", "help.tunnel", "-", "help.copyDiagnostics", "help.report", "-", "help.checkUpdates",
+  { label: "Help", items: ["help.shortcuts", "help.commands", "help.docs", "help.exampleDb", "help.cluster", "help.tunnel", "-", "help.copyDiagnostics", "help.report", "-", "help.checkUpdates",
     "help.about", "-", "menu.focusBar"] },
 ];
 

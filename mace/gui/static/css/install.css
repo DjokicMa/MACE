@@ -1,0 +1,30 @@
+/* Settings › Install and set up's pages (js/lazy/install_common.js and its pages), on mlip.css's frame: a table per
+ * group, a row's status word with its reason in text under it, the row a link opened marked for 2 s. Tokens only. */
+.ins-group { margin: var(--s-3) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.ins-state { margin: 0; }
+.ins-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ins-table th:nth-child(1) { width: 26%; }
+.ins-table th:nth-child(2) { width: 22%; }
+.ins-table th:nth-child(3) { width: 22%; }
+.ins-table td { overflow-wrap: anywhere; }
+.ins-label { font-weight: 500; }
+.ins-why { color: var(--text-2); }
+.ins-st.ins-failed, .ins-st.ins-needs_ack { color: var(--warning); }
+.ins-st.ins-installing { color: var(--info, var(--text)); }
+.ins-act { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+.ins-act p { margin: 0; }
+.ins-how { color: var(--text-2); font-weight: 600; }
+.ins-out:empty { display: none; }
+.ins-pane tr.ins-mark td { background: var(--accent-soft); }
+.ins-plan p { margin: 0 0 var(--s-1); }
+.ins-runs { font-family: var(--font-mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ins-problems { margin: var(--s-1) 0 0; padding-left: 1.25em; color: var(--danger, var(--text)); }
+.ins-more summary { cursor: pointer; color: var(--text-2); }
+#install-python-dlg label.chk input { flex: none; }
+/* Programs and codes: the outcome of Check beside it, the words under the pseudopotential families */
+.ins-say { align-self: center; color: var(--text-2); }
+.ins-say:empty { display: none; }
+.ins-note { margin: var(--s-2) 0 0; color: var(--text-2); }
+.ins-site-err { margin: var(--s-1) 0 0; color: var(--danger, var(--text)); }
+.ins-site-err:empty { display: none; }
+#install-site .field { width: 100%; }

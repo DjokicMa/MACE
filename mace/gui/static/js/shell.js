@@ -6,14 +6,14 @@ import { registry, isSingleKey, evalWhen, disabledReason, shortcutOf, formatChor
   lookup, applyKeymap, conflicts, allConflicts, chordId, chordFromEvent, isReserved, riskOf, browserNavOf, BROWSER_NAV,
   RESERVED, RISKY, pseudo, command, loadLayoutMap, whensOverlap } from "./commands.js";
 import * as commands from "./commands.js";
-import { $, $$, esc, icon, toast, dialog, installTooltips, hideTip, asset, configureToasts } from "./ui.js";
+import { $, $$, esc, icon, toast as uiToast, dialog, installTooltips, hideTip, asset, configureToasts } from "./ui.js";
 import * as notifications from "./notifications.js";
 import * as settings from "./settings.js";
 import * as plotPresets from "./plotpresets.js";
 // the plot presets for the classic views (app.js plotPreset, styleFigure): installed before any plot draws
 window.MACE_PRESETS = plotPresets;
 import { initMenubar, openMenuIndex, focusBar, closeAll as closeMenus, isOpen as menuOpen, openAt } from "./menus.js";
-import { initPalette, openPalette, openPick, isPaletteOpen, closePalette, results as paletteResults, bench as paletteBench, domRows } from "./palette.js";
+import { initPalette, openPalette, openPick, isPaletteOpen, closePalette, paletteOpener, results as paletteResults, bench as paletteBench, domRows } from "./palette.js";
 import { THEMES, themeOf, groupLabel } from "./themes.js";
 import * as rank from "./rank.js";
 import { registerAll, registerMnemonics, MENUS, TOOLBAR, CONTEXT, ROTATION_MENU } from "./actions.js";
@@ -25,6 +25,7 @@ import * as DS from "./viewport/display_state.js";
 import * as VAC from "./viewport/vacuum.js";
 import * as MQ from "./viewport/mesh_quality.js";
 import { rotationPrefs, dragOrientation, turnOrientation, turntableUp, nearestAxisView } from "./viewport/camera.js";
+import * as VT from "./view_target.js";
 import { PANE, createGroups } from "./groups.js";
 import { bindSplitter } from "./splitter.js";
 import { initSidebar } from "./sidebar.js";
@@ -34,13 +35,54 @@ import * as AP from "./activity_prefs.js";
 import * as SM from "./setup/model.js";
 
 const M = () => window.MACE;
+/* A menu of the menubar and an entry of one, by their labels, never by their place (a menu added before another
+ * moves every index after it). */
+const menuOf = (label) => MENUS.find((m) => m.label === label);
+const menuEntry = (menu, label) => ((menuOf(menu) || {}).items || []).find((x) => x && x.label === label);
+/* The server not reachable (U-182): one sentence, as one toast at most every 5 s, for every module load and
+ * shell request that fails while the server cannot be reached or after it restarted. A caller's own toast that
+ * repeats it ("Plot: …") is left out: the shell's toasts and the lazy modules' (H.toast) go through here. */
+const UNREACHABLE = M().UNREACHABLE;   // app.js api() says it for a request that never reached the server
+function toast(message, kind, action) {
+  if (typeof message === "string" && message.includes(UNREACHABLE)) { unreachable(); return null; }
+  return uiToast(message, kind, action);
+}
+let unreachableAt = 0;
+function unreachable() {
+  if (connection === "ok" || connection === "connecting") { connection = "warn"; renderStatus(); }
+  lost();                              // the banner at the first failed load, not 20 s later
+  if (Date.now() - unreachableAt >= 5000) { unreachableAt = Date.now(); uiToast(UNREACHABLE, "error"); }
+  return Object.assign(new Error(UNREACHABLE), { unreachable: true });
+}
+/* Every module the shell loads on demand comes through here. A failed load asks the server: no answer (or the
+ * answer of a restarted server) is the one sentence; an answer means the module itself failed (its error as it
+ * is). Firefox and Chromium both keep a failed module failed under its URL, so once one failed it is asked for
+ * under a new one; each caller's own reset stays, and the next click loads it once the server answers. */
+const failedModules = new Map();       // specifier -> how often its load failed (its URL from then on)
+async function loadModule(spec) {
+  const n = failedModules.get(spec) || 0;
+  try {
+    return await import(n ? `${new URL(spec, import.meta.url).href}?retry=${n}` : spec);
+  } catch (e) {
+    failedModules.set(spec, n + 1);
+    let r;
+    try { r = await M().api("session"); } catch (err) {
+      // no answer; or 403 (app.js calls connectionLost for a token the server no longer knows)
+      if (!err.status || lostShown) throw unreachable();
+      throw e;
+    }
+    // a module that cannot load after a sign-out: say that, not a generic error
+    if (r && r.expired) sessionExpired();
+    throw e;
+  }
+}
 /* The viewport and the editor (js/editor, js/viewport, js/geom) load when the
  * first structure document opens, never before first paint (spec §8.5). */
 let E = null, editorLoading = null;
 function loadEditor() {
   if (E) return Promise.resolve(E);
   if (!editorLoading) {
-    editorLoading = import("./editor/main.js").then((m) => {
+    editorLoading = loadModule("./editor/main.js").then((m) => {
       E = m.init(S);
       // the classic panel (editor.js, a plain script) acts on the active document through this
       window.__maceEd = { active: () => edOf(active), api: E.api, editing: E.editing, redraw: () => E.redraw() };
@@ -59,9 +101,6 @@ function loadEditor() {
 const edOf = (d) => (E && d ? E.edOf(d) : null);
 const KIND_PANEL = { structure: "structure", trajectory: "opt", plot: "results", runplot: "results", mech: "results", db: "db", editor: "edit", text: "text", freq: "freq",
   cluster: "cluster", job: "job", volume: "volume", batch: "batch", gallery: "gallery", workflows: "workflows" };
-const KIND_LABEL = { cif: "CIF", d12: "d12", d3: "d3", out: "out", band: "BAND", dos: "DOS", ir: "IR", raman: "Ram", db: "db", json: "json",
-  image: "img", html: "html", freq: "FREQ", cube: "cube", orbitals: "orb", xyz: "xyz", poscar: "vasp", mol: "mol", pdb: "pdb", gen: "gen", fort34: "f34",
-  f25: "f25", transport: "trn", crystaldata: "data", wavefunction: "wf", script: "sh", log: "log", joblog: "log", volume: "vol", props: "PROPS", convergence: "conv" };
 const docs = [];
 let active = null, nextId = 1, tool = "select", symMode = "sym", setupOpen = false, info = null;
 const panelOwner = {};
@@ -70,7 +109,7 @@ const layoutKey = "mace.gui.layout.v1";
 
 /* ================================================================ context */
 function ctxHere() {
-  const d = active, ae = document.activeElement;
+  const d = active, ae = paletteOpener() || document.activeElement;   // the palette judges at the focus it returns to
   const ed = window.MaceEditor, eds = edOf(d);
   const files = M() ? M().state.files : [];
   const control = !!ae && ae !== document.body && !!ae.closest && !!ae.closest("button, a[href], [role=button], [role=menuitem], [role=tab], [role=option], summary, select, input, textarea");
@@ -87,13 +126,17 @@ function ctxHere() {
     textSelected: !!(window.getSelection && String(window.getSelection()).length),
     dragging: !!(E && E.pointer() && E.pointer().dragging),
     hasSelection: selection().n > 0, selectionCount: selection().n,
+    // the Database view's selected material (the Build tab; a Builder kind placed on a material, builder_manifest.js)
+    selectedMaterial: !!buildSubject(d) && !!d && d.kind === "db",
     structureDoc: !!d && d.kind === "structure",
     anyDirty: docs.some(isDirty), docDirty: isDirty(d), docHasPath: !!d && !!d.path && !d.untitled && !(d.frame >= 0),
     hasSets: !!eds && Object.keys(eds.selectionSets).length > 0,
     hasMeasurements: !!eds && eds.measurements.length > 0,
     inputFocus: !!ae && (ae.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(ae.tagName)),
+    explorerFocus: !!ae && !!ae.closest && !!ae.closest("#file-list"),    // Delete, F2, Mod+A act on the Explorer's rows
     dialogOpen: !!document.querySelector("dialog:modal"),   // a non-modal panel (Edit Cell) leaves the keys on
     viewportFocus: !!ae && !!ae.closest && !!ae.closest(".viewer-wrap, .fv-view"),
+    ...VT.ctx(ae, d),
     freqOffGamma: !!(d && d.kind === "freq" && d.gamma === false),
     // a volume of a molecule: no cell, so no periodic images, no cell axes to look along
     volNonPeriodic: !!(d && d.kind === "volume" && d.meta && !d.meta.periodic),
@@ -126,7 +169,7 @@ function run(id, args = null) {
   if (!c) throw new Error(`no command ${id}`);
   if (runSpy) { runSpy(id, args); return true; }
   // two editor groups: a document command goes to the focused group, a window command to the window
-  const fwd = GR && (GR.shouldForward(id, c.category) || GR.forwardGlobal(id, c.category));
+  const cat = c.docView ? "Viewport" : c.category, fwd = GR && (GR.shouldForward(id, cat) || GR.forwardGlobal(id, cat));
   if (fwd) return fwd.run(id, args);
   const cx = { ...ctx(), args };
   const why = disabledReason(c, cx);
@@ -143,7 +186,12 @@ function run(id, args = null) {
 /* ================================================================ documents */
 function fileKind(path) { const f = M().fileByPath(path); return f ? f.kind : ""; }
 // the kinds that open as a structure (app.js openFile): the editor loads with them, so the first one opened is editable
-const EDITOR_KINDS = ["cif", "d12", "out", "xyz", "poscar", "mol", "pdb", "gen", "fort34"];
+const EDITOR_KINDS = ["cif", "d12", "out", "xyz", "poscar", "mol", "pdb", "gen", "fort34", "pwi", "pwo", "lmp", "trj", "mcif"];
+// QE and LAMMPS files: a structure through their code's reader, else (no structure, no run record beside) the text
+const CODE_STRUCTURE_KINDS = ["pwi", "pwo", "lmp", "trj", "mcif"];
+// the input files of the codes (a CRYSTAL deck, a pw.x input, a LAMMPS script): their structure document and their
+// text document carry a Structure | Text switch (LIV-SPEC D1; LIV-E's Input view replaces it)
+const INPUT_KINDS = ["d12", "pwi", "lmp"];
 
 /* What a file opens as (plan E1): by its kind, and for outputs and logs by what their content says. */
 const INFO_KINDS = ["wavefunction", "crystaldata", "f25"];
@@ -152,8 +200,10 @@ async function openDoc(path, opts = {}) {
   const existing = docs.find((d) => d.path === path && !(d.frame >= 0) &&      // not a step opened with Edit This Step
     (as !== "structure" || d.kind === "structure" || d.kind === "trajectory"));
   if (existing) return activate(existing);
-  let fk = fileKind(path);
-  if (fk === "json" || fk === "d3" || fk === "script") return openAsText(path);       // settings files, d3 decks, job scripts
+  let fk = fileKind(path) || await M().ensureFile(path).then((f) => f.kind, () => "");
+  // settings files, d3 decks, job scripts, a LAMMPS data file
+  if (fk === "json" && RECORD_JSON.test(path)) return openRecordText(path);
+  if (fk === "json" || fk === "d3" || fk === "script" || fk === "data") return openAsText(path);
   // a fort.25 of BAND or DOSS blocks plots like the BAND.DAT / DOSS.DAT of its run
   if (fk === "f25") { const f25 = M().fileByPath(path); if (f25 && (f25.sub === "BAND" || f25.sub === "DOSS")) fk = f25.sub === "BAND" ? "band" : "dos"; }
   if (fk === "f25") {
@@ -177,26 +227,42 @@ async function openDoc(path, opts = {}) {
     // 1.1.6: an ELASTIC, EOS, QHA or CPHF run opens as its results, as a transport file opens as its plots
     if (r && r.role === "crystal_out" && MECH_CALCS.includes(r.calc)) return openMech(path, r.calc);
   }
+  // a multi-frame extended XYZ steps in the Timeline as a run's dump does (U-184); one frame opens as a structure below
+  if (fk === "xyz" && as !== "structure") {
+    const t = await xyzTrajectory(path);
+    if (t) return openXyzTrajectory(path, t);
+  }
   saveView(active);
   performance.mark("open:start");
   const busy = setTimeout(() => setTask("Opening " + path.split("/").pop() + "…"), 300);
   try {
-    const [r] = await Promise.all([M().openFile(path), EDITOR_KINDS.includes(fk) ? loadEditor() : null]);
-    const d = { id: nextId++, path, kind: r.kind, fileKind: fk, title: path.split("/").pop(), data: r.data || null };
+    // Read as… (PB-SYM b2): a CIF opened in the setting the user chose (cif_setting), never from the cache
+    const read = opts.cif_setting ? M().api("structure?" + M().q({ path, cif_setting: opts.cif_setting })).then((p) => M().openFile(path, p))
+      : M().openFile(path);
+    const [r] = await Promise.all([read, EDITOR_KINDS.includes(fk) ? loadEditor() : null]);
+    const wdb = r.kind === "db" && M().fileByPath(path);     // a workflow's own database: its workflow's name, as the Explorer's
+    // a database in a subfolder: titled by its folder ("suite/materials.db")
+    const title = wdb && wdb.workflow ? wdb.name : path.split("/").slice(r.kind === "db" ? -2 : -1).join("/");
+    const d = { id: nextId++, path, kind: r.kind, fileKind: fk, title, data: r.data || null };
     docs.push(d);
     if (d.kind === "structure" && E) E.attach(d, M().state.structure);
+    // read as the user chose: its session opens now, so Setup, the builders and Save read these atoms, not the file's
+    if (opts.cif_setting && edOf(d)) E.editing.ensureSession(edOf(d)).catch((e) => toast(`${d.title}: ${e.message}`, "error"));
     active = d;
     panelOwner[KIND_PANEL[d.kind]] = d.id;
     if (d.kind === "trajectory") { panelOwner.structure = d.id; showBottom("timeline"); }
     else if (d.kind === "structure") showBottom("atoms");
     else if (d.kind === "plot") showPlot(d);
     if (fk === "out") feedRunProblems(d);
+    if (fk === "pwo" && d.kind === "structure") pwoFrames(d);
     pushRecent(path);
     afterSwitch();
     performance.mark("open:rendered");
     performance.measure("open", "open:start", "open:rendered");
     return d;
   } catch (e) {
+    // the pane shows the document it showed before (a Database view that failed to load left its blank pane, U-182)
+    if (active) { const p = KIND_PANEL[active.kind]; if (p && document.getElementById(`tab-${p}`)) M().showTab(p); }
     // a log or an output with no geometry, found only now (the details were not in yet): never an error toast
     if (e.status === 409 && /job log/i.test(e.message)) return openJobLog(path);
     if (e.status === 409 && /No geometry in this output/.test(e.message)) return openNoGeometry(path);
@@ -207,9 +273,71 @@ async function openDoc(path, opts = {}) {
     }
     // the server's words often name the file already ("X.d12 reads its geometry from ..."): once is enough
     const fname = path.split("/").pop();
-    toast(String(e.message).startsWith(fname) ? e.message : `${fname}: ${e.message}`, "error");
+    if (CODE_STRUCTURE_KINDS.includes(fk) && e.status === 400) {
+      toast(`${String(e.message).startsWith(fname) ? e.message : `${fname}: ${e.message}`}; opened as text`, "info");
+      return openAsText(path);
+    }
+    // a CIF whose setting cannot be told (the reader's remedy names Read as…): the settings to choose from
+    const readAs = fk === "cif" && e.status === 400 && /Read as…/.test(String(e.message))
+      ? { label: "Read as…", run: () => S.builder("transform_dialog", "chooseAndOpen", path) } : null;
+    toast(String(e.message).startsWith(fname) ? e.message : `${fname}: ${e.message}`, "error", readAs || e.action || null);
     return null;
   } finally { clearTimeout(busy); setTask(""); }
+}
+
+/* Files with several frames (U-184). A multi-frame extended XYZ of a run (its _traj.extxyz) opens as a trajectory in the
+ * Timeline, with the frames, times and energies the properties/frames route reads (the reader of Export Animation and
+ * of a dump's Timeline); the dump's frames table lists them. The route answers for a run's own files only (a file it
+ * reads as another, such as a QE run's .final.extxyz, opens as a structure); without MACE's run record beside it the
+ * Timeline says what is missing. A Quantum ESPRESSO relaxation output opens at its last frame and the Inspector says
+ * so (its Timeline is a later view). */
+async function xyzTrajectory(path) {
+  let r = null;
+  try { r = await M().api("properties/frames?" + M().q({ path, every: "auto", shape: "structure" })); } catch (e) { return null; }
+  if (!r || r.path !== path || !r.structures || r.structures.length < 2) return null;
+  const name = path.split("/").pop(), dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+  const run = M().fileByPath(`${dir}${name.replace(/(_traj)?\.(ext)?xyz$/i, "")}.mace.json`);
+  const what = `Extended XYZ · ${r.structures.length} frames${r.every > 1 ? ` · one frame in ${r.every} shown` : ""}`;
+  // an energy the reader gives only in its label ("· E = 63.4181 eV", ASE's reading of the file's energy=) fills the table
+  const labels = r.frames.map((f) => f.label);
+  const energy = labels.map((l, i) => { const e = (r.energy_ev || [])[i]; if (e != null) return e;
+    const m = /· E = (-?[\d.]+(?:e[-+]?\d+)?) eV/.exec(l || ""); return m ? Number(m[1]) : null; });
+  return { path, dump: true, frames: r.structures.map((s) => ({ ...s, path })), labels,
+    time_ps: r.time_ps || [], energy_ev: energy, index: r.index || r.structures.map((_, i) => i), every: r.every || 1,
+    source: r.source || "file", note: r.note || "", title: r.title || "", pending: new Map(), unwrapped: !!r.unwrapped,
+    status: run ? what : `${what} · No run record: energies and times are not shown` };
+}
+async function showXyzTrajectory(path, t) {
+  M().state.active = path; M().renderFiles();
+  if (M().stopLive) M().stopLive();
+  await M().loadStructure(path, t.frames[t.frames.length - 1]);
+  await M().trj();                      // a trajectory's Timeline parts (js/lazy/trajectory.js)
+  M().setTrajectory(t, path.split("/").pop(), t.status);
+  M().markTab("opt", true);
+  M().showTab("opt");
+}
+async function openXyzTrajectory(path, t) {
+  saveView(active);
+  await loadEditor();
+  await showXyzTrajectory(path, t);
+  const d = { id: nextId++, path, kind: "trajectory", fileKind: "xyz", title: path.split("/").pop(), data: t, xyzFrames: true };
+  docs.push(d);
+  active = d;
+  panelOwner[KIND_PANEL.trajectory] = d.id;
+  panelOwner.structure = d.id;
+  showBottom("timeline");
+  pushRecent(path);
+  afterSwitch();
+  return d;
+}
+/** A relaxation's output (.pwo): how many frames the file holds, for the Inspector's line. */
+function pwoFrames(d) {
+  M().api("properties/frames?" + M().q({ path: d.path, every: 1 })).then((r) => {
+    const n = r && r.path === d.path && r.frames ? r.frames.length : 0;
+    if (n < 2) return;
+    d.frameNote = `Frame ${n} of ${n}; this file's other frames are not shown yet`;
+    if (active === d) renderInspector();
+  }).catch(() => {});
 }
 
 /* Each structure document keeps its own camera (spec §1.2): saved when it
@@ -260,7 +388,8 @@ async function activate(d) {
     if (d.path) { M().state.active = d.path; M().renderFiles(); }
     showMech(d);
   } else if (d.path && panelOwner[panel] !== d.id) {
-    await M().openFile(d.path, d.data);       // cached payload: no request for structures
+    if (d.xyzFrames) await showXyzTrajectory(d.path, d.data);           // its frames, kept: no request
+    else await M().openFile(d.path, d.data);       // cached payload: no request for structures
     panelOwner[panel] = d.id;
     if (d.kind === "trajectory") panelOwner.structure = d.id;
     if (d.kind === "structure" && d.view) {
@@ -304,11 +433,12 @@ function afterSwitch() {
   syncBoundaryBox();
   syncStyleBox();
   showPanelFor(active);
+  renderDocAs();
   // the bottom panel follows the document: atoms for a structure, the
   // timeline for a run, tasks for a plot, nothing for the database
   const k = active ? active.kind : null;
   // (the Jobs tab is about the folder, not a document: it stays with no document open; so does Analysis, for its batches)
-  shell.classList.toggle("doc-no-bottom", (k === "db" || k === "workflows" || !k) && layout.bottomTab !== "jobs" && layout.bottomTab !== "analysis");
+  shell.classList.toggle("doc-no-bottom", (k === "db" || k === "workflows" || !k) && layout.bottomTab !== "jobs" && layout.bottomTab !== "analysis" && layout.bottomTab !== "build");
   const atomsPane = $(".bottom-pane.atoms");
   if (atomsPane) atomsPane.classList.toggle("no-structure", !(k === "structure" || k === "trajectory"));
   // a plot borrows Atoms and Coordination from its run (panelctx.js; a placeholder says when it has none): they stay
@@ -340,9 +470,46 @@ function showPanelFor(d) {
   if (!$(`#tab-${panel}`).classList.contains("active")) M().showTab(panel);
 }
 
+/* Closing unsaved work asks in the app's own dialog (U-188): Save…, Close Without Saving, Cancel (the default, also
+ * Esc). Several documents (Close All, Close Others, Close to the Right) get one question for all of them. Resolves
+ * "save", "close" or null. */
+function askUnsaved(list) {
+  return new Promise((resolve) => {
+    const one = list.length === 1;
+    let choice = null;
+    const body = document.createElement("div");
+    body.innerHTML = "<div></div>";          // one line: the body's padding only, no paragraph band (as U-223 a)
+    body.firstChild.textContent = one ? `${list[0].title} has unsaved changes.`
+      : `${list.length} documents have unsaved changes: ${list.map((d) => d.title).join(", ")}.`;
+    // a new element each time: the last one's close event can still be on its way (Chromium), and dialog() would
+    // hand it to this question's listener
+    document.getElementById("close-unsaved")?.remove();
+    const dlg = dialog({ id: "close-unsaved", title: one ? `Close ${list[0].title} without saving?` : `Close ${list.length} documents without saving?`,
+      body, narrow: true, onClose: () => resolve(choice),
+      foot: (one ? `<button class="tb-btn-text" data-r="save">Save…</button>` : "") +
+        `<button class="tb-btn-text" data-r="close">Close Without Saving</button><button class="tb-btn-text primary" data-r="cancel">Cancel</button>` });
+    dlg.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => { choice = b.dataset.r === "cancel" ? null : b.dataset.r; dlg.close(); }));
+    $('[data-r="cancel"]', dlg).focus();
+  });
+}
+async function saveThenClose(d) {
+  await activate(d);
+  const e = edOf(d);
+  if (e && E && (await E.saving.save(e)) && !isDirty(d) && docs.includes(d)) closeDoc(d, true);
+}
+/** Close these documents: the saved ones at once, then one question for the unsaved ones. */
+function closeMany(list) {
+  const dirty = list.filter(isDirty);
+  list.filter((x) => !dirty.includes(x)).forEach((x) => closeDoc(x, true));
+  if (dirty.length < 2) return dirty.length ? closeDoc(dirty[0]) : undefined;
+  return askUnsaved(dirty).then((v) => { if (v === "close") dirty.forEach((x) => { if (docs.includes(x)) closeDoc(x, true); }); });
+}
 function closeDoc(d, force = false) {
   if (!d) return;
-  if (!force && isDirty(d) && !confirm(`${d.title} has unsaved changes. Close it anyway?`)) return;
+  if (!force && isDirty(d)) {
+    // asynchronous for an unsaved document only: the dialog's answer closes it (or saves it first)
+    return askUnsaved([d]).then((v) => (v === "close" && docs.includes(d) ? closeDoc(d, true) : v === "save" ? saveThenClose(d) : undefined));
+  }
   const e = edOf(d);
   if (d.builderFrame) d.builderFrame.discard("tab-close");     // a preview is not unsaved work: no question
   if (e) {
@@ -393,7 +560,7 @@ function moveDocBy(d, step) {
   if (i < 0 || i >= docs.length) return false;
   return moveDocTo(d, i);
 }
-function closeAll() { [...docs].forEach((d) => closeDoc(d)); }
+function closeAll() { return closeMany([...docs]); }
 function cycleDoc(step) {
   if (docs.length < 2) return;
   activate(docs[(docs.indexOf(active) + step + docs.length) % docs.length]);
@@ -401,7 +568,7 @@ function cycleDoc(step) {
 const isDirty = (d) => (edOf(d) ? edOf(d).dirty : false);
 const docPath = (d) => (d ? d.path || d.srcPath || null : null);
 
-/* The classic panel's Clean "Before / after": a comparison document. */
+/* The classic panel's Clean "Before / After": a comparison document. */
 document.addEventListener("mace-clean-compare", () => {
   saveView(active);
   const d = { id: nextId++, path: null, kind: "trajectory", title: "Clean: before and after" };
@@ -429,8 +596,8 @@ function renderTabs() {
   const host = $("#doc-tabs");
   const html = docs.map((d) => `<div class="doc-tab${d === active ? " active" : ""}${isDirty(d) ? " dirty" : ""}" role="tab"
     tabindex="${d === active ? 0 : -1}" aria-selected="${d === active}" data-doc="${d.id}" title="${esc(tabTip(d))}">
-    <span class="kb ${esc(d.fileKind || (d.kind === "editor" ? "cif" : "out"))}">${esc(KIND_LABEL[d.fileKind] || (d.kind === "editor" ? "edit" : "view"))}</span>
-    <span class="t">${esc(d.title)}</span>${d.kind === "trajectory" ? '<span class="dot" title="Has optimization steps"></span>' : ""}
+    ${((c) => `<span class="kb ${esc(c.cls)}">${esc(c.label)}</span>`)(M().docChip(d, d.kind === "editor" ? { cls: "cif", label: "edit" } : { cls: "out", label: "view" }))}
+    <span class="t">${esc(d.title)}${textTwin(d) ? " · text" : ""}</span>${d.kind === "trajectory" ? '<span class="dot" title="Has optimization steps"></span>' : ""}
     <span class="x" data-close="${d.id}" role="button" aria-label="Close ${esc(d.title)}">${icon("x")}<span class="dot"></span></span></div>`).join("");
   if (html === tabsHtml && host.childElementCount === docs.length) return;
   tabsHtml = html;
@@ -564,12 +731,16 @@ function adoptProfileLayout() {
   const tab = $(".bottom-tab.active");
   if (layout.bottomTab && (!tab || tab.dataset.bottom !== layout.bottomTab) && $(`.bottom-tab[data-bottom="${layout.bottomTab}"]`)) showBottom(layout.bottomTab, false);
 }
-/* Below 1100px the inspector is a drawer over the viewport (spec §1.1): shut
- * unless asked for, and not part of the saved layout. */
+/* Below 1100px of the shell's own width (the window's width over the UI scale: 1280 px at 150 % is 853) the
+ * inspector is a drawer over the viewport (spec §1.1): shut unless asked for, and not part of the saved layout.
+ * shell.css draws it by the class "layout-narrow" this sets: one rule for both. The scale is the setting's, the
+ * value applySetting writes to --ui-scale, never the zoom read back from the style: inside the resize relayout()
+ * sends right after a change, Firefox can still report the old zoom. */
 const NARROW = 1100;
-let drawerOpen = false, wasNarrow = innerWidth < NARROW;
-const narrow = () => innerWidth < NARROW;
+const narrow = () => innerWidth * 100 / settings.get("uiScale") < NARROW;
+let drawerOpen = false, wasNarrow = narrow();
 function applyLayout() {
+  shell.classList.toggle("layout-narrow", narrow());
   shell.classList.toggle("no-explorer", layout.explorer === false);
   shell.classList.toggle("no-inspector", narrow() ? !drawerOpen : layout.inspector === false);
   shell.classList.toggle("drawer-open", narrow() && drawerOpen);
@@ -748,7 +919,7 @@ function splitter(el, prop, key, min, max, sign, axis = "x") {
 }
 
 /* ================================================================ activity bar */
-let activityHtml = "";
+let activityHtml = "", actStop = "";
 function renderActivity() {
   const items = [["view.explorer", "files", panelShown("explorer"), "Explorer"], ["view.database", "database", active && active.kind === "db", "Database"],
     ["file.quickOpen", "search", false, "Search files"], ["view.tasks", "list-checks", false, "Tasks"],
@@ -759,8 +930,27 @@ function renderActivity() {
     `<button class="icon-btn" data-cmd="${id}" aria-pressed="${!!on}" aria-label="${esc(registry.get(id).title)}">${icon(ic)}</button>`).join("") +
     `<span style="flex:1"></span><button class="icon-btn" data-cmd="file.settings" aria-label="Settings">${icon("settings")}</button>`;
   // only when something changed: a button replaced between press and release loses the click (and its focus)
-  if (html !== activityHtml) { activityHtml = html; $("#activity").innerHTML = html; AP.decorate($("#activity")); }
+  if (html !== activityHtml) { activityHtml = html; $("#activity").innerHTML = html; AP.decorate($("#activity")); actRove(); }
 }
+/* The activity bar is one Tab stop (U-198, as the toolbar): ArrowUp and ArrowDown, Home and End move inside it; the
+ * button focused last keeps the stop across a redraw. */
+function actStops() { return $$("#activity button").filter((b) => b.offsetParent !== null); }
+function actRove(to) {
+  const all = $$("#activity button");
+  const b = to || all.find((x) => x.dataset.cmd === actStop && x.offsetParent !== null) || actStops()[0] || all[0];
+  if (b) actStop = b.dataset.cmd;
+  all.forEach((x) => { x.tabIndex = x === b ? 0 : -1; });
+}
+$("#activity").addEventListener("focusin", (e) => { const b = e.target.closest("button"); if (b) actRove(b); });
+$("#activity").addEventListener("keydown", (e) => {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const all = actStops(), i = all.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const n = all.length, to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
+  actRove(all[to]);
+  all[to].focus();
+});
 /* 1.1.6 (js/activity_prefs.js): the activity bar's views, reordered by dragging or its context menu, hidden one by one or all */
 const ACTIVITY_IDS = ["view.explorer", "view.database", "file.quickOpen", "view.tasks", "view.jobs", "view.workflows", "view.cluster"];
 AP.enableDrag($("#activity"), () => ACTIVITY_IDS);
@@ -795,29 +985,58 @@ function clusterShown() {
 /* ================================================================ toolbar */
 function tbButton(id, extra = "") {
   const c = registry.get(id);
-  return `<button class="icon-btn" data-cmd="${id}" aria-label="${esc(c.title)}"${extra}>${icon(c.icon)}${id === "file.save" ? '<span class="dirty-dot" hidden></span>' : ""}</button>`;
+  return `<button class="icon-btn" data-cmd="${id}" data-tb="${id}" aria-label="${esc(c.title)}"${extra}>${icon(c.icon)}${id === "file.save" ? '<span class="dirty-dot" hidden></span>' : ""}</button>`;
 }
+/* The toolbar is one Tab stop (U-198): the arrow keys, Home and End move inside it, as in the menu bar; the
+ * button that had the focus keeps the stop. Every button and group carries data-tb (its command id or the
+ * group's name), and "mace-toolbar" goes out after the toolbar is drawn and whenever its size changes. */
+const tbStops = () => $$("#toolbar button").filter((b) => b.offsetParent !== null);
+function tbRove(to) {
+  if (!to) return;
+  $$("#toolbar button").forEach((b) => { b.tabIndex = b === to ? 0 : -1; });
+}
+function tbAnnounce() { document.dispatchEvent(new CustomEvent("mace-toolbar", { detail: { el: $("#toolbar") } })); }
 function renderToolbar() {
   const out = [];
   TOOLBAR.forEach((g, k) => {
     if (k && g !== "spacer" && TOOLBAR[k - 1] !== "spacer" && !g.text) out.push('<span class="tb-sep"></span>');
     if (g === "spacer") out.push('<span class="tb-spacer"></span>');
-    else if (Array.isArray(g)) out.push(`<span class="tb-group">${g.map((id) => tbButton(id)).join("")}</span>`);
-    else if (g.radio) out.push(`<span class="tb-group" role="radiogroup" aria-label="Tool">${g.radio.map((id) => tbButton(id, ' role="radio"')).join("")}</span>`);
+    else if (Array.isArray(g)) out.push(`<span class="tb-group" data-tb="${g[0].split(".")[0]}">${g.map((id) => tbButton(id)).join("")}</span>`);
+    else if (g.radio) out.push(`<span class="tb-group" data-tb="tool" role="radiogroup" aria-label="Tool">${g.radio.map((id) => tbButton(id, ' role="radio"')).join("")}</span>`);
     // the tooltip reads names and keys from the registry when it shows, so a rebinding shows at once
-    else if (g.split === "viewAlong") out.push(`<span class="tb-group"><button class="tb-btn-text" id="tb-along" data-tip="View along, rotation mode and angle snap" data-tip-group="view.alongA,view.alongB,view.alongC,view.alongAStar,view.alongBStar,view.alongCStar" aria-haspopup="menu">${icon("view-a")}<span id="tb-along-label">a</span>${icon("chevron-down", "i chev")}</button></span>`);
-    else if (g.split === "range") out.push(`<span class="tb-group"><button class="tb-btn-text" id="tb-range" data-tip="Display range" data-tip-cmd="view.rangeCycle" aria-haspopup="menu"><span id="tb-range-label">1×1×1</span>${icon("chevron-down", "i chev")}</button></span>`);
-    else if (g.segment === "sym") out.push(`<span class="segment" role="radiogroup" aria-label="Symmetry mode"><button role="radio" data-cmd="build.symModeP1" aria-label="P1 mode">P1</button><button role="radio" data-cmd="build.symModeSym" aria-label="Symmetry-aware mode">Sym</button></span>`);
-    else if (g.text) out.push(`<button class="tb-btn-text${g.primary ? " primary" : ""}" data-cmd="${g.text}">${icon(registry.get(g.text).icon)}<span>${esc(g.label)}</span></button>`);
+    else if (g.split === "viewAlong") out.push(`<span class="tb-group" data-tb="along"><button class="tb-btn-text" id="tb-along" data-tb="view.along" data-tip="${esc(alongTip("a"))}" data-tip-group="view.alongA,view.alongB,view.alongC,view.alongAStar,view.alongBStar,view.alongCStar" aria-haspopup="menu">${icon("eye")}<span id="tb-along-label">a</span>${icon("chevron-down", "i chev")}</button></span>`);
+    else if (g.split === "range") out.push(`<span class="tb-group" data-tb="range"><button class="tb-btn-text" id="tb-range" data-tb="view.range" data-tip="Display range" data-tip-cmd="view.rangeCycle" aria-haspopup="menu"><span id="tb-range-label">1×1×1</span>${icon("chevron-down", "i chev")}</button></span>`);
+    else if (g.segment === "sym") out.push(`<span class="segment" data-tb="sym" role="radiogroup" aria-label="Symmetry mode"><button role="radio" data-cmd="build.symModeP1" data-tb="build.symModeP1" aria-label="P1 mode">P1</button><button role="radio" data-cmd="build.symModeSym" data-tb="build.symModeSym" aria-label="Symmetry-aware mode">Sym</button></span>`);
+    else if (g.text) out.push(`<button class="tb-btn-text${g.primary ? " primary" : ""}" data-cmd="${g.text}" data-tb="${g.text}">${icon(registry.get(g.text).icon)}<span>${esc(g.label)}</span></button>`);
   });
   $("#toolbar").innerHTML = out.join("");
+  tbRove(tbStops()[0] || $("#toolbar button"));
+  $("#toolbar").addEventListener("focusin", (e) => { const b = e.target.closest("button"); if (b) tbRove(b); });
+  $("#toolbar").addEventListener("keydown", (e) => {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    const all = tbStops(), i = all.indexOf(document.activeElement);
+    if (i < 0 || !all.length) return;
+    e.preventDefault();                  // the keymap leaves a handled key alone (onKeydown)
+    const n = all.length, to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + n) % n;
+    tbRove(all[to]);
+    all[to].focus();
+  });
+  // a narrower window hides some buttons: the stop moves to one that is shown
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => {
+    const cur = $('#toolbar button[tabindex="0"]');
+    if (!cur || cur.offsetParent === null) tbRove(tbStops()[0]);
+    tbAnnounce();
+  }).observe($("#toolbar"));
+  tbAnnounce();
   $("#toolbar").addEventListener("click", (e) => {
     const b = e.target.closest("[data-cmd]");
     if (b) { run(b.dataset.cmd); return; }
     if (e.target.closest("#tb-along")) {
       const r = $("#tb-along").getBoundingClientRect();
       // View along a, b, c, ..., then the rotation mode, its angle snap and the snap to the nearest axis
-      openAt([{ head: "View along" }, ...MENUS[2].items[2].sub, "-", ...ROTATION_MENU], r.left, r.bottom + 2, "View along");
+      // View › View Along's entries, found by the menu's label and the entry's (the menus' order may change)
+      const along = menuEntry("View", "View Along");
+      openAt([{ head: "View Along" }, ...along.sub, "-", ...ROTATION_MENU], r.left, r.bottom + 2, "View along");
     } else if (e.target.closest("#tb-range")) {
       const r = $("#tb-range").getBoundingClientRect();
       openAt(["view.range1", "view.range2", "view.range3", "view.rangeCells", "view.rangeCustom"], r.left, r.bottom + 2, "Display range");
@@ -961,7 +1180,7 @@ function viewOpts() {
   const draw = M().effDraw ? M().effDraw(style(), optChecked("opt-bonds")) : { style: style(), bonds: optChecked("opt-bonds") };
   return { cell: optChecked("opt-cell"), boundary: !!viewSetting("showBoundary"), bonds: draw.bonds,
     labels: optChecked("opt-labels") ? (labelMode() === "off" ? "both" : labelMode()) : "off", style: draw.style,
-    range: r, box: DS.boxOf(r, vac), bondedOutside: viewSetting("bondedOutside") || "off", vacuum: vac };
+    range: r, box: DS.boxOf(r, vac), bondedOutside: viewSetting("bondedOutside") || "off", vacuum: vac, hide: hiddenFilter(d) };
 }
 /* The Magnetic style's data (1.1.7): a document's Mulliken spin moments from its run (/api/spins),
  * fetched once per document: {state: "ok", values, max, source} when they match the drawn atoms, else
@@ -995,6 +1214,8 @@ function cycleLabels() { const order = ["off", "element", "index", "both", "wyck
 const style = () => (optEl("opt-style") ? optEl("opt-style").value : "ballstick");
 function setStyle(v) { const el = optEl("opt-style"); el.value = v; el.dispatchEvent(new Event("change")); redrawFreq(); refresh(); }
 function mainViewer() {
+  const t = VT.current();                     // view_target.js
+  if (t) return t.viewer;
   return M().state.viewers[active && active.kind === "trajectory" ? "viewer-before" : active && active.kind === "freq" ? "viewer-freq"
     : active && active.kind === "volume" ? "viewer-volume" : "viewer-main"];
 }
@@ -1006,27 +1227,37 @@ function redrawFreq() { if (freqActive()) freqView.redraw(); if (volumeActive())
 const volumeActive = () => !!(volumeView && active && active.kind === "volume");
 /* View along a, b, c, a*, b*, c* or [u v w]: the camera module in a
  * structure document (with a defined "up", animated); the old turn elsewhere. */
+/* The View-along button (U-173): the eye, the last axis as its label, and a tooltip that says what a click offers. */
+function alongTip(t) {
+  return `View along ${t} (click for ${["a", "b", "c"].filter((x) => x !== t).join(", ")}, [uvw] and rotation options)`;
+}
+function setAlongLabel(t) {
+  const el = $("#tb-along-label");
+  if (!el) return;
+  el.textContent = t;
+  el.closest("#tb-along").dataset.tip = alongTip(t);
+}
 function viewAlong(k) {
   const which = typeof k === "number" ? "abc"[k] : k;
   if (volumeActive()) {
     const v = mainViewer(), cell = volumeView.cell();
     if (!v || !cell || Array.isArray(which)) return;
-    import("./geom/core.js").then((G) => {
+    loadModule("./geom/core.js").then((G) => {
       const dir = G.alongDirection(cell, which);
       v.setView([...v.getView().slice(0, 4), ...G.viewQuaternion(dir, G.upVector(cell, dir))]);
       v.render();
-      if ($("#tb-along-label")) $("#tb-along-label").textContent = which;
+      setAlongLabel(which);
     });
     return;
   }
   if (freqActive()) {
     const v = mainViewer(), fd = freqView.doc(), s = fd && fd.structure;
     if (!v || !s || !s.cell || Array.isArray(which)) return;
-    import("./geom/core.js").then((G) => {
+    loadModule("./geom/core.js").then((G) => {
       const dir = G.alongDirection(s.cell, which), view = v.getView();
       v.setView([...view.slice(0, 4), ...G.viewQuaternion(dir, G.upVector(s.cell, dir))]);
       v.render();
-      if ($("#tb-along-label")) $("#tb-along-label").textContent = which;
+      setAlongLabel(which);
     });
     return;
   }
@@ -1040,7 +1271,7 @@ function viewAlong(k) {
   } else if (typeof k === "number") { M().viewAlong(v, s.cell[k]); keep(); }
   else return;
   const label = Array.isArray(which) ? `[${which.join(" ")}]` : which;
-  $("#tb-along-label") && ($("#tb-along-label").textContent = label);
+  setAlongLabel(label);
   updateTriad();
 }
 function resetView() { if (freqActive()) { freqView.resetView(); return; } if (volumeActive()) { volumeView.resetView(); return; } M().drawStructure(false); updateTriad(); }
@@ -1135,6 +1366,7 @@ function updateTriad() {
   cancelAnimationFrame(triadFrame);
   triadFrame = requestAnimationFrame(() => {
     updateVolumeTriad();
+    if (VT.own) VT.own.triads();
     const el = $("#axis-triad"), v = M() && M().state.viewers["viewer-main"], s = M() && M().state.structure;
     if (!el || !v || !s) return;
     el.style.display = settings.get("showAxes") ? "" : "none";
@@ -1236,8 +1468,8 @@ document.addEventListener("mace-scene", () => { if (displayPanel) displayPanel.r
 document.addEventListener("mace-polyhedra", () => { if (displayPanel) displayPanel.refresh(); });
 function loadDisplayPanel() {
   if (displayPanel) return Promise.resolve(displayPanel);
-  if (!displayPanelLoading) displayPanelLoading = import("./viewport/display_panel.js").then((m) => {
-    displayPanel = m.createDisplayPanel({ esc, icon, doc: () => viewDoc(), structure: () => structureOf(viewDoc()), spins: (d) => spinsOf(d),
+  if (!displayPanelLoading) displayPanelLoading = loadModule("./viewport/display_panel.js").then((m) => {
+    displayPanel = m.createDisplayPanel({ esc, icon, doc: () => viewDoc(), structure: () => structureOf(viewDoc()), spins: (d) => spinsOf(d), residues: (d) => residuesOf(d),
       bonded: () => (E && E.scene() ? E.scene().bonded : null), polyhedra: () => (E && E.scene() ? E.scene().polyhedra() : null), cssColor: (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim(),
       boundaryLabel: () => pieces.boundary, park: (el) => parked.appendChild(el), saved: (m2) => toast(m2, "success") });
     return displayPanel;
@@ -1277,7 +1509,7 @@ function collectPieces() {
   pieces.display = $("#tab-structure .viewer-toolbar");
   // one Boundary atoms control, per document: it lives in Range & boundary, not in Display
   pieces.boundary = optEl("opt-boundary") ? optEl("opt-boundary").closest("label") : null;
-  if (pieces.boundary) { pieces.boundary.querySelector("span").textContent = "Boundary Atoms"; pieces.boundary.removeAttribute("title"); }
+  if (pieces.boundary) { pieces.boundary.querySelector("span").textContent = "Boundary atoms"; pieces.boundary.removeAttribute("title"); }
   pieces.timeline = $("#tab-opt .info-col");
   pieces.editor = $("#tab-edit .info-col");
   pieces.plotOpts = $("#plot-opts");
@@ -1317,16 +1549,14 @@ function renderInspector() {
     }
     host.appendChild(section("selection", "Selection", E.inspector.selection(ed)));
     if (editable) host.appendChild(section("nudge", "Nudge", E.inspector.nudge(ed)));
-    host.appendChild(section("structure", "Structure", pieces.structureTitle));
+    appendRunBox(host.appendChild(section("structure", "Structure", pieces.structureTitle)));
     host.appendChild(section("cell", "Cell", editable ? E.inspector.cell(ed) : pieces.lattice));
     host.appendChild(section("symmetry", "Symmetry", E.inspector.symmetry(ed)));
     appendOverlays(host);
+    appendBio(host);
     host.appendChild(section("display", "Display", pieces.display, "All documents"));
     appendDisplayGroups(host);
-    if (editable) {
-      host.appendChild(section("classic", "More editing (classic)", pieces.editor));
-      if (window.MaceClassic) window.MaceClassic.render();
-    }
+    // the classic editor card stays parked: each of its controls has a newer home
   } else if (k === "structure" || k === "trajectory") {
     // a run (.out): the Run card first (PLAN_analysis C4.8)
     if (active.path && /\.(out|log)$/i.test(active.path)) {
@@ -1334,11 +1564,13 @@ function renderInspector() {
       // a single point (no run view): its SCF, cycle by cycle, where it opens (an optimization has it in the Timeline)
       if (k === "structure" && M().scfSection) host.appendChild(section("scf", "SCF", M().scfSection(active.path)));
     }
+    if (k === "trajectory" && M() && M().state.traj && M().state.traj.dump) host.appendChild(section("playback", "Playback", TP ? TP.playbackPiece() : playbackHold()));
     host.appendChild(section("selection", "Selection", `<p class="insp-hint">Click an atom. Shift-click or drag to select more.</p>`));
-    host.appendChild(section("structure", "Structure", pieces.structureTitle));
+    appendRunBox(host.appendChild(section("structure", "Structure", pieces.structureTitle)));
     host.appendChild(section("cell", "Cell", pieces.lattice));
     host.appendChild(section("symmetry", "Symmetry", pieces.symmetry));
     appendOverlays(host);
+    appendBio(host);
     host.appendChild(section("display", "Display", pieces.display, "All documents"));
     appendDisplayGroups(host);
   }
@@ -1355,22 +1587,90 @@ function renderInspector() {
     appendDisplayGroups(host, false);
   }
   else if (k === "volume") { host.appendChild(section("volume", "Volume", pieces.volumeOpts)); appendDisplayGroups(host, false); }
-  else if (k === "db") host.appendChild(section("material", "Selected material", pieces.dbDetail));
+  else if (k === "db") host.appendChild(section("material", dbHeading || "Selected material", pieces.dbDetail));
   else if (!lent.length) host.appendChild(section("none", "Inspector", PC.inspectorPlaceholder(active)));
   lent.forEach(([key, title, el, caption]) => host.appendChild(section(key, title, el, caption)));
   sectionBar(host);
   PC.labelInspector(active);
   inspTabs(host);
 }
-/* Inspector › 3D Overlays (1.1.6, js/lazy/analysis_overlays.js): the pores, net, crystal shape and
+/* An MD run's input (.lmp, U-453): LAMMPS reads it as the input cell, folded (contract LK17), and the run's box is
+ * copies of it. The Structure section says so, with the counts the payload carries (structures.py), and Open the
+ * Run's Box opens the run's dump at its first frame (no button when the run left no dump). */
+function appendRunBox(sec) {
+  const d = active, p = d && d.data, n = p && p.numbers ? p.numbers.length : 0;
+  if (d && d.frameNote) {
+    const el = document.createElement("p");
+    el.className = "insp-hint";
+    el.textContent = d.frameNote;
+    $(".insp-body", sec).appendChild(el);
+  }
+  if (!d || d.fileKind !== "lmp" || !p || !p.run_atoms || !n) return;
+  const cells = Math.round(p.run_atoms / n), pl = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  const el = document.createElement("div");
+  el.className = "run-box";
+  el.innerHTML = `<p class="insp-hint"></p>${p.run_dump ? `<button class="tb-btn-text" data-run-box>Open the Run's Box</button>` : ""}`;
+  el.firstChild.textContent = `The input cell (${pl(n, "atom")}); the run's box is ${pl(cells, "cell")} of it (${pl(p.run_atoms, "atom")}).`;
+  const b = el.querySelector("[data-run-box]");
+  if (b) b.addEventListener("click", () => openRunBox(d.path, p.run_dump));
+  $(".insp-body", sec).appendChild(el);
+}
+async function openRunBox(path, dump) {
+  const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+  const t = await openDoc(dir + dump);
+  if (t && t.kind === "trajectory" && active === t) trajStep(0, true);     // the run's box as it started
+  return t;
+}
+/* Inspector › 3D overlays (1.1.6, js/lazy/analysis_overlays.js): the pores, net, crystal shape and
  * Miller planes Structure Analysis drew on this document, once it has drawn one in this window */
 function appendOverlays(host) {
   const A = window.__maceAnalysis;
   if (!A || !A.store || !A.store.records().length) return;
   const el = document.createElement("div");
-  host.appendChild(section("overlays", "3D Overlays", el, "This document"));
+  host.appendChild(section("overlays", "3D overlays", el, "This document"));
   lazy("analysis_overlays").then((m) => m.fill(el, H)).catch((e) => console.error("overlays:", e));
 }
+/* Inspector › Biomolecule (1.1.7, js/lazy/builder_bio.js): a document with chain and residue names (a protein's PDB or
+ * mmCIF, a fetched or built protein) gets its colors, Water and Ions, and the sequence strip; the module loads with
+ * the first such document, never at boot */
+function residuesOf(d) {
+  const s = d && (d.kind === "freq" ? d.structure : structureOf(d)), r = s && s.residues;
+  return r && Array.isArray(r.of) && s.numbers && r.of.length === s.numbers.length ? r : null;
+}
+function appendBio(host) {
+  if (!residuesOf(active)) return;
+  const el = document.createElement("div");
+  host.appendChild(section("bio", "Biomolecule", el, "This document"));
+  lazy("builder_bio").then((m) => m.fill(el, H)).catch((e) => console.error("biomolecule:", e));
+}
+/* Biomolecule › Show: the atoms the panel hides (water, ions) are left out of what the structure view draws, only
+ * there (the document, its selection and a Builder source keep them) */
+function hiddenFilter(d) {
+  const r = residuesOf(d), show = d && d.bioHidden && d.bioHiddenFor === r ? d.bioHidden : null;
+  // 1.1.7: the protein cartoon stands for its residues' atoms (all but the selected residues', lazy/builder_bio.js)
+  const cart = d && d.cartoonHidden && d.cartoonHiddenFor === r && DS.value(d, "atomDraw") === "cartoon" ? d.cartoonHidden : null;
+  const hid = show && cart && show.size && cart.size ? new Set([...show, ...cart]) : show && show.size ? show : cart;
+  // indices of the names they were made from: after an edit the panel makes them again (mace-scene)
+  if (!r || !hid || !hid.size) return null;
+  return (list) => {
+    const keep = [];
+    for (let k = 0; k < list.n; k++) if (!hid.has(list.base[k])) keep.push(k);
+    if (keep.length === list.n) return list;
+    const pick = (a, w) => { const o = new a.constructor(keep.length * w); keep.forEach((k, j) => { for (let c = 0; c < w; c++) o[j * w + c] = a[k * w + c]; }); return o; };
+    return { ...list, base: pick(list.base, 1), image: pick(list.image, 1), cart: pick(list.cart, 3), n: keep.length,
+      ...(list.shift ? { shift: pick(list.shift, 3) } : {}) };
+  };
+}
+/* Biomolecule › Cartoon (1.1.7, viewport/cartoon.js through lazy/builder_bio.js): the structure view removes every
+ * model when it draws, so a document drawn as a protein cartoon gets its cartoon again after each draw; the modules
+ * load with the first such document, never at boot */
+let cartoonShown = false;
+document.addEventListener("mace-scene", () => {
+  const d = viewDoc(), on = !!(d && d.kind === "structure" && residuesOf(d) && DS.value(d, "atomDraw") === "cartoon");
+  if (!on && !cartoonShown) return;
+  cartoonShown = on;
+  lazy("builder_bio").then((m) => m.cartoon(H)).catch((e) => console.error("cartoon:", e));
+});
 document.addEventListener("mace-analysis", (e) => {
   const w = e.detail && e.detail.what;
   if ((w === "overlay" || w === "add") && !setupOpen && active && (active.kind === "structure" || active.kind === "trajectory")
@@ -1418,7 +1718,7 @@ document.addEventListener("mace-doc", refreshInspector);
 let setupLoading = null, setupMod = null;
 function setupPanel() {
   if (setupMod) return Promise.resolve(setupMod);
-  if (!setupLoading) setupLoading = import("./setup/panel.js").then((m) => m.init(SETUP_API, { esc, icon, toast, dialog }))
+  if (!setupLoading) setupLoading = loadModule("./setup/panel.js").then((m) => m.init(SETUP_API, { esc, icon, toast, dialog }))
     .then((api) => { setupMod = api; return api; }).catch((e) => { setupLoading = null; throw e; });
   return setupLoading;
 }
@@ -1433,7 +1733,7 @@ function toggleSetup(force) {
 
 /* ================================================================ bottom panel */
 const BOTTOM = [["atoms", "Atoms"], ["measurements", "Measurements"], ["history", "History"], ["timeline", "Timeline"],
-  ["modes", "Modes"], ["coordination", "Coordination"], ["analysis", "Analysis"], ["properties", "Properties"], ["tasks", "Tasks"], ["jobs", "Jobs"],
+  ["modes", "Modes"], ["coordination", "Coordination"], ["analysis", "Analysis"], ["properties", "Properties"], ["build", "Build"], ["tasks", "Tasks"], ["jobs", "Jobs"],
   ["problems", "Problems"]];
 /* The panel context (js/panelctx.js): every document-scoped panel follows the document in
  * focus, with a neutral placeholder where it has nothing for it; Tasks, Jobs and Problems are global. */
@@ -1449,6 +1749,10 @@ const PROPS_NONE = ["db", "workflows", "gallery", "cluster", "job", "batch", "ed
 function propertiesPath(d) {
   if (!d || PROPS_NONE.includes(d.kind)) return null;
   const p = docFilePath(d);
+  // an .out.json: dev fakes only; PQ-I (W19) replaces it with the server's run_of/_code_of answer
+  if (p && /\.out\.json$/i.test(p)) return p;
+  // a final structure or an MD trajectory another code's run wrote beside its output: the server's run_of decides
+  if (p && /(\.final\.(cif|extxyz)|_traj\.extxyz)$/i.test(p)) return p;
   return p && !/\.(cif|vasp|poscar|xyz|extxyz|json|toml|md|txt|csv|png|svg|html)$/i.test(p) ? p : null;
 }
 const PC = createPanelContext({ esc, icon, api: (route) => M().api(route),
@@ -1465,7 +1769,9 @@ const PC = createPanelContext({ esc, icon, api: (route) => M().api(route),
     PC.apply(active, true);
   },
   openPath: (p) => openDoc(p, { as: "structure" }),
-  activeTab: () => layout.bottomTab, coordMode: () => (settings.get("coordMode") === "cart" ? "cart" : "frac") });
+  activeTab: () => layout.bottomTab, coordMode: () => (settings.get("coordMode") === "cart" ? "cart" : "frac"),
+  // the window is split in two editor groups (true in the right group's own page too)
+  split: () => !!(GR && GR.isOpen()) });
 {
   const pane = (k) => () => $(`.bottom-pane.${k}`), tab = (k) => () => $(`.bottom-tab[data-bottom="${k}"]`);
   const ownKind = (s) => !!s.doc && OWN_KINDS.includes(s.doc.kind);
@@ -1490,6 +1796,9 @@ const PC = createPanelContext({ esc, icon, api: (route) => M().api(route),
   // what materials.db holds for the document's run (lazy/properties_tab.js)
   PC.register("properties", { title: "Properties", thing: "properties", what: "CRYSTAL outputs and the files a run wrote (plots, spectra, volumes, decks)",
     host: pane("properties"), tab: tab("properties"), applies: (s) => !!propertiesPath(s.doc) });
+  // the build record of a structure made with the Builder, or of the selected DB material (lazy/builder_tab.js)
+  PC.register("build", { title: "Build", thing: "build record", what: "structures made with the Builder, and materials saved from one (select it in the Database view)",
+    host: pane("build"), tab: tab("build"), applies: (s) => !!buildSubject(s.doc) });
   PC.register("tasks", { title: "Tasks", scope: "global", note: "all documents" });
   PC.register("jobs", { title: "Jobs", scope: "global", note: "this folder" });
   PC.register("problems", { title: "Problems", scope: "global", note: "all documents" });
@@ -1516,7 +1825,27 @@ function initBottom() {
   renderTasks();
   renderProblems();
   $("#bottom-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-bottom]"); if (b) showBottom(b.dataset.bottom); });
+  // a mouse wheel over the strip scrolls it sideways when it overflows (a wheel has no sideways axis)
+  $("#bottom-tabs").addEventListener("wheel", (e) => {
+    const s = e.currentTarget;
+    if (s.scrollWidth <= s.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    s.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    e.preventDefault();
+  }, { passive: false });
   showBottom(layout.bottomTab || "atoms", false);
+  // "mace-bottom-tabs" after the strip is built and whenever a tab is shown, hidden or chosen (one per task)
+  let told = false;
+  const tell = () => {
+    if (told) return;
+    told = true;
+    queueMicrotask(() => {
+      told = false;
+      const a = $(".bottom-tab.active");
+      document.dispatchEvent(new CustomEvent("mace-bottom-tabs", { detail: { el: $("#bottom-tabs"), active: a ? a.dataset.bottom : null } }));
+    });
+  };
+  new MutationObserver(tell).observe($("#bottom-tabs"), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+  tell();
 }
 /* The tab strip scrolls sideways when the center is narrow (Setup open at 1280 px): the active tab stays in sight. */
 function revealBottomTab() {
@@ -1532,13 +1861,16 @@ function showBottom(k, reveal = true) {
   $$(".bottom-pane").forEach((p) => p.classList.toggle("active", p.dataset.pane === k));
   layout.bottomTab = k;
   PC.header();
-  revealBottomTab();
+  requestAnimationFrame(revealBottomTab);           // after the panel is shown (doc-no-bottom is removed below)
   if (reveal && !panelShown("bottom")) { layout.bottom = true; applyLayout(); }
   saveLayout(reveal ? undefined : "local");
   if (k === "timeline" && M() && M().state.traj) requestAnimationFrame(() => M().drawEnergy());
   if (k === "coordination") renderCoordination();
   if (k === "analysis") { shell.classList.remove("doc-no-bottom"); analysisTab(); }
   if (k === "properties") { shell.classList.remove("doc-no-bottom"); propertiesTab(); }
+  if (k === "build") { shell.classList.remove("doc-no-bottom"); buildTab(); }
+  // Tasks asked for (View › Tasks, the activity, the status bar's task) shows with no document open too
+  if (k === "tasks" && reveal) shell.classList.remove("doc-no-bottom");
   if (k === "jobs") {
     shell.classList.remove("doc-no-bottom");
     jobsPanel().then((p) => p.show()).catch((e) => console.error("jobs:", e));
@@ -1549,7 +1881,7 @@ function showBottom(k, reveal = true) {
 let coordPanel = null, coordLoading = null;
 function coordinationPanel() {
   if (coordPanel) return Promise.resolve(coordPanel);
-  if (!coordLoading) coordLoading = import("./editor/coordination.js").then((m) => {
+  if (!coordLoading) coordLoading = loadModule("./editor/coordination.js").then((m) => {
     // the panel fills its pane: the placeholder the panel context put there (a document it does not apply to) stays
     const host = $(".bottom-pane.coordination"), ph = host.querySelector(":scope > .pc-ph");
     coordPanel = m.createCoordPanel(host, { esc, wyckoff: (s, i) => (E ? E.wyckoff(s, i) : ""),
@@ -1585,15 +1917,38 @@ function propertiesTab() {
 function propertiesChanged() {
   if (lazyLoads.properties_tab) lazyLoads.properties_tab.then((m) => m.invalidate()).catch(() => {});
 }
-document.addEventListener("mace-db-changed", () => { propertiesChanged(); if (dbView && active && active.kind === "db") dbView.poll(); });
+/* The Build tab (PB-A5b, js/lazy/builder_tab.js, loaded on first use): the build record of the document, or of the
+ * material selected in the Database view (`buildSel`, kept while that view is active; its `selected` hook). */
+let buildSel = null;
+function buildSubject(d) {
+  if (!d) return null;
+  if (d.kind === "db") return buildSel && buildSel.db === d.path ? { db: d.path, material_id: buildSel.material_id } : null;
+  if (d.kind === "text" && d.record && /\.build\.json$/i.test(d.srcPath || "")) return { doc: d };
+  const m = d.meta || (edOf(d) && edOf(d).docMeta) || (d.data && d.data.doc_meta);
+  return (m && m.provenance && m.provenance.build) || d.held ? { doc: d } : null;
+}
+const BUILD_X = { subject: () => buildSubject(active), openDb: (db, id) => openDoc(db).then(() => openDbView(db, id)) };
+function buildTab() {
+  return lazy("builder_tab").then((m) => m.show(H, $(".bottom-pane.build"), BUILD_X)).catch((e) => console.error("build:", e));
+}
+function buildChanged() {
+  if (lazyLoads.builder_tab) lazyLoads.builder_tab.then((m) => m.changed()).catch(() => {});
+}
+function buildSelected(r) {
+  buildSel = r && r.material && active && active.kind === "db" ? { db: active.path, material_id: r.material.material_id } : null;
+  PC.apply(active, true);
+  buildChanged();
+  refresh();
+}
+document.addEventListener("mace-db-changed", () => { propertiesChanged(); buildChanged(); if (dbView && active && active.kind === "db") dbView.poll(); });
 
 /* Submit, Jobs and Batch Setup (PLAN_submit): js/docs/jobs.js, js/batch/panel.js and
  * js/lazy/submit_dialog.js, each loaded the first time it is used. */
 let jobsView = null, jobsLoading = null, jobCounts = null, batchView = null, batchLoading = null;
-function submitCss() { return import("./lazy/lazy_util.js").then((lu) => lu.loadCss(import.meta.url, "../css/submit.css")); }
+function submitCss() { return loadModule("./lazy/lazy_util.js").then((lu) => lu.loadCss(import.meta.url, "../css/submit.css")); }
 function jobsPanel() {
   if (jobsView) return Promise.resolve(jobsView);
-  if (!jobsLoading) jobsLoading = Promise.all([import("./docs/jobs.js"), submitCss()]).then(([m]) => {
+  if (!jobsLoading) jobsLoading = Promise.all([loadModule("./docs/jobs.js"), submitCss()]).then(([m]) => {
     jobsView = m.createJobsPanel($(".bottom-pane.jobs"), { esc, icon, toast, api: (...a) => M().api(...a),
       confirm: (o) => SETUP_API.confirm(o), countsChanged: (c) => { jobCounts = c; renderStatus(); },
       apiTask: (p, b) => apiTask(p, b),
@@ -1604,12 +1959,14 @@ function jobsPanel() {
 }
 function batchPanel() {
   if (batchView) return Promise.resolve(batchView);
-  if (!batchLoading) batchLoading = Promise.all([import("./batch/panel.js"), submitCss()]).then(([m]) => {
+  if (!batchLoading) batchLoading = Promise.all([loadModule("./batch/panel.js"), submitCss()]).then(([m]) => {
     batchView = m.createBatch($("#batch-host"), { esc, icon, toast, api: (...a) => M().api(...a),
+      retitle: () => { renderTabs(); renderOpenEditors(); updateTitle(); },     // its document's title changed
       legend: (paths, title) => legendDialog({ title: `Elements of ${title}`, stem: "batch_selection", paths }),
       apiTask: (p, b) => apiTask(p, b), refreshFiles: () => M().loadFiles().catch(() => {}),
       showText: (title, text) => openTextDoc(title, text), openText: (rel) => openAsText(rel), copyText: (t, m) => copyText(t, m),
       submit: (targets, arrays) => openSubmit({ targets, preset: arrays ? { array: true } : null }),
+      showJobs: () => showBottom("jobs"),
       confirmBody: ({ title, body, yes, no }) => new Promise((resolve) => {
         let ok = false;
         const dl = dialog({ id: "batch-override", title, body,
@@ -1623,7 +1980,7 @@ function batchPanel() {
 }
 /** Submit… / Run on This Node…: the dialog shows the exact command and runs nothing until its Submit is clicked. */
 function openSubmit({ targets, where = "slurm", preset = null }) {
-  if (!targets || !targets.length) { toast("Pick a deck (.d12 or .d3) or a folder of decks", "info"); return null; }
+  if (!targets || !targets.length) { toast("Pick an input (.d12, .d3, .pwi, .lmp) or a folder", "info"); return null; }
   return lazy("submit_dialog").then((m) => m.open(H, { targets, where, preset }));
 }
 /** The targets of a Submit command: its arguments, the explorer's file, else the active deck. */
@@ -1664,6 +2021,9 @@ function structureOf(d) {
 /* The status bar's cursor readout (hover, or the live measurement). */
 let cursorText = "";
 function setCursor(t) {
+  // the residue of the atom under the pointer (a document with chain and residue names): "· A LEU 8 CA"
+  const h = t && M() && M().state.hover, r = h && residuesOf(viewDoc()), k = r ? r.of[h.i] : -1;
+  if (r && k >= 0) t += ` · ${r.groups[k].split(":").join(" ")}${r.labels[h.i] ? " " + r.labels[h.i] : ""}`;
   cursorText = t || "";
   const el = $("#st-cursor");
   if (el) el.textContent = cursorText;
@@ -1677,28 +2037,48 @@ function updateFetch() { return M().api("update").then((d) => { updateState = d;
 function setTask(t) { task = t; renderStatus(); }
 const NEEDS_3D = ["file.exportImage", "file.copyImage", "build.clean", "build.slab", "tool.lasso", "tool.move", "tool.add",
   "tool.replace", "tool.measure", "tool.bond", "build.addAtom"];
-function renderStatus() {
-  const s = structureOf(active), sel = selection();
-  const conn = { ok: ["ok", "Connected"], warn: ["warn", "Reconnecting…"], bad: ["bad", "Disconnected"], connecting: ["", "Connecting…"] }[connection] || ["", connection];
-  const items = [`<button class="st-item" id="st-conn" data-tip="Connection to the MACE server" data-desc="Heartbeat over Server-Sent Events"><span class="st-dot ${conn[0]}"></span><span>${conn[1]}</span></button>`];
+/* The items that describe a group's active document (U-166): the selection, space group and cell, and its state.
+ * With two editor groups the bar names the focused group's document: the right group (a frame with no status
+ * bar of its own) hands its items over through window.__macePane.docStatus. */
+function docStatus() {
+  const s = structureOf(active), sel = selection(), head = [];
   if (s) {
-    items.push(`<button class="st-item st-num" id="st-sel" data-tip="Selection">${sel.n} of ${sel.of} atoms</button>`);
+    head.push(`<button class="st-item st-num" id="st-sel" data-tip="Selection">${sel.n} of ${sel.of} atoms</button>`);
     const ed = edOf(active), ref = ed && ed.referenceGroup;
     // during a Move grab, the group the move would give (the live preview, spec §2.7)
     const live = ed && E && E.tools && E.tools.grabbing && E.tools.preview.result;
     const y = (live && live.available ? live : s.symmetry) || {};
     // amber, with the group it came from, when an edit lowered the symmetry (spec §1.7)
     const lower = !!(y.available && ref && (y.n_operations_conventional || y.n_operations) < ref.n_operations);
-    items.push(`<button class="st-item${lower ? " warn" : ""}" id="st-sg" data-tip="Space group (spglib)" data-desc="${y.available ? esc(y.hall || "") : ""}">${y.available ? `${esc(y.international)} (${y.number})${lower ? ` ↓ from ${esc(ref.international)}` : ""}` : "no space group"}</button>`);
+    head.push(`<button class="st-item${lower ? " warn" : ""}" id="st-sg" data-tip="Space group (spglib)" data-desc="${y.available ? esc(y.hall || "") : ""}">${y.available ? `${esc(y.international)} (${y.number})${lower ? ` ↓ from ${esc(ref.international)}` : ""}` : "no space group"}</button>`);
     const L = s.lattice;
     // only the periodic lengths: a slab's c (a polymer's b, c) just spans its atoms
     const per = ["a", "b", "c"].filter((k, i) => !s.pbc || s.pbc[i]);
-    if (L && per.length) items.push(`<button class="st-item st-num" id="st-cell" data-tip="Cell parameters">${per.map((k) => `${k} ${L[k].toFixed(3)}`).join(" ")} Å · ${+L.alpha.toFixed(2)} ${+L.beta.toFixed(2)} ${+L.gamma.toFixed(2)}°</button>`);
+    if (L && per.length) head.push(`<button class="st-item st-num" id="st-cell" data-tip="Cell parameters">${per.map((k) => `${k} ${L[k].toFixed(3)}`).join(" ")} Å · ${+L.alpha.toFixed(2)} ${+L.beta.toFixed(2)} ${+L.gamma.toFixed(2)}°</button>`);
   }
+  // a view and Run Analysis have nothing to save: never "Unsaved"
+  const doc = active ? `<span class="st-item" id="st-doc">${active.kind === "batch" ? "Batch Setup" : `${active.deck ? "Preview" : ["workflows", "cluster", "job"].includes(active.kind) ? "View" : active.kind === "runplot" ? "Saved" : active.kind === "text" || active.kind === "volume" || active.kind === "gallery" || (active.plot && (active.plot.source === "modes" || active.plot.kind === "convergence" || active.plot.kind === "map")) ? "Read only" : isDirty(active) ? "Modified" : active.path ? "Saved" : "Unsaved"} · ${esc(String(M().docChip(active, { label: active.kind }).label).toUpperCase())}`}</span>` : "";
+  return { head, doc };
+}
+function sideStatus() {
+  if (!GR || GR.pane || !GR.sideFocused()) return null;
+  try { const o = GR.other(); return o && o.docStatus ? o.docStatus() : null; } catch (e) { return null; }    // loading
+}
+/* Which items the bar gives up first when it is short of room (n1 shrinks it by these): 0 never, 5 first. */
+const ST_PRIORITY = { "st-conn": 0, "st-doc": 0, "st-task": 0, "st-panels": 1, "st-bell": 1, "st-jobs": 1, "st-storage": 1, "st-slurm": 1,
+  "st-cpu": 1, "st-no3d": 1, "st-group": 1, "st-update": 1, "st-sel": 2, "st-sg": 3, "st-cell": 4, "st-cursor": 5 };
+let statusHtml = null;
+function renderStatus() {
+  // the right group's bar is the window's: it tells the window that its document changed
+  if (PANE) { try { const p = window.parent !== window && window.parent.__macePane; if (p && p.statusChanged) p.statusChanged(); } catch (e) { /* the window is going */ } }
+  const ds = sideStatus() || docStatus();
+  const conn = { ok: ["ok", "Connected"], warn: ["warn", "Reconnecting…"], bad: ["bad", "Disconnected"], connecting: ["", "Connecting…"] }[connection] || ["", connection];
+  const items = [`<button class="st-item" id="st-conn" data-tip="Connection to the MACE server" data-desc="Heartbeat over Server-Sent Events"><span class="st-dot ${conn[0]}"></span><span>${conn[1]}</span></button>`];
+  items.push(...ds.head);
   if (M() && M().webgl && !M().webgl.ok) items.push(`<span class="st-item warn" id="st-no3d" title="This browser cannot draw 3D here (WebGL is off or not supported)">No 3D</span>`);
   items.push(`<span class="st-spacer"></span><span class="st-item st-num" id="st-cursor">${esc(cursorText)}</span>`);
   if (!PANE) {
-    items.push(`<span class="st-panels" role="group" aria-label="Panels">${[["explorer", "panel-left"], ["bottom", "panel-bottom"], ["inspector", "panel-right"]].map(([n, ico]) => {
+    items.push(`<span class="st-panels" id="st-panels" role="group" aria-label="Panels">${[["explorer", "panel-left"], ["bottom", "panel-bottom"], ["inspector", "panel-right"]].map(([n, ico]) => {
       const on = panelShown(n), [label, cmd] = PANEL_INFO[n];
       return `<button class="st-item st-panel${on ? " on" : ""}" type="button" id="st-panel-${n}" data-panel-cmd="${cmd}" aria-pressed="${on}" aria-controls="${n}" ` +
         `aria-label="${label}${esc(keyText(cmd))}" data-tip="${on ? "Hide" : "Show"} ${label}" data-tip-cmd="${cmd}">${icon(ico)}</button>`;
@@ -1738,8 +2118,13 @@ function renderStatus() {
   if (jobCounts && (jobCounts.running || jobCounts.pending)) {
     items.push(`<button class="st-item" id="st-jobs" data-tip="Your SLURM jobs in this folder" data-desc="Open the Jobs panel">Jobs: ${jobCounts.running} running · ${jobCounts.pending} pending</button>`);
   }
-  if (active) items.push(`<span class="st-item" id="st-doc">${active.kind === "batch" ? "Batch Setup" : `${active.deck ? "Preview" : active.kind === "workflows" ? "View" : active.kind === "text" || active.kind === "volume" || active.kind === "gallery" || (active.plot && (active.plot.source === "modes" || active.plot.kind === "convergence" || active.plot.kind === "map")) ? "Read only" : isDirty(active) ? "Modified" : active.path ? "Saved" : "Unsaved"} · ${esc(KIND_LABEL[active.fileKind] || active.kind)}`}</span>`);
-  $("#statusbar").innerHTML = items.join("");
+  if (ds.doc) items.push(ds.doc);
+  // only when something changed (as the activity bar): a button replaced between press and release loses the click
+  const html = items.join("");
+  if (html === statusHtml && $("#statusbar").childElementCount) return;
+  statusHtml = html;
+  $("#statusbar").innerHTML = html;
+  for (const el of $("#statusbar").children) if (ST_PRIORITY[el.id] !== undefined) el.dataset.stPriority = String(ST_PRIORITY[el.id]);
 }
 window.__maceLost = () => connectionLost();
 /* Session expiry and activity (plan T11): only real input counts as use. A
@@ -1856,7 +2241,13 @@ function connect() {
   // the browser retries every few seconds while the tunnel or server is down:
   // the banner comes 20 s after the first error, not 20 s after the last
   es.onerror = () => {
-    connection = "warn"; renderStatus(); clearTimeout(beatTimer);
+    clearTimeout(beatTimer);
+    // the server answered 403 for the token: no retry can succeed (U-182)
+    if (lostShown) { connection = "bad"; renderStatus(); return; }
+    connection = "warn"; renderStatus();
+    // the stream refused (not dropped: the browser gives up): a restarted server or an ended session; the
+    // session route says which, and app.js calls connectionLost or the Signed Out dialog
+    if (es.readyState === 2) M().api("session").catch(() => {});
     if (!errTimer) errTimer = setTimeout(() => { errTimer = 0; lost(); }, 20000);
   };
 }
@@ -1873,10 +2264,13 @@ function filesChanged() {
 }
 function lost() {
   if (lostShown) return;
-  connection = "bad"; renderStatus();
+  // a retry can still succeed (the tunnel or the server comes back): Reconnecting…, never Disconnected (U-182)
+  connection = "warn"; renderStatus();
   const b = $("#conn-banner");
-  b.innerHTML = `${icon("wifi-off")}<span>Lost the connection to the MACE server. Reconnecting… If the ssh tunnel closed, rerun it:</span>` +
-    `<code>${esc(info && info.tunnel ? info.tunnel : "ssh -N -L PORT:127.0.0.1:PORT user@node")}</code>`;
+  // the tunnel line only with the real login host in it (no gateway known: the server's placeholder, LOGIN_HOST)
+  const line = info && info.tunnel && !/\bLOGIN_HOST\b/.test(info.tunnel) ? info.tunnel : "";
+  b.innerHTML = `${icon("wifi-off")}<span>Lost the connection to the MACE server. Reconnecting… If the ssh tunnel closed, ${line ? "rerun it:" : "rerun it."}</span>` +
+    (line ? `<code>${esc(line)}</code>` : "");
   b.classList.remove("hidden");
 }
 
@@ -1913,20 +2307,47 @@ function tasksChanged() {
   cancelAnimationFrame(tasksFrame);
   tasksFrame = requestAnimationFrame(() => { renderStatus(); renderTasks(); });
 }
-let tasksPanel = null;
+let tasksPanel = null, tasksTick = 0;
+const taskClock = new Map();          // id -> [the elapsed its last record said, when that came]
 function renderTasks() {
   const host = $(".bottom-pane.tasks");
   if (!host) return;
-  if (!taskStore.size && !tasksPanel) {
+  // a question the page asks as one types (the server's "listed": false) is not shown (G1-25); a running task's
+  // time counts up between its records (a CLI child sends none while it works)
+  const now = performance.now(), shown = new Map();
+  for (const [id, t] of taskStore) {
+    if (t.listed === false) continue;
+    const c = taskClock.get(id);
+    if (!c || c[0] !== t.elapsed) taskClock.set(id, [t.elapsed || 0, now]);
+    const [e0, at] = taskClock.get(id);
+    shown.set(id, t.state === "running" ? { ...t, elapsed: e0 + (now - at) / 1000 } : t);
+  }
+  for (const id of taskClock.keys()) if (!taskStore.has(id)) taskClock.delete(id);
+  clearTimeout(tasksTick);
+  if ([...shown.values()].some((t) => t.state === "running")) tasksTick = setTimeout(taskTimes, 1000);
+  if (!shown.size && !tasksPanel) {
     host.innerHTML = `<p class="empty-note" id="tasks-note">No tasks. Builds, Clean and big files show their progress here.</p>`;
     return;
   }
-  (tasksPanel || (tasksPanel = import("./editor/tasks_panel.js"))).then((m) => {
+  (tasksPanel || (tasksPanel = loadModule("./editor/tasks_panel.js"))).then((m) => {
     m.bind(host, { cancel: (id) => cancelTask(id), retry: (id) => retryTask(id), remove: (id) => removeTask(id),
       copy: (id) => { const t = taskStore.get(id); copyText(t ? `${t.title}: ${t.error || ""}\n${t.traceback || ""}` : "", "Error copied"); },
       open: (id) => { const t = taskStore.get(id); if (t && t.open) t.open(); } });
-    m.render(host, taskStore, { esc, icon });
+    m.render(host, shown, { esc, icon });
   }).catch(() => {});
+}
+/** Once a second while a task runs: only the time of each running row changes (the rest, and the focus, stay). */
+function taskTimes() {
+  const host = $(".bottom-pane.tasks"), now = performance.now();
+  let running = false;
+  for (const r of host ? host.querySelectorAll(".task-row.s-running") : []) {
+    const c = taskClock.get(r.dataset.task), cell = r.querySelector(".task-time");
+    if (!c || !cell) continue;
+    running = true;
+    const s = c[0] + (now - c[1]) / 1000;
+    cell.textContent = s < 10 ? `${s.toFixed(1)} s` : s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+  }
+  if (running) tasksTick = setTimeout(taskTimes, 1000);
 }
 function cancelTask(id) { return M().api(`tasks/${id}/cancel`, { body: {} }).then((r) => taskEvent(r.task)).catch((e) => toast(e.message, "error")); }
 function removeTask(id) {
@@ -1956,6 +2377,11 @@ function awaitTask(rec, onUpdate = null) {
       } else {
         const err = new Error(t.state === "failed" ? (t.error || "the task failed") : t.state === "lost" ? "Lost when the server stopped" : "Canceled");
         err.task = t; err.state = t.state;
+        // refused in the worker: the body the route answers at once (400), so a caller places the reasons alike
+        if (t.state === "failed" && t.refusals && t.refusals.length) {
+          err.status = 400;
+          err.data = { error: t.error, refusals: t.refusals, task: t };
+        }
         reject(err);
       }
     };
@@ -1967,7 +2393,12 @@ function awaitTask(rec, onUpdate = null) {
 }
 /** A route that may detach: the answer at once, or (202) the task's result when it is done. */
 async function apiTask(path, body, onUpdate = null, extra = {}) {
-  const r = await M().api(path, { body, withStatus: true, ...extra });
+  let r;
+  try { r = await M().api(path, { body, withStatus: true, ...extra }); } catch (e) {
+    // no answer from the server (a caller's abort is its own): the one sentence (U-182)
+    if (!e.status && e.name !== "AbortError" && !(extra.signal && extra.signal.aborted)) throw unreachable();
+    throw e;
+  }
   if (r.status === 202 && r.data && r.data.task) return awaitTask(r.data.task, onUpdate);
   if (r.data && r.data.task) taskEvent(r.data.task);
   return r.data;
@@ -1977,11 +2408,32 @@ async function apiTask(path, body, onUpdate = null, extra = {}) {
 /* Export Structure: a download to this computer (over ssh -L, the laptop),
  * never a write into the served folder (that is Save As). */
 const EXPORT_EXT = { cif: "cif", poscar: "vasp", xyz: "xyz", extxyz: "extxyz" };
-function exportName(d, fmt) {
+function exportName(d, fmt, cif = null) {
   const t = (d && d.title) || "structure";
   const stem = t.replace(/\s*\(dropped( \d+)?\)$/, (m, n) => `_dropped${n ? n.trim() : ""}`).replace(/\.[A-Za-z0-9]+(_dropped\d*)?$/, "$1")
     .replace(/\s+/g, "_").replace(/[^A-Za-z0-9._-]+/g, "_") || "structure";
+  // a CIF says its form (U-225): every atom <stem>_P1.cif; the symmetrized cell <stem>_<symbol>_<number>.cif, the group
+  // read from the CIF the server wrote; no suffix when that CIF names no group
+  if (fmt === "cif" && cif) {
+    if (cif.mode === "p1") return `${stem}_P1.cif`;
+    const g = cifGroup(cif.text);
+    if (g) return `${stem}_${g.symbol}_${g.number}.cif`;
+  }
   return `${stem}.${EXPORT_EXT[fmt]}`;
+}
+/** The space group a CIF names: its Hermann-Mauguin symbol (spaces, "/" and "_" taken out: P6_3/mmc is P63mmc) and its
+ * International Tables number, from the old or the new tag; null when it names none. */
+function cifGroup(text) {
+  const tag = (names) => {
+    for (const n of names) {
+      const m = String(text || "").match(new RegExp(`^${n.replace(/[-.]/g, "\\$&")}[ \\t]+(.+?)\\s*$`, "m"));
+      if (m) return m[1].replace(/^(['"])(.*)\1$/, "$2").trim();
+    }
+    return "";
+  };
+  const symbol = tag(["_space_group_name_H-M_alt", "_symmetry_space_group_name_H-M"]).replace(/[^A-Za-z0-9-]+/g, "");
+  const number = tag(["_space_group_IT_number", "_symmetry_Int_Tables_number"]);
+  return symbol && /^\d+$/.test(number) ? { symbol, number } : null;
 }
 async function waitIdle(e, ms = 20000) {
   const end = performance.now() + ms;
@@ -1992,6 +2444,7 @@ async function waitIdle(e, ms = 20000) {
 async function sourceOf(d) {
   const e = edOf(d);
   if (d.held) return { held: d.held };
+  if (d.kind === "text" && d.record && d.srcPath) return { path: d.srcPath };          // a build record's file (builder/record)
   if (e && e.srv.session) { await waitIdle(e); return { session: e.srv.session, rev: e.srv.rev }; }
   if (d.path) return { path: d.path, frame: d.frame >= 0 ? d.frame : -1 };
   if (e) { await E.editing.ensureSession(e); await waitIdle(e); if (e.srv.session) return { session: e.srv.session, rev: e.srv.rev }; }
@@ -2003,8 +2456,9 @@ async function exportStructure(fmt, mode = "p1") {
   try {
     const source = await sourceOf(d);
     const r = await M().api("structure/export", { body: { source, format: fmt, cif_mode: mode }, blob: true });
-    const name = exportName(d, fmt);
-    const url = URL.createObjectURL(new Blob([await r.blob.arrayBuffer()], { type: "application/octet-stream" }));
+    const bytes = await r.blob.arrayBuffer();
+    const name = exportName(d, fmt, fmt === "cif" ? { mode, text: new TextDecoder().decode(bytes) } : null);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
     const a = document.createElement("a");
     a.href = url; a.download = name; a.hidden = true;
     document.body.appendChild(a); a.click(); a.remove();
@@ -2080,7 +2534,7 @@ function prefetchStructure(path) {
   if (!f || !["cif", "d12"].includes(f.kind) || f.size > 5 * 1024 * 1024 || docs.some((d) => d.path === path)) return;
   const key = prefetchKey(path);
   if (prefetched.has(key)) return;
-  const promise = Promise.all([M().api("structure?" + M().q({ path, packed: 1 })), import("./geom/core.js")])
+  const promise = Promise.all([M().api("structure?" + M().q({ path, packed: 1 })), loadModule("./geom/core.js")])
     .then(([r, core]) => core.decodePacked(r));
   promise.catch(() => prefetched.delete(key));
   prefetched.set(key, { t: performance.now(), promise });
@@ -2097,7 +2551,7 @@ function takePrefetched(path) {
  * dragged over the page; each dropped file goes through /api/parse (never
  * written into the folder) and opens as an untitled, modified document. */
 const DROP_EXT = /\.(cif|vasp|poscar|xyz|extxyz|d12|out|log)$/i, DROP_BASE = /^(POSCAR|CONTCAR)([._-]|$)/;
-const DROP_MAX = 50 * 1024 * 1024, DROP_FILES = 8;
+const DROP_MAX = 50 * 1024 * 1024, DROP_FILES = 8, DROP_LATER = /\.(pwi|pwo|lmp)$/i;
 let dragDepth = 0, dropEl = null;
 const hasFiles = (e) => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files"));
 function dropOverlay(show) {
@@ -2134,11 +2588,13 @@ async function dropFiles(dt) {
     if (dir) { toast("Folders can't be dropped; open files from the Explorer", "info"); continue; }
     if (!DROP_EXT.test(f.name) && !DROP_BASE.test(f.name)) {
       const ext = (f.name.match(/\.[^.]+$/) || [""])[0] || f.name;
-      toast(`MACE can't open ${ext} files`, "info");
+      // Quantum ESPRESSO's and LAMMPS's files open from the folder (their readers need the run's other files): U-189
+      toast(DROP_LATER.test(f.name) ? `A dropped ${ext} file is not read yet. Open it from the Explorer.` : `MACE can't open ${ext} files`, "info");
       continue;
     }
     if (f.size > DROP_MAX) { toast(`${f.name} is over 50 MB; open it from the folder instead`, "info"); continue; }
-    await openParsed(f.name, f, `Dropped ${f.name}`, { dropped: true });
+    // a dropped deck's tab says d12, as the Explorer's row does (U-189); the other kinds open as a CIF document
+    await openParsed(f.name, f, `Dropped ${f.name}`, { dropped: true, ...(/\.d12$/i.test(f.name) ? { fileKind: "d12" } : {}) });
   }
 }
 /** A dropped file's tab title: its name, or "MgO.cif (dropped)" when the
@@ -2168,7 +2624,7 @@ async function openParsed(name, blob, label, opts = {}) {
     return null;
   }
   let d;
-  const extra = { dropped: !!opts.dropped, saveName: save, source: r.format_name };
+  const extra = { dropped: !!opts.dropped, saveName: save, source: r.format_name, ...(opts.fileKind ? { fileKind: opts.fileKind } : {}) };
   if (r.session) {
     await loadEditor();
     d = await openUntitled(r.session, title, extra);
@@ -2176,7 +2632,7 @@ async function openParsed(name, blob, label, opts = {}) {
     d.meta = r.session.doc_meta || null;
     if (e) { e.savedRev = -1; e.docMeta = d.meta; E.drafts.write(e); E.stateChanged(e); }
   } else if (r.held) {
-    const core = await import("./geom/core.js");
+    const core = await loadModule("./geom/core.js");
     d = await openHeld(core.decodePacked(r.structure), title, r.held, r.structure.doc_meta || null, extra);
     if (r.reason) toast(`${title} opens view-only: ${r.reason}`, "info");
   }
@@ -2285,7 +2741,7 @@ async function claimHeld() {
   for (const x of stored) {
     if (!got.includes(x.id) || docs.some((d) => d.held === x.id)) continue;
     try {
-      const [r, core] = await Promise.all([M().api("held?" + M().q({ id: x.id })), import("./geom/core.js")]);
+      const [r, core] = await Promise.all([M().api("held?" + M().q({ id: x.id })), loadModule("./geom/core.js")]);
       await openHeld(core.decodePacked(r), x.title, x.id, x.meta);
     } catch (e) { /* gone */ }
   }
@@ -2332,7 +2788,9 @@ function problemRows() {
   const fromToasts = notifications.all().filter((n) => (n.kind === "warning" || n.kind === "error") && !seen.has(n.text) &&
     !problems.some((p) => n.text.endsWith(p.message)))
     .map((n) => ({ severity: n.kind, source: "Notice", message: n.text, count: n.count, t: n.t }));
-  return [...problems.map((p, k) => ({ ...p, k })), ...fromToasts].sort((a, b) => (b.t || 0) - (a.t || 0));
+  // a row for a document names it ("Setup: Si_sp.out")
+  const named = (p) => { const d = p.doc != null && docs.find((x) => x.id === p.doc); return d && !String(p.source).includes(d.title) ? `${p.source}: ${d.title}` : p.source; };
+  return [...problems.map((p, k) => ({ ...p, source: named(p), k })), ...fromToasts].sort((a, b) => (b.t || 0) - (a.t || 0));
 }
 function renderProblems() {
   const host = $(".bottom-pane.problems");
@@ -2346,7 +2804,7 @@ function renderProblems() {
     host.innerHTML = filter + `<p class="empty-note" id="problems-note">${problemView === "all" ? "No notifications." : "No problems."}</p>`;
     return;
   }
-  host.innerHTML = filter + `<ul class="problem-list" role="list">${rows.map((p) =>
+  host.innerHTML = filter + `<ul class="problem-list">${rows.map((p) =>
     `<li class="problem s-${esc(p.severity)}">${icon(p.severity === "warning" ? "triangle-alert" : p.severity === "info" ? "info" : "circle-alert")}` +
     `<span class="p-src">${esc(p.source)}</span><span class="p-msg" title="${esc(p.message)}">${esc(p.message)}</span>` +
     `${p.count > 1 ? `<span class="p-count">×${p.count}</span>` : ""}` +
@@ -2428,13 +2886,31 @@ function pinRecent(path, on) {
   saveRecent([...r.filter((x) => x.pinned), ...r.filter((x) => !x.pinned)]);
 }
 function removeRecent(path) { saveRecent(recentEntries().filter((x) => x.path !== path)); }
-const isMissing = (p) => !!(M() && M().state.files && M().state.files.length) && !M().fileByPath(p);
+/* A recent path the listing does not hold may still exist below the four folder levels it walks (U-192): the
+ * server's file?path= (no depth limit) is asked once per listing, and only a path it does not find reads "Missing";
+ * until it answers the row is drawn as present. */
+let recentGone = new Map(), recentGoneFor = null;
+function goneFromServer(p) {
+  const files = M().state.files;
+  if (recentGoneFor !== files) { recentGone = new Map(); recentGoneFor = files; }
+  if (!recentGone.has(p)) {
+    recentGone.set(p, false);
+    M().api("file?" + M().q({ path: p })).then(() => false, (e) => (e && e.status ? true : null)).then((gone) => {
+      if (recentGoneFor !== files) return;
+      if (gone === null) { recentGone.delete(p); return; }          // no answer: asked again at the next drawing
+      recentGone.set(p, gone);
+      if (gone) { if ($("#tab-welcome .welcome")) renderWelcome(); else renderRecentSection(); }
+    });
+  }
+  return recentGone.get(p) === true;
+}
+const isMissing = (p) => !!(M() && M().state.files && M().state.files.length) && !M().fileByPath(p) && goneFromServer(p);
 /** One recent row (the welcome screen, the explorer's RECENT section). */
 function recentRow(x) {
   const miss = isMissing(x.path), f = M() && M().fileByPath(x.path);
-  // an output or log shows what its content says (FREQ, log, ...) once the explorer knows it
-  const chip = f && (f.kind === "out" || f.kind === "log") && M().chipOf ? M().chipOf(f) : null;
-  const kind = chip ? chip.cls : f ? f.kind : "", lbl = chip ? chip.label : KIND_LABEL[kind] || "file";
+  // the Explorer's chip (an output's calculation type once the explorer knows it, U-170)
+  const chip = f ? M().chipOf(f) : null;
+  const kind = chip ? chip.cls : "none", lbl = chip ? chip.label : "file";   // none: a file the listing does not hold
   return `<button class="file recent-row${miss ? " missing" : ""}" data-recent="${esc(x.path)}" title="${esc(miss ? `${x.path} (Missing)` : x.path)}"${miss ? ' aria-disabled="true"' : ""}>` +
     `<span class="kb ${esc(kind)}">${esc(lbl)}</span>${M().middleName(x.path)}` +
     `${x.pinned ? `<span class="pin" aria-label="Pinned">${icon("pin")}</span>` : ""}${miss ? '<span class="miss">Missing</span>' : ""}</button>`;
@@ -2478,17 +2954,52 @@ $("#db-section").addEventListener("click", async (e) => {
 document.addEventListener("mace-files", () => renderDbSection());
 $("#db-empty") && $("#db-empty").addEventListener("click", (e) => { if (e.target.closest("[data-act=db-build]")) dbBuild({}); });
 
+let recentStop = "";
+let recentWas = null;        // where the focus was in Recent while Recent is drawn empty
 function renderRecentSection() {
   const host = $("#recent-files");
   if (!host) return;
+  // the keyboard focus inside Recent is kept across the redraw (a profile change, the toggle): see recentRefocus;
+  // a profile reload draws Recent empty first, so where the focus was waits for the next drawing while none took it
+  const a = document.activeElement, row = a && host.contains(a) ? a.closest(".recent-row") : null;
+  const idle = !a || a === document.body;
+  const was = row ? { path: row.dataset.recent, at: $$("#recent-rows .recent-row").indexOf(row) } : a && host.contains(a) ? { toggle: true } : idle ? recentWas : null;
+  recentWas = null;
   const r = recentEntries();
-  if (!r.length) { host.innerHTML = ""; return; }
+  if (!r.length) { recentWas = was; host.innerHTML = ""; return; }
   let open = true;
   open = (profile.ui("explorer", {}) || {}).recentOpen !== false;
   host.innerHTML = `<button class="section-label section-toggle" id="recent-toggle" aria-expanded="${open}" aria-controls="recent-rows">` +
     `${icon(open ? "chevron-down" : "chevron-right")}<span>Recent</span></button>` +
     `<div id="recent-rows"${open ? "" : " hidden"}>${r.slice(0, settings.get("recentLimit") + r.filter((x) => x.pinned).length).map(recentRow).join("")}</div>`;
+  recentRove();
+  if (was) recentRefocus(was);
 }
+/* The focus goes back where it was: the toggle to the new toggle, a row to the row of the same file, a row taken out
+ * to the row now in its place; the toggle when the rows are folded or none is left. */
+function recentRefocus(was) {
+  const shown = $("#recent-rows") && !$("#recent-rows").hidden ? $$("#recent-rows .recent-row") : [];
+  const to = was.toggle ? null : shown.find((x) => x.dataset.recent === was.path) || shown[Math.min(was.at, shown.length - 1)];
+  (to || $("#recent-toggle")).focus({ preventScroll: true });
+}
+/* Recent's rows are one Tab stop (U-198, as the file list): ArrowUp and ArrowDown, Home and End move inside them;
+ * the row focused last keeps the stop across a redraw. */
+function recentRove(to) {
+  const rows = $$("#recent-rows .recent-row");
+  const stop = to || rows.find((r) => r.dataset.recent === recentStop) || rows[0];
+  if (stop) recentStop = stop.dataset.recent;
+  for (const r of rows) r.tabIndex = r === stop ? 0 : -1;
+}
+$("#recent-files").addEventListener("focusin", (e) => { const r = e.target.closest && e.target.closest(".recent-row"); if (r) recentRove(r); });
+$("#recent-files").addEventListener("keydown", (e) => {
+  const r = e.target.closest && e.target.closest(".recent-row");
+  if (!r || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const rows = $$("#recent-rows .recent-row"), i = rows.indexOf(r), n = rows.length;
+  e.preventDefault();
+  const to = rows[e.key === "Home" ? 0 : e.key === "End" ? n - 1 : Math.min(n - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))];
+  recentRove(to);
+  to.focus();
+});
 function recentContext(path, x, y) {
   openAt(["file.recent.open", "file.recent.pin", "file.recent.remove", "-", "file.recent.copyPath"], x, y, "Recent file menu", { path });
 }
@@ -2544,7 +3055,8 @@ function renderOpenEditors() {
     `${icon("chevron-down", "i chev")}<span>Open Editors</span><span class="section-count">${docs.length}</span></button>` +
     `<div class="side-rows" id="editors-rows"${open ? "" : " hidden"}>` + docs.map((d) =>
     `<button class="file ${d === active ? "active" : ""}" data-doc="${d.id}" title="${esc(d.path || d.title)}">` +
-    `<span class="kb ${esc(d.fileKind || "out")}">${esc(KIND_LABEL[d.fileKind] || "view")}</span>${M().middleName(d.title)}</button>`).join("") + `</div>`;
+    ((c) => `<span class="kb ${esc(c.cls)}">${esc(c.label)}</span>`)(M().docChip(d, { cls: "out", label: "view" })) + `${M().middleName(d.title)}` +
+    `${textTwin(d) ? '<span class="oe-as">· text</span>' : ""}</button>`).join("") + `</div>`;
   // only when something changed: a row replaced under the pointer or the focus loses it
   if (html === editorsHtml && was) { revealActiveEditor(); return; }
   editorsHtml = html;
@@ -2586,21 +3098,21 @@ $("#open-editors").addEventListener("click", (e) => {
 function renderWelcome() {
   const files = M() ? M().state.files : [];
   const rec = recentEntries().slice(0, 8);
-  const cifs = files.filter((f) => f.kind === "cif"), examples = cifs.slice(0, 3);
+  const cifs = [...files.filter((f) => f.kind === "cif"), ...files.filter((f) => CODE_STRUCTURE_KINDS.includes(f.kind))], examples = cifs.slice(0, 3);
   const more = cifs.length - examples.length;
-  const row = (p) => { const f = files.find((x) => x.path === p); return `<button class="file" data-open="${esc(p)}" title="${esc(p)}"><span class="kb ${f.kind}">${KIND_LABEL[f.kind]}</span>${M().middleName(p)}</button>`; };
+  const row = (p) => { const f = files.find((x) => x.path === p); const c = M().chipOf(f); return `<button class="file" data-open="${esc(p)}" title="${esc(p)}"><span class="kb ${esc(c.cls)}">${esc(c.label)}</span>${M().middleName(p)}</button>`; };
   $("#tab-welcome").innerHTML = `<div class="welcome">
-    <div><h1 class="welcome-logo"><img class="theme-light-only" src="${asset("brand/lockup.svg")}" alt="MACE" width="280" height="109"><img class="theme-dark-only" src="${asset("brand/lockup-on-dark.svg")}" alt="MACE" width="280" height="109"></h1><p>View, compare and set up CRYSTAL calculations for the structures in <code id="welcome-root" class="root-path" title="${esc(info ? info.root : "")}"></code>.</p></div>
+    <div><h1 class="welcome-logo"><img class="theme-light-only" src="${asset("brand/lockup.svg")}" alt="MACE" width="280" height="109"><img class="theme-dark-only" src="${asset("brand/lockup-on-dark.svg")}" alt="MACE" width="280" height="109"></h1><p>View, compare and set up CRYSTAL23, Quantum ESPRESSO and LAMMPS calculations for the structures in <code id="welcome-root" class="root-path" title="${esc(info ? info.root : "")}"></code>.</p></div>
     <div class="welcome-actions">
       <button class="tb-btn-text primary" data-cmd="file.open">${icon("folder-open")}<span>Open…</span><kbd>${esc(shortcutOf("file.open"))}</kbd></button>
       <button class="tb-btn-text" data-cmd="view.palette">${icon("search")}<span>Commands</span><kbd>${esc(shortcutOf("view.palette"))}</kbd></button>
-      <button class="tb-btn-text" data-cmd="help.shortcuts">${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${esc(shortcutOf("help.shortcuts"))}</kbd></button>
+      <button class="tb-btn-text" data-cmd="help.shortcuts">${icon("keyboard")}<span>Keyboard Shortcuts</span><kbd>${esc(shortcutOf("help.shortcuts"))}</kbd></button>
     </div>
-    <div class="welcome-grid">
+    <h2 class="sr-only">Files</h2><div class="welcome-grid">
       <div class="welcome-card"><h3>Recent</h3>${rec.length ? rec.map(recentRow).join("") : '<p class="insp-hint">Files you open show here.</p>'}</div>
-      <div class="welcome-card"><h3>Structures in this folder</h3>${examples.length ? examples.map((f) => row(f.path)).join("") : '<p class="insp-hint">No CIF files here.</p>'}${more > 0 ? `<button class="file welcome-more" data-more-structures>+${more} more in the Explorer</button>` : ""}</div>
+      <div class="welcome-card"><h3>Structures in this folder</h3>${examples.length ? examples.map((f) => row(f.path)).join("") : '<p class="insp-hint">No structure or input files here.</p>'}${more > 0 ? `<button class="file welcome-more" data-more-structures>+${more} more in the Explorer</button>` : ""}</div>
     </div>
-    <div class="drop-hint">${icon("upload")}<span>Drop a CIF, POSCAR, XYZ, d12 or out file here, or pick one in the Explorer.</span></div></div>`;
+    <div class="drop-hint">${icon("upload")}<span>Drop a CIF, POSCAR, XYZ, d12 or out file here, or pick a file in the Explorer. Quantum ESPRESSO and LAMMPS files open from the Explorer.</span></div></div>`;
   renderRoot();
   renderRecentSection();
 }
@@ -2640,10 +3152,11 @@ const H = {
   viewDoc: () => viewDoc(), structureOf: (d) => structureOf(d), bondValues: (d) => bondValues(d || viewDoc()),
   setRange: (n) => setRange(n), range: () => rangeCells(), rangeOf: () => DS.rangeOf(viewDoc()),
   setRangeLoHi: (lo, hi) => { const d = viewDoc(); if (d) DS.set(d, { displayLo: lo, displayHi: hi }); }, updateTriad: () => updateTriad(),
-  alongLabel: (t) => { if ($("#tb-along-label")) $("#tb-along-label").textContent = t; },
+  alongLabel: (t) => setAlongLabel(t),
   run: (id, args) => run(id, args),
   writeCheck: (p) => M().api("write/check?" + M().q({ path: p })),
-  openPath: (p) => openDoc(p),
+  // any depth (a Builder job's candidate, a build record's parent); a refused path gets openDoc's own toast
+  openPath: (p, o) => M().ensureFile(p, true).then(() => openDoc(p, o), () => openDoc(p, o)),
   files: () => M().state.files, root: () => (info ? info.root : ""),
   // connection and session UI (lazy/connect_ui.js)
   info: () => info, dirtyDocs: () => docs.filter(isDirty).map((d) => d.title),
@@ -2676,10 +3189,8 @@ document.addEventListener("pointerdown", (e) => { const b = e.target.closest && 
 document.addEventListener("focusin", (e) => { const b = e.target.closest && e.target.closest(".menu-top"); if (b && b.textContent === "Help") prefetchDiagnostics(); });
 const lazyLoads = {};
 function lazy(name) {
-  if (!lazyLoads[name]) lazyLoads[name] = import(`./lazy/${name}.js`).catch((e) => {
+  if (!lazyLoads[name]) lazyLoads[name] = loadModule(`./lazy/${name}.js`).catch((e) => {
     delete lazyLoads[name];
-    // a module that cannot load after a sign-out: say that, not a generic error
-    M().api("session").then((r) => { if (r && r.expired) sessionExpired(); }).catch(() => {});
     throw e;
   });
   return lazyLoads[name];
@@ -2731,6 +3242,7 @@ function aboutDialog() {
   foot: `<button class="tb-btn-text" id="about-diag">${icon("copy")}<span>Copy Diagnostics</span></button>` });
   prefetchDiagnostics();
   $("#about-diag").addEventListener("click", () => copyDiagnostics());
+  $("#about-diag").focus();         // its first button, not the box (no ring round the whole dialog: U-214)
 }
 /* Help ▸ Documentation: docs/gui.md of the installed version, on GitHub (a new
  * tab) and as the local file; no server route and no Markdown renderer. */
@@ -2747,7 +3259,7 @@ function docsDialog(anchor = "") {
       opens in a new tab: <a id="docs-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">docs/gui.md on GitHub</a>.</p>
     <p>The same file is part of your MACE installation, for reading offline:</p>
     <pre class="mono" id="docs-local">${esc(local)}</pre>`,
-  foot: `<button class="tb-btn-text" id="docs-copy">${icon("copy")}<span>Copy path</span></button>` });
+  foot: `<button class="tb-btn-text" id="docs-copy">${icon("copy")}<span>Copy Path</span></button>` });
   $("#docs-copy").addEventListener("click", () => navigator.clipboard?.writeText($("#docs-local").textContent).then(() => toast("Copied", "success")));
 }
 function tunnelDialog() { return connectUi().then((m) => m.tunnel(H)); }
@@ -2833,8 +3345,9 @@ function onKeydown(e) {
     // a field keeps Backspace and Alt+arrows for editing text
     if (c.inputFocus && TEXT_EDIT_NAV.has(id)) continue;
     if (isNav) nav = true;
-    if (isSingleKey(chord) && blocked) continue;
-    if (c.dialogOpen && chord.code !== "F1") continue;
+    const inView = VT.inView(c, cmd);
+    if (isSingleKey(chord) && blocked && !inView) continue;
+    if (c.dialogOpen && chord.code !== "F1" && !inView) continue;
     if (cmd.pseudo) {
       if (blocked) continue;
       e.preventDefault();
@@ -2938,7 +3451,7 @@ const REDRAW_KEYS = new Set(["showPolyhedra", "polyCenters", "polyOpacity", "pol
  * loaded the first time it is on; every view paints again so the layer follows at once. */
 function printPatternsLayer() {
   if ((settings.get("viewport.printPatterns") || "off") === "off" && !window.__macePatterns) return;
-  import("./viewport/print_patterns.js").then((m) => {
+  loadModule("./viewport/print_patterns.js").then((m) => {
     m.install();
     Object.values(M().state.viewers || {}).forEach((v) => { try { if (v && v.render) v.render(); } catch (e) { /* a hidden view */ } });
   }).catch(() => {});
@@ -3099,7 +3612,7 @@ const rotateStep = () => rotationPrefs((k) => settings.get(k)).step || 15;
 function snapNearestAxis() {
   const v = mainViewer();
   if (!v) return;
-  const label = (t) => { if ($("#tb-along-label")) $("#tb-along-label").textContent = t; };
+  const label = (t) => setAlongLabel(t);
   if (E && active && active.kind === "structure") { const r = E.snapNearest(); if (r) r.then((t) => { label(t); updateTriad(); }); return; }
   let cell = null;
   if (volumeActive()) cell = volumeView.cell();
@@ -3113,7 +3626,7 @@ function zoomView(f) { const v = mainViewer(); if (v) { v.zoom(f, reducedMotion(
 const reducedMotion = () => document.documentElement.dataset.motion === "reduce"
   || (document.documentElement.dataset.motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-/* The Timeline's step slider, when the run has one (3 steps or more). */
+/* The Timeline's step slider, when the run has one (3 steps or more; a LAMMPS dump's from 2 frames). */
 function trajSteps() {
   const t = M() && M().state.traj, wrap = $("#o-frame-wrap");
   return active && active.kind === "trajectory" && t && t.path && wrap && !wrap.classList.contains("hidden") ? t.frames.length : 0;
@@ -3121,6 +3634,8 @@ function trajSteps() {
 function trajStep(d, absolute = false) {
   const el = $("#o-frame");
   if (!el || !trajSteps()) return;
+  const t = M().state.traj;
+  if (d === Infinity && !absolute && t.ondemand) trajPlayMod().then((m) => m.grow(t));
   const n = trajSteps();
   const cur = Number(el.value);
   const next = absolute ? d : d === Infinity ? n - 1 : d === -Infinity ? 0 : Math.min(n - 1, Math.max(0, cur + d));
@@ -3129,17 +3644,79 @@ function trajStep(d, absolute = false) {
   el.dispatchEvent(new Event("input"));
 }
 let playTimer = 0;
+/* A trajectory's Play (a LAMMPS dump or an extended XYZ; a CRYSTAL run keeps 700 ms a step), its Playback section and
+ * Go to: ./lazy/traj_play.js, loaded with the first trajectory that needs them */
+let TP = null;
+const trajPlayMod = () => (TP ? Promise.resolve(TP) : loadModule("./lazy/traj_play.js").then(async (m) =>
+  (await m.ready, TP = m.init({ pieces, trajSteps, trajStep, refresh, syncTransport, timer: (v) => { playTimer = v; } }))));
+/** The Playback section's body until the module is here (it fills this element when it comes) */
+function playbackHold() {
+  trajPlayMod().then((m) => m.playbackPiece());
+  return pieces.playback || (pieces.playback = document.createElement("div"));
+}
 function trajPlay() {
-  if (playTimer) { clearInterval(playTimer); playTimer = 0; refresh(); return; }
+  if (TP && TP.playing()) { TP.playStop(); return; }
+  if (playTimer) { clearInterval(playTimer); playTimer = 0; refresh(); syncTransport(); return; }
   const el = $("#o-frame");
   if (el && Number(el.value) >= trajSteps() - 1) trajStep(-Infinity);
+  if (M().state.traj && M().state.traj.dump) { trajPlayMod().then((m) => m.playStart()); return; }
   playTimer = setInterval(() => {
     const e = $("#o-frame");
-    if (!e || !trajSteps() || Number(e.value) >= trajSteps() - 1) { clearInterval(playTimer); playTimer = 0; refresh(); return; }
+    if (!e || !trajSteps() || Number(e.value) >= trajSteps() - 1) { clearInterval(playTimer); playTimer = 0; refresh(); syncTransport(); return; }
     trajStep(1);
   }, 700);
-  refresh();
+  refresh(); syncTransport();
 }
+/* The Timeline's five buttons (F456-66; Marcus, round 209: "make sure it can play or cycle through the steps or pause"):
+ * First, Previous, Play/Pause, Next and Last beside the Step slider, the Trajectory commands' own steps (their keys
+ * in the tips). Built when the first run that steps opens and shown whenever the slider is (U-195: a CRYSTAL run of
+ * three frames or more as a LAMMPS dump of two), a group named "Steps". */
+const TRANSPORT = [["o-first", "traj.first", "First", () => trajStep(-Infinity), "first"],
+  ["o-prev", "traj.prev", "Previous", () => trajStep(-1), "chevron-left"], ["o-play", "traj.play", "Play", () => trajPlay(), "play"],
+  ["o-next", "traj.next", "Next", () => trajStep(1), "chevron-right"], ["o-last", "traj.last", "Last", () => trajStep(Infinity), "last"]];
+/* Icon buttons (U-196: the Step controls on one row at 1280x800): each named by its hidden text, its tooltip the name
+ * and the command's key. First and Last draw Lucide's chevron-first and chevron-last (ISC, icons/LICENSE-lucide.txt),
+ * which the sprite does not hold. */
+const EDGE_ICON = { first: "m17 18-6-6 6-6M7 6v12", last: "m7 18 6-6-6-6M17 6v12" };
+const transportIcon = (name) => (EDGE_ICON[name] ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${EDGE_ICON[name]}"/></svg>` : icon(name));
+const transportFace = (ic, name) => `${transportIcon(ic)}<span class="sr-only">${name}</span>`;
+function transportBar(on) {
+  let bar = $("#o-transport");
+  if (!bar && !on) return;
+  if (!bar) {
+    const wrap = $("#o-frame-wrap");
+    if (!wrap) return;
+    bar = document.createElement("span");
+    bar.className = "tb-group tight o-transport";
+    bar.id = "o-transport";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Steps");
+    bar.innerHTML = TRANSPORT.map(([id, cmd, label, , ic]) =>
+      `<button type="button" class="icon-btn sm" id="${id}" data-tip="${label}" data-tip-cmd="${cmd}">${transportFace(ic, label)}</button>`).join("");
+    wrap.after(bar);
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      const step = b && TRANSPORT.find((x) => x[0] === b.id);
+      if (step) step[3]();
+    });
+  }
+  bar.style.display = on ? "" : "none";
+  const t = M().state.traj;
+  if (TP || (t && t.dump)) trajPlayMod().then((m) => m.gotoPart(bar));
+  syncTransport();
+}
+function syncTransport() {
+  if (!$("#o-transport")) return;
+  for (const [id, , label] of TRANSPORT) {
+    const b = $("#" + id), name = id === "o-play" ? (playTimer ? "Pause" : "Play") : label;
+    if (!b) continue;
+    if (id === "o-play" && b.dataset.tip !== name) b.innerHTML = transportFace(playTimer ? "pause" : "play", name);
+    b.dataset.tip = name;
+  }
+}
+const stepsShown = () => { const w = $("#o-frame-wrap"); return !!w && !w.classList.contains("hidden"); };
+document.addEventListener("mace-trajectory", () => transportBar(stepsShown()));
+document.addEventListener("mace-run-updated", () => transportBar(stepsShown()));     // a live run that reached three frames
 /* Mod+Alt+O: overlay → two-tone → side by side → displacement map (plan B7) */
 function trajLayout() { M().cycleLook(); }
 
@@ -3182,7 +3759,7 @@ function reveal(path) {
 let plotView = null, plotViewLoading = null;
 function plotViewer() {
   if (plotView) return Promise.resolve(plotView);
-  if (!plotViewLoading) plotViewLoading = Promise.all([import("./docs/plot.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!plotViewLoading) plotViewLoading = Promise.all([loadModule("./docs/plot.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await lu.loadCss(new URL("./docs/plot.js", import.meta.url).href, "../../css/plot.css");
     plotView = m.createPlotView($("#plot-host"), pieces.plotOpts, { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
       cssVar: (n) => M().cssVar(n), plotVar: (n, f, s) => M().plotVar(n, f, s), plotPaper: () => M().plotPaper(), styleFigure: (t, l, f, pid, s) => M().styleFigure(t, l, f, pid, s), plotVarIn: (n, pid, s) => M().plotVarIn(n, pid, s), plotTone: () => M().plotTone(), isPublication: (f) => M().isPublication(f),
@@ -3214,7 +3791,7 @@ function showPlot(d) {
 let runView = null, runViewLoading = null;
 function runViewer() {
   if (runView) return Promise.resolve(runView);
-  if (!runViewLoading) runViewLoading = Promise.all([import("./docs/runplot.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!runViewLoading) runViewLoading = Promise.all([loadModule("./docs/runplot.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await lu.loadCss(new URL("./docs/runplot.js", import.meta.url).href, "../../css/plot.css");
     runView = m.createRunPlot($("#runplot-host"), { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
       cssVar: (n) => M().cssVar(n), plotVar: (n, f, s) => M().plotVar(n, f, s), plotPaper: () => M().plotPaper(), styleFigure: (t, l, f, pid, s) => M().styleFigure(t, l, f, pid, s), plotVarIn: (n, pid, s) => M().plotVarIn(n, pid, s), plotTone: () => M().plotTone(), isPublication: (f) => M().isPublication(f),
@@ -3236,13 +3813,13 @@ const MECH_CALCS = ["ELASTIC", "EOS", "QHA", "CPHF"];
 let mechView = null, mechViewLoading = null;
 function mechViewer() {
   if (mechView) return Promise.resolve(mechView);
-  if (!mechViewLoading) mechViewLoading = Promise.all([import("./docs/mech.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!mechViewLoading) mechViewLoading = Promise.all([loadModule("./docs/mech.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     const at = new URL("./docs/mech.js", import.meta.url).href;
     await Promise.all([lu.loadCss(at, "../../css/plot.css"), lu.loadCss(at, "../../css/mechanics.css")]);
     mechView = m.createMechView($("#mech-host"), { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
       cssVar: (n) => M().cssVar(n), plotVar: (n, f, s) => M().plotVar(n, f, s), plotPaper: () => M().plotPaper(), styleFigure: (t, l, f, pid, s) => M().styleFigure(t, l, f, pid, s),
       loadPlotly: () => M().loadPlotly(), download: (b, n) => download(b, n), dirHash: () => dirHash(), setting: (k) => settings.get(k),
-      // the Explorer's outputs of one kind (the EOS document's Add phase… lists the other EOS runs)
+      // the Explorer's outputs of one kind (the EOS document's Add Phase… lists the other EOS runs)
       outputs: (calc) => Object.entries(M().state.details || {}).filter(([, x]) => x && x.role === "crystal_out" && x.calc === calc).map(([p]) => p).sort(),
       // the document's settings came in: the Inspector's Calculation section shows them
       loaded: (d) => { renderTabs(); renderOpenEditors(); if (active === d) { updateTitle(); if (!setupOpen) renderInspector(); } } });
@@ -3312,7 +3889,7 @@ async function openRunPlot(path, tab = null, compare = null, energy = null) {
   return d;
 }
 /* ---------------------------------------------------------------- a run's card and problems (PLAN_analysis C4.8, C7)
- * The card: how the run stopped (the words `mace analyze --convergence` and `mace check` use), then
+ * The card: how the run stopped (the words `mace analyze --convergence` uses), then
  * the details the database would store (a pool job; a skeleton until it answers). The problems of the
  * .out go to the Problems panel (source "Output: <name>") and leave with the document. */
 const runMeta = new Map();          // path -> {meta, stop, reason} | {pending: Promise}
@@ -3322,35 +3899,97 @@ function stopIcon(reason, stop) {
   return ["circle-alert", "bad"];
 }
 function fmtSecs(s) { if (s === null || s === undefined) return "—"; s = Number(s); return s >= 3600 ? `${(s / 3600).toFixed(2)} h` : s >= 60 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(1)} s`; }
+/* The run card's words (U-185): a date as 2026-01-10 17:43 (the .out's own "10 01 2026 TIME 17:43:18.1"); a time
+ * left as two lines: "About 1 h - 2 h left" over "point 4 of about 9, at about 12 min per point". */
+function runDate(t) {
+  const x = /^(\d{1,2}) (\d{1,2}) (\d{4}) TIME (\d{1,2}):(\d{2})/.exec(String(t || ""));
+  return x ? `${x[3]}-${x[2].padStart(2, "0")}-${x[1].padStart(2, "0")} ${x[4].padStart(2, "0")}:${x[5]}` : t;
+}
+/* The out/progress route sends each level's id and text (mace/cluster/progress.py level_text): the total reads
+ * "Total: unknown (why)", "Total at least X left (why)" or "Total about X left (confidence)"; an optimization's
+ * points "Optimization point N of about M"; the next point's SCF ends in "about X per point" or "(X each)". */
+export function timeLeft(levels) {
+  const of = (id) => ((levels.find((x) => x.id === id) || {}).text || "");
+  const t = of("total") || ((levels[0] || {}).text || "");
+  // the total's numbers (out/progress keeps them): "About 2 h left", "About 40 min - 2 h left", "At least 3 h left"
+  const dur = (s) => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172800
+    ? `${s < 36000 ? Math.round(s / 1800) / 2 : Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`);
+  const rem = (levels.find((x) => x.id === "total") || {}).remaining_s || {};
+  const lo = Number.isFinite(rem.low) ? rem.low : null, hi = Number.isFinite(rem.high) ? rem.high : null;
+  const why0 = (/\((.*)\)$/.exec(t) || [])[1] || "";
+  let m, first, why = "";
+  if (lo !== null && hi !== null && /^Total /.test(t)) { first = dur(lo) === dur(hi) ? `About ${dur(hi)} left` : `About ${dur(lo)} - ${dur(hi)} left`; why = why0; }
+  else if (lo !== null && hi === null && /^Total /.test(t)) { first = `At least ${dur(lo)} left`; why = why0; }
+  else if ((m = /^Total: unknown \((.*)\)$/.exec(t))) { first = "Time left unknown"; why = m[1]; }
+  else if ((m = /^Total at least (.+?) left \((.*)\)$/.exec(t))) { first = `At least ${m[1]} left`; why = m[2]; }
+  else if ((m = /^Total (.+?) left \((.*)\)$/.exec(t))) { first = `${m[1][0].toUpperCase()}${m[1].slice(1)} left`; why = m[2]; }
+  else first = t.replace(/^Total:?\s*/, "");
+  const p = /point (\d+)(?: of about ([\d-]+))?/.exec(of("opt.points"));
+  const per = /(about [^;()]+?) per point|\(([^()]+?) each\)/.exec(of("opt.point_scf"));
+  const second = [p ? `point ${p[1]}${p[2] ? ` of about ${p[2]}` : ""}` : "", per ? `at ${per[1] || per[2]} per point` : ""].filter(Boolean).join(", ");
+  return [first, second, why];
+}
+/* A value that does not fit beside its key goes under it, left-aligned, in the UI font with tabular figures; the
+ * card measures its rows when it is drawn and when its width changes. */
+const RC_UNDER_K = "text-align: left; font-family: var(--font-sans); border-bottom: 0; padding-bottom: 0";
+const RC_UNDER_V = "text-align: left; font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text); padding-top: 0";
+function fitRunRows(t) {
+  const lines = (td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
+  for (const tr of [...t.querySelectorAll("tr[data-k]")]) {
+    const v = tr.cells[1];
+    if (!v || lines(v) < 2) continue;
+    const k = document.createElement("tr"), u = document.createElement("tr");
+    k.innerHTML = `<td colspan="2" style="${RC_UNDER_K}"></td>`;
+    u.innerHTML = `<td colspan="2" style="${RC_UNDER_V}"></td>`;
+    k.cells[0].textContent = tr.cells[0].textContent;
+    u.cells[0].textContent = v.textContent;
+    k.className = u.className = "rc-under";
+    tr.replaceWith(k, u);
+  }
+}
 function runCard(d) {
   const el = document.createElement("div");
   el.className = "run-card";
   const path = d.path;
+  let painted = null, paintedW = 0;
   const paint = (r) => {
+    painted = r;
     if (!r || r.pending) {
       el.innerHTML = `<div class="rc-stop skel"><span class="skel-line"></span></div>${Array.from({ length: 6 }, () => `<div class="skel-line"></div>`).join("")}`;
       return;
     }
     const m = r.meta || {}, [ic, cls] = stopIcon(r.reason, r.stop);
-    const row = (k, v) => (v === null || v === undefined || v === "" ? "" : `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`);
+    const row = (k, v) => (v === null || v === undefined || v === "" ? "" : `<tr data-k><td>${esc(k)}</td><td>${esc(v)}</td></tr>`);
     const scf = m.scf_cycles ? `${m.scf_cycles.min} / ${m.scf_cycles.median} / ${m.scf_cycles.max}` : null;
+    // the dimensionality in the words of the structure's chip and the Materials list (app.js DIM_LABEL)
+    const dim = m.dimensionality ? (M().DIM_LABEL || {})[m.dimensionality] || m.dimensionality : null;
     el.innerHTML = `<div class="rc-stop ${cls}">${icon(ic)}<span>${esc(r.stop || "")}</span></div>
       <div class="rc-acts"><button class="tb-btn-text" data-rc="show"${r.stop_line ? "" : " disabled"}>Show in Output</button>
         <button class="tb-btn-text" data-rc="cli">Copy CLI</button><button class="tb-btn-text" data-rc="plot">Run Analysis</button><button class="tb-btn-text" data-rc="scf" title="Run Analysis › SCF: each SCF cycle's energy change against TOLDEE">SCF</button></div>
-      <table class="kv rc-kv">${row("CRYSTAL", m.crystal_version)}${row("Calculation", m.calc_type)}${row("Dimensionality", m.dimensionality)}
+      <table class="kv rc-kv"><colgroup><col style="width: 40%"><col></colgroup>${row("CRYSTAL", m.crystal_version)}${row("Calculation", m.calc_type)}${row("Optimizes", m.opt_target)}${row("Dimensionality", dim)}
         ${row("Space group", m.space_group)}${row("Atoms in the cell", m.atoms)}${row("Functional", m.functional)}${row("Basis", m.basis)}
         ${row("SHRINK", m.shrink ? m.shrink.join(" ") + (m.gilat ? ` · ${m.gilat}` : "") : null)}${row("TOLINTEG", m.tolinteg ? m.tolinteg.join(" ") : null)}
-        ${row("Spin", m.spin)}${row("MPI processes", m.mpi_processes)}${row("Started", m.started)}${row("Ended", m.ended)}
+        ${row("Spin", m.spin)}${row("MPI processes", m.mpi_processes)}${row("Started", runDate(m.started))}${row("Ended", runDate(m.ended))}
         ${row("Wall time", m.wall_s !== null && m.wall_s !== undefined ? fmtSecs(m.wall_s) : null)}${row("CPU time", m.cpu_s !== null && m.cpu_s !== undefined ? fmtSecs(m.cpu_s) : null)}
         ${row("File size", m.file_size !== undefined ? `${(m.file_size / 1048576).toFixed(2)} MB` : null)}${row("SCF cycles per point", scf ? `${scf} (min / median / max)` : null)}
-        ${row("Final energy", m.energy_ev !== null && m.energy_ev !== undefined ? `${m.energy_ev.toFixed(6)} eV${m.energy_ev_per_atom ? ` · ${m.energy_ev_per_atom.toFixed(6)} eV/atom` : ""}` : null)}</table>`;
+        ${m.energy_ev === null || m.energy_ev === undefined ? "" : m.energy_plain_ev !== null && m.energy_plain_ev !== undefined
+    ? `${row(m.energy_label || "Final energy", `${m.energy_ev.toFixed(6)} eV`)}${row("Without D3/gCP/SRB", `${m.energy_plain_ev.toFixed(6)} eV${m.energy_ev_per_atom ? ` · ${m.energy_ev_per_atom.toFixed(6)} eV/atom` : ""}`)}`
+    : row(m.energy_label || "Final energy", `${m.energy_ev.toFixed(6)} eV${m.energy_ev_per_atom ? ` · ${m.energy_ev_per_atom.toFixed(6)} eV/atom` : ""}`)}</table>`;
+    el.appendChild(eta);
+    const t = el.querySelector(".rc-kv");
+    const fit = () => { if (t.isConnected) { paintedW = el.clientWidth; fitRunRows(t); } };
+    if (el.isConnected) fit(); else requestAnimationFrame(fit);
   };
+  // a wider or narrower Inspector: the rows measured again
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => {
+    if (painted && !painted.pending && el.isConnected && Math.abs(el.clientWidth - paintedW) > 1) paint(painted);
+  }).observe(el);
   el.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-rc]");
     if (!b) return;
     const r = runMeta.get(path);
     if (b.dataset.rc === "show" && r && r.stop_line) showInOutput(path, r.stop_line);
-    if (b.dataset.rc === "cli") copyText(`mace analyze --convergence ${path}\nmace check ${path}`, "Copied the CLI commands");
+    if (b.dataset.rc === "cli") copyText(`mace analyze --convergence ${path}`, "Copied the CLI command");
     if (b.dataset.rc === "plot") openRunPlot(path, r && r.reason ? "energy" : "scf");     // a single point: its SCF
     if (b.dataset.rc === "scf") openRunPlot(path, "scf");
   });
@@ -3366,8 +4005,12 @@ function runCard(d) {
       eta.dataset.done = "1";
       if (r.ended || !(r.levels || []).length) { eta.innerHTML = ""; return; }
       const lv = r.levels.filter((x) => x.depth === 0 || x.status !== "done");
-      eta.innerHTML = `<div class="rc-eta-head">Time left</div><ol class="rc-eta-levels" aria-label="Progress and time left">${lv.map((x) =>
-        `<li class="d${x.depth} ${esc(x.status)}"${x.basis ? ` title="${esc(x.basis)}"` : ""}>${esc(x.text)}${x.depth === 0 ? ` <span class="chip conf-${esc(x.confidence)}">${esc(x.confidence)}</span>` : ""}</li>`).join("")}</ol>`;
+      const [first, second, why] = timeLeft(r.levels);
+      // two lines; each stage's own line (the Job document's) under Stages
+      eta.innerHTML = `<div class="rc-eta-head">Time left</div><div class="rc-eta-now"${why ? ` title="${esc(why)}"` : ""}>${esc(first)}</div>` +
+        (second ? `<div class="rc-eta-now">${esc(second)}</div>` : "") +
+        `<details class="rc-eta-more"><summary>Stages</summary><ol class="rc-eta-levels" aria-label="Progress and time left">${lv.map((x) =>
+        `<li class="d${x.depth} ${esc(x.status)}"${x.basis ? ` title="${esc(x.basis)}"` : ""}>${esc(x.text)}${x.depth === 0 ? ` <span class="chip conf-${esc(x.confidence)}">${esc(x.confidence)}</span>` : ""}</li>`).join("")}</ol></details>`;
       etaTimer = setTimeout(() => { if (eta.isConnected) loadEta(); }, 30000 * (window.__maceLiveScale || 1));
     }).catch(() => { eta.innerHTML = ""; });
   };
@@ -3456,18 +4099,20 @@ async function compareRunsDialog() {
 }
 
 /* FREQ documents (js/docs/freq.js): an output's normal modes, animated in their own viewport. */
-let freqView = null, freqViewLoading = null;
+let freqView = null, freqViewLoading = null, freqHost = null;
 function freqViewer() {
   if (freqView) return Promise.resolve(freqView);
-  if (!freqViewLoading) freqViewLoading = Promise.all([import("./docs/freq.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!freqViewLoading) freqViewLoading = Promise.all([loadModule("./docs/freq.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await Promise.all([lu.loadCss(new URL("./docs/freq.js", import.meta.url).href, "../../css/freq.css"),
       lu.loadCss(new URL("./docs/freq.js", import.meta.url).href, "../../css/plot.css")]);
-    freqView = m.createFreqView($("#freq-host"), pieces.freqTable, pieces.freqOpts, { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
+    freqView = m.createFreqView($("#freq-host"), pieces.freqTable, pieces.freqOpts, freqHost = { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
       apiTask: (p, b, u, x) => apiTask(p, b, u, x), download: (b, n) => download(b, n), M,
       // the toolbar's display options, as the structure view takes them (the range and boundary atoms per document)
       viewOpts: () => viewOpts(), setting: (k) => settings.get(k), rangeN: () => range(), setRange: (n) => setRange(n),
       rangeCells: () => rangeCells(), setSetting: (k, v) => settings.set(k, v),
       openStructure: (p) => openStructure(p), openSpectrum: (p, kind) => openFreqSpectrum(p, kind), openMech: (p) => openMech(p, "FREQ"),
+      // a QHA output's modes: its calculation, and its results document (m2)
+      calcOf: (p) => calcOf(p), opensAsResults: (p) => S.opensAsResults(p), openResults: (p) => openMech(p),
       imaginary: (d, list) => {
         clearProblems(d.id, "FREQ");
         if (!list || !list.length) return;
@@ -3545,6 +4190,7 @@ async function openModes(path, opts = {}) {
   M().showTab("freq");
   showBottom("modes");
   afterSwitch();
+  feedRunProblems(d);                // its Problems rows (the mode count among them), as the structure route's
   const v = await freqViewer();
   if (active === d) await v.open(d);
   return d;
@@ -3555,7 +4201,7 @@ async function openModes(path, opts = {}) {
 let galleryView = null, galleryLoading = null;
 function galleryViewer() {
   if (galleryView) return Promise.resolve(galleryView);
-  if (!galleryLoading) galleryLoading = Promise.all([import("./docs/gallery.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!galleryLoading) galleryLoading = Promise.all([loadModule("./docs/gallery.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await lu.loadCss(new URL("./docs/gallery.js", import.meta.url).href, "../../css/gallery.css");
     galleryView = m.createGallery($("#gallery-host"), { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
       cssVar: (n) => M().cssVar(n), plotVar: (n, f, s) => M().plotVar(n, f, s), plotPaper: () => M().plotPaper(), styleFigure: (t, l, f, pid, s) => M().styleFigure(t, l, f, pid, s), plotVarIn: (n, pid, s) => M().plotVarIn(n, pid, s), plotTone: () => M().plotTone(), isPublication: (f) => M().isPublication(f),
@@ -3632,13 +4278,15 @@ async function openGallery(opts = {}) {
 }
 
 /* The Database document (js/docs/db.js, loaded on first use): paged on the server, a virtual table. */
-let dbView = null, dbViewLoading = null;
+let dbView = null, dbViewLoading = null, dbHost = null;
 function dbViewer() {
   if (dbView) return Promise.resolve(dbView);
-  if (!dbViewLoading) dbViewLoading = Promise.all([import("./docs/db.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!dbViewLoading) dbViewLoading = Promise.all([loadModule("./docs/db.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await lu.loadCss(new URL("./docs/db.js", import.meta.url).href, "../../css/db.css");
-    dbView = m.createDbView($("#db-host"), pieces.dbDetail, { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
-      openPath: (p) => openDoc(p), setupFor: (p) => setupFor(p), setting: (k) => settings.get(k), dbBuild: (a) => dbBuild(a) });
+    dbView = m.createDbView($("#db-host"), pieces.dbDetail, dbHost = { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
+      openPath: (p) => openDoc(p), setupFor: (p) => setupFor(p), setting: (k) => settings.get(k), dbBuild: (a) => dbBuild(a),
+      selected: (r) => buildSelected(r), openParsed: (n, b, l, o) => openParsed(n, b, l, o),
+      openResults: (p, view) => openResults(p, view), openPlot: (p, kind) => openPlot(p, kind), setInspectorHeading: (t) => setInspectorHeading(t) });
     return dbView;
   }).catch((e) => { dbViewLoading = null; throw e; });
   return dbViewLoading;
@@ -3653,10 +4301,34 @@ async function openDbView(path, focusId = null) {
     throw e;
   }
 }
+/** A workflow's own database (U-059: <folder>/.mace_context_<id>/materials.db, as the Explorer lists it) opened read-only
+ * as a Database document titled with the workflow's name, on calculation ``calc`` when given. ``rel``: its path in the
+ * served folder; ``title``: the name to show (default: the Explorer entry's). The Workflow view's Open Database and a
+ * failed step's link call it (clusterHelpers().openWorkflowDb). */
+export async function openWorkflowDb(rel, o = {}) {
+  const f = M().fileByPath(rel);
+  const title = o.title || (f && f.workflow ? f.name : "");
+  await openDoc(rel);
+  const d = docs.find((x) => x.path === rel && x.kind === "db");
+  if (!d) return null;
+  if (title && d.title !== title) { d.title = title; renderTabs(); renderOpenEditors(); updateTitle(); }
+  if (o.calc) await (await dbViewer()).openCalc(o.calc);
+  return d;
+}
+/** The workflow database of ``workflowFolder`` (its path in the served folder, "" for the folder itself), opened as
+ * openWorkflowDb does; ``calcId``: open that calculation's page; ``id``: the workflow, when the folder holds several. */
+export async function openWorkflowDatabase(workflowFolder, { calcId = null, id = null } = {}) {
+  const all = (M().state.files || []).filter((x) => x.workflow && x.workflow.folder === (workflowFolder || "") && (!id || x.workflow.id === id));
+  if (all.length !== 1) throw new Error(all.length ? `${workflowFolder || "This folder"} holds ${all.length} workflow databases; name the workflow`
+    : `${workflowFolder || "This folder"} has no workflow database`);
+  return openWorkflowDb(all[0].path, { title: all[0].name, calc: calcId });
+}
+document.addEventListener("mace-open-workflow-db", (e) => { openWorkflowDb(e.detail).catch((err) => toast(err.message, "error")); });
+document.addEventListener("mace-open-folder-at", (e) => openFolderDialog(String(e.detail || "")));
 /* The Cluster and Job documents (js/docs/cluster.js, loaded on first use; area F). */
 let clusterView = null, jobView = null, clusterLoading = null;
 function clusterModule() {
-  if (!clusterLoading) clusterLoading = Promise.all([import("./docs/cluster.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!clusterLoading) clusterLoading = Promise.all([loadModule("./docs/cluster.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await lu.loadCss(new URL("./docs/cluster.js", import.meta.url).href, "../../css/cluster.css");
     return m;
   }).catch((e) => { clusterLoading = null; throw e; });
@@ -3666,7 +4338,11 @@ const clusterHelpers = () => ({ api: (...a) => M().api(...a), esc, icon, toast, 
   copy: (t) => copyText(t), openJob: (id) => openJob(id), newWorkflow: (a) => openWorkflowBuilder(a), abbrev: (p) => (info ? abbrev(p, { home: info.home || "", max: 80 }) : p),
   apiTask: (p, b) => apiTask(p, b), confirm: (o) => SETUP_API.confirm(o), openFolderAt: (p) => openFolderDialog(p),
   retitle: () => { renderTabs(); updateTitle(); },
-  openPath: (rel, kind) => (kind === "out" || kind === "stdout" || kind === "stderr" ? openAsText(rel) : openDoc(rel)) });
+  openWorkflowDb: (rel, o) => openWorkflowDb(rel, o), openWorkflowDatabase: (folder, o) => openWorkflowDatabase(folder, o),
+  // a path the Workflow and Job views hand out opens at any depth (the server checks it, U-192); a step's output
+  // opens as its run, a job's stdout and stderr as text
+  openPath: (rel, kind) => M().ensureFile(rel, true).then(() => (kind === "stdout" || kind === "stderr" ? openAsText(rel) : openDoc(rel)),
+    (e) => toast(String(e.message).startsWith(rel.split("/").pop()) ? e.message : `${rel.split("/").pop()}: ${e.message}`, "error")) });
 async function clusterViewer() {
   if (!clusterView) clusterView = (await clusterModule()).createClusterView($("#cluster-host"), clusterHelpers());
   return clusterView;
@@ -3696,7 +4372,7 @@ function openJob(id) {
 /* The Workflows document (js/docs/workflow.js, loaded on first use): read-only. */
 let workflowView = null, workflowLoading = null;
 function workflowViewer() {
-  if (!workflowLoading) workflowLoading = Promise.all([import("./docs/workflow.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!workflowLoading) workflowLoading = Promise.all([loadModule("./docs/workflow.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await lu.loadCss(new URL("./docs/workflow.js", import.meta.url).href, "../../css/workflow.css");
     if (!workflowView) workflowView = m.createWorkflowView($("#workflow-host"), clusterHelpers());
     return workflowView;
@@ -3719,7 +4395,7 @@ function openWorkflowBuilder(a) {
   // Clone (the Workflows view): the builder pre-filled from an existing workflow (GET workflow/clone)
   if (a && a.clone) return lazy("workflow_dialog").then((m) => m.open(H, { clone: a.clone }));
   const p = a && Array.isArray(a.paths) && a.paths.length ? a.paths : a && a.dir !== undefined ? [a.dir || "."]
-    : (() => { const x = pathOf(a) || (active && active.path); return x && /\.(cif|d12)$/i.test(x) ? [x] : []; })();
+    : (() => { const x = pathOf(a) || (active && active.path); return x && /\.(m?cif|d12)$/i.test(x) ? [x] : []; })();
   return lazy("workflow_dialog").then((m) => m.open(H, { targets: p }));
 }
 /* jobs.finished: a job of yours left the queue. The server sends one event per
@@ -3821,7 +4497,7 @@ function download(blob, name) {
 let textView = null, textViewLoading = null;
 function textViewer() {
   if (textView) return Promise.resolve(textView);
-  if (!textViewLoading) textViewLoading = import("./docs/text.js").then((m) => {
+  if (!textViewLoading) textViewLoading = loadModule("./docs/text.js").then((m) => {
     textView = m.createTextView($("#text-view"), { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, toast,
       highlight: (t) => M().highlightDeck(t), apiTask: (p, b) => apiTask(p, b) });
     return textView;
@@ -3849,7 +4525,7 @@ function openProps(path) { return openInfoLike(path, { flag: "props", fields: { 
 let volumeView = null, volumeViewLoading = null;
 function volumeViewer() {
   if (volumeView) return Promise.resolve(volumeView);
-  if (!volumeViewLoading) volumeViewLoading = Promise.all([import("./docs/volume.js"), import("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
+  if (!volumeViewLoading) volumeViewLoading = Promise.all([loadModule("./docs/volume.js"), loadModule("./lazy/lazy_util.js")]).then(async ([m, lu]) => {
     await Promise.all([lu.loadCss(new URL("./docs/volume.js", import.meta.url).href, "../../css/volume.css"),
       lu.loadCss(new URL("./docs/volume.js", import.meta.url).href, "../../css/plot.css")]);
     volumeView = m.createVolumeView($("#volume-host"), pieces.volumeOpts, { api: (...a) => M().api(...a), q: (o) => M().q(o), esc, icon, toast,
@@ -3922,12 +4598,17 @@ async function volumeDifference(d) {
   d = d || (active && active.kind === "volume" ? active : null);
   const list = cubeFiles();
   if (list.length < 2) { toast("A difference needs two cube files in this folder", "info"); return; }
-  const first = d && d.path ? d.path : list[0].path;
+  const pair = d && d.meta && d.meta.pair;   // a difference density's two cubes (volume.py names them)
+  const first = pair ? pair.scf : d && d.path ? d.path : list[0].path;
   const body = document.createElement("div");
   const row = (k, path, coef) => `<div class="po-row vd-row"><input type="number" step="any" value="${coef}" class="vd-coef" aria-label="Coefficient ${k + 1}">
     <select class="vd-path" aria-label="Volume ${k + 1}"><option value="">—</option>${list.map((f) => `<option value="${esc(f.path)}"${f.path === path ? " selected" : ""}>${esc(f.path)}</option>`).join("")}</select></div>`;
+  // the second volume: the pair's PATO, else the other group's volume, else the one other volume open here (two or
+  // more: none is picked), else none ("—"); never the folder's first other cube
   const beside = GR && GR.otherVolume();
-  const second = beside && beside.path && beside.path !== first ? beside.path : (list.find((f) => f.path !== first) || {}).path;
+  const here = docs.filter((x) => x.kind === "volume" && x.path && x.path !== first);
+  const other = beside && beside.path && beside.path !== first ? beside.path : here.length === 1 ? here[0].path : "";
+  const second = pair ? pair.pato : other || "";
   body.innerHTML = `<p class="muted small">Result = Σ coefficient × volume. Grids that share a cell and spacing but differ in size are aligned as mace plotting does.</p>
     ${row(0, first, 1)}${row(1, second, -1)}${row(2, "", -1)}`;
   const dlg = dialog({ id: "vdiff-dialog", title: "Volume Difference", body,
@@ -4052,7 +4733,7 @@ async function renderInfoDoc(d) {
     return;
   }
   host.innerHTML = `<h3>${esc(WHAT[0])} (${mb(P.size)})</h3><p>${esc(WHAT[1])}</p>
-    <div class="info-acts">${P.sibling ? `<button class="tb-btn-text" data-info-open="${esc(P.sibling)}">${icon("external-link")}<span>Reveal the run's output</span></button>` : ""}
+    <div class="info-acts">${P.sibling ? `<button class="tb-btn-text" data-info-open="${esc(P.sibling)}">${icon("external-link")}<span>Reveal the Run's Output</span></button>` : ""}
     ${P.kind !== "wavefunction" ? `<button class="tb-btn-text" data-info-text="${esc(P.path)}">${icon("file-text")}<span>Open as Text</span></button>` : ""}</div>`;
 }
 $("#text-info") && $("#text-info").addEventListener("click", (e) => {
@@ -4072,8 +4753,83 @@ async function openAsText(path) {
   await activate(d);
   return d;
 }
+/* A build record (<name>.build.json) and a run record (<name>.mace.json) as text (U-183): the JSON with two spaces of
+ * indent (the file is not changed), read whole through the text route; a build record's document shows it in the
+ * bottom Build tab (Show Build Record). Anything that does not parse opens as the file's own text. */
+const RECORD_JSON = /\.(build|mace)\.json$/i;
+async function openRecordText(path) {
+  const existing = docs.find((d) => d.kind === "text" && d.srcPath === path && !d.deck && !d.info && !d.props);
+  if (existing) { await activate(existing); return existing; }
+  let text = "", off = 0;
+  try {
+    for (let k = 0; k < 64; k++) {
+      const w = await M().api("text?" + M().q({ path, offset: off }));
+      text += w.text;
+      if (w.eof || w.end <= off) break;
+      off = w.end;
+    }
+    text = JSON.stringify(JSON.parse(text), null, 2);
+  } catch (e) { return openAsText(path); }
+  saveView(active);
+  const f = M().fileByPath(path);
+  const d = { id: nextId++, path: null, srcPath: path, kind: "text", fileKind: "json", title: path.split("/").pop(),
+    size: f ? f.size : text.length, text: text.slice(0, MAX_TEXT_DOC), truncated: text.length > MAX_TEXT_DOC, record: true };
+  docs.push(d);
+  pushRecent(path);
+  await activate(d);
+  return d;
+}
+/* An input file (INPUT_KINDS) as a structure or as text: the switch between its two documents on each of them
+ * (LIV-SPEC D1), and the text one's "· text" in Open Editors and its tab while both are open (D8). */
+function inputFileOf(d) {
+  if (!d) return null;
+  if (d.kind === "structure" && d.path && !(d.frame >= 0) && INPUT_KINDS.includes(d.fileKind)) return d.path;
+  if (d.kind === "text" && d.windowed && d.srcPath && !d.jobLog && INPUT_KINDS.includes(d.fileKind)) return d.srcPath;
+  return null;
+}
+function textTwin(d) {
+  return d.kind === "text" && !d.deck && !d.info && !d.props && !!d.srcPath && docs.some((x) => x !== d && x.path === d.srcPath);
+}
+function docAsHtml(now) {
+  return `<span class="segment doc-as" role="radiogroup" aria-label="Show this file as">` + [["structure", "Structure"], ["text", "Text"]].map(([k, label]) =>
+    `<button type="button" role="radio" data-as="${k}" aria-checked="${k === now}">${label}</button>`).join("") + `</span>`;
+}
+function renderDocAs() {
+  const wrap = $("#tab-structure .viewer-wrap");
+  if (!wrap) return;
+  const on = !!(active && active.kind === "structure" && inputFileOf(active));
+  let el = $(":scope > .doc-as", wrap);
+  if (on && !el) { wrap.insertAdjacentHTML("beforeend", docAsHtml("structure")); el = $(":scope > .doc-as", wrap); }
+  if (el) el.hidden = !on;
+}
+/* One tab per file (U-187; LIV-SPEC D1/D8 changed): Text shows the file's text in the structure's place in the strip,
+ * and Structure closes the text again when the switch opened it there (a text the user opened, or moved to the other
+ * group, stays: "· text" marks it while both are open). */
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest && e.target.closest(".doc-as [data-as]");
+  const p = b && inputFileOf(active);
+  if (!p || b.getAttribute("aria-checked") === "true") return;
+  const from = active;
+  if (b.dataset.as === "text") {
+    const had = docs.some((x) => x.kind === "text" && x.srcPath === p && !x.deck && !x.info && !x.props);
+    const t = await openAsText(p);
+    if (t && !had && docs.includes(from)) { t.bySwitch = true; moveDocTo(t, docs.indexOf(from)); }
+    return;
+  }
+  await openDoc(p, { as: "structure" });
+  if (from && from.bySwitch && docs.includes(from) && active !== from) closeDoc(from, true);
+});
+/* The run record's notes under another code's previewed input, as mace convert prints them after its Wrote lines. */
+function renderTextNotes(notes) {
+  let el = $("#text-notes");
+  if (!el && !(notes || []).length) return;
+  if (!el) { $(".text-head").insertAdjacentHTML("beforeend", `<div class="text-notes" id="text-notes" aria-label="Notes of the written input"></div>`); el = $("#text-notes"); }
+  el.hidden = !(notes || []).length;
+  el.innerHTML = (notes || []).map((n) => `<p class="muted small">${esc(n)}</p>`).join("");
+}
 function renderTextDoc(d) {
   $("#text-path").textContent = d.deck ? d.title : d.srcPath;
+  if (!d.deck) renderTextNotes(null);
   $("#text-job").hidden = !d.jobLog;
   $("#text-info").hidden = !(d.info || d.props);
   if (d.info || d.props) {
@@ -4086,12 +4842,19 @@ function renderTextDoc(d) {
   if (d.jobLog) renderJobHeader(d);
   const src = d.setupFor ? docs.find((x) => x.id === d.setupFor) : null;
   const st = src && setupMod ? setupMod.state(src) : null;
-  const stale = !!(st && st.result && (st.stale || st.previewSha !== st.result.json_sha256));
+  // another code's input (its preview gave codeArgv): out of date once the pane's command is not the one that previewed
+  // it, or the pane is not on that code; CRYSTAL's deck by the footer's rule (the settings' sha), and out of date when
+  // the last preview of these settings wrote no deck (the old deck is not these settings' deck, U-010)
+  const sameCmd = (cmd) => !!(cmd && Array.isArray(cmd.argv) && JSON.stringify(cmd.argv) === JSON.stringify(d.codeArgv));
+  const stale = d.codeArgv ? !!(st && !(st.code && sameCmd(st.code.cmd)))
+    : !!(st && st.result && (st.stale || st.previewSha !== st.result.json_sha256 || !st.result.deck));
+  renderTextNotes(d.deck ? d.notes : null);
   let acts = $("#text-acts");
   if (!acts) { $(".text-head").insertAdjacentHTML("beforeend", `<span class="text-acts" id="text-acts"></span>`); acts = $("#text-acts"); }
   if (d.deck) {
     const diff = d.prevText !== null && d.prevText !== undefined && d.prevText !== d.text ? deckDiff(d) : null;
-    $("#text-note").innerHTML = `${stale ? '<span class="warn">Out of date · </span>' : ""}written by <code class="mono">${esc(d.command || "the CLI")}</code>`;
+    $("#text-note").innerHTML = `${stale ? '<span class="warn">Out of date · </span>' : ""}written by <code class="mono">${esc(d.command || "the CLI")}</code>` +
+      (d.also ? ` · ${esc(d.also)}` : "");
     acts.innerHTML = (diff ? `<button class="tb-btn-text${d.showDiff ? " on" : ""}" data-text="diff" aria-pressed="${!!d.showDiff}">${diff.n} line${diff.n === 1 ? "" : "s"} changed</button>` : "") +
       (src ? `<button class="tb-btn-text" data-text="setup">${icon("flask-conical")}<span>Open in Setup</span></button>` : "") +
       `<button class="tb-btn-text" data-text="copy">${icon("copy")}<span>Copy</span></button>`;
@@ -4101,7 +4864,9 @@ function renderTextDoc(d) {
     return;
   }
   $("#tab-text").classList.remove("stale");
-  acts.innerHTML = /\.json$/i.test(d.srcPath || "") ? `<button class="tb-btn-text" data-text="openSetup">${icon("flask-conical")}<span>Open in Setup</span></button>` : "";
+  acts.innerHTML = (inputFileOf(d) ? docAsHtml("text") : "") +
+    (/\.build\.json$/i.test(d.srcPath || "") ? `<button class="tb-btn-text" data-text="buildRecord">${icon("scroll-text")}<span>Show Build Record</span></button>` : "") +
+    (/\.json$/i.test(d.srcPath || "") && !RECORD_JSON.test(d.srcPath) ? `<button class="tb-btn-text" data-text="openSetup">${icon("flask-conical")}<span>Open in Setup</span></button>` : "");
   if (d.windowed) {
     $("#text-body").hidden = true; $("#text-view").hidden = false;
     const mb = d.size >= 2 ** 20 ? `${(d.size / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(d.size / 1024))} KB`;
@@ -4111,7 +4876,7 @@ function renderTextDoc(d) {
   }
   $("#text-body").hidden = false; $("#text-view").hidden = true;
   $("#text-note").textContent = d.truncated ? "Showing the first 400 KB" : "Read only";
-  $("#text-body").innerHTML = M().highlightDeck(d.text);
+  $("#text-body").innerHTML = d.record ? esc(d.text) : M().highlightDeck(d.text);
 }
 /** The previous preview against this one, line by line (plan B4: "2 lines changed"). */
 function deckDiff(d) {
@@ -4132,24 +4897,30 @@ $("#tab-text").addEventListener("click", (e) => {
   if (!b || !active || active.kind !== "text") return;
   const d = active;
   if (b.dataset.text === "diff") { d.showDiff = !d.showDiff; renderTextDoc(d); }
-  else if (b.dataset.text === "copy") copyText(d.text, "Deck copied");
+  else if (b.dataset.text === "copy") copyText(d.text, d.codeArgv ? "Input copied" : "Deck copied");
   else if (b.dataset.text === "setup") { const src = docs.find((x) => x.id === d.setupFor); if (src) { activate(src); if (!setupOpen) toggleSetup(true); } }
+  else if (b.dataset.text === "buildRecord") showBottom("build");
   else if (b.dataset.text === "openSetup") toast("Open the structure or output this file is for, then Calculation Setup › Advanced", "info");
 });
 /** A Setup preview's deck as a Deck document beside the structure (spec §1.2): made on the
- * first preview, refreshed in place after; shown when the preview was asked for. */
+ * first preview, refreshed in place after; shown when the preview was asked for. Another code's
+ * Preview (setup/code_switch.js) gives its input the same document (LIV-SPEC D4), with `codeArgv` (its
+ * command, for "Out of date": only that pane gives it; CRYSTAL's result carries its own `argv`, which is not read
+ * here), the run record's `notes` and the files Write Input `also` writes. */
+const deckKind = (name) => (/\.d3$/i.test(name) ? "d3" : /\.pwi$/i.test(name) ? "pwi" : /\.lmp$/i.test(name) ? "lmp" : "d12");
 function setupDeck(src, r, show) {
   if (!r || !r.deck) return null;
   let d = docs.find((x) => x.setupFor === src.id && x.deck);
   if (!d) {
-    d = { id: nextId++, path: null, srcPath: r.deck_name, kind: "text", fileKind: /\.d3$/i.test(r.deck_name) ? "d3" : "d12",
+    d = { id: nextId++, path: null, srcPath: r.deck_name, kind: "text", fileKind: deckKind(r.deck_name),
       title: r.deck_name, text: r.deck, deck: true, setupFor: src.id, command: r.command, prevText: null };
     docs.push(d);
   } else if (d.text !== r.deck || d.title !== r.deck_name) {
     // a line diff only means something between two previews of the same deck (not SP .d12 -> BAND .d3)
     d.prevText = d.title === r.deck_name ? d.text : null; d.text = r.deck; d.title = r.deck_name; d.srcPath = r.deck_name; d.command = r.command;
-    d.fileKind = /\.d3$/i.test(r.deck_name) ? "d3" : "d12";
+    d.fileKind = deckKind(r.deck_name);
   }
+  d.codeArgv = r.codeArgv || null; d.notes = r.notes || null; d.also = r.also || "";
   if (show && active !== d) { saveView(active); activate(d); }
   else { renderTabs(); renderOpenEditors(); if (active === d) renderTextDoc(d); }
   return d;
@@ -4249,6 +5020,20 @@ function copyAtom(at, mode) {
 const dirHash = () => (info && info.dir_hash) || (M().state.info && M().state.info.dir_hash) || "local";
 const editorDocs = () => docs.map(edOf).filter(Boolean);
 const saveDialog = () => lazy("save_dialog");
+// Save Structure as Magnetic CIF… (lazy/magnetic_cif.js): for a file whose /api/moments is a starting pattern
+const startsOf = new Map();
+function magneticCifReason(d = active) {
+  const p = d && !d.untitled ? d.path : null;
+  if (!p) return "Needs a structure file with starting spins";
+  if (!startsOf.has(p)) {
+    startsOf.set(p, null);
+    M().api("moments?" + M().q({ path: p })).then((r) => startsOf.set(p, r || {}), () => startsOf.set(p, {}));
+  }
+  const a = startsOf.get(p);
+  return !a ? "Reading the file's spins…" : a.state === "ok" && a.kind === "starting" ? "" : "This input sets no starting spins.";
+}
+const saveMagneticCif = (d = active) => (d && d.path ? lazy("magnetic_cif").then((m) => m.save(H, d.path,
+  (p) => M().ensureFile(p, true).then(() => setupFor(p), () => setupFor(p)))) : null);
 const stemOf = (d) => ((d && (d.path || d.title)) || "structure").split("/").pop().replace(/\.[^.]+$/, "");
 const fmtTime = (t) => new Date(t).toLocaleString("en-US", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -4324,7 +5109,7 @@ function exportCtx() {
 async function exportCompareSvg() {
   const data = M().compareSvgItems();
   if (!data) return false;
-  const X = await import("./lazy/export_svg.js");
+  const X = await loadModule("./lazy/export_svg.js");
   const groups = [];
   let dx = 0, height = 0;
   for (const p of data.panes) {
@@ -4354,7 +5139,7 @@ async function exportImage() {
 }
 /* Export Animation… (1.1.6, js/lazy/anim_export.js): the FREQ view's mode or an optimization's steps captured from
  * the view itself, or a trajectory file (MD, NEB, an output) drawn by the server as `mace animate` draws it. */
-const ANIM_FILE = /\.(out|o|log|xyz|extxyz|traj)$/i;
+const ANIM_FILE = /\.(out|o|log|xyz|extxyz|traj|pwo|lammpstrj)$/i;
 function canAnimate() {
   if (!active) return false;
   if (freqActive() || (active.kind === "trajectory" && trajSteps() > 1)) return true;
@@ -4403,7 +5188,7 @@ function offerDrafts() {
 }
 async function restoreDraft(key, d) {
   await loadEditor();
-  const { decode } = await import("./editor/drafts.js"), { safeName } = await import("./editor/queue.js");
+  const { decode } = await loadModule("./editor/drafts.js"), { safeName } = await loadModule("./editor/queue.js");
   const s = decode(d);
   let r;
   try {
@@ -4437,13 +5222,15 @@ async function editStep() {
   if (!d || d.kind !== "trajectory" || !t || !t.frames || !t.frames.length) return null;
   const el = $("#o-frame"), i = el && !$("#o-frame-wrap").classList.contains("hidden") ? Number(el.value) : t.frames.length - 1;
   const frame = t.frames[i] || await M().ensureStep(t, i);
-  const same = docs.find((x) => x.path === d.path && x.frame === i);
+  // a LAMMPS dump's frame by its index in the file (the Timeline may show one frame in n; F456-66)
+  const k = t.dump ? ((t.index || [])[i] ?? i) : i;
+  const same = docs.find((x) => x.path === d.path && x.frame === k);
   if (same) return activate(same);
   await loadEditor();
   saveView(active);
   const payload = { ...frame, path: d.path };
-  const doc = { id: nextId++, path: d.path, frame: i, kind: "structure", fileKind: "out",
-    title: `${d.title.replace(/\.[^.]+$/, "")} · step ${i + 1}`, data: payload };
+  const doc = { id: nextId++, path: d.path, frame: k, kind: "structure", fileKind: t.dump ? "trj" : "out",
+    title: `${d.title.replace(/\.[^.]+$/, "")} · ${t.dump ? "frame" : "step"} ${k + 1}`, data: payload };
   docs.push(doc);
   E.attach(doc, payload);
   active = doc;
@@ -4520,7 +5307,7 @@ function toSym(e) {
       foot: `<button class="tb-btn-text" data-r="cancel">Cancel</button><button class="tb-btn-text" data-r="lock">Lock as is</button>` +
         `<button class="tb-btn-text primary" data-r="sym">Symmetrize</button>`,
       onClose: () => {
-        // Symmetrize opens its dialog (sweep and preview); its Accept then locks Sym mode
+        // Symmetrize opens its dialog (sweep and preview); its Apply then locks Sym mode
         if (choice === "sym") lazy("symmetrize_dialog").then((m) => m.open(H, { afterAccept: () => E.api.setMode(e, "sym") })).then(() => resolve(null));
         else if (choice === "lock") E.api.setMode(e, "sym").then(resolve);
         else resolve(null);
@@ -4534,7 +5321,8 @@ function confirmGrow(e, data) {
   return new Promise((resolve) => {
     const group = e.referenceGroup ? e.referenceGroup.international : "the space group";
     const d = dialog({ id: "grow-confirm", title: "Leave the special position?", narrow: true,
-      body: `<p>${esc(data.message || "This move takes the atom off its special position")}.</p>
+      // the sentence opens the body with a capital letter and no paragraph margin above it (U-223 a); its space below stays
+      body: `<p style="margin-top: 0">${esc(String(data.message || "This move takes the atom off its special position").replace(/^./, (c) => c.toUpperCase()))}.</p>
         <p class="insp-hint">Keep ${esc(group)} moves it only along the directions its site allows.</p>`,
       foot: `<button class="tb-btn-text" data-r="cancel">Cancel</button><button class="tb-btn-text" data-r="allow">Allow</button>` +
         `<button class="tb-btn-text primary" data-r="keep">Keep ${esc(group)}</button>`,
@@ -4560,12 +5348,26 @@ class RunFrame {
   get n() { return this.structure ? this.structure.numbers.length : 0; }
   editBlock() { return "A run's frame is read-only. Use Edit This Step to change it"; }
   get label() {
+    if (this.dumpLabel) return this.dumpLabel;          // a LAMMPS dump's frame: its own label (F456-66)
     if (this.nFrames <= 1) return "The run's geometry";
-    return this.final ? `Final geometry · frame ${this.frame} of ${this.nFrames - 1}` : `Frame ${this.frame} of ${this.nFrames - 1} · POINT ${this.frame + 1}`;
+    return this.final ? `Final geometry · frame ${this.frame} of ${this.nFrames - 1}`
+      : `Frame ${this.frame} of ${this.nFrames - 1} · ${this.point ? `POINT ${this.point}` : "Initial geometry"}`;
   }
 }
+/** CRYSTAL's POINT of a run's frame k from the server's point map (state.trajConv, which app.js optStep reads for the
+ * Timeline's "Step k of M"): the numbered point at or before k and the frames after it; 0 for a frame before the
+ * run's first point (a restart's initial geometry). Before the map arrives, k + 1. */
+function runPoint(t, k) {
+  const c = M().state.trajConv;
+  const pts = c && c.path === t.path ? (c.points || []).filter((p) => p.frame !== null && p.frame !== undefined) : [];
+  if (!pts.length) return k + 1;
+  let at = null;
+  for (const p of pts) if (p.frame <= k && (!at || p.frame >= at.frame)) at = p;
+  return at ? at.point + (k - at.frame) : 0;
+}
 const runFrames = new WeakMap();
-const isRunDoc = (d) => !!d && !edOf(d) && (d.kind === "trajectory" || d.kind === "structure") && !!d.path && /\.(out|log)$/i.test(d.path);
+const isRunDoc = (d) => !!d && !edOf(d) && (d.kind === "trajectory" || d.kind === "structure") && !!d.path
+  && (/\.(out|log)$/i.test(d.path) || (d.kind === "trajectory" && /\.lammpstrj$/i.test(d.path)));
 /** The run document's frame on screen (null while it loads, or for any other document). */
 function runFrameOf(d) {
   if (!isRunDoc(d) || !M()) return null;
@@ -4575,8 +5377,9 @@ function runFrameOf(d) {
   let s = null;
   if (t && t.frames && t.path === d.path) {
     const k = Math.min(t.frames.length - 1, Math.max(0, Number(M().state.frame ?? t.frames.length - 1)));
-    r.frame = k; r.nFrames = t.frames.length;
+    r.frame = k; r.nFrames = t.frames.length; r.point = runPoint(t, k);
     r.final = (t.labels || [])[k] === "final" || ((t.labels || [])[k] === undefined && k === t.frames.length - 1);
+    r.dumpLabel = t.dump ? (t.labels || [])[k] || "" : "";
     s = t.frames[k];
     if (!s) { M().ensureStep(t, k).then(() => panelsSoon()).catch(() => {}); return null; }
   } else if (d.kind === "structure") { s = M().state.structure; r.frame = 0; r.nFrames = 1; }
@@ -4636,7 +5439,7 @@ function renderRunMeasurements(host, r) {
       `<td><button class="icon-btn sm run-ms-del" aria-label="Delete this measurement">${icon("trash-2")}</button></td></tr>`).join("")}</tbody></table>`
       : `<p class="empty-note">No measurements on this run. Pick 2 to 4 atoms in the Atoms table and click Measure Selected, or type their numbers.</p>`}`;
   const add = async (idx) => {
-    if (!G) G = await import("./geom/core.js");
+    if (!G) G = await loadModule("./geom/core.js");
     const bad = idx.find((i) => !(i >= 0 && i < r.n));
     if (idx.length < 2 || idx.length > 4 || bad !== undefined) { toast(`Give 2 to 4 atom numbers from 1 to ${r.n}`, "error"); return; }
     const atoms = nearestChain(r.structure, idx);
@@ -4775,7 +5578,7 @@ const SETUP_API = {
   cancelTask: (id) => cancelTask(id), reveal: (p) => reveal(p), focusRegion: (r) => focusRegion(r), copyText: (t, m) => copyText(t, m),
   refreshFiles: () => M().loadFiles().catch(() => {}),
   // Setup's 4-7 and Phonopy (setup/modules.js): the deck they write, and the Submit dialog on a set
-  openPath: (p) => openDoc(p), builder: (name, fn, ...args) => S.builder(name, fn, ...args),
+  openPath: (p, o) => M().ensureFile(p, true).then(() => openDoc(p, o), () => openDoc(p, o)), builder: (name, fn, ...args) => S.builder(name, fn, ...args),
   showText: (title, text) => openTextDoc(title, text), showProblems: () => showBottom("problems"),
   historyChanged: () => renderPanels(),
   cifCount: (path) => { const dir = path && path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
@@ -4792,6 +5595,8 @@ const SETUP_API = {
     document.addEventListener("mace-saved", done);
     run("file.saveAs", { preset: { name: `${stem}.cif`, format: "cif", cifMode: "p1" } });
   },
+  /** "Save Structure as Magnetic CIF…" (MAG-SPEC §4.9 (c)): the input's structure and starting spins, then Setup on it. */
+  saveAsMagneticCif: (d) => saveMagneticCif(d),
   confirm: ({ title, body, yes, no, defaultNo, pre }) => new Promise((resolve) => {
     let ok = false;
     const dl = dialog({ id: "setup-confirm", title, narrow: !pre, body: `<p>${esc(body)}</p>${pre ? `<pre class="confirm-pre">${esc(pre)}</pre>` : ""}`,
@@ -4831,8 +5636,37 @@ function calcMenu(key) {
   return g ? g.types.map((t) => ({ cmd: "calc.setupType", args: { calc: t.calc }, label: `${t.n ? `${t.n} ` : ""}${t.label}` })) : [];
 }
 
+/* For the Database view's buttons and the FREQ view (U-171): a stored output opened on one of its views, a plot
+ * file opened as its plot document (each false when it cannot be: the caller grays its button), and the
+ * Inspector's heading for a Database document (null: the default). */
+const calcOf = (p) => { const d = p && M().state.details && M().state.details[p]; return d && d.refined ? d.calc || null : null; };
+// thermo: the run in its document, with the bottom panel on Properties (an MD run's Thermo view, lazy/properties_tab.js)
+const RESULT_VIEWS = { results: (p) => openMech(p, calcOf(p)), run: (p) => openRunPlot(p),
+  thermo: (p) => Promise.resolve(openDoc(p)).then((d) => { if (d) showBottom("properties"); return d; }),
+  modes: (p) => openModes(p), structure: (p) => openStructure(p) };
+function openResults(path, view = "results") {
+  const go = RESULT_VIEWS[view];
+  if (!go || !path || !M().fileByPath(path)) return false;      // not in the served folder
+  return go(path);
+}
+const PLOT_FILES = { band: ["band", "f25"], dos: ["dos", "f25"], bandos: ["band", "dos", "f25"], coop: ["f25", "dos"],
+  transport: ["transport"], ir: ["ir"], raman: ["raman"], map: ["f25"] };
+function openPlot(path, kind) {
+  const f = path && M().fileByPath(path);
+  if (!f || !(PLOT_FILES[kind] || []).includes(f.kind)) return false;
+  return kind === "map" ? openMapPlot(path) : openDoc(path);
+}
+let dbHeading = null;
+function setInspectorHeading(text) {
+  dbHeading = text || null;
+  const h = $('#inspector .insp-section[data-key="material"] .insp-head > span');
+  if (h) h.textContent = dbHeading || "Selected material";
+}
+
 /* ================================================================ the shell API the commands use */
 const S = {
+  openResults: (p, view) => openResults(p, view), openPlot: (p, kind) => openPlot(p, kind),
+  setInspectorHeading: (t) => setInspectorHeading(t), showBottomTab: (k, reveal) => showBottom(k, reveal),
   // two editor groups (groups.js)
   groups: () => GR,
   otherStructurePath: () => { const o = GR && GR.otherStructure(); return o && o.path && o.path !== docPath(active) ? o.path : null; },
@@ -4859,9 +5693,9 @@ const S = {
   range, setRange, rangeText: () => DS.rangeLabel(viewDoc()),
   // 1.1.6: Display Range › N × M × L… (js/cells_picker.js) and whether the range is whole cells from 0
   rangeIsCells: () => { const r = DS.rangeOf(viewDoc()); return r.lo.every((x) => x === 0) && r.hi.every((x) => Number.isInteger(x)); },
-  cellsDialog: () => import("./cells_picker.js").then((m) => m.openDialog({ ...H, cells: () => rangeCells(), pbc: () => viewPbc(),
+  cellsDialog: (o) => loadModule("./cells_picker.js").then((m) => m.openDialog({ ...H, cells: () => rangeCells(), pbc: () => viewPbc(),
     repeatNonPeriodic: () => !!viewDoc() && viewDoc().kind === "structure", setCells: (c) => setRange(c),
-    build: viewDoc() && viewDoc().kind === "structure" && edOf(viewDoc()) ? () => run("build.supercell") : null })),
+    build: viewDoc() && viewDoc().kind === "structure" && edOf(viewDoc()) ? () => run("build.supercell") : null, ...o })),
   inspectorTier: () => IT.tierOf(active && active.kind, active),
   setInspectorTier: (t) => { if (!panelShown("inspector")) togglePanel("inspector"); IT.setTier(active && active.kind, t, active); renderInspector(); },
   showInspector: () => { if (!panelShown("inspector")) togglePanel("inspector"); if (setupOpen) toggleSetup(false); },
@@ -4872,6 +5706,7 @@ const S = {
   manySections: () => setupOpen || $$("#inspector .insp-section").length >= 2,
   previewTheme, pickTheme, elementColors, legendActive, legendOpenDocs, legendExplorer, explorerStructures, structureFiles, analyzeStructures,
   openStructureCount: () => { const o = openStructures(); return o.paths.length + o.symbols.length; },
+  magneticCifReason: () => magneticCifReason(), saveAsMagneticCif: () => saveMagneticCif(),
   openDb: () => {
     const want = settings.get("defaultDb"), fs = M().state.files;
     const f = (want && fs.find((x) => x.path === want && x.kind === "db")) || fs.find((x) => x.name === "materials.db" && !x.path.includes("/"))
@@ -4948,6 +5783,9 @@ const S = {
     if (e && e.selection.size) E.select(e, [], "replace");
   },
   frameSelection: () => E && E.frameSelection(),
+  viewTarget: () => VT.current(),
+  vtHost: VT.host(() => S, () => ({ mainViewer, freqActive, volumeActive, freqView: () => freqView, volumeView: () => volumeView, active: () => active,
+    setAlongLabel, updateTriad, triadSvg, triadAxes, settings, H, stemOf, lazy }), () => lazy("view_own")),
   pivotOn: (what) => E && E.pivotOn(what),
   openMenuAt: (items, x, y, label) => openAt(items, x, y, label),
   toast: (m, kind, action) => toast(m, kind, action),
@@ -4962,7 +5800,7 @@ const S = {
   toggleMeasurements: () => { measurementsShown = !measurementsShown; const e = edOf(active); if (e && E) E.api.redrawMeasurements(e); refresh(); },
   measurementsChanged: () => { renderPanels(); refresh(); },
   shortcut: (id) => shortcutOf(id), icon: (n) => icon(n),
-  lazyDialog: (mod, fn) => lazy(mod).then((m) => m[fn](H)),
+  lazyDialog: (mod, fn, o) => lazy(mod).then((m) => m[fn](o ? { ...H, ...o } : H)),
   openSets: () => {
     const e = edOf(active), r = $("#viewer-main").getBoundingClientRect();
     openAt(setItems(e), r.left + 24, r.top + 24, "Selection sets");
@@ -4971,13 +5809,13 @@ const S = {
   pickElement: (anchor, cb, opts) => lazy("ptable").then((m) => m.open(H, anchor, cb, opts))
     .catch(() => toast("The periodic table could not be loaded", "error")),
   toSym: (ed) => toSym(ed),
-  focusMenuBar: () => focusBar(), contextMenuForFocus: () => (sidebar && sidebar.menuForFocus()) || openForFocus(), sidebar: () => sidebar,
+  focusMenuBar: () => focusBar(), contextMenuForFocus: () => (sidebar && sidebar.menuForFocus()) || openForFocus() || VT.viewMenu(mainViewer(), openViewportMenu), sidebar: () => sidebar,
   rotateView, rotateStep, snapNearestAxis, zoomView, trajStep, trajPlay, trajPlaying: () => !!playTimer, trajLayout,
   tabOf: (a) => (a && a.docId !== undefined ? docs.find((d) => d.id === a.docId) : active) || null,
   moveTab: (d, step) => { const r = moveDocBy(d, step); if (r) announce(`${d.title} moved ${step < 0 ? "left" : "right"}`); return r; },
   canMoveTab: (d, step) => !!d && docs.length > 1 && docs.indexOf(d) + step >= 0 && docs.indexOf(d) + step < docs.length,
-  closeOthers: (d) => docs.filter((x) => x !== d).forEach((x) => closeDoc(x)),
-  closeRight: (d) => docs.slice(docs.indexOf(d) + 1).forEach((x) => closeDoc(x)),
+  closeOthers: (d) => closeMany(docs.filter((x) => x !== d)),
+  closeRight: (d) => closeMany(docs.slice(docs.indexOf(d) + 1)),
   hasRight: (d) => !!d && docs.indexOf(d) >= 0 && docs.indexOf(d) < docs.length - 1,
   selectedAtom: () => { const e = edOf(active); return e && e.selection.size === 1 ? [...e.selection][0] : null; },
   elementCount: () => { const s = structureOf(active); return s ? new Set(s.symbols).size : 0; },
@@ -4996,7 +5834,7 @@ const S = {
     } catch (e) { toast(e.message, "error"); }
   },
   copyText, reveal, pathOf, copyRootPath: () => (info ? copyText(info.root, "Folder path copied") : null), kindOf: (p) => (p && M().fileByPath(p) ? M().fileByPath(p).kind : ""),
-  openPath: (p) => openDoc(p), fileExists: (p) => !!(M() && M().fileByPath(p)), isText: (p) => ["cif", "d12", "d3", "out", "json", "band", "dos", "ir", "raman"].includes(fileKind(p)),
+  openPath: (p) => openDoc(p), fileExists: (p) => !!(M() && M().fileByPath(p)), isText: (p) => ["cif", "d12", "d3", "out", "json", "band", "dos", "ir", "raman", "data", "trj", ...INPUT_KINDS].includes(fileKind(p)),
   openAsText, canCompare, compareWith, compareInput, compareSub, showCoordination, setupFor, atomOf, centerOnAtom, copyAtom,
   /** Calculation Setup on an output at 4 ELASTIC ... 7 CPHF or Phonopy (setup/modules.js). */
   setupModule: async (calc, path) => {
@@ -5011,8 +5849,10 @@ const S = {
     if (!setupOpen) toggleSetup(true);
     return (await setupPanel()).pick(calc);
   },
-  compareStructures: () => { M().showTab("opt"); toast("Pick structure A and B under “Compare two structures”, then Compare.", "info"); },
-  setupOpen: () => setupOpen, toggleSetup: (force) => { toggleSetup(force); if (setupOpen) setupPanel().then((m) => requestAnimationFrame(() => m.focus())); },
+  // its page, whatever the Timeline showed, with a way back to this document (U-202); the run shown before redraws when its tab is chosen
+  compareStructures: () => { const d = active; panelOwner.opt = null; M().comparePage(d ? { title: d.title, run: () => activate(d) } : null);
+    toast("Pick structure A and B under “Compare two structures”, then Compare.", "info"); },
+  setupOpen: () => setupOpen, toggleSetup: (force) => { toggleSetup(force); if (setupOpen) setupPanel().then((m) => requestAnimationFrame(() => m.focus())).catch(() => {}); },     // the Inspector says why
   previewDeck: async () => { if (!setupOpen) toggleSetup(true); return (await setupPanel()).preview(true); },
   saveJson: async () => { if (!setupOpen) toggleSetup(true); const m = await setupPanel(); const st = m.state(); if (st && !st.saveOpen && !st.saved) { st.saveOpen = true; m.refresh(); return null; } return m.save(); },
   copyCli: async () => { if (!setupOpen) toggleSetup(true); return (await setupPanel()).copyCli(); },
@@ -5049,7 +5889,17 @@ const S = {
     d.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => { ok = b.dataset.r === "ok"; d.close(); }));
   }),
   openParsed: (name, blob, label, opts) => openParsed(name, blob, label, opts),
-  builder: (name, fn, ...args) => lazy(name).then((m) => m[fn](H, ...args)),
+  // a dialog whose module loads on its first use is the document's the command was given on, as one that opens at
+  // once is: shown with that document (waiting while another is shown); that document closed meanwhile: the
+  // command's own refusal
+  builder: (name, fn, ...args) => { const d0 = active, c0 = lastCommand && registry.get(lastCommand.id);
+    return lazy(name).then((m) => {
+      if (!d0 || active === d0) return m[fn](H, ...args);
+      if (!docs.includes(d0)) { toast(`${c0 ? c0.title : "This command"}: Needs a structure`, "info"); return null; }
+      return new Promise((res) => { const on = () => { if (active !== d0 && docs.includes(d0)) return;
+        document.removeEventListener("mace-doc-switch", on); res(docs.includes(d0) ? m[fn](H, ...args) : null); };
+      document.addEventListener("mace-doc-switch", on); });
+    }); },
   // Phase 4: tasks, problems
   awaitTask, apiTask, taskEvent, cancelTask, problem: (p) => addProblem(p), clearProblems, dbBuild,
   exportStructure, sourceOf: (d) => sourceOf(d || active), openHeld, exportName, checkDisk: () => { diskCheckAt = -Infinity; return checkDisk(); },
@@ -5064,6 +5914,18 @@ const S = {
     a && a.preset),
   submitTargets: (a) => submitTargets(a), jobsPanel: () => jobsPanel(), batchPanel: () => batchPanel(),
   refreshFiles: () => M().loadFiles().catch(() => {}),
+  // the Explorer's Rename and Move (js/fileops.js): open documents follow their files ({old: new}, folders with what they hold)
+  pathsMoved: (moves) => {
+    const to = (p) => { const o = p && Object.keys(moves).find((k) => p === k || p.startsWith(k + "/")); return o ? moves[o] + p.slice(o.length) : null; };
+    for (const d of docs) {
+      const n = to(d.path), e = edOf(d);
+      if (!n) continue;
+      if (d.title === d.path.split("/").pop()) d.title = n.split("/").pop();
+      d.path = n;
+      if (e && to(e.path)) { e.path = to(e.path); e.name = e.path.split("/").pop(); }
+    }
+    renderTabs(); renderOpenEditors(); updateTitle();
+  },
 };
 
 /* ================================================================ boot */
@@ -5073,6 +5935,10 @@ async function boot() {
   M().setting = (k) => viewSetting(k);
   M().rangeN = () => range();          // the classic draw (app.js structOpts) before the scene loads
   M().docSpins = () => { const d = viewDoc(); if (!d || viewSetting("atomColor") !== "spin") return null; const sp = spinsOf(d); return sp.state === "ok" ? sp : null; };
+  // a protein's chain and residue names (the payload's residues, BK110) for the drawn atoms, else null
+  M().docResidues = () => residuesOf(viewDoc());
+  // its secondary structure ({group: "h" | "s" | "c"}, the bio.secondary kind's), once the cartoon asked for it, else null
+  M().docSecondary = () => { const d = viewDoc(), b = d && d.bioSecondary; return b && b.states && b.r === residuesOf(d) ? b.states : null; };
   // the Structure card's "Not saved in the folder yet" for a dropped document (plan T9)
   M().untitledHint = (s) => (active && active.untitled && !active.path && active.dropped && active.kind === "structure" ? "Not saved in the folder yet" : "");
   // Inspector › Symmetry › Compute Now: spglib on a structure over 20,000 atoms, as a task (plan T4, R5)
@@ -5093,7 +5959,7 @@ async function boot() {
   };
   M().openDb = (path) => openDbView(path);
   // structures arrive packed (spec §8.4.5) and are decoded by the geometry module
-  M().fetchStructure = (path) => takePrefetched(path) || Promise.all([M().api("structure?" + M().q({ path, packed: 1 })), import("./geom/core.js")])
+  M().fetchStructure = (path) => takePrefetched(path) || Promise.all([M().api("structure?" + M().q({ path, packed: 1 })), loadModule("./geom/core.js")])
     .then(([r, core]) => core.decodePacked(r));
   registerAll(S);
   GR = createGroups(groupHost);
@@ -5105,15 +5971,15 @@ async function boot() {
   applyKeymap(settings.get("keymap"));
   loadLayoutMap();
   // Open Recent is filled in when the File menu opens
-  const recentEntry = MENUS[0].items.find((x) => x.label === "Open Recent");
+  const recentEntry = menuEntry("File", "Open Recent");
   Object.defineProperty(recentEntry, "sub", { get: recentMenu });
-  const calcMenu = MENUS.find((m) => m.label === "Calculation");
-  const exEntry = calcMenu && calcMenu.items.find((x) => x && x.label === "Open Example Config");
+  const calcMenu = menuOf("Calculation");
+  const exEntry = menuEntry("Calculation", "Open Example Config");
   if (exEntry) Object.defineProperty(exEntry, "sub", { get: () => S.exampleMenu() });
   // Regular / Properties Calculations: filled from setup/schema calc_groups when the menu opens
   for (const it of (calcMenu ? calcMenu.items : [])) if (it && it.calcGroup) Object.defineProperty(it, "sub", { get: () => S.calcMenu(it.calcGroup) });
   setupSchema().catch(() => {});
-  const setsEntry = MENUS[3].items.find((x) => x && x.label === "Selection Sets");
+  const setsEntry = menuEntry("Select", "Selection Sets");
   Object.defineProperty(setsEntry, "sub", { get: () => [...setItems(edOf(active)), "select.sets"] });
   collectPieces();
   mirrorClassicControls();
@@ -5208,7 +6074,11 @@ async function onAppReady(detail) {
   { const fw = (settings.folderInfo().warnings || []).length;
     if (fw && !PANE) toast(`This folder's mace-folder.toml: ${fw} problem${fw === 1 ? "" : "s"}; what it could not use is ignored`, "warning",
       { label: "Show", run: () => settingsDialog("folder") }); }
-  settingsPath = await settings.syncFromServer(M().state.boot && M().state.boot.settings);
+  // the right editor group takes its window's values once the server's answer is in: a change the
+  // window saved while this page started would otherwise give way to the server's older copy
+  const parentPane = () => { try { const p = window.parent !== window && window.parent.__macePane; return p && p.settingsNow ? p : null; } catch (e) { return null; } };
+  settingsPath = await settings.syncFromServer(M().state.boot && M().state.boot.settings,
+    PANE && parentPane() ? { follow: () => { const p = parentPane(); return p ? p.settingsNow() : null; } } : undefined);
   ["theme", "density", "uiScale", "reduceMotion", "showCell", "showBoundary", "labels", "colorScheme"].forEach(applySetting);
   if (!PANE) adoptPaletteDefault();
   booted = true;
@@ -5228,7 +6098,7 @@ function noticeSetupDefaults() {
   const f = settings.userValue("functional"), b = settings.userValue("basisSet");
   if (!f && !b) return;
   const set = [f && `Functional ${f}`, b && `Basis set ${b}`].filter(Boolean).join(" and ");
-  toast(`Calculation Setup now uses your ${set} (Settings › MACE defaults) for decks made from a CIF. `
+  toast(`Calculation Setup now uses your ${set} (Settings › Calculation defaults) for decks made from a CIF. `
     + "In 1.1.5 these were saved but not used; clear them to keep MACE's defaults.", "info",
     { label: "Show", run: () => settingsDialog("mace"), ms: 30000 });
 }
@@ -5315,6 +6185,7 @@ window.__macePane = {
   chrome: (c) => paneChrome(c),
   // the window's settings, theme preview and element colors (the window owns the profile)
   adoptSettings: (vals) => settings.adopt(vals),
+  settingsNow: () => settings.nonDefault(),
   previewTheme: (id) => { M().applyTheme(id || settings.get("theme")); updateTriad(); },
   adoptColors: (pal, draft) => { M().state.paletteDraft = draft || null; M().setPalettes(pal || { palettes: {} }); },
   run: (id, args) => run(id, args), ctx: () => ctxHere(),
@@ -5322,6 +6193,8 @@ window.__macePane = {
   reopen: (x) => reopenDesc(x), close: (id, force) => closeDoc(docs.find((d) => d.id === id), force),
   reopenAt: (x, i) => reopenAt(x, i), reorder: (id, i) => moveDocTo(docs.find((d) => d.id === id), i), tabStrip: () => tabStrip(),
   viewer: () => activeViewer(), openModes: (p, o) => openModes(p, o), focusView: () => focusActiveView(),
+  // the status bar (U-166): the right group's document items, and the window drawing its bar again
+  docStatus: () => docStatus(), statusChanged: () => renderStatus(),
   // Link Cameras: the rotation of this group's 3D view, read and set in this page
   getQ: () => { const v = activeViewer(); return v ? Array.from(v.getView().slice(4, 8)) : null; },
   setQ: (q) => {
@@ -5437,7 +6310,7 @@ window.__mace = {
   dropFiles: (dt) => dropFiles(dt), importClipboard: (text) => importClipboard(text || ""),
   builderFrame: () => (active && active.builderFrame ? active.builderFrame.info() : null),
   openHeld: async (id, title, meta = null) => {
-    const [r, core] = await Promise.all([M().api("held?" + M().q({ id })), import("./geom/core.js")]);
+    const [r, core] = await Promise.all([M().api("held?" + M().q({ id })), loadModule("./geom/core.js")]);
     return openHeld(core.decodePacked(r), title, id, meta);
   },
   /* the viewport and the editor, once loaded (null before the first structure opens) */
@@ -5460,6 +6333,8 @@ window.__mace = {
   get setup() { return setupMod; }, setupReady: () => setupPanel().then(() => true), shortcut: (id) => shortcutOf(id),
   get textView() { return textView; }, openAsText: (p) => openAsText(p),
   get dbView() { return dbView; }, exportTable: (fmt) => exportTable(fmt),
+  // the shell API and the host objects the Database and FREQ views were made with (U-171)
+  shellApi: () => S, viewHosts: () => ({ db: dbHost, freq: freqHost }),
   get plotView() { return plotView; }, get runView() { return runView; }, get mechView() { return mechView; }, openMech: (p) => openMech(p), get galleryView() { return galleryView; }, openGallery: (o) => openGallery(o || {}), get freqView() { return freqView; }, openModes: (p, o) => openModes(p, o),
   notifications: { recent: (n) => notifications.recent(n), clear: () => notifications.clear(), unread: () => notifications.unreadCount(),
     subscribe: (fn) => notifications.subscribe(fn) },

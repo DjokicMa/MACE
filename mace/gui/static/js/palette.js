@@ -1,7 +1,8 @@
 /* The command palette (F1, Mod+Alt+K). Modes by the first character:
  *   > commands (the default)       @ atoms of the active structure (Mod+G)
  *   # files in the folder (Mod+P)  % open documents (Mod+E)
- *   : go to a trajectory step      = frac <-> Cartesian calculator
+ *   : go to a trajectory step      = fractional <-> Cartesian coordinates
+ * The files mode shows as a chip ("Files") before the box, not as a "#" in it.
  * Ranking is pure (rank.js, haystacks prepared once per keymap or document
  * change); the list is virtualized (fixed 32px rows, only the visible window
  * plus overscan in the DOM). Enter runs, Mod+Enter runs and stays open, Esc
@@ -20,10 +21,18 @@ import { $, esc, icon, overlayOpening } from "./ui.js";
 import * as profile from "./profile.js";
 
 const ROW = 32, OVERSCAN = 8;
-const PLACEHOLDER = "Type a command · # files · @ atoms · % open documents · : step · = calculator";
-let dlg, input, list, spacer, hint, opener = null, rows = [], flat = [], active = 0, hooks = null;
+// short enough for the box at 1280x800 and 1024x700; the hint under the box names the modes in full while it is empty
+const PLACEHOLDER = "Type a command · # files · @ atoms · % documents · : step · = convert";
+const MODES_HINT = "# files · @ atoms · % open documents · : step · = fractional ↔ Cartesian";
+const FILES_PLACEHOLDER = "Type a file name";
+let dlg, input, list, spacer, hint, chip, opener = null, rows = [], flat = [], active = 0, hooks = null;
+// the files mode while its chip shows (the box then holds the query alone)
+let filesChip = false;
 let prepared = { key: "", items: [] }, frame = 0, benchSet = null;
 let pick = null, previewing = null;
+// where the pointer rested when the list opened (undefined: not seen yet; null: it has moved since): a row drawn under
+// a still pointer is not the user's choice (Chromium reports the rows it draws under a resting pointer as pointerover)
+let rest = null;
 
 export function initPalette(h) {
   // {ctx(), run(id), files(), atoms(), docs(), openFile(path), openDoc(id), selectAtom(i),
@@ -33,14 +42,16 @@ export function initPalette(h) {
   dlg.className = "palette";
   dlg.id = "palette";
   dlg.setAttribute("aria-label", "Command palette");
-  dlg.innerHTML = `<input type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list"
+  dlg.innerHTML = `<span class="mode-chip pal-chip" id="pal-chip" hidden>Files</span><input type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-owns="pal-list" aria-autocomplete="list"
     placeholder="${esc(PLACEHOLDER)}" aria-label="Command palette" spellcheck="false" autocomplete="off">
     <div class="pal-scroll"><ul class="pal-list" id="pal-list" role="listbox" aria-label="Results"></ul></div>
     <div class="pal-hint" aria-live="polite"></div>`;
   document.body.appendChild(dlg);
-  input = $("input", dlg); list = $("ul", dlg); spacer = $(".pal-scroll", dlg); hint = $(".pal-hint", dlg);
+  input = $("input", dlg); list = $("ul", dlg); spacer = $(".pal-scroll", dlg); hint = $(".pal-hint", dlg); chip = $(".pal-chip", dlg);
   input.addEventListener("input", () => {
     performance.mark("ui:filter:start");
+    // a "#" typed first turns into the Files chip
+    if (!filesChip && !pick && input.value.startsWith("#")) { input.value = input.value.slice(1); setChip(true); }
     update();
     performance.measure("ui:filter", "ui:filter:start");
   });
@@ -51,28 +62,55 @@ export function initPalette(h) {
     const li = e.target.closest(".pal-row");
     if (li) { active = Number(li.dataset.k); runActive(false); }
   });
-  // a previewable row (a theme) shows itself under the pointer too
-  list.addEventListener("pointerover", (e) => {
+  // a previewable row (a theme) shows itself under the pointer too, once the pointer moves
+  const hover = (e) => {
+    if (!pointerMoved(e)) return;
     const li = e.target.closest(".pal-row");
     if (!li || Number(li.dataset.k) === active || !previewOf(rows[Number(li.dataset.k)])) return;
     active = Number(li.dataset.k);
     paint();
     syncPreview(true);
-  });
+  };
+  list.addEventListener("pointerover", hover);
+  list.addEventListener("pointermove", hover);
   dlg.addEventListener("close", () => {
     endPreview();
     if (pick) { pick = null; input.placeholder = PLACEHOLDER; }
-    if (opener && opener.isConnected && opener.focus) opener.focus();
+    // back to where it was opened, unless the command it ran moved the focus elsewhere (a menu it opened, a panel)
+    const a = document.activeElement;
+    if (opener && opener.isConnected && opener.focus && (!a || a === document.body || dlg.contains(a))) opener.focus();
   });
   dlg.addEventListener("pointerdown", (e) => { if (e.target === dlg) dlg.close(); });
 }
 
+/** Whether the pointer has moved since the list opened (its first position is where it rested). */
+function pointerMoved(e) {
+  if (rest === null) return true;
+  if (rest === undefined) { rest = [e.clientX, e.clientY]; return false; }
+  if (e.clientX === rest[0] && e.clientY === rest[1]) return false;
+  rest = null;
+  return true;
+}
+/* The Files chip: shown for the files mode, the box's text starting after it (the chip's own width, measured). */
+function setChip(on) {
+  filesChip = on;
+  chip.hidden = !on;
+  input.style.paddingLeft = on ? `${chip.offsetLeft + chip.offsetWidth + 8}px` : "";
+  // the chip names the mode, so the box asks for a file name (every mode's key would not fit beside the chip)
+  if (!pick) input.placeholder = on ? FILES_PLACEHOLDER : PLACEHOLDER;
+}
+/** The search's text with its mode: the chip's "#" before what is typed. */
+const queryText = () => (filesChip ? "#" : "") + input.value;
+
 export function openPalette(prefix = "") {
   performance.mark("ui:palette:start");
+  rest = undefined;
   if (pick) { endPreview(); pick = null; input.placeholder = PLACEHOLDER; }
   opener = document.activeElement;
   if (!dlg.open) { overlayOpening(); dlg.showModal(); }
-  input.value = prefix;
+  const files = prefix.startsWith("#");
+  input.value = files ? prefix.slice(1) : prefix;
+  setChip(files);
   update();
   input.focus();
   requestAnimationFrame(() => { performance.mark("ui:palette:end"); performance.measure("ui:palette", "ui:palette:start", "ui:palette:end"); });
@@ -83,10 +121,12 @@ export function openPalette(prefix = "") {
 export function openPick(spec) {
   if (dlg.open) dlg.close();
   pick = spec;
+  rest = undefined;
   opener = document.activeElement;
   overlayOpening();
   dlg.showModal();
   input.value = "";
+  setChip(false);
   input.placeholder = spec.placeholder || spec.title;
   update();
   input.focus();
@@ -94,6 +134,7 @@ export function openPick(spec) {
 export const pickOpen = () => !!(pick && dlg && dlg.open);
 export const isPaletteOpen = () => dlg && dlg.open;
 export const closePalette = () => dlg && dlg.open && dlg.close();
+export const paletteOpener = () => (dlg && (dlg.open || dlg.contains(document.activeElement)) ? (opener && opener.isConnected ? opener : document.body) : null);   // where its commands run (F456-142)
 
 /* the last five commands run from here: in the profile (ui.paletteRecent), so they follow you */
 function recent() { const r = profile.ui("paletteRecent", []); return Array.isArray(r) ? r : []; }
@@ -187,7 +228,7 @@ export function results(text, ctx) {
 /* "= 0.5 0 0.5" -> Cartesian Å in the active cell; "= c 1.2 0 3.4" -> fractional. */
 function calculator(q) {
   const s = hooks.structure();
-  const group = "Calculator";
+  const group = "Fractional ↔ Cartesian";
   if (!s || !s.cell) return [{ group, label: "Fractional ↔ Cartesian", icon: "calculator", why: "Needs a structure with a cell" }];
   const cart = /^c\b/i.test(q);
   const v = parseTriple(cart ? q.replace(/^c\s*/i, "") : q);
@@ -202,7 +243,8 @@ function calculator(q) {
 
 /* ---------------------------------------------------------------- the virtual list */
 function update() {
-  rows = results(input.value, hooks.ctx());
+  const text = queryText();
+  rows = results(text, hooks.ctx());
   flat = [];
   let group = null;
   rows.forEach((r, k) => {
@@ -215,10 +257,11 @@ function update() {
   if (pick && !input.value.trim()) active = Math.max(0, rows.findIndex((r) => r.current));
   list.style.height = `${flat.length * ROW}px`;
   spacer.scrollTop = 0;
-  const mode = MODES[input.value[0]];
+  const mode = MODES[text[0]];
   hint.textContent = mode ? ({ commands: "Commands", atoms: "Atoms: Enter centers the view on it",
-    files: "Files in this folder", docs: "Open documents", step: "Trajectory step", calc: "Calculator: Enter copies the result" })[mode] : "";
-  hint.hidden = !mode;
+    files: "Files in this folder", docs: "Open documents", step: "Trajectory step", calc: "Fractional ↔ Cartesian: Enter copies the result" })[mode]
+    : text.trim() ? "" : MODES_HINT;   // the box empty: every mode by its full name (the placeholder is short)
+  hint.hidden = !hint.textContent;
   if (pick) { hint.textContent = `${pick.title}: the arrow keys preview, Enter keeps, Esc goes back`; hint.hidden = false; }
   if (active > 0) {   // a pick list's current choice may be below the fold
     const j = flat.findIndex((f) => f.k === active);
@@ -317,6 +360,10 @@ function onKey(e) {
   else if (e.key === "PageUp") { e.preventDefault(); move(-8); }
   else if (e.key === "Enter") { e.preventDefault(); runActive(mod); }
   else if (e.key === "Escape") { e.preventDefault(); dlg.close(); }
+  // Backspace at the start of the box takes the Files chip away (back to the commands)
+  else if (e.key === "Backspace" && filesChip && input.selectionStart === 0 && input.selectionEnd === 0) {
+    e.preventDefault(); setChip(false); update();
+  }
   e.stopPropagation();
 }
 

@@ -9,6 +9,8 @@
  * atoms are drawn and colored) and Lighting. Each applies only its own keys,
  * so they combine freely; each has a Custom, the user's own look, saved
  * (Settings styleCustom / renderCustom) whenever one of its values is edited.
+ * Style heads the group "Atoms" (U-215): Style, Atom style, Atom colors, Element colors and Atom size, the two
+ * lists of all documents moved in from Display.
  *
  * 1.1.6: Range starts with the N × M × L cells picker (js/cells_picker.js; it
  * replaced the 2×2×2 and 3×3×3 buttons); the fractional from/to rows, Cell +
@@ -21,9 +23,18 @@ import * as settings from "../settings.js";
 import * as G from "../geom/core.js";
 import { autoOutline } from "./rendering.js";
 import { cellsPicker } from "../cells_picker.js";
+import * as SA from "./spin_arrows.js";
 
 const NUM = (x) => String(+Number(x).toFixed(3));
 const LARGE = 20000, REFUSE = 200000;
+// an atom list's slot in the Atoms group (createDisplayPanel): taken off the page, it parks its list at once
+let parkList = null;
+if (!customElements.get("mace-atom-list")) {
+  customElements.define("mace-atom-list", class extends HTMLElement {
+    connectedCallback() { this.style.display = "contents"; }        // the list lays out as the row's own field
+    disconnectedCallback() { const x = this.firstElementChild; if (x && parkList) parkList(x); }
+  });
+}
 
 export function createDisplayPanel(deps) {
   const { esc, icon } = deps;
@@ -39,6 +50,26 @@ export function createDisplayPanel(deps) {
     render: { key: "renderPreset", saved: "renderCustom", table: DS.PRESETS, keys: DS.GROUPS.render.filter((k) => k !== "renderPreset") },
     style: { key: "stylePreset", saved: "styleCustom", table: DS.STYLE_PRESETS, keys: DS.GROUPS.style.filter((k) => k !== "stylePreset" && !DS.POLY_KEYS.includes(k)) },
   };
+  /* Display's two atom lists (index.html #opt-style, #opt-colors: one control each, for all documents; the classic
+   * views and the commands read them by id) sit in the Atoms group of a structure or optimization view, labeled, each
+   * in a <mace-atom-list> slot. They go back to the parking place before the group is redrawn, and when the Inspector
+   * takes the group off the page the slot's disconnectedCallback parks its list inside that very call, so a list
+   * never leaves the document, not even for the rest of the task. */
+  const ATOM_LISTS = { "opt-style": "Atom style", "opt-colors": "Element colors" };
+  let lists = null;
+  parkList = (el) => deps.park(el);
+  function atomLists() {
+    if (lists) return lists;
+    const els = Object.keys(ATOM_LISTS).map((id) => document.getElementById(id)).filter(Boolean);
+    if (!els.length) return [];
+    lists = els;
+    const grp = els[0].parentElement;
+    for (const el of els) { el.classList.add("field"); deps.park(el); }
+    // their toolbar group is left empty: it goes, so Display's row keeps its spacing
+    if (grp && grp.classList.contains("tb-group") && !grp.children.length) grp.remove();
+    return lists;
+  }
+  const listsHere = () => { const d = doc(); return d && (d.kind === "structure" || d.kind === "trajectory") ? atomLists() : []; };
   const groupOf = (k) => (PRESET.render.keys.includes(k) ? "render" : PRESET.style.keys.includes(k) ? "style" : null);
   // Custom is the user's own look: saved whenever one of its values is edited,
   // so choosing Custom again after a named preset brings it back
@@ -47,17 +78,28 @@ export function createDisplayPanel(deps) {
     const v = DS.of(doc());
     settings.set(PRESET[g].saved, Object.fromEntries(PRESET[g].keys.map((k) => [k, v[k]])));
   }
-  /* Why a style cannot apply to this document ("" when it can): polyhedra are the structure view's;
-   * Magnetic needs the run's Mulliken spin moments for exactly the drawn atoms. */
+  /* Why a style cannot apply to this document ("" when it can), the grayed option's tooltip: polyhedra are the
+   * structure view's; Magnetic needs the run's Mulliken spin moments for exactly the drawn atoms. */
   const VIEW_NAME = { trajectory: "the optimization view", freq: "the mode view", volume: "the volume view" };
   function unavailable(p, d) {
     if (!p || !p.needs || !d) return "";
     if (p.needs === "polyhedra" && d.kind !== "structure") return `Polyhedra are drawn in the structure view only, not in ${VIEW_NAME[d.kind] || "this view"}`;
-    if (p.needs === "spins") {
-      const sp = deps.spins ? deps.spins(d) : { state: "none", reason: "No spin moments" };
-      return sp.state === "ok" ? "" : sp.reason || "No spin moments";
-    }
+    if (p.needs === "spins") return spinWhy(deps.spins ? deps.spins(d) : { state: "none" });
+    // the protein cartoon (1.1.7): a document with chain and residue names, in the structure view
+    if (p.needs === "residues") return d.kind === "structure" && deps.residues && deps.residues(d) ? "" : NEEDS_NAMES;
     return "";
+  }
+  /* The spin moments' state (shell.js spinsOf: no file, no output beside it, no ALPHA-BETA block, a closed shell,
+   * another atom count) in one sentence without the file's name. */
+  function spinWhy(sp) {
+    if (!sp || sp.state === "ok") return "";
+    if (sp.state === "loading") return "Reading the spin moments…";
+    const why = String(sp.reason || ""), m = /for (\d+) atoms, not the (\d+) drawn/.exec(why);
+    if (sp.state === "mismatch" && m) return `The spin moments of the CRYSTAL run are for ${m[1]} atoms, not the ${m[2]} drawn here.`;
+    // only a run known to be closed-shell (shell.js: every moment zero; related.py: the output says RESTRICTED CLOSED
+    // SHELL); an output without the spin block whose run is spin-polarized, or not said, needs the moments
+    if (/ is a closed-shell run\b/.test(why)) return "The CRYSTAL run of this structure is closed-shell: every spin moment is zero.";
+    return "Needs the spin moments of a CRYSTAL run of this structure.";
   }
 
   const dot = (k) => (DS.isOverride(doc(), k)
@@ -66,11 +108,30 @@ export function createDisplayPanel(deps) {
   const slider = (k, text, min, max, step, pct = false) => {
     const v = Number(val(k));
     return `<div class="ins-row dp-row" data-key="${k}">${lab(k, text, `dp-${k}`)}<span class="dp-slide"><input type="range" id="dp-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}">` +
-      `<output>${pct ? Math.round(v * 100) + "%" : NUM(v)}</output></span></div>`;
+      `<output>${pct ? Math.round(v * 100) + " %" : NUM(v)}</output></span></div>`;
   };
   const set = (k, v) => { const d = doc(); if (d) DS.set(d, k, v); };
 
   /* ---------------------------------------------------------------- Range & boundary */
+  /* What the structure view drew last (scene.js's "mace-scene": its atom count and level of detail), for the
+   * document and range it was drawn with: Range reads it once drawn; before the first draw, and while a large
+   * structure is simplified, the estimate stands. */
+  let drawnLast = null;
+  const rangeKey = (d) => JSON.stringify([DS.drawRange(d), !!DS.of(d).showBoundary]);
+  document.addEventListener("mace-scene", (e) => {
+    const d = doc();
+    drawnLast = d && e.detail ? { d, key: rangeKey(d), n: e.detail.n, lod: e.detail.lod } : null;
+    const el = rangeEl && rangeEl.isConnected ? rangeEl.querySelector(".dp-est") : null;
+    if (el) { const t = estText(); el.textContent = t.text; el.classList.toggle("warn", t.warn); }
+  });
+  function estText() {
+    const d = doc(), s = deps.structure();
+    const est = s && d ? G.estimateCount(s, DS.drawRange(d), !!val("showBoundary")) : 0, big = est > LARGE;
+    const n = !big && s && d && drawnLast && drawnLast.d === d && drawnLast.key === rangeKey(d) && drawnLast.lod < 4 ? drawnLast.n : null;
+    if (n === null) return { text: `≈ ${est.toLocaleString("en-US")} atoms drawn${big ? " (Large: simplified drawing)" : ""}`, warn: big };
+    const cell = (s.numbers || s.frac).length;
+    return { text: `${n.toLocaleString("en-US")} atom${n === 1 ? "" : "s"} drawn (${cell.toLocaleString("en-US")} in the cell)`, warn: false };
+  }
   function rangeHtml() {
     const d = doc(), s = deps.structure(), pbc = (s && s.pbc) || [true, true, true];
     const r = DS.rangeOf(d);
@@ -83,8 +144,7 @@ export function createDisplayPanel(deps) {
       (pbc[k] ? `<label>from <input class="field dp-num" type="number" step="0.1" min="-5" max="10" data-lo="${k}" value="${NUM(r.lo[k])}" aria-label="Range ${"abc"[k]} from"></label>` +
         `<label>to <input class="field dp-num" type="number" step="0.1" min="-5" max="10" data-hi="${k}" value="${NUM(r.hi[k])}" aria-label="Range ${"abc"[k]} to"></label>`
         : `<span class="insp-hint">Not periodic</span>`) + `</div>`).join("");
-    const est = s ? G.estimateCount(s, DS.drawRange(d), !!val("showBoundary")) : 0;
-    const estCls = est > LARGE ? " warn" : "";
+    const est = estText();
     const b = deps.bonded();
     let note = "";
     if (val("bondedOutside") !== "off" && b) {
@@ -98,10 +158,10 @@ export function createDisplayPanel(deps) {
       <div class="dp-cells"></div>${rows}
       <div class="ins-row dp-quick"><button type="button" class="tb-btn-text sm" data-quick="unit">Unit Cell</button>
         <button type="button" class="tb-btn-text sm" data-quick="cell10" data-tier="advanced" title="Range −0.1 to 1.1 on each periodic axis">Cell + 10%</button></div>
-      <p class="insp-hint dp-est${estCls}" aria-live="polite">≈ ${est.toLocaleString("en-US")} atoms drawn${est > LARGE ? " (Large: simplified drawing)" : ""}</p>
+      <p class="insp-hint dp-est${est.warn ? " warn" : ""}" aria-live="polite">${esc(est.text)}</p>
       <p class="set-err dp-range-err" role="alert"></p>
       <div class="ins-row dp-boundary" title="Also draw atoms on the faces, edges and corners of the range.">${dot("showBoundary")}</div>
-      <div class="ins-row dp-row" data-tier="advanced" data-key="bondedOutside">${lab("bondedOutside", "Bonded Atoms Outside", "dp-bondedOutside")}
+      <div class="ins-row dp-row" data-tier="advanced" data-key="bondedOutside">${lab("bondedOutside", "Bonded atoms outside", "dp-bondedOutside")}
         <select class="field" id="dp-bondedOutside" data-k="bondedOutside" title="Draw atoms outside the range that are bonded to atoms inside it (one shell), or complete every discrete molecule that crosses the range.">
         ${[["off", "None"], ["neighbors", "Bonded Neighbors"], ["molecules", "Whole Molecules"]].map(([o, t]) => `<option value="${o}"${val("bondedOutside") === o ? " selected" : ""}>${t}</option>`).join("")}</select></div>
       <p class="insp-hint dp-bonded-note" data-tier="advanced"${note ? "" : " hidden"}>${esc(note)}</p>
@@ -120,21 +180,69 @@ export function createDisplayPanel(deps) {
     return `<div class="ins-row dp-row" data-key="${k}">${lab(k, label, `dp-${k}`)}
         <select class="field" id="dp-${k}" data-k="${k}" title="${esc(`${curP ? curP.help + ". " : ""}Custom is your own look: edit any value below and it is kept as Custom; choose Custom to bring it back`)}">${opts}</select></div>`;
   }
+  /* Atom colors (1.1.7): the document's atomColor, one of the Style values (editing it makes the Style Custom);
+   * Spin Moment, Chain and Residue are grayed, with what they need, on a document without it */
+  const COLORS = [["scheme", "Color Scheme"], ["vesta", "VESTA"], ["gray", "Grayscale"], ["spin", "Spin Moment"], ["chain", "Chain"], ["residue", "Residue"],
+    ["ss", "Secondary Structure"], ["position", "Position in Chain"], ["bfactor", "B-factor"], ["custom", "Custom Chain Colors"]];
+  const NEEDS_NAMES = "Needs chain and residue names (a PDB or mmCIF file)";
+  const NEEDS_B = "Needs B-factors (a PDB or mmCIF file)";
+  const BIO = ["chain", "residue", "ss", "position", "bfactor", "custom"];
+  function colorWhy(o, d) {
+    if (!d) return "";
+    if (o === "spin") return unavailable({ needs: "spins" }, d);
+    const r = BIO.includes(o) && deps.residues ? deps.residues(d) : null;
+    if (BIO.includes(o) && !r) return NEEDS_NAMES;
+    // B-factors: read from the file the document was opened from (an edit's new names carry none)
+    return o === "bfactor" && !(Array.isArray(r.b) && r.b.length === r.of.length) ? NEEDS_B : "";
+  }
+  function colorSelect() {
+    const d = doc(), cur = val("atomColor");
+    const opts = COLORS.map(([o, t]) => {
+      const why = colorWhy(o, d);
+      return `<option value="${o}"${cur === o ? " selected" : ""}${why ? ` disabled title="${esc(why)}"` : ""}>${esc(t)}${why ? " (unavailable)" : ""}</option>`;
+    }).join("");
+    return `<div class="ins-row dp-row" data-key="atomColor">${lab("atomColor", "Atom colors", "dp-atomColor")}
+        <select class="field" id="dp-atomColor" data-k="atomColor" title="How atoms are colored in this document">${opts}</select></div>`;
+  }
+  /* Spin arrows (MAG-SPEC §4.5): the document's own spins on the 3D view (viewport/spin_arrows.js), on by default;
+   * grayed with its reason when the document has none: the reason is its tooltip and its accessible description (a
+   * hidden paragraph), never a standing one (U-215), and the toggle sits under the Atoms group, beside Polyhedra. The structure view's
+   * editor document is the one the arrows belong to. */
+  function spinEd() {
+    const E = window.__maceEd, d = doc(), ed = E && E.active ? E.active() : null;
+    return ed && d && ed.doc === d && d.kind === "structure" ? ed : null;
+  }
+  function spinArrowsRow() {
+    const ed = spinEd();
+    if (!ed) return "";
+    const why = SA.switchReason(window.MACE, ed), on = !why && SA.arrowsOn(ed);
+    return `<div class="ins-row dp-row" data-key="spinArrows"><label class="tog"${why ? ` title="${esc(why)}"` : ""}><input type="checkbox" data-spin-arrows${on ? " checked" : ""}${why ? ' disabled aria-describedby="dp-spin-why"' : ""}><span>Spin arrows</span></label></div>
+      ${why ? `<p class="insp-hint" id="dp-spin-why" hidden>${esc(why)}</p>` : ""}`;
+  }
+  document.addEventListener("mace-spin-arrows", () => { if (renderEl && renderEl.isConnected) refresh(); });
+  // a magnetic order set or cleared in the Setup pane: the switch is offered while one is set
+  window.addEventListener("mace-magnetic-pattern", () => { if (renderEl && renderEl.isConnected) refresh(); });
   function styleHtml() {
-    const d = doc(), why = table => table.map((p) => [p, unavailable(p, d)]).filter(([, w]) => w);
+    const d = doc();
     const cur = byId(STYLES, val("stylePreset")), curWhy = unavailable(cur, d);
-    // what a grayed-out style needs, said once under the dropdown (the options' tooltips say it too)
-    const notes = why(STYLES).map(([p, w]) => `${p.label}: ${w}`);
+    // a grayed-out style says what it needs in its own tooltip; only the chosen one that cannot apply says it here
     const sp = val("atomColor") === "spin" && d && deps.spins ? deps.spins(d) : null;
-    const info = curWhy ? `${cur.label} cannot apply here: ${curWhy}.` : sp && sp.state === "ok"
+    const info = curWhy ? `${cur.label} cannot apply here. ${curWhy}${/[.…]$/.test(curWhy) ? "" : "."}` : sp && sp.state === "ok"
       ? `Colored by the Mulliken spin moments in ${sp.source}: blue spin down, white none, red spin up (±${+sp.max.toFixed(2)} μB at full color).` : "";
+    // the Atoms group (U-215): how atoms are drawn, colored and sized, with Display's two lists for all documents
+    const lists = listsHere();
+    const listRow = (id) => (lists.some((x) => x.id === id) ? `<div class="ins-row dp-row" data-list="${id}"><label class="dp-lbl" for="${id}">${esc(ATOM_LISTS[id])}</label><mace-atom-list></mace-atom-list></div>` : "");
     return `<div class="dp-group" data-group="style">
+      <div class="dp-atoms" role="group" aria-labelledby="dp-atoms-h"><div class="dp-sub" id="dp-atoms-h">Atoms</div>
       ${presetSelect("style", "Style", STYLES)}
       <p class="insp-hint dp-style-custom-note"${customNote.style ? "" : " hidden"}>${esc(customNote.style)}</p>
       <p class="insp-hint dp-style-info"${info ? "" : " hidden"}>${esc(info)}</p>
-      <p class="insp-hint dp-style-na"${notes.length && !curWhy ? "" : " hidden"}>${esc(notes.join(". "))}${notes.length ? "." : ""}</p>
+      ${listRow("opt-style")}${colorSelect()}${listRow("opt-colors")}
+      ${lists.length ? `<p class="insp-hint">${lists.length > 1 ? "Atom style and Element colors apply" : `${esc(ATOM_LISTS[lists[0].id])} applies`} to every document.</p>` : ""}
+      ${slider("atomScale", "Atom size", 0.1, 1, 0.05)}</div>
+      ${spinArrowsRow()}
       ${!d || d.kind === "structure" ? `<div class="ins-row dp-row" data-key="showPolyhedra"><label class="tog"><input type="checkbox" data-k="showPolyhedra"${val("showPolyhedra") ? " checked" : ""}><span>Polyhedra</span></label>${dot("showPolyhedra")}</div>${val("showPolyhedra") ? polyHtml() : ""}` : ""}
-      ${slider("atomScale", "Atom Size", 0.1, 1, 0.05)}${slider("bondRadius", "Bond Radius", 0.03, 0.4, 0.01)}
+      ${slider("bondRadius", "Bond radius", 0.03, 0.4, 0.01)}
       <div class="ins-row end dp-foot"><button type="button" class="tb-btn-text sm" data-reset-group="style">Reset</button>
         <button type="button" class="tb-btn-text sm" data-save-group="style">Save as Default</button></div></div>`;
   }
@@ -151,9 +259,9 @@ export function createDisplayPanel(deps) {
     return `<div class="dp-poly" data-sub="poly">
       <div class="ins-row dp-row" data-key="polyCenters">${lab("polyCenters", "Centers")}<span class="dp-poly-centers" title="The cations a polyhedron is drawn around: each has 4 to 12 anion ligands (O, N, F, Cl, S…)">${chips}</span></div>
       <p class="insp-hint dp-poly-note"${left.length && val("polyCenters") === "auto" ? "" : " hidden"}>${esc(left.join(", "))} left out: ${left.length > 1 ? "their polyhedra share" : "its polyhedra share"} faces with smaller ones (an A site), so ${left.length > 1 ? "they are" : "it is"} drawn as ${left.length > 1 ? "balls" : "a ball"}, as in VESTA. Check ${left.length > 1 ? "them" : "it"} to draw ${left.length > 1 ? "their" : "its"} polyhedra.</p>
-      ${slider("polyOpacity", "Face Opacity", 0.1, 1, 0.05, true)}
+      ${slider("polyOpacity", "Face opacity", 0.1, 1, 0.05, true)}
       <div class="ins-row dp-row" data-key="polyEdges"><label class="tog"><input type="checkbox" data-k="polyEdges"${val("polyEdges") !== false ? " checked" : ""}><span>Edges</span></label>${dot("polyEdges")}</div>
-      <div class="ins-row dp-row" data-key="polyCenterAtom">${lab("polyCenterAtom", "Center Atom", "dp-polyCenterAtom")}
+      <div class="ins-row dp-row" data-key="polyCenterAtom">${lab("polyCenterAtom", "Center atom", "dp-polyCenterAtom")}
         <select class="field" id="dp-polyCenterAtom" data-k="polyCenterAtom" title="The atom inside each polyhedron">
         ${[["small", "Small"], ["hidden", "Hidden"], ["full", "Full Size"]].map(([o, t]) => `<option value="${o}"${ca === o ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>`;
   }
@@ -163,21 +271,21 @@ export function createDisplayPanel(deps) {
     return styleHtml() + `<div class="dp-group" data-group="render">
       ${presetSelect("render", "Lighting", LIGHTING)}
       <p class="insp-hint dp-custom-note"${customNote.render ? "" : " hidden"}>${esc(customNote.render)}</p>
-      ${slider("depthCue", "Depth Cueing", 0, 1, 0.05, true)}
+      ${slider("depthCue", "Depth cueing", 0, 1, 0.05, true)}
       <p class="insp-hint">How much the farthest atoms fade toward the background. 0 is off.</p>
-      <div data-tier="advanced">${slider("lightStrength", "Light Strength", 0.3, 1.6, 0.05)}
-      <div class="ins-row dp-row" data-key="lightDirection">${lab("lightDirection", "Light Direction")}<span class="segment" role="radiogroup" aria-label="Light direction">
+      <div data-tier="advanced">${slider("lightStrength", "Light strength", 0.3, 1.6, 0.05)}
+      <div class="ins-row dp-row" data-key="lightDirection">${lab("lightDirection", "Light direction")}<span class="segment" role="radiogroup" aria-label="Light direction">
         ${[["front", "Front"], ["upper-left", "Upper Left"], ["top", "Top"]].map(([o, t]) => `<button type="button" role="radio" data-dir="${o}" aria-checked="${dir === o}">${t}</button>`).join("")}</span></div>
       <p class="insp-hint dp-dir-note" hidden></p>
-      ${slider("ambient", "Ambient Light", 0, 0.6, 0.05, true)}
+      ${slider("ambient", "Ambient light", 0, 0.6, 0.05, true)}
       <p class="insp-hint">Light from all directions: lifts the shaded side of every atom.</p>
       ${slider("shininess", "Shininess", 0, 1, 0.05, true)}
       <p class="insp-hint">A glossy highlight on every atom.</p>
-      ${slider("ambientOcclusion", "Ambient Occlusion", 0, 1, 0.05)}
+      ${slider("ambientOcclusion", "Ambient occlusion", 0, 1, 0.05)}
       <p class="insp-hint dp-ao-note">Darkens creases and contacts between atoms. Costs frame time on large structures.</p>
       <div class="ins-row dp-row" data-key="outline"><label class="tog"><input type="checkbox" data-k="outline"${val("outline") ? " checked" : ""}><span>Outline</span></label>${dot("outline")}</div>
-      ${slider("outlineWidth", "Outline Width", 0.02, 0.3, 0.01)}
-      <div class="ins-row dp-row" data-key="outlineColor">${lab("outlineColor", "Outline Color", "dp-outlineColor")}<input type="color" id="dp-outlineColor" data-k="outlineColor" value="${/^#[0-9a-f]{6}$/i.test(val("outlineColor")) ? val("outlineColor") : autoOutlineHex()}">
+      ${slider("outlineWidth", "Outline width", 0.02, 0.3, 0.01)}
+      <div class="ins-row dp-row" data-key="outlineColor">${lab("outlineColor", "Outline color", "dp-outlineColor")}<input type="color" id="dp-outlineColor" data-k="outlineColor" value="${/^#[0-9a-f]{6}$/i.test(val("outlineColor")) ? val("outlineColor") : autoOutlineHex()}">
         <button type="button" class="tb-btn-text sm" data-theme-outline>Theme</button></div></div>
       <div class="ins-row dp-row" data-key="background">${lab("background", "Background", "dp-background")}
         <select class="field" id="dp-background" data-k="background">${[["theme", "Theme"], ["white", "White"], ["black", "Black"], ["custom", "Custom"]]
@@ -194,7 +302,7 @@ export function createDisplayPanel(deps) {
       const t = e.target;
       if (t.type === "range" && t.dataset.k) {
         const k = t.dataset.k, pct = ["depthCue", "ambient", "shininess", "polyOpacity"].includes(k);
-        t.nextElementSibling.textContent = pct ? Math.round(t.value * 100) + "%" : NUM(t.value);
+        t.nextElementSibling.textContent = pct ? Math.round(t.value * 100) + " %" : NUM(t.value);
         clearTimeout(timer);
         timer = setTimeout(() => edit(k, Number(t.value)), 120);
       }
@@ -203,6 +311,7 @@ export function createDisplayPanel(deps) {
       const t = e.target;
       if (t.dataset.lo !== undefined || t.dataset.hi !== undefined) return rangeInput();
       if (t.dataset.polyCenter !== undefined) return polyCenters(el);
+      if (t.dataset.spinArrows !== undefined) { const ed = spinEd(); if (ed) { SA.setArrowsOn(ed, t.checked); window.__maceEd.redraw(); } return; }
       const k = t.dataset.k;
       if (!k) return;
       if (t.type === "checkbox") edit(k, t.checked);
@@ -320,9 +429,14 @@ export function createDisplayPanel(deps) {
     // the moved Boundary atoms checkbox (one control, the classic views read it) goes back to its parking place first
     const box = deps.boundaryLabel();
     if (box && el.contains(box)) deps.park(box);
+    // so do the Atoms group's two lists; a list that had the focus keeps it
+    const ae = document.activeElement, keep = lists && lists.includes(ae) ? ae : null;
+    for (const x of lists || []) if (el.contains(x)) deps.park(x);
     el.innerHTML = html();
     const slot = el.querySelector(".dp-boundary");
     if (slot && box) slot.prepend(box);
+    for (const x of lists || []) { const slot = el.querySelector(`[data-list="${x.id}"] mace-atom-list`); if (slot) slot.appendChild(x); }
+    if (keep && keep.isConnected) keep.focus();
     const cs = el.querySelector(".dp-cells");
     if (cs) mountCells(cs);
   }

@@ -20,8 +20,10 @@ export function icon(name, cls = "i") {
 
 /* ---------------------------------------------------------------- toasts */
 /* Plan E13: info and success close after Settings › notifications.infoSeconds
- * (6 s; paused while hovered or focused), warnings and errors stay until
- * closed. The same text and kind while shown counts up ("×3") instead of
+ * (6 s, or the action's own ms; paused while hovered or focused); errors and
+ * warnings stay until the user closes them or uses their action (1.1.6's rule;
+ * WCAG 2.2.1: no time limit on an error's way to its action). An action without a label is only
+ * timing: it gets no button. The same text and kind while shown counts up ("×3") instead of
  * stacking; more than three shown fold the oldest into "+N more", which opens
  * the history. Every toast is recorded (notifications.js), so closing one
  * loses nothing: Problems › All Notifications lists them. */
@@ -99,11 +101,12 @@ export function toast(message, kind = "info", action = null) {
   el.setAttribute("role", kind === "error" ? "alert" : "status");
   el.innerHTML = `${icon(TOAST_ICON[kind] || "info")}<div class="msg"></div><div class="acts"><span class="count"></span></div>`;
   $(".msg", el).textContent = message;
-  for (const a of action ? [action, action.extra].filter(Boolean) : []) {
+  for (const a of action ? [action, action.extra].filter((x) => x && x.label) : []) {
     const b = document.createElement("button");
     b.textContent = a.label;
     b.addEventListener("click", () => { a.run(); removeToast(el); });
     $(".acts", el).insertBefore(b, $(".count", el));
+    el.classList.add("has-action");
   }
   const close = document.createElement("button");
   close.className = "toast-close";
@@ -113,6 +116,7 @@ export function toast(message, kind = "info", action = null) {
   $(".acts", el).appendChild(close);
   el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); removeToast(el); } });
   host.insertBefore(el, $(".toast-dismiss-all", host));
+  // only an info or success notice closes by itself (1.1.6's rule): errors and warnings wait for the user
   if (kind === "info" || kind === "success") armToast(el, (action && action.ms) || infoSeconds() * 1000);
   layoutToasts();
   return el;
@@ -225,7 +229,8 @@ export function dialog({ id, title, body, foot = "", wide = false, narrow = fals
     d.id = id; d.className = "dlg";
     document.body.appendChild(d);
   }
-  d.style.width = wide ? "min(1200px, 94vw)" : "";
+  // a dialog carries the UI scale (shell.css, --dlgz): the window's width is divided back out
+  d.style.width = wide ? "min(1200px, calc(94vw / var(--dlgz, 1)))" : "";
   d.classList.toggle("narrow", narrow);
   d.innerHTML = `<div class="dlg-head"><h2></h2><button class="icon-btn sm" data-close aria-label="Close">${icon("x")}</button></div>
     <div class="dlg-body"></div>${foot ? `<div class="dlg-foot">${foot}</div>` : ""}`;
@@ -244,3 +249,275 @@ export function dialog({ id, title, body, foot = "", wide = false, narrow = fals
   if (first) first.focus(); else { d.tabIndex = -1; d.focus(); }
   return d;
 }
+
+/* ---------------------------------------------------------------- overflow */
+/* The frame under pressure (a narrow window, a large UI scale: U-165, U-171, U-174). The toolbar and the menu bar
+ * fold by their own width, which is in the px the UI scale draws them at (the window's width is not); toolbar
+ * groups that still do not fit move, whole and from the middle, into a "⋯" menu at the bar's right end (Save stays
+ * at the left, Clean… and Setup at the right); the status bar gives up its items by data-st-priority (5 first, 0
+ * never); the bottom panel's tab strip gains a "⋯" beside its × while it scrolls; Open Editors shows whole rows.
+ * This section starts itself and follows the shell's "mace-toolbar" and "mace-bottom-tabs" events. It cannot reach
+ * the shell, and menus.js imports this file: a "⋯" entry runs a command or clicks the tab's or the tool's own
+ * button, and a "⋯" menu is opened through a dynamic import of menus.js. */
+const TB_LEAVE = ["view", "sym", "tool", "range", "along", "edit", "file.open"];   // the order groups leave in
+const TB_STEPS = [["tb-compact-1", 1240.5], ["tb-compact-2", 1100], ["tb-compact-3", 1024]];   // below these widths
+const ST_CUT = [5, 4, 3, 2, 1];
+const DOTS = '<span class="more-dots" aria-hidden="true">⋯</span>';
+const zoomOf = (el) => (window.maceZoom ? window.maceZoom.of(el) : 1);
+
+function moreButton(cls, label) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  b.hidden = true;
+  b.setAttribute("aria-haspopup", "menu");
+  b.setAttribute("aria-expanded", "false");
+  b.setAttribute("aria-label", label);
+  b.innerHTML = DOTS;
+  b.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); e.stopPropagation(); b.click();
+  });
+  return b;
+}
+/* A "⋯" menu under its button; Esc gives the focus back to the button. A second click on the button closes it. */
+async function openMore(btn, items, label, after) {
+  if (btn._wasOpen) { btn._wasOpen = false; return; }
+  if (!items.length) return;
+  const m = await import("./menus.js");
+  btn.focus();
+  const r = btn.getBoundingClientRect();
+  const el = m.openAt(items, r.left, r.bottom + 2, label);
+  if (after) after(el);
+  btn.setAttribute("aria-expanded", "true");
+  const gone = new MutationObserver(() => {
+    if (!el.isConnected) { btn.setAttribute("aria-expanded", "false"); gone.disconnect(); }
+  });
+  gone.observe(el.parentNode, { childList: true });
+}
+
+/* the toolbar */
+function fitToolbar(tb) {
+  if (!tb || !tb.isConnected || !tb.clientWidth) return;        // hidden: Zen Mode, a side pane's page
+  for (const [cls, below] of TB_STEPS) tb.classList.toggle(cls, tb.clientWidth < below);
+  let more = tb.querySelector(":scope > .tb-more");
+  if (!more) {
+    more = moreButton("icon-btn tb-more", "More tools");
+    more.tabIndex = -1;
+    more.dataset.tb = "more";
+    const spacer = tb.querySelector(":scope > .tb-spacer");
+    if (spacer) spacer.after(more); else tb.appendChild(more);
+    more.addEventListener("click", () => openMore(more, toolbarItems(more), "More tools"));
+  }
+  $$(".tb-out", tb).forEach((e) => e.classList.remove("tb-out"));
+  const over = () => tb.scrollWidth > tb.clientWidth + 0.5;
+  const out = [];
+  more.hidden = !over();
+  for (const k of more.hidden ? [] : TB_LEAVE) {
+    if (!over()) break;
+    const g = tb.querySelector(k.includes(".") ? `button[data-tb="${k}"]` : `:scope > [data-tb="${k}"]`);
+    if (!g) continue;
+    g.classList.add("tb-out");
+    const sep = g.previousElementSibling;
+    if (sep && sep.classList.contains("tb-sep")) sep.classList.add("tb-out");
+    out.push(g);
+  }
+  if (!out.length) more.hidden = true;
+  more._out = out;
+  // its tooltip only while it is shown (a hidden button has no place to show one)
+  if (more.hidden) delete more.dataset.tip; else more.dataset.tip = "More tools";
+  // the toolbar's one Tab stop never stays on a button that left
+  const stop = tb.querySelector('button[tabindex="0"]');
+  if (!stop || stop.offsetParent === null) {
+    const first = $$("button", tb).find((b) => b.offsetParent !== null);
+    $$("button", tb).forEach((b) => { b.tabIndex = b === first ? 0 : -1; });
+  }
+}
+/* What left the toolbar, in its order: commands by their ids (the registry gives the icon, the name, the shortcut
+ * and the reason one is grayed), View along and Display range as their own buttons' menus. */
+function toolbarItems(more) {
+  const out = (more._out || []).slice().sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  const items = [];
+  for (const g of out) {
+    if (items.length) items.push("-");
+    const own = g.querySelector("#tb-along, #tb-range");
+    if (own) {
+      const along = own.id === "tb-along";
+      items.push({ label: along ? "View Along" : "Display Range", icon: along ? "eye" : "grid-3x3", run: () => ownMenu(more, own) });
+    } else items.push(...(g.matches("button") ? [g] : $$("button[data-cmd]", g)).map((b) => b.dataset.cmd));
+  }
+  return items;
+}
+/* The group's own button opens the shell's menu for it, placed under "⋯" rather than under the hidden button. */
+function ownMenu(more, own) {
+  setTimeout(() => {
+    more.focus();
+    own.click();
+    const m = $$(".menu").pop();
+    if (m) place(m, more.getBoundingClientRect(), "bottom", 2);
+  });
+}
+
+/* the menu bar: below 1024 px of its own width the wordmark and the search label give way, then the menus scroll;
+ * while they do, "⋯" (More menus) after them lists the menus that are cut, and each one opens scrolled into view */
+function fitMenubar() {
+  const mb = $("#menubar"), strip = $("#menus");
+  if (!mb || !mb.clientWidth) return;
+  mb.classList.toggle("mb-compact", mb.clientWidth < 1024);
+  if (!strip) return;
+  let more = mb.querySelector(":scope > .mb-more");
+  if (!more) {
+    more = moreButton("icon-btn sm mb-more", "More menus");
+    strip.after(more);
+    more.addEventListener("click", () => openMore(more, menuItems(strip), "More menus"));
+  }
+  more.hidden = !(strip.scrollWidth > strip.clientWidth + 0.5);
+  if (more.hidden) delete more.dataset.tip; else more.dataset.tip = "More menus";
+}
+/* the menus not wholly inside the strip's view, in their order (to within one of the strip's own px: Firefox rounds a
+ * zoomed strip's scroll width, so the last menu can stay a fraction of a px past it at the end of the scroll) */
+function menuItems(strip) {
+  const s = strip.getBoundingClientRect(), z = zoomOf(strip);
+  return $$(".menu-top", strip).filter((b) => { const r = b.getBoundingClientRect(); return r.left < s.left - z || r.right > s.right + z; })
+    .map((b) => ({ label: b.textContent.trim(), run: () => setTimeout(async () => {
+      revealMenu(strip, b);
+      (await import("./menus.js")).openMenuIndex(Number(b.dataset.menu));
+    }) }));
+}
+/* the menu whole inside the strip's box (the strip is in the zoomed shell: its scroll is in its own px, as revealTab) */
+function revealMenu(strip, b) {
+  const r = b.getBoundingClientRect(), s = strip.getBoundingClientRect(), z = zoomOf(strip);
+  if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / z + 1;
+  else if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / z + 1;
+}
+
+/* the status bar */
+function fitStatus() {
+  const sb = $("#statusbar");
+  if (!sb || !sb.clientWidth) return;
+  const items = [...sb.children];
+  items.forEach((e) => e.classList.remove("st-cut"));
+  const over = () => sb.scrollWidth > sb.clientWidth + 0.5;
+  for (const p of over() ? ST_CUT : []) {
+    for (const e of items.filter((x) => x.dataset.stPriority === String(p)).reverse()) {
+      e.classList.add("st-cut");
+      if (!over()) return;
+    }
+  }
+}
+
+/* the bottom panel's tab strip */
+function fitBottomTabs() {
+  const strip = $("#bottom-tabs"), host = strip && strip.parentElement;
+  if (!host || !strip.clientWidth) return;
+  let more = host.querySelector(":scope > .bottom-more");
+  if (!more) {
+    more = moreButton("icon-btn sm bottom-more", "All tabs");
+    strip.after(more);
+    more.addEventListener("click", () => openMore(more, tabItems(strip), "All tabs", (el) => checkActive(el, strip)));
+  }
+  const was = host.classList.contains("tabs-more");
+  host.classList.remove("tabs-more");
+  const over = strip.scrollWidth > strip.clientWidth + 1;
+  host.classList.toggle("tabs-more", over);
+  more.hidden = !over;
+  if (over) more.dataset.tip = "All tabs"; else delete more.dataset.tip;
+  // the strip just narrowed or widened (its overflow, or its own width under a UI scale change): the shown tab stays in its view
+  const w = strip.clientWidth, wasW = strip._fitW;
+  strip._fitW = w;
+  if (over !== was || (over && w !== wasW)) revealTab(strip);
+}
+/* the shown tab whole inside the strip's box (the strip is in the zoomed shell: its scroll is in its own px) */
+function revealTab(strip) {
+  const t = strip.querySelector(".bottom-tab.active");
+  if (!t || t.hidden || !strip.clientWidth) return;
+  const r = t.getBoundingClientRect(), s = strip.getBoundingClientRect(), z = zoomOf(strip);
+  if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / z + 1;
+  else if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / z + 1;
+}
+const shownTabs = (strip) => $$(".bottom-tab", strip).filter((t) => !t.hidden);
+function tabItems(strip) {
+  return shownTabs(strip).map((t) => ({ label: t.textContent.trim(), run: () => t.click() }));
+}
+/* every tab is a radio item of the menu, the shown one checked */
+function checkActive(el, strip) {
+  const tabs = shownTabs(strip);
+  $$(".menu-item", el).forEach((row, k) => {
+    row.setAttribute("role", "menuitemradio");
+    row.setAttribute("aria-checked", String(!!tabs[k] && tabs[k].classList.contains("active")));
+    if (row.firstElementChild) row.firstElementChild.outerHTML = icon("check", "i check");
+  });
+}
+
+/* Open Editors: its rows' scroller shows whole rows (at least one) of the height its section gives it, and scrolls by
+ * whole rows (shell.css); a section the user sized keeps the user's height */
+let editorsSeen = null;
+function fitEditors(ro) {
+  const sec = $("#open-editors"), rows = $("#editors-rows");
+  if (!rows) return;
+  if (ro && rows !== editorsSeen) { if (editorsSeen) ro.unobserve(editorsSeen); ro.observe(rows); editorsSeen = rows; }
+  rows.style.maxHeight = rows.style.minHeight = "";
+  if (sec) sec.classList.remove("whole-rows");
+  const first = rows.querySelector(".file");
+  if (!sec || sec.classList.contains("sized") || rows.hidden || !first) return;
+  const z = zoomOf(rows), h = first.getBoundingClientRect().height / z, n = $$(".file", rows).length;
+  if (!(h > 0)) return;
+  const cs = getComputedStyle(rows);
+  const pad = ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((s, k) => s + (parseFloat(cs[k]) || 0), 0);
+  const k = Math.max(1, Math.floor((rows.getBoundingClientRect().height / z - pad + 0.5) / h));
+  rows.style.minHeight = `${h + pad}px`;
+  // that height, kept: the section stops shrinking with the others (the sections below it give way)
+  if (k < n) { rows.style.maxHeight = `${k * h + pad}px`; sec.classList.add("whole-rows"); }
+  // the active document's row stays in view in the new height, at a whole row
+  const cur = rows.querySelector(".file.active");
+  if (cur && k < n) {
+    const top = cur.offsetTop, room = k * h;
+    if (top < rows.scrollTop) rows.scrollTop = top;
+    else if (top + h > rows.scrollTop + room + 0.5) rows.scrollTop = top + h - room;
+  }
+}
+
+function startOverflow() {
+  const later = new Map();
+  // the work is done in the next frame, never inside a ResizeObserver's delivery (a size it changes there is a loop)
+  const soon = (fn) => { if (!later.has(fn)) later.set(fn, requestAnimationFrame(() => { later.delete(fn); fn(); })); };
+  const frame = () => { fitToolbar($("#toolbar")); fitMenubar(); };
+  let active = null, ro = null;
+  const editors = () => fitEditors(ro);
+  document.addEventListener("mace-toolbar", () => soon(frame));
+  document.addEventListener("mace-bottom-tabs", (e) => {
+    soon(fitBottomTabs);
+    const k = e.detail && e.detail.active;
+    // after the shell's own reveal (a frame it asked for first), the chosen tab whole in view
+    if (k !== active) requestAnimationFrame(() => revealTab($("#bottom-tabs")));
+    active = k;
+  });
+  // a pointer press on an open "⋯" closes its menu (menus.js closes every menu first): the click then opens nothing
+  addEventListener("pointerdown", (e) => {
+    for (const b of $$(".tb-more, .bottom-more, .mb-more")) b._wasOpen = b.contains(e.target) && b.getAttribute("aria-expanded") === "true";
+  }, true);
+  const tb = $("#toolbar");
+  if (tb) new MutationObserver(() => soon(frame)).observe(tb, { childList: true, subtree: true, characterData: true });
+  const sb = $("#statusbar");
+  if (sb) new MutationObserver(fitStatus).observe(sb, { childList: true });
+  if (typeof ResizeObserver === "function") {
+    ro = new ResizeObserver((es) => {
+      for (const e of es) {
+        if (e.target.id === "statusbar") soon(fitStatus);
+        else if (e.target.id === "bottom") soon(fitBottomTabs);
+        else soon(editors);
+      }
+    });
+    for (const id of ["statusbar", "bottom", "explorer", "open-editors"]) { const el = document.getElementById(id); if (el) ro.observe(el); }
+  }
+  const sec = $("#open-editors");
+  // its rows drawn again, or the user's sizing (sidebar.js "sized") set or cleared; not this section's own class
+  if (sec) {
+    new MutationObserver((ms) => {
+      if (ms.some((m) => m.type === "childList" || /\bsized\b/.test(m.oldValue || "") !== sec.classList.contains("sized"))) soon(editors);
+    }).observe(sec, { childList: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+  }
+  // a late font changes every width
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { soon(frame); soon(fitStatus); soon(fitBottomTabs); soon(editors); });
+}
+if (typeof document !== "undefined" && document.getElementById("toolbar")) startOverflow();

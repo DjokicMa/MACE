@@ -2,7 +2,7 @@
 
 The file and its checks are mace/utils/folder_settings.py, shared with the
 CLI. Here: what the page needs to show each setting's layer (``view``) and
-the Settings dialog's "Save to this folder" / "Reset to my default"
+the Settings dialog's "Save to This Folder" / "Reset to My Default"
 (``save``), which write the file of the served folder only:
 
 * the file found by walking up from the served folder is used as it is;
@@ -25,7 +25,7 @@ from mace.utils import folder_settings as F
 
 def view(root: Path) -> Dict[str, Any]:
     """The folder layer for a page: the GUI values the file sets, its CLI-only
-    values, its warnings, and whether (and why not) Save to this folder works
+    values, its warnings, and whether (and why not) Save to This Folder works
     (folder_settings.save_target: the refusals `mace site set --folder` has)."""
     root = Path(root)
     fs = F.load(root)
@@ -34,7 +34,7 @@ def view(root: Path) -> Dict[str, Any]:
     return {"file": str(fs.path) if fs.path else None, "target": str(target), "name": F.FILENAME,
             "can_save": can, "why_not": why, "gui": fs.gui(root), "cli": fs.cli_only(),
             "keys": dict(F.GUI_KEYS), "warnings": list(fs.warnings),
-            # the values a choice key can hold in the file (Save to this folder is offered for those only)
+            # the values a choice key can hold in the file (Save to This Folder is offered for those only)
             "choices": {g: list(F.KEYS[k]["choices"]) for g, k in F.GUI_KEYS.items() if F.KEYS[k]["type"] == "choice"},
             "help": {k: F.KEYS[k]["help"] for k in fs.cli_only()}}
 

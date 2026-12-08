@@ -2,7 +2,7 @@
  * with the first of them, never before first paint. Tokens only. */
 
 /* ---------------------------------------------------------------- Submit dialog */
-dialog.submit-dlg { width: min(880px, 96vw); max-height: calc(100dvh - 32px); display: none; flex-direction: column; }
+dialog.submit-dlg { width: min(880px, calc(96vw / var(--dlgz, 1))); max-height: calc(100dvh / var(--dlgz, 1) - 32px); display: none; flex-direction: column; }
 dialog.submit-dlg[open] { display: flex; }
 .submit-dlg .dlg-body { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--s-1); }
 .submit-dlg .dlg-foot { display: flex; align-items: center; gap: var(--s-3); }
@@ -16,8 +16,14 @@ dialog.submit-dlg[open] { display: flex; }
 .sub-opts .f.inline, .bat .f.inline { display: inline-flex; align-items: center; gap: var(--s-2); }
 .sub-opts .field, .bat .field { width: auto; min-width: 160px; height: var(--h-control); }
 .sub-opts .field.num { min-width: 90px; width: 110px; }
-.sub-ex { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); border: 0; padding: 0; margin: 0; }
+/* the Scratch directory box takes the row's width: its default ("$SCRATCH/lammps (default)") is read whole */
+.sub-opts .f.inline.sub-scratch { display: flex; align-self: stretch; }
+.sub-opts .sub-scratch .field { flex: 1 1 auto; }
+/* Exclude: the choices on one row, the text box for nodes or a type on its own line under them */
+.sub-ex { border: 0; padding: 0; margin: 0; }
 .sub-ex legend { float: left; margin-right: var(--s-3); color: var(--text); }
+.sub-ex-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.sub-ex > .field { display: block; clear: both; margin-top: var(--s-2); }
 .sub-line { margin: var(--s-1) 0; font-size: var(--fs-sm); }
 .sub-line.warn { color: var(--warning, var(--warn)); }
 .sub-line.bad { color: var(--danger); }
@@ -41,21 +47,57 @@ dialog.submit-dlg[open] { display: flex; }
  * (the sticky actions cells too) and below the menus' layer; its line is a shadow, which moves with it */
 .jobs-table th { color: var(--text-2); font-weight: 600; position: sticky; top: calc(-1 * var(--scroll-pad-top, 0px));
   z-index: var(--z-raised); background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }
-.jobs-table td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+/* one line per job: a free-text cell ends in an ellipsis (its tooltip holds the whole text) */
+.jobs-table :is(td.name, td.input, td.why, td.trk) { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 /* the row's actions stay in view when the table is wider than the panel (1280 px with the Inspector open) */
 .jobs-table td:last-child, .jobs-table th:last-child { position: sticky; right: 0; background: var(--surface); }
 .jobs-table th:last-child { z-index: calc(var(--z-raised) + 1); }
-.jobs-table tr.group td:last-child { position: static; }
+/* ... and cover the scroller's right padding (--s-4, .bottom-body), so no scrolled text shows beside them */
+.jobs-table td:last-child { box-shadow: var(--s-4) 0 0 var(--surface); }
+.jobs-table th:last-child { box-shadow: inset 0 -1px 0 var(--border), var(--s-4) 0 0 var(--surface); }
+.jobs-table tr.group td:last-child { position: static; box-shadow: none; }
 .jobs-table tr.group td { color: var(--text-2); font-weight: 600; background: var(--surface-2); }
 .jobs-table tr:focus-within, .jobs-table tr:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
 .jobs-table .st-RUNNING { color: var(--success); }
 .jobs-table .st-PENDING { color: var(--text-2); }
 .jobs-badge { font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
-.jobs-acts { display: inline-flex; gap: var(--s-1); }
+/* the row's actions: one icon button each, in one line */
+.jobs-acts { display: inline-flex; gap: 2px; vertical-align: middle; }
+.jobs-acts .icon-btn.sm { width: 24px; height: 24px; }
+.jobs-acts .icon-btn .i { width: 15px; height: 15px; }
+/* a narrow center (1280 px with the Explorer and the Inspector open: about 630 px) keeps one line per job and no
+ * column under the pinned actions: tighter cells, shorter free-text cells, the heads wrap, and Input, CPUs and
+ * Reason or Node are left out (the Name and State tooltips and the job's Details hold them) */
+.bottom-pane.jobs { container-type: inline-size; }
+@container (max-width: 1000px) {
+  .jobs-table th, .jobs-table td { padding: 3px var(--s-1); }
+  .jobs-table th { white-space: normal; }
+  .jobs-table :is(.input, .cpus, .why) { display: none; }
+  .jobs-table td.name { max-width: 110px; }
+  .jobs-table td.trk { max-width: 80px; }
+}
+/* Recover (recover_flow.js): the cause, the change and how many jobs it resubmits, above the dry run folded under
+ * Details */
+.rec-dlg { width: min(760px, calc(94vw / var(--dlgz, 1))); }
+.rec-dlg .dlg-body { display: flex; flex-direction: column; gap: var(--s-2); }
+.rec-dlg .rec-lead, .rec-dlg .rec-count { margin: 0; overflow-wrap: anywhere; }
+.rec-dlg .rec-count { font-weight: 600; }
+.rec-one { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.rec-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.rec-table th, .rec-table td { text-align: left; vertical-align: top; padding: 3px var(--s-2); border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere; }
+.rec-table th { color: var(--text-2); font-weight: 600; }
+.rec-why { color: var(--text-2); font-size: var(--fs-sm); }
+.rec-raw > summary { cursor: pointer; color: var(--text); }
+.rec-raw > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.rec-raw .confirm-pre { margin: var(--s-2) 0 0; }
 
 /* ---------------------------------------------------------------- Batch Setup */
 .batch-host { height: 100%; overflow: auto; padding: var(--s-4) var(--s-6); }
 .bat { max-width: 1100px; display: flex; flex-direction: column; gap: var(--s-4); }
+.bat.bat-plan-wide { max-width: none; }   /* the Preview with the magnetic rule's columns: the pane's whole width */
+/* the change against the default deck under a file's status, whole on two lines (wide enough for "same as the") */
+.bat-table .bat-changes { min-width: 11ch; overflow-wrap: anywhere; }
 .bat h2 { margin: 0; font-size: var(--fs-lg); }
 .bat-steps { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .bat-steps button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--r-md);
@@ -81,7 +123,10 @@ dialog.submit-dlg[open] { display: flex; }
 .bat-socwarn summary { cursor: pointer; color: var(--warning); font-size: var(--fs-xs); }
 .bat-socwarn .note { font-size: var(--fs-xs); margin-top: var(--s-1); overflow-wrap: anywhere; }
 .bat .bad { color: var(--danger); }
-/* the Site row's resolved values (mace site --json) and the Check report */
+/* the Site row's resolved values (mace site --json), folded under one line, and the Check report */
+.sub-site-fold { margin-top: var(--s-2); font-size: var(--fs-sm); }
+.sub-site-fold > summary { cursor: pointer; color: var(--text); }
+.sub-site-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .sub-site { margin: var(--s-2) 0 0; font-size: var(--fs-sm); display: grid; grid-template-columns: 7.5em 1fr; gap: 2px var(--s-2); }
 .sub-site dt { color: var(--muted); margin: 0; }
 .sub-site dd { margin: 0; overflow-wrap: anywhere; }
@@ -93,7 +138,7 @@ dialog.submit-dlg[open] { display: flex; }
 .sub-check .bad { color: var(--danger); }
 
 /* the dry run shown before Recover (Jobs panel) */
-.confirm-pre { max-height: 50vh; overflow: auto; font-size: var(--fs-sm); background: var(--surface-2);
+.confirm-pre { max-height: calc(50vh / var(--dlgz, 1)); overflow: auto; font-size: var(--fs-sm); background: var(--surface-2);
   padding: var(--s-2); border: 1px solid var(--border); white-space: pre; }
 
 /* Batch Setup: the charged-system switches (setup/charge.js) */

@@ -74,6 +74,15 @@
   --vol-plus: #2563eb; --vol-minus: #dc2626; --mep-red: #b2182b; --mep-mid: #f7f7f7; --mep-blue: #2166ac;
   /* the Magnetic style (1.1.7): atoms by Mulliken spin moment, a diverging scale centered at 0 (RdBu) */
   --spin-atom-up: #b2182b; --spin-atom-zero: #f7f7f7; --spin-atom-down: #2166ac;
+  /* Chain and Residue atom colors (1.1.7, lazy/builder_bio.js): eight chains in Okabe–Ito, gray for its black so it
+   * reads on dark backgrounds; five residue classes (acidic, basic, polar, nonpolar, other), none the selection's amber */
+  --bio-chain-1: #0072b2; --bio-chain-2: #e69f00; --bio-chain-3: #009e73; --bio-chain-4: #d55e00;
+  --bio-chain-5: #56b4e9; --bio-chain-6: #cc79a7; --bio-chain-7: #f0e442; --bio-chain-8: #999999;
+  --bio-residue-acidic: #d55e00; --bio-residue-basic: #0072b2; --bio-residue-polar: #009e73;
+  --bio-residue-nonpolar: #999999; --bio-residue-other: #cc79a7;
+  /* the protein cartoon's Secondary structure colors (1.1.7, viewport/cartoon.js): helix, strand, coil (Okabe–Ito
+   * vermilion and blue, a gray that reads on light and dark); Position and B-factor use the --seq-* stops */
+  --bio-ss-helix: #d55e00; --bio-ss-strand: #0072b2; --bio-ss-coil: #a0a0a0;
   /* Compare (plan B7): the ghost, the two tones, and a viridis-like sequential scale
    * (stops sampled from matplotlib's BSD-licensed viridis table) */
   --cmp-ghost-opacity: 0.35; --cmp-ghost-lift: 0; --cmp-a: #2563eb; --cmp-b: #ea580c;

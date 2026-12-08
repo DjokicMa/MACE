@@ -1,7 +1,7 @@
 /* Analysis › Structure Analysis (js/lazy/analysis_panel.js) */
 /* about a third of the window (the Inspector and a strip of the view at 1280 px, 600 px from
  * 1875 px); its left edge makes it wider */
-dialog.dlg-panel.an-panel { width: clamp(min(380px, calc(100vw - 2 * var(--s-4))), 32vw, 600px); max-width: calc(100vw - 2 * var(--s-4)); max-height: min(72vh, calc(100vh - var(--h-menubar) - var(--h-toolbar) - 3 * var(--s-4))); display: flex; flex-direction: column; }
+dialog.dlg-panel.an-panel { width: clamp(min(380px, calc(100vw / var(--dlgz, 1) - 2 * var(--s-4))), calc(32vw / var(--dlgz, 1)), 600px); max-width: calc(100vw / var(--dlgz, 1) - 2 * var(--s-4)); max-height: min(calc(72vh / var(--dlgz, 1)), calc(100vh / var(--dlgz, 1) - var(--h-menubar) - var(--h-toolbar) - 3 * var(--s-4))); display: flex; flex-direction: column; }
 /* display: flex would keep a closed panel drawn (it replaces the browser's dialog:not([open]) display: none) */
 dialog.dlg-panel.an-panel:not([open]) { display: none; }
 dialog.dlg-panel.an-panel .dlg-body { overflow: auto; }
@@ -28,6 +28,17 @@ dialog.dlg-panel.an-panel .dlg-body { overflow: auto; }
 .an-out { margin-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
 .an-sub { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
 .an-cli { margin-right: auto; font-family: var(--font-mono); }
+/* the panel's foot: the buttons, then the tab's command line on a row of its own with Copy */
+#analysis-panel .dlg-foot { flex-wrap: wrap; align-items: center; }
+#analysis-panel .an-cli-row { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s-2); min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
+#analysis-panel .an-cli-row .an-cli-k { flex: none; }
+#analysis-panel .an-cli-row .an-cli { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); overflow-wrap: anywhere; }
+#analysis-panel .an-cli-row button { flex: none; }
+/* a label and its field on one line (the label holds the field); a row wraps between them, never inside */
+#analysis-panel .an-row .an-f { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; max-width: 100%; color: inherit; font-size: inherit; }
+#analysis-panel .an-f > span:first-child { flex: none; white-space: nowrap; color: var(--text-2); font-size: var(--fs-sm); }
+#analysis-panel .an-fgrp { display: inline-flex; align-items: center; gap: var(--s-2); }
+#analysis-panel .an-pname { overflow-wrap: anywhere; }
 .an-table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 .an-table th, .an-table td { border-bottom: 1px solid var(--border); padding: 2px var(--s-2); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .an-table th { color: var(--text-2); font-weight: 600; background: var(--surface-2); position: sticky; top: 0; }

@@ -18,6 +18,37 @@ const yieldNow = () => new Promise((r) => setTimeout(r, 0));
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+/* The axis triad in an exported picture (Export Image, PNG and SVG): the view's own triad (#axis-triad, shell.js
+ * triadSvg: per axis an arm, its tip and its letter in a -40..40 box) read as data, drawn again at the picture's lower
+ * left with every paint an attribute. An <img> or a file has no page CSS: the clone the PNG used to draw lost
+ * paint-order, so the letters' halo covered them. */
+export const TRIAD_SIZE = 0.18, TRIAD_MARGIN = 0.02;      // of the picture's shorter side
+export function triadParts(svgEl) {
+  if (!svgEl || !svgEl.querySelector("g.ax") || getComputedStyle(svgEl).display === "none") return null;
+  const arms = [...svgEl.querySelectorAll("g.ax")].map((g) => {
+    const l = g.querySelector("line"), t = g.querySelector("text");
+    return { letter: t ? t.textContent : "", x2: Number(l.getAttribute("x2")), y2: Number(l.getAttribute("y2")),
+      tx: t ? Number(t.getAttribute("x")) : 0, ty: t ? Number(t.getAttribute("y")) : 0, color: getComputedStyle(l).stroke, opacity: g.getAttribute("opacity") || "1" };
+  });
+  const t = svgEl.querySelector("text"), o = svgEl.querySelector(".origin");
+  return { arms, halo: t ? getComputedStyle(t).stroke : "none", origin: o ? getComputedStyle(o).fill : arms[0].color,
+    font: t ? getComputedStyle(t).fontFamily : "sans-serif" };
+}
+/** The triad's markup, `size` px square with its top left at (x, y). */
+export function triadMarkup(p, x, y, size) {
+  const k = size / 80;
+  const out = [`<g id="axis-triad" transform="translate(${f1(x + size / 2)} ${f1(y + size / 2)}) scale(${(Math.round(k * 1000) / 1000).toString()})">`,
+    `<circle r="2" fill="${esc(p.origin)}"/>`];
+  for (const a of p.arms) {
+    out.push(`<g opacity="${esc(a.opacity)}"><line x1="0" y1="0" x2="${f1(a.x2)}" y2="${f1(a.y2)}" stroke="${esc(a.color)}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<circle cx="${f1(a.x2)}" cy="${f1(a.y2)}" r="2.2" fill="${esc(a.color)}"/>` +
+      `<text x="${f1(a.tx)}" y="${f1(a.ty)}" fill="${esc(a.color)}" stroke="${esc(p.halo)}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" ` +
+      `font-family="${esc(p.font)}" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central">${esc(a.letter)}</text></g>`);
+  }
+  out.push("</g>");
+  return out.join("");
+}
+
 export const refuseReason = (projection) => (projection === "perspective" ? "SVG export is orthographic; press 5" : "");
 
 function shade(hex, k) {

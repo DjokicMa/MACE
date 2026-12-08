@@ -5,29 +5,35 @@
  * Folder settings (1.1.6): a row a project folder's mace-folder.toml can
  * hold shows where its value comes from (a badge: Built-in, Mine, This
  * folder, This session) once the folder has a file, and offers Save to this
- * folder, Save as my default and Reset to my default; "This folder" lists the
+ * folder, Save as My Default and Reset to My Default; "This folder" lists the
  * file, its warnings and its command-line values (settings.js has the layers). */
 import { loadCss } from "./lazy_util.js";
-import { SECTIONS, SCHEMA, P3 } from "./settings_schema.js";
+import { SECTIONS, SCHEMA, P3, CODE_KEYS, SITE_ROWS, SECTION_GROUPS, NAV_GROUPS } from "./settings_schema.js";
 import { LIGHTING, STYLES, LIGHTING_KEYS, STYLE_KEYS, byId } from "../viewport/presets.js";
 
 export { SECTIONS, SCHEMA };
 
-let H, dlg, pane, nav, search, section = "appearance", res = null, cli = null;
+let H, dlg, pane, nav, search, section = "appearance", res = null, cli = null, codeList = null, siteCodes = null;
 
-/** Open (or bring back) the dialog; H is the shell's handle. */
+/** Open (or bring back) the dialog; H is the shell's handle. `at` is a section, or "<section>:<row id>" for a page of
+ * Install and set up, which then scrolls to that row and focuses its action. */
 export async function open(handle, at) {
   H = handle;
   await loadCss(import.meta.url, "../../css/dialogs.css");
-  if (at) section = at;
+  if (at) { const i = String(at).indexOf(":"); section = i < 0 ? at : at.slice(0, i); atRow = i < 0 ? null : at.slice(i + 1); }
   if (!dlg) build();
   if (!dlg.open) { H.overlayOpening(); H.opener = document.activeElement; dlg.showModal(); }
   search.value = "";
   render();
+  pane.scrollTop = 0;
   search.focus();
   H.api("info").then((r) => { res = r.resources || null; if (dlg.open) refreshDyn(); }).catch(() => {});
   return dlg;
 }
+let atRow = null;   // the row an Install and set up page opens at (open's "<section>:<row id>"), once
+const INSTALL_PAGES = { builder: () => import("./install_builder.js"), python: () => import("./install_python.js"),
+  programs: () => import("./install_programs.js"), access: () => import("./install_access.js") };
+const navItem = ([k, t]) => `<button class="set-nav-item" data-sec="${k}"><span>${H.esc(t)}</span><span class="n"></span></button>`;
 
 function build() {
   const { esc, icon } = H;
@@ -38,21 +44,28 @@ function build() {
   dlg.innerHTML = `<div class="dlg-head"><h2>Settings</h2>
     <input type="search" class="field set-search" id="set-search" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
     <button class="icon-btn sm" data-close aria-label="Close">${icon("x")}</button></div>
-    <div class="set-main"><nav class="set-nav" aria-label="Sections">${SECTIONS.map(([k, t]) =>
-      `<button class="set-nav-item" data-sec="${k}"><span>${esc(t)}</span><span class="n"></span></button>`).join("")}</nav>
+    <div class="set-main"><nav class="set-nav" aria-label="Sections">${SECTIONS.filter(([k]) => !NAV_GROUPS.some((g) => g[2].includes(k))).map(navItem).join("")}${
+      NAV_GROUPS.map(([g, t, ks]) => `<div class="set-nav-g" role="group" aria-labelledby="set-nav-g-${g}"><h3 class="set-nav-group" id="set-nav-g-${g}">${esc(t)}</h3>${
+        ks.map((k) => navItem(SECTIONS.find((s) => s[0] === k))).join("")}</div>`).join("")}</nav>
     <div class="set-pane" id="set-pane" tabindex="-1"></div></div>
     <div class="dlg-foot"><span class="grow muted">Saved to this browser and <code>${esc(H.settingsPath() || "~/.config/mace/gui.json")}</code><span class="set-foot-folder"></span></span></div>`;
   document.body.appendChild(dlg);
   pane = dlg.querySelector("#set-pane"); nav = dlg.querySelector(".set-nav"); search = dlg.querySelector("#set-search");
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
   dlg.addEventListener("close", () => { if (H.opener && H.opener.focus) H.opener.focus(); });
-  nav.addEventListener("click", (e) => { const b = e.target.closest("[data-sec]"); if (b) { section = b.dataset.sec; search.value = ""; render(); } });
+  // a section opens at its top, its heading in sight
+  nav.addEventListener("click", (e) => { const b = e.target.closest("[data-sec]"); if (b) { section = b.dataset.sec; search.value = ""; render(); pane.scrollTop = 0; } });
   search.addEventListener("input", render);
   pane.addEventListener("change", onChange);
   pane.addEventListener("input", onInput);
   pane.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input[type=number], input[type=text]")) commit(e.target); });
   pane.addEventListener("focusout", (e) => { if (e.target.matches("input[type=number], input[type=text], textarea")) commit(e.target); });
   pane.addEventListener("click", onClick);
+  // a Viewport group folded or unfolded by hand is remembered in this browser (a search's unfolding is not)
+  pane.addEventListener("toggle", (e) => {
+    const g = e.target.closest && e.target.closest("details.set-group");
+    if (g && g === e.target && !search.value.trim()) keepGroup(g.dataset.group, g.open);
+  }, true);
   // a theme card previews its theme while the pointer or the focus is on it (Esc or leaving puts it back)
   const card = (e) => e.target.closest && e.target.closest(".theme-card");
   pane.addEventListener("pointerover", (e) => { const c = card(e); if (c) H.previewTheme(c.dataset.val); });
@@ -68,13 +81,19 @@ function build() {
 }
 
 /* ---------------------------------------------------------------- render */
-const matchRow = (r, q) => !q || `${r.label} ${r.key} ${r.help || ""} ${SECTIONS.find((s) => s[0] === r.section)[1]}`.toLowerCase().includes(q);
+const matchRow = (r, q) => !r.hidden && (!q || `${r.label} ${r.key} ${r.help || ""} ${r.stored || ""} ${SECTIONS.find((s) => s[0] === r.section)[1]}`.toLowerCase().includes(q));
+/* a section's site rows (SITE_ROWS) that the search matches: one host per section, redrawn when site/settings answers */
+const siteHost = (k, q) => (SITE_ROWS.some((r) => r.section === k && matchRow(r, q)) ? `<div class="site-rows" data-site-sec="${k}">${siteRows(k, q)}</div>` : "");
 function render() {
   const q = search.value.trim().toLowerCase();
   const counts = {};
-  SCHEMA.forEach((r) => { if (matchRow(r, q)) counts[r.section] = (counts[r.section] || 0) + 1; });
+  SCHEMA.concat(SITE_ROWS).forEach((r) => { if (matchRow(r, q)) counts[r.section] = (counts[r.section] || 0) + 1; });
   if (q && "keyboard shortcuts keymap keybindings".includes(q)) counts.keyboard = 1;
   if (q && "ml potentials mlip machine learning mace-torch mace-mpa chgnet environment install weights".includes(q)) counts.mlip = 1;
+  if (q && "builder tools packages environments pormake mattergen ketcher epinet enumlib julia 3dna install".includes(q)) counts.builder = 1;
+  if (q && "python packages pip install optional phonopy openpyxl scikit-image mcp rdkit pymatgen".includes(q)) counts.python = 1;
+  if (q && "programs codes crystal quantum espresso lammps xtb dftb pseudopotentials module folder".includes(q)) counts.programs = 1;
+  if (q && "data access licenses key materials project hugging face acknowledgment withdraw academic".includes(q)) counts.access = 1;
   nav.querySelectorAll("[data-sec]").forEach((b) => {
     const k = b.dataset.sec;
     b.classList.toggle("active", !q && k === section);
@@ -83,27 +102,31 @@ function render() {
     b.querySelector(".n").textContent = q && counts[k] ? counts[k] : "";
   });
   if (q) {
-    const rows = SCHEMA.filter((r) => matchRow(r, q));
+    const rows = SCHEMA.concat(SITE_ROWS).filter((r) => matchRow(r, q));
     pane.innerHTML = rows.length ? SECTIONS.filter(([k]) => rows.some((r) => r.section === k)).map(([k, t]) =>
-      `<h3 class="set-h">${H.esc(t)}</h3>${rows.filter((r) => r.section === k).map(rowHtml).join("")}`).join("")
+      `<h3 class="set-h">${H.esc(t)}</h3>${groupedHtml(rows.filter((r) => r.section === k && !r.fact), k, true, false, siteHost(k, q))}`).join("")
       : `<p class="set-empty">No settings match “${H.esc(search.value.trim())}”</p>`;
+    if (rows.some((r) => r.fact)) loadSite();
     return;
   }
   const title = SECTIONS.find((s) => s[0] === section)[1];
   footFolder();
   if (section === "folder") { pane.innerHTML = folderPane(title); return; }
-  if (section === "clusterdefaults") {
-    // the site settings, read and changed through `mace site` (cluster_defaults.js)
-    pane.innerHTML = `<h3 class="set-h">${H.esc(title)}</h3><div id="cluster-defaults-host"><p class="muted">Loading…</p></div>`;
-    import("./cluster_defaults.js").then((m) => m.mount(pane.querySelector("#cluster-defaults-host"), H)).catch((e) => {
-      const host = pane.querySelector("#cluster-defaults-host"); if (host) host.textContent = `The cluster defaults did not load: ${e.message}`; });
-    return;
-  }
   if (section === "mlip") {
     // the ML environment and weights, installed through mace mlip install's code (mlip_setup.js)
     pane.innerHTML = `<h3 class="set-h">${H.esc(title)}</h3><div id="mlip-host"><p class="muted">Loading…</p></div>`;
     import("./mlip_setup.js").then((m) => m.mount(pane.querySelector("#mlip-host"), H)).catch((e) => {
       const host = pane.querySelector("#mlip-host"); if (host) host.textContent = `ML potentials did not load: ${e.message}`; });
+    return;
+  }
+  const page = INSTALL_PAGES[section];
+  if (page) {
+    // the other pages of Install and set up (mace setup list's rows), opened at a row when open() named one
+    const row = atRow;
+    atRow = null;
+    pane.innerHTML = `<h3 class="set-h">${H.esc(title)}</h3><div id="install-host"><p class="muted">Loading…</p></div>`;
+    page().then((m) => m.mount(pane.querySelector("#install-host"), H, row)).catch((e) => {
+      const host = pane.querySelector("#install-host"); if (host) host.textContent = `${title} did not load: ${e.message}`; });
     return;
   }
   if (section === "keyboard") {
@@ -112,20 +135,53 @@ function render() {
       const host = pane.querySelector("#keymap-host"); if (host) host.textContent = `The keymap editor did not load: ${e.message}`; });
     return;
   }
-  const secRows = SCHEMA.filter((r) => r.section === section);
+  const secRows = SCHEMA.filter((r) => r.section === section && !r.code && !r.hidden);
   // a section whose rows all wait for the same later phase says so once, not on every row
   const laters = new Set(secRows.map((r) => (r.wired === false ? (r.later ?? P3) : null)));
   const note = laters.size === 1 && [...laters][0] ? [...laters][0] : "";
   pane.innerHTML = `<h3 class="set-h">${H.esc(title)}</h3>` + (note ? `<p class="set-note">${H.esc(note)}: the value is kept for a later version.</p>` : "") +
-    secRows.map((r) => rowHtml(r, !!note)).join("") +
-    (section === "advanced" ? `<div class="set-actions"><button class="tb-btn-text" data-act="export">${H.icon("download")}<span>Export settings…</span></button>
-      <button class="tb-btn-text" data-act="import">${H.icon("upload")}<span>Import settings…</span></button>
-      <button class="tb-btn-text danger" data-act="reset-all">${H.icon("rotate-ccw")}<span>Reset all…</span></button>
+    groupedHtml(secRows, section, false, !!note, siteHost(section, "")) +
+    (section === "mace" ? `<div id="code-defaults">${codeBlocks()}</div>` : "") +
+    // the site settings, read and changed through `mace site` (cluster_defaults.js), under Advanced
+    (section === "cluster" ? `<h4 class="set-sub">Advanced</h4><div id="cluster-defaults-host"><p class="muted">Loading…</p></div>` : "") +
+    (section === "advanced" ? `<div class="set-actions"><button class="tb-btn-text" data-act="export">${H.icon("download")}<span>Export Settings…</span></button>
+      <button class="tb-btn-text" data-act="import">${H.icon("upload")}<span>Import Settings…</span></button>
+      <button class="tb-btn-text danger" data-act="reset-all">${H.icon("rotate-ccw")}<span>Reset All…</span></button>
       <input type="file" accept="application/json,.json" id="set-import" hidden></div><div class="set-confirm" hidden></div>` : "");
-  if (section === "mace") loadCli();
+  if (section === "mace") { loadCli(); loadCodes(); }
+  if (SITE_ROWS.some((r) => r.section === section)) loadSite();
+  if (section === "cluster") {
+    import("./cluster_defaults.js").then((m) => m.mount(pane.querySelector("#cluster-defaults-host"), H)).catch((e) => {
+      const host = pane.querySelector("#cluster-defaults-host"); if (host) host.textContent = `The cluster defaults did not load: ${e.message}`; });
+  }
   const fi = pane.querySelector("#set-import");
   if (fi) fi.addEventListener("change", () => { importSettings(fi.files[0]); fi.value = ""; });
   refreshDyn();
+}
+
+/* A section with sub-headings (Viewport): each group a <details> under its <h4 class="set-sub"> heading, open as last
+ * left in this browser (VIEWPORT_GROUPS' folded ones start closed); a search opens every group that holds a match.
+ * A plain group (Files and data › Export) is its heading and rows, after the section's other rows and its site rows. */
+const GROUPS = SECTION_GROUPS;
+const GROUP_STORE = "mace.gui.settings.groups";
+function groupState() {
+  try { return JSON.parse(localStorage.getItem(GROUP_STORE) || "{}") || {}; } catch (e) { return {}; }
+}
+function keepGroup(g, open) {
+  try { localStorage.setItem(GROUP_STORE, JSON.stringify({ ...groupState(), [g]: open })); } catch (e) { /* not kept */ }
+}
+function groupedHtml(rows, sec, searching, note = false, mid = "") {
+  const groups = GROUPS[sec];
+  if (!groups) return rows.map((r) => rowHtml(r, note)).join("") + mid;
+  const kept = searching ? {} : groupState();
+  return rows.filter((r) => !r.group).map((r) => rowHtml(r, note)).join("") + mid + groups.map(([g, t, folded, plain]) => {
+    const rs = rows.filter((r) => r.group === g);
+    if (!rs.length) return "";
+    if (plain) return `<h4 class="set-sub" data-group="${g}">${H.esc(t)}</h4>${rs.map((r) => rowHtml(r, note)).join("")}`;
+    const open = searching || (g in kept ? !!kept[g] : !folded);
+    return `<details class="set-group" data-group="${g}"${open ? " open" : ""}><summary><h4 class="set-sub">${H.esc(t)}</h4></summary>` +
+      `${rs.map((r) => rowHtml(r, note)).join("")}</details>`;
+  }).join("");
 }
 
 function rowHtml(r, sectionNote = false) {
@@ -174,15 +230,23 @@ function rowHtml(r, sectionNote = false) {
     const type = r.control === "number" ? "number" : "text";
     ctl = `<span class="set-num"><input type="${type}" class="field" id="${id}" data-key="${r.key}" value="${esc(v)}"` +
       (type === "number" ? ` min="${r.min}" max="${r.max}" step="${r.step}" inputmode="decimal"` : ` spellcheck="false"`) +
-      ` aria-describedby="${err}">${r.unit ? `<span class="unit">${esc(r.unit)}</span>` : ""}</span>`;
+      // a row that is off (its "needs" not met) cannot be typed in, as a color row (Custom number of days)
+      ` aria-describedby="${err}"${off ? " disabled" : ""}>${r.unit ? `<span class="unit">${esc(r.unit)}</span>` : ""}</span>`;
   }
   if (r.action) ctl += ` <button type="button" class="tb-btn-text sm" data-act="${esc(r.action[0])}">${esc(r.action[1])}</button>`;
   const hint = [r.help, r.wired === false && !sectionNote ? (r.later ?? P3) : ""].filter(Boolean).join(" · ");
-  const lab = r.control === "segmented" || r.control === "themes" ? `<span class="lbl" id="${id}-l">${esc(r.label)}</span>` : `<label id="${id}-l" for="${id}">${esc(r.label)}</label>`;
+  const where = storedAttrs(r.stored, id);
+  const lab = (r.control === "segmented" || r.control === "themes" ? `<span class="lbl" id="${id}-l"${where}>${esc(r.label)}</span>` : `<label id="${id}-l" for="${id}"${where}>${esc(r.label)}</label>`) +
+    storedNode(r.stored, id);
   return `<div class="set-row${off ? " off" : ""}" data-row="${r.key}">${lab}<div class="set-ctl">${ctl}` +
     `${hint ? `<div class="set-help">${esc(hint)}</div>` : ""}<div class="set-err" id="${err}" role="alert"></div><div class="set-dyn" data-dyn="${r.key}"></div>${layerHtml(r)}</div>` +
     `<button class="set-reset" data-reset="${r.key}"${resetHidden(r.key) ? " hidden" : ""}>Reset</button></div>`;
 }
+/* Where a value is stored and what wins over it (a TOML key, a variable, a command): the label's tooltip and
+ * accessible description (aria-describedby to a hidden node: axe-core reads aria-description as no valid
+ * attribute), not the help sentence */
+const storedAttrs = (t, id) => (t ? ` title="${H.esc(t)}" aria-describedby="${id}-where"` : "");
+const storedNode = (t, id) => (t ? `<span id="${id}-where" hidden>${H.esc(t)}</span>` : "");
 /* The plain Reset link resets the user's own value: off while the folder or this session decides */
 const resetHidden = (k) => H.settings.isDefault(k) || (H.settings.source && ["folder", "session"].includes(H.settings.source(k)));
 
@@ -203,10 +267,10 @@ function layerHtml(r) {
   const accepts = !H.settings.folderAccepts || H.settings.folderAccepts(r.key);
   if (src !== "folder" && f.can_save && !accepts) {
     acts.push(`<span class="set-layer-why muted small" title="A folder file names a preset palette; a palette of your own stays in your ~/.config/mace/element_colors.json">Your own palette: not saved to a folder</span>`);
-  } else if (src !== "folder") acts.push(f.can_save ? b("folder", "Save to this folder", `Write this value into ${f.target}`, src === "session" ? "" : " quiet")
+  } else if (src !== "folder") acts.push(f.can_save ? b("folder", "Save to This Folder", `Write this value into ${f.target}`, src === "session" ? "" : " quiet")
     : (src === "session" ? `<span class="set-layer-why muted small" title="${esc(f.why_not)}">Cannot save to this folder</span>` : ""));
-  if (src === "session" || src === "folder") acts.push(b("mine-save", "Save as my default", "Keep this value as your own default (gui.json)"));
-  if (src === "session" || (src === "folder" && f.can_save)) acts.push(b("mine", "Reset to my default",
+  if (src === "session" || src === "folder") acts.push(b("mine-save", "Save as My Default", "Keep this value as your own default (gui.json)"));
+  if (src === "session" || (src === "folder" && f.can_save)) acts.push(b("mine", "Reset to My Default",
     src === "folder" ? `Remove it from ${f.file}; your default applies` : "Forget this session's change"));
   const html = acts.filter(Boolean).join("");
   return badge || html ? `<div class="set-layer" data-layer-row="${r.key}">${badge}${html}</div>` : "";
@@ -225,7 +289,7 @@ function folderPane(title) {
   let html = `<h3 class="set-h">${esc(title)}</h3>`;
   html += f.file
     ? `<p class="set-folder-file">Folder settings: <code>${esc(f.file)}</code>. They apply to everyone who works in this folder, in mace gui and in the CLI commands run here; a change you make in this session, or a command-line option, still wins.</p>`
-    : `<p class="set-folder-file">This folder has no <code>${esc(f.name || "mace-folder.toml")}</code>. Save to this folder, next to any setting below a badge, creates <code>${esc(f.target || "")}</code>: a commented file you can keep in git or share with your group.</p>`;
+    : `<p class="set-folder-file">This folder has no <code>${esc(f.name || "mace-folder.toml")}</code>. Save to This Folder, next to any setting below a badge, creates <code>${esc(f.target || "")}</code>: a commented file you can keep in git or share with your group.</p>`;
   if (!f.can_save && f.why_not) html += `<p class="set-note">${esc(f.why_not)}</p>`;
   if ((f.warnings || []).length) html += `<ul class="set-folder-warn">${f.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
   if (rows.length) {
@@ -258,33 +322,152 @@ async function layerAction(btn) {
   if (section === "folder" && !search.value.trim()) render(); else refreshRow(k);
   footFolder();
 }
-const fmtNum = (v, r) => `${Number(v).toFixed(String(r.step).includes(".") ? String(r.step).split(".")[1].length : 0)}${r.unit ? " " + r.unit : ""}`;
+// a fraction shown as a percentage (percent: true, the Inspector's form: "40 %"); stored as 0 to 1
+const fmtNum = (v, r) => (r.percent ? `${Math.round(Number(v) * 100)} %` : `${Number(v).toFixed(String(r.step).includes(".") ? String(r.step).split(".")[1].length : 0)}${r.unit ? " " + r.unit : ""}`);
 
-/* "CLI default: X", read from the server (never a GUI-only default). */
+/* The CLI's list, numbered with its default first (blank, so the setting stays unset), as Setup numbers a
+ * question's choices; the default is read from the server (never a GUI-only default). A saved value the list
+ * does not offer otherwise (the default itself, or a name the list no longer has) is one more entry, by its name. */
 function cliOptions(r) {
-  const d = (cli && cli[r.cli]) || null, blank = `CLI default${d ? ` (${d})` : ""}`;
+  if (!cli) { const b = H.boot(); if (b && b.mace_defaults) cli = b.mace_defaults; }
+  const d = (cli && cli[r.cli]) || "";
   let list = [];
   if (r.key === "exampleConfig") list = (H.templates() || []).map((t) => t.name);
   else if (r.key === "basisSet") list = (cli && cli.basis_sets) || [];
   else list = (cli && cli.functionals) || [];
+  const out = [["", d ? `1 - ${d} (default)` : "1 - The command line's default"],
+    ...list.filter((x) => x !== d).map((x, i) => [x, `${i + 2} - ${x}`])];
   const v = H.settings.get(r.key);
-  if (v && !list.includes(v)) list = [v, ...list];
-  return [["", blank], ...list.map((x) => [x, x])];
+  if (v && !out.some(([o]) => o === v)) out.push([v, v]);
+  return out;
 }
 function loadCli() {
   const b = H.boot();
   if (b && b.mace_defaults) { cli = b.mace_defaults; }
   SCHEMA.filter((r) => r.control === "cli").forEach((r) => {
-    const el = pane.querySelector(`[data-dyn="${r.key}"]`);
-    const d = cli && cli[r.cli];
-    if (el) el.textContent = `CLI default: ${d || "unknown"}`;
-    if (el && cli && cli.source) el.title = `From ${cli.source[r.cli] || "the CLI"}`;
+    const el = pane.querySelector(`#set-${r.key}`);
+    if (el && cli && cli.source) el.title = `The default comes from ${cli.source[r.cli] || "the command line"}`;
   });
 }
+/* Calculation defaults per code: one sub-heading per visible code (its product name; setup/codes lists
+ * the codes in registration order, which follows CATEGORIES), its SCHEMA rows, then views of the site
+ * keys CODE_KEYS names as `mace site` shows them (site/settings' codes) */
+function codeBlocks() {
+  const { esc } = H;
+  const names = codeList ? codeList.map((c) => c.name) : [...new Set(SCHEMA.filter((r) => r.section === "mace" && r.code).map((r) => r.code))];
+  return names.map((n) => {
+    const c = (codeList || []).find((x) => x.name === n), product = c ? c.product_name : "";
+    const body = SCHEMA.filter((r) => r.section === "mace" && r.code === n).map((r) => rowHtml(r)).join("") +
+      (CODE_KEYS[n] || []).map(([k, label, help, stored]) => siteRow(n, k, label, help, stored)).join("");
+    return (product ? `<h4 class="set-sub" data-code="${esc(n)}">${esc(product)}</h4>` : "") + (body || (c
+      ? `<p class="muted small" data-code-none="${esc(n)}">${esc(product)} has no calculation defaults; its run settings are under Cluster and scheduler › Advanced</p>` : ""));
+  }).join("");
+}
+function siteRow(code, key, label, help, stored) {
+  const { esc } = H, name = `[${code}] ${key}`, id = `set-site-${code}-${key}`;
+  const k = siteCodes && ((siteCodes.find((x) => x.code === code) || { keys: [] }).keys.find((x) => x.key === name));
+  const text = (v) => (typeof v === "boolean" ? String(v) : Array.isArray(v) ? v.join(" then ") || "(none)" : String(v));
+  const src = (x) => (x.origin && ["site.toml", "group", "folder"].includes(x.source) ? `${x.source}: ${x.origin}` : x.source || "built-in");
+  const val = siteCodes === null ? "…" : k && k.set ? `${text(k.value)}  (${src(k)})` : k && k.builtin !== undefined && k.builtin !== null ? `${text(k.builtin)}  (built-in)` : "Not set";
+  const where = `${stored} Set it with mace site set ${code}.${key} VALUE.`;
+  return `<div class="set-row" data-row="site:${esc(code)}.${esc(key)}"><span class="lbl" id="${id}-l"${storedAttrs(where, id)}>${esc(label)}</span>${storedNode(where, id)}` +
+    `<div class="set-ctl"><output class="set-saved muted small" id="${id}" aria-labelledby="${id}-l">${esc(val)}</output>` +
+    `<div class="set-help">${esc(`${help}. Change it under Cluster and scheduler › Advanced.`)}</div></div></div>`;
+}
+function loadCodes() {
+  const redraw = () => {
+    const host = pane.querySelector("#code-defaults");
+    if (host && dlg.open && section === "mace" && !search.value.trim()) { host.innerHTML = codeBlocks(); loadCli(); }
+  };
+  if (!codeList) H.api("setup/codes").then((r) => {
+    // a code with a category, the categories in the order their first code is listed
+    const rows = (r.codes || []).filter((c) => c.category), cats = [...new Set(rows.map((c) => c.category))];
+    codeList = cats.flatMap((k) => rows.filter((c) => c.category === k));
+    redraw();
+  }).catch(() => {});
+  H.api("site/settings").then((r) => { siteCodes = r.codes || []; redraw(); }).catch(() => { siteCodes = []; redraw(); });
+}
+/* Settings › Properties: the site file's rows (SITE_ROWS), each with the value MACE uses and where it comes from;
+ * a change runs `mace site set KEY VALUE`, Reset `mace site unset KEY` (site/edit), and a refusal shows the CLI's words */
+let site = null, siteBusy = false, siteTried = "";
+function siteRows(k, q) {
+  const { esc } = H;
+  return SITE_ROWS.filter((r) => r.section === k && matchRow(r, q)).map((r) => {
+    const id = `set-site-${r.key.replace(/\./g, "-")}`, f = site && site[r.fact];
+    const v = f && f.value !== null && f.value !== undefined ? String(f.value) : "";
+    // a value with its unit; a folder row (no unit): its path, "none" for no folder
+    const shown = r.unit ? `${v} ${r.unit}` : v || "none";
+    const builtin = f && (f.source === "default" || f.source === "built-in");
+    const now = !site ? "…" : !f ? (site.error || "") : f.error ? f.error
+      : builtin ? `Default: ${shown}` : `${shown} · ${f.source}`;
+    const off = siteBusy || !site || !f || !!site.network;
+    const fileSet = f && f.source && !builtin && !f.source.startsWith("MACE_");
+    // a number with its unit (inputmode decimal), or a plain text box
+    const box = r.unit ? ` inputmode="decimal"` : "";
+    return `<div class="set-row" data-row="site:${esc(r.key)}"><label id="${id}-l" for="${id}"${storedAttrs(r.stored, id)}>${esc(r.label)}</label>${storedNode(r.stored, id)}<div class="set-ctl">` +
+      `<span class="set-num"><input type="text" class="field" id="${id}" data-site="${esc(r.key)}" value="${esc(v)}"${box} spellcheck="false" aria-describedby="${id}-err"${off ? " disabled" : ""}>` +
+      `${r.unit ? `<span class="unit">${esc(r.unit)}</span>` : ""}</span><div class="set-help">${esc(`${now}. ${r.help}`)}</div>` +
+      `<div class="set-err" id="${id}-err" role="alert"></div></div>` +
+      `<button class="set-reset" data-site-reset="${esc(r.key)}"${fileSet && !off ? "" : " hidden"}>Reset</button></div>`;
+  }).join("");
+}
+function redrawSite(focus) {
+  if (!dlg.open) return;
+  const q = search.value.trim().toLowerCase();
+  pane.querySelectorAll(".site-rows").forEach((host) => {
+    host.innerHTML = siteRows(host.dataset.siteSec, q);
+    if (focus) { const i = host.querySelector(`[data-site="${CSS.escape(focus)}"]`); if (i) i.focus(); }
+  });
+}
+/* Only the newest answer draws, and never over a site box being typed in (two opens ask twice; a redraw would drop
+ * what the user is typing): the box keeps its text, and the next draw shows the new facts. */
+let siteAsk = 0;
+const typingSite = () => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.site && pane.contains(a)); };
+function loadSite() {
+  const n = ++siteAsk;
+  H.api("site/settings").then((r) => { if (n !== siteAsk) return; site = r; if (!typingSite()) redrawSite(); })
+    .catch((e) => { if (n !== siteAsk) return; site = { error: e.message }; redrawSite(); });
+}
+async function siteEdit(action, key, value) {
+  if (siteBusy || !site || site.network) return;
+  const r = SITE_ROWS.find((x) => x.key === key), f = site[r.fact];
+  if (action === "set" && (value === "" || (f && String(f.value) === value) || siteTried === `${key}=${value}`)) return;
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.site : null;
+  siteBusy = true;
+  siteTried = action === "set" ? `${key}=${value}` : "";
+  redrawSite();
+  let res;
+  try {
+    res = await H.api("site/edit", { body: { action, key, value: value || "", root_gen: site.root_gen } });
+  } catch (e) {
+    res = { ok: false, output: e.message };
+  }
+  siteBusy = false;
+  if (res.settings) site = res.settings;
+  if (res.ok) siteTried = "";
+  redrawSite(focus);
+  if (!res.ok) {
+    const row = pane.querySelector(`[data-row="site:${CSS.escape(key)}"]`);
+    if (row) {
+      const i = row.querySelector("input");
+      if (i && action === "set") { i.value = value; i.setAttribute("aria-invalid", "true"); }
+      row.querySelector(".set-err").textContent = res.output || `mace site ${action} ${key}: refused`;
+    }
+  }
+}
+
 function refreshDyn() {
   const w = pane.querySelector('[data-dyn="max_workers"]'), c = pane.querySelector('[data-dyn="cache_mb"]');
-  if (w && res) w.textContent = `Auto: ${res.workers_cap} of ${res.cores} cores (25%) · using ${res.workers_effective}` + (res.pinned_by_env.includes("max_workers") ? " (set by MACE_GUI_MAX_WORKERS)" : "");
-  if (c && res) c.textContent = `In use: ${res.cache_used_mb} MB of ${res.cache_mb} MB` + (res.pinned_by_env.includes("cache_mb") ? " (set by MACE_GUI_CACHE_MB)" : "");
+  const pinned = (k) => res.pinned_by_env.includes(k) ? "; fixed when the server started" : "";
+  if (w && res) {
+    w.textContent = `Auto (${res.workers_cap} of this machine's ${res.cores} cores)` +
+      (res.workers_effective !== res.workers_cap ? `; using ${res.workers_effective}` : "") + pinned("max_workers");
+    w.title = res.pinned_by_env.includes("max_workers") ? "Set by the MACE_GUI_MAX_WORKERS variable" : "";
+  }
+  if (c && res) {
+    c.textContent = `In use: ${res.cache_used_mb} MB of ${res.cache_mb} MB` + pinned("cache_mb");
+    c.title = res.pinned_by_env.includes("cache_mb") ? "Set by the MACE_GUI_CACHE_MB variable" : "";
+  }
 }
 
 /* A setting changed (here, by a shortcut, or reverted by the server): redraw
@@ -346,6 +529,7 @@ function onInput(e) {
   inputFrame = requestAnimationFrame(() => { presetEdited(r.key); H.settings.set(r.key, Number(t.value)); });
 }
 function commit(t) {
+  if (t.dataset.site) { siteEdit("set", t.dataset.site, t.value.trim()); return; }
   const k = t.dataset.key, r = SCHEMA.find((x) => x.key === k);
   if (!r) return;
   const err = pane.querySelector(`#${t.getAttribute("aria-describedby")}`);
@@ -387,6 +571,8 @@ function onClick(e) {
   if (lay) { layerAction(lay); return; }
   const rs = e.target.closest("[data-reset]");
   if (rs) { H.settings.reset(rs.dataset.reset); refreshRow(rs.dataset.reset); return; }
+  const su = e.target.closest("[data-site-reset]");
+  if (su) { siteEdit("unset", su.dataset.siteReset); return; }
   const act = e.target.closest("[data-act]");
   if (!act) return;
   if (act.dataset.act === "export") chooser("export");

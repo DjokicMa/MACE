@@ -63,7 +63,16 @@ _RANGES = {"depthCue": (0.0, 1.0), "ambient": (0.0, 1.0), "shininess": (0.0, 1.0
            # 1.1.6: the bond rule (static/js/geom/core.js bondRule; Build › Calculate Bonds…): tolerance and minimum, Å
            "bondTolerance": (0.8, 1.6), "bondMin": (0.0, 3.0),
            # 1.1.6: the opacity of Analysis › Porosity's pore surfaces
-           "pores.opacity": (0.05, 1.0)}
+           "pores.opacity": (0.05, 1.0),
+           # 1.1.7: a protein's cartoon: the helices' width and the coil's radius (Å), its opacity
+           "cartoon.width": (0.2, 4.0), "cartoon.coilRadius": (0.05, 2.0), "cartoon.opacity": (0.1, 1.0),
+           # 1.2.0: a trajectory's frames: the atom positions (frames x atoms) the player's Auto asks for, the most an
+           # Every may ask for, and the atoms of one frame above which its symmetry is computed only on request
+           "files.atomFramesShown": (10_000, 100_000_000), "files.maxAtomFrames": (100_000, 100_000_000),
+           "files.frameSymmetryAtoms": (0, 10_000_000)}
+# 1.2.0: a trajectory's Play: above this many atoms its displacement arrows show only when paused, and the frames
+# asked for ahead while it plays
+_RANGES.update({"trajectory.playArrowsAtoms": (0, 10_000_000), "trajectory.prefetchFrames": (1, 1000)})
 # the plot presets and families (mace/plotting/presets.py; plotpresets.js)
 PLOT_PRESETS = ("default", "publication", "vesta", "presentation", "grayscale", "colorblind")
 PLOT_FAMILIES = ("band", "spectra", "maps", "scf")
@@ -71,9 +80,9 @@ PLOT_FAMILIES = ("band", "spectra", "maps", "scf")
 _CHOICES = {"lightDirection": ("front", "upper-left", "top"), "bondedOutside": ("off", "neighbors", "molecules"),
             # the 3D view's Lighting and Style presets (static/js/viewport/presets.js)
             "renderPreset": ("default", "flat", "publication", "presentation", "glossy", "custom"),
-            "stylePreset": ("default", "vesta", "spacefill", "wireframe", "grayscale", "polyhedral", "magnetic", "custom"),
-            "atomDraw": ("auto", "ballstick", "spacefill", "sticks"),
-            "atomColor": ("scheme", "vesta", "gray", "spin"),
+            "stylePreset": ("default", "vesta", "spacefill", "wireframe", "grayscale", "polyhedral", "magnetic", "cartoon", "custom"),
+            "atomDraw": ("auto", "ballstick", "spacefill", "sticks", "cartoon"),
+            "atomColor": ("scheme", "vesta", "gray", "spin", "chain", "residue", "ss", "position", "bfactor", "custom"),
             "atomRadii": ("auto", "atomic", "vdw"),
             "database.refreshSeconds": (0, 15, 30, 60),
             "plots.relTo": ("first", "final", "minimum", "absolute"),
@@ -98,7 +107,9 @@ _CHOICES = {"lightDirection": ("front", "upper-left", "top"), "bondedOutside": (
             # file-defined ("cell"), CRYSTAL's 500 Å, custom ("gap")
             "viewport.vacuumMode": ("bbox", "open", "cell", "crystal", "gap"),
             # 1.1.6: a polyhedron's center atom (Inspector › Rendering › Polyhedra)
-            "polyCenterAtom": ("small", "hidden", "full")}
+            "polyCenterAtom": ("small", "hidden", "full"),
+            # 1.1.7: a protein's cartoon (static/js/viewport/cartoon.js)
+            "cartoon.shape": ("ribbon", "tube", "trace"), "cartoon.quality": ("low", "medium", "high")}
 _RANGE_KEYS = ("displayLo", "displayHi")
 # the coordination polyhedra's center elements (settings.js POLY_CENTERS)
 POLY_CENTERS = re.compile(r"auto|([A-Z][a-z]?(,[A-Z][a-z]?)*)?")
@@ -148,6 +159,9 @@ ENUMS = {
     "export.vectorShading": ("flat", "shaded"),
     # 1.1.6: a FREQ mode drawn at its zero-point classical amplitude, or its largest atom at 0.5 Å
     "freq.amplitudeScale": ("physical", "normalized"),
+    # 1.2.0: a trajectory's Play speed (x1 = 10 frames a second) and the frame it is compared with at first
+    "trajectory.playSpeed": (0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024),
+    "trajectory.reference": ("first", "last"),
     # 1.1.6: the Inspector's detail per view kind as last picked, or every view in Basic or in Advanced
     "inspector.detail": ("remember", "basic", "advanced"),
     # 1.1.6: Analysis › Porosity's pore surfaces: filled, their triangle edges, filled with edges, or their
@@ -253,6 +267,15 @@ def check(key: Any, value: Any) -> Optional[str]:
     # 1.1.6: Analyze Structures… (a Structure Analysis tool on many files): how many run at once
     if key == "analysis.batchJobs":
         return _int_in(value, 1, 4)
+    # the Explorer's Trash (trash.py): its folder ("" = site.toml's [gui] trash_dir, else MACE's), when it empties
+    # ("" = site.toml's trash_retention, else after 7 days) and the custom number of days
+    if key == "files.trashDir":
+        return None if isinstance(value, str) and len(value) <= MAX_STRING and "\x00" not in value \
+            and (value == "" or value.startswith(("/", "~"))) else 'must be "" or a folder path starting with / or ~'
+    if key == "files.trashRetention":
+        return None if value in ("", "days", "on-stop", "manual") else 'must be "", "days", "on-stop" or "manual"'
+    if key == "files.trashDays":
+        return _int_in(value, 1, 365, " days")
     if key == "server.idleStopHours":
         return None if value is None else _int_in(value, 0, 72, " hours (0 = never)")
     if key == "cluster.pollSeconds":
@@ -293,6 +316,9 @@ def check(key: Any, value: Any) -> Optional[str]:
     if key == "structure.vacuumGap":
         return None if isinstance(value, (int, float)) and not isinstance(value, bool) and 2 <= value <= 100 \
             else "must be a number from 2 to 100 Å"
+    if key == "structure.dimVacuum":
+        return None if isinstance(value, (int, float)) and not isinstance(value, bool) and 0.5 <= value <= 100 \
+            else "must be a number from 0.5 to 100 Å"
     if isinstance(value, list):
         if len(value) > MAX_LIST:
             return f"has more than {MAX_LIST} items"

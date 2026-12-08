@@ -1,6 +1,6 @@
 /* Open Folder, Connecting from Your Computer, Sign Out and Stop Server,
  * Signed Out, Report a Problem (js/lazy/connect_ui.js). Tokens only. */
-#open-folder { width: min(640px, 94vw); }
+#open-folder { width: min(640px, calc(94vw / var(--dlgz, 1))); }
 .of-roots { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
 .of-roots .chip { border: 1px solid var(--border-strong); background: none; color: inherit; border-radius: 999px;
   padding: var(--s-0) var(--s-4); font: inherit; cursor: pointer; }

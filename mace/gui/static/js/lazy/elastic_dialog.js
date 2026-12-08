@@ -1,4 +1,4 @@
-/* Analysis › Mechanical Properties Results… (1.1.6): the tensors, the
+/* Analysis › Results… (1.1.6): the tensors, the
  * Voigt-Reuss-Hill moduli, Born stability, sound velocities, EOS fits and QHA
  * properties of a finished ELASTCON, ELAPIEZO, PIEZOCON, PIEZOCP, PHOTOELA,
  * EOS or QHA run (`mace analyze elastic --json`). Their decks (CRYSTAL23's
@@ -11,7 +11,7 @@ import { shell, esc, num, themed, accent, matrixTable, VOIGT, copy } from "./mx_
 export async function open(H, opts = {}) {
   const p = String(opts.path || "");
   const ui = await shell(H, {
-    id: "elastic-dlg", title: "Mechanical Properties Results",
+    id: "elastic-dlg", title: "Results: Mechanics, CPHF and QHA",
     tabs: [
       ["results", "Results", `
         <p class="note mx-pointer"><span>The decks are written in Calculation Setup › 4 ELASTIC (5 EOS, 6 QHA, 7 CPHF), on the optimized output

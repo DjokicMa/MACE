@@ -55,6 +55,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from mace.utils import helpfmt
+
 JOB_NAME = "mace-gui"
 DEFAULTS = {"time": "4:00:00", "cpus": 2, "mem": "4G"}
 PENDING_POLL_S = 30.0
@@ -92,7 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Defaults: --time 4:00:00, --cpus 2, --mem 4G (the server is mostly idle; raise them for ML "
                "Clean or large files). Partition, account, QOS and constraint come from these flags, else from "
                "your site settings ([slurm] in ~/.config/mace/site.toml, mace site), else SLURM's defaults. "
-               "From your computer: mace gui connect --slurm. See docs/gui.md#run-it-as-a-slurm-job.")
+               "From your computer: mace gui connect --slurm. See docs/gui.md#run-it-as-a-slurm-job.",
+        formatter_class=helpfmt.MaceHelpFormatter)
     p.add_argument("--slurm", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--dir", "-d", default=".", help="folder to serve (default: .)")
     p.add_argument("--port", "-p", type=int, default=None,

@@ -124,6 +124,8 @@ export function createRotateTool(c) {
     const ps = M.screen(cal.P, pivot);
     const w = el.offsetWidth, h = el.offsetHeight;
     let R = Math.max(44, Math.min(120, 0.27 * Math.min(w, h)));
+    // the wheels stay inside the view: the outer one (1.22 R) ends 4 px short of the nearest edge
+    R = Math.max(30, Math.min(R, (Math.min(ps[0], w - ps[0], ps[1], h - ps[1]) - 4) / 1.22));
     // the wheels stay clear of the panel (bottom right) when they can: the outer one ends short of its left edge
     if (panel && !panel.hidden && panel.isConnected) {
       const pr = panel.getBoundingClientRect(), cr = el.getBoundingClientRect(), z = window.maceZoom ? window.maceZoom.of(el) : 1;
@@ -466,7 +468,7 @@ export function createRotateTool(c) {
       panel.querySelector(".gz-body").innerHTML = `<div class="gz-dials" aria-live="polite"></div>
         <div class="gz-row"><span class="segment gz-target" role="radiogroup" aria-label="Rotate target">
             <button type="button" role="radio" data-t="view">View</button><button type="button" role="radio" data-t="selection">Selection</button></span></div>
-        <div class="gz-row"><label class="gz-f">Pivot <select class="gz-pivot" aria-label="Rotate pivot">${M.PIVOTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}<option value="atom">Picked atom</option></select></label>
+        <div class="gz-row"><label class="gz-f">Pivot <select class="gz-pivot" aria-label="Rotate pivot">${M.PIVOTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}<option value="atom">Picked atom</option><option value="view" hidden>View center</option></select></label>
           <button type="button" class="gz-btn gz-pick" aria-pressed="false" title="Then click an atom: the selection turns about it (it need not be selected)">Pick</button>
           <span class="gz-k gz-pivot-atom" hidden></span></div>
         <span class="gz-hint gz-pivot-hint" role="status" hidden></span>
@@ -504,7 +506,14 @@ export function createRotateTool(c) {
     const sel = panel.querySelector(".gz-pivot"), pick = panel.querySelector(".gz-pick");
     const name = panel.querySelector(".gz-pivot-atom"), hint = panel.querySelector(".gz-pivot-hint");
     const p = M.parsePivot(pivotPref()), e = ed(), d = doc();
-    sel.value = picking ? "atom" : p.mode;
+    // the view turns about its own center whatever the Pivot says: the row says so, grayed with its reason
+    const viewTurn = t === "view" && !picking;
+    sel.value = viewTurn ? "view" : picking ? "atom" : p.mode;
+    sel.disabled = viewTurn;
+    sel.title = viewTurn ? "The view turns about its center; the pivot is for turning selected atoms" : "";
+    pick.disabled = viewTurn;
+    pick.title = viewTurn ? "The view turns about its center; pick a pivot to turn selected atoms"
+      : "Then click an atom: the selection turns about it (it need not be selected)";
     pick.setAttribute("aria-pressed", String(picking));
     const piv = e && e.selection.size ? pivotOf(e) : null;
     const s = (e && e.structure) || (d && d.structure);

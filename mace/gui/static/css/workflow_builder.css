@@ -1,7 +1,7 @@
 /* New Workflow… (js/lazy/workflow_dialog.js): tokens only. Loaded with the
  * builder; every rule is scoped to .wfb-dlg (or a wfb- class). The step
  * forms reuse Calculation Setup's rows (setup.css: su-row, su-badge). */
-dialog.wfb-dlg { width: min(1180px, 96vw); height: min(820px, calc(100dvh - 32px)); max-height: none; display: none;
+dialog.wfb-dlg { width: min(1180px, calc(96vw / var(--dlgz, 1))); height: min(820px, calc(100dvh / var(--dlgz, 1) - 32px)); max-height: none; display: none;
   flex-direction: column; }
 dialog.wfb-dlg[open] { display: flex; }
 .wfb-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); container-type: inline-size; }
@@ -64,11 +64,13 @@ dialog.wfb-dlg[open] { display: flex; }
 .wfb-node-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent);
   color: var(--on-accent, #fff); font-size: var(--fs-xs); font-weight: 600; }
 .wfb-node-t { display: flex; flex-direction: column; }
+/* a step and the link into it wrap as one (U-055 c); a link from a step that is not the one before names it */
+.wfb-link { display: flex; align-items: center; gap: var(--s-2); }
+.wfb-edge-from { font-size: var(--fs-xs); color: var(--text-2); }
 .wfb-arrow { color: var(--text-3); display: inline-flex; }
 .wfb-arrow .i { width: 16px; height: 16px; }
 .wfb-glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-1) var(--s-3); margin: var(--s-3) 0;
   font-size: var(--fs-sm); }
-.wfb-glossary div { display: contents; }
 .wfb-glossary dt { font-weight: 600; }
 .wfb-glossary dd { margin: 0; color: var(--text-2); }
 
@@ -141,3 +143,38 @@ dialog.wfb-dlg[open] { display: flex; }
 .wfb-soc-why.sm { background: none; padding: 0 0 0 var(--s-2); margin: calc(-1 * var(--s-1)) 0 var(--s-2); font-size: var(--fs-xs); color: var(--text-3); }
 .wfb-soc .su-ctl select { max-width: 100%; }
 .wfb-soc .su-ctl input.mono { width: 9em; }
+
+/* 1.1.7: a step's code, the links between steps (the edge check's status, from the theme's tokens), the step a link
+ * puts in, a code step's form (Calculation Setup's, schema_form.js), and Open Workflow Spec… */
+.wfb-dlg .dlg-head .wfb-open-spec { margin-left: auto; }
+.wfb-open-spec:focus-visible, .wfb-code:focus-visible, .wfb-edge-chip:focus-visible, .wfb-edge-row:focus-visible,
+.wfb-ask select:focus-visible, .wfb-ask input:focus-visible, .wfb-spec-pick button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.wfb-node-code { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: 2px; }
+.wfb-code { height: calc(var(--h-control) - 4px); max-width: 16em; font: inherit; font-size: var(--fs-sm); }
+.wfb-edge { display: inline-flex; align-items: center; gap: 2px; color: var(--text-3); }
+.wfb-edge .i { width: 16px; height: 16px; }
+.wfb-edge-chip { font: inherit; font-size: var(--fs-xs); font-weight: 600; padding: 1px 6px; border-radius: var(--r-sm); cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.wfb-edge-chip.static { cursor: default; }
+.wfb-edge.geo .wfb-edge-chip, .wfb-edge-row.geo .wfb-edge-chip, .wfb-edge-chip.static.geo { color: var(--text-3); border-style: dashed; }
+.wfb-edge.ask .wfb-edge-chip, .wfb-edge-row.ask .wfb-edge-chip, .wfb-edge-chip.static.ask { color: var(--warning); border-color: var(--warning); }
+.wfb-edge.bad .wfb-edge-chip, .wfb-edge-row.bad .wfb-edge-chip, .wfb-edge-chip.static.bad { color: var(--danger); border-color: var(--danger); }
+.wfb-edges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.wfb-edge-row { padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-left-width: 3px; border-radius: var(--r-md); outline: none; }
+.wfb-edge-row.ask { border-left-color: var(--warning); }
+.wfb-edge-row.bad { border-left-color: var(--danger); }
+.wfb-edge-row .sub-line { margin: var(--s-1) 0 0; }
+.wfb-edge-h { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.wfb-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); margin: var(--s-2) 0 0; font-size: var(--fs-sm); }
+.wfb-ask select, .wfb-ask input { height: var(--h-control); max-width: 24em; font: inherit; }
+.wfb-insert { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin: var(--s-2) 0 0; }
+.wfb-codeform { margin: var(--s-2) 0; min-width: 0; }
+.wfb-kept { margin: var(--s-3) 0; }
+.wfb-review-steps { margin: 0 0 var(--s-3); padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-sm); }
+.wfb-spec-pick { margin: 0 0 var(--s-4); padding: var(--s-3); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: var(--r-md); background: var(--surface); }
+.wfb-spec-pick h4 { margin: 0 0 var(--s-1); font-size: var(--fs-md); }
+.wfb-spec-pick .wfb-files { max-height: 220px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+
+/* Magnetic order: "Continue with" under a CIF start's first step, its energy window beside the choice */
+.wfb-magchoice input[data-mag-choice="mev"] { width: 7ch; }

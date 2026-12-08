@@ -10,9 +10,34 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
+
+from mace.utils import helpfmt
+
+#: the map quantities the GUI names by one word (plot.js MAP_QTY)
+MAP_QTY = {"Electrostatic potential": "potential", "Classical potential": "classical_potential"}
+_SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+
+
+def value_column(label: Optional[str], unit: Optional[str]) -> str:
+    """The CSV's value column as the GUI's map CSV names it (plot.js mapColumn): the quantity, its first word
+    in lower case, then its unit ("Ha e<sup>−1</sup>" or "Ha e⁻¹" -> Ha_per_e, "e bohr<sup>−3</sup>" ->
+    e_per_bohr3, "a.u." -> au)."""
+    name = MAP_QTY.get(label or "")
+    if not name:
+        name = re.sub(r"[^A-Za-z0-9]+", "_", (label or "map").replace("∂", "d").replace("∇", "grad")).strip("_")
+        name = re.sub(r"^[A-Z][a-z]+(?=_|$)", lambda m: m.group(0).lower(), name) or "map"
+    text = re.sub(f"⁻([{_SUP}]+)", lambda m: "<sup>−" + "".join(str(_SUP.index(c)) for c in m.group(1)) + "</sup>",
+                  unit or "")
+    parts = []
+    for tok in text.split():
+        p = re.match(r"^(.+?)<sup>[−-](\d+)</sup>$", tok)
+        parts.append(f"per_{p.group(1)}{'' if p.group(2) == '1' else p.group(2)}" if p
+                     else re.sub(r"<[^>]*>", "", tok).replace(".", ""))
+    return f"{name}_{'_'.join(parts)}" if parts else name
 
 
 def build_parser():
@@ -22,27 +47,29 @@ def build_parser():
                      "a lattice plane of the grid, a Miller plane (hkl) or the plane normal to a direction [uvw], "
                      "anywhere across the cell and turned as you like. The GUI's Volume document draws the same "
                      "plane (Slice section, with a mini unit-cell preview you can drag)."),
-        epilog=("examples:\n"
-                "  mace slice MgO_DENS.CUBE --hkl 1 1 0                # (110) through the middle, MgO_DENS_110.png\n"
+        epilog=("Examples:\n"
+                "  mace slice MgO_DENS.CUBE --hkl 1 1 0\n"
+                "      # (110) through the middle, MgO_DENS_110.png\n"
                 "  mace slice MgO_DENS.CUBE --hkl 1 1 1 --pos 0.25 -o p.svg\n"
                 "  mace slice slab_POT.CUBE --uvw 0 0 1 --pos 0.6 --colors physics\n"
-                "  mace slice MgO_DENS.CUBE --axis c --index 40 -o c40.csv   # the grid's own plane as a table\n"
+                "  mace slice MgO_DENS.CUBE --axis c --index 40 -o c40.csv\n"
+                "      # the grid's own plane as a table\n"
                 "  mace slice MgO_DENS.CUBE --hkl 1 0 0 --tilt 15 --twist -10"),
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("cube", help="a .CUBE / *_CUBE.DAT file")
+        formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("cube", metavar="FILE", help="a .CUBE / *_CUBE.DAT file")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--axis", choices=("a", "b", "c"), help="a lattice plane of the grid along a, b or c (exact values)")
     g.add_argument("--hkl", nargs=3, type=int, metavar=("H", "K", "L"), help="a Miller plane (default: 0 0 1)")
     g.add_argument("--uvw", nargs=3, type=int, metavar=("U", "V", "W"), help="the plane normal to the direction [uvw]")
-    p.add_argument("--index", type=int, help="with --axis: the grid plane (default: the middle one)")
-    p.add_argument("--pos", type=float, default=0.5, help="position across the box along the normal, 0 to 1 (default 0.5)")
-    p.add_argument("--tilt", type=float, default=0.0, help="turn about the plane's first in-plane axis, degrees")
-    p.add_argument("--twist", type=float, default=0.0, help="turn about its second in-plane axis, degrees")
-    p.add_argument("-o", "--output", help="output: .png (default), .svg, .pdf or .csv")
-    p.add_argument("--contours", type=int, default=12, help="contour levels (default 12)")
+    p.add_argument("--index", type=int, metavar="N", help="with --axis: the grid plane (default: the middle one)")
+    p.add_argument("--pos", type=float, default=0.5, metavar="X", help="position across the box along the normal, 0 to 1 (default 0.5)")
+    p.add_argument("--tilt", type=float, default=0.0, metavar="ANGLE", help="turn about the plane's first in-plane axis, degrees")
+    p.add_argument("--twist", type=float, default=0.0, metavar="ANGLE", help="turn about its second in-plane axis, degrees")
+    p.add_argument("-o", "--output", metavar="FILE", help="output: .png (default), .svg, .pdf or .csv")
+    p.add_argument("--contours", type=int, default=12, metavar="N", help="contour levels (default 12)")
     p.add_argument("--colors", choices=("chemistry", "physics"), default=None,
                    help="a potential's colors: chemistry red = negative (default, as the GUI), physics red = positive")
-    p.add_argument("--dpi", type=int, default=150)
+    p.add_argument("--dpi", type=int, default=150, metavar="N", help="a PNG's resolution in dots per inch (default 150)")
     return p
 
 
@@ -96,7 +123,7 @@ def write(res, out: Path, contours: int = 12, colors: Optional[str] = None, dpi:
     import numpy as np
     if out.suffix.lower() == ".csv":
         with open(out, "w") as fh:
-            fh.write(f"# {name}: {res['title']}\n# x_A,y_A,value\n")
+            fh.write(f"# {name}: {res['title']}\n# x_A,y_A,{value_column(res.get('label'), res.get('unit'))}\n")
             for j, y in enumerate(res["y"]):
                 for i, x in enumerate(res["x"]):
                     v = res["z"][j, i]
@@ -144,8 +171,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(list(argv) if argv is not None else None)
     p = Path(args.cube)
     if not p.is_file():
-        print(f"mace slice: {p}: no such file", file=sys.stderr)
-        return 1
+        # a cube that only materials.db holds: volume.read draws the grid its extraction stored
+        from mace.database import arrays
+        if arrays.stored_cube_db(p) is None:
+            print(f"mace slice: {args.cube}: no such file", file=sys.stderr)
+            return 2
+        print(f"{p.name}: not here, drawn from the database")
     try:
         res = plane_of(str(p), axis=args.axis, index=args.index, hkl=args.hkl, uvw=args.uvw, pos=args.pos,
                        tilt=args.tilt, twist=args.twist)

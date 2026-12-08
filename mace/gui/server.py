@@ -45,6 +45,7 @@ import tempfile
 import threading
 import time
 import traceback
+import weakref
 from collections import OrderedDict
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -67,6 +68,9 @@ from . import history as gui_history
 from . import runinfo
 from . import cache as gui_cache
 from . import filekind
+# the database package whole before any handler or task thread: two threads importing it for the first time at
+# once can hand one of them a partly initialized mace.database.materials (F2-CUBE-ANIM)
+import mace.database  # noqa: E402,F401
 from . import dirwatch
 from . import pool as gui_pool
 from . import tasks as gui_tasks
@@ -140,24 +144,24 @@ def mace_defaults() -> Dict[str, Any]:
     out: Dict[str, Any] = {"functional": None, "basis_set": None, "example_config": None,
                            "functionals": [], "basis_sets": [], "source": {}}
     try:
-        import d12_constants  # Crystal_d12 is on sys.path through decks.py
+        from mace.codes.crystal.d12 import d12_constants
         # the CLI's blank-prompt functional (its constant's name is spelled the
         # British way, so it is found by its suffix and reported as it is)
         name = next(k for k in vars(d12_constants) if k.endswith("_FUNCTIONAL_FALLBACK"))
         out["functional"] = getattr(d12_constants, name)
-        out["source"]["functional"] = f"Crystal_d12/d12_constants.py: {name}"
+        out["source"]["functional"] = f"mace/codes/crystal/d12/d12_constants.py: {name}"
         out["basis_sets"] = list(d12_constants.INTERNAL_BASIS_SETS)
         out["functionals"] = [f for cat in d12_constants.FUNCTIONAL_CATEGORIES.values()
                               for f in cat.get("functionals", [])]
     except Exception:  # pragma: no cover - a different module layout: "unknown"
         pass
     try:
-        import d12_config
+        from mace.codes.crystal.d12 import d12_config
         std = d12_config.get_default_d12_configs()["standard_dft_opt"]
         out["basis_set"] = std.get("basis_set")
         out["example_config"] = std.get("name", "standard_dft_opt")
-        out["source"]["basis_set"] = "Crystal_d12/d12_config.py: get_default_d12_configs()['standard_dft_opt']['basis_set']"
-        out["source"]["example_config"] = "Crystal_d12/d12_config.py: get_default_d12_configs()['standard_dft_opt']"
+        out["source"]["basis_set"] = "mace/codes/crystal/d12/d12_config.py: get_default_d12_configs()['standard_dft_opt']['basis_set']"
+        out["source"]["example_config"] = "mace/codes/crystal/d12/d12_config.py: get_default_d12_configs()['standard_dft_opt']"
     except Exception:  # pragma: no cover
         pass
     _MACE_DEFAULTS = out
@@ -190,6 +194,56 @@ def classify(name: str) -> str:
     return filekind.kind_by_name(name)
 
 
+# the kinds a run writes as it goes (a CRYSTAL or QE output, a job's or LAMMPS's log): the text view follows these
+# while they have no end marker, and nothing else (U-193: an input, a job script or a record is never "live")
+RUN_OUTPUT_KINDS = ("out", "log", "pwo")
+
+
+def file_entry(st, rel: Optional[str]) -> Tuple[int, Dict[str, Any]]:
+    """(status, body) of GET file?path=: the Explorer's entry of one file in the served folder at any depth
+    ({path, name, kind, size, mtime, mtime_ns, listed}; ``listed`` is False below the folder levels the listing walks),
+    or a refusal in one sentence: a path that does not exist (404), a kind MACE does not open (400), a folder, a
+    hidden folder (403). A workflow's own database is its listing entry (U-059)."""
+    from . import roots as gui_roots
+    if not rel:
+        return 400, {"error": "no path given"}
+    p = st.resolve(rel, must_exist=False)              # 403 outside the served folder or a credential path
+    parts = Path(os.path.normpath(str(rel))).parts
+    name = p.name
+    if not os.path.lexists(p):
+        return 404, {"error": f"{rel} does not exist", "missing": True}
+    if p.is_dir():
+        return 400, {"error": f"{rel} is a folder"}
+    wf = dbbuild.workflow_db(Path(st.root, *parts))
+    if gui_roots.hidden_component(parts) and not wf:
+        return 403, {"error": f"{name} is in a hidden folder, which MACE does not open"}
+    try:
+        names = set(os.listdir(p.parent))
+    except OSError:
+        names = set()
+    kind = "db" if wf else classify(name) or filekind.beside_input(name, names)
+    if kind == "cube" and name.upper().endswith(".DAT") and not filekind.cube_header_ok(p):
+        kind = ""
+    if not kind:
+        if name.lower().endswith(".xz"):
+            return 400, {"error": f"Unpack it first: xz -d {name}", "kind": ""}
+        what = name if name.upper().endswith(".DAT") or not Path(name).suffix else Path(name).suffix
+        return 400, {"error": f"MACE does not open {what} files", "kind": ""}
+    s = p.stat()
+    sub = filekind.f25_sub(p) if kind == "f25" else ""
+    out = {"path": Path(*parts).as_posix(), "name": dbbuild.WORKFLOW_DB.format(name=wf["name"]) if wf else name,
+           "kind": kind, "size": s.st_size, "mtime": s.st_mtime, "mtime_ns": str(int(s.st_mtime_ns)),
+           "listed": len(parts) - (2 if wf else 1) <= MAX_DEPTH, **({"sub": sub} if sub else {})}
+    if wf:
+        out["workflow"] = {"id": wf["id"], "name": wf["name"], "folder": Path(*parts[:-2]).as_posix() if len(parts) > 2 else ""}
+    return 200, out
+
+
+def _run_output(path: Path) -> bool:
+    """Whether the text view's liveness chip and Follow apply to this file: a run's output or log."""
+    return classify(Path(path).name) in RUN_OUTPUT_KINDS
+
+
 class Served(tuple):
     """The served folder, its drafts key and generation, swapped in one
     assignment by Open Folder (plan T6); requests read one snapshot."""
@@ -206,18 +260,84 @@ class Served(tuple):
 
 HIDDEN_REFUSAL = ("Hidden folders cannot be opened here (they hold settings and credentials). Start mace gui "
                   "with --dir to serve one on purpose.")
-HOME_REFUSAL = "Open a project folder inside your home, not your home folder itself."
 OUTSIDE_REFUSAL = ("This folder is outside the folders this server may open ({names}). Restart mace gui with "
                    "--root to allow it.")
 OFF_REFUSAL = "Open Folder is turned off for this server (it was started with --root none)."
 MAX_FOLDERS = 2000
+SEND_BLOCK = 1 << 20      # _send_file's block: a file response never holds more of the file than this
 # the deny page's own policy: its one script (login.js, the sign-in form) and nothing else
 DENY_CSP = ("default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; "
             "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+
+
+def _css_block(css: str, head: str) -> str:
+    """The rule that starts at the first ``head`` in ``css``, through its matching brace ("" when there is none)."""
+    i = css.find(head)
+    if i < 0:
+        return ""
+    depth = 0
+    for j in range(css.index("{", i), len(css)):
+        depth += {"{": 1, "}": -1}.get(css[j], 0)
+        if depth == 0:
+            return css[i:j + 1]
+    return ""
+
+
+# the sign-in page's own rules: every color is a token of the app (no literal here)
+_DENY_RULES = (
+    "body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);"
+    "font:15px/1.5 var(--font-sans)}"
+    ".card{box-sizing:border-box;width:min(30rem,100% - 2rem);margin:2rem 1rem;padding:var(--s-8);"
+    "background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--e2)}"
+    "header{display:flex;align-items:center;gap:var(--s-4);margin-bottom:var(--s-6)}"
+    "header svg{width:40px;height:40px;flex:none}"
+    "h1{margin:0;font-size:var(--fs-2xl);font-weight:650;letter-spacing:.02em}"
+    "#note{margin:0 0 var(--s-5);padding:var(--s-3) var(--s-4);border-radius:var(--r-md);"
+    "background:var(--surface-3);font-weight:600}"
+    "label{display:block;margin-bottom:var(--s-3)}"
+    ".row{display:flex;gap:var(--s-3)}"
+    "input{flex:1;min-width:0;height:36px;padding:0 var(--s-4);font:inherit;color:var(--text);"
+    "background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-md)}"
+    "button{height:36px;padding:0 var(--s-6);font:inherit;font-weight:600;color:var(--on-accent);"
+    "background:var(--accent);border:0;border-radius:var(--r-md);cursor:pointer}"
+    "button:hover{background:var(--accent-hover)}"
+    "input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    "#err{min-height:1.5em;margin:var(--s-2) 0 0;color:var(--danger);font-weight:600}"
+    "details{margin-top:var(--s-5);color:var(--text-2)}"
+    "summary{cursor:pointer;color:var(--text)}"
+    "p{margin:var(--s-3) 0}"
+    "code{font-family:var(--font-mono);font-size:.92em}")
+
+
+def _deny_style() -> str:
+    """The sign-in page's style: the Light tokens (the first ``:root`` block of css/tokens.css) and the Dark ones
+    (its ``@media (prefers-color-scheme: dark)`` block), read at request time, then the page's own rules."""
+    try:
+        css = (STATIC / "css" / "tokens.css").read_text(encoding="utf-8")
+    except OSError:
+        css = ""
+    return _css_block(css, ":root {") + _css_block(css, "@media (prefers-color-scheme: dark)") + _DENY_RULES
+
+
+def _deny_logo() -> str:
+    """MACE's icon (static/brand/icon.svg) inline, hidden from screen readers (the heading beside it names it)."""
+    try:
+        svg = (STATIC / "brand" / "icon.svg").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    svg = re.sub(r"<title>.*?</title>", "", svg, flags=re.S)
+    return svg.replace('role="img" aria-label="MACE"', 'aria-hidden="true" focusable="false"').strip()
 # POST routes that do not act on the served folder (a stale page may still use them)
 ROOT_FREE_POSTS = {"open-folder", "session/touch", "shutdown", "login-code", "diagnostics", "settings", "profile", "palettes",
                    "managed/attach", "managed/ping", "managed/detach", "managed/stop", "update/check", "update/choose",
-                   "mlip/plan", "mlip/install", "mlip/record", "mlip/fetch"}
+                   "mlip/plan", "mlip/install", "mlip/record", "mlip/fetch",
+                   "install/recheck", "install/python/plan", "install/python/run", "install/withdraw"}
+
+
+def _remove_cache(path: Path, pid: int) -> None:
+    """GuiState's cache folder goes (F456-56); a child that inherited the finalizer leaves it."""
+    if os.getpid() == pid:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 class GuiState:
@@ -236,7 +356,10 @@ class GuiState:
         self.token = token
         self.prefix = f"/s/{session_nonce(token)}/"     # the app's path; the cookie's Path
         self.allowed_hosts = set(LOOPBACK_NAMES) | {h.lower() for h in (allowed_hosts or [])}
-        self.cache = Path(tempfile.mkdtemp(prefix="mace_gui_cache_"))
+        self.cache = Path(tempfile.mkdtemp(prefix="mace_gui_cache_")).resolve()
+        # every stop removes it: close(), and the end of this process when close() was never reached
+        # (an exception in the CLI's cleanup before it); once, and never from another process
+        self._drop_cache = weakref.finalize(self, _remove_cache, self.cache, os.getpid())
         self._static_cache: "OrderedDict[Tuple[str, bool], bytes]" = OrderedDict()
         self._static_bytes = 0
         self.lock = threading.Lock()          # the static cache only
@@ -372,6 +495,12 @@ class GuiState:
         except Exception:
             pass
         gui_history.configure(new.root)          # File History follows the served folder
+        ctl = getattr(self, "managed", None)     # and a managed server's linger record (start_root: the first one)
+        if ctl is not None and getattr(ctl, "info", None):
+            ctl.info.setdefault("start_root", ctl.info.get("root"))
+            ctl.info["root"] = str(new.root)
+            if getattr(ctl, "lingering_since", None) is not None:
+                ctl.write_state_file()
         if getattr(self, "jobs", None) is not None:
             self.jobs.root = new.root            # and the Jobs panel's folder scope
             self.jobs.last_rows = {}
@@ -389,14 +518,26 @@ class GuiState:
         self.ledger.limit = int(limit)
 
     def close(self):
-        _mark_stopping(self)
-        self.jobs.stop.set()
-        _finish_runs(self)
-        self.mlip_host.shutdown()
-        p = self.tasks.stop()
-        if p is not None:
-            p.shutdown(kill=True)
-        shutil.rmtree(self.cache, ignore_errors=True)
+        try:
+            _mark_stopping(self)
+            self.jobs.stop.set()
+            _finish_runs(self)
+            self.mlip_host.shutdown()
+            p = self.tasks.stop()
+            # a Setup job (a "deck" task: CLI children in a folder of the cache) is canceled and waited for, its child
+            # stopped within a cancel poll, so none makes the cache folder again after it goes (F456-195); a Setup
+            # job holds no user file, and the server is stopping
+            with self.tasks.lock:
+                setup = [t for t in self.tasks.tasks.values() if t.kind == "deck" and t.state in ("queued", "running")]
+            for t in setup:
+                self.tasks.cancel(t.id)
+            end = time.monotonic() + 10.0       # at most 10 s in all (a canceled CLI child ends in 50 ms)
+            for t in setup:
+                t.done.wait(max(0.0, end - time.monotonic()))
+            if p is not None:
+                p.shutdown(kill=True)
+        finally:
+            self._drop_cache()      # also when a shutdown above raised
 
     def set_limit(self, limit: int):
         """A new cache cap (Settings' cache_mb changed): evict at once when it shrinks."""
@@ -435,6 +576,13 @@ class GuiState:
             gui_roots.credential_component(target.relative_to(root).parts)
         if found:
             raise PermissionError(gui_roots.secret_refusal(found))
+        # hidden (dot) folders and files are not read either, except MACE's own entries (roots.mace_entry)
+        a = Path(os.path.normpath(str(rel)))
+        if a.is_absolute() and (a == root or root in a.parents):
+            asked = a.relative_to(root).parts
+        found = gui_roots.hidden_read(root, asked, target.relative_to(root).parts)
+        if found:
+            raise PermissionError(gui_roots.hidden_refusal(found))
         if must_exist and not target.exists():
             raise FileNotFoundError(rel)
         return target
@@ -467,7 +615,9 @@ class GuiState:
             raise PermissionError("outside the served directory")
         hidden = gui_roots.hidden_component(rp.relative_to(self.root).parts)
         if hidden:
-            raise PermissionError(f"{hidden} is a hidden folder or file; MACE GUI does not write there")
+            # a workflow's own database (listed by its workflow's name, U-059) is read-only in the GUI
+            raise PermissionError(dbbuild.workflow_db_refusal(rp)
+                                  or f"{hidden} is a hidden folder or file; MACE GUI does not write there")
         parent = rp.parent
         while not parent.exists():
             parent = parent.parent
@@ -497,52 +647,118 @@ class GuiState:
     def list_files(self) -> Dict[str, Any]:
         from . import roots as gui_roots
         from ..examples_suite import hydrate_for_root     # the bundled example suite: unpack on first listing
-        hydrate_for_root(self.root)
+        root = self.root                      # one served root for the whole listing
+        fail = os.environ.get("MACE_GUI_TEST_LIST_FAIL") if getattr(self, "test_hooks", False) else None
+        if fail and os.path.exists(fail):     # test hooks only: the listing fails while that file exists
+            raise RuntimeError("the test hook failed the listing")
+        hydrate_for_root(root)
         files: List[Dict[str, Any]] = []
         truncated = False
+        unreached: List[Tuple[int, str, bool]] = []    # (depth, folder, partial) the cap left unlisted
 
-        def walk(d: Path, depth: int):
+        def _cut(rel: str, rest, depth: int):
+            # the cap stopped this folder's walk: it is partial (unless it is the root), and every folder after the
+            # cut that the walk would have entered was not reached
+            if rel:
+                unreached.append((depth, rel.rstrip("/"), True))
+            if depth >= MAX_DEPTH:
+                return
+            for e in rest:
+                if e.name.startswith(".") or e.name in _SKIP_DIRS or gui_roots.credential_component((e.name,)):
+                    continue
+                try:
+                    if e.is_symlink() or not e.is_dir(follow_symlinks=False):
+                        continue
+                except OSError:
+                    continue
+                unreached.append((depth + 1, rel + e.name, False))
+
+        def _key(e):
+            # folders first, then by name: d_type for plain entries, pathlib for symlinks
+            # (Path.is_file() is False on a symlink loop, where DirEntry.is_file() raises)
+            return (Path(e.path).is_file() if e.is_symlink() else e.is_file(follow_symlinks=False),
+                    e.name.lower())
+
+        def walk(d: str, rel: str, depth: int):
             nonlocal truncated
             try:
-                entries = sorted(d.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+                with os.scandir(d) as it:
+                    entries = sorted(it, key=_key)
             except OSError:
                 return
-            for p in entries:
+            # a folder whose real path is its own path holds its plain files inside the root, so
+            # they skip the per-file resolve (a Windows junction or a concurrent rename does not)
+            try:
+                exact = os.path.realpath(d) == d
+            except OSError:
+                exact = False
+            names = {e.name for e in entries}
+            contexts = []
+            for i, e in enumerate(entries):
                 if len(files) >= MAX_FILES:
                     truncated = True
+                    _cut(rel, entries[i:], depth)
                     return
-                if p.name.startswith(".") or p.name in _SKIP_DIRS:
+                name = e.name
+                if name.startswith(dbbuild.CONTEXT_PREFIX) and len(name) > len(dbbuild.CONTEXT_PREFIX):
+                    contexts.append(name)
+                if name.startswith(".") or name in _SKIP_DIRS:
                     continue
-                if gui_roots.credential_component((p.name,)):
+                if gui_roots.credential_component((name,)):
                     continue                  # hidden for safety (id_rsa, *_history, ...)
                 try:
-                    if p.is_dir():
-                        if depth < MAX_DEPTH and not p.is_symlink():
-                            walk(p, depth + 1)
+                    link = e.is_symlink()
+                    isdir = Path(e.path).is_dir() if link else e.is_dir(follow_symlinks=False)
+                    if isdir:
+                        if depth < MAX_DEPTH and not link:
+                            walk(e.path, rel + name + "/", depth + 1)
                         continue
-                    kind = classify(p.name)
+                    kind = classify(name) or filekind.beside_input(name, names)
                     if not kind:
                         continue
+                    p = Path(e.path)
                     # a .DAT named like a cube is listed only when it has a cube header
-                    if kind == "cube" and p.name.upper().endswith(".DAT") and not filekind.cube_header_ok(p):
+                    if kind == "cube" and name.upper().endswith(".DAT") and not filekind.cube_header_ok(p):
                         continue
-                    resolved = p.resolve()
-                    if resolved != self.root and self.root not in resolved.parents:
-                        continue
+                    if link or not exact:
+                        resolved = p.resolve()
+                        if resolved != root and root not in resolved.parents:
+                            continue
                     st = p.stat()
                     sub = filekind.f25_sub(p) if kind == "f25" else ""
                     # a phonon run's band or DOS fort.25 (Add Phonon DOS… / Add Phonon Bands… list only these)
                     phonon = sub in ("BAND", "DOSS") and filekind.f25_phonon(p)
                 except OSError:
                     continue
-                files.append({"path": p.relative_to(self.root).as_posix(),
-                              "name": p.name, "kind": kind, "size": st.st_size,
+                files.append({"path": rel + name,
+                              "name": name, "kind": kind, "size": st.st_size,
                               "mtime": st.st_mtime, "mtime_ns": str(int(st.st_mtime_ns)),
                               **({"sub": sub} if sub else {}), **({"domain": "phonon"} if phonon else {})})
+            # a workflow's own database (.mace_context_<id>/materials.db): one entry under the workflow's name, after
+            # the folder's own files (U-059); nothing else of the dot folder is listed
+            for name in contexts:
+                if len(files) >= MAX_FILES:
+                    truncated = True
+                    _cut(rel, [], depth)
+                    return
+                p = Path(d) / name / "materials.db"
+                try:
+                    if p.is_symlink() or Path(d, name).is_symlink() or not p.is_file():
+                        continue
+                    st = p.stat()
+                except OSError:
+                    continue
+                w = dbbuild.workflow_db(p)
+                files.append({"path": f"{rel}{name}/materials.db", "name": dbbuild.WORKFLOW_DB.format(name=w["name"]),
+                              "kind": "db", "size": st.st_size, "mtime": st.st_mtime, "mtime_ns": str(int(st.st_mtime_ns)),
+                              "workflow": {"id": w["id"], "name": w["name"], "folder": rel.rstrip("/")}})
 
-        walk(self.root, 0)
+        walk(str(root), "", 0)
         self.note_names(*(f["path"] for f in files[:2000]))
-        return {"root": str(self.root), "files": files, "truncated": truncated}
+        # shallowest first, in the walk's order within a depth; at most 200 (a design limit, as MAX_FOLDERS)
+        unreached.sort(key=lambda u: u[0])
+        return {"root": str(root), "files": files, "truncated": truncated,
+                "unreached": [{"path": p, "partial": part} for _, p, part in unreached[:200]]}
 
     # -- static -------------------------------------------------------------
     def static_bytes(self, name: str, gz: bool) -> Optional[Tuple[bytes, str]]:
@@ -599,6 +815,11 @@ class GuiHandler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes, ctype: str,
               headers: Optional[Dict[str, str]] = None):
+        self._send_head(status, len(body), ctype, headers)
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_head(self, status: int, length: int, ctype: str, headers: Optional[Dict[str, str]] = None):
         # a request answered before its body was read (a 403, 409, 421 or 404 first): the unread body
         # would be parsed as the next request on this keep-alive connection, so the connection ends here
         try:
@@ -610,14 +831,32 @@ class GuiHandler(BaseHTTPRequestHandler):
             headers = {**(headers or {}), "Connection": "close"}
         self.send_response(status)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(length))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+
+    def _send_file(self, path: Path, ctype: str, headers: Optional[Dict[str, str]] = None):
+        """A file as a 200 body without reading it into memory: the headers _send sends, Content-Length
+        from the open file's fstat, then 1 MiB blocks; HEAD sends the headers only. A file that got
+        shorter while it was sent ends the connection, so the client sees a short body, never a wait."""
+        with open(path, "rb") as fh:
+            left = os.fstat(fh.fileno()).st_size
+            self._send_head(200, left, ctype, headers)
+            if self.command == "HEAD":
+                return
+            while left > 0:
+                try:
+                    block = fh.read(min(SEND_BLOCK, left))
+                except OSError:          # after the headers no error page can follow: the body ends here
+                    block = b""
+                if not block:
+                    self.close_connection = True
+                    return
+                self.wfile.write(block)
+                left -= len(block)
 
     def _json(self, obj: Any, status: int = 200, timing: str = ""):
         body = json.dumps(obj, default=_json_default).encode()
@@ -702,22 +941,29 @@ class GuiHandler(BaseHTTPRequestHandler):
         """The page a browser sees without a session (403), with an expired or
         used link, or outside the session path (404, no form: its sign-in
         would go to the wrong path). It never echoes the request."""
-        # color-scheme: a browser in dark mode shows it dark, as the app itself
-        parts = ["<!doctype html><meta charset=utf-8><meta name=color-scheme content='light dark'><title>MACE</title>",
-                 "<body style='font:16px system-ui;margin:3rem;max-width:44rem'><h1>MACE</h1>"]
+        # color-scheme: a browser in dark mode shows it dark, as the app itself; the colors are the app's own
+        # tokens (css/tokens.css, read now), the logo its own icon, both inline under DENY_CSP (U-199)
+        parts = ["<!doctype html><html lang=en><meta charset=utf-8><meta name=color-scheme content='light dark'>"
+                 "<meta name=viewport content='width=device-width, initial-scale=1'><title>MACE</title>",
+                 f"<style>{_deny_style()}</style><body><main class=card>"
+                 f"<header>{_deny_logo()}<h1>MACE</h1></header>"]
         if note:
-            parts.append(f"<p id=note><b>{note}</b></p>")
-        parts.append("<p>Open the sign-in link that <code>mace gui</code> printed in your terminal (it ends in "
-                     "<code>?login=...</code> and works once). For a new link run <code>mace gui login-url</code>, "
-                     "or press Enter in <code>mace gui connect</code>. If the server was restarted, its new link is "
-                     "different.</p>")
+            parts.append(f"<p id=note>{note}</p>")
+        how = ("<p>Open the sign-in link that <code>mace gui</code> printed in your terminal (it ends in "
+               "<code>?login=...</code> and works once). For a new link run <code>mace gui login-url</code>, "
+               "or press Enter in <code>mace gui connect</code>. If the server was restarted, its new link is "
+               "different.</p>"
+               "<p>In VS Code: Ctrl+click the URL in the terminal; the Ports tab opens this address "
+               "without the sign-in link.</p><p>See Troubleshooting in docs/gui.md.</p>")
         if form:
-            parts.append("<form id=signin><label>Or paste the token that <code>mace gui</code> printed: "
-                         "<input id=token autocomplete=off size=36 type=password></label> "
-                         "<button type=submit>Sign In</button> <span id=err role=alert></span></form>"
+            parts.append("<form id=signin><label for=token>Paste the token from the terminal where MACE started."
+                         "</label><div class=row><input id=token autocomplete=off type=password>"
+                         "<button type=submit>Sign In</button></div><p id=err role=alert></p></form>"
+                         f"<details><summary>Where is my link?</summary>{how}</details>"
                          "<script src='login.js'></script>")
-        parts.append("<p>In VS Code: Ctrl+click the URL in the terminal; the Ports tab opens this address "
-                     "without the sign-in link.</p><p>See Troubleshooting in docs/gui.md.</p></body>")
+        else:
+            parts.append(how)
+        parts.append("</main></body></html>")
         body = "".join(parts).encode()
         self._send(status, body, "text/html; charset=utf-8", {"Cache-Control": "no-store",
                                                               "Content-Security-Policy": DENY_CSP})
@@ -735,8 +981,12 @@ class GuiHandler(BaseHTTPRequestHandler):
 
     def _pre_auth(self, method: str, path: str, query) -> bool:
         """The only things served without a session: the ?login= exchange,
-        login.js and POST login. True when the request was answered."""
+        login.js and POST login, and the Builder's fetched assets, which carry their own capability
+        (BK86). True when the request was answered."""
         ss = self.state.web
+        if method == "GET" and path.startswith("/builder-assets/"):
+            from . import builder_routes
+            return builder_routes.asset(self, path)
         if method == "GET" and path in ("/", "/index.html") and "login" in query:
             sid = ss.use_code((query.get("login") or [""])[0])
             if sid is None and ss.state_of(self._token_from_cookie()) == "ok":
@@ -991,10 +1241,14 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._events(query)
             if route == "structure":
                 return self._structure(query)
+            if route == "read-as":
+                return self._json(_read_as_rows(st, st.resolve(self._q(query, "path")), self._q(query, "session")))
             if route == "related":
                 return self._json(_related(st, st.resolve(self._q(query, "path")), self._q(query, "pick") or None))
             if route == "spins":
                 return self._json(_spins(st, st.resolve(self._q(query, "path"))))
+            if route == "moments":
+                return self._json(_moments(st, st.resolve(self._q(query, "path"))))
             if route == "filekind":
                 p = st.resolve(self._q(query, "path"))
                 if not p.is_file():
@@ -1097,6 +1351,10 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._json({"a": pa, "b": pb, "comparison": cmp})
             if route == "compare/input":
                 return _compare_input_route(self, query)
+            if route == "file":
+                # one file the Explorer may not list (deeper than MAX_DEPTH): its listing entry (U-192)
+                status, body = file_entry(st, self._q(query, "path"))
+                return self._json(body, status)
             if route == "text":
                 # windows of at most 256 KB, on line boundaries (spec 8.4.6): the whole file is never sent
                 p = st.resolve(self._q(query, "path"))
@@ -1108,10 +1366,12 @@ class GuiHandler(BaseHTTPRequestHandler):
                     # Follow: the whole lines written after `since`, and whether the file was replaced
                     out = textwin.follow(p, int(self._q(query, "since")), self._q(query, "snap", "") or "")
                     out["path"] = st.rel(p)
+                    out["run_output"] = _run_output(p)
                     return self._json(out)
                 w = textwin.window(p, int(self._q(query, "offset", "0") or 0),
                                    int(self._q(query, "limit", str(textwin.WINDOW_MAX)) or textwin.WINDOW_MAX))
                 w["path"] = st.rel(p)
+                w["run_output"] = _run_output(p)
                 w["truncated"] = not w["eof"] or w["offset"] > 0
                 w["file"] = {"mtime_ns": str(p.stat().st_mtime_ns), "size": w["size"]}
                 return self._json(w)
@@ -1129,7 +1389,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                 lv = livefile.state(p, _live_minutes())
                 # Follow continues from the last whole line of this index, for this file (snap)
                 return self._json({**idx, "path": st.rel(p), "live": lv["live"], "finished": lv["finished"],
-                                   "age_s": lv["age_s"], "snap": lv["snap"]})
+                                   "age_s": lv["age_s"], "snap": lv["snap"], "run_output": _run_output(p)})
             if route == "out/live":
                 # stat and the last 64 KB only: a live run's documents poll this, then the summary by ETag
                 p = st.resolve(self._q(query, "path"))
@@ -1148,7 +1408,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                     # a plot page runs its own scripts, but in an opaque origin
                     # that cannot reach this API or the session cookie
                     headers["Content-Security-Policy"] = "sandbox allow-scripts"
-                return self._send(200, p.read_bytes(), ctype, headers)
+                return self._send_file(p, ctype, headers)
             if route == "plot":
                 # mace plotting as a cancelable "plot" task; a script's GET waits for it (as before),
                 # the page passes detach=1 and follows the task
@@ -1209,8 +1469,10 @@ class GuiHandler(BaseHTTPRequestHandler):
                     st.ledger.enforce()
                 # the FREQ .out of the same run beside it: its modes are the peaks (read now when cold)
                 out = _spectrum_out(p)
+                from mace.workflow.status import plot_note
                 return self._json({**data, "path": st.rel(p), "peaks": _spectrum_peaks(st, p, client=self.headers.get("X-Mace-Client")),
-                                   "out": st.rel(out) if out is not None else None})
+                                   "out": st.rel(out) if out is not None else None,
+                                   "note": plot_note(out) if out is not None else None})
             if route == "freq":
                 return _freq_route(self, query)
             if route == "freq/mode":
@@ -1300,11 +1562,12 @@ class GuiHandler(BaseHTTPRequestHandler):
                 reference = self._q(query, "reference", "") or "auto"
                 if reference not in ("auto", "fermi", "vacuum"):
                     raise ValueError("reference is one of auto, fermi, vacuum")
-                data = _stable_parse(p, lambda: results.band_data(p, reference, **f25kw) if kind == "band" else results.dos_data(p, reference, **f25kw))
+                data = _stable_parse(p, lambda: results.band_data(p, reference, **f25kw) if kind == "band" else results.dos_data(p, reference, coop=self._q(query, "coop", "") or None, **f25kw))
                 # the run's other half only when it is inside the served folder (a symlink out is not offered)
                 other = results.partner(p, kind)
                 data["path"] = st.rel(p)
                 data["partner"] = filekind.rel_inside(st, other)
+                data["partners"] = [r for r in (filekind.rel_inside(st, c) for c in results.partners(p, kind)) if r]
                 return self._json(data)
             if route == "bandos-pair":
                 # a band file and a DOS file of one system in two folders (Add DOS…, Add Band…): the same formula
@@ -1324,7 +1587,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                 headers = {"Cache-Control": "private, max-age=600"}
                 if f.suffix == ".svg":
                     headers["Content-Security-Policy"] = "sandbox"
-                return self._send(200, f.read_bytes(), ctype, headers)
+                return self._send_file(f, ctype, headers)
             if route == "db":
                 p = st.resolve(self._q(query, "path"))
                 _not_while_building(p)
@@ -1356,9 +1619,8 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._json({"path": st.rel_new(p), "exists": p.exists(), "protected": why})
             if route == "history/file":
                 rec = gui_history.entry_record(self._q(query, "id", ""))
-                data = gui_history.entry_path(rec["id"]).read_bytes()
-                return self._send(200, data, "text/plain; charset=utf-8",
-                                  {"Cache-Control": "no-store", "X-Mace-Rel-Path": url_quote(rec["rel_path"])})
+                return self._send_file(gui_history.entry_path(rec["id"]), "text/plain; charset=utf-8",
+                                       {"Cache-Control": "no-store", "X-Mace-Rel-Path": url_quote(rec["rel_path"])})
             if route == "db/stamp":
                 # stat only (the DB, -wal, -journal): the Database view's live refresh polls it
                 p = st.resolve(self._q(query, "path"))
@@ -1376,6 +1638,11 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._json({"templates": decks.templates()})
             if route == "setup/schema":
                 return self._json(gui_setup.schema())
+            if route == "setup/codes":
+                return self._json(_setup_codes(st, self._q(query, "path")))
+            if route == "setup/code/features":
+                from . import code_setup        # the Code row's "What This Build Runs…" (mace codes CODE --json)
+                return code_setup.features_route(self, query)
             if route in submit_routes.GET_ROUTES:
                 return submit_routes.handle(self, "GET", route, query)
             if route.startswith("gallery/"):
@@ -1390,6 +1657,9 @@ class GuiHandler(BaseHTTPRequestHandler):
             if route.startswith("mlip/"):
                 from . import mlip_routes            # Settings › ML potentials (mace mlip install)
                 return mlip_routes.handle(self, "GET", route, query)
+            if route.startswith("install/"):
+                from . import install_routes         # Settings › Install and set up (mace setup list)
+                return install_routes.handle(self, "GET", route, query)
             if route.startswith("analysis/"):
                 from . import analysis_routes      # Analysis › Structure Analysis (mace analyze)
                 return analysis_routes.handle(self, "GET", route, query)
@@ -1402,7 +1672,20 @@ class GuiHandler(BaseHTTPRequestHandler):
             if route.startswith("properties/"):
                 from . import properties_routes       # the bottom panel's Properties tab (1.1.6)
                 return properties_routes.handle(self, "GET", route, query)
+            if route in ("db/x/material", "db/x/summary", "db/x/calc", "db/x/plot", "db/x/compare", "db/x/calcs",
+                         "db/x/example"):
+                from . import db_routes               # the Database explorer's views (1.1.7)
+                return db_routes.handle(self, "GET", route, query)
+            if route.startswith("builder/"):
+                from . import builder_routes          # the Builder (BUILDER §12.1): mace.builder loads from there
+                return builder_routes.handle(self, "GET", route, query)
+            if route.startswith("files/"):
+                from . import file_routes             # the Explorer's file operations and the Trash
+                return file_routes.handle(self, "GET", route, query)
             if route.startswith("test/") and st.test_hooks:
+                if route == "test/imported":           # BK1 in the running server: is a module loaded?
+                    n = self._q(query, "name", "")
+                    return self._json({"name": n, "imported": n in sys.modules})
                 if route == "test/gate":
                     return self._json(compute.GATE.stats())
                 if route == "test/log":
@@ -1434,15 +1717,15 @@ class GuiHandler(BaseHTTPRequestHandler):
         except gui_db.DbBusy as exc:
             return self._db_busy(exc)
         except StillWriting as exc:
-            return self._json({"error": str(exc), "still_writing": True, "age_s": exc.age_s}, 409)
+            return self._json({"error": str(exc), "still_writing": True, "age_s": exc.age_s, "run_live": exc.run_live}, 409)
         except ImportError as exc:
             return self._missing(exc)
         except PermissionError as exc:
             return self._error(403, str(exc))
         except FileNotFoundError as exc:
-            return self._error(404, f"not found: {exc}")
+            return self._error(404, _not_found(exc))
         except KeyError as exc:
-            return self._error(404, f"not found: {exc}")
+            return self._error(404, _not_found(exc))
         except filekind.KindConflict as exc:
             return self._error(409, str(exc))
         except structures.OpenInstead as exc:
@@ -1540,6 +1823,7 @@ class GuiHandler(BaseHTTPRequestHandler):
         d = st.cache / "parse"
         d.mkdir(exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix="drop_", suffix="_" + "".join(c for c in name if c.isalnum() or c in "._-")[-40:], dir=str(d))
+        reply = missing = None                    # an error answer, sent once the copy is gone
         try:
             left, head = length, b""
             self._body_read = True
@@ -1554,28 +1838,33 @@ class GuiHandler(BaseHTTPRequestHandler):
                     left -= len(chunk)
             fmt = structures.sniff(name, head)
             if fmt is None:
-                return self._json({"error": f"MACE can't tell what format {name} is. Open CIF, POSCAR, XYZ, extXYZ, d12 or out files",
-                                   "unknown_format": True}, 400)
-            extra = None
-            if fmt in ("d12", "cif"):
-                # what the file says for Clean (deck records, a pre-optimization marker); never the sidecar
-                fm = _file_meta(Path(tmp)) or {}
-                extra = {k: fm[k] for k in ("deck", "preopt") if k in fm} or None
-                if extra and "deck" in extra:
-                    extra["deck"]["name"] = name
-            try:
-                data = structures.read_any(Path(tmp), fmt, box=box)
-            except ImportError as exc:
-                return self._missing(exc)
-            except Exception as exc:              # the reader's own words, first line
-                msg = (str(exc).strip().splitlines() or [""])[0] or "the text is incomplete or malformed"
-                return self._json({"error": f"Couldn't read {name} as {structures.FORMAT_NAMES.get(fmt, fmt)}: {msg}",
-                                   "format": fmt}, 400)
+                reply = ({"error": f"MACE can't tell what format {name} is. Open CIF, POSCAR, XYZ, extXYZ, d12 or out files",
+                          "unknown_format": True}, 400)
+            else:
+                extra = None
+                if fmt in ("d12", "cif"):
+                    # what the file says for Clean (deck records, a pre-optimization marker); never the sidecar
+                    fm = _file_meta(Path(tmp)) or {}
+                    extra = {k: fm[k] for k in ("deck", "preopt") if k in fm} or None
+                    if extra and "deck" in extra:
+                        extra["deck"]["name"] = name
+                try:
+                    data = structures.read_any(Path(tmp), fmt, box=box)
+                except ImportError as exc:
+                    missing = exc
+                except Exception as exc:              # the reader's own words, first line
+                    msg = (str(exc).strip().splitlines() or [""])[0] or "the text is incomplete or malformed"
+                    reply = ({"error": f"Couldn't read {name} as {structures.FORMAT_NAMES.get(fmt, fmt)}: {msg}",
+                              "format": fmt}, 400)
         finally:
             try:
                 os.unlink(tmp)
             except OSError:
                 pass
+        if missing is not None:
+            return self._missing(missing)
+        if reply is not None:
+            return self._json(*reply)
         return self._json(_open_parsed(st, data, name, label, fmt, self.headers.get("X-Mace-Client"), extra))
 
     def _structure(self, query):
@@ -1587,6 +1876,11 @@ class GuiHandler(BaseHTTPRequestHandler):
         p = st.resolve(self._q(query, "path"))
         frame = int(self._q(query, "frame", "-1"))
         packed = self._q(query, "packed") == "1"
+        if self._q(query, "cif_setting") and p.suffix.lower() == ".cif":
+            # Read as…: the file built again in the setting named (never cached: the reading is the user's)
+            data = structures.read_cif(p, setting=self._q(query, "cif_setting"))
+            data["path"], data["file"] = st.rel(p), saving.file_stamp(p)
+            return self._json(data)
         # the parsed payload and each encoded body under their own keys
         # an EXTERNAL deck is drawn from its companion files: their stats too
         comp = structures.companion_stamp(p)
@@ -1611,8 +1905,9 @@ class GuiHandler(BaseHTTPRequestHandler):
                 data["file"] = stamp
                 try:
                     # what the structure looks like (plan E10): a molecule, slab or polymer in a box
-                    gap = float(gui_settings.load().get("structure.vacuumGap") or structures.DIM_GAP)
-                    data["dim_hint"] = structures.dimensionality_hint(data["cell"], data["cart"], data["pbc"], gap)
+                    dim_vacuum = gui_settings.load().get("structure.dimVacuum")      # None: the hint's default
+                    data["dim_hint"] = structures.dimensionality_hint(data["cell"], data["cart"], data["pbc"],
+                                                                      dim_vacuum, numbers=data["numbers"])
                 except Exception:
                     pass
                 meta = _file_meta(p)
@@ -1745,7 +2040,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                     prof = gui_settings.reset_sections(secs) if secs else gui_settings.load_profile()
                 return self._json({**_profile_view(st), "reset": secs, "docprefs_reset": bool(body.get("docprefs"))})
             if route == "folder-settings":
-                # Settings' Save to this folder / Reset to my default: the served folder's mace-folder.toml
+                # Settings' Save to This Folder / Reset to My Default: the served folder's mace-folder.toml
                 with _profile_writes:
                     return self._json(gui_folderprefs.save(st.root, body.get("set", {}), body.get("unset", [])))
             if route == "profile/docprefs":
@@ -1761,6 +2056,19 @@ class GuiHandler(BaseHTTPRequestHandler):
                 return self._json({"kind": kind, "path": rel, "rev": rev, "values": gui_docprefs.get(kind, st.dir_hash, rel)})
             if route in ("setup/run", "setup/defaults", "setup/apply", "setup/preview"):
                 return _setup_run_route(self, route, body)
+            if route == "setup/form":
+                return _setup_form_route(self, body)
+            if route == "setup/magnetic":
+                from . import magnetic_routes        # Magnetic order's list of orderings (MAG-SPEC §6.3)
+                return magnetic_routes.route(self, body)
+            if route == "magnetic_cif":
+                return self._json(_magnetic_cif(st, body))
+            if route in ("setup/code/command", "setup/code/write", "setup/code/options"):
+                from . import code_setup        # another code's launch (QE.md Q18): mace convert --code
+                return getattr(code_setup, route.rsplit("/", 1)[1] + "_route")(self, body)    # command|write|options
+            if route in ("setup/next/form", "setup/next/write"):
+                from . import code_setup        # the default code's deck after another code's run: mace next
+                return getattr(code_setup, "next_" + route.rsplit("/", 1)[1] + "_route")(self, body)   # form|write
             if route == "setup/save":
                 return _setup_save_route(self, body)
             if route == "setup/preflight":
@@ -1866,7 +2174,17 @@ class GuiHandler(BaseHTTPRequestHandler):
                                     self.headers.get("X-Mace-Client") or body.get("client"))
                 return self._json({"claimed": got})
             if route == "open-folder":
-                return self._json(_open_folder(st, str(body.get("path") or "")))
+                try:
+                    out = _open_folder(st, str(body.get("path") or ""))
+                except (PermissionError, FileNotFoundError, editor.Busy) as exc:
+                    # every refusal also goes to the server's log (and so to Copy Diagnostics), as the success does
+                    print(f"mace gui: Open Folder refused: {_not_found(exc)}", file=sys.stderr, flush=True)
+                    raise
+                except Exception:  # boundary: an unexpected failure of the switch is logged with its traceback, then raised
+                    print("mace gui: Open Folder failed:", file=sys.stderr, flush=True)
+                    traceback.print_exc()
+                    raise
+                return self._json(out)
             if route == "diagnostics":
                 from . import diagnostics
                 if st.test_hooks and os.environ.get("MACE_GUI_TEST_DIAG_DELAY"):
@@ -1910,6 +2228,9 @@ class GuiHandler(BaseHTTPRequestHandler):
             if route.startswith("mlip/"):
                 from . import mlip_routes
                 return mlip_routes.handle(self, "POST", route, body)
+            if route.startswith("install/"):
+                from . import install_routes
+                return install_routes.handle(self, "POST", route, body)
             if route.startswith("analysis/"):
                 from . import analysis_routes
                 return analysis_routes.handle(self, "POST", route, body)
@@ -1922,6 +2243,15 @@ class GuiHandler(BaseHTTPRequestHandler):
             if route.startswith("properties/"):
                 from . import properties_routes
                 return properties_routes.handle(self, "POST", route, body)
+            if route in ("db/x/example", "db/x/orderings/copy"):
+                from . import db_routes               # the example database's build (1.1.7)
+                return db_routes.handle(self, "POST", route, body)
+            if route.startswith("builder/"):
+                from . import builder_routes
+                return builder_routes.handle(self, "POST", route, body)
+            if route.startswith("files/"):
+                from . import file_routes
+                return file_routes.handle(self, "POST", route, body)
             if route.startswith("test/") and st.test_hooks:
                 if route == "test/parse_cache/clear":
                     with st.parse_cache.lock:
@@ -2030,7 +2360,7 @@ class GuiHandler(BaseHTTPRequestHandler):
         except PermissionError as exc:
             return self._error(403, str(exc))
         except (FileNotFoundError, KeyError) as exc:
-            return self._error(404, f"not found: {exc}")
+            return self._error(404, _not_found(exc))
         except json.JSONDecodeError as exc:
             return self._error(400, f"bad JSON: {exc}")
         except (ValueError, decks.DeckError, gui_setup.SetupError) as exc:
@@ -2284,7 +2614,7 @@ def _roots_list(st) -> List[Dict[str, str]]:
 def _check_folder(st, raw: str, for_open: bool) -> Path:
     """An Open Folder target (or a folder to list): realpath-ed, inside an
     allowed root (the start --dir is always allowed), no hidden component
-    below the root, not a folder that holds credentials. Raises
+    below the root (a home folder opens: its credentials and hidden files are never read). Raises
     PermissionError / FileNotFoundError with the message to show."""
     from . import roots as gui_roots
     if st.allowed_roots is None:
@@ -2302,11 +2632,22 @@ def _check_folder(st, raw: str, for_open: bool) -> Path:
             gui_roots.hidden_component(Path(os.path.normpath(os.path.expanduser(raw))).parts[1:]):
         raise PermissionError(HIDDEN_REFUSAL)
     if not target.is_dir():
+        # a folder of the same name in another letter case is named (one read of the parent, at most three)
+        near = []
+        if target.parent.is_dir() and (target.parent == root or root in target.parent.parents):
+            try:
+                with os.scandir(target.parent) as it:
+                    near = sorted(e.name for e in it if e.name.casefold() == target.name.casefold()
+                                  and e.name != target.name and not e.name.startswith(".") and e.is_dir())[:3]
+            except OSError:
+                near = []
+        if near:
+            shown = [str(Path(raw).parent / n) if Path(raw).name else n for n in near]
+            choice = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " or " + shown[-1]
+            raise FileNotFoundError(f"{raw} is not a folder. Did you mean {choice}?")
         raise FileNotFoundError(f"{raw} is not a folder")
     if not os.access(target, os.R_OK | os.X_OK):
         raise PermissionError(f"{target.name} cannot be read")
-    if for_open and gui_roots.holds_credentials(target):
-        raise PermissionError(HOME_REFUSAL)
     return target
 
 
@@ -2344,13 +2685,28 @@ def _folders(st, raw: Optional[str]) -> Dict[str, Any]:
 def _open_folder(st, raw: str) -> Dict[str, Any]:
     """POST /api/open-folder {path}: serve another folder (409 while tasks run)."""
     target = _check_folder(st, raw, for_open=True)
-    if st.tasks.running_count():
-        raise editor.Busy("Cancel or wait for the running tasks first.")
+    # the file-details reading of the folder being left is canceled, not waited for: its answer goes to the old
+    # page's request only (cached by absolute path), never to the new folder
+    canceled = {r["id"] for r in st.tasks.running() if r["kind"] == "details"}
+    for tid in canceled:
+        st.tasks.cancel(tid)
+    busy = [r for r in st.tasks.running() if r["id"] not in canceled]
+    if busy:
+        titles = ", ".join(str(r.get("title") or r["kind"]) for r in busy[:3]) + \
+            (f" and {len(busy) - 3} more" if len(busy) > 3 else "")
+        if len(busy) == 1:
+            raise editor.Busy(f"Not opened: 1 task is still running ({titles}). Cancel it in Tasks, or wait for it "
+                              "to end, then Open again.")
+        raise editor.Busy(f"Not opened: {len(busy)} tasks are still running ({titles}). Cancel them in Tasks, or "
+                          "wait for them to end, then Open again.")
+    if st.test_hooks and os.environ.get("MACE_GUI_TEST_OPEN_FAIL") == "1":
+        raise RuntimeError("the test hook failed Open Folder")
     new = st.set_root(target)
     return {"root": str(new.root), "dir_hash": new.dir_hash, "gen": new.gen}
 
 
 _SAFE_CIF = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.cif$")
+_SAFE_MCIF = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.mcif$")
 
 
 def _time_limit(value) -> float:
@@ -2398,6 +2754,27 @@ def _test_delay(handler):
         time.sleep(min(ms, 5000) / 1000)
 
 
+def _read_as_rows(st, p: Path, session: Optional[str]) -> Dict[str, Any]:
+    """GET /api/read-as?path=[&session=]: Read this file as…'s rows for a CIF (structures.read_as_choices), the
+    row of the document's atoms marked; disabled with its reason when the file has no setting to choose or the
+    document was edited since it was opened (every step an open or a Read as)."""
+    try:
+        sess = st.sessions.get(session) if session else None
+    except KeyError:                       # a session the server let go: the file's own reading
+        sess = None
+    if sess is not None:
+        steps = [e["meta"].get("label", "") for e in sess.history] + [sess.meta.get("label", "")]
+        if not all(str(t).startswith(("Opened ", "Read as ")) for t in steps):
+            return {"rows": [], "reason": structures.READ_AS_EDITED}
+        now = sess.atoms
+    else:
+        try:
+            now = editor.atoms_from_payload(structures.read_cif(p)) if p.suffix.lower() == ".cif" else None
+        except ValueError:                 # the file's own reading is refused: no row is the current one
+            now = None
+    return structures.read_as_choices(p, now)
+
+
 def _open_session(st, spec: Dict[str, Any]):
     """A session for a document's file (the first edit's ``open`` block, or
     edit/open): the structure as /api/structure gave it, same atom order."""
@@ -2407,8 +2784,15 @@ def _open_session(st, spec: Dict[str, Any]):
     if isinstance(exp, dict) and stamp is not None and not saving.same_stamp(stamp, exp):
         raise saving.SaveConflict(f"{p.name} changed on disk since it was opened",
                                   {"conflict": "changed_on_disk", "changed_on_disk": True, "file": stamp})
-    data = _read_structure(st, p, int(spec.get("frame", -1)))
-    sess = st.sessions.add(_session(editor.atoms_from_payload(data), p.stem, spec, f"Opened {p.name}"))
+    setting = spec.get("cif_setting")
+    data = structures.read_cif(p, setting=str(setting)) if setting and p.suffix.lower() == ".cif" else \
+        _read_structure(st, p, int(spec.get("frame", -1)))
+    atoms = editor.atoms_from_payload(data)
+    read_as = (data.get("source") or {}).get("read_as")
+    if read_as:                            # opened through Read as…: the reading rides with the atoms
+        atoms.info["mace_read_as"] = {"value": read_as["value"], "name": read_as["name"]}
+    sess = st.sessions.add(_session(atoms, p.stem, spec, f"Opened {p.name}"))
+    sess.source = {"path": str(p)}
     meta = _file_meta(p)
     if meta:
         sess.doc_meta = meta
@@ -2461,7 +2845,7 @@ def _clean_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     prov = meta.get("provenance")
     if isinstance(prov, dict):
-        out["provenance"] = {k: prov[k] for k in ("parent", "parent_sha256", "op", "params", "label")
+        out["provenance"] = {k: prov[k] for k in ("parent", "parent_sha256", "op", "params", "label", "build")
                              if k in prov and isinstance(prov[k], (str, int, float, list, dict, type(None)))}
     hints = meta.get("hints")
     if isinstance(hints, dict):
@@ -2501,6 +2885,22 @@ def _file_meta(p: Path) -> Optional[Dict[str, Any]]:
     file itself says for Clean: a deck's geometry-editing and charge records,
     a CIF's FF/ML pre-optimization marker."""
     meta = dict(gui_cache.read_sidecar(p) or {})
+    from mace.builder import record as builder_record
+    side = builder_record.sidecar_path(p)                # the one rule (BK35), as the Builder's routes read it
+    if not (meta.get("provenance") or {}).get("build") and side.is_file() and side != p:
+        # a file the Builder wrote (mace build, MCP or a save): its X.build.json is its build record (BK35), so the
+        # Build tab shows it, Rebuild and Save work on it and a build from it inherits its license pairs (BK34a)
+        try:
+            rec = builder_record.read_sidecar(side)
+            meta["provenance"] = {**(meta.get("provenance") or {}), "build": rec.to_dict()}
+        except Exception:  # boundary: a refused or unreadable sidecar leaves the file without a record
+            pass
+    if not (meta.get("provenance") or {}).get("build") and p.parent.name == "candidates":
+        # a job's candidate has no sidecar: its record is the job's (BK66), as builder/record and mace build show read it
+        from mace.builder import jobs as builder_jobs
+        rec = builder_jobs.candidate_record(p)              # None for a file that is not a listed candidate
+        if rec is not None:
+            meta["provenance"] = {**(meta.get("provenance") or {}), "build": rec.to_dict()}
     low = p.name.lower()
     try:
         if low.endswith(".d12"):
@@ -2676,7 +3076,8 @@ def _edit_route_inner(handler, route: str, body: Dict[str, Any]):
         if exists and expected is not None and not saving.same_stamp(saving.file_stamp(target), expected):
             raise saving.SaveConflict(f"{name} changed on disk since it was opened", {"changed_on_disk": True})
         with sess.lock:
-            text = sess.cif_text(str(body.get("mode", "p1")))
+            # the document's name as the data block and the Atoms table's labels (U-225)
+            text = sess.cif_text(str(body.get("mode", "p1")), **saving.cif_names(sess))
         if exists:
             saving.keep_backup(target)
         # the stamp the browser was shown (or "did not exist") is checked again right before the rename
@@ -2749,18 +3150,25 @@ def _symmetry_route(handler, body: Dict[str, Any]):
     return handler._json(res, timing=f"symm;dur={dur:.1f}, wait;dur={wait:.1f}")
 
 
-DETAIL_KINDS = ("cif", "d12", "out", "log")
+DETAIL_KINDS = ("cif", "d12", "out", "log", "pwi", "pwo", "lmp", "trj")
 DETAIL_CHUNK = 64
 DETAIL_TASK_OVER = 200
+#: the details kept per GUI state (F456-205): a folder's every file, so the next listing reads none again (the parse
+#: cache keeps 64 entries; a few hundred bytes each)
+DETAIL_KEEP = 20000
+_DETAIL_LOCK = threading.Lock()
 
 
 def _file_details(st, files, client=None) -> Dict[str, Any]:
     """GET /api/files?details=1 (plan T11): formula, atom count and space
     group of each structure file, read in the process pool in chunks of 64
-    (in parallel up to the pool's cap) and kept in the parse cache under the
+    (in parallel up to the pool's cap) and kept in a details cache of the
+    state's own (``DETAIL_KEEP`` files, not the parse cache's 64 entries) under the
     file's (path, mtime, size) key; more than 200 to read show as a task."""
     out: Dict[str, Any] = {}
     todo = []
+    with _DETAIL_LOCK:
+        kept = st.__dict__.setdefault("details_cache", OrderedDict())
     for f in files:
         if f.get("kind") not in DETAIL_KINDS:
             continue
@@ -2769,7 +3177,10 @@ def _file_details(st, files, client=None) -> Dict[str, Any]:
             key = gui_cache.file_key(p, ("details",))
         except OSError:
             continue
-        hit = st.parse_cache.get(key)
+        with _DETAIL_LOCK:
+            hit = kept.get(key)
+            if hit is not None:
+                kept.move_to_end(key)
         if hit is not None:
             out[f["path"]] = hit
         else:
@@ -2792,7 +3203,10 @@ def _file_details(st, files, client=None) -> Dict[str, Any]:
             if d is None:
                 continue
             out[rel] = d
-            st.parse_cache.put(key, d, 200)
+            with _DETAIL_LOCK:
+                kept[key] = d
+                while len(kept) > DETAIL_KEEP:
+                    kept.popitem(last=False)
         if not shown:
             st.tasks.remove(t.id)
     st.ledger.enforce()
@@ -2816,7 +3230,7 @@ def _setup_source(st, body: Dict[str, Any]):
         if not all(s.atoms.pbc):
             raise gui_setup.SetupError("cif2d12 sets up 3D cells; this structure is not periodic in 3D: "
                                        "choose its dimensionality (MOLECULE, SLAB or POLYMER)")
-        cif_mode = str(body.get("cif_mode") or "p1")
+        cif_mode = str(body.get("cif_mode") or ("symmetrized" if s.kind == "session" and (st.sessions.get(str(src["session"])).declared or {}).get("number", 1) > 1 else "p1"))
         if cif_mode not in ("p1", "symmetrized"):
             raise ValueError("cif_mode is p1 or symmetrized")
         if s.kind == "session":
@@ -2825,7 +3239,7 @@ def _setup_source(st, body: Dict[str, Any]):
                 cif = saving.render(sess, "cif", cif_mode)
         else:
             cif = saving.render(_SessLike(s.atoms, s.name), "cif", cif_mode)
-        name = __import__("re").sub(r"[^A-Za-z0-9_.-]+", "_", str(body.get("name") or s.name))[:60] or "structure"
+        name = saving.safe_name(str(body.get("name") or s.name))
         if not name.lower().endswith(".cif"):
             name += ".cif"
         mode = "cif2d12"
@@ -2841,7 +3255,7 @@ def _setup_source(st, body: Dict[str, Any]):
         mode = "opt2d3"
     if mode not in gui_setup.MODES:
         raise ValueError(f"unknown mode {mode!r}")
-    if mode == "cif2d12" and not p.name.lower().endswith(".cif"):
+    if mode == "cif2d12" and not p.name.lower().endswith((".cif", ".mcif")):
         raise gui_setup.SetupError("cif2d12 reads a CIF")
     if mode == "opt2d3" and gui_setup.is_deck(p.name):
         raise gui_setup.SetupError(gui_setup.deck_properties_refusal(p.name, calc_in))
@@ -2884,6 +3298,99 @@ def _setup_dimensionality(st, body: Dict[str, Any]) -> None:
     pbc = [bool(x) for x in s.atoms.pbc]
     if not all(pbc):
         answers["dimensionality"] = {0: "MOLECULE", 1: "POLYMER", 2: "SLAB"}[sum(pbc)]
+        _detected_source(body)
+
+
+def _setup_detected(st, body: Dict[str, Any]) -> bool:
+    """A CIF (or an open structure with a 3D cell) whose vacuum makes it a slab, chain or molecule, as mace convert
+    detects it (S-39), gets that kind answered for it: Setup's run at the detected start then takes Setup's own route
+    for the kind (_setup_low_dim: the oriented P1 cell and the kind's rows), as when the user picks it. An answer the
+    user gave wins; a 3D structure and a mode other than cif2d12 are left as they are. True when it answered: the
+    kind routes the run only and is never saved (_setup_job)."""
+    src = body.get("source") or {}
+    answers = body.get("answers")
+    if not isinstance(src, dict) or not isinstance(answers, dict) or answers.get("dimensionality"):
+        return False
+    path = str(src.get("path") or "")
+    cif = bool(path) and filekind.kind_by_name(path.split("/")[-1]) == "cif"
+    if not (cif or _structural_source(src)) or str(body.get("mode") or "cif2d12") != "cif2d12":
+        return False
+    try:
+        s = _source(st, src)
+        from mace.codes import cli
+        flags = cli.detected_pbc(s.atoms) if all(s.atoms.pbc) else (True, True, True)
+    except Exception:   # boundary: the run reads the source again and says what is wrong with it
+        return False
+    if all(flags):
+        return False
+    answers["dimensionality"] = {0: "MOLECULE", 1: "POLYMER", 2: "SLAB"}[sum(flags)]
+    _detected_source(body)
+    return True
+
+
+def _detected_source(body: Dict[str, Any]) -> None:
+    """The dimensionality the server answered from the structure is said to be detected (the form's line
+    "<kind> · detected from the structure", SF1's point 5)."""
+    ds = body.get("default_sources")
+    if ds is None:
+        body["default_sources"] = {"dimensionality": "detected"}
+    elif isinstance(ds, dict):
+        ds["dimensionality"] = "detected"
+
+
+# a Setup run's settings file, as Save writes it: at a detected start taken from the run without the detected kind
+SAVED_KEYS = ("json_text", "json_sha256", "json_source", "patched")
+
+
+def _setup_converter_first(st, body: Dict[str, Any]):
+    """A CIF on disk set up as a slab, chain or molecule in mode cif2d12 (the detected kind or one the user chose):
+    the converter's run on the file as it is with that kind, the deck Save's printed command writes (round 267,
+    ruling 1d), as (request, route); None for any other start. The run always writes its deck: the deck decides
+    (_setup_job). At a detected start the settings file is still the one of the run without the kind (S-39)."""
+    src = body.get("source") or {}
+    answers = body.get("answers")
+    if not isinstance(src, dict) or not isinstance(answers, dict) or src.get("session") or src.get("held"):
+        return None
+    path = str(src.get("path") or "")
+    if (not path or filekind.kind_by_name(path.split("/")[-1]) != "cif"
+            or str(body.get("mode") or "cif2d12") != "cif2d12"
+            or str(answers.get("dimensionality") or "").upper() not in ("SLAB", "POLYMER", "MOLECULE")):
+        return None
+    import copy
+    run = copy.deepcopy(body)
+    run["preview"] = True
+    # the CIF folder's file and its rejoin rule: written into the run's settings file (setup._settings_patch), so the
+    # converter's run here and Save's printed command make the atoms whole the same way
+    run[gui_setup.REJOIN_START] = st.resolve(path).parent
+    route = _setup_source(st, {**run, "answers": {k: v for k, v in run["answers"].items() if k != "dimensionality"}})
+    return gui_setup.Request(run), route
+
+
+def _p1_line(why: str) -> str:
+    """The one line of a file the converter refuses: its own refusal sentence, then the P1 cell written instead."""
+    return f"mace convert does not write this file as it is ({why}); the cell is written without symmetry (P1) instead."
+
+
+# the P1 cells of the files the converter refuses, by (root, file, file stamp, the run's settings file): Save writes the
+# cell the preview was made from, so its printed command writes the previewed deck (round 267, ruling 1d)
+_P1_CELLS: "OrderedDict[Tuple, Tuple[bytes, str, str]]" = OrderedDict()
+_P1_CELLS_MAX = 64
+_P1_LOCK = threading.Lock()
+
+
+def _p1_key(st, p: Path, json_sha256: Optional[str]) -> Optional[Tuple]:
+    try:
+        s = p.stat()
+    except OSError:
+        return None
+    return (str(st.root), str(p.resolve()), s.st_mtime_ns, s.st_size, json_sha256)
+
+
+def _setup_no_deck(out: Dict[str, Any]) -> None:
+    """A run asked without a preview: the deck the decision wrote is not part of its answer."""
+    out.update(deck=None, deck_name=None, decks=[])
+    for k in ("shrink", "log", "control_same"):
+        out.pop(k, None)
 
 
 def _setup_low_dim(st, body, s, dim: str, calc_in):
@@ -2891,22 +3398,60 @@ def _setup_low_dim(st, body, s, dim: str, calc_in):
     from ase import Atoms
     if dim not in ("SLAB", "POLYMER", "MOLECULE"):
         raise ValueError("dimensionality is CRYSTAL, SLAB, POLYMER or MOLECULE")
-    gap = float(gui_settings.load().get("structure.vacuumGap") or structures.DIM_GAP)
+    cfg = gui_settings.load()
+    gap, dim_vacuum = float(cfg.get("structure.vacuumGap") or structures.DIM_GAP), cfg.get("structure.dimVacuum")
     a = s.atoms
+    # the folder file of the CIF's own folder, as QE Setup and mace convert run there read it (RF456-R2-4, 20a); a
+    # session or a built structure has none: the GUI's working folder, as before
+    start = st.resolve((body.get("source") or {}).get("path")).parent if s.kind == "path" else None
+    body[gui_setup.REJOIN_START] = start          # the rejoin rows' default line reads the same folder (setup.Request)
+    unwrap, lines = _setup_rejoin(body, a.numbers, start) if dim in ("MOLECULE", "POLYMER") else (None, [])
     try:
-        r = structures.standardize_for_dim(a.numbers, a.positions, np.asarray(a.cell), list(a.pbc), dim, gap)
+        r = structures.standardize_for_dim(a.numbers, a.positions, np.asarray(a.cell), list(a.pbc), dim, gap,
+                                           vacuum_A=dim_vacuum, unwrap=unwrap)
     except structures.OrientError as exc:
         raise gui_setup.SetupError(str(exc))
     atoms = Atoms(numbers=a.numbers, cell=r["cell"], positions=r["cart"], pbc=True)
     cif = saving.render(_SessLike(atoms, s.name), "cif", "p1")
-    name = __import__("re").sub(r"[^A-Za-z0-9_.-]+", "_", str(body.get("name") or s.name))[:60] or "structure"
+    name = saving.safe_name(str(body.get("name") or s.name))
     if not name.lower().endswith(".cif"):
         name += ".cif"
     mode = "cif2d12"
     calc = gui_setup.check_calc(mode, calc_in)
     key = ("cif", hashlib.sha256(cif).hexdigest(), name)
     label = f"{s.label} · {r['note']}" if r.get("moved") else s.label
+    if lines:                          # what the rejoin setting moved or left apart, as the CLI says it
+        label = " · ".join([label] + lines)
     return mode, calc, None, None, key, cif, name, label
+
+
+def _setup_rejoin(body, numbers, start=None):
+    """(unwrap, lines) of a MOLECULE or POLYMER deck: ``core.whole`` at the rejoin setting's mode and margin (the row's
+    patch, else Settings' value, else the CLI's order: MACE_REJOIN*, the folder file of ``start``, the CIF's folder,
+    touching / 2.5) in place of the
+    GUI's 1.1.6 widest-gap unwrap, and the lines it says (question 20, round 206 "20a": the CLI's default on this
+    route too; ``nearest`` gives 1.1.6 Setup's atoms)."""
+    patches, defaults = body.get("patches") or {}, body.get("defaults") or {}
+    given = [patches.get(k) if patches.get(k) not in (None, "") else defaults.get(k)
+             for k in ("rejoin", "rejoin_margin")]
+    given = [None if v in (None, "") else v for v in given]
+    import numpy as np
+    from ase.data import covalent_radii
+    from mace.core.whole import whole
+    from mace.utils.folder_settings import rejoin_setting
+    try:
+        mode, margin = rejoin_setting(*given, names=("rejoin", "rejoin_margin"), start=start)
+    except ValueError as exc:
+        raise gui_setup.SetupError(str(exc))
+    radii = [float(covalent_radii[int(z)]) for z in numbers]
+    said: List[str] = []
+
+    def unwrap(cell, cart, axes):
+        axes = set(axes)
+        got = whole(cell, cart, tuple(i not in axes for i in range(3)), radii, rejoin=mode, contact_pad=margin)
+        said.extend(x for x in (got.joined or "").splitlines() + (got.far or "").splitlines() if x not in said)
+        return np.asarray(got.positions, float)
+    return unwrap, said
 
 
 _SCHEMA: Dict[str, Any] = {}
@@ -2921,12 +3466,186 @@ def _setup_schema() -> Dict[str, Any]:
     return _SCHEMA
 
 
+def _setup_codes(st=None, path: Optional[str] = None) -> Dict[str, Any]:
+    """GET /api/setup/codes (CODES section 11 J5): the codes Setup can show, the default first.
+    The default's row comes from the registry entry alone, so its capability record is never built
+    here; offered, reason and schema are looked up only for the other names (codes.names(): the
+    listed codes, and the development-only ones when the development switch registers them). Each row
+    also carries the entry's ``product_name``, ``category``, ``category_label`` and ``scope`` (a list), the
+    Code select's headings and option texts. With ``path`` (the document's CIF, as setup/form takes it)
+    each other code's dimensionality check runs on the structure the CLI's reader reads (the refusal its
+    form's Dimensionality list grays the value with): a refused code is ``offered: false`` with that
+    ``reason`` and its ``short`` caption (``labels.SHORT_REASONS``); never the registry ``scope``.
+
+    A finished run as ``path`` lists what ``mace next`` offers after it (``mace.codes.next.offers``; decision 40):
+    the parent's code first (``parent: true``, the answer's ``parent`` and ``parent_tag``), each row's ``kinds`` the
+    offers of that code (kind, offered, reason, short, route, default, asks) with ``mace next``'s command for an
+    offered one; a code is offered when one of its kinds is, else grayed with its first kind's reason."""
+    from mace import codes
+
+    def named(name):
+        e = codes.entry(name)
+        return {"product_name": e.display_name, "category": e.category,
+                "category_label": codes.category_label(e.category), "scope": list(e.scope)}
+    dim = ctx = None
+    if path:
+        from . import code_setup
+        cif, _ = code_setup._cif(st, {"path": path})
+        if code_setup._is_run(cif):
+            import shlex
+            from mace.codes import next as code_next
+            try:
+                offers = code_next.offers(cif)
+            except ValueError:                  # not a run mace next reads: the rows below
+                offers = None
+            if offers:
+                rel, out, by = st.rel(cif), [], {}
+                for r in offers:
+                    row = by.get(r["code"])
+                    if row is None:
+                        row = by[r["code"]] = {"name": r["code"], "label": codes.entry(r["code"]).label,
+                                               "offered": False, "reason": "", "short": "", "schema": None,
+                                               "parent": r["parent"], "kinds": [], **named(r["code"])}
+                        out.append(row)
+                        if r["code"] != codes.code_or_default(None):
+                            try:
+                                row["schema"] = codes.get(r["code"]).capabilities.schema
+                            except codes.CodeUnavailable:
+                                pass
+                    if r["kind"] is None:       # the code does not load here: its reason
+                        row.update(reason=r["reason"], short=r["short"])
+                        continue
+                    kind = {k: r[k] for k in ("kind", "offered", "reason", "short", "route", "default", "asks")}
+                    argv = ("next", "--code", r["code"], "--calc-type", r["kind"], "--batch", rel)
+                    kind["command"] = "mace " + " ".join(shlex.quote(a) for a in argv) if r["offered"] else None
+                    row["kinds"].append(kind)
+                for row in out:
+                    first = next((k for k in row["kinds"] if not k["offered"]), None)
+                    if any(k["offered"] for k in row["kinds"]):
+                        row.update(offered=True, reason="", short="")
+                    elif first is not None and not row["reason"]:
+                        row.update(reason=first["reason"], short=first["short"])
+                return {"codes": out, "default": codes.code_or_default(None), "parent": out[0]["name"],
+                        "run": cif.name, "parent_tag": code_next.PARENT_TAG}
+        atoms, detected, _ = code_setup._structure_of(cif) if cif is not None else (None, None, "")
+        if detected is not None:
+            from mace.codes import cli
+            dim = sum(detected)
+            ctx = cli.version_context(structure=cli._structure(atoms, cli._pbc(detected, dim)))
+    default = codes.code_or_default(None)
+    rows = [{"name": default, "label": codes.entry(default).label, "offered": True, "reason": "", "schema": None,
+             **named(default)}]
+    for name in codes.names():
+        if name == default:
+            continue
+        row = {"name": name, "label": codes.entry(name).label, "offered": True, "reason": "", "schema": None,
+               **named(name)}
+        try:
+            row["schema"] = codes.get(name).capabilities.schema
+        except codes.CodeUnavailable as exc:
+            row.update(offered=False, reason=exc.reason)
+        if row["offered"] and dim is not None:
+            from mace.codes import base
+            from mace.core.selection import PartialSelection
+            ch = next((c for c in base.options(PartialSelection(code=name, dimensionality=dim), ctx=ctx)["dimensionality"]
+                       if c.value == dim), None)
+            if ch is not None and not ch.offered:
+                row.update(offered=False, reason=ch.reason, short=ch.short)
+        rows.append(row)
+    return {"codes": rows, "default": default}
+
+
+def _setup_form_route(handler, body: Dict[str, Any]):
+    """POST /api/setup/form (CODES section 11 J4): {selection, values, host} -> the mace.optionform/1
+    form of a code with option specs. ``selection`` takes axis names with or without ``axis:`` (the
+    form's own ``selection`` posts back as it is); ``values`` are the GUI's JSON values. A posted value
+    that is refused comes back in ``refusals`` (200); a legacy-schema code (the default's own pane),
+    an unknown code and one that does not load are 400 with the reason. ``subject.axes`` holds the
+    calculation, method and ensemble candidates of ``options()`` for the host's menus, and the code and
+    dimensionality menus. With ``path`` (the document's CIF in the folder) the structure is read by the CLI's
+    reader and passed to ``options()`` and ``validate`` (R10-R12, the charged-cell rules, the detected
+    dimensionality as the default); without one, ``note`` says why. ``layout``: the code's prompt layout (the
+    TUI's sections, basic and expert keys and merged questions), when the code has one. Nothing is written or
+    submitted."""
+    from mace import codes
+    from mace.codes import base, schema
+    from . import code_setup
+    try:
+        ans = code_setup.resolve(getattr(handler, "state", None), body)
+        sel = ans.sel
+        # without the method's class: options() tries every other method in its place
+        menus = {a: [c.to_dict() for c in cs] for a, cs in base.options(sel.without("method_class"), ctx=ans.ctx).items()
+                 if a in ("code", "calc_type", "method", "ensemble", "dimensionality")}
+        # a finished run's follow-up: the parent's values are the defaults (origin parent; None for a CIF)
+        form = schema.to_form_json(ans.specs, sel, values=ans.canonical, host=body.get("host") or "setup", ctx=ans.ctx,
+                                   axes=menus, parent_values=ans.parent_values, mapped=ans.mapped)
+        form["fields"].extend(code_setup.ask_fields(ans))                   # LK37's supercell question, if asked
+        # the CLI's, for the pane's first pick (a follow-up's: its parent's model when the CLI takes it)
+        form["subject"]["default_method"] = ans.model or code_setup.default_method(sel)
+        layout = (code_setup.layout_json(codes.get(sel.code), sel, ans.specs,
+                                         schema.validate(ans.specs, ans.canonical, sel, ctx=ans.ctx,
+                                                         parent_values=ans.parent_values, mapped=ans.mapped)[0],
+                                         schema.validate(ans.specs, {}, sel, ctx=ans.ctx,
+                                                         parent_values=ans.parent_values, mapped=ans.mapped)[0], follow=ans)
+                  if sel.code else None)
+    except schema.LegacySchemaError as exc:
+        return handler._error(400, str(exc))
+    except codes.UnknownCode as exc:
+        return handler._error(400, str(exc))
+    except codes.CodeUnavailable as exc:
+        return handler._error(400, exc.reason)
+    seen = {r["reason"] for r in form["refusals"]}
+    form["refusals"].extend(r.to_dict() for r in ans.refused if r.reason not in seen)
+    if layout is not None:
+        form["layout"] = layout
+    if body.get("path") is not None:
+        form["subject"]["note"] = ans.note
+        form["subject"]["detected_dimensionality"] = None if ans.detected is None else sum(ans.detected)
+    code_setup.add_version_note(form["subject"], ans)          # the unknown-version note (CODES §17 Q6)
+    code_setup.custom_rows(form, ans)                          # Custom's rows from the file's own moments
+    code_setup.input_origins(form, ans)                        # an input without its run: origin "input"
+    from . import magnetic_routes
+    return handler._json(magnetic_routes.stamp(form, body, ans))
+
+
+def _read_as_setup(st, body: Dict[str, Any]) -> None:
+    """A document read as… and not edited since (Read as…, PB-SYM b2): Setup converts its CIF with the reading as
+    the answer of the row "Setting the CIF's coordinates are in" (``cif_setting``), as `mace convert
+    --cif-setting` does, not its atoms as a P1 cell. An answer the user gave wins."""
+    src = body.get("source")
+    if not isinstance(src, dict) or not src.get("session"):
+        return
+    try:
+        sess = st.sessions.get(str(src["session"]))
+    except KeyError:
+        return
+    ra, path = (sess.atoms.info or {}).get("mace_read_as"), (sess.source or {}).get("path")
+    steps = [e["meta"].get("label", "") for e in sess.history] + [sess.meta.get("label", "")]
+    if not ra or not path or not all(str(t).startswith(("Opened ", "Read as ")) for t in steps):
+        return
+    answers = body.get("answers") if isinstance(body.get("answers"), dict) else {}
+    body["answers"] = {**answers, "cif_setting": answers.get("cif_setting") or ra["value"]}
+    body["source"] = {"path": st.rel(Path(path))}
+
+
 def _setup_job(st, body: Dict[str, Any]):
     """The function a "deck" task runs: one Setup run in its own cache folder (removed at the end)."""
+    _read_as_setup(st, body)
     _setup_dimensionality(st, body)
+    import copy
+    plain = copy.deepcopy(body)
+    if not _setup_detected(st, body):
+        plain = None
+    # a slab, chain or molecule CIF: the converter's own deck when it writes one, Setup's P1 cell only where it refuses
+    first = _setup_converter_first(st, body)
     req = gui_setup.Request(body)
-    mode, calc, p, rel, key, cif, cif_name, label = _setup_source(st, body)
+    mode, calc, p, rel, key, cif, cif_name, label = first[1] if first is not None else _setup_source(st, body)
     pre_warn = _setup_preopt_warning(st, body, p, calc)
+    if plain is not None:
+        # the detected kind routes this run only (a detected value is never saved, S-39): the settings file Save
+        # writes is the one of the run without it, the CLI's on the file as it is (no deck needed)
+        plain["preview"] = False
+        plain_run = (gui_setup.Request(plain),) + _setup_source(st, plain)[:7]
 
     def get(k):
         return st.parse_cache.get(("setup",) + (json.dumps(k, default=str),))
@@ -2935,15 +3654,74 @@ def _setup_job(st, body: Dict[str, Any]):
         st.parse_cache.put(("setup",) + (json.dumps(k, default=str),), v, n)
         st.ledger.enforce()
 
+    refused_cell: List[Any] = []
+
+    def converter_first(ctx, work, folder):
+        """The converter's run on the file with the kind; where it writes no deck, Setup's P1 cell for the kind
+        with one line saying why (the converter's refusal, then that the cell is written without symmetry)."""
+        out = gui_setup.run_setup(first[0], mode, calc, work, p, rel, key, get, put, ctx, cif, cif_name,
+                                  _setup_schema())
+        if out.get("deck") or not out.get("refused"):
+            if not req.preview:
+                _setup_no_deck(out)
+            return out, label
+        try:
+            r_mode, r_calc, r_p, r_rel, r_key, r_cif, r_name, r_label = _setup_source(st, body)
+        except gui_setup.SetupError:
+            return out, label           # no P1 cell either: the converter's own answer
+        try:
+            p1 = gui_setup.run_setup(req, r_mode, r_calc, st.disk.acquire(folder + "-p1"), r_p, r_rel, r_key, get, put,
+                                     ctx, r_cif, r_name, _setup_schema())
+        finally:
+            st.disk.release(folder + "-p1", remove=True)
+        if req.preview and not p1.get("deck"):
+            return out, label
+        why = [x for x in str(out["refused"]).splitlines() if x.strip()][-1].strip()
+        why = re.sub(r"^\[(?:ERROR|ERR)\]\s*", "", why)
+        p1.setdefault("problems", []).insert(0, {"severity": "warning", "source": "Setup", "message": _p1_line(why)})
+        p1["converter_refused"] = why
+        refused_cell[:] = [r_cif, r_name, why]
+        return p1, r_label
+
     def job(ctx):
         folder = "setup-" + secrets.token_hex(6)
         work = st.disk.acquire(folder)
+        shown = label
         try:
-            out = gui_setup.run_setup(req, mode, calc, work, p, rel, key, get, put, ctx, cif, cif_name, _setup_schema())
+            if first is not None:
+                out, shown = converter_first(ctx, work, folder)
+            else:
+                out = gui_setup.run_setup(req, mode, calc, work, p, rel, key, get, put, ctx, cif, cif_name,
+                                          _setup_schema())
+            if plain is not None:
+                r0, m0, c0, p0, rel0, key0, cif0, name0 = plain_run
+                try:
+                    saved = gui_setup.run_setup(r0, m0, c0, st.disk.acquire(folder + "-saved"), p0, rel0, key0, get, put,
+                                                ctx, cif0, name0, _setup_schema())
+                finally:
+                    st.disk.release(folder + "-saved", remove=True)
+                out.update({k: saved.get(k) for k in SAVED_KEYS})
+            k = _p1_key(st, p, out.get("json_sha256")) if first is not None and out.get("json_sha256") else None
+            if k is not None:
+                # Save of this run's settings file writes the P1 cell the deck was made from (_setup_save_route);
+                # a run the converter wrote a deck for forgets an older one of the same file and settings file
+                with _P1_LOCK:
+                    if refused_cell:
+                        _P1_CELLS[k] = tuple(refused_cell)
+                        _P1_CELLS.move_to_end(k)
+                        while len(_P1_CELLS) > _P1_CELLS_MAX:
+                            _P1_CELLS.popitem(last=False)
+                    else:
+                        _P1_CELLS.pop(k, None)
         finally:
             st.disk.release(folder, remove=True)        # a finished run's folder goes at once
-        out["source_label"] = label
+        out["source_label"] = shown
         out["source"] = body.get("source")
+        if mode == "cif2d12" and p is not None:
+            # the "own folder" Save writes into, when it is not setup/<stem>/ (another source's: own_folder)
+            where = own_folder(st, p)[0]
+            if where.name != p.stem:
+                out["own_folder"] = st.rel_new(where) + "/"
         if pre_warn:
             out["preopt_warning"] = pre_warn
         return out
@@ -3007,6 +3785,46 @@ def _setup_run_sync(handler, body: Dict[str, Any]) -> Dict[str, Any]:
     return res
 
 
+def own_folder(st, src: Path) -> Tuple[Path, str, Optional[str]]:
+    """Setup's "own folder" for the structure file ``src`` (every code's: ``setup/<stem>/``), and the name its files
+    take there: ``(folder, run name, line)``. The folder's record of names (``mace.core.names.record``, written by
+    the route that wrote it) says which source it is: this source, or no record (a folder an earlier MACE wrote), is
+    ``setup/<stem>/`` with the rule of an existing file (refused, or replaced with the tick). Another source's: the
+    folder this source got before, else ``setup/<run name>/`` (``names.distinct`` over the two sources, beside the
+    folders ``setup/`` holds), every file on that name, and the line that says so (T-N9)."""
+    from mace.core import names
+    setup = st.root / "setup"
+    stem = src.stem
+    folder = setup / stem
+    rec = names.record.read(folder) if folder.is_dir() else {}
+    if not isinstance(rec, dict) or not rec or any(names.record.owner(folder, k, src) for k in rec):
+        return folder, stem, None
+    try:
+        held = sorted(x for x in setup.iterdir() if x.is_dir() and not x.is_symlink())
+    except OSError:
+        held = []
+    # the source that wrote the folder: an entry's source outside it (its CIF copy's), else the first entry's
+    sources = [Path(os.path.normpath(folder / e["source"])) for _k, e in sorted(rec.items())]
+    other = next((s for s in sources if s.parent != folder), sources[0])
+    mine = None
+    for d in held:
+        r = names.record.read(d) if d != folder else None
+        if isinstance(r, dict) and r and any(names.record.owner(d, k, src) for k in r):
+            mine = d
+            break
+    if mine is not None:
+        run = mine.name
+    else:
+        run = names.distinct([str(other), str(src)], key=names.stem, taken=[d.name for d in held])[str(src)]
+    line = names_line_t9(st.rel_new(folder), st.rel_new(other), st.rel_new(src), st.rel_new(setup / run))
+    return setup / run, run, line
+
+
+def names_line_t9(target: str, a: str, b: str, new: str) -> str:
+    """T-N9 for a folder: ``{target}/ was written from {a}; {b} is written as {new}/``."""
+    return f"{target}/ was written from {a}; {b} is written as {new}/"
+
+
 def _setup_save_route(handler, body: Dict[str, Any]):
     """POST /api/setup/save: the settings file, written only now, inside --dir
     (and for "Own folder" a copy of the CIF beside it); the command that turns
@@ -3029,12 +3847,26 @@ def _setup_save_route(handler, body: Dict[str, Any]):
     if name and not _re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,120}\.json", name):
         raise ValueError("the settings file name: letters, digits, . _ + - and .json at the end")
     writes: List[Tuple[Path, bytes]] = []
+    p1 = None
+    own_line = own_record = None
     if mode == "cif2d12":
         stem = p.stem
+        # a file the converter refuses, previewed as its P1 cell: that cell is the copy the command converts
+        k = _p1_key(st, p, hashlib.sha256(text.encode()).hexdigest())
+        with _P1_LOCK:
+            p1 = _P1_CELLS.get(k) if k is not None else None
+        if p1 is not None and layout != "own":
+            raise gui_setup.SetupError(f"{_p1_line(p1[2])} Save it to its own folder: In place converts the "
+                                       f"folder's CIFs as they are.")
         if layout == "own":
-            folder = st.root / "setup" / stem
-            jname = name or gui_setup.json_name(mode, calc, stem)
-            writes += [(folder / p.name, p.read_bytes()), (folder / jname, text.encode())]
+            folder, run, own_line = own_folder(st, p)
+            jname = name or gui_setup.json_name(mode, calc, run)
+            copy_name = p1[1] if p1 is not None else p.name
+            if run != stem and copy_name.startswith(stem):
+                copy_name = run + copy_name[len(stem):]          # every file on the folder's name
+            writes += [(folder / copy_name, p1[0] if p1 is not None else p.read_bytes()),
+                       (folder / jname, text.encode())]
+            own_record = (folder, copy_name)
             args = ["convert", "--batch", "--options_file", st.rel_new(folder / jname), "--cif_dir", st.rel_new(folder),
                     "--output_dir", st.rel_new(folder)]
         elif layout == "inplace":
@@ -3050,10 +3882,12 @@ def _setup_save_route(handler, body: Dict[str, Any]):
                 else ["opt2d3", "-i", rel, "-t", calc, "--config-file", st.rel_new(p.parent / jname)])
     # the Setup run's charged-system switches go on the printed command as they are (setup.flag_args)
     args += gui_setup.flag_args(gui_setup.charge_flags(body.get("flags")), mode)
+    # Magnetic order (not-set when the row is unset), after --batch as on the Setup run's command
+    args = gui_setup.with_magnetic(args, gui_setup.magnetic_save_args(text, mode))
     stamps = body.get("expected") if isinstance(body.get("expected"), dict) else {}
-    for target, _ in writes:
+    for target, data in writes:
         st.check_write(target)
-        if target.exists() and not overwrite and not (target.suffix == ".cif" and target.read_bytes() == p.read_bytes()):
+        if target.exists() and not overwrite and not (target.suffix == ".cif" and target.read_bytes() == data):
             raise gui_setup.SetupError(f"{st.rel_new(target)} already exists (tick overwrite to replace it)")
     for target, data in writes:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -3062,11 +3896,22 @@ def _setup_save_route(handler, body: Dict[str, Any]):
         exp = stamps.get(rel_t, saving._UNSET) if stamps else (None if not target.exists() else saving._UNSET)
         saving.write_atomic(target, data, expected=exp, reason="Setup overwrote " + ("the JSON" if target.suffix == ".json" else "the structure copy"),
                             route="setup")
+    record_note = None
+    if own_record is not None:
+        # the own folder's record of names: which source its structure copy is (mace.core.names.record)
+        from mace.core import names
+        record_note = names.record.write(own_record[0], {own_record[1]: p})
     others = sorted(x.name for x in p.parent.glob("*.cif") if x != p) if mode == "cif2d12" else []
     out = {"saved": [st.rel_new(t) for t, _ in writes], "json": st.rel_new(writes[-1][0]),
            "json_sha256": hashlib.sha256(text.encode()).hexdigest(), "argv": args,
            "command": gui_setup.command_line(args), "layout": layout,
            "converts": (len(others) + 1) if layout == "inplace" else 1, "others": others[:20]}
+    if p1 is not None:
+        out.update(converter_refused=p1[2], warning=_p1_line(p1[2]))
+    if own_line:
+        out["line"] = own_line
+    if record_note:
+        out["warning"] = " ".join(x for x in (out.get("warning"), record_note) if x)
     if mode == "opt2d3":
         out["f9"] = gui_setup.find_wavefunction(p)
     if mode == "opt2d12":
@@ -3077,6 +3922,48 @@ def _setup_save_route(handler, body: Dict[str, Any]):
     if body.get("write_decks"):
         return _write_decks(handler, out, mode, calc, p)
     return handler._json(out)
+
+
+def _move_staged(st, stage: Path, out_dir: Path, *, overwrite: bool = True, allow=(), check=None, kept=None,
+                 replaced: str = "Write decks replaced the deck", created: str = "Write decks created the deck",
+                 route: str = "write_decks") -> Tuple[List[str], List[str]]:
+    """Move the files a CLI child wrote into ``stage`` (a private folder inside ``out_dir``) into ``out_dir``:
+    never through a symbolic link, every target checked before any move (``check(src, target)`` adds the
+    caller's own rules; a refusal moves nothing), a replaced file that ``kept(target)`` names keeps a ``.bak``
+    and a history entry, and only those are listed as written (``kept`` None: every file). ``overwrite``
+    False: an existing target is refused. Returns (written, backups), paths relative to the root."""
+    made = sorted(x for x in stage.iterdir() if x.is_file() and not x.is_symlink())
+    targets = [(x, out_dir / x.name) for x in made]
+    if any(x.name == "magnetic_ordering.json" for x in made):
+        # a follow-up of an ordering's run: its pointer names the study and the parent deck from out_dir
+        from mace.magnetic import study
+        study.rebase_pointer(stage, out_dir)
+    for src, target in targets:
+        st.check_write(target, allow=allow)
+        if target.is_dir():
+            raise PermissionError(f"{st.rel_new(target)} is a folder; not overwritten")
+        if not overwrite and target.exists():
+            raise gui_setup.SetupError(f"{st.rel_new(target)} already exists (tick overwrite to replace it)")
+        if check is not None:
+            check(src, target)
+    written, backups = [], []
+    for src, target in targets:
+        keep = kept is None or kept(target)
+        if target.exists():
+            if keep:
+                bak = saving.keep_backup(target)
+                if bak["created"]:
+                    backups.append(st.rel_new(bak["path"]))
+                gui_history.keep(target, replaced, route=route)
+            shutil.copymode(target, src)     # as the CLI's own overwrite keeps it
+            os.replace(src, target)      # renames over the name; never follows a link
+        else:
+            os.replace(src, target)
+            if keep:
+                gui_history.record_created(target, created, route=route)
+        if keep:
+            written.append(st.rel_new(target))
+    return written, backups
 
 
 def _write_decks(handler, saved: Dict[str, Any], mode: str, calc: str, p: Path):
@@ -3126,18 +4013,19 @@ def _write_decks(handler, saved: Dict[str, Any], mode: str, calc: str, p: Path):
         out_dir.mkdir(parents=True, exist_ok=True)
         # mkdtemp: a new name, mode 0700, so nothing can be planted in it
         stage = Path(tempfile.mkdtemp(prefix=".mace-decks-", dir=str(out_dir)))
+        from . import magnetic_routes
+        stem = out_dir.name if saved.get("layout") == "own" else p.stem
+        into = out_dir if saved.get("layout") == "own" else out_dir / stem     # MAG-SPEC §5.2: <target>/<name>/
+        if magnetic_routes.ordered(argv):
+            magnetic_routes.seed(into, stage, stem)
         try:
             run = argv[:argv.index(out_flag)] + argv[argv.index(out_flag) + 2:] if out_flag in argv else argv
             ctx.progress(0.2, f"Running {saved['command']}")
             r = clirun.run(clirun.mace_argv("--no-banner", *run, out_flag, str(stage)), st.root, ctx, timeout=600)
-            made = sorted(x for x in stage.iterdir() if x.is_file() and not x.is_symlink())
-            targets = [(x, out_dir / x.name) for x in made]
-            for src, target in targets:
+
+            def check(src, target):
                 # the opt2d3 wavefunction copy may be written: when the target is absent,
                 # or holds the same copy (same size and mtime as the copy just made)
-                st.check_write(target, allow=("wavefunction",))
-                if target.is_dir():
-                    raise PermissionError(f"{st.rel_new(target)} is a folder; not overwritten")
                 if target.suffix.lower() in (".f9", ".f98") and target.exists():
                     a, b = target.stat(), src.stat()
                     if a.st_size != b.st_size or int(a.st_mtime) != int(b.st_mtime):
@@ -3148,28 +4036,29 @@ def _write_decks(handler, saved: Dict[str, Any], mode: str, calc: str, p: Path):
                 why = saving.f20_refusal(target, st.root / soc_f9["path"]) if soc_f9 else None
                 if why:
                     raise saving.ProtectedOutput(why)
-            written, backups = [], []
-            for src, target in targets:
-                deck = target.suffix.lower() in (".d12", ".d3")
-                if target.exists():
-                    if deck:        # the wavefunction copy is remade from its source: no .bak of it
-                        bak = saving.keep_backup(target)
-                        if bak["created"]:
-                            backups.append(st.rel_new(bak["path"]))
-                        gui_history.keep(target, "Write decks replaced the deck", route="write_decks")
-                    shutil.copymode(target, src)     # as the CLI's own overwrite keeps it
-                    os.replace(src, target)      # renames over the name; never follows a link
-                else:
-                    os.replace(src, target)
-                    if deck:
-                        gui_history.record_created(target, "Write decks created the deck", route="write_decks")
-                if deck:
-                    written.append(st.rel_new(target))
+            # each deck's parent record (opt2d12, opt2d3) follows it: checked before anything moves, written once
+            # the decks are in place, so a refused move still moves nothing
+            from . import code_setup
+            records = code_setup.record_moves(st, stage, out_dir)
+            # the wavefunction copy is remade from its source: no .bak of it
+            if magnetic_routes.ordered(argv):
+                # a magnetic study: every file of it is listed (the study file, each ordering's .mcif and deck)
+                written, backups = magnetic_routes.move(st, stage, out_dir, magnetic_routes.study_of(stage),
+                                                        _move_staged, study_dir=into, allow=("wavefunction",),
+                                                        check=check)
+            else:
+                written, backups = _move_staged(st, stage, out_dir, allow=("wavefunction",), check=check,
+                                                kept=lambda t: t.suffix.lower() in (".d12", ".d3"))
+                code_setup.move_records(st, stage, out_dir, moves=records)
         finally:
             shutil.rmtree(stage, ignore_errors=True)
         log = r.log.replace(str(stage) + os.sep, "").replace(str(stage), st.rel_new(out_dir) or ".")
-        return {**saved, "written": written, "backups": backups, "code": r.returncode,
-                "log": log.replace(str(st.root) + os.sep, "")[-4000:], "warning": warn}
+        log = log.replace(str(st.root) + os.sep, "")[-4000:]
+        if saved.get("warning"):
+            # a file the converter refuses: the P1 cell's deck, with Save's line saying why first
+            log = saved["warning"] + "\n" + log
+        return {**saved, "written": written, "backups": backups, "code": r.returncode, "log": log,
+                "warning": " ".join(x for x in (saved.get("warning"), warn) if x) or warn}
     t = cli_task(st, "deck", f"Write decks: {saved['command']}", job, client=handler.headers.get("X-Mace-Client"))
     return gui_tasks.answer(handler, st.tasks, t, 0.3)
 
@@ -3211,7 +4100,8 @@ def _run_route(handler, route: str, query):
         # the nested time-left levels of mace/cluster/progress.py (the Job document's), for the run card
         from mace.cluster import progress as progress_mod
         pr = progress_mod.progress(p)
-        keep = ("id", "depth", "status", "text", "confidence", "basis", "flags")
+        # the numbers too (seconds left, seconds per unit, the unit count): the card says "About 2 h left" from them
+        keep = ("id", "depth", "status", "text", "confidence", "basis", "flags", "remaining_s", "per_unit_s", "count")
         return handler._json({"path": st.rel(p), "mode": pr.get("mode"), "ended": pr.get("ended"),
                               "summary": pr.get("summary"), "basis": (pr.get("eta") or {}).get("basis"),
                               "levels": [{k: lv.get(k) for k in keep} for lv in pr.get("levels") or []]})
@@ -3343,6 +4233,14 @@ def _db_build_paths(st, folder_rel, db_rel, open_db_rel=None):
         raw = Path(str(db_rel))
         db = raw if raw.is_absolute() else Path(os.path.normpath(os.path.join(str(st.root), str(raw))))
         source = "typed"
+        if dbbuild.inside(st.root, db):         # a typed database in a hidden folder is refused (a workflow's is not)
+            from . import roots as gui_roots
+            sides = [db.resolve().relative_to(st.root).parts]
+            if db == st.root or st.root in db.parents:
+                sides.append(db.relative_to(st.root).parts)
+            found = gui_roots.hidden_read(st.root, *sides)
+            if found:
+                raise PermissionError(gui_roots.hidden_refusal(found))
     else:
         open_db = st.resolve(str(open_db_rel)) if open_db_rel else None
         ch = dbbuild.choose_db(st.root, folder, open_db)
@@ -3364,10 +4262,12 @@ def _db_build_info(handler, query):
     # the Backup tick of a new database (an existing one is always backed up):
     # the shown command is the one the build runs
     opts = dbbuild.options({"keep": keep, "register": flag("register"), "skip_unchanged": flag("skip"),
-                            "backup": exists or handler._q(query, "backup") in ("1", "true")}, exists)
+                            "backup": exists or handler._q(query, "backup") in ("1", "true"),
+                            "include_hidden": handler._q(query, "hidden") in ("1", "true")}, exists)
     folder_arg, db_arg = dbbuild.rel_or_abs(st.root, folder), dbbuild.rel_or_abs(st.root, db)
-    args = dbbuild.cli_args(folder_arg, db_arg, opts["register"], opts["skip_unchanged"], opts["backup"], opts["keep"])
-    n_out = dbbuild.count_outputs(folder)
+    args = dbbuild.cli_args(folder_arg, db_arg, opts["register"], opts["skip_unchanged"], opts["backup"], opts["keep"],
+                            include_hidden=opts["include_hidden"])
+    n_out = dbbuild.count_outputs(folder, opts["include_hidden"])
     return handler._json({
         "folder": folder_arg, "db": db_arg, "source": facts["source"], "inside": facts["inside"],
         "exists": exists, "property_rows": dbbuild.property_rows(db) if exists and facts["inside"] else None,
@@ -3382,6 +4282,8 @@ def _db_build_body(st, body):
     folder, db, facts = _db_build_paths(st, body.get("folder"), body.get("db"))
     if not facts["inside"]:
         raise PermissionError(dbbuild.OUTSIDE)
+    if dbbuild.workflow_db_refusal(db):               # a workflow's own database is read-only here (U-059)
+        raise PermissionError(dbbuild.workflow_db_refusal(db))
     opts = dbbuild.options(body, db.is_file())
     return folder, db, opts, dbbuild.rel_or_abs(st.root, folder), dbbuild.rel_or_abs(st.root, db)
 
@@ -3412,7 +4314,8 @@ def _db_build_route(handler, body):
     st.check_write(db, allow=("database",))
     if st.test_hooks:
         st.test_log.append({"db_build_argv": dbbuild.cli_args(folder_arg, db_arg, opts["register"], opts["skip_unchanged"],
-                                                              opts["backup"], opts["keep"], progress=True)})
+                                                              opts["backup"], opts["keep"], progress=True,
+                                                              include_hidden=opts["include_hidden"])})
     delay = min(60.0, max(0.0, float(body.get("test_delay") or 0))) if st.test_hooks else 0.0
     token = dbwriters.acquire(db, dbbuild.OWNER)
     try:
@@ -3571,8 +4474,9 @@ def _spectrum_from_modes(handler, p: Path, query):
     eta = float(q("eta", "1"))
     xmax = q("xmax")
     data = gui_spectra.from_modes(parsed, kind, shape, fwhm, eta, 0.0, float(xmax) if xmax else None)
+    from mace.workflow.status import plot_note
     data.update(path=st.rel(p), out=st.rel(p), name=p.name, dampfac=damp,
-                default_fwhm=damp or gui_spectra.DEFAULT_FWHM)
+                default_fwhm=damp or gui_spectra.DEFAULT_FWHM, note=plot_note(p))
     return handler._json(data)
 
 
@@ -3607,10 +4511,12 @@ def _freq_route(handler, query):
         st.ledger.enforce()
         n = len(geo["numbers"])
         nd = {len(v) for v in parsed["displacements"].values()}
+        from mace.workflow.status import plot_note
         return {"path": st.rel(p), "modes": parsed["modes"], "structure": gui_cache.pack(geo),
                 "n_atoms": n, "mode_atoms": max(nd) if nd else 0, "section_bytes": parsed["section_bytes"],
                 "n_frames": idx.n_steps, "dim": idx.dim, "gamma": bool(parsed.get("gamma", True)), "born": bool(parsed.get("born")),
-                "imaginary": [m for m in parsed["modes"] if m["imaginary"]]}
+                "imaginary": [m for m in parsed["modes"] if m["imaginary"]],
+                "note": plot_note(p)}          # read at each answer (a hit too), never cached with the modes
     hit = st.parse_cache.get(key)
     if hit is not None:
         return handler._json(finish(hit))
@@ -3622,8 +4528,12 @@ def _freq_route(handler, query):
 
 # ---------------------------------------------------------------- Volume document (plan E5)
 def _cube_path(st, rel) -> Path:
-    p = st.resolve(rel)
+    p = st.resolve(rel, must_exist=False)
     if not p.is_file():
+        # a cube that only materials.db holds (its extraction stored the grid): volume.read draws it from there
+        from mace.database import arrays
+        if filekind.kind_by_name(p.name) == "cube" and arrays.stored_cube_db(p) is not None:
+            return p
         raise FileNotFoundError(st.rel(p))
     if filekind.kind_by_name(p.name) != "cube" or not filekind.cube_header_ok(p):
         raise ValueError(f"{p.name} is not a Gaussian cube file")
@@ -3689,7 +4599,7 @@ def _volume_get(handler, route, query):
             n = next(iter(shapes))["abc".index(axis)]
             if index >= n:
                 raise ValueError(f"index runs from 0 to {n - 1}")
-        t = st.tasks.submit("volume", title, "volume.slice", job, client=handler.headers.get("X-Mace-Client"), quiet=True)
+        t = st.tasks.submit("volume", title, "volume.slice", job, client=handler.headers.get("X-Mace-Client"))
         return gui_tasks.answer(handler, st.tasks, t, 120)
     p = _cube_path(st, q("path"))
     quality = q("quality", "medium")
@@ -3697,7 +4607,11 @@ def _volume_get(handler, route, query):
     from . import volume as gui_volume
     kn = gui_volume.mesh_knobs(quality, q("points", None), q("upsample", None))
     extra = () if q("points", None) is None and q("upsample", None) is None else (kn["points"], kn["upsample"])
-    key = gui_cache.file_key(p, ("volume", quality) + extra)
+    if p.is_file():
+        key = gui_cache.file_key(p, ("volume", quality) + extra)
+    else:                                   # a stored cube: keyed by its database and its own path
+        from mace.database import arrays
+        key = gui_cache.file_key(arrays.stored_cube_db(p), ("volume", quality, str(p)) + extra)
     hit = st.parse_cache.get(key)
     if hit is not None and st.parse_cache.get(("volgrid", hit["token"])) is not None:
         return handler._json({**hit["meta"], "path": st.rel(p)})
@@ -3731,7 +4645,7 @@ def _volume_post(handler, route, body):
     if route == "volume/check":
         a, b = _cube_path(st, body.get("a")), _cube_path(st, body.get("b"))
         t = st.tasks.submit("volume", "Checking the grids", "volume.check", {"a_path": str(a), "b_path": str(b)},
-                            client=client, quiet=True)
+                            client=client)
         return gui_tasks.answer(handler, st.tasks, t, 120)
     if route == "volume/mep_range":
         p = _cube_path(st, body.get("path"))
@@ -3748,7 +4662,7 @@ def _volume_post(handler, route, body):
             if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in verts):
                 raise ValueError("vertices must be numbers")
             job["vertices"] = verts
-        t = st.tasks.submit("volume", f"Potential on the surface ({p.name})", "volume.mep", job, client=client, quiet=True)
+        t = st.tasks.submit("volume", f"Potential on the surface ({p.name})", "volume.mep", job, client=client)
         return gui_tasks.answer(handler, st.tasks, t, 120)
     paths, coefs = _volume_operands(st, body)
     names = [x.name for x in paths]
@@ -3834,6 +4748,11 @@ def _compare_input_route(handler, query):
                           "tried": tried})
 
 
+def _not_found(exc: BaseException) -> str:
+    """A 404's sentence: the error's own message (a KeyError's without its quotes, as db_routes does), no prefix."""
+    return exc.args[0] if exc.args and isinstance(exc.args[0], str) else str(exc)
+
+
 def _on_tmpfs(path: Path) -> bool:
     try:
         best, fstype = "", ""
@@ -3860,9 +4779,13 @@ class StillWriting(Exception):
     """A properties file (BAND.DAT, DOSS.DAT, a cube, a spectrum) a job is
     still writing: not an error, the page offers Retry."""
 
-    def __init__(self, age_s: float):
-        self.age_s = age_s
-        super().__init__(f"This file is still being written (it changed {age_s:.0f} s ago). It opens when it stops changing.")
+    def __init__(self, age_s: float, run_live: bool = False):
+        self.age_s, self.run_live = age_s, run_live
+        if run_live:        # the run beside it writes it in parts (a spin-polarized DOSS: one spin, then the other)
+            super().__init__(f"The run is still writing this file (it changed {age_s:.0f} s ago); "
+                             "the view refreshes when the run has written it.")
+        else:
+            super().__init__(f"This file is still being written (it changed {age_s:.0f} s ago). It opens when it stops changing.")
 
 
 def _young_s(path: Path) -> float:
@@ -3875,11 +4798,32 @@ def _young_s(path: Path) -> float:
         return 10.0
 
 
+def _run_live_beside(path: Path) -> bool:
+    """The run beside the file is live (_out_live): its job's .out (<job>.out for <job>.DOSS.DAT), or, for
+    CRYSTAL's own name (DOSS.DAT, fort.25: a properties run by hand in the folder), an .out of the folder. A
+    hand-run properties writes a spin-polarized BAND.DAT or DOSS.DAT in two halves, the second after the second
+    spin's compute (measured: a 12 s pause for a DOSS.DAT, more than the 10 s window)."""
+    parts = path.name.split(".")
+    for k in range(len(parts) - 1, 0, -1):
+        own = path.with_name(".".join(parts[:k]) + ".out")
+        if own != path and own.is_file():
+            return _out_live(own)
+    if len(parts) != 2:
+        return False           # a job's file without its .out: as before
+    try:
+        recent = time.time() - _live_minutes() * 60.0
+        outs = [o for o in path.parent.glob("*.out") if o.is_file() and o.stat().st_mtime >= recent]
+    except OSError:
+        return False
+    return any(_out_live(o) for o in outs)
+
+
 def _stable_parse(path: Path, fn, wait_s: float = 2.0):
-    """``fn()``; a parse error on a file that changed during the parse or
-    changed in the last 10 s (30 s on a network file system) is retried once
-    after ``wait_s``, and then reported as StillWriting, never as an error.
-    A stable file that fails keeps its error."""
+    """``fn()``; a parse error on a file that changed during the parse,
+    changed in the last 10 s (30 s on a network file system), or sits beside
+    a live run (_run_live_beside) is retried once after ``wait_s``, and then
+    reported as StillWriting, never as an error. A stable file that fails
+    keeps its error."""
     from mace.utils import livefile
     for attempt in range(2):
         before = livefile.snapshot(path)
@@ -3889,12 +4833,13 @@ def _stable_parse(path: Path, fn, wait_s: float = 2.0):
             after = livefile.snapshot(path)
             age = time.time() - after.mtime_ns / 1e9
             moving = before.size != after.size or before.mtime_ns != after.mtime_ns or age < _young_s(path)
-            if not moving:
+            live = not moving and _run_live_beside(path)
+            if not (moving or live):
                 raise
             if attempt == 0:
                 time.sleep(float(os.environ.get("MACE_GUI_STABLE_WAIT_S", wait_s)) if os.environ.get("MACE_GUI_TEST_HOOKS") == "1" else wait_s)
                 continue
-            raise StillWriting(age) from exc
+            raise StillWriting(age, run_live=live or _run_live_beside(path)) from exc
 
 
 def _live_minutes() -> float:
@@ -3996,14 +4941,68 @@ def _spins(st, path: Path) -> Dict[str, Any]:
     return data
 
 
+def _magnetic_cif(st, body: Dict[str, Any]) -> Dict[str, Any]:
+    """POST /api/magnetic_cif {path, name, overwrite}: "Save Structure as Magnetic CIF…" (MAG-SPEC §4.9 (c)): the
+    document's structure and starting spins (``related.magnetic_cif``) written as ``name`` beside it by saving.py's
+    rules (inside the served folder, never through a symbolic link, <file>.bak kept on an overwrite, written
+    atomically): {saved, note}; an existing file without ``overwrite``: {exists}, nothing written."""
+    from . import related as gui_related
+    src = st.resolve(str(body.get("path") or ""))
+    if not src.is_file():
+        raise FileNotFoundError(st.rel(src))
+    name = str(body.get("name") or "")
+    if not _SAFE_MCIF.match(name):
+        raise ValueError("file name must be a plain name ending in .mcif")
+    target = src.parent / name
+    st.check_write(target)
+    text = gui_related.magnetic_cif(src, name=name, inside=lambda f: filekind.rel_inside(st, f))
+    exists = target.exists()
+    if exists and not body.get("overwrite"):
+        return {"exists": st.rel(target)}
+    if exists:
+        saving.keep_backup(target)
+    saving.write_atomic(target, text.encode(), expected=saving._UNSET if exists else None,
+                        reason=f"Saved the starting spins of {src.name}", route="magnetic_cif")
+    return {"saved": st.rel(target), "note": gui_related.NOT_CARRIED}
+
+
+def _moments(st, path: Path) -> Dict[str, Any]:
+    """/api/moments: the spins a document carries (related.moments: a magnetic CIF's moments, a deck's or a pw.x
+    input's starting pattern, a finished run's moments) for the 3D view's Spin arrows; a run's ``intended`` and
+    ``changed`` from its stored magnetic_order_details, found by the Properties tab's own lookup (properties_routes
+    run_of and _stored_run). Read-only; nothing is cached (the database can change under it)."""
+    from . import related as gui_related
+    from . import properties_routes as gui_props
+    if not path.is_file():
+        raise FileNotFoundError(st.rel(path))
+
+    def stored(p: Path) -> Optional[Dict[str, Any]]:
+        run = gui_props.run_of(p, st.root)
+        if run is None:
+            return None
+        db, calc_id, _dbs = gui_props._stored_run(st, run, None)
+        if db is None:
+            return None
+        try:
+            got = gui_props._value(st, {"db": [st.rel(db)], "calc": [calc_id], "name": ["magnetic_order_details"]})
+        except FileNotFoundError:            # a run of no magnetic study stores no details
+            return {"details": None}
+        return {"details": got["value"]}
+    return gui_related.moments(path, inside=lambda f: filekind.rel_inside(st, f), stored=stored)
+
+
 def _cached_payload(st, path: Path, frame: int = -1) -> Dict[str, Any]:
-    """A file's structure payload through the parse cache (as /api/structure gave it)."""
+    """A file's structure payload through the parse cache (as /api/structure gave it, its document meta too: the
+    two share the cache key, so a payload cached here first is what /api/structure serves)."""
     key = gui_cache.file_key(path, ("structure", frame) + structures.companion_stamp(path))
     data = st.parse_cache.get(key)
     if data is None:
         data = _read_structure(st, path, frame)
         data["path"] = st.rel(path)
         data["file"] = {"mtime_ns": str(key[1]), "size": key[2]}
+        meta = _file_meta(path)
+        if meta:
+            data["doc_meta"] = meta
         st.parse_cache.put(key, data, 2 * len(json.dumps(data, default=_json_default)))
         st.ledger.enforce()
     return data
@@ -4064,8 +5063,8 @@ class _SessLike:
         self.atoms, self.name, self.symprec, self.rev = atoms, name, symprec, 0
         self.doc_meta = doc_meta or {}
 
-    def cif_text(self, mode: str = "p1") -> str:
-        return editor.EditSession.cif_text(self, mode)
+    def cif_text(self, mode: str = "p1", block: Optional[str] = None, labels=None) -> str:
+        return editor.EditSession.cif_text(self, mode, block=block, labels=labels)
 
 
 EXPORT_FORMATS = {"cif": "chemical/x-cif", "poscar": "text/plain", "xyz": "chemical/x-xyz", "extxyz": "chemical/x-xyz"}
@@ -4088,9 +5087,11 @@ def _export_route(handler, body: Dict[str, Any]):
     if src.kind == "session":
         sess = st.sessions.get(str(body["source"]["session"]))
         with sess.lock:
-            data = saving.render(sess, rfmt, mode)
+            data = saving.render(sess, rfmt, mode, **(saving.cif_names(sess) if fmt == "cif" else {}))
     else:
-        data = saving.render(_SessLike(src.atoms, src.name), rfmt, mode)
+        like = _SessLike(src.atoms, src.name)
+        site = (getattr(src, "payload", None) or {}).get("site_labels")      # the file's, as the Atoms table shows them
+        data = saving.render(like, rfmt, mode, **(saving.cif_names(like, site) if fmt == "cif" else {}))
     return handler._send(200, data, EXPORT_FORMATS[fmt] + "; charset=utf-8",
                          {"Cache-Control": "no-store", "Content-Disposition": "attachment"})
 
@@ -4135,15 +5136,8 @@ def _supercell_matrix(params):
 
 
 def _supercell_estimate(src, params):
-    import numpy as np
-    m = _supercell_matrix(params)
-    if not all(src.atoms.pbc):          # a slab or polymer: along its periodic directions (or at a vacuum spacing)
-        builders.check_supercell(m, src.atoms.pbc, params.get("vacuum"))
-    det = int(round(np.linalg.det(m)))
-    n = det * len(src.atoms)
-    if n > MAX_BUILD_ATOMS:
-        raise ValueError(f"This makes {n:,} atoms; builds stop at {MAX_BUILD_ATOMS:,}")
-    return {"n": n, "cell": (m @ src.atoms.cell.array).tolist(), "det": det}
+    from mace.builder import cell          # the one body of each estimate (BUILDER PB-X1b X1b-08)
+    return cell._supercell_estimate(**_source_arrays(src), **BUILD_KINDS["supercell"].args(src, params))
 
 
 def _supercell_title(src, params):
@@ -4162,20 +5156,8 @@ def _slab_args(src, params):
 
 
 def _slab_estimate(src, params):
-    import numpy as np
-    if not all(src.atoms.pbc):
-        raise ValueError("Slabs are cut from 3D bulk cells")
-    a = _slab_args(src, params)
-    if not 1 <= a["layers"] <= 200:
-        raise ValueError("layers: 1 to 200")
-    if not 0 <= a["vacuum"] <= 200:
-        raise ValueError("vacuum: 0 to 200 Å")
-    t = builders.slab_terminations(src.atoms.cell.array, src.atoms.get_scaled_positions(), src.atoms.numbers, a["hkl"])
-    per_plane = t["atoms_per_cell"] / max(1, t["period"])
-    n = int(round(per_plane * (a["layers"] + (t["period"] if a["symmetric"] else 0))))
-    if n > MAX_BUILD_ATOMS:
-        raise ValueError(f"This makes about {n:,} atoms; builds stop at {MAX_BUILD_ATOMS:,}")
-    return {"n": n, "terminations": t["terminations"], "spacing": t["spacing"]}
+    from mace.builder import cell          # the one body (X1b-08); a non-3D source is refused before the args
+    return cell._slab_estimate(**_source_arrays(src), **(_slab_args(src, params) if all(src.atoms.pbc) else {}))
 
 
 def _hkl_text(hkl):
@@ -4206,52 +5188,33 @@ def _defect_args(src, params):
 
 
 def _defect_estimate(src, params):
-    import numpy as np
-    _need_3d(src, "Defect supercells")
-    a = _defect_args(src, params)
-    m = np.asarray(a["matrix"])
-    det = int(round(np.linalg.det(m)))
-    n = det * len(src.atoms) + {"vacancy": -1, "interstitial": 1}.get(a["kind"], 0)
-    if n > MAX_BUILD_ATOMS:
-        raise ValueError(f"This makes {n:,} atoms; builds stop at {MAX_BUILD_ATOMS:,}")
-    return {"n": n, "cell": (m @ src.atoms.cell.array).tolist(), "det": det,
-            "nearest_image": builders._shortest(m @ src.atoms.cell.array)}
+    from mace.builder import cell          # the one body (X1b-08); a non-3D source is refused before the args
+    return cell._defect_estimate(**_source_arrays(src), **(_defect_args(src, params) if all(src.atoms.pbc) else {}))
 
 
 def _standardize_estimate(src, params):
-    import spglib
-    _need_3d(src, "Cell transforms")
-    kind = str(params.get("kind") or "primitive")
-    if kind not in ("primitive", "conventional", "niggli"):
-        raise ValueError("kind is primitive, conventional or niggli")
-    if kind == "niggli":
-        return {"n": len(src.atoms)}
-    symprec = editor.check_symprec(params.get("symprec", 1e-3))
-    a = src.atoms
-    res = compute.GATE.run(None, lambda: spglib.standardize_cell((a.cell.array, a.get_scaled_positions(), a.numbers),
-                                                               to_primitive=kind == "primitive", symprec=symprec))
-    if res is None:
-        raise ValueError(f"Couldn't standardize this cell at {symprec:g} Å")
-    return {"n": len(res[2]), "cell": __import__("numpy").asarray(res[0]).tolist()}
+    # the one body (X1b-08), spglib inside the gate as before; the raw values, as the body checks the kind
+    # before the tolerance (which a Niggli cell ignores), where BUILD_KINDS' args check the tolerance first
+    from mace.builder import cell
+    return compute.GATE.run(None, lambda: cell._standardize_estimate(
+        **_source_arrays(src), kind=params.get("kind"), symprec=params.get("symprec", 1e-3),
+        setting=params.get("setting") or "standard"))
 
 
 def _symmetrize_estimate(src, params):
-    import spglib
-    _need_3d(src, "Space groups")
-    symprec = editor.check_symprec(params.get("symprec", 1e-3))
-    a = src.atoms
-    res = compute.GATE.run(None, lambda: spglib.standardize_cell((a.cell.array, a.get_scaled_positions(), a.numbers),
-                                                               to_primitive=False, symprec=symprec))
-    if res is None:
-        raise ValueError(f"spglib found no symmetry at {symprec:g} Å; try a larger tolerance")
-    return {"n": len(res[2]), "cell": __import__("numpy").asarray(res[0]).tolist()}
+    from mace.builder import cell          # the one body (X1b-08), spglib inside the gate as before
+    return compute.GATE.run(None, lambda: cell._symmetrize_estimate(
+        **_source_arrays(src), **(BUILD_KINDS["symmetrize"].args(src, params) if all(src.atoms.pbc) else {})))
 
 
 BUILD_KINDS: Dict[str, BuildKind] = {
     "standardize": BuildKind("standardize", _standardize_estimate,
                              lambda src, params: {"kind": str(params.get("kind") or "primitive"),
-                                                  "symprec": editor.check_symprec(params.get("symprec", 1e-3))},
-                             lambda src, params: f"Transform {src.label} to {str(params.get('kind') or 'primitive').title()}"),
+                                                  "symprec": editor.check_symprec(params.get("symprec", 1e-3)),
+                                                  "setting": str(params.get("setting") or "standard")},
+                             lambda src, params: f"Transform {src.label} to " + (
+                                 f"setting {params.get('setting') or 'standard'}" if params.get("kind") == "setting"
+                                 else str(params.get('kind') or 'primitive').title())),
     "symmetrize": BuildKind("symmetrize", _symmetrize_estimate,
                             lambda src, params: {"symprec": editor.check_symprec(params.get("symprec", 1e-3))},
                             lambda src, params: f"Symmetrize {src.label}"),
@@ -4287,7 +5250,8 @@ def _built_payload(raw, name: str, sym) -> Dict[str, Any]:
 def _built_symmetry(raw, src) -> Dict[str, Any]:
     n = len(raw["numbers"])
     if not all(raw.get("pbc", (True, True, True))):
-        return {"available": False, "note": "spglib space groups are for 3D cells"}
+        return {"available": False, "note": "Space groups apply to 3D cells. A slab has a layer group, a chain a rod group, "
+                                             "a molecule a point group."}
     if n > SYMM_MAX:
         parent = (src.payload or {}).get("symmetry") if src.payload else None
         group = parent.get("international") if parent and parent.get("available") else None
@@ -4297,7 +5261,7 @@ def _built_symmetry(raw, src) -> Dict[str, Any]:
     return structures._gated_symmetry(raw["cell"], raw["frac"], raw["numbers"], raw.get("pbc", (True, True, True)))
 
 
-def _provenance(st, src, kind: str, params: Dict[str, Any], label: str) -> Dict[str, Any]:
+def _provenance(st, src, kind: str, params: Dict[str, Any], label: str, record=None) -> Dict[str, Any]:
     prov = {"parent": src.label, "op": kind, "params": params, "label": label}
     if src.kind == "path" and src.payload and src.payload.get("path"):
         prov["parent"] = src.payload["path"]
@@ -4305,17 +5269,20 @@ def _provenance(st, src, kind: str, params: Dict[str, Any], label: str) -> Dict[
             prov["parent_sha256"] = gui_cache.sha256_file(st.resolve(src.payload["path"]))
         except (PermissionError, FileNotFoundError):
             pass
+    if record is not None:              # a build through /api/builder/run only (BK85)
+        prov["build"] = record.to_dict()
     return prov
 
 
-def _finish_build(st, raw, src, kind, params, open_as, client) -> Dict[str, Any]:
+def _finish_build(st, raw, src, kind, params, open_as, client, record=None) -> Dict[str, Any]:
     """A builder's arrays -> a new document: a session at once when it is
-    editable (3D, up to editor.MAX_ATOMS), else a held view-only structure."""
+    editable (3D, up to editor.MAX_ATOMS), else a held view-only structure.
+    ``record``: the Builder's BuildRecord, kept as ``provenance.build``."""
     from ase import Atoms
     open_as = open_as or {}
     name = _check_new_name(str(open_as.get("name") or f"{src.name}_{kind}"))
     label = str(open_as.get("label") or f"{kind.title()} of {src.label}")[:120]
-    meta = {"provenance": _provenance(st, src, kind, params, label)}
+    meta = {"provenance": _provenance(st, src, kind, params, label, record=record)}
     hints = open_as.get("hints")
     if isinstance(hints, dict):
         meta["hints"] = _clean_meta({"hints": hints}).get("hints", {})
@@ -4335,6 +5302,8 @@ def _finish_build(st, raw, src, kind, params, open_as, client) -> Dict[str, Any]
             if ri.get("repeats"):        # a supercell repeated along a non-periodic axis: its new period there
                 kept = structures.repeated_info(kept, ri["repeats"], ri.get("spacing") or [None, None, None])
             atoms.info.update(kept)
+        if raw.get("groups"):                # a result's chain and residue names (BK110) stay on its document
+            structures.set_names(atoms, raw["labels"], raw["groups"])
         sess = st.sessions.add(editor.EditSession(atoms, name, float(open_as.get("symprec", 1e-3)), label=label,
                                                   locked=bool(open_as.get("locked", False)), undo_limit=_undo_limit(),
                                                   wrap=bool(open_as.get("wrap", False))))
@@ -4345,6 +5314,9 @@ def _finish_build(st, raw, src, kind, params, open_as, client) -> Dict[str, Any]
         return out
     sym = _built_symmetry(raw, src)
     pl = _built_payload(raw, name, sym)
+    res = structures.residues_payload(raw.get("labels"), raw.get("groups"))
+    if res:
+        pl["residues"] = res
     packed = gui_cache.pack(pl, raw["frac"])
     hid = st.held.put(packed, BYTES_PER_ATOM * n, client, {**meta, "name": name})
     st.ledger.enforce()
@@ -4713,7 +5685,7 @@ def _clean_route(handler, body: Dict[str, Any]):
 
 
 def _clean_provenance(sess, prop: Dict[str, Any]) -> None:
-    """On Accept: the method that ran, its model and license, the training
+    """On Apply: the method that ran, its model and license, the training
     data, the charge and the citation go into the document's provenance (and
     with it the saved CIF's sidecar), never into a deck title; a GFN-FF/ML
     result also marks the document (doc_meta["preopt"])."""

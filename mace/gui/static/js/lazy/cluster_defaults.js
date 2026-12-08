@@ -40,9 +40,28 @@ function render() {
         <button type="button" class="tb-btn-text" data-cd="unset"${dis}>${icon("rotate-ccw")}<span>Unset</span></button></div>
     </div>
     <p class="muted small">Set writes <code>mace site set KEY VALUE</code> into your site.toml (created when absent, its comments kept); Unset removes the line.</p>
+    ${accountRow(dis)}
+    <div class="set-actions"><button type="button" class="tb-btn-text" data-cd="no_account"${dis}>${icon("minus")}<span>No Account Line</span></button>
+      <span class="muted small">Runs <code>mace site set slurm.account ""</code>: job scripts get no <code>#SBATCH -A</code> line and SLURM charges your default account.</span></div>
     ${data.exists ? "" : `<div class="set-actions"><button type="button" class="tb-btn-text" data-cd="init"${dis}>${icon("plus")}<span>Create site.toml</span></button>
       <span class="muted small">Runs <code>mace site --init</code>: every setting commented out, ready to edit.</span></div>`}
     <div class="cd-result" aria-live="polite" data-part="site-result">${last ? resultHtml(last) : ""}</div>`;
+}
+
+// your SLURM accounts here (describe()'s account.choice, the list mace submit asks from): one chooser, in the words of
+// the terminal's question and the Submit dialog's; Use runs mace site set slurm.account NAME (or "" for no line)
+function accountRow(dis) {
+  const { esc, icon } = H;
+  const ch = data.account_choice, cur = data.account || {};
+  if (!ch || !(ch.accounts || []).length) return "";
+  const sel = cur.set ? (cur.value || "") : ch.proposal;
+  const opts = ch.accounts.map((a) => { const tags = [a.default && "your SLURM default", a.open && "open"].filter(Boolean);
+    return `<option value="${esc(a.name)}"${a.name === sel ? " selected" : ""}>${esc(a.name)}${tags.length ? ` (${esc(tags.join(", "))})` : ""}</option>`; }).join("")
+    + `<option value=""${sel === "" ? " selected" : ""}>${esc(ch.none)}</option>`;
+  return `<div class="set-actions" role="group" aria-label="Your SLURM account" data-part="account-choice">
+      <label class="f" for="cd-acct">Account<select class="field mono" id="cd-acct"${dis}>${opts}</select></label>
+      <button type="button" class="tb-btn-text" data-cd="account"${dis}>${icon("check")}<span>Use This Account</span></button>
+      <span class="muted small">${ch.ask ? "You have more than one SLURM account here. Which should your job scripts name? " : ""}Runs <code>mace site set slurm.account NAME</code>.</span></div>`;
 }
 
 function resultHtml(r) {
@@ -53,7 +72,12 @@ function resultHtml(r) {
 
 async function edit(action) {
   if (busy || !data || data.network) return;
-  const key = (host.querySelector("#cd-key") || {}).value || "", value = (host.querySelector("#cd-value") || {}).value || "";
+  let key = (host.querySelector("#cd-key") || {}).value || "", value = (host.querySelector("#cd-value") || {}).value || "";
+  if (action === "account") {           // the chooser: a name, or "" for no account line
+    value = (host.querySelector("#cd-acct") || {}).value || "";
+    key = "slurm.account";
+    action = value ? "set" : "no_account";
+  }
   busy = true; render();
   try {
     const r = await H.api("site/edit", { body: { action, key: key.trim(), value: value.trim(), root_gen: data.root_gen } });
@@ -61,7 +85,7 @@ async function edit(action) {
     data = r.settings || data;
     H.toast(r.ok ? `${r.command}: done` : `${r.command}: refused`, r.ok ? "success" : "error");
   } catch (e) {
-    last = { ok: false, command: action === "init" ? "mace site --init" : `mace site ${action} ${key.trim()}`, code: "-", output: e.message };
+    last = { ok: false, command: action === "init" ? "mace site --init" : action === "no_account" ? "mace site set slurm.account ''" : `mace site ${action} ${key.trim()}`, code: "-", output: e.message };
     H.toast(e.message, "error");
   } finally {
     busy = false;

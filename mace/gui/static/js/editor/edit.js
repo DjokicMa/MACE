@@ -159,8 +159,10 @@ export function createEditing(E, S) {
     return body;
   }
   function openBlock(ed) {
+    // a document opened through Read as… opens its session in the same reading (PB-SYM b2)
+    const ra = ed.structure && ed.structure.source && ed.structure.source.read_as;
     return { path: ed.path, frame: ed.frame, locked: ed.symMode === "sym", symprec: ed.symprec,
-      expected: ed.diskStamp, wrap: S.setting("wrapIntoCell") !== false };
+      expected: ed.diskStamp, wrap: S.setting("wrapIntoCell") !== false, cif_setting: ra ? ra.value : undefined };
   }
   /** A request that needs the session but makes no edit (Clean, Save, …): opens it first if needed. */
   function ensureSession(ed) {

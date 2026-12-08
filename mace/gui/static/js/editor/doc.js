@@ -72,17 +72,29 @@ export class EditorDoc {
     return "";
   }
   /** What the user sees now: kept with the row (undo, redo and jump put it back). */
-  snapNow() { return { selection: [...this.selection], measurements: this.measurements.map((m) => ({ ...m, atoms: m.atoms.map((a) => ({ ...a })) })) }; }
+  snapNow() { return { selection: [...this.selection], measurements: this.measurements.map((m) => ({ ...m, atoms: m.atoms.map((a) => ({ ...a })) })),
+    bonds: [...this.bondOverrides] }; }
   restore(snap) {
     if (!snap) return false;
     this.selection = new Set(snap.selection.filter((i) => i < this.n));
     this.measurements = snap.measurements.map((m) => ({ ...m, atoms: m.atoms.map((a) => ({ ...a })) }));
+    if (snap.bonds) this.bondOverrides = new Map(snap.bonds);
     return true;
   }
-  /** Remap selection and measurements after an edit (index_map: old -> new or null). */
+  /** Remap selection, measurements and the Bond tool's overrides after an edit (index_map: old -> new or null). */
   remap(indexMap) {
-    if (indexMap === null) { this.selection.clear(); this.measurements.forEach((m) => { m.invalid = true; }); return; }
+    if (indexMap === null) { this.selection.clear(); this.measurements.forEach((m) => { m.invalid = true; }); this.bondOverrides.clear(); return; }
     if (!indexMap) return;
+    // "i-j:dx,dy,dz" with i <= j (tools.js's key): both atoms renumbered, the pair kept in that order
+    const bonds = new Map();
+    for (const [key, how] of this.bondOverrides) {
+      const [pair, off] = key.split(":"), [i, j] = pair.split("-").map(Number);
+      const a = indexMap[i], b = indexMap[j];
+      if (a === null || a === undefined || b === null || b === undefined) continue;
+      const d = off.split(",").map(Number);
+      bonds.set(a <= b ? `${a}-${b}:${off}` : `${b}-${a}:${d.map((v) => -v).join(",")}`, how);
+    }
+    this.bondOverrides = bonds;
     const sel = new Set();
     for (const i of this.selection) { const j = indexMap[i]; if (j !== null && j !== undefined) sel.add(j); }
     this.selection = sel;

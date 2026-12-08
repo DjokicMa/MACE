@@ -379,7 +379,7 @@ def get_route(handler, route, query):
             st.ledger.enforce()
             return {**res, "path": st.rel(p)}
         t = st.tasks.submit("orbitals", f"Orbitals of {p.name}", "orbitals.index",
-                            {"path": str(p), "k": k, "root": str(st.root)}, client=client, finish=finish, quiet=True)
+                            {"path": str(p), "k": k, "root": str(st.root)}, client=client, finish=finish)
         return gui_tasks.answer(handler, st.tasks, t, float(q("wait", "0.3")))
     # orbitals/grid
     r = _req_of(q)

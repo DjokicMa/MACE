@@ -372,13 +372,15 @@ def _api(port: int, prefix: str, token: str, route: str, body: Optional[Dict[str
 
 
 def find_lingering(root: Path) -> Optional[Dict[str, Any]]:
-    """A lingering managed server on this node for this folder, whose token answers."""
+    """A lingering managed server on this node for this folder, whose token answers: one that serves it now
+    (``root``, which Open Folder moves) first, else one started there (``start_root``)."""
     d = state_dir()
     try:
         files = sorted(d.glob(f"managed-{short_host()}-*.json"))
     except OSError:
         return None
     want = os.path.realpath(str(root))
+    by_start = None
     for f in files:
         try:
             info = json.loads(f.read_text())
@@ -387,12 +389,16 @@ def find_lingering(root: Path) -> Optional[Dict[str, Any]]:
             pid, port = int(info["pid"]), int(info["port"])
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        if not _pid_alive(pid) or os.path.realpath(str(info.get("root", ""))) != want:
+        now = os.path.realpath(str(info.get("root", ""))) == want
+        start = os.path.realpath(str(info.get("start_root") or info.get("root", ""))) == want
+        if not _pid_alive(pid) or not (now or (start and by_start is None)):
             continue
         if _api(port, info["prefix"], info["token"], "info") is None:
             continue
-        return info
-    return None
+        if now:
+            return info
+        by_start = info
+    return by_start
 
 
 def _pipe(a: socket.socket, b: socket.socket) -> None:

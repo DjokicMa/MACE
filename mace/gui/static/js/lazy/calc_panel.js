@@ -55,10 +55,12 @@ export function open(H) {
     </div>
     <div data-k="md" hidden>
       <label class="bld-row"><span>Ensemble</span><select data-k="ensemble" aria-label="Ensemble"><option value="nvt">NVT (Langevin)</option><option value="nve">NVE (Velocity Verlet)</option><option value="npt">NPT (Berendsen)</option></select></label>
-      <label class="bld-row"><span>Temperature (K)</span><input type="number" min="0" step="10" value="300" data-k="temperature" aria-label="Temperature (K)"></label>
+      <label class="bld-row"><span>Temperature (K)</span><input type="number" min="0" step="10" value="298.15" data-k="temperature" aria-label="Temperature (K)"></label>
       <label class="bld-row"><span>Time step (fs)</span><input type="number" min="0.1" step="0.1" value="1" data-k="timestep" aria-label="Time step (fs)"></label>
       <label class="bld-row"><span>Steps</span><input type="number" min="1" step="100" value="1000" data-k="md_steps" aria-label="MD steps"></label>
       <label class="bld-row" data-k="pressure-row" hidden><span>Pressure (bar)</span><input type="number" step="1" value="1.01325" data-k="pressure" aria-label="Pressure (bar)"></label>
+      <label class="bld-row" data-k="taut-row" data-tier="advanced" hidden><span>Temperature coupling (fs)</span><input type="number" min="0.1" step="10" value="100" data-k="taut" aria-label="NPT temperature coupling time (fs)"></label>
+      <label class="bld-row" data-k="taup-row" data-tier="advanced" hidden><span>Pressure coupling (fs)</span><input type="number" min="0.1" step="100" value="1000" data-k="taup" aria-label="NPT pressure coupling time (fs)"></label>
       <label class="bld-row" data-tier="advanced"><span>Friction (1/fs)</span><input type="number" min="0.0001" step="0.001" value="0.01" data-k="friction" aria-label="Friction (1/fs)"></label>
       <label class="bld-row" data-tier="advanced"><span>Save every (steps)</span><input type="number" min="1" step="1" value="10" data-k="interval" aria-label="Save every (steps)"></label>
       <label class="bld-row" data-tier="advanced"><span>Random seed</span><input type="number" step="1" data-k="seed" aria-label="Random seed" placeholder="random"></label>
@@ -169,7 +171,7 @@ export function open(H) {
   function taskChanged() {
     const t = q("task").value;
     for (const k of ["opt", "freq", "md"]) q(k).hidden = t !== k;
-    q("pressure-row").hidden = q("ensemble").value !== "npt";
+    for (const k of ["pressure-row", "taut-row", "taup-row"]) q(k).hidden = q("ensemble").value !== "npt";
   }
 
   const num = (k) => { const v = q(k).value.trim(); return v === "" ? undefined : Number(v); };
@@ -187,7 +189,8 @@ export function open(H) {
       keep_symmetry: q("keep_symmetry").checked, optimizer: q("optimizer").value });
     if (task === "freq") Object.assign(body, { displacement: num("displacement"), temperature: num("ftemp") });
     if (task === "md") Object.assign(body, { ensemble: q("ensemble").value, temperature: num("temperature"), timestep: num("timestep"),
-      md_steps: num("md_steps"), friction: num("friction"), interval: num("interval"), pressure: num("pressure"), seed: num("seed") });
+      md_steps: num("md_steps"), friction: num("friction"), interval: num("interval"), pressure: num("pressure"),
+      taut: num("taut"), taup: num("taup"), seed: num("seed") });
     const o = {};
     if (b.name === "xtb") o.engine = q("engine").value;
     if (b.name === "dftb") { if (q("skf_dir").value.trim()) o.skf_dir = q("skf_dir").value.trim(); if (q("kpts").value.trim()) o.kpts = q("kpts").value.trim(); }
@@ -268,9 +271,12 @@ export function open(H) {
     if (r.thermo && r.thermo.zpe_eV != null) {
       rows.push(["ZPE", `${r.thermo.zpe_eV.toFixed(4)} eV`]);
       if (r.thermo.vib_free_energy_eV != null) rows.push([`F vib (${r.thermo.temperature_K} K)`, `${r.thermo.vib_free_energy_eV.toFixed(4)} eV`]);
+      // a structure not at a minimum: the values' own note under them (the run's warning, not repeated below)
+      if (rep.thermo_note) rows.push(["", rep.thermo_note, "thermo-note"]);
     }
     if (r.md) rows.push(["MD", `${r.md.steps_done} steps, ⟨T⟩ ${r.md.mean_temperature_K != null ? r.md.mean_temperature_K.toFixed(1) : "?"} K, drift ${r.md.etot_drift_eV != null ? r.md.etot_drift_eV.toFixed(4) : "?"} eV`]);
-    if (rows.length) out.push(`<table class="calc-table"><tbody>${rows.map(([k, v]) => `<tr><th scope="row" style="text-align:left;padding-right:8px">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`);
+    if (rows.length) out.push(`<table class="calc-table"><tbody>${rows.map(([k, v, dk]) => (dk ? `<tr data-k="${dk}"><td colspan="2" class="insp-hint warn">${esc(v)}</td></tr>`
+      : `<tr><th scope="row" style="text-align:left;padding-right:8px">${esc(k)}</th><td>${esc(v)}</td></tr>`)).join("")}</tbody></table>`);
     if (r.frequencies_cm1) {
       const f = r.frequencies_cm1;
       out.push(`<details><summary>${f.length} frequencies (cm⁻¹)</summary><p class="num" style="white-space:normal">${f.map((x) => (x < 0 ? `${Math.abs(x).toFixed(1)}i` : x.toFixed(1))).join(", ")}</p></details>`);
@@ -282,7 +288,7 @@ export function open(H) {
       out.push(`<details><summary>Every atom</summary><p class="num" style="white-space:normal">${r.charges.map((x, i) => `${esc((r.symbols || [])[i] || "")}${i + 1} ${x >= 0 ? "+" : ""}${x.toFixed(4)}`).join(", ")}</p></details>`);
     }
     if (rep.license_note) out.push(`<p class="warn" data-k="license-note">${esc(rep.license_note)}</p>`);
-    for (const w of (r.warnings || []).concat((rep.typing_warnings || []).map((x) => `UFF typing: ${x}`), rep.charge_spin_warnings || [])) out.push(`<p class="warn">${esc(w)}</p>`);
+    for (const w of (r.warnings || []).filter((x) => x !== rep.thermo_note).concat((rep.typing_warnings || []).map((x) => `UFF typing: ${x}`), rep.charge_spin_warnings || [])) out.push(`<p class="warn">${esc(w)}</p>`);
     if (r.save_error) out.push(`<p class="warn">Save: ${esc(r.save_error)}</p>`);
     if (r.open_error) out.push(`<p class="warn">Open result: ${esc(r.open_error)}</p>`);
     const files = r.files || {};
@@ -291,7 +297,7 @@ export function open(H) {
     }
     if (r.calc_task === "opt") out.push(`<p class="insp-hint">A force-field/ML geometry: run a CRYSTAL OPT from it before SP, FREQ, BAND or DOSS.</p>`);
     const prov = r.provenance || {};
-    if ((prov.citation || []).length) out.push(`<p class="insp-hint">Cite: ${esc(prov.citation[0].text)}${prov.citation.length > 1 ? " …" : ""} <button type="button" class="tb-btn-text" data-k="copy-cite">Copy citation</button></p>`);
+    if ((prov.citation || []).length) out.push(`<p class="insp-hint">Cite: ${esc(prov.citation[0].text)}${prov.citation.length > 1 ? " …" : ""} <button type="button" class="tb-btn-text" data-k="copy-cite">Copy Citation</button></p>`);
     q("result").innerHTML = out.join("");
   }
 

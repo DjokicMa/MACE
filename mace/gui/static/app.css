@@ -41,7 +41,7 @@ h2 { font-size: 18px; margin: 0 0 6px; }
   border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); }
 .kind-chip.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .file-list { overflow: auto; flex: 1; padding: 6px 6px 16px; }
-.folder { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+.folder { font-size: 11px; color: var(--muted);
   padding: 10px 8px 4px; word-break: break-all; }
 .file { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
   padding: 5px 8px; border-radius: 6px; border: 0; background: none; color: var(--text);
@@ -63,6 +63,7 @@ h2 { font-size: 18px; margin: 0 0 6px; }
 .kb.plot-data { box-shadow: 0 0 0 1px var(--k-on); outline: 1px solid var(--accent); outline-offset: 1px; }
 .kb.out-text { background: transparent; color: var(--text-2); border: 1px dashed var(--border-strong); padding: 2px 4px; }
 .kb.joblog, .kb.log, .kb.script, .kb.crystaldata, .kb.wavefunction { background: var(--k-json); }
+.kb.pwi, .kb.lmp { background: var(--k-d12); } .kb.pwo { background: var(--k-out); } .kb.trj, .kb.mcif { background: var(--k-cif); }
 .side-foot { padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
 .main { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
@@ -382,7 +383,10 @@ pre.log { max-height: 220px; overflow: auto; font-size: 11.5px; color: var(--mut
 .rc-stop.bad { color: var(--danger); }
 .rc-stop span { color: var(--text); }
 .rc-acts { display: flex; flex-wrap: wrap; gap: 4px; }
-.rc-kv td:first-child { color: var(--text-2); white-space: nowrap; padding-right: 8px; }
+.rc-kv td:first-child { color: var(--text-2); padding-right: 8px; }
+/* the card's width, never wider: a long label or value wraps inside its cell (the label column: table.kv's 40 %) */
+.rc-kv { table-layout: fixed; width: 100%; }
+.rc-kv td { overflow-wrap: anywhere; }
 .skel-line { height: 10px; margin: 6px 0; border-radius: 4px; background: var(--surface-3, rgba(128,128,128,.18)); }
 .rp-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .rp-tabopts { margin-left: auto; }
@@ -404,3 +408,5 @@ pre.log { max-height: 220px; overflow: auto; font-size: 11.5px; color: var(--mut
 /* 1.1.6: the Rotate tool's button (R) joined the tool group: below 1280px its buttons are a little narrower,
  * so the toolbar still fits the 1024px minimum window and, from 1100px, beside the docked Inspector */
 @media (max-width: 1279.98px) { .toolbar .tb-group[role="radiogroup"] .icon-btn { width: 28px; } }
+/* a 3D view with the keyboard focus (app.js attachViewport): its keys act on it */
+.vp-focus:focus { outline: 2px solid var(--focus); outline-offset: -2px; }

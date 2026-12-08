@@ -7,6 +7,9 @@
 import * as G from "../geom/core.js";
 import * as W from "../geom/client.js";
 import { keepBuilt } from "./shape_cache.js";
+import { onChange as settingChanged } from "../settings.js";
+import * as SA from "./spin_arrows.js";
+import * as SP from "./spin_pattern.js";
 
 const SYNC_LIMIT = 2000;
 
@@ -141,7 +144,7 @@ export function createScene(v, deps) {
   // built in the worker (geom/core.js polyhedra), cached per structure, drawn range and centers: per center
   // element one face mesh and one edge shape. While they are drawn (1.1.6) the structure layer is VESTA's
   // polyhedral style in the chosen atom style: no sticks from a center to its anions (the polyhedron's
-  // edges), the centers small (Inspector › Center Atom: small, hidden or full size), the vertex anions
+  // edges), the centers small (Inspector › Center atom: small, hidden or full size), the vertex anions
   // smaller, and a vertex outside the drawn range a small ball of its own, so every corner of a polyhedron
   // has its atom. Every other bond stays: a spacer cation's (a perovskite's A site), the contacts between
   // neighboring polyhedra (Mg-Si in an olivine), the S-S of pyrite, a carbonate's C-O.
@@ -264,6 +267,9 @@ export function createScene(v, deps) {
     clearPolyhedra();
     const on = deps.setting("showPolyhedra") === true;
     polyState = { on, skipped: false, count: 0, meshes: 0, faces: [] };
+    // switched on for the document drawn just before without them: one refit once they are drawn (kept until then)
+    polyRefit = on && !!s.radii && d.n <= POLY_LIMIT && (polyRefit || (polyWas.doc === vdoc && !polyWas.on));
+    polyWas = { doc: vdoc, on };
     if (!on || !s.radii) return;
     if (d.n > POLY_LIMIT) {
       polyState.skipped = true;
@@ -317,7 +323,7 @@ export function createScene(v, deps) {
         centers: r.centers.map((zz) => G.SYMBOLS[zz]), candidates: r.candidates.map((zz) => G.SYMBOLS[zz]), auto: r.auto.map((zz) => G.SYMBOLS[zz]),
         spacers: r.spacers.map((zz) => G.SYMBOLS[zz]), outside: extra.length, opacity, edges };
     };
-    if (polyCache.key === job.key && polyCache.result) { paint(polyCache.result); return; }
+    if (polyCache.key === job.key && polyCache.result) { paint(polyCache.result); return; }   // draw() refits after it
     const z = zOfBase(s);
     const frac = Float64Array.from(s.frac.flat()), radii = Float32Array.from(s.radii), metal = Uint8Array.from(s.metal.map(Number));
     const v0 = version;
@@ -340,7 +346,22 @@ export function createScene(v, deps) {
       paint(r);
       v.render();
       document.dispatchEvent(new CustomEvent("mace-polyhedra", { detail: { count: r.count } }));
+      // polyhedra just switched on reach past the atoms (an octahedron round a corner atom): the camera takes them in
+      if (polyRefit) { polyRefit = false; refitPolyhedra(s, d, opts); }
     }).catch((e) => console.error("polyhedra:", e.message));
+  }
+  /* Show Polyhedra (on for a document that drew without them): the camera refits once their faces are drawn, so
+   * what reaches past the atoms shows (the untouched default view is fitted again, a turned view zooms out). */
+  let polyWas = { doc: null, on: false }, polyRefit = false;
+  function polyPoints() {
+    const g = polyDrawn, pts = [];
+    if (!g) return pts;
+    for (const m of g.meshes) for (let k = 0; k < m.pos.length; k += 3) pts.push([m.pos[k], m.pos[k + 1], m.pos[k + 2]]);
+    for (const a of g.extra) pts.push([a.x, a.y, a.z]);
+    return pts;
+  }
+  function refitPolyhedra(s, d, opts) {
+    if (deps.refit) deps.refit(s, d, { ...opts, extra: polyPoints() });
   }
   /** A polyhedron's edge color: its face color darkened (SVG export too). */
   function polyEdgeColor(hex) {
@@ -390,8 +411,10 @@ export function createScene(v, deps) {
     v.removeAllModels(); v.removeAllShapes(); v.removeAllLabels();
     Object.keys(layer).forEach((k) => { layer[k] = null; });
     shapes = { cell: [], measure: [], ghost: [] }; labels = { atoms: [], measure: [], hover: [] };
+    spinShapes = []; spinRing = null; spinGhost = null; spinDrawn = [];     // removed with every model and shape above
     performance.mark("vp:draw:start");
     disp = G.displayList(s, opts.range, opts.boundary);
+    if (opts.hide) disp = opts.hide(disp);      // the atoms the shell hides from the drawing (Biomolecule › Show)
     // atoms outside the range bonded to drawn ones (VESTA): one shell, or whole discrete molecules
     bonded = null;
     if (opts.bondedOutside && opts.bondedOutside !== "off" && s.cell && s.frac) {
@@ -423,7 +446,7 @@ export function createScene(v, deps) {
       polyRadii(s, disp);             // after the pairs: an anion they keep (polyLook.keep) is drawn
       buildStructure(s, disp, pairs, opts);
       ghosted = null;
-      if (preview && preview.dimStructure) restyle("all");
+      if (dimmed()) restyle("all");
       if (late) { v.render(); return; }
     };
     if (bondsWanted) {
@@ -445,13 +468,33 @@ export function createScene(v, deps) {
     const rangeKey = JSON.stringify(opts.box || opts.range || null);
     const rangeChanged = !!view && (lastRange.doc === doc || lastRange.s === s) && lastRange.key !== rangeKey;
     lastRange = { doc, s, key: rangeKey };
-    if (view) v.setView(view); else deps.fit(s, disp, opts);
+    if (view) v.setView(view); else deps.fit(s, disp, fitOpts(s, disp, opts));
     if (rangeChanged && deps.refit) deps.refit(s, disp, opts);
+    if (polyRefit && polyDrawn && view) { polyRefit = false; refitPolyhedra(s, disp, opts); }
+    syncSpins(doc);
     v.render();
     performance.mark("vp:draw:end");
     performance.measure("vp:draw", "vp:draw:start", "vp:draw:end");
     document.dispatchEvent(new CustomEvent("mace-scene", { detail: { n: disp.n, lod } }));
   }
+  /* A structure with chain and residue names (a protein in its crystal's cell, 18 × 117 × 22 Å for 1P9I) is fitted to
+   * its atoms: no cell corners in the fit, the atoms' own box (fractional) as the drawn box, so the view is centered
+   * on them. Any other structure keeps the cell's fit. */
+  function fitOpts(s, d, opts) {
+    const r = s.residues;
+    if (!(r && Array.isArray(r.of) && s.numbers && r.of.length === s.numbers.length) || !s.cell || !d.n) return opts;
+    const o = s.origin || [0, 0, 0], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < d.n; k++) {
+      const f = G.fracOf(s.cell, [d.cart[3 * k] - o[0], d.cart[3 * k + 1] - o[1], d.cart[3 * k + 2] - o[2]]);
+      for (let j = 0; j < 3; j++) { if (f[j] < lo[j]) lo[j] = f[j]; if (f[j] > hi[j]) hi[j] = f[j]; }
+    }
+    return { ...opts, cell: false, box: { lo, hi } };
+  }
+  // Orthographic / Perspective (the projection setting; shell.js gives the viewer the new projection in its own
+  // listener): the camera refits after that, so a perspective view is not larger than the view
+  settingChanged((k) => {
+    if (k === "projection") queueMicrotask(() => { if (vdoc && disp && deps.refit) deps.refit(vdoc.structure, disp, fitOpts(vdoc.structure, disp, deps.opts())); });
+  });
   function sceneRadius(s, opts) {
     const c = G.boxCorners(s, opts.box || { lo: [0, 0, 0], hi: opts.range });
     return 0.5 * G.norm3(G.sub3(c[7], c[0])) + 2;
@@ -625,9 +668,11 @@ export function createScene(v, deps) {
     v.render();
   }
   let ghosted = null;
+  // the structure drawn as a ghost: a preview over it (Clean), or the spin layer's magnetic cell of another size
+  function dimmed() { return !!(preview && preview.dimStructure) || spinDim; }
   function restyle(set) {
     // "all": the whole structure as a ghost (a Clean proposal is drawn over it)
-    if (!set && preview && preview.dimStructure) set = "all";
+    if (!set && dimmed()) set = "all";
     const key = set === "all" ? "all" : set ? [...set].sort().join(",") : "";
     if (key === (ghosted || "") || !layer.structure) return;
     const opts = deps.opts(), st = styleObj(opts.style, !!pairs, lod);
@@ -655,6 +700,143 @@ export function createScene(v, deps) {
     v.render();
   }
 
+  /* ---------------------------------------------------------------- spin arrows (MAG-SPEC §4.5) */
+  /* A second overlay, kept per document and drawn again by every draw() (a theme or color change redraws through
+   * it), independent of the preview: a Builder preview shown and cleared leaves it. spec = {from, arrows: [{atom |
+   * cart, sign, size (0..1 of the largest moment; null: the sign only), mark}], ghost, legend: {title, lines}}. An
+   * up arrow runs along the cell's c axis (z for a molecule), centered on the atom, 1.8 Å long or the drawn atom's
+   * diameter and 0.7 Å when that is longer (head and tail outside the atom in every style), up to 1.2/0.7 of that by
+   * size; a "changed" site gets the warning halo. Never picked; no animation. */
+  const spinSpecs = new WeakMap();
+  // spinGhost: a magnetic cell of another size as ghost atoms (spec.ghost: {symbols, cart, cell}), the structure dimmed
+  let spinShapes = [], spinRing = null, spinGhost = null, spinDim = false, spinDrawn = [];
+  const spinLegend = document.createElement("div");
+  spinLegend.className = "vp-spin-arrows";
+  spinLegend.setAttribute("role", "note");
+  spinLegend.hidden = true;
+  // beside the axis triad (lower left, 80 px), clear of the Magnetic style's scale (lower right)
+  spinLegend.style.cssText = "position:absolute;left:calc(var(--s-3) + 88px);bottom:var(--s-3);z-index:3;max-width:calc(100% - 248px);"
+    + "padding:var(--s-1) var(--s-2);border-radius:var(--r-sm);background:var(--chip-bg);color:var(--text);border:1px solid var(--border);"
+    + "font:500 var(--fs-xs) var(--font-sans);pointer-events:auto;";
+  wrap.appendChild(spinLegend);
+  function clearSpinDrawing() {
+    spinShapes.splice(0).forEach((x) => v.removeShape(x));
+    if (spinRing) { v.removeModel(spinRing); spinRing = null; }
+    if (spinGhost) { v.removeModel(spinGhost); spinGhost = null; }
+    spinDrawn = [];
+  }
+  /** The magnetic cell of a spec's ghost: its atoms at the ghost opacity and its edges dashed, as a preview's. */
+  function drawSpinGhost(g) {
+    const atoms = g.cart.map((c, i) => ({ elem: g.symbols[i], x: c[0], y: c[1], z: c[2], bonds: [], index: i, serial: i + 1 }));
+    if (atoms.length) {
+      const m = v.addModel();
+      m.addAtoms(atoms);
+      m.setStyle({}, { sphere: { scale: M.sphereScale(!!pairs), colorscheme: M.styleFor("ballstick", true).sphere.colorscheme,
+        opacity: Number(M.cssVar("--ghost-opacity")) || 0.3 } });
+      spinGhost = m;
+    }
+    const C = g.cell;
+    if (!Array.isArray(C) || C.some((r) => !Array.isArray(r))) return;
+    const corners = [[0, 0, 0], C[0], C[1], C[2], G.add3(C[0], C[1]), G.add3(C[0], C[2]), G.add3(C[1], C[2]), G.add3(G.add3(C[0], C[1]), C[2])];
+    for (const [a, b] of [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 4], [2, 6], [3, 5], [3, 6], [4, 7], [5, 7], [6, 7]]) {
+      spinShapes.push(v.addCylinder({ start: xyz(corners[a]), end: xyz(corners[b]), radius: 0.035, color: css("--preview-cell"),
+        dashed: true, dashLength: 0.3, gapLength: 0.2, fromCap: 1, toCap: 1 }));
+    }
+  }
+  function showSpinLegend(legend) {
+    const lines = legend ? (legend.lines || []).filter(Boolean) : [];
+    spinLegend.hidden = !lines.length;
+    if (!lines.length) { spinLegend.replaceChildren(); return; }
+    const parts = [];
+    if (legend.title) {
+      const t = document.createElement("div");
+      for (const [glyph, word, token] of [["↑", "up", "--spin-atom-up"], ["↓", "down", "--spin-atom-down"]]) {
+        const g = document.createElement("span");
+        g.textContent = glyph;
+        g.style.color = `var(${token})`;
+        g.style.fontWeight = "700";
+        t.append(g, ` ${word}   `);
+      }
+      parts.push(t);
+    }
+    for (const line of lines) { const p = document.createElement("div"); p.textContent = line; parts.push(p); }
+    spinLegend.replaceChildren(...parts);
+  }
+  function drawSpins(doc) {
+    clearSpinDrawing();
+    const spec = doc && doc === vdoc ? spinSpecs.get(doc) : null;
+    showSpinLegend(spec ? spec.legend : null);
+    const dim = !!(spec && spec.ghost && disp);
+    if (dim !== spinDim) { spinDim = dim; ghosted = "__"; restyle(dim ? "all" : null); }
+    if (dim) drawSpinGhost(spec.ghost);
+    if (!spec || !disp || !spec.arrows || !spec.arrows.length) return;
+    const s = doc.structure, periodic = s.pbc && s.pbc.some(Boolean) && s.cell;
+    const c3 = periodic ? s.cell[2] : [0, 0, 1], n3 = G.norm3(c3) || 1, u = G.scale3(c3, 1 / n3);
+    const style = deps.opts().style;
+    const one = (a, at, k) => {
+      // the length: 1.8 Å, or the drawn atom's diameter and 0.7 Å when that is longer, so the head and the tail stand
+      // outside the atom in every style; a size makes it up to 1.2/0.7 of that (the smallest moment keeps the length)
+      const f = a.size === null || a.size === undefined ? 1 : (0.7 + 0.5 * Math.min(1, Math.abs(a.size))) / 0.7;
+      const r = k >= 0 ? drawnR[k] : a.el ? atomRadius(a.el, style, drawBonds) : 0;
+      const half = Math.max(0.9, r + 0.35) * f;
+      const h = G.scale3(u, half * (a.sign > 0 ? 1 : -1)), start = G.sub3(at, h), end = G.add3(at, h);
+      const token = a.sign > 0 ? "--spin-atom-up" : "--spin-atom-down";
+      spinShapes.push(v.addArrow({ start: xyz(start), end: xyz(end), radius: 0.09, radiusRatio: 2.2, mid: 0.7, color: css(token) }));
+      spinDrawn.push({ atom: a.atom === undefined ? null : a.atom, sign: a.sign > 0 ? 1 : -1, token, start, end, mark: a.mark || "",
+        image: k >= 0 && !!disp.image[k], ghost: k < 0 && !!spec.ghost, center: [...at], radius: r, k });
+    };
+    const byAtom = new Map();
+    for (const a of spec.arrows) {
+      if (!a.sign) continue;
+      if (a.cart) one(a, a.cart, -1); else byAtom.set(a.atom, a);
+    }
+    const ring = [];
+    for (let k = 0; k < disp.n; k++) {
+      const a = byAtom.get(disp.base[k]);
+      if (!a) continue;
+      one(a, [disp.cart[3 * k], disp.cart[3 * k + 1], disp.cart[3 * k + 2]], k);
+      if (a.mark === "changed" && !disp.image[k]) ring.push(k);
+    }
+    if (ring.length) spinRing = shellModel(ring, css("--warning"), 1.35, 0.45);
+  }
+  /** Show spin arrows on a document (drawn now when it is the drawn one, and again by every draw). */
+  function setSpins(doc, spec) {
+    if (!doc) return;
+    if (spec) spinSpecs.set(doc, spec); else spinSpecs.delete(doc);
+    if (doc === vdoc) { drawSpins(doc); v.render(); }
+  }
+  /** The Setup pane's pattern while a magnetic order is set there (spin_pattern.js), else a document's own spins
+   * (spin_arrows.js), unless another spec holds the layer; the switch "Spin arrows" off draws neither. */
+  function syncSpins(doc) {
+    const pat = doc && !doc.viewOnly && SA.arrowsOn(doc) ? SP.patternSpec(SP.patternFor(doc), doc.structure) : null;
+    if (pat) spinSpecs.set(doc, pat);
+    else if (spinSpecs.get(doc) && spinSpecs.get(doc).from === "pattern") spinSpecs.delete(doc);
+    const cur = spinSpecs.get(doc);
+    if (!pat && (!cur || cur.from === "file")) {
+      const want = SA.specFor(M, doc);
+      if (want !== undefined) { if (want) spinSpecs.set(doc, want); else spinSpecs.delete(doc); }
+    }
+    drawSpins(doc);
+  }
+  /* An answer arrives after the draw that asked for it (fetched here or by the Display panel's switch; the first draw
+   * of an opening file is a view-only stand-in, adopted without a redraw): the document drawn now takes it, and only
+   * an answer for its own file (one listener for the page's scene; e.detail.path names the file answered). */
+  function resyncSpins(e) {
+    if (!vdoc || vdoc.viewOnly || (e && e.detail && e.detail.path !== vdoc.path)) return;
+    performance.mark("vp:spins:resync");
+    const drawn = () => `${spinDrawn.map((a) => `${a.atom}${a.sign}${a.start}`).join()}|${spinLegend.textContent}|${spinDim}`;
+    const before = drawn();
+    syncSpins(vdoc);
+    // a render in the task of another listener's redraw loses the structure layer (U-001): rendered only when the
+    // arrows, the ghost cell or the legend changed, and in the next frame
+    if (drawn() !== before) {
+      requestAnimationFrame(() => { performance.mark("vp:spins:render"); v.render(); });
+    }
+  }
+  document.addEventListener("mace-spin-arrows", resyncSpins);
+  // the Setup pane's pattern changed (set, another entry, Not set, the pane closed): the document shown now
+  window.addEventListener("mace-magnetic-pattern", () => resyncSpins());
+
   /* ---------------------------------------------------------------- builder previews (Phase 4, plan B10) */
   /** One preview at a time: ghost atoms (a builder's result, Clean's proposal),
    * a dashed outline (the new cell), halos on sites, arrows (displacements)
@@ -679,13 +861,19 @@ export function createScene(v, deps) {
     const cs = M.styleFor("ballstick", true).sphere.colorscheme;
     if (p.atoms && p.atoms.numbers && p.atoms.numbers.length) {
       const a = p.atoms, atoms = [];
-      for (let i = 0; i < a.numbers.length; i++) {
-        const c = a.cart[i];
-        atoms.push({ elem: a.symbols[i], x: c[0], y: c[1], z: c[2], bonds: [], index: i, serial: i + 1 });
+      // a preview with a cell of its own (Supercell's new cell): drawn in the view's atom style, over its display range
+      // (whole cells of that cell), as the document is drawn; its boundary atoms are the document's to draw, not the preview's
+      const o = p.cell ? deps.opts() : null, per = (vdoc.structure && vdoc.structure.pbc) || [true, true, true];
+      const n = o && o.box ? o.box.hi.map((h, k) => (per[k] ? Math.max(1, Math.round(h - o.box.lo[k])) : 1)) : [1, 1, 1];
+      const L = o ? G.displayList({ cell: p.cell, pbc: per, frac: a.cart.map((c) => G.fracOf(p.cell, c)) }, n, false) : null;
+      for (let k = 0; k < (L ? L.n : a.numbers.length); k++) {
+        const i = L ? L.base[k] : k, c = L ? [L.cart[3 * k], L.cart[3 * k + 1], L.cart[3 * k + 2]] : a.cart[i];
+        atoms.push({ elem: a.symbols[i], x: c[0], y: c[1], z: c[2], bonds: [], index: k, serial: k + 1 });
       }
       const m = v.addModel();
       m.addAtoms(atoms);
-      m.setStyle({}, { sphere: { scale: M.sphereScale(!!pairs) * (p.atomScale || 1), colorscheme: cs, opacity: op } });
+      const st = o && o.style !== "ballstick" ? styleObj(o.style, false, 1) : { sphere: { scale: M.sphereScale(!!pairs) * (p.atomScale || 1), colorscheme: cs } };
+      m.setStyle({}, Object.fromEntries(Object.entries(st).map(([k, x]) => [k, { ...x, opacity: op }])));
       layer.ghost = m;
     }
     if (p.vacancies && p.vacancies.length) {
@@ -763,10 +951,19 @@ export function createScene(v, deps) {
   return {
     draw, drawSelection, drawMeasurements, setHover, setDrag, setGhostCell, pickAt, projected, setPreview, previewInfo,
     get preview() { return preview; },
+    setSpins, clearSpins: (doc) => setSpins(doc, null),
+    /** The arrows drawn for a document ({atom, sign, token, start, end, mark, image}; [] when it is not the drawn one). */
+    spins: (doc) => (doc && doc === vdoc ? spinDrawn.map(({ k, ...a }) => ({ ...a, start: [...a.start], end: [...a.end] })) : []),
+    /** What the legend says ("" when it is hidden). */
+    spinLegendText: () => (spinLegend.hidden ? "" : spinLegend.innerText),
+    spinRingAtoms: () => (spinRing ? spinRing.selectedAtoms({}).length : 0),
+    /** The ghost atoms of a magnetic cell of another size, and whether the structure is dimmed for it (tests). */
+    spinGhostAtoms: () => (spinGhost ? spinGhost.selectedAtoms({}).length : 0), spinDimmed: () => spinDim,
+    refreshSpins() { if (vdoc) { syncSpins(vdoc); v.render(); } },
     redrawStructure() { if (vdoc) draw(vdoc, { keepView: true }); },
     /** The document a view-only stand-in was drawn for arrived: take it over (no redraw). */
     adopt(doc) {
-      if (vdoc && vdoc.viewOnly && vdoc.structure === doc.structure) { vdoc = doc; drawSelection(doc); drawMeasurements(doc); }
+      if (vdoc && vdoc.viewOnly && vdoc.structure === doc.structure) { vdoc = doc; drawSelection(doc); drawMeasurements(doc); resyncSpins(); }
     },
     get display() { return disp; }, get lod() { return lod; }, get doc() { return vdoc; },
     get layers() { return layer; }, get hovered() { return hovered; }, get pairs() { return pairs; },

@@ -32,7 +32,8 @@ KILL_AFTER_S = 2.0
 POLL_S = 0.05
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS")
 # the sources that decide what the CLI asks and writes: a change to any of them is a new CLI
-CLI_SOURCES = ("mace_cli", "Crystal_d12", "Crystal_d3", "mace/plotting", "mace/preflight")
+CLI_SOURCES = ("mace_cli", "Crystal_d12", "Crystal_d3", "mace/codes/crystal/d12", "mace/codes/crystal/d3", "mace/plotting",
+               "mace/preflight")
 
 
 class CliCanceled(Exception):

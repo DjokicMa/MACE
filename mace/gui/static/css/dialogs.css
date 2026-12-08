@@ -1,14 +1,15 @@
 /* Loaded with the first dialog that needs it (Settings, the keymap editor,
- * the shortcut sheet), not before first paint (spec §8.5). Tokens only. */
+ * the shortcut sheet), not before first paint (spec §8.5). Tokens only.
+ * A dialog carries the UI scale (shell.css, --dlgz): its vw and vh are divided by it. */
 
 /* ---------------------------------------------------------------- Settings */
-dialog.settings-dlg { width: min(880px, 96vw); height: min(600px, calc(100dvh - 32px)); max-height: none; display: none;
+dialog.settings-dlg { width: min(1100px, calc(90vw / var(--dlgz, 1))); height: min(760px, calc(85vh / var(--dlgz, 1))); max-height: none; display: none;
   flex-direction: column; overflow: hidden; }
 dialog.settings-dlg[open] { display: flex; }
 .settings-dlg .dlg-head { gap: var(--s-4); flex: none; }
 .settings-dlg .dlg-head h2 { flex: none; }
 .set-search { flex: 1; max-width: 360px; margin-left: auto; }
-.set-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr); }
+.set-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 212px minmax(0, 1fr); }
 .set-nav { display: flex; flex-direction: column; gap: 2px; padding: var(--s-3); border-right: 1px solid var(--border);
   background: var(--surface-2); overflow: auto; }
 .set-nav-item { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 28px;
@@ -16,6 +17,9 @@ dialog.settings-dlg[open] { display: flex; }
   text-align: left; cursor: pointer; }
 .set-nav-item:hover { background: var(--surface-3); }
 .set-nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* a section name on one line, also in the bold of the active entry ("Cluster and scheduler", FIX-W20 b45), where the
+   212 px column holds the longest; a narrower window's column (below) wraps it rather than cutting it */
+@media (min-width: 1100px) { .set-nav-item > span:first-child { white-space: nowrap; } }
 /* a section with no match while searching: quieter, still clickable, still AA */
 .set-nav-item.dim { color: var(--text-2); font-weight: 400; }
 .set-nav-item .n { font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -64,7 +68,9 @@ dialog.settings-dlg[open] { display: flex; }
 .set-err { color: var(--danger); font-size: var(--fs-xs); }
 .set-note { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--surface-2);
   border: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); }
-.set-row.off > label, .set-row.off .set-color { opacity: .55; }
+/* a row that is off: its label dimmed to the muted text color (readable in every theme), its control disabled */
+.set-row.off > label { color: var(--text-3); }
+.set-row.off .set-color { opacity: .55; }
 .field[aria-invalid="true"] { border-color: var(--danger); }
 .set-reset { justify-self: end; margin-top: 4px; border: 0; background: none; color: var(--accent); font: inherit;
   font-size: var(--fs-sm); cursor: pointer; padding: 2px 4px; border-radius: var(--r-sm); }
@@ -79,6 +85,8 @@ dialog.settings-dlg[open] { display: flex; }
 /* "Save to this folder" on a value no folder sets: shown while the row is pointed at or focused */
 .set-row:not(:hover):not(:focus-within) .set-layer-btn.quiet { visibility: hidden; }
 .set-sub { font-size: var(--fs-sm); font-weight: 600; margin: var(--s-5) 0 var(--s-2); color: var(--text); }
+/* Settings › Viewport's groups: the sub-heading is the group's summary, beside its disclosure marker */
+.set-group > summary { cursor: pointer; } .set-group > summary > .set-sub { display: inline-block; }
 .set-folder-file { margin: 0 0 var(--s-3); color: var(--text-2); font-size: var(--fs-sm); }
 .set-folder-file code, .set-folder-cli code { overflow-wrap: anywhere; }
 .set-folder-warn { margin: 0 0 var(--s-3); padding-left: var(--s-5); color: var(--text); font-size: var(--fs-sm); }
@@ -121,16 +129,20 @@ dialog.settings-dlg[open] { display: flex; }
   align-items: center; padding: 0 var(--s-3); }
 .km-head { height: 28px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2);
   border-bottom: 1px solid var(--border); }
-.km-scroll { height: min(320px, calc(100dvh - 380px)); min-height: 160px; overflow: auto; overscroll-behavior: contain; }
+.km-scroll { height: min(320px, calc(100dvh / var(--dlgz, 1) - 380px)); min-height: 160px; overflow: auto; overscroll-behavior: contain; }
 .km-list { position: relative; }
 .km-row { position: absolute; left: 0; right: 0; height: 32px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
 .km-row.recording { background: var(--accent-soft); }
+.km-resetcell { justify-self: end; }   /* the Reset button's cell (the table's roles: a row holds cells only) */
 /* a long command name wraps to a second line inside the 32px row, never cut */
 .km-cmd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15;
   overflow-wrap: anywhere; }
-.km-when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* two lines at most inside the 32px row, then an ellipsis; the full text is the cell's title */
+.km-when { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
 .km-when { color: var(--text-2); font-size: var(--fs-xs); }
 .km-src { color: var(--text-2); font-size: var(--fs-xs); }
+/* the focused row's whole When (its cell clamps at two lines): one line kept for it under the list */
+.km-focus-when { min-height: 1.4em; margin: var(--s-2) 0 0; color: var(--text-2); font-size: var(--fs-sm); }
 .km-keyscell { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
 .km-keys { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 26px; min-width: 0; max-width: 100%; overflow: hidden;
   padding: 0 var(--s-2); border: 1px solid transparent; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; cursor: pointer; }
@@ -139,11 +151,11 @@ dialog.settings-dlg[open] { display: flex; }
 .km-row:hover .km-add, .km-add:focus-visible { opacity: 1; }
 
 /* ---------------------------------------------------------------- shortcut sheet */
-dialog.cheat-dlg { width: min(1240px, 96vw); }
+dialog.cheat-dlg { width: min(1240px, calc(96vw / var(--dlgz, 1))); }
 .cheat-dlg .dlg-head { gap: var(--s-4); }
 .cheat-dlg .dlg-head h2 { flex: none; }
 .cheat-filter { flex: 1; max-width: 320px; margin-left: auto; }
-.cheat-body { max-height: calc(100dvh - 160px); }
+.cheat-body { max-height: calc(86vh / var(--dlgz, 1) - 110px); }   /* as every dialog's body: the footer stays in view */
 .cheat-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5) var(--s-6); align-items: start; }
 @media (max-width: 1280px) { .cheat-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cheat-col-h { margin: 0 0 var(--s-2); padding-bottom: var(--s-1); border-bottom: 1px solid var(--border-strong);
@@ -198,7 +210,7 @@ dialog.cheat-dlg { width: min(1240px, 96vw); }
  * so they float at the window's right edge, over the inspector rather than the
  * structure (and their header drags them elsewhere) */
 dialog.dlg-panel { position: fixed; top: calc(var(--h-menubar) + var(--h-toolbar) + var(--s-3)); right: var(--s-4);
-  left: auto; margin: 0; z-index: var(--z-float); width: 360px; max-width: calc(100vw - 32px); max-height: calc(100dvh - var(--h-menubar) - var(--h-toolbar) - var(--h-status) - var(--s-5));
+  left: auto; margin: 0; z-index: var(--z-float); width: 360px; max-width: calc(100vw / var(--dlgz, 1) - 32px); max-height: calc(100dvh / var(--dlgz, 1) - var(--h-menubar) - var(--h-toolbar) - var(--h-status) - var(--s-5));
   overflow: auto; box-shadow: var(--e3); }
 dialog.dlg-panel .dlg-head { cursor: move; user-select: none; touch-action: none; }
 dialog.dlg-panel .dlg-head button { cursor: pointer; }
@@ -244,7 +256,7 @@ dialog.dlg label.chk { display: flex; align-items: center; gap: var(--s-2); font
 .import-clip #import-detect { margin: var(--s-2) 0 0; }
 
 /* ---------------------------------------------------------------- File History */
-dialog.hist-dlg { width: min(960px, 96vw); max-height: min(720px, calc(100dvh - 32px)); }
+dialog.hist-dlg { width: min(960px, calc(96vw / var(--dlgz, 1))); max-height: min(720px, calc(100dvh / var(--dlgz, 1) - 32px)); }
 .hist-list { display: flex; flex-direction: column; gap: var(--s-1); }
 .hist-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2);
   padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
@@ -254,11 +266,11 @@ dialog.hist-dlg { width: min(960px, 96vw); max-height: min(720px, calc(100dvh - 
 .hist-view-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-bottom: var(--s-2); }
 .hist-panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-3); }
 .hist-pane h4 { margin: 0 0 var(--s-1); font-size: var(--fs-sm); color: var(--text-2); }
-.hist-pre { margin: 0; max-height: 52vh; overflow: auto; padding: var(--s-2) var(--s-3); border: 1px solid var(--border);
+.hist-pre { margin: 0; max-height: calc(52vh / var(--dlgz, 1)); overflow: auto; padding: var(--s-2) var(--s-3); border: 1px solid var(--border);
   border-radius: var(--r-sm); background: var(--surface-2); font: var(--fs-sm)/1.4 var(--font-mono); white-space: pre; }
 
 /* ---------------------------------------------------------------- Create or Update Database (PLAN_analysis C10) */
-dialog.dbb-dlg { width: min(860px, 96vw); max-height: min(820px, calc(100dvh - 32px)); }
+dialog.dbb-dlg { width: min(860px, calc(96vw / var(--dlgz, 1))); max-height: min(820px, calc(100dvh / var(--dlgz, 1) - 32px)); }
 .dbb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-3); }
 .dbb-grid .field { width: 100%; font-family: var(--font-mono); font-size: var(--fs-sm); }
 .dbb-opts { border: 1px solid var(--border); border-radius: var(--r-md); margin: var(--s-3) 0; padding: var(--s-2) var(--s-3); }
@@ -339,3 +351,9 @@ dialog.dlg-panel.lg-panel { width: 520px; }
 .bd-panel .bd-msg { min-height: 1.3em; margin: var(--s-2) 0 0; color: var(--text-2); }
 .bd-panel .bd-msg.err { color: var(--danger); }
 .bd-panel .bd-found { max-height: 12em; overflow: auto; }
+/* Settings' nav heading, Install and set up (settings_schema.js NAV_GROUPS): its entries as one group, last in the nav */
+.set-nav-g { display: flex; flex-direction: column; gap: 2px; margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.set-nav-group { margin: 0 0 var(--s-1); padding: 0 var(--s-3); font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+/* its entries wrap at every width, as the nav's entries do in a narrower window: the 212 px column is sized for
+   "Cluster and scheduler", and "Data access and licenses" in bold is wider than it in some fonts (DejaVu Sans) */
+.set-nav-g .set-nav-item > span:first-child { white-space: normal; }

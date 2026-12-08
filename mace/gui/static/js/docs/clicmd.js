@@ -8,7 +8,9 @@
  * tests/test_gui_cli_command.py runs it in node and parses its flags with mace plotting's own parser. */
 import { styleFlags } from "../plotpresets.js";
 
-const MODE = { band: "--band", dos: "--dos", bandos: "--band-dos", phbandos: "--phonon-band-dos", ir: "--ir", raman: "--raman", transport: "--transport" };
+const MODE = { band: "--band", dos: "--dos", bandos: "--band-dos", phbandos: "--phonon-band-dos", ir: "--ir", raman: "--raman", transport: "--transport",
+  // a COOP/COHP run's fort.25: mace plotting --coop draws the quantity named by --coop-quantity (it has no --cohp)
+  coop: "--coop", cohp: "--coop" };
 // a transport quantity's mace plotting --quantity name (mace.utils.transport_plot.CLI_NAMES)
 export const TRANSPORT_CLI = { SEEBECK: "seebeck", SIGMA: "sigma", SIGMAS: "sigmas", KAPPA: "kappa", TDF: "tdf", pf: "pf", kappa_e: "kappa-e",
   zt: "zt", lorenz: "lorenz", sigma_tau: "sigma-tau", pf_tau: "pf-tau" };
@@ -16,13 +18,21 @@ export const TRANSPORT_CLI = { SEEBECK: "seebeck", SIGMA: "sigma", SIGMAS: "sigm
 export const shq = (s) => (/^[A-Za-z0-9_./=:+,@%-]+$/.test(String(s)) ? String(s) : `'${String(s).replace(/'/g, "'\\''")}'`);
 const num = (v) => String(Number(Number(v).toPrecision(12)));
 
-/** {kind: band|dos|bandos|phbandos (a phonon dispersion + DOS)|ir|raman|transport, file, emin, emax, shift, reference (auto|fermi|vacuum: fermi and vacuum are
+/** {kind: band|dos|bandos|phbandos (a phonon dispersion + DOS)|ir|raman|transport|coop|cohp, file, emin, emax, shift, reference (auto|fermi|vacuum: fermi and vacuum are
  *  named, as auto takes the vacuum scale when the run's POTC files are there), unit, look (STYLE_OPTIONS names),
  *  kpath, menus ({domain, run, fermi_line, k_labels, spin_labels}, as plot.js menuArgs), explicit} -> text. */
 export function cliCommand({ kind, file, emin = null, emax = null, shift = 0, reference = "auto", unit = "eV", look = {}, kpath = null,
   menus = {}, explicit = false, transport = null, logDos = false, partner = null }) {
   const pair = kind === "bandos" || kind === "phbandos", energy = kind === "band" || kind === "dos" || pair;
   const words = ["mace", "plotting", MODE[kind] || "--band", shq(file)];
+  // a band plot alone (Band structure + DOS off, or no DOS shown): mace plotting --band would draw the DOS it finds
+  if (kind === "band") words.push("--no-band-dos");
+  // a COOP or −COHP plot: its quantity and the energy window, the only band options mace plotting --coop reads
+  if (kind === "coop" || kind === "cohp") {
+    words.push(`--coop-quantity=${kind}`);
+    if (Number.isFinite(Number(emin)) && emin !== null) words.push(`--e-lower=${num(emin)}`);
+    if (Number.isFinite(Number(emax)) && emax !== null) words.push(`--e-upper=${num(emax)}`);
+  }
   // a band + DOS pair from two folders (Add DOS…, Add Band…; Add Phonon DOS…, Add Phonon Bands…): the other half,
   // relative to the file's folder
   if (pair && partner) words.push("--partner", shq(partner));

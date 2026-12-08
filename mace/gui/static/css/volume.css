@@ -3,7 +3,7 @@
 #tab-volume > .volume-opts { display: none; }
 .volume-host { flex: 1; min-height: 0; display: flex; }
 .vv { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.vv { min-width: 0; overflow: hidden; }
+.vv { min-width: 0; overflow: hidden auto; }   /* a short page: the document scrolls, the map never covers the view (U-158) */
 /* the head never widens the panel: the title and the grid chip give way (ellipsis), the buttons keep their size */
 .vv-head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); min-width: 0; }
 .vv-head > button { flex: none; }
@@ -30,11 +30,14 @@
 .vv-slice { flex: none; height: 38%; min-height: 160px; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .vv-slice-head { padding: var(--s-1) var(--s-4); }
 .vv-slice-plot { flex: 1; min-height: 0; }
+/* plotly's mode bar on the map while the pointer is on it (or it has focus), as on the plot documents (plot.css) */
+.vv-slice-plot .modebar { opacity: 0; transition: opacity var(--dur-2) var(--ease); }
+.vv-slice-plot:hover .modebar, .vv-slice-plot .modebar:focus-within { opacity: 1; }
 .vo-stat { margin: 0 0 var(--s-2); font-size: var(--fs-sm); color: var(--text-2); }
 .vo-stat b { color: var(--text); }
 
 /* CRYSTAL23 ORBITALS: the orbital picker beside the view (js/docs/orbitals.js) */
-.vv-main { flex: 1; min-height: 0; display: flex; }
+.vv-main { flex: 1; min-height: 120px; display: flex; }
 .vv-main > .vv-view { flex: 1; min-width: 0; }
 .vv-orb { flex: none; width: 320px; max-width: 45%; overflow-y: auto; border-right: 1px solid var(--border); background: var(--surface); }
 .vv-orb[hidden] { display: none; }

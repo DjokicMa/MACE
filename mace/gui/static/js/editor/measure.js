@@ -107,7 +107,7 @@ export function createMeasure(E, S, V) {
     }
     const s = e.structure;
     host.innerHTML = `<div class="ms-head"><span class="muted small">${e.measurements.length} measurement${e.measurements.length === 1 ? "" : "s"}</span>
-        <button class="tb-btn-text ms-copy">Copy as TSV</button><button class="tb-btn-text ms-clear">Clear all</button></div>
+        <button class="tb-btn-text ms-copy">Copy as TSV</button><button class="tb-btn-text ms-clear">Clear All</button></div>
       <table class="data ms-table"><thead><tr><th>Type</th><th>Atoms</th><th class="num">Value</th><th></th><th></th></tr></thead><tbody>${e.measurements.map((m, n) =>
         `<tr data-n="${n}" class="${m.invalid ? "invalid" : ""}"><td>${esc(m.type)}</td><td>${esc(atomsText(s, m))}</td>` +
         `<td class="num">${m.invalid ? "atom deleted" : esc(valueText(m))}</td>` +

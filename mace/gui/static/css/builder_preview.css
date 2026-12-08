@@ -1,0 +1,52 @@
+/* The Builder dialog's preview pane (js/lazy/builder_preview.js; BUILDER_UX_AUDIT.md §3.8, UX-BLD2 §1.8):
+ * a wide, resizable dialog with the form on the left (>= 340 px) and the pane on the right (>= 320 x 280 px)
+ * with the readout under it; below a 900 px window the pane sits above the form at 200 px. The wide frame
+ * overrides builders.css's 480 px here. Tokens only. */
+dialog.builder-dialog.bp-wide { width: min(840px, calc(100vw - 32px)); }
+.bld-body.bp-split { grid-template-columns: minmax(340px, 1.2fr) minmax(320px, 1fr); column-gap: var(--s-4); align-items: start; }
+.bld-body.bp-split > * { grid-column: 1; }
+.bld-body.bp-split > .bp-pane { grid-column: 2; grid-row: 1 / span 8; position: sticky; top: 0; }
+.bp-pane { display: grid; gap: var(--s-2); min-width: 0; }
+.bp-head { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; font-size: var(--fs-sm); color: var(--text-2); }
+.bp-title { font-weight: 600; color: var(--text); }
+.bp-gap { flex: 1 1 auto; }
+.bp-badge { padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 600; }
+.bp-badge[hidden] { display: none; }
+.bp-view { position: relative; height: 280px; min-height: 280px; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--viewport-bg); overflow: hidden; }
+.bp-view .bp-gl { position: absolute; inset: 0; }
+.bp-view .bp-gl[hidden], .bp-holder { display: none; }
+.bp-view.bp-dim .bp-gl, .bp-view.bp-dim .bp-svg, .bp-view.bp-dim .bp-report { opacity: .45; transition: opacity var(--dur-2) var(--ease); }
+.bp-svg { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.bp-svg svg { width: 100%; height: 100%; }
+.bp-hint { position: absolute; left: var(--s-3); right: var(--s-3); top: 50%; transform: translateY(-50%); text-align: center; }
+.bp-view .bp-hint { color: var(--text-2); }
+.bp-update { position: absolute; left: 50%; bottom: var(--s-3); transform: translateX(-50%); background: var(--surface); }
+.bp-update[hidden] { display: none; }
+.bp-report { position: absolute; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center; background: var(--surface); }
+.bp-report[hidden] { display: none; }
+.bp-report img { max-width: 100%; max-height: 100%; }
+.bp-report pre { margin: 0; padding: var(--s-3); align-self: stretch; width: 100%; font-family: var(--font-mono); font-size: var(--fs-xs);
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.bp-pane .bld-readout { min-height: 3.6em; }
+.bp-pane .bld-readout .warn { color: var(--warning); }
+/* the Auto-update switch: CRYSTAL's switch markup (setup.css .su-switch), here outside a Setup pane */
+.bp-pane .su-switch { display: inline-flex; align-items: center; gap: var(--s-2); cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); }
+.bp-pane .su-switch input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: var(--border-strong); position: relative;
+  cursor: pointer; margin: 0; flex: none; transition: background var(--dur-2) var(--ease); }
+.bp-pane .su-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--e1); transition: transform var(--dur-2) var(--ease); }
+.bp-pane .su-switch input:checked { background: var(--accent); }
+.bp-pane .su-switch input:checked::after { transform: translateX(12px); }
+.bp-pane .su-switch input:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.bld-out .bp-new { margin: 0; color: var(--text-2); font-size: var(--fs-xs); }
+/* the element chip's dot: a ring that reads on the dark dialog too (carbon's gray) */
+.builder-dialog .sf-el-dot { box-shadow: 0 0 0 1px var(--text-3); }
+@media (max-width: 899px) {
+  dialog.builder-dialog.bp-wide { width: min(480px, calc(100vw - 32px)); }
+  .bld-body.bp-split { grid-template-columns: minmax(0, 1fr); }
+  .bld-body.bp-split > .bp-pane { grid-column: 1; grid-row: auto; position: static; }
+  .bp-view { height: 200px; min-height: 200px; }
+}
+/* issue 22: a SMILES RDKit cannot read yet, in the hint style */
+.bld-field-refusal.bp-soft { color: var(--text-2); }

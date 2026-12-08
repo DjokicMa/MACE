@@ -7,7 +7,7 @@
 .mlip-status { font-family: var(--font-mono); font-size: var(--fs-sm); }
 .mlip-status.ready { color: var(--success, var(--text)); }
 .mlip-note { margin: 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--warning); border-radius: var(--r-sm); background: var(--surface-2); }
-.mlip-dlg { width: min(780px, 94vw); }
+.mlip-dlg { width: min(780px, calc(94vw / var(--dlgz, 1))); }
 .mlip-dlg .dlg-body { display: flex; flex-direction: column; gap: var(--s-3); }
 .mlip-dlg label.row { display: flex; flex-direction: column; gap: var(--s-1); }
 .mlip-dlg label.row input[type=text] { width: 100%; }
@@ -18,9 +18,9 @@
 .mlip-plan.bad { color: var(--danger, var(--text)); }
 .mlip-warn { margin: 0; padding-left: 1.25em; }
 .mlip-warn li::marker { color: var(--warning); }
-.mlip-log { margin: 0; max-height: 32vh; min-height: 6em; overflow: auto; padding: var(--s-2) var(--s-3); border: 1px solid var(--border);
+.mlip-log { margin: 0; max-height: calc(32vh / var(--dlgz, 1)); min-height: 6em; overflow: auto; padding: var(--s-2) var(--s-3); border: 1px solid var(--border);
   border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: var(--fs-sm)/1.4 var(--font-mono); white-space: pre-wrap; }
 .mlip-result { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); }
 .mlip-result.bad { border-color: var(--danger, var(--warning)); }
-.mlip-license { max-height: 30vh; overflow: auto; }
+.mlip-license { max-height: calc(30vh / var(--dlgz, 1)); overflow: auto; }
 .mlip-academic { color: var(--warning); }

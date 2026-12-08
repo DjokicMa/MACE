@@ -30,7 +30,7 @@
     <div class="menus" id="menus" role="menubar" aria-label="Main menu"></div>
     <div class="win-title" id="win-title" aria-live="off"></div>
     <div class="menubar-end">
-      <button class="search-pill" id="palette-btn" data-cmd="view.palette"><svg class="i"><use href="static/@V@/icons/lucide.svg#search"/></svg><span>Search commands</span><kbd id="palette-kbd"></kbd></button>
+      <button class="search-pill" id="palette-btn" data-cmd="view.palette"><svg class="i"><use href="static/@V@/icons/lucide.svg#search"/></svg><span>Search Commands</span><kbd id="palette-kbd"></kbd></button>
       <button class="icon-btn sm" id="theme-btn" data-cmd="view.themeCycle" aria-label="Cycle Theme"><svg class="i"><use href="static/@V@/icons/lucide.svg#sun-moon"/></svg></button>
       <button class="icon-btn sm" id="settings-btn" data-cmd="file.settings" aria-label="Settings"><svg class="i"><use href="static/@V@/icons/lucide.svg#settings"/></svg></button>
     </div>
@@ -49,7 +49,8 @@
     <div class="side-section" id="open-editors" data-section="editors"></div>
     <section class="side-section" id="files-section" data-section="files">
       <button class="section-label section-toggle" id="files-toggle" aria-expanded="true" aria-controls="file-list"><svg class="i chev" aria-hidden="true"><use href="static/@V@/icons/lucide.svg#chevron-down"/></svg><span>Files</span></button>
-      <nav id="file-list" class="file-list" aria-label="Files"></nav>
+      <nav id="file-list" class="file-list" aria-label="Files" tabindex="-1"></nav>
+      <span id="file-selected-note" hidden>Selected</span>
     </section>
     <div class="side-section" id="db-section" data-section="db"></div>
     <div class="side-section" id="recent-files" data-section="recent"></div>
@@ -91,7 +92,7 @@
             </span>
             <span class="tb-group">
               <select id="opt-style" aria-label="Atom style">
-                <option value="ballstick">Ball &amp; stick</option>
+                <option value="ballstick">Ball and stick</option>
                 <option value="spacefill">Space filling</option>
                 <option value="stick">Sticks</option>
                 <option value="wireframe">Wireframe</option>
@@ -113,7 +114,7 @@
             <div class="card-title" id="s-title">—</div>
             <div class="formula" id="s-formula">—</div>
             <div class="badges" id="s-badges"></div>
-            <div class="row"><button class="btn small" id="s-edit" title="Open this structure in the Editor tab (3D crystals)">Edit this structure</button></div>
+            <div class="row"><button class="btn small" id="s-edit" title="Open this structure in the Editor tab (3D crystals)">Edit This Structure</button></div>
           </div>
           <div class="card">
             <div class="card-label">Symmetry <span class="muted">spglib</span></div>
@@ -137,7 +138,7 @@
     <section class="panel" id="tab-edit">
       <div class="empty" id="edit-empty">
         <h2>Structure editor</h2>
-        <p>Open a 3D structure with <b>Edit this structure</b> on the Structure tab, or start a new cell below.</p>
+        <p>Open a 3D structure with <b>Edit This Structure</b> on the Structure tab, or start a new cell below.</p>
       </div>
       <div class="split" id="edit-view">
         <div class="info-col">
@@ -175,8 +176,8 @@
             <div class="row">
               <select id="e-coord" aria-label="Coordinates"><option value="frac">fractional</option><option value="cart">Cartesian (Å)</option></select>
               <span style="flex:1"></span>
-              <button class="btn small" id="e-fill" title="Fill in the center of the selected atoms">From selection</button>
-              <button class="btn small primary" id="e-add" title="Add an atom of the element above at this position">Add atom</button>
+              <button class="btn small" id="e-fill" title="Fill in the center of the selected atoms">From Selection</button>
+              <button class="btn small primary" id="e-add" title="Add an atom of the element above at this position">Add Atom</button>
             </div>
             <div class="row">
               <span class="field-label">Move by Å</span>
@@ -187,7 +188,7 @@
               </div>
             </div>
             <div class="row end">
-              <button class="btn small" id="e-move" title="Move the selected atoms by this Cartesian vector">Move selected</button>
+              <button class="btn small" id="e-move" title="Move the selected atoms by this Cartesian vector">Move Selected</button>
             </div>
           </div>
           <div class="card">
@@ -197,8 +198,8 @@
               <label>α<input id="e-alpha" type="number" step="0.1"></label><label>β<input id="e-beta" type="number" step="0.1"></label><label>γ<input id="e-gamma" type="number" step="0.1"></label>
             </div>
             <div class="row">
-              <label class="tog"><input type="checkbox" id="e-scale" checked><span>scale atoms with the cell</span></label>
-              <button class="btn small" id="e-setcell">Apply cell</button>
+              <label class="tog"><input type="checkbox" id="e-scale" checked><span>Scale atoms with the cell</span></label>
+              <button class="btn small" id="e-setcell">Apply Cell</button>
             </div>
             <div class="row">
               <span class="muted small">Supercell</span>
@@ -206,6 +207,7 @@
               <button class="btn small" id="e-supercell">Make</button>
               <button class="btn small" id="e-primitive">Primitive</button>
               <button class="btn small" id="e-symmetrize" title="spglib refine at this tolerance">Symmetrize</button>
+              <button class="btn small" id="e-reduce" title="Describe this structure in a subgroup of its space group, or in P1">Reduce Symmetry</button>
             </div>
             <div class="row">
               <span class="muted small">spglib tolerance (Å)</span>
@@ -224,14 +226,14 @@
             <div class="card-label">Clean geometry <span class="muted">rough spring pre-relaxation, not physics</span></div>
             <p class="muted small">Bonded pairs relax toward the sum of their covalent radii; other close pairs push apart. Use it to tidy hand-placed atoms before a real CRYSTAL optimization.</p>
             <div class="row">
-              <label class="tog"><input type="checkbox" id="c-sym" checked><span>keep the space group</span></label>
-              <label class="tog" title="Covalent radii underestimate ionic bonds: an ionic cell shrinks by about 5 %"><input type="checkbox" id="c-cell"><span>relax the cell (shrinks ionic cells)</span></label>
+              <label class="tog"><input type="checkbox" id="c-sym" checked><span>Keep the space group</span></label>
+              <label class="tog" title="Covalent radii underestimate ionic bonds: an ionic cell shrinks by about 5 %"><input type="checkbox" id="c-cell"><span>Relax the cell (shrinks ionic cells)</span></label>
               <button class="btn small primary" id="e-clean">Clean</button>
             </div>
             <div id="c-result" class="hidden">
               <p class="small" id="c-summary"></p>
               <div class="row">
-                <button class="btn small" id="c-compare">Before / after</button>
+                <button class="btn small" id="c-compare">Before / After</button>
                 <button class="btn small" id="c-accept">Keep</button>
                 <button class="btn small" id="c-undo">Undo Clean</button>
               </div>
@@ -244,7 +246,7 @@
               <select id="e-cifmode" aria-label="CIF kind"><option value="symmetrized">symmetrized CIF</option><option value="p1">P1 CIF (every atom)</option></select>
             </div>
             <div class="row">
-              <button class="btn small" id="e-deck" title="Calculation Setup on the edited structure: the deck cif2d12 writes for it">Preview deck</button>
+              <button class="btn small" id="e-deck" title="Calculation Setup on the edited structure: the deck cif2d12 writes for it">Preview Deck</button>
               <button class="btn small primary" id="e-save">Save CIF</button>
             </div>
             <p class="muted small">A P1 CIF gives a P1 deck unless Setup's Symmetry handling is SPGLIB.</p>
@@ -272,13 +274,14 @@ O 0.5 0.5 0.5</textarea>
     <!-- OPTIMIZATION -->
     <section class="panel" id="tab-opt">
       <div class="empty" id="opt-empty">
-        <h2>Before / after</h2>
+        <h2 id="cmp-title">Compare two structures</h2>
         <p>Pick a CRYSTAL <b>.out</b> with more than one geometry (an OPT run), or compare any two structures with the same atoms:</p>
         <div class="row">
-          <select id="cmp-a" aria-label="Before"></select>
-          <span class="muted">→</span>
-          <select id="cmp-b" aria-label="After"></select>
+          <label for="cmp-a">A</label><select id="cmp-a"></select>
+          <span class="muted" aria-hidden="true">→</span>
+          <label for="cmp-b">B</label><select id="cmp-b"></select>
           <button class="btn" id="cmp-go">Compare</button>
+          <button class="btn" id="cmp-back" type="button" hidden></button>
         </div>
         <div class="cmp-banner warn hidden" id="cmp-refused" role="alert"></div>
       </div>
@@ -309,8 +312,8 @@ O 0.5 0.5 0.5</textarea>
                 <label class="tog"><input type="checkbox" id="o-ghost" checked><span>Initial (ghost)</span></label>
               </span>
               <label class="o-e-sel tb-group" id="o-dmode-wrap" hidden title="With cell change: how far each atom moved in space (the cell's change included, the mean shift removed). Relative to the cell: the relaxation of the fractional coordinates, in the final cell.">Δr <select id="o-dmode" aria-label="Displacement"><option value="cart">With cell change</option><option value="internal">Relative to the cell</option></select></label>
-              <label class="slider tb-group" title="Arrows are drawn this many times longer than the real displacement">Arrow ×<input type="range" id="o-scale" min="1" max="200" value="1"><output id="o-scale-out">1</output></label>
-              <label class="slider tb-group hidden" id="o-frame-wrap">Frame<input type="range" id="o-frame" min="0" max="0" value="0"><output id="o-frame-out"></output></label>
+              <label class="slider tb-group" title="Arrows are drawn this many times longer than the real displacement">Arrow ×<input type="range" id="o-scale" min="1" max="200" value="1" aria-label="Arrow scale" aria-valuetext="1 times"><output id="o-scale-out">1</output></label>
+              <label class="slider tb-group hidden" id="o-frame-wrap">Step<input type="range" id="o-frame" min="0" max="0" value="0" aria-label="Step"><output id="o-frame-out"></output></label>
               <button class="btn small" id="o-edit-step" type="button" title="Open this step as a structure you can edit">Edit This Step</button>
             </div>
             <div class="legend" id="o-legend"></div>
@@ -324,7 +327,7 @@ O 0.5 0.5 0.5</textarea>
               <button class="chip" role="tab" data-sub="bonds" aria-selected="false">Δbond</button>
               <button class="chip" role="tab" data-sub="disp" aria-selected="false">Displacements</button>
               <button class="chip" role="tab" data-sub="sym" aria-selected="false">Δsymmetry</button>
-              <button class="btn small cmp-copy" type="button" title="Copy the shown table as tab-separated text">Copy TSV</button>
+              <button class="btn small cmp-copy" type="button" title="Copy the shown table as tab-separated text">Copy as TSV</button>
             </div>
             <div class="card stat-row" id="o-stats" data-sub="all"></div>
             <div class="card" id="o-energy-card" data-sub="energy">
@@ -334,7 +337,7 @@ O 0.5 0.5 0.5</textarea>
                 <label class="o-e-sel">Relative to <select id="o-e-rel" aria-label="Relative to"><option value="first">First</option><option value="final">Final</option></select></label>
                 <label class="o-e-sel">Units <select id="o-e-unit" aria-label="Energy unit"><option>eV</option><option>meV</option><option>Ha</option><option value="kJ/mol">kJ/mol</option><option value="kcal/mol">kcal/mol</option></select></label>
                 <label class="o-e-sel" hidden title="One curve across the FINALRUN restarts, or each FINALRUN segment relative to its own point">Segments <select id="o-e-seg" aria-label="FINALRUN segments"><option value="continuous">Continuous</option><option value="separate">Separate</option></select></label>
-                <button type="button" class="tb-btn-text" id="o-e-tsv" title="Copy the plotted values as tab-separated text">Copy TSV</button>
+                <button type="button" class="tb-btn-text" id="o-e-tsv" title="Copy the plotted values as tab-separated text">Copy as TSV</button>
                 <button type="button" class="tb-btn-text" id="o-e-plot" title="Run Analysis: energy, convergence, SCF, cell">Open as Plot</button>
               </div>
               <div id="o-energy" class="chart"></div>
@@ -345,7 +348,7 @@ O 0.5 0.5 0.5</textarea>
                 <label class="o-e-sel" title="Which SCF: the latest (it follows a running job) or one the output prints per cycle">Step <select id="o-s-step" data-s="step" aria-label="SCF step"></select></label>
                 <button type="button" class="tb-btn-text" id="o-s-log" data-s="log" aria-pressed="true" title="Log of |ΔE| per cycle; off: E minus the last cycle's">Log |ΔE|</button>
                 <label class="o-e-sel">Units <select id="o-s-unit" data-s="unit" aria-label="SCF energy unit"><option>Ha</option><option>eV</option><option>meV</option><option value="kJ/mol">kJ/mol</option><option value="kcal/mol">kcal/mol</option></select></label>
-                <button type="button" class="tb-btn-text" id="o-s-tsv" data-s="tsv" title="Copy the cycles as tab-separated text (as mace analyze --convergence FILE --scf prints them)">Copy TSV</button>
+                <button type="button" class="tb-btn-text" id="o-s-tsv" data-s="tsv" title="Copy the cycles as tab-separated text (as mace analyze --convergence FILE --scf prints them)">Copy as TSV</button>
                 <button type="button" class="tb-btn-text" id="o-s-plot" data-s="plot" title="Run Analysis › SCF">Open as Plot</button>
               </div>
               <div id="o-scf" class="chart" data-s="chart"></div>
@@ -444,7 +447,7 @@ O 0.5 0.5 0.5</textarea>
   <div class="splitter v" id="split-inspector" role="separator" aria-orientation="vertical" aria-label="Resize inspector" tabindex="0"></div>
   <aside class="inspector" id="inspector" aria-label="Inspector"></aside>
 
-  <footer class="statusbar" id="statusbar" role="status" aria-label="Status"></footer>
+  <div class="statusbar" id="statusbar" role="status" aria-label="Status"></div>
 </div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <div id="toast" class="hidden"></div>

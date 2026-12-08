@@ -23,7 +23,7 @@ export function open(H) {
         <label class="bld-row"><span>Layers</span><input type="number" min="1" max="200" step="1" value="5" data-k="layers" aria-label="Layers (atomic planes)"></label>
         <label class="bld-row"><span>Vacuum (Å)</span><input type="number" min="0" max="200" step="0.5" value="15" data-k="vacuum" aria-label="Vacuum (Å)"></label>
         <p class="bld-note">${NOTE}</p>
-        <div class="bld-row" style="align-items:start"><span>Termination</span><ul class="bld-list" role="listbox" aria-label="Termination" data-k="terms"><li class="bld-empty">…</li></ul></div>
+        <div class="bld-row" style="align-items:start"><span>Termination</span><ul class="bld-list" role="listbox" aria-label="Termination" data-k="terms"><li class="bld-empty" role="option" aria-disabled="true">…</li></ul></div>
         <div class="bld-row"><span></span><span class="bld-inline">
           <label class="bld-check"><input type="checkbox" data-k="symmetric"> Symmetric slab</label>
           <label class="bld-check"><input type="checkbox" data-k="center" checked> Center in cell</label></span></div>`;
@@ -71,6 +71,9 @@ export function open(H) {
     },
     onOpen() { ensurePane(H); },
     onClose() { closePane(H); },
+    // hidden and shown again with the dialog while another document is shown (the pane lies over the views)
+    onHide() { if (pane) { pane.keep = pane.viewer ? pane.viewer.getView() : null; pane.el.hidden = true; const w = pane.el.closest(".viewer-wrap"); if (w) w.classList.remove("has-preview-pane"); } },
+    onShow() { if (pane && pane.el.isConnected) { pane.restore = pane.keep; pane.el.hidden = false; const w = pane.el.closest(".viewer-wrap"); if (w) w.classList.add("has-preview-pane"); } },
   });
 }
 
@@ -105,7 +108,7 @@ const SYMS = ("X H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr M
 
 function renderTerms(host, terms, sel, H) {
   const ul = host.querySelector('[data-k="terms"]');
-  if (!terms.length) { ul.innerHTML = `<li class="bld-empty">No atomic planes along this direction</li>`; return; }
+  if (!terms.length) { ul.innerHTML = `<li class="bld-empty" role="option" aria-disabled="true">No atomic planes along this direction</li>`; return; }
   ul.innerHTML = terms.map((t, i) => `<li role="option" data-t="${i}" tabindex="${i === sel ? 0 : -1}" aria-selected="${i === sel}">${thumb(H, t)}
     <span class="bld-term"><span>${H.esc(t.name || t.formula)}-terminated</span><span class="sub">${t.atoms_per_plane} atoms per plane · ${t.gap_below.toFixed(2)} Å to the plane below</span></span></li>`).join("");
 }
@@ -124,6 +127,12 @@ function ensurePane(H) {
   if (!pane.el.isConnected) main.after(pane.el);
   pane.el.hidden = false;
   if (!pane.viewer) pane.viewer = M.viewer("viewer-slab-preview");
+  // the View commands act on the preview while it is the view pointed at last (js/view_target.js)
+  if (pane.viewer) pane.viewer.maceView = { name: "the slab preview", kind: "pane", dialog: 'dialog.builder-dialog[data-builder="slab"][open]',
+    cell: () => (pane.last ? pane.last[0].cell : null),
+    reset: () => { if (pane.last && pane.el.isConnected) fitPane(pane.viewer, ...pane.last); },
+    // its own Show Unit Cell, Bonds, labels, style and range: the slab drawn again, its camera kept
+    redraw: () => { const v = pane.viewer; if (!pane.args || !v) return; const keep = v.getView(); drawPane(...pane.args); v.setView(keep); v.render(); } };
 }
 function closePane(H) {
   if (!pane) return;
@@ -191,7 +200,9 @@ function drawPane(H, s, info, core, parent) {
   const atoms = s.cart.map((p, i) => ({ i, cart: p, image: false }));
   M.addModel(v, s, atoms, { bonds: true, style: "ballstick" });
   M.drawCell(v, s, M.cssVar("--cell"), 0.03);
+  pane.last = [s, core]; pane.args = [H, s, info, core, parent];
   const free = fitPane(v, s, core);
+  if (pane.restore) { v.setView(pane.restore); pane.restore = null; v.render(); }     // shown again with its dialog: the camera it was left with, once
   const h = info && info.hkl ? hklText(info.hkl) : "";
   const lab = pane.el.querySelector(".pp-label");
   lab.textContent = `Preview: ${parent.replace(/\.[^.]+$/, "")} (${h}), ${info ? info.layers : ""} layers, ${info ? info.top_name || info.top : ""}-terminated`;

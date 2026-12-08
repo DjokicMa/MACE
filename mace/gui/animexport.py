@@ -36,6 +36,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from mace.utils import helpfmt
+
 FORMATS = ("gif", "webm", "mp4")
 BACKGROUNDS = ("light", "dark", "white", "black", "transparent")
 PATTERN_MODES = ("off", "auto", "all")
@@ -60,6 +62,10 @@ SESSION_TTL = 3600.0          # an unfinished GUI capture is let go of after an 
 
 class AnimError(ValueError):
     """A request that cannot be met, said in words (the CLI prints it; the GUI shows it)."""
+
+
+class OutOfMemory(AnimError):
+    """A trajectory this machine ran out of memory reading (core.trajectory.out_of_memory's sentence)."""
 
 
 # ---------------------------------------------------------------- ffmpeg
@@ -241,20 +247,47 @@ def _frame(numbers, cart, cell=None, pbc=(False, False, False), origin=None, lab
             "origin": np.zeros(3) if origin is None else np.asarray(origin, float), "label": label}
 
 
+def frame_label(kept: int, n: int, every: int = 1, word: str = "Frame") -> str:
+    """The label of the ``kept``-th frame read (from 0) when every ``every``-th of a file's ``n`` frames is read: the
+    frame's own number in the file ("Frame 7 of 13" for the second frame read with ``every`` 6), as ``mace animate``
+    and the GUI's frame player both label it."""
+    return f"{word} {kept * every + 1} of {n}"
+
+
+#: a LAMMPS dump read without its run record: the Timeline's line (U-200)
+NO_RUN_RECORD = "No run record: energies and times are not shown"
+
+
 def frames_from_path(path, mode: Optional[int] = None, frames: int = 24, amplitude: float = 1.0,
-                     every: int = 1, source: str = "auto", amplitude_scale: str = "physical") -> Dict[str, Any]:
+                     every: int = 1, source: str = "auto", amplitude_scale: str = "physical",
+                     index=None) -> Dict[str, Any]:
     """The frames of a file: {kind, title, frames: [{numbers, cart (Å), cell, pbc, origin, label}]}.
 
     A CRYSTAL output with normal modes: mode ``mode`` (default: the first real mode above 1 cm-1),
     ``frames`` per cycle, drawn as the GUI's mode view does: ``amplitude_scale`` "physical", CRYSTAL's
     printed zero-point amplitude x ``amplitude``; "normalized", the largest displacement 0.5 Å x
-    ``amplitude``. A CRYSTAL optimization: its geometry steps. Anything else ASE reads with several frames
-    (MD, NEB): every frame. ``every``: keep every n-th frame of a trajectory. ``source``: auto, freq,
-    opt or ase."""
+    ``amplitude``. A CRYSTAL optimization: its geometry steps. A Quantum ESPRESSO .pwo: its relax/vc-relax
+    steps (qe.read stdout_steps). A LAMMPS dump (.lammpstrj): every frame, with the element names of the run
+    record beside it (lammps.read dump_frames_of; never ASE's reading, which has no element names), and for MD
+    ``time_ps``, each kept frame's time. Anything else ASE reads with several frames (MD, NEB): every frame.
+    ``every``: keep every n-th frame of a trajectory, and its last frame (core.trajectory.kept_frames); ``index``
+    keeps each kept frame's number. ``source``: auto, freq, opt or ase. A .pwo or a dump that is gone: the frames
+    materials.db stored for its run (stored_frames_doc), ``source`` "database". ``index``: a dump's frame index
+    built before (lammps.read.dump_index). A reader that runs out of memory: ``AnimError`` saying so."""
+    from mace.core.trajectory import kept_frames
     p = Path(path)
-    if not p.is_file():
-        raise AnimError(f"{p}: no such file")
     every = max(1, int(every))
+    if not p.is_file():
+        run = None
+        if p.suffix.lower() == ".pwo" and source in ("auto", "opt"):
+            run = p
+        elif p.name.lower().endswith(".lammpstrj") and not p.name.lower().endswith("_final.lammpstrj") \
+                and source != "freq":
+            run = p.with_name(p.name[:-len(".lammpstrj")] + ".log")      # the dump's run (lammps.read)
+        doc = stored_frames_doc(run, every, file=p.name) if run is not None else None
+        if doc is None:
+            raise AnimError(f"{p}: no such file")
+        return doc
     suffix = p.suffix.lower()
     crystal = suffix in (".out", ".o", ".log") and source in ("auto", "freq", "opt")
     if crystal:
@@ -273,17 +306,50 @@ def frames_from_path(path, mode: Optional[int] = None, frames: int = 24, amplitu
             if source == "freq":
                 raise AnimError(f"{p.name} has no normal modes (FREQ with eigenvectors needed)")
             out = []
-            for k in range(0, idx.n_steps, every):
+            kept = kept_frames(idx.n_steps, every)
+            for k in kept:
                 f = idx.frame(k)
                 s = f["structure"]
                 e = f.get("energy_au")
                 out.append(_frame(s["numbers"], s["cart"], s["cell"], s["pbc"], s.get("origin"),
-                                  f"Step {k + 1} of {idx.n_steps} ({f['label']})" + (f" · E = {e:.8f} Ha" if e is not None else "")))
+                                  f"{frame_label(k, idx.n_steps, 1, 'Step')} ({f['label']})"
+                                  + (f" · E = {e:.8f} Ha" if e is not None else "")))
             if len(out) < 2:
                 raise AnimError(f"{p.name} has one geometry: nothing to animate (an optimization prints one per step)")
-            return {"kind": "opt", "title": f"{p.name}: optimization, {idx.n_steps} steps", "frames": out}
+            return {"kind": "opt", "title": f"{p.name}: optimization, {idx.n_steps} steps", "frames": out,
+                    "index": kept, "every": every}
         if source in ("freq", "opt"):
             raise AnimError(f"{p.name} has no {'normal modes' if source == 'freq' else 'geometry steps'}")
+    if suffix == ".pwo" and source in ("auto", "opt"):
+        # Quantum ESPRESSO: every ATOMIC_POSITIONS step, read by its own reader; E in eV, V when the cell changes
+        import numpy as np
+        from mace.codes.qe import read as qe_read
+        from mace.utils.formula import ELEMENTS
+        run = qe_read._Run(p)
+        try:
+            steps = [s for s in run.stdout_steps() if s["positions"] is not None]
+        except MemoryError:
+            from mace.core.trajectory import out_of_memory
+            raise OutOfMemory(out_of_memory(p)) from None
+        if len(steps) < 2:
+            raise AnimError(f"{p.name} holds one structure: nothing to animate")
+        pbc = list(run.pbc())
+        vols = [abs(float(np.linalg.det(np.asarray(s["cell"], float)))) for s in steps]
+        vc = max(vols) - min(vols) > 1e-9 * max(vols)
+
+        kept = kept_frames(len(steps), every)
+
+        def rows():
+            for k in kept:
+                s = steps[k]
+                els = [qe_read.element_of(lab) for lab in s["labels"]]
+                if None in els:
+                    raise AnimError(f"{p.name}: atom label {s['labels'][els.index(None)]!r} is not an element symbol")
+                yield [ELEMENTS.index(e) + 1 for e in els], s["positions"], s["cell"], s["energy_ev"]
+        return _steps_doc(p.name, len(steps), rows(), pbc, vc, every, kept)
+    if p.name.lower().endswith(".lammpstrj") and source != "freq":
+        # LAMMPS: the dump read once (every n-th frame) by its own reader, element names from the run record
+        return dump_doc(p, every, index)
     try:
         from ase.io import read as ase_read
     except ImportError:
@@ -298,18 +364,141 @@ def frames_from_path(path, mode: Optional[int] = None, frames: int = 24, amplitu
         raise AnimError(f"{p.name} holds one structure: nothing to animate")
     out = []
     n = len(images)
-    for k in range(0, n, every):
+    kept = kept_frames(n, every)
+    for k in kept:
         a = images[k]
         pbc = [bool(x) for x in a.get_pbc()]
         cell = a.get_cell().array if any(pbc) else None
-        lab = f"Frame {k + 1} of {n}"
+        lab = frame_label(k, n, 1)
         try:
             e = a.get_potential_energy()
             lab += f" · E = {e:.4f} eV"
         except Exception:
             pass
         out.append(_frame(a.get_atomic_numbers(), a.get_positions(), cell, pbc, None, lab))
-    return {"kind": "trajectory", "title": f"{p.name}: {n} frames", "frames": out}
+    return {"kind": "trajectory", "title": f"{p.name}: {n} frames", "frames": out, "index": kept, "every": every}
+
+
+def _steps_doc(name: str, n: int, rows, pbc, vc: bool, every: int, index=None) -> Dict[str, Any]:
+    """The document of a relax's geometry steps (a Quantum ESPRESSO .pwo's, from the file or the database): ``rows``
+    gives (numbers, positions, cell, energy in eV or None) of every ``every``-th of the ``n`` steps, or of the steps
+    ``index`` names (each labeled by its own number)."""
+    import numpy as np
+    out = []
+    for j, (numbers, positions, cell, energy) in enumerate(rows):
+        lab = frame_label(index[j], n, 1, "Step") if index is not None else frame_label(j, n, every, "Step")
+        if energy is not None:
+            lab += f" · E = {energy:.6f} eV"
+        if vc:
+            lab += f" · V = {abs(float(np.linalg.det(np.asarray(cell, float)))):.3f} Å³"
+        out.append(_frame(numbers, positions, cell if any(pbc) else None, pbc, None, lab))
+    doc = {"kind": "opt", "title": f"{name}: optimization, {n} steps", "frames": out, "every": every}
+    if index is not None:
+        doc["index"] = list(index[:len(out)])
+    return doc
+
+
+def _dump_doc(name: str, n: int, md: bool, rows, every: int = 1) -> Dict[str, Any]:
+    """The document of a dump's frames (a LAMMPS dump's, from the file or the database): ``rows`` gives (the frame's
+    index in the dump, numbers, positions, cell rows (None for a row the frame has none of), pbc, energy in eV or
+    None, time in ps, its LAMMPS timestep or None) of each frame read of the dump's ``n``; ``index``, ``energy_ev``
+    and ``step`` keep each one's index in the dump, energy and timestep (the viewport's Timeline lists them). The
+    label names the timestep as LAMMPS printed it."""
+    out, times, indices, energies, steps = [], [], [], [], []
+    for index, numbers, positions, lattice, pbc, energy, time_ps, step in rows:
+        lab = frame_label(index, n, 1, "Frame" if md else "Step")      # the dump's own frame index
+        if step is not None:
+            lab += f" · timestep {int(step)}"
+        if energy is not None:
+            lab += f" · E = {energy:.4f} eV"
+        if md:
+            lab += f" · t = {time_ps:.6g} ps"
+        cell = [list(r) if r is not None else [0.0, 0.0, 0.0] for r in lattice] if any(pbc) else None
+        out.append(_frame(numbers, positions, cell, pbc, None, lab))
+        times.append(time_ps)
+        indices.append(int(index))
+        energies.append(None if energy is None else float(energy))
+        steps.append(None if step is None else int(step))
+    doc = {"kind": "trajectory" if md else "opt", "frames": out, "index": indices, "energy_ev": energies,
+           "step": steps, "every": every,
+           "title": f"{name}: {n} frames" if md else f"{name}: optimization, {n} steps"}
+    if md:
+        doc["time_ps"] = times
+    return doc
+
+
+def dump_doc(p: Path, every: int = 1, index=None, at=None, energies=None, structures=None,
+             ids=None) -> Dict[str, Any]:
+    """frames_from_path's document of the LAMMPS dump ``p``, read by its own reader (lammps.read dump_frames_of,
+    element names from the run record beside it, else from the dump's own column): every ``every``-th frame and the
+    last, or the frames ``at`` names (each labeled by its own number); ``index``, ``energies``: the dump's frame
+    index and its run's energies read before. ``structures``: a list the frames' ``Structure``s are added to, in the
+    document's order (a payload made from them needs no second build). ``ids``: a list each frame's
+    ``lammps.read.atom_ids_key`` is added to, in the same order."""
+    from mace.codes.lammps import read as lmp_read
+    p = Path(p)
+    try:
+        recs, structs = lmp_read.dump_frames_of(p, every=every, index=index, at=at, energies=energies, columns=True)
+    except (OSError, ValueError) as exc:
+        raise AnimError(f"{p.name}: {exc}")
+    except MemoryError:
+        from mace.core.trajectory import out_of_memory
+        raise OutOfMemory(out_of_memory(p)) from None
+    n = recs[0]["count"] if recs else 0
+    if n < 2:
+        raise AnimError(f"{p.name} holds one structure: nothing to animate")
+    if structures is not None:
+        structures.extend(structs)
+    if ids is not None:
+        ids.extend(lmp_read.atom_ids_key(f["atoms"]) for f in recs)
+    if recs[0].get("record") is False:
+        # no run record beside it, element names from the dump itself (U-200): frames, not steps of a known run
+        doc = _dump_doc(p.name, n, False, ((f["index"], s.numbers, s.positions, s.lattice, s.pbc, None, None,
+                                            f["timestep"]) for f, s in zip(recs, structs)), every)
+        for f, idx, step in zip(doc["frames"], doc["index"], doc["step"]):
+            f["label"] = frame_label(idx, n, 1, "Frame") + f" · timestep {step}"
+        doc.update(kind="trajectory", title=f"{p.name}: {n} frames · {NO_RUN_RECORD}")
+        return doc
+    return _dump_doc(p.name, n, recs[0]["kind"] == "MD",
+                     ((f["index"], s.numbers, s.positions, s.lattice, s.pbc, f["energy_ev"], f["time_ps"],
+                       f["timestep"]) for f, s in zip(recs, structs)), every)
+
+
+def stored_frames_doc(run, every: int = 1, db=None, calc_id: Optional[str] = None,
+                      file: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """frames_from_path's document of the frames materials.db stored for the run whose output is ``run`` (or for
+    calculation ``calc_id`` of ``db``: mace.database.arrays.stored_frames, every ``every``-th, only the blocks that
+    hold them decoded), with ``source`` "database"; None when it stores none (``file``: none read from that file). A
+    Quantum ESPRESSO relax's steps and a
+    LAMMPS dump's frames take the labels the file gives them."""
+    import math
+    from mace.database import arrays
+    head = arrays.stored_trajectory(run, db, calc_id, file)
+    if head is None:
+        return None
+    a = head.attrs
+    n, numbers, pbc = int(a["frames"]), [int(z) for z in head.values], [bool(x) for x in a["pbc"]]
+    name = a.get("file") or Path(str(run)).name
+    if n < 2:
+        raise AnimError(f"{name} holds one structure: nothing to animate")
+    import itertools
+    from mace.core.trajectory import kept_frames
+    kept = kept_frames(n, every)
+    frames = arrays.stored_frames(run, db, every=every, calc_id=calc_id)
+    if kept[-1] % every:            # the last frame, not in the stride: read by itself
+        frames = itertools.chain(frames, arrays.stored_frames(run, db, start=n - 1, stop=n, calc_id=calc_id))
+    none = lambda x: None if x is None or math.isnan(float(x)) else float(x)      # noqa: E731
+    whole = lambda x: None if x is None or math.isnan(float(x)) else int(x)       # noqa: E731
+    if a.get("reader") == "steps":
+        doc = _steps_doc(name, n, ((numbers, f["positions"], f["cell"], none(f["energy"])) for f in frames), pbc,
+                         bool(a.get("variable_cell")), every, kept)
+    else:
+        rows = ((f["index"], numbers, f["positions"],
+                 [None if any(math.isnan(x) for x in r) else list(r) for r in f["cell"].tolist()], pbc,
+                 none(f["energy"]), none(f["time"]), whole(f.get("step"))) for f in frames)
+        doc = _dump_doc(name, n, a.get("kind") == "MD", rows, every)
+    doc["source"] = "database"
+    return doc
 
 
 def _freq_frames(p: Path, idx, mode: Optional[int], frames: int, amplitude: float,
@@ -496,6 +685,21 @@ def _view_rotation(view: str, frames) -> "Any":
     return basis(vt[2], vt[1])
 
 
+def caption_font(size: int):
+    """The caption's font: matplotlib's bundled DejaVu Sans (it has Å, ³, × and the other characters the labels
+    use), else Pillow's default (its Aileron has none of those: they would be drawn as boxes)."""
+    from PIL import ImageFont
+    try:
+        import matplotlib
+        return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf"), size)
+    except (ImportError, OSError):
+        pass
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:                     # Pillow before 10.1: one bitmap size
+        return ImageFont.load_default()
+
+
 def _wrapped(frames):
     """The atoms of a periodic structure moved into the cell along its periodic axes, by the whole-cell shifts
     of the first frame for every frame (an atom never jumps across the cell between frames)."""
@@ -528,6 +732,15 @@ def frame_bonds(cart, numbers, bond_rule: Optional[Dict[str, Any]] = None) -> Li
     return [(i, j) for i, j, _ in bond_pairs(np.zeros((3, 3)), cart, numbers, (False, False, False), **(bond_rule or {}))]
 
 
+def _counted(src: Dict[str, Any]) -> int:
+    """The frames counted against MAX_FRAMES: a strided read's added last frame is free (the stride's own frames
+    count, as before the last frame was kept)."""
+    n, every, index = len(src["frames"]), src.get("every") or 1, src.get("index")
+    if index and every > 1 and len(index) == n and n >= 2 and index[-1] % every:
+        return n - 1
+    return n
+
+
 def render_frames(src: Dict[str, Any], size: Tuple[int, int] = (800, 600), scale: float = 1.0, background: str = "light",
                   style: str = "ballstick", view: str = "auto", palette: Optional[str] = None, grayscale: bool = False,
                   patterns: str = "off", cell: bool = True, bonds: bool = True, label: bool = True,
@@ -538,7 +751,7 @@ def render_frames(src: Dict[str, Any], size: Tuple[int, int] = (800, 600), scale
     between the drawn atoms are the viewer's (structures.bond_pairs): ``bond_rule`` is
     structures.bond_rule of the document's criteria (None: the defaults)."""
     import numpy as np
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     if background not in BACKGROUNDS:
         raise AnimError(f"the background is one of {', '.join(BACKGROUNDS)}")
     if patterns not in PATTERN_MODES:
@@ -547,8 +760,8 @@ def render_frames(src: Dict[str, Any], size: Tuple[int, int] = (800, 600), scale
     if not (16 <= W <= MAX_SIDE and 16 <= H <= MAX_SIDE):
         raise AnimError(f"the picture is 16 to {MAX_SIDE} pixels a side ({W} x {H} asked)")
     frames = src["frames"]
-    if len(frames) > MAX_FRAMES:
-        raise AnimError(f"at most {MAX_FRAMES} frames (this one has {len(frames)}): keep every n-th (--every)")
+    if _counted(src) > MAX_FRAMES:
+        raise AnimError(f"at most {MAX_FRAMES} frames (this one has {_counted(src)}): keep every n-th (--every)")
     check_pixels(len(frames), W, H)
     try:
         from ase.data import covalent_radii, vdw_radii
@@ -595,12 +808,7 @@ def render_frames(src: Dict[str, Any], size: Tuple[int, int] = (800, 600), scale
     ink = INK[background]
     pmap = assign_patterns([sym[z] for z in frames[0]["numbers"]], color_of, patterns) if patterns != "off" else {}
     tiles: Dict[Tuple[str, Tuple[int, int, int]], Any] = {}
-    font = None
-    if label:
-        try:
-            font = ImageFont.load_default(size=max(10, int(13 * ss * scale)))
-        except TypeError:
-            font = ImageFont.load_default()
+    font = caption_font(max(10, int(13 * ss * scale))) if label else None
     out = []
     n = len(frames)
     for fi, f in enumerate(frames):
@@ -698,13 +906,25 @@ def animate_file(path, out: Optional[Path] = None, fmt: str = "gif", fps: float 
                  palette: Optional[str] = None, grayscale: bool = False, patterns: str = "off", cell: bool = True,
                  bonds: bool = True, label: bool = True, progress=None,
                  amplitude_scale: str = "physical", bond_rule: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """`mace animate`: a file's frames drawn here and written as GIF/WebM/MP4."""
+    """`mace animate`: a file's frames drawn here and written as GIF/WebM/MP4. A LAMMPS dump's frames are counted
+    by its frame index before any is read: more than MAX_FRAMES is refused at once."""
+    index = None
+    p = Path(path)
+    if p.name.lower().endswith(".lammpstrj") and p.is_file() and source != "freq":
+        from mace.codes.lammps import read as lmp_read
+        try:
+            index = lmp_read.dump_index(p)
+        except OSError:
+            index = None
+        if index is not None:
+            n = len(range(0, len(index), max(1, int(every))))       # the stride's frames; its last is free
+            if n > MAX_FRAMES:
+                raise AnimError(f"at most {MAX_FRAMES} frames (this one has {n}): keep every n-th (--every)")
     src = frames_from_path(path, mode=mode, frames=frames, amplitude=amplitude, every=every, source=source,
-                           amplitude_scale=amplitude_scale)
+                           amplitude_scale=amplitude_scale, index=index)
     imgs = render_frames(src, size=size, scale=scale, background=background, style=style, view=view, palette=palette,
                          grayscale=grayscale, patterns=patterns, cell=cell, bonds=bonds, label=label, progress=progress,
                          bond_rule=bond_rule)
-    p = Path(path)
     if out is None:
         tag = f"_mode{src['mode']['mode']}" if src["kind"] == "freq" else f"_{src['kind']}"
         out = p.with_name(p.stem + tag + "." + fmt)
@@ -768,15 +988,18 @@ def get_route(handler, route: str, query):
         out = s.get("out")
         if not out or not Path(out).is_file():
             raise AnimError("the animation is not written yet")
-        data = Path(out).read_bytes()
         ctype = {"gif": "image/gif", "webm": "video/webm", "mp4": "video/mp4"}[s["fmt"]]
         name = s.get("name") or Path(out).name
-        if handler._q(query, "keep", "") != "1":
+        let_go = handler._q(query, "keep", "") != "1"
+        if let_go:
             with _LOCK:
                 _SESSIONS.pop(s["token"], None)
-            shutil.rmtree(s["dir"], ignore_errors=True)
-        return handler._send(200, data, ctype, {"Cache-Control": "no-store",
-                                                "Content-Disposition": f'attachment; filename="{name}"'})
+        try:      # streamed (never the whole video in memory); the capture's folder goes once it is sent
+            return handler._send_file(Path(out), ctype, {"Cache-Control": "no-store",
+                                                         "Content-Disposition": f'attachment; filename="{name}"'})
+        finally:
+            if let_go:
+                shutil.rmtree(s["dir"], ignore_errors=True)
     raise FileNotFoundError(route)
 
 
@@ -806,7 +1029,7 @@ def post_route(handler, route: str, body: Dict[str, Any]):
             k = int(body.get("index"))
         except (TypeError, ValueError):
             raise AnimError("index is the frame's number")
-        if not 0 <= k < MAX_FRAMES:
+        if not 0 <= k <= MAX_FRAMES:          # MAX_FRAMES of a stride, and its last frame
             raise AnimError(f"at most {MAX_FRAMES} frames")
         img, raw = _decode_frame(body.get("data"))
         with _LOCK:
@@ -938,43 +1161,54 @@ def build_parser():
     import argparse
     p = argparse.ArgumentParser(
         prog="mace animate",
-        description=("Animate a CRYSTAL normal mode (FREQ output), an optimization trajectory (OPT output), or an MD run "
-                     "or NEB path (any multi-frame file ASE reads: .xyz, .extxyz, .traj) as GIF, WebM or MP4. "
+        description=("Animate a CRYSTAL normal mode (FREQ output), an optimization trajectory (a CRYSTAL OPT output, "
+                     "a Quantum ESPRESSO relax or vc-relax .pwo), a LAMMPS dump (.lammpstrj: an optimization or an "
+                     "MD run, element names from its run record), or an MD run or NEB path (any multi-frame file "
+                     "ASE reads: .xyz, .extxyz, .traj) as GIF, WebM or MP4. "
                      "The frames are drawn headless (Pillow); WebM and MP4 need ffmpeg on PATH. "
                      "The GUI's File > Export Animation... captures its own 3D view instead."),
-        epilog=("examples:\n"
-                "  mace animate run_freq.out --mode 7                 # mode 7 as run_freq_mode7.gif\n"
+        epilog=("Examples:\n"
+                "  mace animate run_freq.out --mode 7\n"
+                "      # mode 7 as run_freq_mode7.gif\n"
                 "  mace animate run_freq.out --mode 7 --format mp4 --fps 30\n"
-                "  mace animate run_freq.out --mode 7 --amplitude 10  # the physical amplitude x10\n"
+                "  mace animate run_freq.out --mode 7 --amplitude 10\n"
+                "      # the physical amplitude x10\n"
                 "  mace animate opt.out --every 2 --size 1280x720 --background white\n"
+                "  mace animate relax.pwo\n"
+                "      # every relax step (Quantum ESPRESSO)\n"
+                "  mace animate job.lammpstrj --every 10\n"
+                "      # a LAMMPS dump, every 10th frame\n"
                 "  mace animate md.extxyz --format webm --background transparent\n"
                 "  mace animate neb.xyz --grayscale --patterns auto   # black-and-white print\n"
-                "  mace animate --check                               # which formats this machine writes"),
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("file", nargs="?", help="CRYSTAL .out (FREQ or OPT) or a multi-frame structure file")
-    p.add_argument("-o", "--output", help="output file (default: beside the input, <stem>_mode<N>.<format>)")
+                "  mace animate --check\n"
+                "      # which formats this machine writes"),
+        formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("file", nargs="?", metavar="FILE", help="CRYSTAL .out (FREQ or OPT), Quantum ESPRESSO .pwo, LAMMPS .lammpstrj, "
+                                           "or a multi-frame structure file")
+    p.add_argument("-o", "--output", metavar="FILE", help="output file (default: beside the input, <stem>_mode<N>.<format>)")
     p.add_argument("--format", choices=FORMATS, help="gif (default; or from the -o suffix), webm or mp4")
     p.add_argument("--source", choices=("auto", "freq", "opt", "ase"), default="auto",
                    help="what to animate in a CRYSTAL output (auto: its normal modes if it has them, else its steps)")
-    p.add_argument("--mode", type=int, help="the normal mode (default: the first real one above 1 cm-1)")
+    p.add_argument("--mode", type=int, metavar="N", help="the normal mode (default: the first real one above 1 cm-1)")
     p.add_argument("--list-modes", action="store_true", help="list the output's normal modes and stop")
-    p.add_argument("--frames", type=int, default=24, help="frames per vibration cycle (default 24, as the GUI)")
-    p.add_argument("--amplitude", type=float, default=1.0,
+    p.add_argument("--frames", type=int, default=24, metavar="N", help="frames per vibration cycle (default 24, as the GUI)")
+    p.add_argument("--amplitude", type=float, default=1.0, metavar="X",
                    help="FREQ: multiplies the drawn displacement (default 1: the physical zero-point amplitude "
                         "CRYSTAL prints; with --amplitude-scale normalized, the largest atom moves 0.5 A x this)")
     p.add_argument("--amplitude-scale", choices=AMPLITUDE_SCALES, default="physical",
                    help="FREQ: physical (default, as the GUI) or normalized (the largest atom 0.5 A x --amplitude, "
                         "the GUI's Fit 0.5 A and the drawing before 1.1.6)")
-    p.add_argument("--every", type=int, default=1, help="keep every n-th frame of a trajectory (default 1)")
-    p.add_argument("--fps", type=float, default=20.0, help="frames per second (default 20)")
-    p.add_argument("--loop", type=int, default=0, help="plays: 0 = forever (default), 1 = once, n = n times")
-    p.add_argument("--size", default="800x600", help="width x height in pixels (default 800x600)")
-    p.add_argument("--scale", type=float, default=1.0, help="multiply the size (default 1; 2 for a sharper picture)")
+    p.add_argument("--every", type=int, default=1, metavar="N", help="keep every n-th frame of a trajectory (default 1)")
+    p.add_argument("--fps", type=float, default=20.0, metavar="RATE", help="frames per second (default 20)")
+    p.add_argument("--loop", type=int, default=0, metavar="N", help="plays: 0 = forever (default), 1 = once, n = n times")
+    p.add_argument("--size", default="800x600", metavar="WxH", help="width x height in pixels (default 800x600)")
+    p.add_argument("--scale", type=float, default=1.0, metavar="X", help="multiply the size (default 1; 2 for a sharper picture)")
     p.add_argument("--background", choices=BACKGROUNDS, default="light",
                    help="light / dark (MACE's theme surfaces), white, black, or transparent (GIF, WebM)")
-    p.add_argument("--view", default="auto", help="auto, a, b, c (along a lattice vector) or x, y, z")
-    p.add_argument("--style", choices=("ballstick", "spacefill"), default="ballstick")
-    p.add_argument("--palette", help="element colors (a palette of View > Element Colors; default: your saved default)")
+    p.add_argument("--view", default="auto", metavar="AXIS", help="auto, a, b, c (along a lattice vector) or x, y, z")
+    p.add_argument("--style", choices=("ballstick", "spacefill"), default="ballstick",
+                   help="balls and sticks (default) or space-filling spheres")
+    p.add_argument("--palette", metavar="NAME", help="element colors (a palette of View > Element Colors; default: your saved default)")
     p.add_argument("--grayscale", action="store_true", help="atoms in grays of the same lightness (for print)")
     p.add_argument("--patterns", choices=PATTERN_MODES, default=None,
                    help="print patterns on the atoms: off, auto (similar grays only), all (default: auto with --grayscale, else off)")
@@ -1005,6 +1239,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             from mace.gui import outindex
             from mace.gui import freq as gui_freq
             p = Path(args.file)
+            if not p.is_file():
+                print(f"mace animate: {args.file}: no such file", file=sys.stderr)
+                return 2
             idx = outindex.build(p)
             if not idx.freq:
                 raise AnimError(f"{p.name} has no normal modes")

@@ -1,7 +1,9 @@
 /* The Jobs tab of the bottom panel (PLAN_submit T10): your own SLURM jobs
- * (This folder / All my jobs), job arrays grouped, Details (the Job document;
- * a double-click too), Open Output, Show Log and Cancel. It asks the server every cluster.pollSeconds while it is shown
- * (the server keeps one squeue per 10 s at most); finished jobs arrive as
+ * (This folder / All my jobs), job arrays grouped, one line per job with its
+ * actions as icon buttons: Details (the Job document; a double-click too),
+ * Open Output, Show Log and Cancel. It asks the server every cluster.pollSeconds while it is shown
+ * (the server keeps one squeue per 10 s at most), and at once when a submit of
+ * this window ends (the mace-jobs-changed event); finished jobs arrive as
  * jobs.finished events whether it is shown or not. Cancel runs scancel on
  * single jobs and array tasks only, after a confirmation naming the command.
  * Recover (a failed tracked job under Finished) and Recover Failed… (every
@@ -13,7 +15,9 @@ import { recoverFlow } from "./recover_flow.js";
 export function createJobsPanel(host, h) {
   const { esc, icon, api, toast } = h;
   let scope = "folder", data = null, timer = 0, shown = false, selected = new Set(), recentOpen = false, recent = null;
-  let loading = false, recovering = false, shownHtml = null;
+  let loading = false, recovering = false, shownHtml = null, follow = false;
+  // the row's actions: an icon each, named by its tooltip and its accessible name
+  const ACT_ICON = { details: "info", output: "file-text", log: "scroll-text", release: "play", cancel: "circle-x" };
 
   function ago(t) {
     if (!t) return "never";
@@ -30,6 +34,13 @@ export function createJobsPanel(host, h) {
       data = { jobs: [], error: e.message, slurm: true, polled_at: 0 };
     } finally { loading = false; }
     render();
+    if (follow) { follow = false; followSubmit(); }
+  }
+  /* a submit of this window ended (Submit, New Workflow): the list now, not at the next poll */
+  function followSubmit() {
+    if (loading) { follow = true; return; }
+    if (recentOpen) loadRecent();
+    load(true).then(() => { if (shown) schedule(); });
   }
   function schedule() {
     clearTimeout(timer);
@@ -51,25 +62,35 @@ export function createJobsPanel(host, h) {
     const elapsed = `${esc(j.elapsed || "")}${j.limit ? ` / ${esc(j.limit)}` : ""}`;
     const tracked = j.tracked ? `<span title="${esc(j.tracked.db || "")}">${esc(j.tracked.status || "tracked")}</span>` : "";
     const own = j.own_gui_job;
+    const why = j.state === "PENDING" ? j.reason : j.node;
+    // a narrow panel leaves out Input, CPUs and Reason or Node (submit.css): the Name and State tooltips hold them
+    const cpus = j.cpus ? `${j.cpus} CPU${String(j.cpus) === "1" ? "" : "s"}` : "";
+    const stateTip = [why, cpus].filter(Boolean).join(" · ");
+    // name: its tooltip; label: its accessible name (with the job); off: why it is grayed (then the tooltip and,
+    // the label being the name, the accessible description)
+    const act = (a, name, label, off = "") => `<button type="button" class="icon-btn sm" data-act="${a}" data-id="${esc(j.id)}"
+      aria-label="${esc(label)}" title="${esc(off || name)}"${off ? " disabled" : ""}>${icon(ACT_ICON[a])}</button>`;
     return `<tr data-id="${esc(j.id)}" tabindex="0">
       <td>${own ? "" : `<input type="checkbox" data-sel="${esc(j.id)}" aria-label="Select ${esc(j.id)}"${selected.has(j.id) ? " checked" : ""}>`}</td>
       <td class="mono">${esc(j.id)}${own ? ' <span class="jobs-badge" title="The job MACE GUI runs in">MACE GUI</span>' : ""}</td>
-      <td class="name" title="${esc(j.name)}">${esc(j.name)}</td>
-      <td class="mono">${j.deck_rel ? esc(j.deck_rel.split("/").pop()) : '<span class="muted">—</span>'}</td>
-      <td class="st-${esc(j.state)}">${esc(j.state)}${j.held ? ` <span class="jobs-badge held" style="color:var(--warning);background:transparent;border:1px solid var(--warning)" title="${j.held === "user" ? "Held by you (JobHeldUser): release it to let it start" : "Held by an administrator (JobHeldAdmin): only they can release it"}">Held</span>` : ""}</td><td class="mono">${elapsed}</td><td class="mono">${esc(j.cpus || "")}</td>
-      <td>${esc(j.state === "PENDING" ? j.reason : j.node)}</td><td>${tracked}</td>
+      <td class="name" title="${esc(j.deck_rel ? `${j.name} · ${j.deck_rel}` : j.name)}">${esc(j.name)}</td>
+      <td class="mono input"${j.deck_rel ? ` title="${esc(j.deck_rel)}"` : ""}>${j.deck_rel ? esc(j.deck_rel.split("/").pop()) : '<span class="muted">—</span>'}</td>
+      <td class="st-${esc(j.state)}"${stateTip ? ` title="${esc(stateTip)}"` : ""}>${esc(j.state)}${j.held ? ` <span class="jobs-badge held" style="color:var(--warning);background:transparent;border:1px solid var(--warning)" title="${j.held === "user" ? "Held by you (JobHeldUser): release it to let it start" : "Held by an administrator (JobHeldAdmin): only they can release it"}">Held</span>` : ""}</td><td class="mono">${elapsed}</td><td class="mono cpus">${esc(j.cpus || "")}</td>
+      <td class="why" title="${esc(why || "")}">${esc(why)}</td><td class="trk">${tracked}</td>
       <td><span class="jobs-acts">
-        <button type="button" class="tb-btn-text sm" data-act="details" data-id="${esc(j.id)}" aria-label="Details of job ${esc(j.id)}">Details</button>
-        <button type="button" class="tb-btn-text sm" data-act="output" data-id="${esc(j.id)}"${j.out_rel ? "" : " disabled"}>Open Output</button>
-        <button type="button" class="tb-btn-text sm" data-act="log" data-id="${esc(j.id)}"${j.log_rel ? "" : " disabled"}>Show Log</button>
-        ${j.held === "user" && !own ? `<button type="button" class="tb-btn-text sm" data-act="release" data-id="${esc(j.id)}">Release</button>` : ""}
-        ${own ? "" : `<button type="button" class="tb-btn-text sm" data-act="cancel" data-id="${esc(j.id)}">Cancel</button>`}</span></td></tr>`;
+        ${act("details", "Details", `Details of job ${j.id}`)}
+        ${act("output", "Open Output", `Open Output of job ${j.id}`, j.out_rel ? "" : "The job has written no output yet")}
+        ${act("log", "Show Log", `Show Log of job ${j.id}`, j.log_rel ? "" : "The job has written no log yet")}
+        ${j.held === "user" && !own ? act("release", "Release", `Release job ${j.id}`) : ""}
+        ${own ? "" : act("cancel", "Cancel", `Cancel job ${j.id}`)}</span></td></tr>`;
   }
   function render() {
     if (!host) return;
     if (data && data.slurm === false) {
       shownHtml = null;
-      host.innerHTML = `<p class="empty-note" id="jobs-note">No SLURM on this machine. Jobs you run here with Run on This Node appear in Tasks.</p>`;
+      // the site's scheduler backend's reason when it cannot act here; else SLURM's tools are missing
+      const why = (data.queue && data.queue.note) || "No SLURM on this machine.";
+      host.innerHTML = `<p class="empty-note" id="jobs-note">${esc(why)} Jobs you run here with Run on This Node appear in Tasks.</p>`;
       return;
     }
     const jobs = (data && data.jobs) || [];
@@ -86,8 +107,8 @@ export function createJobsPanel(host, h) {
     if (!jobs.length) {
       html += `<p class="empty-note" id="jobs-none">${scope === "folder" ? "No jobs of yours run in this folder." : "You have no jobs in the queue."}</p>`;
     } else {
-      html += `<table class="jobs-table"><thead><tr><th></th><th>Job</th><th>Name</th><th>Deck</th><th>State</th><th>Elapsed / Limit</th>
-        <th>CPUs</th><th>Reason or Node</th><th>Tracked</th><th></th></tr></thead><tbody>`;
+      html += `<table class="jobs-table"><thead><tr><th></th><th>Job</th><th>Name</th><th class="input">Input</th><th>State</th><th>Elapsed / Limit</th>
+        <th class="cpus">CPUs</th><th class="why">Reason or Node</th><th class="trk">Tracked</th><th></th></tr></thead><tbody>`;
       for (const g of groups(jobs)) {
         if (g.job) { html += row(g.job); continue; }
         const run = g.jobs.filter((j) => j.state === "RUNNING").length, pend = g.jobs.filter((j) => j.state === "PENDING").length;
@@ -120,11 +141,15 @@ export function createJobsPanel(host, h) {
     if (upd) upd.textContent = `Updated ${ago(data && data.polled_at)}`;
   }
   function jobById(id) { return ((data && data.jobs) || []).find((j) => j.id === id); }
+  // an id as the backend's command takes it: PBS names an array task 4103[5] (scheduler/pbs.py pbs_id), not 4103_5
+  const idForm = (id) => (((data && data.queue) || {}).backend === "pbs" ? String(id).replace(/^(\d+)_(\d+)$/, "$1[$2]") : id);
   async function cancel(ids) {
     const jobs = ids.map(jobById).filter(Boolean);
     const names = jobs.map((j) => `${j.id} (${j.name})`).join(", ");
+    // the scheduler's own command (none for MACE's local queue, whose command is internal)
+    const cmd = (((data && data.queue) || {}).commands || {}).cancel;
     const ok = await h.confirm({ title: ids.length === 1 ? "Cancel Job?" : `Cancel ${ids.length} Jobs?`,
-      body: `Cancel ${names}? This runs: scancel ${ids.join(" ")}`, yes: ids.length === 1 ? "Cancel Job" : "Cancel Jobs",
+      body: `Cancel ${names}?${cmd ? ` This runs: ${cmd} ${ids.map(idForm).join(" ")}` : ""}`, yes: ids.length === 1 ? "Cancel Job" : "Cancel Jobs",
       no: ids.length === 1 ? "Keep Job" : "Keep Jobs", defaultNo: true });
     if (!ok) return;
     try {
@@ -137,7 +162,8 @@ export function createJobsPanel(host, h) {
   }
   async function release(id) {
     const j = jobById(id);
-    const ok = await h.confirm({ title: "Release Job?", body: `Release ${id}${j ? ` (${j.name})` : ""}? It leaves the hold and can start when resources are free. This runs: scontrol release ${id}`,
+    const cmd = (((data && data.queue) || {}).commands || {}).release;
+    const ok = await h.confirm({ title: "Release Job?", body: `Release ${id}${j ? ` (${j.name})` : ""}? It leaves the hold and can start when resources are free.${cmd ? ` This runs: ${cmd} ${idForm(id)}` : ""}`,
       yes: "Release Job", no: "Keep Held", defaultNo: false });
     if (!ok) return;
     try {
@@ -151,8 +177,11 @@ export function createJobsPanel(host, h) {
     if (recovering) return;
     recovering = true;
     render();
+    // one job: its own title; Recover Failed… (every failed calculation of the folder): the folder's
+    const one = body.ids && body.ids.length === 1 ? (recent || []).find((j) => j.id === body.ids[0]) : null;
     try {
-      await recoverFlow(h, { title: "Recover Failed Jobs?", preview: () => h.apiTask("jobs/recover/preview", body),
+      await recoverFlow(h, { title: one ? `Recover ${one.name || one.id}?` : "Recover Failed Jobs?",
+        preview: () => h.apiTask("jobs/recover/preview", body),
         run: (b) => h.apiTask("jobs/recover/run", b) });
     } catch (err) { toast(err.message, "error"); } finally { recovering = false; recent = null; if (recentOpen) loadRecent(); load(true); }
   }
@@ -193,6 +222,7 @@ export function createJobsPanel(host, h) {
     recentOpen = e.target.open;
     if (recentOpen && recent === null) await loadRecent();
   }, true);
+  document.addEventListener("mace-jobs-changed", followSubmit);
   host.addEventListener("keydown", (e) => {
     const tr = e.target.closest && e.target.closest("tr[data-id]");
     if (!tr || e.target !== tr) return;

@@ -59,11 +59,15 @@ export function init(S) {
       setRadius: (r) => cam.setRadius(r),
       // the display range changed: an untouched default view is fitted again; a view the user turned
       // keeps its orientation and zooms out (and recenters) until the whole range shows
+      // (also after Show Polyhedra, opts.extra: the points they reach past the atoms, and after a projection switch)
       refit: (s, disp, opts) => {
         if (v.visible && !v.visible()) return;
-        const now = v.getView();
-        if (fitted && fitted.structure === s && now.every((x, k) => Math.abs(x - fitted.view[k]) <= 1e-7)) fitDrawn(s, disp, opts);
-        else fitInclude([], null);
+        const now = v.getView(), extra = opts.extra || [];
+        const untouched = fitted && fitted.structure === s && now.every((x, k) => Math.abs(x - fitted.view[k]) <= 1e-7);
+        if (untouched) fitDrawn(s, disp, opts);
+        if (!untouched || extra.length) fitInclude(extra, null);
+        // zoomed out for the polyhedra, the default view is still the default one (a window resize refits it)
+        if (untouched && extra.length && fitted) fitted = { ...fitted, view: v.getView() };
         cam.invalidate();
         document.dispatchEvent(new CustomEvent("mace-camera", { detail: v }));
       },
@@ -114,9 +118,23 @@ export function init(S) {
       interacting,
       tools: S.tools || {},
     });
+    // A theme or color change redraws this view once, in a microtask after the events of that change: a render
+    // followed by a redraw in one task, or two redraws in one task, lost the structure layer (UXR-G3b G3b-01; the
+    // trigger is avoided here, its cause inside the drawing is not traced). The mark tells applyTheme (app.js) not
+    // to render this viewer itself: the redraw renders it. A color change also redraws the structure through
+    // app.js redrawViews in the same task: that draw is the one, and the microtask then draws nothing.
+    v.__sceneRedraws = true;
     document.addEventListener("mace-camera", () => scene && scene.invalidate());
-    document.addEventListener("mace-theme", () => { if (scene && scene.doc) scene.draw(scene.doc, { keepView: true }); });
-    document.addEventListener("mace-colors", () => { if (scene && scene.doc) scene.draw(scene.doc, { keepView: true }); });
+    let pending = false, drawn = false;
+    document.addEventListener("mace-scene", () => { if (pending) drawn = true; });
+    const redrawSoon = () => {
+      if (pending) return;
+      pending = true;
+      drawn = false;
+      queueMicrotask(() => { pending = false; if (!drawn && scene && scene.doc) scene.draw(scene.doc, { keepView: true }); });
+    };
+    document.addEventListener("mace-theme", redrawSoon);
+    document.addEventListener("mace-colors", redrawSoon);
   }
   /* The default view (carry-over a): the cell's standard orientation (c up,
    * a toward the lower left, b right; Settings › Viewport › Default view),
@@ -126,6 +144,10 @@ export function init(S) {
   const FIT_FILL = 0.88;
   function fitDrawn(s, disp, opts) {
     const pbc = s.pbc || [true, true, true];
+    // the viewer at its element's size before anything projects (zoomTo, calibrate): under Reduce motion the
+    // canvas still had its old size here (670 px on a first open, 0 later); resize() paints on a later frame
+    const host = document.getElementById("viewer-main");
+    if (v.visible() && (!v.WIDTH || !v.HEIGHT || host.offsetWidth !== v.WIDTH || host.offsetHeight !== v.HEIGHT)) v.resize();
     const corners = G.boxCorners(s, opts.box || { lo: [0, 0, 0], hi: opts.range }, "fit");   // a 500 Å vacuum frames the atoms
     // 3Dmol's zoomTo on a sample sets its clipping planes and a first zoom
     const pts = corners.slice(), step = Math.max(1, Math.floor(disp.n / 4000));
@@ -147,7 +169,7 @@ export function init(S) {
     v.setView([-pivot[0], -pivot[1], -pivot[2], ...now0.slice(3)]);
     for (let pass = 0; pass < 3; pass++) {
       cam.invalidate();
-      const c = cam.calibrate(), cv = v.getCanvas(), W = cv.clientWidth, Hh = cv.clientHeight;
+      const c = cam.calibrate(), W = v.WIDTH, Hh = v.HEIGHT;
       if (!(W > 0 && Hh > 0)) break;
       const uv = G.projectAll(c.P, disp.cart), [cx, cy] = c.centerPx;
       let x0 = cx, x1 = cx, y0 = cy, y1 = cy;
@@ -169,7 +191,6 @@ export function init(S) {
     }
     cam.invalidate();
     v.render();
-    const host = document.getElementById("viewer-main");
     // by structure: the document that adopts a view-only stand-in keeps its structure
     fitted = { view: v.getView(), w: host.clientWidth, h: host.clientHeight, structure: s };
   }
@@ -183,9 +204,10 @@ export function init(S) {
     const disp = scene.display, R = scene.drawnRadii, before = v.getView(), host = document.getElementById("viewer-main");
     const hr = host.getBoundingClientRect();
     let moved = false;
+    if (v.visible() && (!v.WIDTH || !v.HEIGHT || host.offsetWidth !== v.WIDTH || host.offsetHeight !== v.HEIGHT)) v.resize();
     for (let pass = 0; pass < 4; pass++) {
       cam.invalidate();
-      const c = cam.calibrate(), cv = v.getCanvas(), W = cv.clientWidth, Hh = cv.clientHeight;
+      const c = cam.calibrate(), W = v.WIDTH, Hh = v.HEIGHT;
       if (!(W > 0 && Hh > 0)) break;
       // the free region: left of a dialog that covers the viewport's right part
       let rx0 = 0, rx1 = W;
@@ -432,6 +454,8 @@ export function init(S) {
     if (scene && scene.doc === ed) {
       M.state.structure = ed.structure;
       scene.draw(ed, { keepView: true });
+      // the status bar's hovered atom was read before the edit (it may be gone): its readout goes until the pointer moves
+      hover(-1);
       // the Structure card's formula and counts, with the file's kind (the payload says "edit")
       if (M.renderStructureInfo) M.renderStructureInfo(ed.structure, d.fileKind || (d.path ? "" : "new"));
       if (opts.local) {
@@ -562,7 +586,9 @@ export function init(S) {
     bench,
     attach, edOf, draw, select, neighbors, fragment, viewAlong, snapNearest, frameSelection, pivotOn, viewport, wyckoff,
     run, has: (id) => !!handlers[id], editing, api, structureChanged, stateChanged, inspector, tools, selectWithin,
-    chip: (tool, e) => (tool === "measure" ? `${e && e.waiting ? "Applying… · " : ""}Measure · ${measure.pending
+    // four atoms make a finished dihedral: the next click starts another measurement
+    chip: (tool, e) => (tool === "measure" ? `${e && e.waiting ? "Applying… · " : ""}Measure · ${measure.pending >= 4
+      ? "Click an atom to start another measurement" : measure.pending
       ? `${measure.pending} atom${measure.pending === 1 ? "" : "s"}: click the next` : "click 2, 3 or 4 atoms (distance, angle, dihedral)"}` +
       " · Shift+click chains distances · Esc to exit" : tools.chip(tool, e)),
     measure, atomsTable, history, saving, drafts,

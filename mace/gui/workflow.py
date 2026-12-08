@@ -53,8 +53,22 @@ OVERALL: Dict[str, Tuple[str, str]] = {
     "completed": ("Completed", "Every step of every material finished."),
     "attention": ("Needs attention", "A step failed, is blocked or was not submitted."),
     "paused": ("Paused", "Nothing new is submitted until it is resumed."),
-    "canceled": ("Canceled", "Progression stopped for good."),
+    "canceled": ("Canceled", "Resume starts it again."),
 }
+# a frame of a branch's TRANSPORT while the DOSS the engine added for it runs (state "waiting", its reason
+# status.ADDED_DOSS_WAIT)
+WAITING_FOR_DOSS = "Waiting for the added DOSS"
+_DOSS_WAIT_HEAD = wf_status.ADDED_DOSS_WAIT.split("{", 1)[0]
+
+
+def database_kind(db: Optional[Any], archived: bool) -> Optional[str]:
+    """Which database the view shows (``status.database_of``): "own" (the workflow's own), "archived" (archived or
+    exported with it), "shared" (the folder's file of a 1.1.4 or 1.1.5 plan); None when there is none yet."""
+    if not db:
+        return None
+    if archived:
+        return "archived"
+    return "own" if Path(str(db)).parent.name.startswith(".mace_context_") else "shared"
 
 
 # ------------------------------------------------------------------ discovery
@@ -124,6 +138,11 @@ def folder_of(root: Path, folder_rel: Optional[str]) -> Path:
     target = (root / rel).resolve() if rel and rel != "." else root
     if target != root and root not in target.parents:
         raise PermissionError("outside the served directory")
+    from . import roots as gui_roots           # workflow folders are never hidden (the scan skips dot names)
+    found = gui_roots.hidden_component(Path(os.path.normpath(rel)).parts) or \
+        gui_roots.hidden_component(target.relative_to(root).parts)
+    if found:
+        raise PermissionError(gui_roots.hidden_refusal(found))
     if not target.is_dir():
         raise FileNotFoundError(f"no folder {rel or '.'}")
     return target
@@ -175,11 +194,17 @@ def list_view(root: Path, squeue: Optional[List[Dict[str, Any]]]) -> Dict[str, A
             "overall": OVERALL}
 
 
+def _entries(m: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A material's nodes, each followed by its frame entries (a sampled step's ``frames``): the entries the page
+    shows a step's job, files and progress for."""
+    return [e for n in m.get("nodes") or [] for e in (n, *(n.get("frames") or []))]
+
+
 def _eta_inside(root: Path, st: Dict[str, Any]) -> None:
     """Time left of the running steps whose output is inside the served
     folder (nothing outside it is read)."""
     for m in st.get("materials") or []:
-        for n in m.get("nodes") or []:
+        for n in _entries(m):
             if n.get("state") != "running":
                 continue
             out = wf_status.output_of(n)
@@ -204,10 +229,18 @@ def status_view(root: Path, folder_rel: Optional[str], workflow_id: str,
     st["folder_rel"] = _rel(root, folder) or ""
     st["plan_rel"] = _rel(root, st.get("plan_file"))
     st["database_rel"] = _rel(root, st.get("database"))
+    st["database_kind"] = database_kind(st.get("database"), bool(st.get("archived")))
     st["state_label"], st["state_help"] = OVERALL.get(st["state"], (st["state"], ""))
+    from mace.recovery import failure_text
     for m in st["materials"]:
-        for n in m["nodes"]:
+        for n in _entries(m):
             n["label"], n["help"] = STATES.get(n["state"], (n["state"], ""))
+            if n.get("error_type") or n["state"] == "failed":
+                # the failure class in words (the class itself stays in error_type: the view's tooltip)
+                n["error_text"] = failure_text.sentence(n.get("error_type"))
+            if n["state"] == "waiting" and n.get("frame") is not None \
+                    and str(n.get("reason") or "").startswith(_DOSS_WAIT_HEAD):
+                n["label"] = WAITING_FOR_DOSS
             if n.get("held_reason"):
                 # held under the user-wide queue budget (mace queue status)
                 n["help"] = (f"Held: {n.get('reason') or n['held_reason']}. MACE submits it when a slot "
@@ -235,9 +268,12 @@ def status_view(root: Path, folder_rel: Optional[str], workflow_id: str,
 
 
 def signature(st: Dict[str, Any]) -> str:
-    """What the view shows of a workflow, minus the time-dependent ETA."""
+    """What the view shows of a workflow, minus the time-dependent ETA: each node and each frame of a sampled step
+    (its own button: state, attempts, job, reason)."""
     cells = [(m["material_id"], n["step"], n["state"], n.get("attempts"), n.get("job_id"),
-              (n.get("group") or {}).get("done"))
+              (n.get("group") or {}).get("done"),
+              [(f.get("step"), f.get("state"), f.get("attempts"), f.get("job_id"), f.get("reason"))
+               for f in n.get("frames") or []])
              for m in st.get("materials") or [] for n in m.get("nodes") or []]
     return json.dumps([st.get("state"), st.get("control", {}).get("state"), cells], default=str)
 
@@ -306,9 +342,9 @@ class WorkflowWatcher:
     DRAIN_EVERY_S = 120.0
 
     def maybe_drain(self, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
-        """Submit held jobs of every active workflow while the queue budget
-        has room (mace/queue/budget.py drain), at most every DRAIN_EVERY_S;
-        it never waits long for the budget lock."""
+        """Submit held jobs of the workflows this MACE install registered while
+        the queue budget has room (mace/queue/budget.py drain), at most every
+        DRAIN_EVERY_S; it never waits long for the budget lock."""
         import time
         now = time.time() if now is None else now
         if now - getattr(self, "last_drain", 0.0) < self.DRAIN_EVERY_S:
@@ -316,7 +352,9 @@ class WorkflowWatcher:
         self.last_drain = now
         try:
             from mace.queue import budget
-            if not budget.registered_dbs():
+            # an entry an earlier MACE registered whose held job scripts record this install is this
+            # install's to drain too (drain_paths; read without stamping)
+            if not (budget.registered_dbs() or budget.drain_paths()[0]):
                 return None
             rep = budget.drain(out=lambda *_a, **_k: None, quiet=True, timeout=2)
         except Exception:

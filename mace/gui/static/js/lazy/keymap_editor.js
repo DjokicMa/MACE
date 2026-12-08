@@ -18,11 +18,13 @@ export function mount(el, handle) {
       <span class="grow"></span>
       <button class="tb-btn-text" data-km="export">${H.icon("download")}<span>Export keymap.json</span></button>
       <button class="tb-btn-text" data-km="import">${H.icon("upload")}<span>Import keymap.json</span></button>
-      <button class="tb-btn-text" data-km="reset-all">${H.icon("rotate-ccw")}<span>Reset all keybindings</span></button>
+      <button class="tb-btn-text" data-km="reset-all">${H.icon("rotate-ccw")}<span>Reset All Shortcuts</span></button>
       <input type="file" accept="application/json,.json" class="km-file" hidden></div>
     <div class="km-rec" role="group" aria-label="Record a keybinding" tabindex="-1" hidden></div>
-    <div class="km-head" role="row"><span>Command</span><span>Keybinding</span><span>When</span><span>Source</span><span></span></div>
-    <div class="km-scroll"><div class="km-list" role="rowgroup"></div></div>
+    <div class="km-table" role="table" aria-label="Keybindings">
+      <div class="km-head" role="row"><span role="columnheader">Command</span><span role="columnheader">Keybinding</span><span role="columnheader">When</span><span role="columnheader">Source</span><span role="columnheader" aria-label="Reset"></span></div>
+      <div class="km-scroll"><div class="km-list" role="rowgroup"></div></div></div>
+    <p class="km-focus-when" aria-hidden="true"></p>
     <p class="set-help">Single-key shortcuts never fire while you type in a field. Ctrl+W, Ctrl+T, Ctrl+1..9 and the like belong to the browser.</p>`;
   list = host.querySelector(".km-list"); scroller = host.querySelector(".km-scroll");
   rec = host.querySelector(".km-rec"); filterEl = host.querySelector(".km-filter"); showEl = host.querySelector(".km-show select");
@@ -30,6 +32,14 @@ export function mount(el, handle) {
   showEl.addEventListener("change", update);
   scroller.addEventListener("scroll", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(paint); });
   list.addEventListener("click", onListClick);
+  // the focused row's whole context under the list (its cell may end in an ellipsis); a screen reader hears it as
+  // the row's buttons' description
+  const said = host.querySelector(".km-focus-when");
+  list.addEventListener("focusin", (e) => {
+    const w = e.target.closest(".km-row") && e.target.closest(".km-row").querySelector(".km-when");
+    said.textContent = w && w.textContent ? `When: ${w.textContent}` : "";
+  });
+  list.addEventListener("focusout", (e) => { if (!list.contains(e.relatedTarget)) said.textContent = ""; });
   list.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".km-keys")) { e.preventDefault(); e.target.click(); } });
   host.querySelector(".km-tools").addEventListener("click", onTools);
   rec.addEventListener("click", onRecClick);
@@ -79,18 +89,18 @@ function paint() {
   for (let k = first; k < last; k++) {
     const r = rows[k];
     if (r.fixed) {
-      html += `<div class="km-row fixed" role="row" style="top:${k * ROW}px"><span class="km-cmd">${H.esc(r.label)}</span>` +
-        `<span class="km-keyscell"><kbd>${H.esc(r.keys[0])}</kbd></span><span class="km-when">fixed</span><span class="km-src">Fixed</span></div>`;
+      html += `<div class="km-row fixed" role="row" style="top:${k * ROW}px"><span class="km-cmd" role="cell">${H.esc(r.label)}</span>` +
+        `<span class="km-keyscell" role="cell"><kbd>${H.esc(r.keys[0])}</kbd></span><span class="km-when" role="cell">fixed</span><span class="km-src" role="cell">Fixed</span></div>`;
       continue;
     }
     const user = C.isUserBound(r.c), on = recording && recording.id === r.id;
     html += `<div class="km-row${on ? " recording" : ""}" role="row" data-id="${H.esc(r.id)}" style="top:${k * ROW}px">` +
-      `<span class="km-cmd" title="${H.esc(r.label)} (${H.esc(r.id)})">${H.esc(r.label)}</span>` +
-      `<span class="km-keyscell"><button class="km-keys" data-id="${H.esc(r.id)}" title="${H.esc(r.keys.join(", ") || "Unbound")}" aria-label="Change the keybinding of ${H.esc(r.label)}">` +
+      `<span class="km-cmd" role="cell" title="${H.esc(r.label)} (${H.esc(r.id)})">${H.esc(r.label)}</span>` +
+      `<span class="km-keyscell" role="cell"><button class="km-keys" data-id="${H.esc(r.id)}" title="${H.esc(r.keys.join(", ") || "Unbound")}" aria-label="Change the keybinding of ${H.esc(r.label)}" aria-describedby="km-when-${k}">` +
       (r.keys.length ? r.keys.map((k2) => `<kbd>${H.esc(k2)}</kbd>`).join("") : `<span class="muted">Unbound</span>`) + `</button>` +
-      `<button class="km-add icon-btn sm" data-add="${H.esc(r.id)}" aria-label="Add a keybinding to ${H.esc(r.label)}">${H.icon("plus")}</button></span>` +
-      `<span class="km-when" title="${H.esc(readableWhen(r.c.when))}">${H.esc(readableWhen(r.c.when))}</span><span class="km-src">${user ? "User" : "Default"}</span>` +
-      `<button class="set-reset km-reset" data-reset-key="${H.esc(r.id)}"${user ? "" : " hidden"}>Reset</button></div>`;
+      `<button class="km-add icon-btn sm" data-add="${H.esc(r.id)}" aria-label="Add a keybinding to ${H.esc(r.label)}" aria-describedby="km-when-${k}">${H.icon("plus")}</button></span>` +
+      `<span class="km-when" role="cell" id="km-when-${k}" title="${H.esc(readableWhen(C.keyContext(r.c)))}">${H.esc(readableWhen(C.keyContext(r.c)))}</span><span class="km-src" role="cell">${user ? "User" : "Default"}</span>` +
+      `<span class="km-resetcell" role="cell"><button class="set-reset km-reset" data-reset-key="${H.esc(r.id)}"${user ? "" : " hidden"}>Reset</button></span></div>`;
   }
   list.innerHTML = html;
 }
@@ -124,8 +134,8 @@ function startRecording(id, add) {
   rec.innerHTML = `<div class="km-rec-line"><span class="km-rec-title">${add ? "Add a key to" : "New key for"} <b>${H.esc(c.title)}</b>:</span>
     <span class="km-rec-hint">Press keys… Esc cancels, Backspace removes</span></div>
     <div class="km-rec-line"><button class="tb-btn-text" data-rec="cancel">Cancel</button>
-    <button class="tb-btn-text" data-rec="remove">Remove binding</button>
-    <button class="linklike" data-rec="text">Enter as text…</button><input class="field km-text" hidden placeholder="e.g. Esc, Backspace, Mod+Shift+K" aria-label="Key as text" spellcheck="false"></div>
+    <button class="tb-btn-text" data-rec="remove">Remove Binding</button>
+    <button class="linklike" data-rec="text">Enter as Text…</button><input class="field km-text" hidden placeholder="e.g. Esc, Backspace, Mod+Shift+K" aria-label="Key as text" spellcheck="false"></div>
     <div class="km-msg" role="alert"></div>`;
   paint();
   rec.focus();
@@ -175,7 +185,7 @@ function tryChord(text, typed, force = false) {
       return;
     }
   }
-  const clash = C.conflicts(chord.text, c.when, id);
+  const clash = C.conflicts(chord.text, C.keyContext(c), id);
   if (clash.length) {
     const names = clash.map((o) => { const x = C.command(o); return isPseudo(x) ? `opens the ${x.title.replace(/^Open the | Menu$/g, "")} menu` : x.title; });
     const what = isPseudo(C.command(clash[0])) && clash.length === 1 ? `${shown} ${names[0]}`
@@ -224,7 +234,7 @@ function onListClick(e) {
 function resetRow(id) {
   const c = C.command(id), def = [...c.defaultKeys];
   const taken = new Map();                   // other command -> its keys that are this one's defaults
-  for (const k of def) for (const o of C.conflicts(k, c.when, id)) taken.set(o, [...(taken.get(o) || []), k]);
+  for (const k of def) for (const o of C.conflicts(k, C.keyContext(c), id)) taken.set(o, [...(taken.get(o) || []), k]);
   if (!taken.size) { setKeys(id, def); return; }
   recording = { id, add: false, reset: true };
   rec.hidden = false;

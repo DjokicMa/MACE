@@ -167,7 +167,7 @@ export function createTextView(host, H) {
       f.paused = followBox.checked && !wasEnd && !!r.text;
       if (r.text && followBox.checked && wasEnd) { scroller.scrollTop = scroller.scrollHeight; }
       paint();
-      showChip(f);
+      showChip(f.finished ? null : f);           // a finished run's text has no chip (U-193)
       if (!f.finished) followSchedule(d, r.more ? 300 : undefined);
     } catch (e) { followSchedule(d); }
   }
@@ -200,8 +200,9 @@ export function createTextView(host, H) {
         d.linesLoading = api("text/lines?" + q({ path: d.srcPath || d.path })).then((r) => {
           stats.requests++;
           d.lines = r.lines; d.offsets = r.offsets; d.step = r.step; d.size = r.size;
-          if (!r.finished && (d.srcPath || d.path)) {
-            // still being written: show whole lines only, and follow the rest
+          if (r.run_output && !r.finished && (d.srcPath || d.path)) {
+            // a run's output or log still being written: show whole lines only, and follow the rest (an input, a
+            // job script or a record has no end marker and is never followed, U-193)
             d.lines = r.complete_lines;
             d.follow = { end: r.complete_end, snap: r.snap, tail: [], live: r.live, age_s: r.age_s, finished: false, timer: 0 };
             if (doc === d) { showChip(d.follow); followSchedule(d); }

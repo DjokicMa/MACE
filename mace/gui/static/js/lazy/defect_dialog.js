@@ -7,8 +7,14 @@
  * document as a hint for Setup. One structure per inequivalent site opens
  * one tab each. */
 import { openBuilder, fmtN, stemOf } from "./builder_util.js";
+import { grayWhy } from "../setup/schema_form.js";
 
 const TABS = [["vacancy", "Vacancy"], ["substitution", "Substitution"], ["interstitial", "Interstitial"], ["antisite", "Antisite"]];
+// the three multipliers wait for "Set by hand", and say so while they are grayed (words rule 9; FR-D-9)
+const HAND_WHY = "Choose Set by hand to give the supercell yourself.";
+// a list's one row while it has nothing to choose: grayed, its words as its tooltip and its description (rule 9)
+const empty = (k, text) => `<li class="bld-empty" id="defect-${k}-none" role="option" aria-disabled="true" title="${text}" aria-describedby="defect-${k}-none">${text}</li>`;
+const handWhy = (host) => host.querySelectorAll("[data-n]").forEach((i) => grayWhy(i, i.disabled ? HAND_WHY : ""));
 const det3 = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
   + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 
@@ -26,21 +32,22 @@ export function open(H, opts = {}) {
     render(host, api) {
       host.innerHTML = `<div class="bld-tabs" role="tablist" aria-label="Defect type">${TABS.map(([k, t]) =>
           `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join("")}</div>
-        <div class="bld-row" style="align-items:start" data-pane="sites"><span>Site</span><ul class="bld-list" role="listbox" aria-label="Site" data-k="sites"><li class="bld-empty">Finding the sites…</li></ul></div>
-        <div class="bld-row" style="align-items:start" data-pane="cands" hidden><span>Empty site</span><ul class="bld-list" role="listbox" aria-label="Empty site" data-k="cands"><li class="bld-empty">Searching…</li></ul></div>
+        <div class="bld-row" style="align-items:start" data-pane="sites"><span>Site</span><ul class="bld-list" role="listbox" aria-label="Site" data-k="sites">${empty("sites", "Finding the sites…")}</ul></div>
+        <div class="bld-row" style="align-items:start" data-pane="cands" hidden><span>Empty site</span><ul class="bld-list" role="listbox" aria-label="Empty site" data-k="cands">${empty("cands", "Searching…")}</ul></div>
         <div class="bld-row" data-pane="pos" hidden><span>Position (frac)</span><span class="bld-inline">
           ${[0, 1, 2].map((k) => `<input type="number" step="any" value="0.25" data-p="${k}" aria-label="${"xyz"[k]}">`).join("")}</span></div>
         <div class="bld-row" data-pane="el" hidden><span>Element</span><span class="bld-inline"><button type="button" class="tb-btn-text" data-k="el">Pick…</button>
-          <select data-k="anti" aria-label="Element on the site" hidden></select></span></div>
-        <div class="bld-row" style="align-items:start"><span>Supercell</span><span style="display:grid;gap:var(--s-1)">
-          <label class="bld-check"><input type="radio" name="dsize" value="auto" checked> Smallest with images ≥ <b data-k="mind"></b> Å apart</label>
+          <select data-k="anti" aria-label="Element on the site" style="min-width:5em" hidden></select></span></div>
+        <div class="bld-row" style="align-items:start"><span id="dsize-name">Supercell</span><span style="display:grid;gap:var(--s-1)">
+          <label class="bld-check"><input type="radio" name="dsize" value="auto" checked aria-labelledby="dsize-name dsize-auto"> <span id="dsize-auto">Smallest with images ≥ <b data-k="mind"></b> Å apart</span></label>
           <label class="bld-check" style="margin-left:22px"><input type="checkbox" data-k="mat"> Search matrices too</label>
-          <label class="bld-check"><input type="radio" name="dsize" value="hand"> Set by hand
+          <label class="bld-check"><input type="radio" name="dsize" value="hand" aria-labelledby="dsize-name dsize-hand"> <span id="dsize-hand">Set by hand</span>
             <span class="bld-inline">${[0, 1, 2].map((k) => `<input type="number" min="1" max="10" step="1" value="${k < 3 ? 2 : 1}" data-n="${k}" aria-label="n${k + 1}" disabled>`).join("")}</span></label>
         </span></div>
         <label class="bld-check" data-pane="per"><input type="checkbox" data-k="per"> Generate one structure per inequivalent site</label>
         <label class="bld-row"><span>Charge</span><input type="number" step="1" value="0" data-k="charge" aria-label="Charge" style="width:80px"></label>`;
       host.querySelector('[data-k="mind"]').textContent = minD();
+      handWhy(host);
       host.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
         tab = b.dataset.tab;
         host.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.tab === tab)));
@@ -65,6 +72,7 @@ export function open(H, opts = {}) {
       host.querySelectorAll('[name="dsize"]').forEach((r) => r.addEventListener("change", () => {
         sizeMode = host.querySelector('[name="dsize"]:checked').value;
         host.querySelectorAll("[data-n]").forEach((i) => { i.disabled = sizeMode !== "hand"; });
+        handWhy(host);
         api.changed();
       }));
       host.querySelector('[data-k="mat"]').addEventListener("change", () => { infoKey = ""; load(api); });
@@ -222,17 +230,17 @@ export function open(H, opts = {}) {
     const ul = host.querySelector('[data-k="sites"]');
     if (!info) return;
     const list = sitesOfKind(api);
-    if (!list.length) { ul.innerHTML = `<li class="bld-empty">${tab === "antisite" ? "Antisites need two elements" : "No sites"}</li>`; return; }
+    if (!list.length) { ul.innerHTML = empty("sites", tab === "antisite" ? "Antisites need two elements" : "No sites"); return; }
     const cur = site !== null ? siteOf(site) : null;
     ul.innerHTML = list.map((x) => `<li role="option" data-i="${x.index}" aria-selected="${cur === x}">${H.esc(x.element)} · ${x.multiplicity}${H.esc(x.wyckoff)} <span class="sub">×${x.multiplicity}</span></li>`).join("");
   }
   function renderCands(host, api) {
     const ul = host.querySelector('[data-k="cands"]');
     if (!info) return;
-    if (info.interstitial_error) { ul.innerHTML = `<li class="bld-empty">${H.esc(info.interstitial_error)}</li>`; return; }
+    if (info.interstitial_error) { ul.innerHTML = empty("cands", H.esc(info.interstitial_error)); return; }
     const c = info.candidates;
     if (!c) return;
-    if (!c.length) { ul.innerHTML = `<li class="bld-empty">No empty site at least 1.0 Å from every atom. Type a position instead</li>`; return; }
+    if (!c.length) { ul.innerHTML = empty("cands", "No empty site at least 1.0 Å from every atom. Type a position instead"); return; }
     ul.innerHTML = c.map((x, k) => `<li role="option" data-c="${k}" aria-selected="${k === cand}">${x.multiplicity}${H.esc(x.wyckoff)}
       <span class="sub">${x.distance.toFixed(2)} Å from the nearest atom</span></li>`).join("");
   }

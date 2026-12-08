@@ -32,7 +32,7 @@
  *   and center).
  * - Combined analyses read the other group: a peak clicked in a spectrum opens
  *   its mode there, Color Density by Potential and Volume Difference take the
- *   other group's volume, Compare the Two Groups' Structures compares them.
+ *   other group's volume, Compare Groups compares them.
  * - The split (open, ratio, linked, the right group's documents) is kept per
  *   folder in the profile (ui.split.<folder hash>).
  */
@@ -72,6 +72,7 @@ export function createGroups(host) {
     const tell = (fn) => { try { const pg = parentGroups(); if (pg) pg[fn](); } catch (e) { /* the window is going */ } };
     addEventListener("pointerdown", () => tell("focusSideFromPane"), true);
     addEventListener("focusin", () => tell("focusSideFromPane"), true);
+    paneInspectorX();
     return {
       pane: true, isOpen: () => true, sideFocused: () => true, other,
       changed: () => tell("sideChanged"),
@@ -123,6 +124,33 @@ export function createGroups(host) {
     addEventListener("pointerup", up, true);
     addEventListener("pointercancel", onCancel, true);
     addEventListener("keydown", esc, true);
+  }
+
+  /* 1.1.6: while the right group has the focus its own Inspector lies over the window's, and it had no ×
+   * (the window adds its panels' × buttons, the pane none: shell.js initPanelControls): this one, in the
+   * Inspector's header or Setup's, runs View › Inspector, which the window owns (as the bottom panel's pane-x). */
+  function paneInspectorX() {
+    const insp = document.getElementById("inspector");
+    if (!insp) return;
+    const keep = () => {
+      const head = insp.querySelector(":scope > .insp-bar:not(.insp-bar-min)") || insp.querySelector(".su-head");
+      if (!head || head.querySelector(":scope > .pane-x")) return;
+      let mark = "";
+      try { const w = window.parent.document.querySelector('#inspector .panel-hide[data-panel="inspector"]'); mark = w ? w.innerHTML : ""; }
+      catch (e) { /* the window is going */ }
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "icon-btn sm panel-hide pane-x";
+      b.dataset.tip = "Hide Inspector"; b.dataset.tipCmd = "view.inspector";
+      b.setAttribute("aria-label", "Hide Inspector");
+      b.innerHTML = mark || "×";
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        try { window.parent.__macePane.run("view.inspector"); } catch (err) { /* the window is going */ }
+      });
+      head.appendChild(b);
+    };
+    new MutationObserver(keep).observe(insp, { childList: true, subtree: true });
+    keep();
   }
 
   function otherActive(kind) {
@@ -181,9 +209,55 @@ export function createGroups(host) {
     document.getElementById("group-main").classList.toggle("focused", g.open && g.focused === "main");
     side().classList.toggle("focused", g.open && g.focused === "side");
     document.getElementById("shell").classList.toggle("side-focused", g.open && g.focused === "side");
+    openEditors();
     // 3Dmol and plotly size themselves on a window resize
     requestAnimationFrame(() => dispatchEvent(new Event("resize")));
     scheduleChrome();
+  }
+
+  /* Open Editors (U-166): while the editor is split it lists the right group's documents too, after the left
+   * group's (each marked "right group"), and marks the document of the focused group. shell.js draws the
+   * left group's rows (renderOpenEditors); the right group's are added here, again after each redraw. */
+  let editorsBusy = false, editorsSeen = null;
+  function openEditors() {
+    const host_ = document.getElementById("open-editors"), rows = document.getElementById("editors-rows");
+    if (!host_ || editorsBusy) return;
+    editorsBusy = true;
+    try {
+      if (rows) rows.querySelectorAll(":scope > .file[data-side-doc]").forEach((x) => x.remove());
+      let list = [], act = null;
+      if (g.open) try { const o = other(); if (o) { list = o.docs(); act = o.active(); } } catch (e) { list = []; }
+      const sideOn = g.open && g.focused === "side";
+      if (rows) {
+        rows.querySelectorAll(":scope > .file[data-doc]").forEach((r) => {
+          const mine = host.activeDoc && host.activeDoc() && String(host.activeDoc().id) === r.dataset.doc;
+          r.classList.toggle("active", !!mine && !sideOn);
+        });
+        const M = window.MACE, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+        for (const x of list) {
+          const b = document.createElement("button");
+          b.className = `file${sideOn && act && act.id === x.id ? " active" : ""}`;
+          b.dataset.sideDoc = String(x.id);
+          b.title = x.path || x.title;
+          const c = M && M.docChip ? M.docChip(x, { cls: "out", label: "view" }) : { cls: "out", label: "" };
+          b.innerHTML = `<span class="kb ${esc(c.cls)}">${esc(c.label)}</span>${M && M.middleName ? M.middleName(x.title) : esc(x.title)}` +
+            `<span class="oe-as">· right group</span>`;
+          rows.appendChild(b);
+        }
+      }
+      const n = host_.querySelector("#editors-toggle .section-count");
+      if (n) n.textContent = String(host.docCount() + list.length);
+    } finally {
+      if (editorsSeen) editorsSeen.takeRecords();      // its own rows are no redraw of shell.js
+      editorsBusy = false;
+    }
+  }
+  function openSideDoc(id) {
+    focusGroup("side");
+    try {
+      const t = g.frame && g.frame.contentWindow.document.querySelector(`#doc-tabs .doc-tab[data-doc="${Number(id)}"]`);
+      if (t) t.click();
+    } catch (e) { /* the frame is loading */ }
   }
 
   function persist() {
@@ -656,7 +730,7 @@ export function createGroups(host) {
     // from the pane
     focusSideFromPane: () => { if (g.open && g.focused !== "side") focusGroup("side"); },
     sideEmptied: () => setTimeout(collapseIfEmpty, 0),
-    sideChanged: () => { persist(); host.afterChange(); },
+    sideChanged: () => { persist(); host.afterChange(); openEditors(); },
     state: () => ({ open: g.open, ratio: g.ratio, linked: g.linked, focused: g.focused, moving: g.moving }),
     chrome: () => scheduleChrome(),
   };
@@ -668,6 +742,19 @@ export function createGroups(host) {
     ["group-side", "bottom", "inspector", "center"].forEach((id) => { const el = document.getElementById(id); if (el) ro.observe(el); });
   }
   if (shellEl()) new MutationObserver(() => { if (g.open) scheduleChrome(); }).observe(shellEl(), { attributes: true, attributeFilter: ["class", "style"] });
+  // Open Editors: shell.js draws its rows again on its own; while split, the right group's follow (not split there
+  // is nothing to add, and a write here would only wake another observer of the same rows)
+  const oe = document.getElementById("open-editors");
+  if (oe) {
+    editorsSeen = new MutationObserver(() => { if (!editorsBusy && g.open) openEditors(); });
+    editorsSeen.observe(oe, { childList: true, subtree: true });
+    oe.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-side-doc]");
+      if (b) { e.stopPropagation(); openSideDoc(b.dataset.sideDoc); return; }
+      // a row of the left group (shell.js activates it): that group takes the focus
+      if (e.target.closest("[data-doc]") && g.open && g.focused === "side") focusGroup("main");
+    });
+  }
   const center = document.getElementById("group-main");
   if (center) {
     center.addEventListener("pointerdown", () => { if (g.open && g.focused !== "main") focusGroup("main"); }, true);

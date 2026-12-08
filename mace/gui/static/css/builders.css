@@ -78,4 +78,55 @@ dialog.builder-dialog > .dlg-foot { flex: none; }
 .clean-more > summary { cursor: pointer; color: var(--muted); }
 .bld-readout .clean-ran { color: var(--text); font-weight: 600; }
 .bld-note.bld-warn { color: var(--warning); font-size: var(--fs-sm); }
-.builder-dialog [data-k="run"]:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* The Builder's generic dialog (js/lazy/builder_dialog.js): every refusal under the form, a report kind's result */
+.bld-form { min-width: 0; }
+.bld-refusals { margin: 0; padding: var(--s-2) var(--s-3) var(--s-2) 22px; border: 1px solid var(--border); border-radius: var(--r-sm);
+  color: var(--danger); font-size: var(--fs-sm); }
+.bld-refusals[hidden], .bld-report[hidden] { display: none; }
+.bld-report { display: grid; gap: var(--s-2); justify-items: start; min-width: 0; }
+.bld-report-view { max-width: 100%; min-width: 0; }
+.bld-report pre { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--font-mono); font-size: var(--fs-xs); }
+.bld-report img { display: block; max-width: 100%; max-height: 220px; background: var(--viewport-bg); border: 1px solid var(--border); border-radius: var(--r-sm); }
+
+/* The Build tab (js/lazy/builder_tab.js): the record's rows, Rebuild's verdict, and its two dialogs */
+.bt { display: grid; gap: var(--s-2); padding: var(--s-2) var(--s-3); min-width: 0; font-size: var(--fs-sm); }
+.bt-bar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-width: 0; }
+.bt-title { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.bt-rows, .bt-classes { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.bt-rows th, .bt-classes th { text-align: left; font-weight: 500; color: var(--text-2); vertical-align: top; padding: 3px var(--s-3) 3px 0; }
+.bt-rows th { width: 150px; }
+.bt-rows td, .bt-classes td { padding: 3px 0; color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); overflow-wrap: anywhere; vertical-align: top; }
+.bt-rows tr + tr > *, .bt-classes tr + tr > * { border-top: 1px solid var(--border); }
+.bt-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.bt-msg { margin: 0; color: var(--text-2); }
+.bt-msg.err, .bt-refusals { color: var(--danger); }
+/* a material without a build record: the neutral sentence, as the other tabs' placeholder (panelctx.css .pc-ph) */
+.bt-none { padding: var(--s-1) 0; max-width: 72ch; }
+.bt-verdict b { font-family: var(--font-mono); color: var(--text); }
+.bt-verdict ul { margin: var(--s-1) 0 0; padding-left: 18px; }
+dialog.bt-dlg { width: 480px; flex-direction: column; overflow: hidden; }
+dialog.bt-dlg[open] { display: flex; }
+dialog.bt-dlg > .dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+dialog.bt-dlg > .dlg-foot { flex: none; }
+.bt-dlg textarea { min-width: 0; font-family: var(--font-mono); font-size: var(--fs-xs); resize: vertical; }
+.bt-found { max-height: 160px; overflow: auto; }
+.bt-adv > summary { cursor: pointer; color: var(--text-2); margin-bottom: var(--s-2); }
+
+/* FIX-W20 (REV-W20b 43, UX-BLD2 carry): the generic dialog's form. A wider label column (172 px; the Name row's
+ * in builder_form.css is the same), so the wide dialog is wider too and the nanotube's Type segment ("Chiral (n, m)")
+ * fits beside its label; a segment that still finds no room wraps rather than clipping a choice. A label longer than
+ * the column wraps to a second line, never cut (U-060: "Hydrogen-terminated edges" whole in every font). Below a
+ * 900 px window the stacked dialog is wider for the same reason. Reset is a themed button, not the native one. */
+dialog.builder-dialog.bp-wide[open] { width: min(940px, calc(100vw - 32px)); }
+dialog.builder-dialog .sf-form .sf-field { grid-template-columns: 172px minmax(0, 1fr); }
+dialog.builder-dialog .sf-form .sf-field > label { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+dialog.builder-dialog .sf-form .sf-seg { flex-wrap: wrap; max-width: 100%; }
+dialog.builder-dialog .sf-form .sf-reset { height: 24px; padding: 0 var(--s-2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+dialog.builder-dialog .sf-form .sf-reset:hover { background: var(--surface-3); color: var(--text); }
+dialog.builder-dialog .sf-form .sf-reset:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (max-width: 899px) {
+  dialog.builder-dialog.bp-wide[open] { width: min(560px, calc(100vw - 32px)); }
+}

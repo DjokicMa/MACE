@@ -1,0 +1,28 @@
+/* The topology kinds' report in the Builder dialog's pane (js/lazy/builder_topology.js): the names, the nets'
+ * vertex classes, the building units' drawings and the citation, read from the top (the pane's own report view
+ * centers a drawing); the pane is taller for it. The "Show net" switch is the pane's switch (builder_preview.css).
+ * Tokens only. */
+@media (min-width: 900px) { .bt-dlg .bp-view { height: 400px; } }
+.bp-report.bt-report { display: block; padding: var(--s-3); background: var(--surface); color: var(--text); font-size: var(--fs-sm); }
+.bt-head { display: flex; align-items: flex-start; gap: var(--s-3); }
+.bt-title { margin: 0; flex: 1 1 auto; line-height: 1.45; color: var(--text-2); }
+.bt-title b, .bt-line b { color: var(--text); }
+.bt-name { font-size: var(--fs-md); }
+.bt-src { color: var(--text-2); }
+.bt-note { margin: var(--s-1) 0 0; color: var(--text-2); }
+.bt-line { margin: var(--s-3) 0 var(--s-1); color: var(--text-2); }
+.bt-raw { margin: 0; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
+.bt-sub { margin: var(--s-3) 0 var(--s-1); font-weight: 600; color: var(--text); }
+.bt-hint { margin: var(--s-2) 0 0; font-size: var(--fs-xs); color: var(--text-2); }
+.bt-hint a { color: var(--accent); }
+.bt-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.bt-table th, .bt-table td { padding: 2px var(--s-2) 2px 0; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.bt-table th { font-weight: 600; color: var(--text-2); }
+.bt-table td.bt-cs { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.bt-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-2); }
+.bt-unit { margin: 0; padding: var(--s-2); border: 1px solid var(--border); border-radius: var(--r-md); text-align: center; }
+.bt-unit img { width: 100%; max-width: 200px; height: auto; aspect-ratio: 1; }
+.bt-unit figcaption { font-size: var(--fs-xs); color: var(--text-2); }
+.bt-unit figcaption span { white-space: nowrap; }
+.bt-unit figcaption b { color: var(--text); }
+.bt-head .su-switch { flex: none; }

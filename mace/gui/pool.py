@@ -66,7 +66,7 @@ def _clean_prep(orig: Callable[[str], Dict[str, Any]]) -> Callable[[str], Dict[s
         d.pop("init_main_from_path", None)      # the child does not run mace_cli again
         d.pop("init_main_from_name", None)
         # no mace/ (its queue package would shadow the standard library's) and
-        # no relative entry; the checkout root and Crystal_d12/d3 stay
+        # no relative entry; the checkout root stays
         d["sys_path"] = childenv.clean_sys_path(d.get("sys_path", []))
         # the worker starts in a neutral folder, not wherever `mace gui` was run
         d["dir"] = childenv.neutral_cwd()
@@ -180,6 +180,12 @@ class Pool:
                 old, self.ex = self.ex, None
                 self.recycled += 1
                 old.shutdown(wait=False, cancel_futures=True)
+            if self.ex is not None and getattr(self.ex, "_broken", False):
+                # broken with no task of ours to notice (a worker that died while idle) or after a
+                # resubmit: every later submit would fail at once, so the next job gets a fresh one
+                old, self.ex = self.ex, None
+                self.broken += 1
+                old.shutdown(wait=False, cancel_futures=True)
             if self.ex is None:
                 if self.cancel is None:
                     self.cancel = self.ctx.Array("b", SLOTS, lock=False)
@@ -189,7 +195,7 @@ class Pool:
                     self._drain.start()
                 self.n = max(1, int(self._workers()))
                 kw: Dict[str, Any] = {"max_workers": self.n, "mp_context": self.ctx, "initializer": pool_worker.init,
-                                      "initargs": (self.progress, self.cancel, resources.WORKER_NICENESS, self.slot_pids)}
+                                      "initargs": (self.progress, self.cancel, resources.WORKER_NICENESS, self.slot_pids, os.getpid())}
                 if sys.version_info >= (3, 11):
                     kw["max_tasks_per_child"] = MAX_TASKS_PER_CHILD
                 self.ex = ProcessPoolExecutor(**kw)
@@ -279,11 +285,18 @@ class Pool:
             u = cpulimit.used(pid)
             if u is not None:
                 self.cpu[pid] = u
-            if self.limits.get(pid) is None:      # the worker's initializer may set it after its start
-                self.limits[pid] = cpulimit.proc_limit(pid)
-                if u >= share * lim:
-                    return True
+            self._read_limit(pid)
+            if u is not None and u >= share * lim:
+                return True
         return False
+
+    def _read_limit(self, pid: int) -> None:
+        """That worker's own CPU-time limit, read again on every sample while it lives: its initializer may change
+        it after the first read (a node's limit is inherited first); a worker that is gone keeps the last one read."""
+        from . import cpulimit
+        lim = cpulimit.proc_limit(pid)
+        if lim is not None or pid not in self.limits:
+            self.limits[pid] = lim
 
     def recover(self, old_ex) -> None:
         """The executor broke (a worker was killed): let it go; the next submit starts a new one."""
@@ -293,7 +306,8 @@ class Pool:
                 self.broken += 1
 
     def slot_death(self, slot: int) -> Optional[Dict[str, Any]]:
-        """{pid, exitcode, cpu, limit} when the worker that ran `slot` died by a signal, else None."""
+        """{pid, exitcode, cpu, limit} when the worker that ran `slot` died (a signal, or an exit code other
+        than 0 in the middle of the job), else None."""
         from . import cpulimit
         if self.slot_pids is None or not 0 <= slot < SLOTS:
             return None
@@ -308,7 +322,7 @@ class Pool:
                 code = proc.exitcode
             except (AssertionError, ValueError, OSError):
                 pass
-        if code is None or code >= 0:
+        if code is None or code == 0:
             return None
         return {"pid": pid, "exitcode": code, "cpu": self.cpu.get(pid),
                 "limit": self.limits.get(pid) or cpulimit.limit(), "sample_s": self.CPU_SAMPLE_S}
@@ -394,8 +408,7 @@ class Pool:
             u = cpulimit.used(pid)
             if u is not None:
                 self.cpu[pid] = u
-            if self.limits.get(pid) is None:      # the worker's initializer may set it after its start
-                self.limits[pid] = cpulimit.proc_limit(pid)
+            self._read_limit(pid)
 
     def report(self) -> Dict[str, Any]:
         self.sample()

@@ -37,13 +37,13 @@ function build() {
   dlg = document.createElement("dialog");
   dlg.id = "cheatsheet";
   dlg.className = "dlg cheat-dlg";
-  dlg.setAttribute("aria-label", "Keyboard shortcuts");
-  dlg.innerHTML = `<div class="dlg-head"><h2>Keyboard shortcuts</h2>
+  dlg.setAttribute("aria-label", "Keyboard Shortcuts");
+  dlg.innerHTML = `<div class="dlg-head"><h2>Keyboard Shortcuts</h2>
       <input class="field cheat-filter" type="search" id="cheat-filter" placeholder="Filter shortcuts" aria-label="Filter shortcuts" autocomplete="off">
       <button class="icon-btn sm" data-close aria-label="Close">${H.icon("x")}</button></div>
     <div class="dlg-body cheat-body"><div class="cheat-cols"></div><p class="cheat-none" hidden>No shortcuts match.</p></div>
     <div class="dlg-foot"><span class="grow muted">Single-key shortcuts never fire while you type in a field. Esc also leaves Zen Mode.</span>
-      <button class="tb-btn-text" id="cheat-edit">${H.icon("keyboard")}<span>Edit keybindings…</span></button>
+      <button class="tb-btn-text" id="cheat-edit">${H.icon("keyboard")}<span>Edit Shortcuts…</span></button>
       <button class="tb-btn-text" id="cheat-print">${H.icon("printer")}<span>Print</span></button></div>`;
   document.body.appendChild(dlg);
   dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());

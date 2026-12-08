@@ -1,0 +1,16 @@
+/* The Needs Setup dialog of a "(needs setup)" Builder entry (js/lazy/builder_needs.js): one row per refusal, its
+ * license, and its action (a button, or a command with Copy); the plan a setup shows before it starts. Tokens only. */
+.bns { display: grid; gap: var(--s-2); }
+.bns p { margin: 0; }
+.bns-doc { padding: var(--s-2); border-radius: var(--r-md); background: var(--surface-2); }
+.bns-rows { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.bns-row { display: grid; gap: var(--s-1); padding: var(--s-2); border: 1px solid var(--border); border-radius: var(--r-md); }
+.bns-lic, .bns-where, .bns-out { color: var(--text-2); font-size: var(--fs-sm); }
+.bns-out:empty { display: none; }
+.bns-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.bns-cmd { display: flex; align-items: flex-start; gap: var(--s-2); min-width: 0; flex: 1 1 100%; }
+.bns-cmd pre { flex: 1; min-width: 0; margin: 0; padding: var(--s-1) var(--s-2); border-radius: var(--r-sm); background: var(--surface-2);
+  font-family: var(--font-mono); font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bns-say { flex: 1; color: var(--text-2); font-size: var(--fs-sm); }
+.bns-plan { margin: 0 0 var(--s-2); padding-left: var(--s-4); }
+.bns-plan li { overflow-wrap: anywhere; }

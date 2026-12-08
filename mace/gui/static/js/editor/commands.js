@@ -16,6 +16,22 @@ export function makeCommands(E, S) {
   /** The selection, or the atom a context menu was opened on. */
   const target = (ed, args) => (atomOf(args) ? [atomOf(args).i] : sel(ed));
 
+  /* Delete in Sym mode takes the picked atoms' symmetry copies too: once the server has answered, the toast says
+   * how many (the atoms before minus after, beyond the ones picked), with Undo, the History's undo of that step.
+   * Nothing is said when only the picked atoms went. */
+  function deleteSaid(ed, t) {
+    const s = ed.structure, before = s.numbers.length;
+    const name = t.length === 1 ? `${s.symbols[t[0]]}${t[0] + 1}` : `${t.length} atoms`;
+    return Promise.resolve(E.edit(ed, "delete", { indices: t })).then((r) => {
+      const copies = before - ed.structure.numbers.length - t.length;
+      if (copies > 0) {
+        S.toast(`Deleted ${name} and ${t.length === 1 ? "its" : "their"} ${copies} symmetry ${copies === 1 ? "copy" : "copies"}`, "info",
+          { label: "Undo", run: () => E.undo(ed) });
+      }
+      return r;
+    });
+  }
+
   function nudge(id, ed, args) {
     const [axis, sign] = STEP_KEYS[id];
     const indices = sel(ed);
@@ -138,7 +154,7 @@ export function makeCommands(E, S) {
       return E.edit(ed, "delete", { indices: idx }, { label: `Cut ${idx.length} Atom${idx.length === 1 ? "" : "s"}` });
     },
     "edit.duplicate": (ed) => duplicate(ed),
-    "edit.delete": (ed, a) => { const t = target(ed, a); return t.length ? E.edit(ed, "delete", { indices: t }) : null; },
+    "edit.delete": (ed, a) => { const t = target(ed, a); return t.length ? deleteSaid(ed, t) : null; },
     "build.delete": (ed, a) => H["edit.delete"](ed, a),
     "select.all": (ed) => E.select(ed, ed.structure.numbers.map((_, i) => i), "replace"),
     "select.none": (ed) => E.select(ed, [], "replace"),
@@ -176,6 +192,13 @@ export function makeCommands(E, S) {
     "file.save": (ed) => E.saving.save(ed),
     "file.saveAs": (ed, a) => E.saving.saveAs(ed, a && a.preset ? a.preset : {}),
     "tool.addElement": () => { if (!E.tools().focusElement()) S.toolChip(); setTimeout(() => E.tools().focusElement(), 0); },
+    // Flip Spin of Selected Atoms: what the Setup pane's "Flip selected" does (setup/magnetic.js; Custom only)
+    "magnetic.flipSelected": () => {
+      const b = document.querySelector("#inspector .setup [data-mag-flip]");
+      if (!b) { S.toast("Choose Custom under Magnetic order in Calculation Setup first", "info"); return; }
+      if (b.getAttribute("aria-disabled") === "true") { S.toast(b.title, "info"); return; }
+      b.click();
+    },
   };
   for (const id of Object.keys(STEP_KEYS)) H[id] = (ed, a) => nudge(id, ed, a);
   return H;

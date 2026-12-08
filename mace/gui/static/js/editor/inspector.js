@@ -196,7 +196,7 @@ export function createInspector(E, S) {
       : per.length === 1 ? `<span class="ins-k">Length</span><span class="ins-v">${G.fmtNum(G.norm3(C[per[0]]), 3)} Å</span>` : "";
     root.insertAdjacentHTML("beforeend", `${size ? `<div class="ins-row">${size}</div>` : ""}
       <label class="tog ins-row" data-tier="advanced"><input type="checkbox" class="ins-scale"${scale ? " checked" : ""}><span>Scale atoms with cell</span></label>
-      <div class="ins-row end"><button type="button" class="tb-btn-text ins-build" data-cmd-run="build.supercell">Supercell…</button>
+      <div class="ins-row ins-btns"><button type="button" class="tb-btn-text ins-build" data-cmd-run="build.supercell">Supercell…</button>
         <button type="button" class="tb-btn-text ins-build" data-cmd-run="build.transform">Transform…</button>
         <button type="button" class="tb-btn-text ins-editcell" data-cmd-run="edit.editCell">Edit Cell…</button></div>`);
     root.querySelector(".ins-scale").addEventListener("change", (e) => { scale = e.target.checked; ed.scaleAtoms = scale; });
@@ -212,27 +212,52 @@ export function createInspector(E, S) {
     const s = ed.structure, y = s.symmetry || {};
     const mode = segment("Symmetry mode", [["p1", "P1"], ["sym", "Sym"]], ed.symMode, (v) => S.run(v === "sym" ? "build.symModeSym" : "build.symModeP1"));
     if (!y.available) {
-      root.innerHTML = `<p class="insp-hint">${esc(y.note || "No space group")}</p>` +
+      // a slab's layer group against CRYSTAL's axes; a chain's rod group or a molecule's point group and what
+      // MACE writes in the deck (mace.gui.structures.low_dim_rows: the converter's own lines), then the sentence that
+      // says why it has no space group (U-194: the payload's note)
+      const low = y.layer_group || y.rod_group || y.point_group;
+      const lines = low ? [low.label, ...((low.lines || []).slice(1))] : [];
+      root.innerHTML = (low ? lines.map((l) => `<p class="insp-hint ins-lowdim">${esc(l)}</p>`).join("") + (y.note ? `<p class="insp-hint">${esc(y.note)}</p>` : "")
+        : `<p class="insp-hint">${esc(y.note || "No space group")}</p>`) +
         (y.not_computed ? `<div class="ins-row end"><button type="button" class="tb-btn-text sym-compute">Compute Now</button></div>` : "");
       const b = root.querySelector(".sym-compute");
       if (b) b.addEventListener("click", () => { b.disabled = true; b.textContent = "Computing…"; window.MACE.computeSymmetry(); });
       return root;
     }
     const unique = new Set(y.equivalent_atoms).size;
+    // Build › Reduce Symmetry: the group this document is declared in (the server's last answer says)
+    const dec = (ed.srv && ed.srv.structure && ed.srv.structure.declared) || null;
     const ref = ed.referenceGroup;
     const ops = (y.n_operations_conventional || y.n_operations), lowered = ref && ops < ref.n_operations;
-    root.innerHTML = `<div class="symline"><span class="hm${lowered ? " warn" : ""}" title="${esc(y.international)}">${hm(y.international)}</span><span class="sgnum">No. ${y.number}</span></div>
+    // the cell's own setting in place of the type's symbol when it is another one (PB-SYM §3.4): "P b n m (cab)",
+    // the type's symbol beside the number ("No. 62, P n m a"); what a CRYSTAL deck declares under the table
+    // (a cell in no entry of the table: an origin shift, other axes, a primitive cell: a row under the symbol)
+    const st = y.setting, plain = st && st.kind && st.label !== "standard" && !/^standard;/.test(st.label);
+    const own = plain && !!st.symbol, other = plain && !st.symbol;
+    const reads = y.crystal_reads_as;
+    // Read as… (PB-SYM b2): the setting the user said the file is in; the server's last answer, else the opened file's
+    const srv = ed.srv && ed.srv.structure, readAs = srv ? srv.read_as : (s.source && s.source.read_as);
+    root.innerHTML = `<div class="symline">${own
+      ? `<span class="hm ins-setting${lowered ? " warn" : ""}" title="${esc(st.label)}">${esc(st.label)}</span><span class="sgnum">No. ${y.number}, ${esc(y.type_symbol || y.international)}</span>`
+      : `<span class="hm${lowered ? " warn" : ""}" title="${esc(y.international)}">${hm(y.international)}</span><span class="sgnum">No. ${y.number}</span>`}</div>
       <table class="kv">
         <tr><td>Crystal system</td><td>${esc(crystalSystem(y.number))}</td></tr>
+        ${readAs ? `<tr class="ins-read-as"><td>Setting</td><td>${esc(readAs.name)} (read as, chosen)</td></tr>`
+          : other ? `<tr><td>Setting</td><td>${esc(st.label)}</td></tr>` : ""}
+        ${y.origin_choice ? `<tr><td>Origin choice</td><td>${y.origin_choice}</td></tr>` : ""}
+        ${y.axes ? `<tr><td>Axes</td><td>${esc(y.axes)}</td></tr>` : ""}
+        ${st && st.times > 1 ? `<tr><td>Cell</td><td>${st.times} times the conventional cell</td></tr>` : ""}
         <tr><td>Point group</td><td class="pg">${hm(y.pointgroup)}</td></tr>
         <tr data-tier="advanced"><td>Hall symbol</td><td>${esc(y.hall)}</td></tr>
         <tr data-tier="advanced"><td>Operations</td><td${ops !== y.n_operations ? ` title="${y.n_operations} in this cell, counting its lattice translations"` : ""}>${ops}</td></tr>
         <tr><td>Unique atoms</td><td>${unique} of ${s.numbers.length}</td></tr>
       </table>
+      ${reads ? `<p class="insp-hint ins-reads" title="IFLAG IFHR IFSO ${esc(reads.flags)}">CRYSTAL reads ${esc(reads.label)} (at ${reads.symprec} Å)${reads.moved ? `; a deck is written moved: ${esc(reads.moved)}` : ""}</p>` : ""}
       ${lowered ? `<p class="insp-hint warn">Lower than ${esc(ref.international)} (${ref.number}), the group this structure had.</p>` : ""}
+      ${dec ? `<p class="insp-hint ins-declared">Declared: ${dec.number === 1 ? "P1" : `${hm(dec.symbol)} (No. ${dec.number}), a subgroup of the group found`}</p>` : ""}
       <div class="ins-row ins-mode"><span class="ins-k">Editing</span></div>
       <div class="ins-tol" data-tier="advanced"></div>
-      <div class="ins-row end"><button type="button" class="tb-btn-text ins-symmetrize">Symmetrize…</button></div>`;
+      <div class="ins-row ins-btns"><button type="button" class="tb-btn-text ins-reduce">Reduce Symmetry…</button><button type="button" class="tb-btn-text ins-symmetrize">Symmetrize…</button></div>`;
     root.querySelector(".ins-mode").appendChild(mode);
     root.querySelector(".ins-tol").appendChild(exprField("Tolerance", String(ed.symprec), (v) => {
       if (!(v >= 1e-6 && v <= 0.5)) { S.toast("The tolerance is 1e-6 to 0.5 Å", "error"); return; }
@@ -240,6 +265,8 @@ export function createInspector(E, S) {
     }, { aria: "Symmetry tolerance", unit: "Å" }));
     // Build › Symmetrize: the tolerance sweep and a preview before the one undo step
     root.querySelector(".ins-symmetrize").addEventListener("click", () => S.run("build.symmetrize"));
+    // Build › Reduce Symmetry: a subgroup or P1 for this document
+    root.querySelector(".ins-reduce").addEventListener("click", () => S.run("build.crystal.reduce"));
     return root;
   }
 

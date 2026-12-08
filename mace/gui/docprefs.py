@@ -156,6 +156,46 @@ def put(kind: str, dir_hash: str, rel: str, values: Dict[str, Any], now: Optiona
     return new["rev"]
 
 
+def carry(dir_hash: str, moved: Dict[str, str]) -> int:
+    """A rename or move in the served folder: each document's options go with it ({old rel: new rel}; a
+    folder takes the documents inside it). Returns how many documents moved."""
+    pairs = [(o.rstrip("/"), n.rstrip("/")) for o, n in (moved or {}).items() if o and n and o != n]
+    if not pairs:
+        return 0
+
+    def new_rel(rel):
+        for o, n in pairs:
+            if rel == o or rel.startswith(o + "/"):
+                return n + rel[len(o):]
+        return None
+
+    found = [(k, r) for k, dirs in (_read().get("kinds") or {}).items()
+             for r in ((dirs or {}).get(dir_hash) or {}) if new_rel(r)]
+    if not found:
+        return 0
+
+    def change(cur):
+        new = dict(cur if cur and _shape_ok(cur) else {})
+        new["rev"] = (new.get("rev") if isinstance(new.get("rev"), int) else 0) + 1
+        kinds = json.loads(json.dumps(new.get("kinds") or {}))
+        for dirs in kinds.values():
+            docs = dirs.get(dir_hash)
+            if not docs:
+                continue
+            for rel in [r for r in docs if new_rel(r)]:
+                docs[new_rel(rel)] = docs.pop(rel)
+        new["kinds"] = kinds
+        return new
+
+    def holds(back):
+        kinds = back.get("kinds") or {}
+        return all(r not in ((kinds.get(k) or {}).get(dir_hash) or {})
+                   and new_rel(r) in ((kinds.get(k) or {}).get(dir_hash) or {}) for k, r in found)
+
+    prefstore.update(path(), change, holds, MAX_BYTES)
+    return len(found)
+
+
 def reset() -> None:
     """Every document's view options gone (a copy of the file is kept first)."""
     p = path()

@@ -9,8 +9,11 @@ request answers 202 with the task, the page follows it on /api/events and
 fetches the result once at the end.
 
 Events: ``event: task`` with the task's record, at most 4 per second per
-task for progress, and at once for every state change. Every SSE connection
-has its own bounded queue (the oldest event goes when it is full).
+task for progress, and at once for every state change. A progress event held
+back by that limit goes out when its quarter second ends (the record as it is
+then), so the last line of a burst reaches the page even when the task is then
+silent. Every SSE connection has its own bounded queue (the oldest event goes
+when it is full).
 """
 from __future__ import annotations
 
@@ -31,6 +34,27 @@ KEEP_DONE = 64                  # finished tasks kept for the Tasks panel
 RESULT_TTL_S = 300.0            # a result nobody fetched goes after this
 EVENT_QUEUE = 64
 STATES = ("queued", "running", "done", "failed", "canceled")
+# Questions the page asks as the user types or looks (G1-25): a task of these kinds (the kind of its supersede key,
+# the newer run of the same field wins) is listed in the Tasks tab only once it has run LISTED_AFTER_S, or when it
+# ended failed (with its error). Its events still go out (the page that asked waits on them), with "listed": false.
+QUERY_KINDS = {
+    "deck": "Setup's defaults, questions and preview, asked again at each edit of the form",
+    "builder.preview": "a Builder dialog's preview as one types (an incomplete SMILES)",
+    "find": "Find in a text file",
+}
+LISTED_AFTER_S = 2.0
+
+
+WORKER_STOPPED = "The worker process stopped: {cause}; try again"
+
+
+def _break_cause(exc: BaseException) -> str:
+    """What broke the pool, in one line: the last line of the remote traceback concurrent.futures attaches
+    (e.g. a result the server could not unpickle), else its own message."""
+    cause = getattr(exc, "__cause__", None)
+    lines = [ln.strip() for ln in str(cause or "").splitlines() if ln.strip() and ln.strip() != "'''"]
+    text = lines[-1] if lines else (str(exc).strip() or type(exc).__name__)
+    return text.rstrip(".")
 
 
 class TaskFailed(Exception):
@@ -64,11 +88,13 @@ class Task:
         self.traceback: Optional[str] = None
         self.refused = False                  # it failed on a path the server refuses (PermissionError): 403
         self.failure: Optional[Dict[str, str]] = None   # a TaskFailed: its message, hint and kind (422)
+        self.refusals: Optional[List[Dict[str, Any]]] = None   # a RefusedError: its Refusal dicts (400)
         self.slot: Optional[int] = None
         self.future = None
         self.cancel_requested = False
         self.done = threading.Event()
         self.last_sent = 0.0
+        self.trailing = None          # (token, timer) of a progress event held back by PROGRESS_EVERY_S
         self.pid: Optional[int] = None
         self.retry_of: Optional[str] = None
         self.quiet = False            # pool work nobody needs to see (the explorer's small batches): never published
@@ -85,11 +111,27 @@ class Task:
         start = self.started or self.created
         return (self.ended or time.time()) - start
 
+    @property
+    def query(self) -> bool:
+        """One of QUERY_KINDS: a question the page asks again at each edit."""
+        key = self.supersede_key
+        return isinstance(key, tuple) and bool(key) and key[0] in QUERY_KINDS
+
+    @property
+    def listed(self) -> bool:
+        """Shown in the Tasks tab: every task but a query that is quick and did not fail (a failed one is listed
+        with its error, with or without a hint)."""
+        if not self.query or self.elapsed >= LISTED_AFTER_S:
+            return True
+        return self.state == "failed"
+
     def record(self) -> Dict[str, Any]:
         return {"id": self.id, "kind": self.kind, "title": self.title, "doc": self.doc, "state": self.state,
+                "listed": self.listed,
                 "progress": round(self.progress, 4), "message": self.message, "log": self.log,
                 "started": self.started, "ended": self.ended, "elapsed": round(self.elapsed, 3),
                 "error": self.error, "traceback": self.traceback if self.state == "failed" else None,
+                "refusals": self.refusals,
                 "has_result": self.result is not None and self.state == "done",
                 "retry_of": self.retry_of, "client": self.client, "pid": self.pid,
                 "cancel_s": None if self.cancel_s is None else round(self.cancel_s, 3),
@@ -122,6 +164,15 @@ class InlineCtx:
         self.task.cancel_s = seconds
 
 
+def _later(delay: float, fn: Callable[[], None]) -> threading.Timer:
+    """``fn`` once after ``delay`` s, in a daemon timer thread that ends with it (or at once when canceled)."""
+    timer = threading.Timer(delay, fn)
+    timer.daemon = True
+    timer.name = "mace-task-trail"
+    timer.start()
+    return timer
+
+
 class TaskManager:
     def __init__(self, pool_factory: Callable[["TaskManager"], Any]):
         self.lock = threading.Lock()
@@ -133,6 +184,11 @@ class TaskManager:
         self.stopping = False          # set at the start of the server's stop: no new pool, no new task
         self.by_slot: Dict[int, Task] = {}
         self.on_cancel: Optional[Callable[[Task], None]] = None   # e.g. the ML host's grace-then-kill
+        # what decides an event's send (last_sent, trailing) and the send itself, in order; taken before self.lock
+        # (broadcast's), never inside it
+        self._pub_lock = threading.Lock()
+        self._clock = time.monotonic
+        self._later = _later           # (delay, fn) -> a handle with cancel(): the trailing send
 
     @property
     def pool(self):
@@ -148,7 +204,13 @@ class TaskManager:
         from here on. Returns the pool when one was started (to shut down)."""
         with self._pool_lock:
             self.stopping = True
-            return self._pool
+            pool = self._pool
+        with self.lock:
+            tasks = list(self.tasks.values())
+        with self._pub_lock:            # no trailing send waits past the stop
+            for t in tasks:
+                self._drop_trailing(t)
+        return pool
 
     def pool_if_started(self):
         return self._pool
@@ -195,13 +257,41 @@ class TaskManager:
             time.sleep(0.02)
 
     def _publish(self, task: Task, force: bool = False) -> None:
-        now = time.monotonic()
-        if not force and now - task.last_sent < PROGRESS_EVERY_S:
-            return
-        task.last_sent = now
-        if task.quiet:
-            return
-        self.broadcast("task", task.record())
+        """The task's record to every stream: at once with ``force`` (a state change); a progress event at most once
+        per PROGRESS_EVERY_S, one that comes sooner held back and sent when that time ends (_trail), as the record is
+        then."""
+        with self._pub_lock:
+            now = self._clock()
+            if not force and now - task.last_sent < PROGRESS_EVERY_S:
+                if task.trailing is None and not task.quiet and not self.stopping:
+                    token = object()
+                    task.trailing = (token, self._later(PROGRESS_EVERY_S - (now - task.last_sent),
+                                                        lambda: self._trail(task, token)))
+                return
+            self._drop_trailing(task)
+            task.last_sent = now
+            if task.quiet:
+                return
+            self.broadcast("task", task.record())
+
+    def _trail(self, task: Task, token: object) -> None:
+        """A held-back progress event's send, when its window ends: nothing when a send came first, and nothing
+        once the task has ended (its final event is sent by _set_state, once)."""
+        with self._pub_lock:
+            if task.trailing is None or task.trailing[0] is not token:
+                return
+            task.trailing = None
+            if task.state not in ("queued", "running") or task.quiet or self.stopping:
+                return
+            task.last_sent = self._clock()
+            self.broadcast("task", task.record())
+
+    @staticmethod
+    def _drop_trailing(task: Task) -> None:
+        """Cancel a held-back send (under _pub_lock): a send now carries the newer record."""
+        if task.trailing is not None:
+            task.trailing[1].cancel()
+            task.trailing = None
 
     # -- tasks --------------------------------------------------------------
     def submit(self, kind: str, title: str, job: str, payload: Dict[str, Any], doc: Optional[str] = None,
@@ -235,6 +325,11 @@ class TaskManager:
             self.cancel(o.id)
         self._publish(t, force=True)
         threading.Thread(target=self._dispatch, args=(t,), name=f"mace-task-{t.id}", daemon=True).start()
+        if t.query:
+            # still running after LISTED_AFTER_S: one record more, now listed (a CLI child sends no progress)
+            timer = threading.Timer(LISTED_AFTER_S, lambda: t.state in ("queued", "running") and self._publish(t, force=True))
+            timer.daemon = True
+            timer.start()
         return t
 
     def retry(self, tid: str) -> Task:
@@ -363,6 +458,10 @@ class TaskManager:
             if isinstance(exc, TaskFailed):
                 t.failure = {"error": str(exc).strip() or line, "hint": exc.hint, "kind": exc.kind}
                 tb = None
+            refusals = getattr(exc, "refusals", None)
+            if refusals and all(hasattr(r, "to_dict") for r in refusals):   # a RefusedError from the job
+                t.refusals = [r.to_dict() for r in refusals]
+                line, tb = refusals[0].reason, None
             self._set_state(t, "failed", error=line, traceback=tb, log=line, message="failed")
         finally:
             if release is not None:
@@ -373,9 +472,10 @@ class TaskManager:
 
     def _run_in_pool(self, t: Task, pool) -> Any:
         """The job in the pool. When the pool breaks (a worker was killed, e.g.
-        by a per-process CPU-time limit), only the task whose worker died
-        fails; any other task caught in the break runs again once, on a new
-        executor (pool jobs are pure functions of their payload)."""
+        by a per-process CPU-time limit, or exited), only the task whose worker
+        died fails, with what stopped it; any other task caught in the break runs
+        again once, on a new executor (pool jobs are pure functions of their
+        payload). A broken executor is never kept: the next task gets a new one."""
         from concurrent.futures.process import BrokenProcessPool
         from .pool_worker import NOT_IDEMPOTENT
         t.future = pool.submit(t.job, t.payload, t.slot)
@@ -383,25 +483,33 @@ class TaskManager:
             pool.set_cancel(t.slot)
         try:
             return t.future.result()
-        except BrokenProcessPool:
+        except BrokenProcessPool as exc:
             if t.cancel_requested:
                 raise
             pool.recover(getattr(t.future, "mace_executor", None))
             death = pool.slot_death(t.slot) if hasattr(pool, "slot_death") else None
             # SIGTERM is how the executor ends the other workers of a broken pool: those tasks run again
             if death is not None and death["exitcode"] != -15:
+                if death["exitcode"] > 0:
+                    raise RuntimeError(WORKER_STOPPED.format(cause=f"it exited with code {death['exitcode']}")) from None
                 from . import cpulimit
                 if cpulimit.killed_by_limit(death["exitcode"], death["cpu"], death["limit"], death.get("sample_s", 0)):
                     raise RuntimeError(cpulimit.MESSAGE.format(m=cpulimit.minutes(death["limit"]), what="task"))
                 raise RuntimeError(f"The worker process was killed (signal {-death['exitcode']}).")
             if t.job in NOT_IDEMPOTENT or getattr(t, "resubmitted", False):
-                raise
+                raise RuntimeError(WORKER_STOPPED.format(cause=_break_cause(exc))) from exc
             t.resubmitted = True
             t.message = t.log = "restarted after another task's worker stopped"
             t.future = pool.submit(t.job, t.payload, t.slot)
             if t.cancel_requested:
                 pool.set_cancel(t.slot)
-            return t.future.result()
+            try:
+                return t.future.result()
+            except BrokenProcessPool as again:      # broke twice: this task's own doing; report it, keep the pool
+                if t.cancel_requested:
+                    raise
+                pool.recover(getattr(t.future, "mace_executor", None))
+                raise RuntimeError(WORKER_STOPPED.format(cause=_break_cause(again))) from again
 
     def wait(self, t: Task, seconds: float = WAIT_S) -> bool:
         return t.done.wait(seconds)
@@ -452,6 +560,8 @@ def answer(handler, manager: TaskManager, t: Task, wait_s: float = WAIT_S):
             return handler._json({"canceled": True, "task": t.record()}, 409)
         if t.refused:                        # a file outside the served folder (a symlink), found by the worker
             return handler._json({"error": t.error or "outside the served directory"}, 403)
+        if t.refusals:                       # refused in the worker: as the in-process route refuses (400)
+            return handler._json({"error": t.error, "refusals": t.refusals, "task": t.record()}, 400)
         if t.failure is not None:            # the calculation failed (a message, not a server error)
             return handler._json({**t.failure, "task": t.record()}, 422)
         return handler._json({"error": t.error or "the task failed", "task": t.record(),

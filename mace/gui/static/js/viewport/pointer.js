@@ -156,13 +156,13 @@ export function attachPointer(el, deps) {
       return;
     }
     if (d.kind === "tool") { if (tools[d.tool].up) tools[d.tool].up(e, x, y, d); return; }
+    // a lasso of fewer than three points is a click that slipped a few px: it acts as a click (empty space clears, as in Select)
+    const slipped = d.kind === "lasso" && d.moved && d.poly.length < 3;
     if ((d.kind === "select" || d.kind === "lasso") && d.moved) {
       clearOverlay();
-      if (d.kind === "lasso" && d.poly.length < 3) return;
-      regionSelect(d.kind === "select" ? [[d.x0, d.y0], [x, y]] : d.poly, d.kind === "select", d.mode);
-      return;
+      if (!slipped) { regionSelect(d.kind === "select" ? [[d.x0, d.y0], [x, y]] : d.poly, d.kind === "select", d.mode); return; }
     }
-    if (d.moved) return;
+    if (d.moved && !slipped) return;
     // a click: count it (double, triple) and act
     const now = performance.now();
     const n = now - lastClick.t < MULTI_MS && Math.hypot(x - lastClick.x, y - lastClick.y) < MULTI_PX ? lastClick.n + 1 : 1;

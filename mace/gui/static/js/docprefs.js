@@ -144,6 +144,24 @@ function leaveFlush() {
 addEventListener("pagehide", leaveFlush);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leaveFlush(); });
 
+/** A rename or move ({old path: new path}; a folder takes the documents inside it): this page's copy and this
+ * browser's cache go with each document, as the server's copy does (file_routes.carry_with). */
+export function carry(moved) {
+  const pairs = Object.entries(moved || {}).filter(([o, n]) => o && n && o !== n);
+  const to = (p) => { const hit = pairs.find(([o]) => p === o || p.startsWith(o + "/")); return hit ? hit[1] + p.slice(hit[0].length) : null; };
+  for (const k of [...mem.keys()]) {
+    const i = k.indexOf("|"), kind = k.slice(0, i), p = to(k.slice(i + 1));
+    if (!p) continue;
+    mem.set(`${kind}|${p}`, mem.get(k)); mem.delete(k);
+    if (fetched.delete(k)) fetched.add(`${kind}|${p}`);
+    const w = pending.get(k);
+    if (w) { pending.delete(k); w.path = p; pending.set(`${kind}|${p}`, w); }
+    cache(kind, p, mem.get(`${kind}|${p}`));
+    try { localStorage.removeItem(lsKey(kind, k.slice(i + 1))); } catch (e) { /* private */ }
+  }
+  markPending();
+}
+
 export const _pending = () => pending.size;
 /** After Reset › Per-document view options: this page and this browser forget them too. */
 export function forgetAll() {

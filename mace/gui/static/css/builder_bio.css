@@ -1,0 +1,57 @@
+/* Inspector › Biomolecule (js/lazy/builder_bio.js): colors, Show switches and the sequence strips. Tokens only. */
+.bio { display: grid; gap: var(--s-2); }
+.bio .bio-sub { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin-top: var(--s-1); }
+.bio .ins-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--h-control); }
+.bio .segment button { min-height: 24px; }
+.bio .bio-lbl { font-size: var(--fs-sm); color: var(--text); }
+.bio .bio-n-count { color: var(--text-3); }
+/* the Show switches: CRYSTAL's switch markup (setup.css .su-switch), here outside a Setup pane */
+.bio .su-switch { display: inline-flex; align-items: center; gap: var(--s-2); cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); }
+.bio .su-switch input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: var(--border-strong); position: relative;
+  cursor: pointer; margin: 0; flex: none; transition: background var(--dur-2) var(--ease); }
+.bio .su-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--e1); transition: transform var(--dur-2) var(--ease); }
+.bio .su-switch input:checked { background: var(--accent); }
+.bio .su-switch input:checked::after { transform: translateX(12px); }
+.bio .su-switch input:disabled { opacity: 0.5; cursor: not-allowed; }
+.bio .su-switch input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* the legend: one swatch per chain or residue class, in the colors the atoms are drawn with */
+.bio-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); font-size: var(--fs-sm); color: var(--text-2); }
+.bio-legend li { display: inline-flex; align-items: center; gap: var(--s-1); }
+.bio-sw { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border-strong); flex: none; }
+.bio-sw.chain[data-c="1"] { background: var(--bio-chain-1); } .bio-sw.chain[data-c="2"] { background: var(--bio-chain-2); }
+.bio-sw.chain[data-c="3"] { background: var(--bio-chain-3); } .bio-sw.chain[data-c="4"] { background: var(--bio-chain-4); }
+.bio-sw.chain[data-c="5"] { background: var(--bio-chain-5); } .bio-sw.chain[data-c="6"] { background: var(--bio-chain-6); }
+.bio-sw.chain[data-c="7"] { background: var(--bio-chain-7); } .bio-sw.chain[data-c="8"] { background: var(--bio-chain-8); }
+.bio-sw.res[data-c="acidic"] { background: var(--bio-residue-acidic); } .bio-sw.res[data-c="basic"] { background: var(--bio-residue-basic); }
+.bio-sw.res[data-c="polar"] { background: var(--bio-residue-polar); } .bio-sw.res[data-c="nonpolar"] { background: var(--bio-residue-nonpolar); }
+.bio-sw.res[data-c="other"] { background: var(--bio-residue-other); }
+/* the strips: one per chain, blocks of ten residues numbered by their first */
+.bio-chain { display: grid; gap: var(--s-1); }
+.bio-chain-head { font-size: var(--fs-sm); color: var(--text-2); }
+.bio-strip { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); max-height: 220px; overflow-y: auto; padding: var(--s-1);
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.bio-strip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.bio-blk { display: inline-grid; grid-template-rows: auto auto; }
+.bio-num { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.bio-res-row { display: inline-flex; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.4; }
+.bio-res { display: inline-block; min-width: 1ch; padding: 0 1px; border-radius: 2px; cursor: pointer; color: var(--text); }
+.bio-res:hover, .bio-res.focus { background: var(--accent-soft); }
+.bio-res.focus { outline: 1px solid var(--focus); }
+.bio-res[aria-selected="true"] { background: var(--sel); color: var(--on-accent); }
+/* 1.1.7: the Color control's two rows (the cartoon's Structure, Position, B-factor and Custom on the second) */
+.bio .bio-colors { display: grid; gap: var(--s-1); justify-items: start; }
+.bio .segment button:disabled { opacity: 0.45; cursor: not-allowed; }
+.bio-sw.ss[data-c="h"] { background: var(--bio-ss-helix); } .bio-sw.ss[data-c="s"] { background: var(--bio-ss-strand); }
+.bio-sw.ss[data-c="c"] { background: var(--bio-ss-coil); }
+.bio-legend .bio-ramp { display: inline-flex; align-items: center; gap: var(--s-1); }
+.bio-legend .seq-bar { display: inline-block; width: 120px; height: 10px; border-radius: 2px; border: 1px solid var(--border); }
+/* the Cartoon section: Display's rows (number fields in Å, the opacity slider) and the Chains list */
+.bio .bio-cartoon { display: grid; gap: var(--s-2); }
+.bio .bio-cartoon[hidden] { display: none; }
+.bio .bio-num { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sm); color: var(--text-2); }
+.bio .bio-num input { width: 5.5em; }
+.bio .bio-num input:disabled { opacity: 0.5; }
+.bio .bio-chain-ctl { display: inline-flex; align-items: center; gap: var(--s-2); }
+.bio .bio-chain-color { width: 26px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: none; cursor: pointer; }
+.bio .bio-chain-color[hidden] { display: none; }

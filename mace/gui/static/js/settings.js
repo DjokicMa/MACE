@@ -64,6 +64,10 @@ export const DEFAULTS = Object.freeze({
   outline: false, outlineWidth: 0.1, outlineColor: "", ambientOcclusion: 0, renderPreset: "default", renderCustom: null, shininess: 0,
   // 1.1.7: the Style dropdown (viewport/presets.js STYLES): how atoms are drawn and colored
   stylePreset: "default", styleCustom: null, atomDraw: "auto", atomColor: "scheme", atomRadii: "auto", styleOutline: false, cellColor: "", coordMode: "frac", lengthUnit: "Å", energyUnit: "eV",
+  // 1.1.7: a protein's cartoon (viewport/cartoon.js; each document can change them: Inspector › Biomolecule › Cartoon):
+  // the shape, the helices' width and the coil's (tube's) radius in Å, strand arrows, opacity and smoothness
+  "cartoon.shape": "ribbon", "cartoon.width": 1.3, "cartoon.coilRadius": 0.3, "cartoon.arrows": true, "cartoon.opacity": 1,
+  "cartoon.quality": "medium",
   "decimals.coord": 5, "decimals.length": 4, "decimals.angle": 3,
   symmetryModeDefault: "sym", symprec: 1e-3, defaultElement: "C", nudgeStepFrac: 0.01, nudgeStepCart: 0.05,
   wrapIntoCell: true, confirmOverwrite: true, keepBackup: true, autosaveDrafts: 10, undoLimit: 200,
@@ -72,6 +76,7 @@ export const DEFAULTS = Object.freeze({
   keymap: [], explorerExclude: ["*.bak", "__pycache__", "*.tmp"], defaultDb: "", recentLimit: 15, saveFormat: "cif",
   // MACE defaults: blank means "what the CLI does" (shown next to each), never a GUI-only value
   functional: "", basisSet: "", exampleConfig: "", optionsFileName: "gui_options.json",
+  qeFunctional: "", lammpsForceField: "", rejoin: "", rejoinMargin: "",
   runPreflightOnPreview: false, setupAutoPreview: true, heartbeatSeconds: 10, devShowCommandIds: false,
   // spec §9: 0 workers = auto (a quarter of the cores, at most 8); the cache cap in MB; the GPU future code may use
   max_workers: 0, cache_mb: 512, gpu_device: "0",
@@ -81,8 +86,11 @@ export const DEFAULTS = Object.freeze({
   // 1.1.6: Analyze Structures… runs this many files at once (1 to 4: never the whole machine)
   "analysis.batchJobs": 2,
   // Live files and databases (C17, C18) and File History (C20)
-  "database.refreshSeconds": 30, "files.liveMinutes": 10,
+  "database.refreshSeconds": 30, "files.liveMinutes": 10, "files.atomFramesShown": 250000, "files.maxAtomFrames": 2000000, "files.frameSymmetryAtoms": 2000,
   "files.historyKeep": 20, "files.historyDays": 30, "files.historyMaxMB": 500, "files.historyOutputsMaxMB": 1000,
+  // the Explorer's Trash (mace/gui/trash.py): "" keeps site.toml's [gui] trash_dir / trash_retention, else MACE's
+  // (the trash in $SCRATCH or the user data folder, kept 7 days); "days" uses files.trashDays
+  "files.trashDir": "", "files.trashRetention": "", "files.trashDays": 7,
   // sessions (PLAN_connect D16): sign out after N hours without use (0 = never), at most N days;
   // stop the server after N hours without use and with no task running (0 = never)
   "session.idleHours": 12, "session.maxDays": 7, "server.idleStopHours": 0,
@@ -91,7 +99,7 @@ export const DEFAULTS = Object.freeze({
   "update.check": true, "update.channel": "release", "update.intervalHours": 6,
   // plan E (CLI parity): what a FREQ output opens as, notification timing, volumes, spectra, molecules, export units
   "files.openFreqAs": "modes", "notifications.infoSeconds": 6, "volume.quality": "medium", "volume.mepColors": "chemistry",
-  "spectra.lineShape": "lorentzian", "structure.vacuumGap": 8,
+  "spectra.lineShape": "lorentzian", "structure.vacuumGap": 8, "structure.dimVacuum": 5,
   // 1.1.6: Analysis › Porosity's surfaces in the 3D view: which are drawn, how opaque, solid or wireframe,
   // and the closed pockets in one color or each its own
   "pores.accessible": true, "pores.inaccessible": true, "pores.opacity": 0.5, "pores.style": "solid", "pores.colorPockets": false,
@@ -108,6 +116,8 @@ export const DEFAULTS = Object.freeze({
   // 1.1.6: the Inspector's Basic / Advanced choice per view kind ({structure: "advanced", ...}; unset = Basic),
   // and how a FREQ mode is scaled (its zero-point classical amplitude, or the largest atom at 0.5 Å)
   "inspector.tier": {}, "freq.amplitudeScale": "physical",
+  // a trajectory's Play (js/playspeed.js: ×1 is 10 frames a second), the frames it asks ahead, its arrows and reference
+  "trajectory.playSpeed": 1, "trajectory.prefetchFrames": 16, "trajectory.playArrowsAtoms": 1000, "trajectory.reference": "first",
   // 1.1.6: Inspector detail: that table ("remember"), or every view in Basic or in Advanced
   "inspector.detail": "remember",
   // 1.1.6: the activity bar's order and hidden views (command ids), and the bar itself (View › Activity Bar)
@@ -128,6 +138,7 @@ const CHOICES = {
   "viewport.rotation": ["free", "axes"], "viewport.angleSnap": ["off", "15", "30", "45", "90", "custom"],
   "viewport.zoomToward": ["center", "pointer"],
   "freq.amplitudeScale": ["physical", "normalized"],
+  "trajectory.playSpeed": [0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024], "trajectory.reference": ["first", "last"],
   "inspector.detail": ["remember", "basic", "advanced"],
   "viewport.printPatterns": ["off", "auto", "all"],
   polyCenterAtom: ["small", "hidden", "full"],
@@ -135,6 +146,8 @@ const CHOICES = {
   "pores.style": ["solid", "wireframe", "edges", "points"], "pores.shading": ["smooth", "flat"], "pores.sides": ["auto", "single", "double"],
   "mesh.quality": ["draft", "standard", "high", "publication"],
   "pores.quality": ["preview", "draft", "standard", "high", "publication"],
+  // 1.1.7: a protein's cartoon (viewport/cartoon.js)
+  "cartoon.shape": ["ribbon", "tube", "trace"], "cartoon.quality": ["low", "medium", "high"],
 };
 /* polyCenters (settings.py check): "auto", "" (none) or element symbols separated by commas */
 export const POLY_CENTERS = /^(auto|([A-Z][a-z]?(,[A-Z][a-z]?)*)?)$/;
@@ -175,6 +188,9 @@ export function migrate(obj) {
   if ("polyCenters" in out && !POLY_CENTERS.test(out.polyCenters)) delete out.polyCenters;
   if ("viewport.rotatePivot" in out && !ROTATE_PIVOT.test(String(out["viewport.rotatePivot"]))) delete out["viewport.rotatePivot"];
   if ("polyOpacity" in out && !(out.polyOpacity >= 0.1 && out.polyOpacity <= 1)) delete out.polyOpacity;
+  for (const [k, lo, hi] of [["cartoon.width", 0.2, 4], ["cartoon.coilRadius", 0.05, 2], ["cartoon.opacity", 0.1, 1]]) {
+    if (k in out && !(out[k] >= lo && out[k] <= hi)) delete out[k];
+  }
   if ("bondTolerance" in out && !(out.bondTolerance >= 0.8 && out.bondTolerance <= 1.6)) delete out.bondTolerance;
   if ("bondMin" in out && !(out.bondMin >= 0 && out.bondMin <= 3)) delete out.bondMin;
   if ("bondPairs" in out && !bondPairsOk(out.bondPairs)) delete out.bondPairs;
@@ -220,12 +236,20 @@ export function init(apiFn) {
 
 /** Merge the server's file: it wins, except for a key changed here that has
  * not reached it yet (the pending list), which is sent again. A key the
- * server does not hold is its default (gui.json keeps non-default keys only). */
-export async function syncFromServer(given) {
+ * server does not hold is its default (gui.json keeps non-default keys only).
+ * With `follow` (the right editor group), the values are the window's, read
+ * when the server's answer is in (the window may have saved a change since
+ * this page asked): taken as adopt() takes them, nothing saved here. */
+export async function syncFromServer(given, { follow } = {}) {
   try {
     const r = given || await api("settings");
     const server = migrate(r.settings);
     serverValues = { ...server };
+    if (follow) {
+      let theirs = null;
+      try { theirs = follow(); } catch (e) { theirs = null; }
+      if (theirs && typeof theirs === "object") { adopt(theirs); return r.path; }
+    }
     const pend = new Set(pendingKeys());
     const want = { ...DEFAULTS, ...server };
     const changed = Object.keys(DEFAULTS).filter((k) => !pend.has(k) && !same(values[k], want[k]));
@@ -334,7 +358,7 @@ async function folderCall(body) {
   setFolder(r);
   return r;
 }
-/** Save to this folder: the value in effect goes into mace-folder.toml. */
+/** Save to This Folder: the value in effect goes into mace-folder.toml. */
 export async function saveToFolder(k) {
   const v = get(k);
   await folderCall({ set: { [k]: v } });
@@ -342,7 +366,7 @@ export async function saveToFolder(k) {
   emit(k);
   return v;
 }
-/** Save as my default: the value in effect becomes the user's own (the folder's file, if it sets the key, still wins here). */
+/** Save as My Default: the value in effect becomes the user's own (the folder's file, if it sets the key, still wins here). */
 export function saveAsDefault(k) {
   const v = get(k);
   if (k in session) { delete session[k]; persistSession(); }
@@ -350,7 +374,7 @@ export function saveAsDefault(k) {
   emit(k);
   return { stillFolder: k in folder.gui && !same(folder.gui[k], v) };
 }
-/** Reset to my default: drop this session's change and the folder's value (from its file). */
+/** Reset to My Default: drop this session's change and the folder's value (from its file). */
 export async function resetToMine(k) {
   if (k in session) { delete session[k]; persistSession(); }
   if (k in folder.gui) await folderCall({ unset: [k] });

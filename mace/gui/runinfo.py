@@ -6,7 +6,7 @@ along the run. Read only; nothing is written into the folder.
   --convergence` prints), given outindex's frame lines so its POINT -> frame
   mapping is the run document's.
 * ``problems`` turns the completion checker's verdict (the words `mace
-  status` and `mace check` use), the convergence stop, the SCF, FINALRUN
+  status` uses), the convergence stop, the SCF, FINALRUN
   restarts, CRYSTAL WARNING lines, tolerances that differ from the CRYSTAL23
   defaults and imaginary modes into rows {severity, code, message, line, lines?,
   action}.
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from mace.utils.imaginary_modes import imaginary, is_linear, is_molecule  # noqa: F401 (one rule with the extractor)
+from mace.utils.imaginary_modes import missing_vibrations_in
 
 from mace.constants import HARTREE_TO_EV as HARTREE_EV  # noqa: E402
 DEFAULT_TOLINTEG = (6, 6, 6, 6, 12)
@@ -219,7 +220,13 @@ def problems(path: Path, conv: Dict[str, Any], noise_cm: float = 20.0, dim: Opti
     if text and ("FREQUENCIES" in text and ("VIBRATIONAL" in text or "FORCE CONSTANT MATRIX" in text)):
         freqs = _frequencies(text)
         molecule = dim == 0 if dim is not None else is_molecule(text)
-        im = imaginary(freqs, molecule, _linear_molecule(text) if molecule else False, noise_cm)
+        linear = _linear_molecule(text) if molecule else False
+        short = missing_vibrations_in(text, freqs) if molecule or dim in (None, 1) else None
+        if short:       # a molecule's list holds fewer vibrations than 3N - 6 (3N - 5), a chain's than 3N - 4
+            rows.append({"severity": "warning", "code": "modes_missing", "message": short["message"],
+                         "line": _first_line(path, ["MODES         EIGV", "EIGENVALUES (HARTREE**2)"]),
+                         "action": "modes"})
+        im = imaginary(freqs, molecule, linear, noise_cm)
         if im:
             where = " at Γ" if "PHONON FREQUENCIES AT THE GAMMA POINT" in text else ""
             n = im["n"]
@@ -238,7 +245,6 @@ _RX = {
     "end": re.compile(r"EEEEEEEEEE TERMINATION\s+DATE\s+(.+?)\s*$"),
     "telapse": re.compile(r"TELAPSE\s+([\d.]+)"),
     "sg": re.compile(r"SPACE GROUP \((?:CENTROSYMMETRIC|NONCENTROSYMMETRIC)\)\s*:\s*(.+?)\s*$"),
-    "dim": re.compile(r"DIMENSIONALITY OF THE SYSTEM\s+(\d)"),
 }
 
 
@@ -282,12 +288,40 @@ def meta_job(ctx=None, path: str = "", **_) -> Dict[str, Any]:
         return m.group(1).strip() if m else None
     tel = [float(v) for v in _RX["telapse"].findall(text[-200_000:])]
     dims = {"0": "MOLECULE", "1": "POLYMER", "2": "SLAB", "3": "CRYSTAL"}
-    d = first("dim")
+    from mace.codes.crystal.dimensionality import from_text      # the one CRYSTAL reader (decision 23)
+    d = from_text(text)[0]
     n_atoms = struct.get("atoms_in_unit_cell")
-    e_au = en.get("total_energy_au")
+    # the final energy is the total with the D3/gCP/SRB terms the run has (ruling A1); the plain
+    # total is shown beside it, and the energy per atom stays the plain value's
+    from mace.properties import headline
+    e_au, e_source = headline.final_energy(en)
+    plain_au = headline.plain_energy(en)
+    # what an optimization optimized (ruling 9): the type of the run's deck beside the output (the
+    # settings the database stores), else the output's INFORMATION type line; with neither, CRYSTAL's
+    # NEW DEFAULT line (or the deck's bare OPTGEOM) is its default, cell and atoms
+    optimizes = None
+    from mace.codes.crystal.detect import is_optimization_output
+    if is_optimization_output(text):
+        from mace.codes.crystal.d12.d12_constants import opt_target
+        from mace.codes.crystal.settings_extractor import _extract_optimization_parameters
+        deck_path = p.with_suffix(".d12")
+        try:
+            deck = deck_path.read_text(errors="replace") if deck_path.is_file() else ""
+        except OSError:
+            deck = ""
+        params = _extract_optimization_parameters(deck) if deck else {}
+        kind = next((t.upper() for t in ("fulloptg", "cellonly", "atomonly") if params.get(t)), None)
+        if kind is None:
+            tm = re.search(r"^[ \t]*INFORMATION \*+[ \t]*(FULLOPTG|ATOMONLY|CELLONLY|ITATOCEL|CVOLOPT|INTREDUN)[ \t]*\*+",
+                           text, re.MULTILINE)
+            kind = tm.group(1) if tm else None
+        if kind:
+            optimizes = opt_target(kind) or None
+        elif re.search(r"INFORMATION \*+[^*\n]*\*+[ \t]+OPTGEOM OPTIMIZES", text) or re.search(r"^[ \t]*OPTGEOM[ \t]*$", deck, re.MULTILINE):
+            optimizes = opt_target(None)
     out.update({
         "crystal_version": run_info.crystal_version(text),
-        "calc_type": calc_type, "dimensionality": dims.get(d, None) if d else None,
+        "calc_type": calc_type, "opt_target": optimizes, "dimensionality": dims.get(str(d)) if d is not None else None,
         "space_group": first("sg") or cryst.get("space_group_number"),
         "atoms": n_atoms, "functional": _functional(text, p), "basis": _basis(p),
         "shrink": [scf.get(k) for k in ("scf_shrink_k1", "scf_shrink_k2", "scf_shrink_k3") if scf.get(k) is not None] or None,
@@ -297,7 +331,10 @@ def meta_job(ctx=None, path: str = "", **_) -> Dict[str, Any]:
         "started": first("start"), "ended": first("end"),
         "wall_s": max(tel) if tel else None, "cpu_s": comp.get("cpu_time_total_s"),
         "energy_au": e_au, "energy_ev": e_au * HARTREE_EV if e_au is not None else None,
-        "energy_ev_per_atom": run_info.energy_per_atom_ev(e_au, n_atoms),
+        "energy_source": e_source or None,
+        "energy_label": headline.final_label(en) if e_au is not None else None,
+        "energy_plain_au": plain_au, "energy_plain_ev": plain_au * HARTREE_EV if plain_au is not None else None,
+        "energy_ev_per_atom": run_info.energy_per_atom_ev(en.get("total_energy_au"), n_atoms),
     })
     return out
 

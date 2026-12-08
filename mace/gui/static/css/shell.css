@@ -110,27 +110,37 @@ html.pane-side #overlay-layer { zoom: 1; --ovz: 1; }
 .menu-item[aria-checked="true"] .check { visibility: visible; }
 .menu-item kbd { background: none; border: 0; box-shadow: none; padding: 0; color: var(--text-2); }
 .menu-item .sub { color: var(--text-2); }
+/* a Builder entry's reason (grayed), or what a "(needs setup)" entry needs, as a second line under its title
+ * (menus.js: whyShown, note): whole and wrapped, never cut; the same line is the entry's description */
+.menu-item .menu-why { grid-column: 2 / 4; margin: -4px 0 var(--s-1); font-size: var(--fs-xs); color: var(--text-2);
+  white-space: normal; overflow-wrap: anywhere; }
 .menu-sep { height: 1px; margin: var(--s-1) var(--s-2); background: var(--border); }
 /* a section's name inside a menu (View › Theme's groups): not an item, the arrows skip it */
 .menu-head { padding: var(--s-2) var(--s-3) var(--s-1) calc(var(--s-3) + 18px + var(--s-3)); font-size: var(--fs-xs); font-weight: 600;
   letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); cursor: default; }
 
 /* ---------------------------------------------------------------- toolbar */
-/* down to 1024px everything fits (the media queries below); a narrower page (a
- * zoomed-in browser) scrolls the row sideways rather than cutting tools off */
+/* The toolbar folds by its own width (ui.js sets tb-compact-1 to -3, in the px the UI scale draws it at); what
+ * still does not fit moves, group by group, into "⋯" (tb-out), so the row never scrolls sideways */
 .toolbar { display: flex; align-items: center; gap: var(--s-1); padding: 0 var(--s-3); background: var(--surface);
-  border-bottom: 1px solid var(--border); min-width: 0; overflow: auto hidden; scrollbar-width: thin; }
+  border-bottom: 1px solid var(--border); min-width: 0; overflow: hidden; }
 .tb-group { display: flex; align-items: center; gap: 2px; }
 .toolbar > :not(.tb-spacer) { flex: none; }   /* groups never squeeze into each other */
-.tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 var(--s-2); flex: none; }
+.toolbar:not(.tb-compact-3) > .tb-sep { flex: 0 1 auto; }   /* a wide font: separators give up their spacing */
+.toolbar .tb-out { display: none; }
+/* "⋯": a toolbar button like the others, the glyph drawn at the icons' size and weight */
+.icon-btn .more-dots { font: 700 18px/1 var(--font-sans); letter-spacing: 1px; transform: translateY(-1px); }
+.tb-sep { --tb-sep-m: var(--s-2); width: calc(1px + 2 * var(--tb-sep-m)); min-width: 1px; height: 20px; flex: none;
+  background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat; }
 .tb-spacer { flex: 1; }
-.tb-btn-text { height: 28px; display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
+.tb-btn-text { height: var(--h-control); display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
   border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text);
   font: inherit; cursor: pointer; white-space: nowrap; }
 .tb-btn-text:hover:not(:disabled) { background: var(--surface-3); }
 .tb-btn-text.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tb-btn-text.primary:hover { background: var(--accent-hover); }
-.tb-btn-text[aria-disabled="true"] { opacity: .45; cursor: default; }
+.tb-btn-text[aria-disabled="true"], .tb-btn-text:disabled { opacity: .45; cursor: default; }
+.tb-btn-text.primary:disabled:hover { background: var(--accent); }
 .tb-btn-text .chev { width: 12px; height: 12px; }
 .segment { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
 .segment button { min-height: 26px; padding: 0 var(--s-3); border: 0; background: var(--surface); color: var(--text-2);
@@ -163,6 +173,10 @@ html.pane-side #overlay-layer { zoom: 1; --ovz: 1; }
 .explorer > .side-section > .section-label { flex: none; }
 .explorer > .side-section > :is(.side-rows, #db-rows, #recent-rows) { position: relative; flex: 0 1 auto; min-height: 0; overflow: auto; }
 #open-editors { max-height: 30%; }
+/* whole rows (ui.js sizes the scroller to a multiple of a row): it also scrolls by whole rows */
+#open-editors.whole-rows { flex-shrink: 0; }
+#editors-rows { scroll-snap-type: y mandatory; }
+#editors-rows > .file { scroll-snap-align: start; }
 #db-section { max-height: 25%; }
 #recent-files { max-height: 25%; }
 .explorer > #files-section { flex: 1 1 0; min-height: var(--side-tree-min); padding: 0; }
@@ -308,7 +322,8 @@ html.pane-side #overlay-layer { zoom: 1; --ovz: 1; }
 /* ---------------------------------------------------------------- status */
 .statusbar { display: flex; align-items: center; gap: 0; padding: 0 var(--s-2); background: var(--surface);
   border-top: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-2); min-width: 0;
-  overflow: auto hidden; scrollbar-width: none; }   /* a narrow window scrolls it, as the tab strips */
+  overflow: hidden; }   /* a narrow bar gives up items by data-st-priority (ui.js: st-cut), never the connection or the save state */
+.statusbar > .st-cut { display: none; }
 .st-item { height: 100%; display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3); border: 0;
   background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 .st-item:hover { background: var(--surface-3); color: var(--text); }
@@ -358,21 +373,31 @@ html.pane-side #overlay-layer { zoom: 1; --ovz: 1; }
 .drop-hint { border: 1px dashed var(--border-strong); border-radius: var(--r-lg); padding: var(--s-4); color: var(--text-2); text-align: center; }
 
 /* ---------------------------------------------------------------- dialogs, palette */
+/* A dialog and the palette sit outside the zoomed .shell: they take the UI scale themselves (U-177). --dlgz is that
+ * zoom (1 in a side pane's page, whose window already carries it): a vw or vh inside one is zoomed like any px, so
+ * it is divided by --dlgz to stay inside the window, and a menu opened inside one (--ovz) does not take it twice.
+ * A floating panel (dlg-panel) takes it too: its dragging and its left edge divide the window's px by its zoom
+ * (lazy/lazy_util.js). */
+dialog.dlg, dialog.palette { --dlgz: var(--ui-scale, 1); zoom: var(--dlgz); --ovz: var(--dlgz); }
+/* a floating panel's body scrolls inside the panel's own height (dialogs.css dlg-panel max-height), so its footer
+ * stays in view when the scale makes the panel taller than the window */
+dialog.dlg-panel > .dlg-body { max-height: calc(100dvh / var(--dlgz, 1) - var(--h-menubar) - var(--h-toolbar) - var(--h-status) - var(--s-5) - 110px); }
+html.pane-side :is(dialog.dlg, dialog.palette) { --dlgz: 1; }
 dialog.dlg { border: 1px solid var(--border); border-radius: var(--r-xl); padding: 0; background: var(--surface);
-  color: var(--text); box-shadow: var(--e3); width: min(880px, 92vw); max-height: 86vh; }
+  color: var(--text); box-shadow: var(--e3); width: min(880px, calc(92vw / var(--dlgz, 1))); max-height: calc(86vh / var(--dlgz, 1)); }
 dialog.dlg::backdrop { background: var(--overlay); }
 .dlg-head { display: flex; align-items: center; height: 48px; padding: 0 var(--s-4) 0 var(--s-5); border-bottom: 1px solid var(--border); }
 .dlg-head h2 { flex: 1; font-size: var(--fs-lg); font-weight: 600; margin: 0; }
-.dlg-body { padding: var(--s-5); overflow: auto; max-height: calc(86vh - 110px); }
+.dlg-body { padding: var(--s-5); overflow: auto; max-height: calc(86vh / var(--dlgz, 1) - 110px); }
 .dlg-foot { display: flex; justify-content: flex-end; gap: var(--s-3); padding: var(--s-3) var(--s-5); border-top: 1px solid var(--border);
   color: var(--text-2); font-size: var(--fs-sm); align-items: center; }
 .dlg-foot .grow { flex: 1; }
-dialog.palette { width: 640px; max-width: 92vw; margin-top: 12vh; border: 1px solid var(--border); border-radius: var(--r-xl);
+dialog.palette { width: 640px; max-width: calc(92vw / var(--dlgz, 1)); margin-top: calc(12vh / var(--dlgz, 1)); border: 1px solid var(--border); border-radius: var(--r-xl);
   padding: 0; background: var(--surface); color: var(--text); box-shadow: var(--e3); }
 dialog.palette::backdrop { background: var(--overlay); }
 .palette input { width: 100%; height: 48px; padding: 0 var(--s-5); border: 0; border-bottom: 1px solid var(--border);
   background: none; color: var(--text); font: inherit; font-size: var(--fs-lg); outline: none; }
-.pal-scroll { max-height: min(50vh, 416px); overflow: auto; overscroll-behavior: contain; }
+.pal-scroll { max-height: min(calc(50vh / var(--dlgz, 1)), 416px); overflow: auto; overscroll-behavior: contain; }
 /* virtualized: every row is 32px and absolutely placed; only the visible window is in the DOM */
 .pal-list { position: relative; margin: 0; padding: 0; list-style: none; }
 .pal-group, .pal-row { position: absolute; left: var(--s-1); right: var(--s-1); height: 32px; }
@@ -396,7 +421,7 @@ dialog.palette::backdrop { background: var(--overlay); }
 .toasts { position: fixed; right: var(--s-5); bottom: calc(var(--h-status) + var(--s-4)); z-index: var(--z-toast); width: 360px;
   max-width: calc(100vw - 32px); display: flex; flex-direction: column; gap: var(--s-2); }
 .setup-open .toasts { bottom: calc(var(--h-status) + 88px); }
-.toast2 { display: grid; grid-template-columns: 18px 1fr auto; gap: var(--s-3); align-items: start; padding: var(--s-3) var(--s-4);
+.toast2 { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: var(--s-3); align-items: start; padding: var(--s-3) var(--s-4);
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--e2);
   color: var(--text); font-size: var(--fs-sm); animation: toast-in var(--dur-3) var(--ease); }
 .toast2 .i { margin-top: 1px; }
@@ -408,6 +433,13 @@ dialog.palette::backdrop { background: var(--overlay); }
 .toast2 .acts { display: flex; gap: var(--s-2); align-items: center; }
 .toast2 .toast-close { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: var(--r-md); color: var(--text-2); }
 .toast2 .toast-close:hover, .toast2 .toast-close:focus-visible { background: var(--surface-2); color: var(--text); }
+.toast2 .msg { min-width: 0; overflow-wrap: anywhere; }
+/* a toast with an action (ui.js has-action): the actions take the row under the message, so a long label (a file
+ * name) is whole; the count and × keep the first row's end */
+.toast2.has-action { grid-template-columns: 18px minmax(0, 1fr) 24px; }
+.toast2.has-action .acts { grid-column: 2 / 4; grid-row: 2; flex-wrap: wrap; }
+.toast2.has-action .acts button:not(.toast-close) { text-align: left; overflow-wrap: anywhere; }
+.toast2.has-action .toast-close { position: absolute; top: calc(var(--s-3) - 3px); right: var(--s-3); }
 .toast2 .count:empty { display: none; }
 .toast2 .count { font: 600 var(--fs-xs)/1 var(--font-mono); color: var(--text-2); }
 .toast-more, .toast-dismiss-all { align-self: flex-end; border: 1px solid var(--border); border-radius: var(--r-md);
@@ -425,13 +457,13 @@ dialog.palette::backdrop { background: var(--overlay); }
 .btn { font: inherit; }
 
 /* ---------------------------------------------------------------- responsive */
-@media (max-width: 1099.98px) {   /* "below 1100px", as narrow() in shell.js */
-  .shell:not(.no-inspector) .inspector { position: fixed; right: 0; top: calc(var(--h-menubar) + var(--h-toolbar));
-    bottom: var(--h-status); width: 320px; z-index: var(--z-drawer); box-shadow: var(--e3); }
-  .shell { grid-template-columns: 44px var(--w-explorer) 4px minmax(0, 1fr) 0 0; }
-  .shell.no-explorer { grid-template-columns: 44px 0 0 minmax(0, 1fr) 0 0; }
-  #split-inspector { display: none; }
-}
+/* below 1100px of the shell's own width (narrow() in shell.js sets "layout-narrow": the window's width over the UI
+ * scale); :where() keeps each rule's weight as it was under the old window-width @media block */
+.shell:where(.layout-narrow):not(.no-inspector) .inspector { position: fixed; right: 0; top: calc(var(--h-menubar) + var(--h-toolbar));
+  bottom: var(--h-status); width: 320px; z-index: var(--z-drawer); box-shadow: var(--e3); }
+.shell:where(.layout-narrow) { grid-template-columns: 44px var(--w-explorer) 4px minmax(0, 1fr) 0 0; }
+.shell.no-explorer:where(.layout-narrow) { grid-template-columns: 44px 0 0 minmax(0, 1fr) 0 0; }
+:where(.shell.layout-narrow) #split-inspector { display: none; }
 
 /* the classic views inside the shell: the viewer fills the center */
 .views > .panel { padding: 0; }
@@ -447,13 +479,18 @@ dialog.palette::backdrop { background: var(--overlay); }
 /* a short window (1280x800 with the bottom panel open) keeps a usable 3D view;
  * the tab scrolls instead of squeezing it */
 .views #tab-opt { overflow-y: auto; }
-/* a short window (1280x800, bottom panel open) fits the tab at 100 %: the 3D view gives
- * way first but keeps 150 px (at 110 % the tab scrolls a little), the toolbar is tight, and the legend is one wrapping line of text (no
- * item on a row of its own) with the cell's change on one line, cut short with its whole
- * text as the title */
-.views #tab-opt #opt-viewers { min-height: 150px; }
+/* a short window (1280x800 with the Inspector and the bottom panel open, U-196): the 3D view keeps 280 px and the
+ * tab scrolls to the rest; the run's state, its live chip and Follow share one line under the title; the toolbar is
+ * tight; the legend is one wrapping line of text (no item on a row of its own) and the cell's change wraps under it */
+.views #tab-opt #opt-viewers { min-height: 280px; position: relative; }   /* the axis triad's box (view_own.js) */
+.views #tab-opt .opt-head { row-gap: var(--s-2); margin-bottom: var(--s-2); }
+.views #tab-opt #o-status { display: inline; margin-right: var(--s-2); }
+.views #tab-opt .o-live:not(.hidden) { display: inline-flex; margin-top: 0; vertical-align: middle; }
 .views #tab-opt .viewer-toolbar { gap: 6px 14px; padding: 5px 12px; }
 .views #tab-opt .viewer-toolbar .slider input { width: 96px; }
+/* the Step slider takes the row's free width (U-214, U-228); the Arrow scale keeps 96 px */
+.views #tab-opt .viewer-toolbar #o-frame-wrap { flex: 1 1 auto; flex-wrap: nowrap; }
+.views #tab-opt .viewer-toolbar #o-frame { flex: 1 1 96px; width: auto; min-width: 96px; }
 /* the readouts keep their width while a slider drags: "0 · initial" and "12 · OPT point" never reflow the toolbar */
 #o-frame-out { min-width: 14ch; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #o-scale-out { min-width: 6ch; font-variant-numeric: tabular-nums; }
@@ -462,7 +499,7 @@ dialog.palette::backdrop { background: var(--overlay); }
 .views #tab-opt #o-legend > * { margin-right: 14px; }
 .views #tab-opt #o-legend > :last-child { margin-right: 0; }
 .views #tab-opt #o-legend .lg-seq { vertical-align: middle; }
-.views #tab-opt #o-legend .lg-cell { display: block; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.views #tab-opt #o-legend .lg-cell { display: block; margin-right: 0; }
 .views .viewer-wrap .viewer-toolbar { border-radius: 0; }
 .inspector .deck-grid { grid-template-columns: 1fr; }
 .inspector #tab-deck { display: block; padding: 0; }
@@ -484,32 +521,29 @@ dialog.palette::backdrop { background: var(--overlay); }
  * table takes the whole center, and the KPI strip gets its own row */
 
 /* dialogs sized to their content */
-dialog.dlg.narrow { width: min(560px, 92vw); }
+dialog.dlg.narrow { width: min(560px, calc(92vw / var(--dlgz, 1))); }
 table.kv.about td:first-child { width: 120px; }
 table.kv.about td:last-child { text-align: left; font-family: var(--font-sans); font-size: var(--fs-md); }
 #tunnel-line { white-space: pre-wrap; word-break: break-all; }
 
-/* narrower windows: Clean and Setup keep their icons (the tooltip names
- * them) and the groups sit closer, so nothing in the toolbar is cut off */
-@media (max-width: 1240px) {
-  .toolbar .tb-btn-text[data-cmd] > span { display: none; }
-  .toolbar .tb-btn-text[data-cmd] { padding: 0 var(--s-2); }
-  .toolbar .tb-sep { margin: 0 var(--s-1); }
-}
-@media (max-width: 1099.98px) {   /* down to the 1024px minimum */
-  .toolbar { padding: 0 var(--s-2); }
-  .toolbar .icon-btn { width: 30px; }
-  .toolbar .tb-sep { margin: 0 2px; }
-}
-/* below the 1024px minimum (a browser zoomed in on a small window): the menu
- * bar keeps every menu reachable; the wordmark and the search label give way
- * first, then the menus scroll sideways (arrow keys bring each one into view) */
-@media (max-width: 1023.98px) {
-  .brand-word, .search-pill > span { display: none; }
-  .search-pill { min-width: 0; }
-  .menus { min-width: 0; overflow: auto hidden; scrollbar-width: none; }
-  .menu-top { flex: none; }
-}
+/* a narrower toolbar (its own width, ui.js): Clean and Setup keep their icons (the tooltip names
+ * them, and the label stays their accessible name) and the groups sit closer, so nothing in the toolbar is cut off */
+.toolbar.tb-compact-1 .tb-btn-text[data-cmd] > span { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; }
+.toolbar.tb-compact-1 .tb-btn-text[data-cmd] { padding: 0 var(--s-2); }
+.toolbar.tb-compact-1 .tb-sep { --tb-sep-m: var(--s-1); }
+.toolbar.tb-compact-2 { padding: 0 var(--s-2); }   /* below 1100 px */
+.toolbar.tb-compact-2 .icon-btn { width: 30px; }
+.toolbar.tb-compact-2 .tb-sep { --tb-sep-m: 2px; }
+/* a menu bar below 1024 px of its own width (ui.js mb-compact: a browser zoomed in on a small window, a large UI
+ * scale): it keeps every menu reachable; the wordmark and the search label give way first, then the menus scroll
+ * sideways (arrow keys bring each one into view) and "⋯" after them (ui.js mb-more) lists the cut ones */
+.menubar.mb-compact :is(.brand-word, .search-pill > span) { display: none; }
+.menubar.mb-compact .search-pill { min-width: 0; }
+.menubar.mb-compact .menus { min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+.menubar.mb-compact .menu-top { flex: none; }
+.menubar .mb-more { flex: none; width: 28px; height: 24px; }
+.menubar .mb-more[hidden] { display: none; }
 /* the plot toolbar shows while the pointer is on the plot (or it has focus),
  * so at rest it never covers the legend; plotly 3 ignores displayModeBar:"hover" */
 
@@ -521,6 +555,13 @@ table.kv.about td:last-child { text-align: left; font-family: var(--font-sans); 
 .text-head #text-note { order: 3; flex-basis: 100%; font-size: var(--fs-xs); color: var(--text-2); overflow-wrap: anywhere; }
 .text-head #text-note code { font-size: var(--fs-xs); }
 .text-doc pre.deck { flex: 1; min-height: 0; overflow: auto; margin: 0; }
+/* an input file's Structure | Text switch (shell.js docAsHtml, LIV-SPEC D1) over its structure's view, a LOD badge below it;
+ * its text document's "· text" in Open Editors (D8); a LAMMPS data file's chip, as the other data files' (D5) */
+#tab-structure .viewer-wrap > .doc-as { position: absolute; top: var(--s-3); right: var(--s-3); z-index: 3; box-shadow: var(--e1); }
+#tab-structure .viewer-wrap:has(> .doc-as:not([hidden])) .vp-badge { top: calc(var(--s-3) + 34px); }
+.doc-as[hidden] { display: none; }
+.oe-as { flex: none; color: var(--text-2); }
+.kb.data { background: var(--k-json); }
 .text-job { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--border);
   border-radius: var(--r-md); background: var(--surface-2); font-size: var(--fs-sm); }
 .text-job .i { flex: none; color: var(--text-2); }
@@ -555,11 +596,24 @@ table.kv.about td:last-child { text-align: left; font-family: var(--font-sans); 
 .recent-row .pin svg { width: 12px; height: 12px; }
 .recent-row .miss { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); }
 .recent-row.missing { opacity: .6; cursor: default; }
+/* a recent file the listing does not hold (below its depth, or gone): a neutral chip, readable without a kind color */
+.kb.none { background: transparent; color: var(--text-2); border: 1px dashed var(--border-strong); padding: 2px 4px; }
 /* the explorer's file details (plan T11): formula and atom count */
-/* the details give way first: a name's head shrinks only once they are gone, and its last characters always show */
-.file .file-det { margin-left: auto; padding-left: var(--s-2); flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+/* a long name's head gives way first (its last characters always show; the row's tooltip has the whole path), so the
+ * details stay in view; a name and details that do not fit one row put the details on a second line, right-aligned
+ * as on the other rows (fitDetails); details too wide even for that are hidden */
+.file .file-det { margin-left: auto; padding-left: var(--s-2); flex: 0 0 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.file .file-det.cut { visibility: hidden; }
+/* the second line only while the file tree holds four such rows (44 px each) below its header: in a shorter tree a row
+ * keeps one line and its details go, as a cut one does, so open editors never squeeze the tree to fewer rows */
+.explorer > #files-section:not(.collapsed) { container: files / size; }    /* folded: its header alone, sized by it */
+@container files (height >= 206px) {
+  .file.det-wrap { flex-wrap: wrap; row-gap: 0; }
+  .file.det-wrap .nm.mid { flex-basis: 0; }
+  .file.det-wrap .file-det { flex: 1 0 100%; max-width: 100%; text-align: right; }
+}
+@container files (height < 206px) { .file.det-wrap .file-det { display: none; } }
+.file .file-det.cut { display: none; }
 
 /* the History tab's chips: the structure's undo stack or the document's Setup history */
 .hist-chips { display: flex; gap: var(--s-1); padding: var(--s-2) var(--s-3) 0; }
@@ -686,6 +740,9 @@ html.pane-side.pane-bottom #split-bottom { display: block; pointer-events: none;
 #bottom > .panel-hide { position: absolute; top: 2px; right: 4px; z-index: 1; margin: 0; }
 /* a gutter for the ×, outside the tabs' scroller: padding would exist only at the scroll end, so a tab ran under it */
 #bottom > .bottom-tabs { margin-right: 32px; }
+/* "⋯" (All tabs) beside the × while the strip scrolls (ui.js tabs-more): outside the scroller, so it never scrolls away */
+#bottom > .bottom-more { position: absolute; top: 2px; right: 34px; z-index: 1; margin: 0; }
+#bottom.tabs-more > .bottom-tabs { margin-right: 64px; }
 /* the Inspector's × sits at the end of its header (the bar, or Calculation Setup's), never over a section */
 #inspector .insp-bar > .panel-hide, #inspector .su-head > .panel-hide { display: grid; margin: 0 0 0 auto; }
 #inspector .insp-bar-acts + .panel-hide, #inspector .su-head-acts + .panel-hide { margin-left: 2px; }

@@ -48,10 +48,13 @@ export async function open(H, ed, defaultStem, preset = {}) {
   const dir0 = defaultStem.includes("/") ? defaultStem.slice(0, defaultStem.lastIndexOf("/")) : "";
   const name0 = defaultStem.split("/").pop();
   const body = document.createElement("div");
+  // a document with a declared group (Build › Reduce Symmetry) is written in that group
+  const dec = ed && ed.srv && ed.srv.structure && ed.srv.structure.declared;
+  const label = (v, t) => (v === "cif:symmetrized" && dec ? `CIF in ${dec.number === 1 ? "P1" : dec.symbol} (declared)` : t);
   body.innerHTML = `<label class="f">Folder<select class="field" data-k="dir" aria-label="Folder">${folders.map((f) =>
       `<option value="${H.esc(f)}"${f === dir0 ? " selected" : ""}>${H.esc(f ? f + "/" : "(the served folder)")}</option>`).join("")}</select></label>
     <label class="f">File name<input class="field" data-k="name" spellcheck="false" autocomplete="off" aria-label="File name"></label>
-    <label class="f">Format<select class="field" data-k="fmt" aria-label="Format">${FORMATS.map(([v, t]) => `<option value="${v}"${v === fmt0 ? " selected" : ""}>${H.esc(t)}</option>`).join("")}</select></label>
+    <label class="f">Format<select class="field" data-k="fmt" aria-label="Format">${FORMATS.map(([v, t]) => `<option value="${v}"${v === fmt0 ? " selected" : ""}>${H.esc(label(v, t))}</option>`).join("")}</select></label>
     <p class="note">Inside ${H.esc(H.root())} only. MACE never writes anywhere else.</p><div class="err" role="alert"></div>`;
   const ext = (v) => FORMATS.find((f) => f[0] === v)[2];
   const nameEl = body.querySelector('[data-k="name"]'), fmtEl = body.querySelector('[data-k="fmt"]');

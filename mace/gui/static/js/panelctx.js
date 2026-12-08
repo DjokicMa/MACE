@@ -16,17 +16,28 @@
 
 const base = (p) => String(p || "").split("/").pop();
 
-/* What a document is, in a sentence: "NaCl.cif is a structure". */
+/* What a document is, after "this is": "a structure", "a DOS plot" (the placeholders say "No timeline: this is a
+ * DOS plot."; the document's name is in the panel's header already; in a split, where two bottom panels show at
+ * once and their headers' labels are cut behind the tabs, "No timeline: bands.png is a DOS plot."). */
 const PLOT_NOUN = { band: "a band structure plot", dos: "a DOS plot", ir: "an IR spectrum", raman: "a Raman spectrum",
   f25: "a 2D map", transport: "a transport plot", convergence: "a convergence plot", image: "an image" };
+/* a file MACE lists but does not open (shell.js openInfo) is a text document of its own kind */
+const FILE_NOUN = { wavefunction: "a wavefunction file", crystaldata: "a CRYSTAL data file", f25: "a fort.25 data file" };
 export function nounOf(d) {
   if (!d) return "";
   if (d.kind === "plot") return PLOT_NOUN[d.fileKind] || (d.plot && PLOT_NOUN[d.plot.kind]) || "a plot";
+  if (d.kind === "text" && FILE_NOUN[d.fileKind]) return FILE_NOUN[d.fileKind];
+  // another code's batch names its code (batch/panel.js retitle: doc.code, null for the default code's)
+  if (d.kind === "batch") return d.code && d.batch && d.batch.product ? `Batch Setup for ${d.batch.product}` : "Batch Setup";
   return ({ structure: "a structure", trajectory: "an optimization run", runplot: "a plot of a run", mech: "a results document", volume: "a volume",
     freq: "a normal-mode view", db: "the database", workflows: "the workflow list", gallery: "the plot gallery",
-    text: "a text file", cluster: "the cluster view", job: "a job's details", batch: "Batch Setup",
+    text: "a text file", cluster: "the cluster view", job: "a job's details",
     editor: "the classic editor" })[d.kind] || "a document";
 }
+/* the structure's kind in the words of its chip and the Materials list (app.js DIM_LABEL: "2D (slab)") */
+const dimWords = (dim) => (dim ? ((window.MACE && window.MACE.DIM_LABEL) || {})[String(dim).toUpperCase()] || String(dim) : "");
+/* a file name cut in the middle (app.js middleName: the end stays whole) */
+const midName = (name, esc) => (window.MACE && window.MACE.middleName ? window.MACE.middleName(name) : esc(name));
 
 /* A read-only structure borrowed from the run a document came from: the Atoms
  * table, Coordination and the Inspector read it as they read a run's frame. */
@@ -141,7 +152,7 @@ export function createPanelContext(H) {
       return { head: `${d.title} could come from ${c.length} runs.`, sub: "Pick the one to show here, read-only.", acts };
     }
     if (src) acts.push({ label: `Open ${base(src)}`, run: () => H.openPath(src), tip: `Open the structure of the run ${d.title} came from` });
-    let head = `No ${p.thing}: ${d.title} is ${nounOf(d)}.`;
+    let head = H.split && H.split() && p.key !== "inspector" ? `No ${p.thing}: ${d.title} is ${nounOf(d)}.` : `No ${p.thing}: this is ${nounOf(d)}.`;
     if (p.borrow && r && r.state === "none") head = `No ${p.thing}: no run found for ${d.title} (${nounOf(d)}).`;
     return { head, sub: what, acts };
   }
@@ -297,14 +308,15 @@ export function createPanelContext(H) {
     const byEl = new Map();
     proj.forEach((x) => { if (!byEl.has(x.element)) byEl.set(x.element, { orb: [], atoms: x.atoms }); byEl.get(x.element).orb.push(x.orbital); });
     const atomsText = (a) => (a.length > 6 ? `${a.length} atoms` : `atom${a.length === 1 ? "" : "s"} ${a.map((i) => i + 1).join(", ")}`);
-    b.innerHTML = `<span class="pc-from-t">${icon("link-2", "i")}<span></span></span>` +
+    b.innerHTML = `<span class="pc-from-t">${icon("link-2", "i")}<span class="pc-from-s"></span></span>` +
       `<button type="button" class="tb-btn-text pc-from-open"></button>` +
       (byEl.size ? `<span class="pc-from-proj"></span>` : "");
-    b.querySelector(".pc-from-t > span").textContent = `From ${base(f.source)}, ${f.via || "the run it came from"}: read-only.`;
-    b.querySelector(".pc-from-t").title = f.source;
+    // "From hBN_doss.out, 2D (slab): read-only.": the name cut in the middle, the whole path and the reason as its tooltip
+    const picked = / \(picked\)$/.test(f.via || "") ? " (picked)" : "", dim = dimWords(f.structure && f.structure.dimensionality);
+    b.querySelector(".pc-from-t > span").innerHTML = `From ${midName(base(f.source), esc)}${picked}${dim ? `, ${esc(dim)}` : ""}: read-only.`;
+    b.querySelector(".pc-from-t").title = `${f.source}${f.via ? ` (${f.via})` : ""}`;
     const open = b.querySelector(".pc-from-open");
-    open.textContent = `Open ${base(f.source)}`;
-    open.addEventListener("click", () => H.openPath(f.source));
+    openStructure(open, f, f.doc);
     const pj = b.querySelector(".pc-from-proj");
     if (pj) pj.textContent = "Projections: " + [...byEl].map(([el, v]) => `${el} (${v.orb.join(", ")}) on ${atomsText(v.atoms)}`).join(" · ");
   }
@@ -316,24 +328,35 @@ export function createPanelContext(H) {
     const num = (v, k = 4) => (Number.isFinite(v) ? Number(v).toFixed(k) : "–");
     const st = document.createElement("div");
     st.className = "pc-ro";
-    st.innerHTML = `<table class="kv"><tr><td>Formula</td><td></td></tr><tr><td>Atoms</td><td>${f.n}</td></tr>` +
-      `<tr><td>Periodicity</td><td>${esc(s.dimensionality || "")}</td></tr>` +
+    // under the heading "Structure": the source file's name, cut in the middle (its whole path as tooltip)
+    st.innerHTML = `<p class="pc-ro-name">${midName(base(f.source), esc)}</p>` +
+      `<table class="kv"><tr><td>Formula</td><td></td></tr><tr><td>Atoms</td><td>${f.n}</td></tr>` +
+      `<tr><td>Periodicity</td><td>${esc(dimWords(s.dimensionality))}</td></tr>` +
       (y.available ? `<tr><td>Space group</td><td>${esc(y.international || "")} (No. ${esc(String(y.number))})</td></tr>` : "") +
       `<tr><td>From</td><td class="pc-ro-src"></td></tr></table>` +
-      `<p class="insp-hint">Read-only: the structure of the run ${esc(d.title)} came from (${esc(f.via || "")}).</p>` +
+      `<p class="insp-hint">Read-only: the structure of the run this file came from.</p>` +
       `<div class="ins-row end"><button type="button" class="tb-btn-text pc-ro-open"></button></div>`;
+    st.querySelector(".pc-ro-name").title = f.source;
     st.querySelector("tr td + td").textContent = s.formula || s.reduced_formula || "";
     st.querySelector(".pc-ro-src").textContent = f.source;
-    const ob = st.querySelector(".pc-ro-open");
-    ob.textContent = `Open ${base(f.source)}`;
-    ob.addEventListener("click", () => H.openPath(f.source));
+    openStructure(st.querySelector(".pc-ro-open"), f, d);
     const cell = document.createElement("div");
     cell.className = "pc-ro";
     cell.innerHTML = `<table class="kv">` + [["a", "a", "Å", 4], ["b", "b", "Å", 4], ["c", "c", "Å", 4], ["alpha", "α", "°", 3], ["beta", "β", "°", 3], ["gamma", "γ", "°", 3]]
       .map(([k, t, u, n]) => `<tr><td>${t}</td><td class="num">${num(L[k], n)} ${u}</td></tr>`).join("") +
       `<tr><td>Volume</td><td class="num">${num(L.volume, 3)} Å³</td></tr></table>`;
-    const cap = `from ${base(f.source)}`;
-    return [["structure", "Structure", st, cap], ["cell", "Cell", cell, cap]];
+    return [["structure", "Structure", st, ""], ["cell", "Cell", cell, ""]];
+  }
+  /** "Open Structure" opens the run a borrowed structure came from; grayed, with its reason, when that run is the
+   * document shown (a text view of an output borrows its own run's structure). */
+  function openStructure(b, f, d) {
+    const shown = !!d && [d.path, d.srcPath].includes(f.source);
+    b.textContent = "Open Structure";
+    if (shown) {
+      b.setAttribute("aria-disabled", "true");
+      b.title = "This is the document shown";
+    } else b.title = `Open ${f.source}`;
+    b.addEventListener("click", () => { if (b.getAttribute("aria-disabled") !== "true") H.openPath(f.source); });
   }
 
   return { register, apply, header, labelInspector, subject, borrowed, banner, inspectorSections, inspectorPlaceholder, pick, nounOf,

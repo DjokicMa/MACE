@@ -47,6 +47,8 @@
 .dbv-th button { flex: 1; display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 var(--s-2); border: 0; background: none; min-width: 0;
   color: var(--text-2); font: 600 var(--fs-sm)/1 var(--font-sans); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dbv-th.num button { justify-content: flex-end; }
+/* a label wider than its column ends in an ellipsis (a number column too: its label is right-aligned) */
+.dbv-th .dbv-lab { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dbv-th[aria-sort="ascending"] button, .dbv-th[aria-sort="descending"] button { color: var(--accent); }
 .dbv-th button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .dbv-th .so { width: 12px; height: 12px; flex: none; }
@@ -61,7 +63,7 @@
 .dbv-tr.sel { background: var(--accent-soft); }
 .dbv-tr.active { box-shadow: inset 2px 0 0 var(--accent); }
 .dbv-tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.dbv-td { padding: 0 var(--s-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dbv-td { padding: 3px var(--s-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dbv-td:first-child, .dbv-th:first-child button { padding-left: var(--s-3); }
 .dbv-td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .dbv-wait { display: inline-block; width: 60%; height: 8px; border-radius: 4px; background: var(--surface-3); }
@@ -84,3 +86,254 @@
 .dbd-cat summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; text-transform: capitalize; padding: var(--s-1) 0; }
 .dbd-cat table.kv td:first-child { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dbd .bad { color: var(--danger); }
+/* the explorer (DB_UX_AUDIT §3): views, breadcrumb, the Material and Calculation pages, Compare */
+.dbx { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; }
+.dbx-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--border); }
+.dbx-top .tb-btn-text:disabled { opacity: .4; cursor: default; }
+.dbx-crumbs { display: flex; align-items: center; gap: var(--s-1); min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-sm); }
+.dbx-sep { color: var(--text-3); }
+.dbx-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-sm, 6px); overflow: hidden; }
+.dbx-seg button { border: 0; background: none; padding: 2px var(--s-3); font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
+.dbx-seg button[aria-selected=true] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.dbx-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dbx-view { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dbx-view[hidden] { display: none; }
+.dbx-view[data-view=table] { overflow: hidden; display: flex; flex-direction: column; }
+.dbx-view[data-view=table] > .dbv { flex: 1 1 auto; min-height: 0; }
+.dbm, .dbc, .dbcmp, .dbl { padding: var(--s-3) var(--s-4); }
+.dbm-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); }
+.dbm-title { margin: 0; font-size: var(--fs-lg); font-weight: 650; overflow-wrap: anywhere; }
+.dbm-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-left: auto; }
+.dbm-acts .tb-btn-text:disabled { opacity: .45; cursor: default; }
+.dbm-head { margin: var(--s-2) 0 var(--s-3); color: var(--text-2); font-size: var(--fs-sm); }
+.dbm-formula { color: var(--text); font-weight: 600; font-size: var(--fs-md); margin-right: var(--s-2); }
+.dbm h3 { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); margin: var(--s-4) 0 var(--s-2); }
+.dbm-card { border: 1px solid var(--border); border-radius: var(--r-sm, 6px); padding: var(--s-2) var(--s-3); max-width: 960px; }
+.dbm-keys th { text-align: left; font-weight: 500; padding-right: var(--s-3); white-space: nowrap; }
+.dbm-keys td { padding-right: var(--s-3); }
+.dbm-keys tr.other th, .dbm-keys tr.other td { color: var(--text-2); }
+.dbm-bar-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-2); font-size: var(--fs-sm); }
+.dbm-filter { min-width: 180px; }
+.dbm-tree, .dbm-tree ul { list-style: none; margin: 0; padding: 0; }
+.dbm-tree ul { margin-left: 22px; border-left: 1px solid var(--border); }
+.dbm-tree li { position: relative; padding: 2px 0 2px 14px; }
+.dbm-tree > li { padding-left: 0; }
+.dbm-edge { position: absolute; left: 0; top: 50%; width: 12px; border-top: 1px solid var(--text-3); }
+.dbm-edge.inferred { border-top-style: dashed; }
+.dbm-node { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-2); max-width: 100%; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--r-sm, 6px); background: var(--surface); padding: 2px var(--s-2); font-size: var(--fs-sm); cursor: pointer; color: var(--text); }
+.dbm-node:hover { background: var(--surface-2); }
+.dbm-node.sel { background: var(--accent-soft); border-color: var(--accent); }
+.dbm-node.failed { border-color: var(--danger); }
+.dbm-node:focus-visible, .dbm-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dbm-st { font-weight: 700; } .dbm-node.completed .dbm-st { color: var(--success); } .dbm-node.failed .dbm-st { color: var(--danger); }
+.dbm-kv { color: var(--text-2); }
+.chip { font-size: var(--fs-xs); border-radius: 9px; padding: 0 6px; background: var(--surface-3); color: var(--text-2); }
+.dbm-time { display: grid; gap: 4px; }
+.dbm-lane { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: var(--s-2); }
+.dbm-lane-h { font-size: var(--fs-xs); color: var(--text-2); }
+.dbm-lane-b { position: relative; height: 18px; background: var(--surface-2); border-radius: 3px; }
+.dbm-bar { position: absolute; top: 3px; height: 12px; border: 0; border-radius: 3px; background: var(--accent); cursor: pointer; padding: 0; }
+.dbm-bar.failed { background: var(--danger); }
+.dbm-gap { position: absolute; top: 0; bottom: 0; background: var(--bg); border-left: 1px dashed var(--line); border-right: 1px dashed var(--line); }
+.dbm-axis { margin-top: 2px; }
+.dbm-axis-b { position: relative; height: 32px; font-size: var(--fs-xs); color: var(--text-3); }
+.dbm-tick, .dbm-gap-l { position: absolute; top: 0; white-space: nowrap; }
+.dbm-gap-l { top: 16px; transform: translateX(-50%); font-style: italic; }
+.dbm-table .nw, .dbl-table .nw { white-space: nowrap; }
+.dbm-order { margin: var(--s-2) 0 0; padding-left: 20px; font-size: var(--fs-xs); color: var(--text-2); columns: 2; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.dbm-table td, .dbm-table th, .dbl-table td, .dbl-table th, .dbcmp-table td, .dbcmp-table th { font-size: var(--fs-sm); padding: 2px var(--s-2); }
+.dbc-line { margin: var(--s-1) 0; font-size: var(--fs-sm); color: var(--text-2); }
+.dbc-tabs { margin: var(--s-3) 0 var(--s-2); }
+.dbc-count { margin: 0 0 var(--s-2); }
+.dbc-fig, .dbcmp-fig { width: 100%; min-height: 320px; }
+.dbc-plot h4 { font-size: var(--fs-sm); margin: var(--s-3) 0 var(--s-1); }
+/* a long trajectory name in the Frames hook wraps inside the pane (no sideways scroll); its full path is the title */
+.dbc-plot .thm-name { overflow-wrap: anywhere; }
+.dbc-cap { margin: 0 0 var(--s-1); }
+.dbc-modes td, .dbc-modes th { font-size: var(--fs-sm); padding: 2px var(--s-2); }
+.dbc-modes .num { text-align: right; font-variant-numeric: tabular-nums; }
+.dbc-modes tr.imag td:nth-child(2) { color: var(--danger); font-weight: 600; }
+.dbc-kv th { text-align: left; font-weight: 500; padding-right: var(--s-3); vertical-align: top; white-space: nowrap; }
+.dbc-kv td { overflow-wrap: anywhere; }
+.dbc-json { max-height: 320px; overflow: auto; font-size: var(--fs-xs); background: var(--surface-2); padding: var(--s-2); }
+.dbcmp-table td.num { overflow-wrap: normal; }      /* a number keeps one line; a text value wraps at its spaces */
+.dbcmp-table tbody th { min-width: 12ch; }          /* a row label keeps its words beside narrow values */
+.dbcmp-table tr.differs td { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.dbcmp-reason { margin: var(--s-2) 0; }
+/* the Calculation page's figures: the band and DOS figure of the plot document's builder in a box of the plot's
+ * height; a section's heading with its Open as Plot button on one row; the line of a results document's button */
+.dbc-fig.dbc-bf { height: 420px; }
+.dbc-ph { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-3) 0 var(--s-1); }
+.dbc-ph > h4 { margin: 0; flex: 1 1 auto; min-width: 0; }
+.dbc-ph > .dbc-open-plot { flex: none; }
+.dbc-more { margin: var(--s-2) 0; }
+/* the Calculation page's header keeps its width on every tab: its scroller reserves the scroll bar's room */
+.dbx-view[data-view=calc] { scrollbar-gutter: stable; }
+.dbc .dbm-acts { flex-wrap: nowrap; }            /* its four buttons one row: beside the title, or under it */
+/* Results: the Properties tab's tool bar above the table, from the left */
+.dbc .dbc-tools { margin: 0 0 var(--s-2); }
+.dbc .dbc-tools .prp-filter { margin-left: 0; }
+/* Compare: "Reading…" above the figure; a column head's method and cell kind; the one line in the energies' place */
+.dbcmp-reading { margin: var(--s-2) 0; }
+.dbcmp-table thead .dbcmp-method, .dbcmp-table thead .dbcmp-cell { font-weight: 400; }
+.dbcmp-table tr.dbcmp-note td { padding: var(--s-1) var(--s-2); }
+.dbl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
+.dbl-bar > .field { width: auto; flex: 1 1 150px; min-width: 0; } .dbl-bar > .dbl-q { flex-basis: 220px; }
+/* the flat Calculations view: words are not broken (a material, a type, a method); the Key result wraps; in a
+ * narrow pane (1280 x 800 with the Inspector) the Code and Wall time columns give way, so nothing scrolls sideways */
+.dbl { container-type: inline-size; }
+.dbl-table th, .dbl-table td { overflow-wrap: normal; } .dbl-table td.c-key { overflow-wrap: anywhere; }
+.dbl-table .status { white-space: nowrap; }
+/* a machine-learned pre-screen's chip in its Type cell, at every width (the Code column gives way when narrow) */
+.chip.dbl-screen { white-space: nowrap; }
+@container (max-width: 760px) { .dbl-table .c-code, .dbl-table .c-wall { display: none; } }
+/* the Material page's Table: the same rules */
+.dbm { container-type: inline-size; }
+.dbm-table th, .dbm-table td { overflow-wrap: normal; } .dbm-table td.c-key { overflow-wrap: anywhere; }
+.dbm-table .status { white-space: nowrap; }
+@container (max-width: 760px) { .dbm-table .c-code, .dbm-table .c-wall, .dbm-table .c-started, .dbm-table .c-long { display: none; } }
+.dbl-table tr[data-calc] { cursor: default; } .dbl-table tr.sel { background: var(--accent-soft); }
+.dbl-table tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* the filters' property rows (the CLI's --filter grammar) and the Inspector summary */
+.dbv-exprs { display: flex; flex-direction: column; gap: var(--s-1); padding: 0 var(--s-3) var(--s-2); }
+.dbv-exprs[hidden] { display: none; }
+.dbv-expr { display: flex; align-items: center; gap: var(--s-2); } .dbv-expr input { min-width: 240px; }
+.dbv-cmd { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.dbd-keys td, .dbd-keys th { font-size: var(--fs-sm); padding: 1px var(--s-2) 1px 0; }
+.dbd-bytype { margin: var(--s-2) 0; overflow-wrap: anywhere; }
+.dbd-stored > summary { cursor: pointer; } .dbd-stored > summary h4 { display: inline; }
+#inspector .dbd, #db-detail .dbd { overflow-wrap: anywhere; }
+#inspector .dbd table.kv, #db-detail .dbd table.kv { table-layout: fixed; width: 100%; }
+#inspector .dbd .dbd-long, #db-detail .dbd .dbd-long { word-break: break-all; }
+.dbl-table tr.picked { box-shadow: inset 3px 0 0 var(--accent); }
+/* the Calculation page's Properties table takes the pane's width (its cells wrap: css/prop_table.css) */
+.dbc .prp-table { width: 100%; }
+/* the Inspector: a calculation type, its status and its date wrap as whole words (no "Comple ted"); a Key result
+ * value stays on one line and its label wraps */
+#inspector .dbd .dbd-c1, #db-detail .dbd .dbd-c1 { flex-wrap: wrap; row-gap: 2px; overflow-wrap: normal; }
+.dbd-c1 .status { white-space: nowrap; }
+#inspector .dbd table.dbd-keys, #db-detail .dbd table.dbd-keys { table-layout: auto; }
+.dbd-keys td:nth-child(2) { white-space: nowrap; }
+/* the Materials view's top area at 1280 x 800 (U-073, U-080): the view's actions in the explorer's top row, the counts
+ * on one line (the per-type counts behind "By type"), the first four filters in one row ("More filters" for the
+ * rest; a filter in use stays in view) */
+.dbx-acts { display: inline-flex; align-items: center; gap: var(--s-2); margin-left: auto; min-width: 0; }
+.dbx-acts[hidden] { display: none; }
+.dbx-acts .dbv-live { flex: 0 1 auto; max-width: 280px; }
+.dbv { gap: var(--s-2); }
+.dbv-kpi { align-items: center; gap: var(--s-1) var(--s-3); font-size: var(--fs-sm); color: var(--text-2); }
+.dbv-sum { color: var(--text); font-variant-numeric: tabular-nums; }
+.dbv-kpi .dbv-k { display: inline-flex; align-items: baseline; gap: var(--s-1); min-width: 0; padding: 0 var(--s-2); border-radius: 9px;
+  background: var(--surface-3); border: 0; }
+.dbv-kpi .dbv-k .k { font-size: var(--fs-xs); text-transform: none; }
+.dbv-kpi .dbv-k .v { font: 600 var(--fs-sm)/1.4 var(--font-sans); }
+.dbv-kpi .dbv-shown[hidden], .dbv-kpi .dbv-away[hidden] { display: none; }
+.dbv-types { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.dbv-types[hidden] { display: none; }
+.dbv-type-n .k { color: var(--text); font-weight: 600; }
+.dbv-filters:not(.more) .dbv-extra:not(.inuse) { display: none; }
+.dbv-expr { flex-wrap: wrap; }
+.dbv-expr-err { flex-basis: 100%; margin: 0; font-size: var(--fs-sm); color: var(--danger); }
+/* the Calculations view at 1280 x 800 (U-075): the Finished date on one line; the hidden columns named */
+.dbl-table td.c-fin { white-space: nowrap; }
+.dbl-away { margin-left: var(--s-1); }
+/* the Material page (UXR2-h sitting 2): Key results' date and method on one line, the other methods folded (U-074);
+ * a check box before each run for Compare (U-076); the Timeline's bars numbered, in their status color, 14 px at
+ * least, stacked when they would overlap (U-081); an academic-only model's chip (U-082) */
+.dbm-keys td.dbm-src { white-space: nowrap; }
+/* app.css's `table.kv td` takes the cells' side padding away: a gap after each column, a value on one line, and an
+ * other method's "method (other method) · date" free to wrap so its table stays inside the card at 1280 (FR-D-3) */
+table.kv.dbm-keys td { padding-right: var(--s-3); }
+table.kv.dbm-keys td.num { white-space: nowrap; }
+table.kv.dbm-keys-other td.dbm-src { white-space: normal; }
+.dbm-other { margin-top: var(--s-2); }
+.dbm-other > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); }
+.dbm-other > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dbm-pick { margin: 0 var(--s-1) 0 0; vertical-align: middle; }
+.dbm-tree li > .dbm-pick { position: relative; top: -1px; }
+.dbm-table th.c-pick, .dbm-table td.c-pick { width: 1.5em; padding-right: 0; }
+.dbm-note:empty { display: none; }
+.dbm-lane-b { min-height: 18px; }
+.dbm-bar { height: 14px; min-width: 14px; box-sizing: border-box; background: var(--surface); border: 2px solid var(--accent);
+  color: var(--text); font: 600 10px/10px var(--font-sans); text-align: left; overflow: visible; white-space: nowrap; }
+.dbm-bar.completed { border-color: var(--success); }
+.dbm-bar.failed { background: var(--surface); border-color: var(--danger); }
+.dbm-bar.running, .dbm-bar.submitted { border-color: var(--info); border-style: dashed; }
+.dbm-bar-n { padding: 0 2px; }
+.dbm-bar.n-out .dbm-bar-n { position: absolute; left: 100%; top: -1px; margin-left: 2px; }
+.chip.db-acad { color: var(--text); border: 1px solid var(--border-strong); background: var(--surface); }
+.dbv-kpi .dbv-away { flex: 1 1 0; min-width: 4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the Database view at 1280 x 800 with the Inspector open (U-073, U-075): the top row's actions by their icons (the
+ * words stay their names), the dimensionality buttons by their number, a long mesh note cut in its cell (said whole
+ * in the cell's title), the Calculations view's Key result column giving way */
+.dbx { container-type: inline-size; }
+@container (max-width: 760px) {
+  .dbx-acts .tb-btn-text > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dbv-dims .dbv-dimw { display: none; }
+  .dbv-q { flex: 1 1 120px; min-width: 110px; }
+  .dbv-filters select { max-width: 8.5em; }
+  /* the rows above the table kept short: the first table row within 220 px of the page's top */
+  .dbx-top { padding-top: 0; padding-bottom: 0; }
+  .dbv { gap: 2px; }
+  .dbv-kpi .dbv-bytype { height: auto; min-height: 0; padding-top: 0; padding-bottom: 0; }
+  .dbv-q, .dbv-filters select, .dbv-filters .tb-btn-text { height: 26px; }
+  .dbv-dims button { height: 24px; }
+  .dbv-head { height: 26px; }
+  .dbx-top .tb-btn-text { height: 26px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+.dbv-gapn { display: inline-block; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+@container (max-width: 700px) { .dbl-table .c-key { display: none; } }
+/* the Table view's check boxes take the Parent column's room when narrow (the Lineage view shows the parents) */
+@container (max-width: 760px) { .dbm-table .c-parent { display: none; } }
+.views > #tab-db.active { padding-top: var(--s-2); }
+/* the Magnetic orderings card (material.js orderingsCard): one table per group of comparable runs; the lowest row by
+   weight and its "0 (lowest)" text, a changed run by its mark, a warning tint and its sentence under the row; below
+   900 px of the page the Symmetry, Cell and From columns fold into the line under each row, below 700 px Set, Net
+   moment and Largest site moment too; no word breaks inside itself */
+.dbm-ord-group + .dbm-ord-group { margin-top: var(--s-3); }
+.dbm-ord-cap { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-1, 4px) 0; font-size: var(--fs-sm); }
+.dbm-ord-cap-t { font-weight: 600; overflow-wrap: anywhere; }
+.dbm-ord-cap .tb-btn-text { margin-left: auto; }
+.dbm-ord { max-width: 1280px; }
+.dbm-ord-table { width: 100%; }
+.dbm-ord-table td, .dbm-ord-table th { font-size: var(--fs-sm); padding: 2px var(--s-2); vertical-align: top;
+  overflow-wrap: normal; word-break: normal; }
+.dbm-ord-table thead th { white-space: normal; font-weight: 500; text-align: left; }
+.dbm-ord-table th.num, .dbm-ord-table td.num { text-align: right; }
+.dbm-ord-table tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
+.dbm-ord-row { cursor: pointer; }
+.dbm-ord-row.low th, .dbm-ord-row.low td { font-weight: 650; }
+.dbm-ord-row.chg, .dbm-ord-sub.chg { background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.dbm-ord-mark { color: var(--warning); }
+.dbm-ord-near { display: block; white-space: nowrap; }
+.dbm-ord-sub { display: none; }
+.dbm-ord-sub.has-note { display: table-row; }
+.dbm-ord-sub td { padding: 0 var(--s-2) var(--s-1, 4px); font-size: var(--fs-sm); color: var(--text-2); }
+.dbm-ord-note { display: block; color: var(--text); }
+.dbm-ord-fold-t, .dbm-ord-fold2-t { display: none; }
+.dbm-ord-line { margin: var(--s-1, 4px) 0 0; }
+.dbm-ord-line.warn { color: var(--warning); }
+.dbm-ord-acts { display: flex; justify-content: flex-end; }
+.dbm-ord-dlg { display: flex; flex-direction: column; gap: var(--s-2); min-width: min(440px, 80vw); }
+.dbm-ord-f { display: flex; align-items: center; gap: var(--s-2); }
+.dbm-ord-f .field { flex: 1; min-width: 0; }
+.dbm-ord-set { border: 1px solid var(--border); border-radius: var(--r-sm, 6px); padding: var(--s-2); }
+.dbm-ord-set legend { font-size: var(--fs-sm); padding: 0 var(--s-1, 4px); }
+.dbm-ord-pick { display: flex; align-items: center; gap: var(--s-2); padding: 2px 0; }
+.dbm-ord-pick[hidden] { display: none; }
+.dbm-ord-res p, .dbm-ord-left { margin: 0; overflow-wrap: anywhere; }
+/* the tick boxes and lines of the chosen code's table: laid out as the dialog's own children */
+.dbm-ord-pickset { display: contents; }
+.dbm-ord-next { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.dbm-ord-next[hidden] { display: none; }
+@container (max-width: 900px) {
+  .dbm-ord-table .c-fold { display: none; }
+  .dbm-ord-sub { display: table-row; }
+  .dbm-ord-fold-t { display: block; }
+}
+@container (max-width: 700px) {
+  .dbm-ord-table .c-fold2 { display: none; }
+  .dbm-ord-fold2-t { display: block; }
+}

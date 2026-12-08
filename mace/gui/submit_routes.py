@@ -147,7 +147,7 @@ def post(handler, route: str, body: Dict[str, Any]):
         kind = str(body.get("kind") or "both")
         if kind not in ("scf", "prop", "both"):
             raise ValueError("kind is scf, prop or both")
-        argv = ["site", "check", "--json", "--kind", kind]
+        argv = ["site", "check", "--json", "--kind", kind] + [w for c in body.get("codes") or () for w in ("--code", str(c))]
         if body.get("no_sbatch"):
             argv.append("--no-sbatch")
 
@@ -201,6 +201,12 @@ def post(handler, route: str, body: Dict[str, Any]):
                 if tgt.endswith("/decks") and (p.cmds[0].cwd / tgt).parent.joinpath("batch.json").is_file():
                     from . import batch
                     batch.record_jobs(st.root, str((p.cmds[0].cwd / tgt).relative_to(st.root)), out["job_ids"])
+                elif tgt and (p.cmds[0].cwd / tgt).joinpath("batch.json").is_file():
+                    # another code's batch: its inputs beside its batch.json (record_jobs reads the file beside
+                    # the path it is given)
+                    from . import batch
+                    batch.record_jobs(st.root, str((p.cmds[0].cwd / tgt / "batch.json").relative_to(st.root)),
+                                      out["job_ids"])
             return out
         from .server import cli_task
         t = cli_task(st, "local" if local else "submit", title, job, client=handler.headers.get("X-Mace-Client"))

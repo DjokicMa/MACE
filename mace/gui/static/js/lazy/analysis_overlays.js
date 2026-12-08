@@ -1,4 +1,4 @@
-/* Inspector › 3D Overlays (1.1.6): every Structure Analysis overlay on the
+/* Inspector › 3D overlays (1.1.6): every Structure Analysis overlay on the
  * document in front (pores, a net, a crystal shape, Miller planes), one row
  * each with its visibility and Delete; the row picked shows its own style,
  * opacity and colors (pores: the accessible channels and the closed pockets

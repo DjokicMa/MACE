@@ -30,10 +30,15 @@
 .viewer-wrap.vp-owned[data-tool="add"] .viewer, .viewer-wrap.vp-owned[data-tool="measure"] .viewer,
 .viewer-wrap.vp-owned[data-tool="replace"] .viewer, .viewer-wrap.vp-owned[data-tool="bond"] .viewer { cursor: crosshair; }
 .viewer-wrap.vp-owned[data-tool="move"] .viewer { cursor: move; }
+/* Lasso draws a region; Orbit turns the view */
+.viewer-wrap.vp-owned[data-tool="lasso"] .viewer { cursor: cell; }
+.viewer-wrap.vp-owned[data-tool="orbit"] .viewer { cursor: all-scroll; }
 /* the inspector's editing sections (js/editor/inspector.js) */
 .ins-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--h-control); }
 /* a row of buttons wraps in a narrow inspector instead of pushing the first one out past the left edge */
 .ins-row.end { justify-content: flex-end; flex-wrap: wrap; gap: var(--s-2); padding-block: 2px; }
+/* the Cell and Symmetry sections' buttons: two columns from the left edge, so a second line lines up with the first */
+.ins-row.ins-btns { display: grid; grid-template-columns: repeat(2, max-content); justify-content: start; gap: var(--s-2); padding-block: 2px; }
 .ins-k { color: var(--text-2); font-size: var(--fs-sm); }
 .ins-v { font-variant-numeric: tabular-nums; text-align: right; }
 .ins-atom { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-3); }
@@ -105,6 +110,8 @@
   max-height: calc(100% - 52px); overflow: auto; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2) var(--s-3);
   border-radius: var(--r-md); background: var(--chip-bg); color: var(--text); border: 1px solid var(--border); box-shadow: var(--e1);
   font: 500 var(--fs-sm) var(--font-sans); }
+/* the gizmo lies under the panel's corner: the panel takes the bottom left (viewport/gizmo_overlay.js dockClear) */
+.vp-gz-panel.gz-left { right: auto; left: var(--s-3); }
 .vp-gz-panel .gz-head { display: flex; align-items: center; gap: var(--s-2); }
 .vp-gz-panel .gz-head .gz-sum { flex: 1; }
 .vp-gz-panel .gz-collapse { margin-left: auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-sm); background: none;

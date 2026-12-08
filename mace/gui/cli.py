@@ -357,6 +357,11 @@ def server_environment() -> None:
     os.environ["MPLBACKEND"] = "Agg"
 
 
+# numpy loaded in the server with one math-library thread (F2-CPULIMIT, F456-V2F-9): the helper `mace opt2d12`
+# shares (mace/utils/math_threads.py)
+from mace.utils.math_threads import MATH_THREAD_VARS, one_math_thread  # noqa: E402,F401
+
+
 NO_BROWSER = ("No browser on this node: open the URL on your computer through a tunnel (mace gui connect, "
               "or the ssh line below).")
 
@@ -608,6 +613,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not root.is_dir():
         print(f"mace gui: {root} is not a directory", file=sys.stderr)
         return 2
+    one_math_thread()
     from .server import is_loopback, make_server
     if not is_loopback(args.host) and not args.insecure_network:
         print(f"mace gui: refusing to listen on {args.host}: the session token and your data would "
@@ -689,6 +695,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                   "port); --port 0 picks a free one for a one-off run. mace gui --sessions lists your own servers.",
                   file=sys.stderr)
             return 2
+    from . import trash as gui_trash
+    gui_trash.purge_expired()         # the Explorer's Trash: items past their days go (in the background)
     from mace import __version__ as _mace_version
     h6 = add_ipv6_loopback(httpd, httpd.server_address[1]) if args.host in ("127.0.0.1", "localhost") else None
     reg = registry.Registration(httpd.server_address[1], str(state.root), managed=args.managed,
@@ -737,6 +745,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         reg.close()
         _stop_loopback6(h6)
         httpd.server_close()
+        gui_trash.empty_on_stop()     # Settings › Files and data › Empty the trash: When the server stops
         state.close()
         for path in url_files:
             try:
@@ -875,8 +884,10 @@ def _serve(args, httpd, state, remember) -> int:
     if ":" in shown:
         shown = f"[{shown}]"
     base = f"http://{shown}:{port}{state.prefix}"
+    # the page's tunnel line (the lost-connection banner offers to rerun it): only with a known login host, never
+    # the terminal hint's placeholder (U-182 b; the terminal keeps it, with how to fill it in)
     state.tunnel = next((ln.strip() for ln in ssh_hint(port, args.gateway)
-                         if ln.strip().startswith("ssh ")), "")
+                         if ln.strip().startswith("ssh ")), "") if (args.gateway or default_gateway()) else ""
     state.connect = connect_line(args.gateway, str(state.root))
     state.connect_base = connect_line(args.gateway)     # /api/info adds the folder served now (Open Folder)
     state.vscode = in_vscode()

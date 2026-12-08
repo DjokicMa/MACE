@@ -1,5 +1,7 @@
 /* The Atoms panel (spec §1.6, §8.3.4): a virtualized table, # / El / Label /
- * x y z (fractional or Cartesian, the document's toggle) / Wyckoff / Occ.
+ * Moment (μB; read only, for a structure whose payload carries moments) / x y z (fractional or Cartesian, the
+ * document's toggle; a non-periodic direction, and every direction in Cartesian, in Å, as its header says) /
+ * Wyckoff / Occ.
  * Fixed rows (24 or 28 px with the density) and 10 rows of overscan, so a
  * structure of any size keeps a few dozen rows in the page. Rows follow the
  * selection both ways (click, Shift for a range, Mod to toggle); headers
@@ -9,8 +11,23 @@
 import * as G from "../geom/core.js";
 
 const OVERSCAN = 10;
-const COLS = [["#", "idx", "num"], ["El", "el", ""], ["Label", "label", ""], ["x", "x", "num"], ["y", "y", "num"], ["z", "z", "num"],
-  ["Wyckoff", "wy", ""], ["Occ.", "occ", "num"]];
+// [header, key, class, data-c]: data-c numbers the cells the cursor and the editor know (the moment column, read
+// only, is 8 and never a cursor stop)
+const COLS = [["#", "idx", "num", 0], ["El", "el", "", 1], ["Label", "label", "", 2], ["Moment (μB)", "mom", "num", 8],
+  ["x", "x", "num", 3], ["y", "y", "num", 4], ["z", "z", "num", 5], ["Wyckoff", "wy", "", 6], ["Occ.", "occ", "num", 7]];
+const HEAD = Object.fromEntries(COLS.map(([t, , , c]) => [c, t]));
+/** The moment column only for a structure whose payload carries moments (mace.gui.structures.moments_extra). */
+const hasMoments = (s) => Array.isArray(s && s.moments) && s.moments.length === (s.symbols || []).length;
+/** The Label column: the file's site label where the payload carries one (site_labels, a CIF that names its sites;
+ * U-019), else the element and its number. */
+const labelText = (s, i) => {
+  const l = Array.isArray(s.site_labels) && s.site_labels.length === s.symbols.length ? s.site_labels[i] : "";
+  return l || `${s.symbols[i]}${i + 1}`;
+};
+/** A moment as the file gives it, to two decimals at most, with a true minus sign ("1.9", "−1.9", "0"). */
+const momText = (m) => String(Number(Number(m).toFixed(2))).replace("-", "−");
+/** "x" for a fraction; "x (Å)" in Cartesian and along a non-periodic direction (whose column holds Å; U-226). */
+const axisHead = (s, k, cart) => ("xyz"[k] + (cart || !(s && s.pbc && s.pbc[k]) ? " (Å)" : ""));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 export function createAtomsTable(E, S) {
@@ -23,7 +40,8 @@ export function createAtomsTable(E, S) {
     const s = ed.structure, cart = ed.coordMode === "cart";
     if (key === "idx") return i + 1;
     if (key === "el") return s.symbols[i];
-    if (key === "label") return `${s.symbols[i]}${i + 1}`;
+    if (key === "label") return labelText(s, i);
+    if (key === "mom") return hasMoments(s) ? s.moments[i] : 0;
     if (key === "x" || key === "y" || key === "z") return (cart ? s.cart[i] : s.frac[i])["xyz".indexOf(key)];
     if (key === "wy") return E.wyckoff(s, i);
     return 1;
@@ -41,11 +59,13 @@ export function createAtomsTable(E, S) {
 
   function mount(h, doc) {
     host = h; ed = doc;
+    const mom = hasMoments(doc && doc.structure);
     host.innerHTML = `<div class="at-scroll" tabindex="0" role="region" aria-label="Atoms table"><table class="data atoms-table" role="grid">
-      <thead><tr>${COLS.map(([t, k, c]) => `<th class="${c}" data-k="${k}" aria-sort="none" scope="col"><button type="button" class="at-sort">${esc(t)}</button></th>`).join("")}</tr></thead>
+      <thead><tr>${COLS.filter(([, k]) => mom || k !== "mom").map(([t, k, c]) => `<th class="${c}" data-k="${k}" aria-sort="none" scope="col"><button type="button" class="at-sort">${esc(t)}</button></th>`).join("")}</tr></thead>
       <tbody></tbody></table></div>`;
     scroller = host.querySelector(".at-scroll");
     table = host.querySelector("table");
+    table.dataset.mom = String(mom);
     scroller.addEventListener("scroll", () => { if (!frame) frame = requestAnimationFrame(paint); }, { passive: true });
     table.querySelector("thead").addEventListener("click", (e) => {
       const th = e.target.closest("th");
@@ -65,7 +85,7 @@ export function createAtomsTable(E, S) {
     const other = doc !== ed;
     ed = doc;
     if (!ed) { host.innerHTML = `<p class="empty-note">Open a structure to see its atoms.</p>`; table = null; return; }
-    if (!table || !host.contains(table)) { mount(host, doc); return; }
+    if (!table || !host.contains(table) || table.dataset.mom !== String(hasMoments(ed.structure))) { mount(host, doc); return; }
     if (other) { scroller.scrollTop = 0; cursor = { row: 0, col: 3 }; anchor = null; sort = { col: "idx", dir: 1 }; }
     sortOrder();
     paint();
@@ -77,20 +97,21 @@ export function createAtomsTable(E, S) {
     if (editing) { repaint = true; return; }          // never under the user's typing
     const h = rowH(), n = order.length, top = scroller.scrollTop, view = scroller.clientHeight || 240;
     const first = Math.max(0, Math.floor(top / h) - OVERSCAN), last = Math.min(n, Math.ceil((top + view) / h) + OVERSCAN);
-    const d = dec(), sel = ed.selection, s = ed.structure;
+    const d = dec(), sel = ed.selection, s = ed.structure, mom = hasMoments(s);
     let html = first ? `<tr class="at-pad" aria-hidden="true" style="height:${first * h}px"></tr>` : "";
     for (let r = first; r < last; r++) {
       const i = order[r];
       const c = ed.coordMode === "cart" ? s.cart[i] : s.frac[i];
       html += `<tr data-i="${i}" data-r="${r}" class="${sel.has(i) ? "sel" : ""}" aria-selected="${sel.has(i)}" style="height:${h}px">` +
-        `<td class="num" data-c="0">${i + 1}</td><td data-c="1">${esc(s.symbols[i])}</td><td data-c="2">${esc(s.symbols[i])}${i + 1}</td>` +
+        `<td class="num" data-c="0">${i + 1}</td><td data-c="1">${esc(s.symbols[i])}</td><td data-c="2">${esc(labelText(s, i))}</td>` +
+        (mom ? `<td class="num" data-c="8">${momText(s.moments[i])}</td>` : "") +
         `${c.map((x, k) => `<td class="num" data-c="${3 + k}">${G.fmtNum(x, d)}</td>`).join("")}<td data-c="6">${esc(E.wyckoff(s, i))}</td><td class="num" data-c="7">1.0</td></tr>`;
     }
     if (last < n) html += `<tr class="at-pad" aria-hidden="true" style="height:${(n - last) * h}px"></tr>`;
     table.querySelector("tbody").innerHTML = html;
     maxRows = Math.max(maxRows, table.querySelectorAll("tbody tr").length);
     table.querySelectorAll("thead th").forEach((th) => th.setAttribute("aria-sort", th.dataset.k !== sort.col ? "none" : sort.dir > 0 ? "ascending" : "descending"));
-    table.querySelector("thead th:nth-child(4) .at-sort").textContent = ed.coordMode === "cart" ? "x (Å)" : "x";
+    [0, 1, 2].forEach((k) => { table.querySelector(`thead th[data-k="${"xyz"[k]}"] .at-sort`).textContent = axisHead(s, k, ed.coordMode === "cart"); });
     markCursor();
   }
   function markCursor() {
@@ -153,7 +174,7 @@ export function createAtomsTable(E, S) {
     if (ed.editBlock()) { S.toast(ed.editBlock(), "info"); return; }
     cursor = { row: Number(tr.dataset.r), col: c };
     const old = td.textContent;
-    td.innerHTML = `<input class="at-edit" value="${esc(old)}" aria-label="${COLS[c][0]} of atom ${i + 1}" spellcheck="false" autocomplete="off">`;
+    td.innerHTML = `<input class="at-edit" value="${esc(old)}" aria-label="${HEAD[c]} of atom ${i + 1}" spellcheck="false" autocomplete="off">`;
     const input = td.querySelector("input");
     editing = { td, i, c };
     input.focus(); input.select();

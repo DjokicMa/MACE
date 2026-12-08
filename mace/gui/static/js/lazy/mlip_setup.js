@@ -8,6 +8,7 @@
  * tiers are detected again when a task succeeds. Loaded on first use. */
 import { loadCss } from "./lazy_util.js";
 import { dialog } from "../ui.js";
+import { runTask } from "./task_log.js";
 
 let H = null, host = null, state = null;
 
@@ -38,7 +39,7 @@ function render() {
   const rows = s.models.map((m) => `<tr data-model="${esc(m.id)}"${m.academic ? ' data-academic="1"' : ""}><td>${esc(m.label)}${m.default ? ' <span class="muted">(default)</span>' : ""}
       ${m.academic ? '<div class="mlip-academic small"><b>Academic, non-commercial use only</b> (opt-in; results are tagged “academic license”)</div>' : ""}
       ${m.gated ? '<div class="muted small">Gated: downloaded with your own Hugging Face access</div>' : ""}
-      <div class="muted small">code ${esc(m.code_license)}, weights ${esc(m.weights_license)}${m.size_mb ? `; ${Math.round(m.size_mb)} MB` : "; weights in the package"}${m.scopes.length === 1 && m.scopes[0] === "calc" ? "; Calculators only" : ""}${m.env !== "default" ? `; its own environment (${esc(m.env)})` : ""}</div></td>
+      <div class="muted small">code ${esc(m.code_license)}, weights ${esc(m.weights_license)}${m.size_mb ? `; ${Math.round(m.size_mb)} MB` : "; weights in the package"}${m.scopes.length === 1 && m.scopes[0] === "calc" ? "; Calculators only" : ""}${m.env !== "default" ? `; its own environment (${esc(m.env)})` : ""}</div>${m.status === "needs_setup" ? nextStep(s) : ""}</td>
       <td><span class="mlip-status ${m.status === "ready" ? "ready" : ""}" title="${esc(m.reason)}">${esc(STATUS[m.status] || m.status)}</span></td>
       <td>${m.fetchable && ["needs_fetch", "bad_hash", "needs_ack"].includes(m.status) && s.host_ok
         ? `<button type="button" class="tb-btn-text" data-fetch="${esc(m.id)}">${m.academic ? "Acknowledge and Download…" : "Download Weights…"}</button>` : ""}</td></tr>`).join("");
@@ -61,30 +62,18 @@ function render() {
     await refresh();
   });
   host.querySelectorAll("[data-fetch]").forEach((b) => b.addEventListener("click", () => fetchDialog(b.dataset.fetch)));
+  host.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => H.copyText(b.dataset.copy, `Copied: ${b.dataset.copy}`)));
 }
 
-/* ---------------------------------------------------------------- a task with a live log */
-function runTask(dlg, path, body, { logSel, resultSel, onDone }) {
-  const log = dlg.querySelector(logSel), out = dlg.querySelector(resultSel);
-  let taskId = null;
-  log.hidden = false; out.hidden = true;
-  const p = H.apiTask(path, body, (t) => {
-    taskId = t.id; dlg.dataset.task = t.id;
-    if (t.log) { log.textContent = t.log; log.scrollTop = log.scrollHeight; }
-  });
-  p.then((r) => {
-    out.hidden = false; out.className = "mlip-result";
-    onDone(r, out);
-    refresh();
-  }).catch((e) => {
-    out.hidden = false; out.className = "mlip-result bad";
-    const t = e.task || {};
-    if (t.log) log.textContent = t.log;
-    out.textContent = e.state === "canceled" ? "Canceled. A folder this run created was removed." : (e.message || "It failed");
-    refresh();
-  }).finally(() => { delete dlg.dataset.task; dlg.dispatchEvent(new Event("mlip-idle")); });
-  return { cancel: () => { if (taskId) H.api(`tasks/${taskId}/cancel`, { body: {} }).catch(() => {}); } };
+/* What a model without an environment needs: the button above where this host can install, else the command */
+function nextStep(s) {
+  if (s.host_ok) return `<div class="mlip-next small">Set up an ML environment first: use Set Up ML Environment… above.</div>`;
+  return `<div class="mlip-next small">Set up an ML environment first: <code>mace mlip setup</code> ` +
+    `<button type="button" class="tb-btn-text sm" data-copy="mace mlip setup" aria-label="Copy mace mlip setup">Copy</button></div>`;
 }
+
+/* ---------------------------------------------------------------- a task with a live log (task_log.js) */
+const CANCELED = "Canceled. A folder this run created was removed.";
 
 /* ---------------------------------------------------------------- Set Up ML Environment… */
 function setupDialog() {
@@ -165,7 +154,7 @@ function setupDialog() {
     const body = { ...req(), fetch: q("#mlip-fetch").checked ? def.id : null, accept_license: q("#mlip-fetch").checked && q("#mlip-accept").checked };
     dlg.querySelectorAll("input").forEach((x) => { x.disabled = true; });
     q("#mlip-cancel").textContent = "Cancel";
-    running = runTask(dlg, "mlip/install", body, { logSel: "#mlip-log", resultSel: "#mlip-result", onDone: (r, out) => {
+    running = runTask(H, dlg, "mlip/install", body, { logSel: "#mlip-log", resultSel: "#mlip-result", onRefresh: refresh, canceledText: CANCELED, onDone: (r, out) => {
       out.textContent = `The ML environment is ready: ${r.python}.` + (r.fetch && r.fetch.rc !== 0 ? " The weights were not downloaded: Download Weights… in Settings › ML potentials tries again." : "");
       H.toast("The ML environment is ready", "success");
     } });
@@ -191,7 +180,7 @@ function useDialog() {
     const py = dlg.querySelector("#mlip-use-python").value.trim();
     if (!py) return;
     go.disabled = true;
-    runTask(dlg, "mlip/record", { python: py }, { logSel: "#mlip-use-log", resultSel: "#mlip-use-result",
+    runTask(H, dlg, "mlip/record", { python: py }, { logSel: "#mlip-use-log", resultSel: "#mlip-use-result", onRefresh: refresh, canceledText: CANCELED,
       onDone: (r, out) => { out.textContent = `Recorded: ${r.python}` + (r.override ? ` (${r.override} still takes precedence)` : ""); } });
   });
   return dlg;
@@ -223,7 +212,7 @@ function fetchDialog(id) {
   dlg.addEventListener("mlip-idle", () => { go.disabled = !acc.checked; });
   go.addEventListener("click", () => {
     go.disabled = true;
-    runTask(dlg, "mlip/fetch", m.academic ? { id, accept_academic: acc.checked } : { id, accept_license: acc.checked }, { logSel: "#mlip-fetch-log", resultSel: "#mlip-fetch-result",
+    runTask(H, dlg, "mlip/fetch", m.academic ? { id, accept_academic: acc.checked } : { id, accept_license: acc.checked }, { logSel: "#mlip-fetch-log", resultSel: "#mlip-fetch-result", onRefresh: refresh, canceledText: CANCELED,
       onDone: (r, out) => { out.textContent = `Downloaded and verified (${r.status}).`; } });
   });
   return dlg;

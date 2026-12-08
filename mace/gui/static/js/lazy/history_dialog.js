@@ -31,7 +31,7 @@ export async function open(H, path, opts = {}) {
     state = await H.api("history?" + new URLSearchParams({ path }));
     d.querySelector(".hist-where").textContent = (state.note ? state.note + ". " : "") +
       "Kept outside the folder, per file: the last versions of the past days (Settings › Files and data).";
-    if (!state.entries.length) { list.innerHTML = `<p class="muted">No earlier versions: MACE has not replaced this file.</p>`; return; }
+    if (!state.entries.length) { list.innerHTML = `<p class="muted" role="listitem">No earlier versions: MACE has not replaced this file.</p>`; return; }
     list.innerHTML = state.entries.map((e, k) => `<div class="hist-row" role="listitem" data-id="${H.esc(e.id)}">
       <div class="hist-meta"><b>${H.esc(fmtTime(e.t))}</b><span class="muted small">${e.created ? "created by MACE" : fmtSize(e.size)}</span>
         <span class="small">${H.esc(e.reason || "")}</span></div>

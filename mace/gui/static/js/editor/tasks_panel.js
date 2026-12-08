@@ -18,7 +18,8 @@ export function render(host, tasks, H) {
     return;
   }
   const open = new Set([...host.querySelectorAll(".task-row.details-open")].map((r) => r.dataset.task));
-  host.innerHTML = `<ul class="task-list" role="list">${list.map((t) => row(t, H, open.has(t.id))).join("")}</ul>`;
+  // the <ul>'s own role is the list (a role="list" on it is one axe reports as not allowed: aria-allowed-role)
+  host.innerHTML = `<ul class="task-list">${list.map((t) => row(t, H, open.has(t.id))).join("")}</ul>`;
 }
 
 function row(t, H, detailsOpen) {

@@ -17,11 +17,18 @@
 .pv-pair-msg { color: var(--warning); min-height: 1.2em; margin-top: var(--s-2); }
 .pv-pair-msg:empty { display: none; }
 .pv-acts { display: flex; gap: var(--s-1); }
+/* a plot's toolbar stays one row at 1280x800: its buttons a little tighter than the app's text buttons */
+.pv-acts.pk-acts { gap: var(--s-0); }
+.pv-acts.pk-acts .tb-btn-text { padding: 0 var(--s-1); gap: var(--s-1); }
 .pv-acts[hidden] { display: none; }
 /* a band/DOS subtitle: one line, its longer guidance in the help icon's tooltip */
 .pv-note.one { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
 #runplot-host .pv-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-note-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* where E_F is from when CRYSTAL wrote none: a line of its own under the subtitle, wrapped, never cut */
+.pv-note.one { flex-wrap: wrap; }
+.pv-note.one > .pv-note-line { max-width: calc(100% - 14px - var(--s-1)); }      /* the help icon stays on its line */
+.pv-note .pv-fermi { flex: 1 0 100%; min-width: 0; white-space: normal; }
 .pv-help { flex: none; display: inline-flex; color: var(--text-3); cursor: help; border-radius: var(--r-sm); }
 .pv-help:hover, .pv-help:focus-visible { color: var(--text); }
 .pv-help:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -32,7 +39,9 @@
 .pv-plot .modebar { opacity: 0; transition: opacity var(--dur-2) var(--ease); }
 .pv-plot:hover .modebar, .pv-plot .modebar:focus-within { opacity: 1; }
 .pv-readout { min-height: 18px; font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-img { max-width: 100%; max-height: 100%; object-fit: contain; align-self: center; background: var(--surface); }
+/* an image document fits its pane: drawn smaller to fit the pane's width and height, never larger than its own size,
+ * in its own aspect (the column may shrink it below its height; the picture is contained in what is left) */
+.pv-img { flex: 0 1 auto; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; align-self: center; background: var(--surface); }
 .pv-img[hidden], .pv-frame[hidden] { display: none; }
 .pv-frame { flex: 1; border: 1px solid var(--border); border-radius: var(--r-md); background: #ffffff; }
 /* the Plot options inspector */
@@ -40,6 +49,8 @@
 .po-row > span:first-child { color: var(--text-2); }
 .po-row input[type=number], .po-row input[type=text], .po-row select { height: var(--h-control); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface);
   color: var(--text); padding: 0 var(--s-2); min-width: 0; }
+/* a select takes the width of its column (an option's text is cut only at the row's end) */
+.po-row select { width: 100%; }
 .po-row.chk { display: flex; gap: var(--s-2); }
 /* a row whose control is wider than the label column leaves it: label above, the control wraps */
 .po-row.po-stack { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
@@ -64,7 +75,11 @@
 .po-cat > summary { cursor: pointer; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); padding: var(--s-1) 0; }
 .po-cat > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .pk-catp { min-width: 280px; }
-.pk-catp .pk-row select { max-width: 260px; }
+/* a select takes the rest of its row and its longest choice is whole (the popover widens to it) */
+.pk-catp .pk-row select { flex: 1 1 auto; max-width: none; }
+/* a plot menu's grayed item (Band style of a spin-polarized run): dimmed, no hover, its reason in its tooltip */
+.pk-menu button:disabled { color: var(--text-3); cursor: not-allowed; }
+.pk-menu button:disabled:hover { background: none; }
 .pk-catp .po-note { margin: 0; }
 /* Inspector › Brillouin zone of a band plot: the path's facts under the zone view (plot.js kFacts) */
 .po-bz { margin-bottom: var(--s-2); }
@@ -74,3 +89,8 @@
 .po-kfacts dd { margin: 0; overflow-wrap: anywhere; }
 .po-ksegs { margin: var(--s-1) 0 0; padding-left: 1.4em; font-size: var(--fs-sm); }
 .po-ksegs li { padding: 1px 0; }
+/* Band structure + DOS (FIX-W20 b24, b25): its label on one line; grayed while the found pair is refused */
+.po-row.po-pair { grid-template-columns: max-content minmax(0, 1fr); }
+.po-row.po-pair > span:first-child { white-space: nowrap; }
+.po-row.po-pair.refused .su-switch { opacity: .55; cursor: not-allowed; }
+.po-row.po-pair.refused .su-switch input { cursor: not-allowed; }

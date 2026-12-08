@@ -38,6 +38,7 @@
  * | mace.gui.draft.*, mace.gui.setup.<…>       | this browser only: unsaved drafts                            |
  * | mace.gui.builder.<id>.result               | this browser only: a builder's transient result              |
  * | mace.gui.saveConfirmed.<…>                 | this browser only: "already asked before overwriting"        |
+ * | (new) mace.gui.settings.groups             | this browser only: Settings › Viewport's groups folded by hand (U-207: how this browser shows the dialog, not a setting) |
  */
 
 /* Keys (prefixes) that stay in this browser on purpose. */
@@ -59,6 +60,7 @@ export const LOCAL_ONLY = [
   "mace.gui.draft.", "mace.gui.setup.",                        // unsaved drafts (Setup's per-document draft too)
   "mace.gui.builder.",                                         // a builder's transient result
   "mace.gui.saveConfirmed.",                                   // the overwrite question, asked once per browser
+  "mace.gui.settings.groups",                                  // Settings › Viewport's groups folded by hand (U-207), in this browser
   "mace.gui.recent.",                                          // the legacy Recent key, read once by the migration
   "mace.gui.explorer.", "mace.gui.db.", "mace.gui.palette.",   // legacy keys, read once by the migration
   "mace.gui.recentElements", "mace.gui.export.v1", "mace.gui.newStructure.v1",

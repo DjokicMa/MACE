@@ -11,9 +11,28 @@ export const MODES = { cif2d12: "mace convert", opt2d12: "mace opt2d12", opt2d3:
 export const MAX_HISTORY = 100;
 export const MERGE_MS = 1000;
 
-/** Which CLI sets up a document, and from what (plan B4 step 1). */
+/** The file kinds another code's finished run or input is listed as (filekind.py: QE's .pwo and .pwi, LAMMPS's
+ * .lmp), each with its code until the file's details name it. */
+const CODE_FILE_KINDS = { pwo: "qe", pwi: "qe", lmp: "lammps" };
+
+/** The Explorer's details of a file ({kind, code, ...} once read; files?details=1), else null. */
+function detailsOf(path) {
+  const G = globalThis.MACE;
+  return (path && G && G.state && G.state.details && G.state.details[path]) || null;
+}
+
+/** Which CLI sets up a document, and from what (plan B4 step 1). Another code's finished run or input (a .pwo,
+ * .pwi or .lmp, and a .log whose file details name another code: a LAMMPS log and a CRYSTAL .log share the suffix)
+ * is a follow-up of that code (`mace convert --code <code> <run>`, its path sent as the form's document). */
 export function modeOf(doc, info) {
   if (!doc) return { mode: null, why: "none" };
+  const runPath = doc.path || doc.srcPath || null;
+  const det = detailsOf(runPath);
+  const fk0 = doc.fileKind || "";
+  const runCode = (det && det.code) || (["log", "joblog"].includes(fk0) ? null : CODE_FILE_KINDS[fk0]);
+  if (runPath && runCode && !doc.untitled && !(info && info.dirty)) {
+    return { mode: "code-follow", source: "path", path: runPath, code: runCode };
+  }
   // a file opened as text (Open as Text, a job log) holds no structure: its kind
   // names the file it shows, not something Setup can read
   if (doc.kind === "text") return { mode: null, why: "kind" };
@@ -28,8 +47,9 @@ export function modeOf(doc, info) {
     if (!doc.path || doc.untitled) return { mode: null, why: "d12" };
     return { mode: "follow", source: "path", path: doc.path, deck: true };
   }
-  if (fk === "cif" || doc.untitled || doc.kind === "structure") {
-    const unsaved = !doc.path || doc.untitled || (info && info.dirty) || fk !== "cif";
+  if (fk === "cif" || fk === "mcif" || doc.untitled || doc.kind === "structure") {
+    // a magnetic CIF opens from its path, as a CIF does: a session copy would drop its moments
+    const unsaved = !doc.path || doc.untitled || (info && info.dirty) || (fk !== "cif" && fk !== "mcif");
     return { mode: "cif2d12", source: unsaved ? "session" : "path", path: doc.path };
   }
   return { mode: null, why: "kind" };
@@ -70,8 +90,9 @@ export function newState(mode, calc) {
 
 /** The request for one Setup run: the typed answers, never a re-serialized JSON. */
 export function request(st, source, docId, preview) {
+  // host: Calculation Setup's own pane (its basis set list offers 3, your own folder, with its picker)
   const body = { source, calc_type: st.calc, answers: { ...st.answers }, patches: { ...st.patches },
-    preview: !!preview, doc: String(docId), wait: 0.3 };
+    preview: !!preview, doc: String(docId), wait: 0.3, host: "setup" };
   if (st.hand !== null && st.hand !== undefined) body.json_text = st.hand;
   // --static-kpath (BAND): kept with the other switches so undo, redo and a reopened draft carry it
   if (st.mode === "opt2d3" && st.flags && st.flags.static_kpath) body.static_kpath = true;
@@ -218,25 +239,43 @@ export function highlightDeck(text, esc) {
   }).join("\n");
 }
 
-/** Group the form's rows into sections, in the order Setup shows them. */
-export const SECTIONS = ["Method", "k-points and SCF", "Optimization", "Frequencies", "BAND", "DOSS", "Structure", "Other questions"];
+/** Group the form's rows into sections, in the order step 2 shows them; the Structure rows (Dimensionality,
+ * Symmetry handling) are drawn in step 1 (UX-4b §1.1, audit issue 42: layout only, the CLI's questions unchanged). */
+export const SECTIONS = ["Method", "k-points and SCF", "Optimization", "Frequencies", "BAND", "DOSS", "TRANSPORT", "ORBITALS", "COOP", "XFAC", "SPOLBP",
+  "Other questions"];
+export const STRUCTURE = "Structure";
 export function sections(form) {
   const by = new Map(SECTIONS.map((s) => [s, []]));
   for (const f of form || []) {
-    if (f.id === "calc_type") continue;
+    if (f.id === "calc_type" || f.section === STRUCTURE) continue;
     if (!by.has(f.section)) by.set(f.section, []);
     by.get(f.section).push(f);
   }
   return [...by.entries()].filter(([, rows]) => rows.length);
 }
 
-/** The badge a row shows: default / changed from default (was X) / from parent .out (or .d12).
- * ``parent``: the follow-up's parent kind ("out" or "d12"; any other value reads "parent"). */
+/** The form's Structure rows, in form order (step 1). */
+export function structureRows(form) {
+  return (form || []).filter((f) => f.section === STRUCTURE && f.id !== "calc_type");
+}
+
+/** The badge a row shows: its default line (contract R4: "Default 800 · MACE (CRYSTAL: 50)", from the row's
+ * ``source`` and ``shown``, the default as its list reads it) / changed from default (was X). A follow-up's row names
+ * its real source: "Default B3LYP · parent deck" (the parent's .d12), "· parent output" (its .out), or the row's own
+ * ("Default No · CRYSTAL default"); an unset row with ``unset`` reads "Not set: <what the code does>". A row with no
+ * source (an older server) reads "default", a follow-up's "from parent .out" (or .d12). ``parent``: the follow-up's
+ * parent kind ("out" or "d12"; any other value reads "parent"). */
 export function badge(field, follow, parent = null) {
-  const from = parent === "out" || parent === "d12" ? `parent .${parent}` : "parent";
-  if (field.changed) return { kind: "changed", text: `changed from ${follow ? from : "default"} (was ${field.default ?? "—"})` };
-  if (follow) return { kind: "parent", text: `from ${from}` };
-  return { kind: "default", text: "default" };
+  const src = field.source || "";
+  const old = parent === "out" || parent === "d12" ? `parent .${parent}` : "parent";
+  const fromParent = follow && (!src || src.startsWith("parent"));
+  const from = fromParent ? src || old : "default";
+  const kind = fromParent ? "parent" : "default";
+  if (field.changed) return { kind: "changed", text: `changed from ${from} (was ${field.default === "" ? "not set" : field.default ?? "—"})` };
+  if (!src) return follow ? { kind: "parent", text: `from ${old}` } : { kind: "default", text: "default" };
+  const v = field.shown ?? field.default;
+  if (v === null || v === undefined || v === "") return { kind, text: field.unset ? `Not set: ${field.unset}` : `Not set · ${src}` };
+  return { kind, text: `Default ${v}${field.unit ? ` ${field.unit}` : ""} · ${src}` };
 }
 
 /** The parent a follow-up's values come from: "d12" for a deck set up as its own parent, else "out". */
@@ -291,3 +330,77 @@ export const socGuessLabel = (g) => (g ? String(g).toUpperCase() : "from scratch
 /** How many SOC keys the patches change. */
 export const socChanged = (st) => Object.keys(st.patches).filter((k) => k === "soc" || SOC_SUB.includes(k)).length;
 export function socReset(st) { for (const k of ["soc", ...SOC_SUB]) delete st.patches[k]; st.hand = null; }
+
+/* ---------------------------------------------------------------- the form document (UXR2-SF2 A.6)
+ * CRYSTAL's rows are the fields of the run's mace.optionform/1 document (result.optionform, setup.py to_optionform),
+ * drawn by schema_form.js; result.post names where each key's value is posted: "answers", "patches" or "flags" (a
+ * charged-system switch, "charge.<switch id>"). The two functions below keep the request what the legacy rows made. */
+const CHARGE_KEY = "charge.";
+// flags that are not a charged-system switch (Starting spins, BAND's --static-kpath)
+const NOT_CHARGE = new Set(["atomspin", "static_kpath"]);
+const anyCharge = (flags) => Object.keys(flags || {}).some((k) => !NOT_CHARGE.has(k));
+
+/** The values a form is drawn with: the keys the state holds (what you set), as the form holds them. A yes/no
+ * answer reads true or false; the Charged system switch is on while you turned it on before giving a switch. */
+export function valuesOf(result, answers, patches, flags, chargeOn = false) {
+  const doc = (result && result.optionform) || { fields: [] }, post = (result && result.post) || {}, out = {};
+  for (const f of doc.fields || []) {
+    const k = f.key, to = post[k];
+    if (k.startsWith(CHARGE_KEY)) {
+      const id = k.slice(CHARGE_KEY.length);
+      if (flags && Object.prototype.hasOwnProperty.call(flags, id)) out[k] = flags[id];
+    } else if (k === "charged") {
+      if (chargeOn && !anyCharge(flags)) out[k] = true;
+    } else if (to === "patches") {
+      if (patches && Object.prototype.hasOwnProperty.call(patches, k) && patches[k] !== null) out[k] = patches[k];
+    } else if (to === "answers" && answers && Object.prototype.hasOwnProperty.call(answers, k)) {
+      const v = answers[k];
+      out[k] = f.type === "bool" ? [true, "y", "Yes", "yes"].includes(v) : v;
+    }
+  }
+  return out;
+}
+
+/** Write each changed key of `values` back into the state as the legacy rows did; returns the history labels. An
+ * answer or a settings-file row goes through applyEdit with its row of result.form (a value equal to the row's
+ * default drops the answer; a yes/no stays true or false); a spin-orbit key through socSet against result.soc.base
+ * (the ECP route as socSetRoute: the official basis drops soc_ecp, INPSOC writes no key unless the base had one); a
+ * charged-system switch into the flags (Charged system itself posts nothing: turned off, it drops the switches). */
+export function applyValues(st, result, values, withValue) {
+  const post = (result && result.post) || {}, rows = (result && result.form) || [];
+  const base = ((result && result.soc) || {}).base || {};
+  const labels = [];
+  for (const [k, raw] of Object.entries(values)) {
+    // a number typed in a field with a unit comes as {value, unit} (schema_form.js posted): the value
+    const v = raw && typeof raw === "object" && !Array.isArray(raw) && "value" in raw && "unit" in raw ? raw.value : raw;
+    if (k === "charged") {
+      st.chargeOn = v === true;
+      if (v !== true && anyCharge(st.flags)) {
+        st.flags = Object.fromEntries(Object.entries(st.flags).filter(([x]) => NOT_CHARGE.has(x)));
+        st.hand = null;
+        labels.push("Charged system off");
+      }
+      continue;
+    }
+    if (k.startsWith(CHARGE_KEY)) {
+      const id = k.slice(CHARGE_KEY.length);
+      st.flags = withValue(st.flags, id, v === "" || v === null ? undefined : v);
+      st.hand = null;
+      labels.push(v === undefined ? `${id} removed` : `${id} ${typeof v === "object" ? JSON.stringify(v) : v}`);
+      continue;
+    }
+    const row = rows.find((x) => x.id === k);
+    if (row) {
+      labels.push(applyEdit(st, row, v === undefined ? null : v));
+      continue;
+    }
+    if (post[k] !== "patches") continue;
+    const was = socValue(st, base, k);
+    if (k === "soc") socSwitch(st, base, v === true);
+    else if (k === "soc_ecp") socSetRoute(st, base, v === "stutsc" ? "stutsc" : "inpsoc");
+    else if (k === "soc_basis" && v) socSetRoute(st, base, "basis", v);
+    else socSet(st, base, k, v);
+    labels.push(`${k} ${was ?? "default"} → ${v ?? "default"}`);
+  }
+  return labels;
+}

@@ -3,7 +3,8 @@
 .setup { display: flex; flex-direction: column; height: 100%; min-height: 0; font-size: var(--fs-md); color: var(--text);
   container: setup / inline-size; }
 .su-head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) var(--s-4) var(--s-2); border-bottom: 1px solid var(--border); }
-.su-title { font-size: var(--fs-lg); font-weight: 650; margin: 0; flex: 1; letter-spacing: -0.01em; }
+.su-title { font-size: var(--fs-lg); font-weight: 650; margin: 0; flex: 1; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .su-chip { font: 600 var(--fs-xs)/1 var(--font-mono); padding: 4px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .su-head-acts { display: flex; gap: 2px; }
 .su-head-acts .icon-btn.sm { width: 24px; height: 24px; }
@@ -36,8 +37,9 @@
 .su-calc button { flex: 1 1 auto; min-width: 52px; height: 28px; padding: 0 var(--s-3); border: 0; background: var(--surface); color: var(--text-2);
   font: 600 var(--fs-sm)/1 var(--font-sans); cursor: pointer; }
 .su-calc button + button { border-left: 1px solid var(--border); }
-.su-calc.grouped { flex-direction: column; flex-wrap: nowrap; }
-.su-calc-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.su-calc-row, .su-calc.grouped { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); }   /* a wide font: a label's own width */
+.su-calc.grouped > * { grid-column: 1 / -1; }
+.su-calc.grouped > .su-calc-row { grid-template-columns: subgrid; }   /* one set of columns for all the rows */
 .su-calc-row + .su-calc-row { border-top: 1px solid var(--border); }
 /* the two groups of Calculation › Regular / Properties Calculations, each named over its rows: opt2d12's runs
    (SP ... CPHF, Phonopy) above the properties of a run's wavefunction (opt2d3) */
@@ -48,14 +50,15 @@
 /* each group's numbers, as its CLI menu prints them (opt2d12's 1 SP ... 7 CPHF, opt2d3's 1 BAND ... 7 ORBITALS) */
 .su-calc button[data-n]::before { content: attr(data-n) "\00a0"; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .su-calc button[data-n][aria-checked="true"]::before { color: inherit; opacity: 0.75; }
-.su-calc-row button { min-width: 0; padding: 0 var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-calc-row button { min-width: 0; padding: 0 var(--s-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .su-calc button.prop { color: var(--text-3); }
 .su-calc button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent); }
 .su-calc button.refused { color: var(--text-3); opacity: 0.5; cursor: not-allowed; }
 .su-calc button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .su-loading { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); padding: var(--s-3) 0; }
-.su-refused { display: flex; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-md); background: color-mix(in srgb, var(--danger) 8%, var(--surface));
-  color: var(--danger); margin-bottom: var(--s-3); }
+/* an opaque token surface (a color-mix() background is one a contrast checker cannot read), the danger color as its edge */
+.su-refused { display: flex; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-md); background: var(--surface-2);
+  border-left: 3px solid var(--danger); color: var(--danger); margin-bottom: var(--s-3); }
 .su-refused p { margin: 0; color: var(--text); }
 .su-refused .i { flex: none; width: 16px; height: 16px; }
 .su-ro { display: grid; grid-template-columns: 132px 1fr; gap: 2px var(--s-3); padding: var(--s-2) 0 var(--s-3); }
@@ -81,7 +84,23 @@
   border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: var(--fs-md); }
 .su-ctl select:focus-visible, .su-ctl input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
 .su-row.pending .su-ctl select, .su-row.pending .su-ctl input { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-.su-unit { flex: none; color: var(--text-3); font-size: var(--fs-sm); }
+/* CRYSTAL's rows drawn by schema_form.js (UXR2-SF2): a row waiting for its run, a field's note, a section with only its
+   note (Spin-orbit coupling outside a single point), 1 Structure's switch on the step's header as another code's */
+.setup .sf-field.pending .sf-ctl select, .setup .sf-field.pending .sf-ctl input { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.setup .sf-field > .sf-fnote { grid-column: 2; }
+/* CRYSTAL's default, help and Grayed lines in the color its legacy lines had (.su-badge, .su-h), not the renderer's
+   faded text: the faded text falls under 4.5:1 in some light themes (axe color-contrast, catppuccin-latte) */
+.su-cry-form .sf-field > :is(.sf-meta, .sf-grayed), .su-cry-s1 .sf-field > :is(.sf-meta, .sf-grayed) { opacity: 1; color: var(--text-3); }
+/* CRYSTAL's labels in its legacy rows' size, so "Dispersion correction" stays one line in the 132 px column */
+.su-cry-form .sf-field > label, .su-cry-s1 .sf-field > label { font-size: var(--fs-sm); line-height: 1.3; }
+.su-cry-form .sf-sec-note > .sf-sec-h h4, .su-cry-form .sf-sec-note > .sf-note { color: var(--text-3); }
+.su-cry-form .sf-sec-note > .sf-note { margin: 0 0 4px; font-size: 0.86em; }
+.su-cry-form .sf-sec:not(.sf-sec-note) > .sf-note { margin: 0 0 4px; font-size: 0.86em; opacity: 1; color: var(--text-3); }
+.su-cry-s1 { position: relative; }
+.setup .sf-field .su-cover { flex: none; }
+/* the unit after a field: one column width in every code's pane (schema_form.js .sf-ctl > .su-unit), so the fields
+   of a section end at one x; a longer unit (Ry/bohr, iterations) takes its own width */
+.su-unit { flex: none; min-width: 3em; color: var(--text-3); font-size: var(--fs-sm); }
 .su-cover { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; }
 .su-cover .i { width: 14px; height: 14px; }
 .su-cover.ok { color: var(--success); }
@@ -116,12 +135,19 @@ pre.deck .ctx { color: var(--text-2); }
 .su-radio { display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; }
 .su-radio:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .su-radio input { margin-top: 3px; accent-color: var(--accent); }
-.su-saverow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
-.su-saverow input#su-name { height: var(--h-control); padding: 0 var(--s-2); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); min-width: 0; }
+.su-radio input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* the file name: its label, then the field at the row's width (U-036 b) */
+.su-saverow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-2); }
+.su-saverow > .su-l { grid-area: auto; }
+/* where the files go when there is no choice (a follow-up: beside its parent), and the code pane's two places */
+.su-target { display: flex; align-items: center; gap: var(--s-1); margin: 0 0 var(--s-3); font-size: var(--fs-sm); color: var(--text-2); }
+.su-target .i { flex: none; width: 14px; height: 14px; }
+.su-code-launch .su-target, .su-code-layout { margin: var(--s-2) 0 0; }
+.su-saverow input#su-name { height: var(--h-control); padding: 0 var(--s-2); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); min-width: 0; width: 100%; box-sizing: border-box; }
 .su-check { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
 .su-check input { accent-color: var(--accent); }
 .su-saveacts { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-3); }
-.su-saveacts kbd, .su-foot kbd { font: 500 var(--fs-xs)/1 var(--font-mono); }
+.su-saveacts kbd, .su-foot kbd, .su-code-foot kbd { font: 500 var(--fs-xs)/1 var(--font-mono); }
 .su-saved { display: flex; gap: var(--s-3); margin-top: var(--s-3); padding: var(--s-3); border-radius: var(--r-lg); background: color-mix(in srgb, var(--success) 8%, var(--surface)); }
 .su-saved > .i { flex: none; width: 18px; height: 18px; color: var(--success); }
 .su-saved-b { display: grid; gap: var(--s-2); min-width: 0; flex: 1; }
@@ -130,11 +156,14 @@ pre.deck .ctx { color: var(--text-2); }
 .su-cmd code { flex: 1; min-width: 0; padding: var(--s-2); border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--border);
   font-size: var(--fs-xs); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
 .su-saved-acts { display: flex; gap: var(--s-2); }
-.su-foot { position: sticky; bottom: 0; display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--border);
+.su-foot, .su-code-foot { position: sticky; bottom: 0; display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--border);
   background: var(--surface); box-shadow: 0 -6px 12px -10px rgb(0 0 0 / .25); }
 .su-foot-state { display: flex; align-items: center; gap: var(--s-2); min-height: 18px; font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; }
-.su-foot-state > span:not(.spinner):not(.st-task-bar) { display: inline-flex; align-items: center; gap: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.su-foot-state .i { width: 14px; height: 14px; flex: none; }
+/* the state's sentence wraps to two lines at the Inspector's width (never cut in its first line); a longer one ends
+   with an ellipsis and is whole in its tooltip */
+.su-foot-state > span:not(.spinner):not(.st-task-bar) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere; min-width: 0; line-height: 1.35; }
+.su-foot-state .i { width: 14px; height: 14px; flex: none; vertical-align: -2px; margin-right: var(--s-1); }
 .su-foot-state .ok { color: var(--success); }
 .su-foot-state .warn { color: var(--warning); }
 .su-foot-state .bad { color: var(--danger); }
@@ -144,7 +173,7 @@ pre.deck .ctx { color: var(--text-2); }
 .su-foot-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); justify-content: flex-end; }
 .su-live { display: inline-flex; align-items: center; gap: var(--s-1); margin-right: auto; font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
 .su-live input { accent-color: var(--accent); }
-.su-foot .tb-btn-text:disabled { opacity: .45; cursor: default; }
+.su-foot .tb-btn-text:disabled, .su-code-foot .tb-btn-text:disabled { opacity: .45; cursor: default; }
 /* then: Submit… and Batch Prepare + Submit… (each opens its own dialog or document; nothing submits here) */
 .su-foot-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); justify-content: flex-end;
   padding-top: var(--s-2); border-top: 1px dashed var(--border); }
@@ -186,6 +215,10 @@ pre.deck .ctx { color: var(--text-2); }
 .text-acts { display: inline-flex; gap: var(--s-2); }
 .text-acts .tb-btn-text.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .text-head .warn { color: var(--warning); }
+/* another code's previewed input: the run record's notes under its head line (shell.js renderTextNotes) */
+.text-head .text-notes { order: 4; flex-basis: 100%; }
+.text-head .text-notes[hidden] { display: none; }
+.text-head .text-notes p { margin: 0; overflow-wrap: anywhere; }
 
 /* Charged system (1.1.6): the CLI's charged-system switches (setup/charge.js) */
 .su-charge-note { display: block; padding: var(--s-2) 0; }
@@ -214,3 +247,173 @@ pre.deck .ctx { color: var(--text-2); }
 .su-mod-write .su-saved-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
 .su-mod-write .su-cmd { margin-top: var(--s-2); }
 .su-mod-write [hidden], .su-mod [hidden] { display: none; }
+
+/* another code's pane (code_switch.js): the command line, the launch row and its status */
+.su-code-launch h3 { font-size: var(--fs-sm); margin: 0 0 var(--s-1); }
+.su-code-line { display: flex; gap: var(--s-2); align-items: flex-start; }
+.su-code-cmd { flex: 1 1 auto; min-width: 0; padding: var(--s-1) var(--s-2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg); font: var(--fs-xs)/1.4 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.su-code-ow { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 8px; align-items: center; margin-top: var(--s-2); }   /* the form's label / control grid (b31) */
+.su-code-ctl { display: flex; align-items: center; min-width: 0; }
+/* the command wraps between its flags, never inside one (each flag with its value is one unit) */
+.su-code-u { white-space: nowrap; }
+/* another code's footer is CRYSTAL's (.su-foot, U-022: schema_form.js launchFooter); its state line holds what the
+   last command wrote or refused, whole: it wraps where CRYSTAL's short state words are cut with an ellipsis */
+.su-code-status { overflow: visible; }
+.su-foot-state.su-code-status > span.su-code-msg { display: block; flex: 1 1 auto; min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+/* UX-4b: one frame for every code (1 Structure, 2 Settings, 3 Save), CRYSTAL's per-section Basic / Advanced switch */
+.su-sec-top { display: flex; align-items: center; gap: var(--s-2); }
+.su-sec-top > .su-sec-h { flex: 1 1 auto; width: auto; min-width: 0; }
+.su-sec-top > .su-tier { flex: none; }
+.su-sec-top .su-tier button { min-height: 22px; padding: 0 var(--s-2); font-size: var(--fs-xs); }
+.su-sec.collapsed .su-sec-top > .su-tier { display: none; }
+.su-sec[data-su-tier="basic"] .su-row[data-su-adv]:not(.changed):not(.pending) { display: none; }
+.su-s1-rows { margin-top: var(--s-3); }
+/* the code rows' lines as the form's (.sf-field): no gap between a list, its default line and its Grayed lines */
+.su-code-row { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 8px; align-items: center; }
+.su-code-row.sf-wide { grid-template-columns: minmax(0, 1fr); }
+.su-code-row.sf-wide > * { grid-column: 1; }
+.su-code-dim, .su-code-ens { margin: var(--s-2) 0; }
+.su-code-meta { grid-column: 2; margin: 1px 0 0; font-size: 0.86em; color: var(--text-3); }   /* as the form's default lines (.sf-meta) */
+/* 1 Structure: the code's Structure section has the step's title, so its Basic / Advanced switch sits on the step header */
+.su-code-s1 { position: relative; }
+.su-form-structure .sf-sec[data-sec="structure"] { border-top: 0; padding-top: 0; }
+.su-form-structure .sf-sec[data-sec="structure"] > .sf-sec-h { position: absolute; top: calc(var(--s-4) - 4px); right: 0; margin: 0; }
+.su-form-structure .sf-sec[data-sec="structure"] > .sf-sec-h h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* another code's section header: CRYSTAL's chevron and title as one button that opens or shuts the section */
+.su-fold { display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; padding: 0; border: 0; background: none; color: var(--text);
+  font: 600 var(--fs-md)/1 var(--font-sans); cursor: pointer; text-align: left; }
+.su-fold .i { flex: none; width: 14px; height: 14px; color: var(--text-3); transition: transform var(--dur-2) var(--ease); }
+.su-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+.sf-sec.su-folded .su-fold .i { transform: rotate(-90deg); }
+.sf-sec.su-folded > :not(.sf-sec-h), .sf-sec.su-folded > .sf-sec-h .su-tier { display: none; }
+.su-step.su-code-launch > h3 { margin: 0 0 var(--s-3); font-size: var(--fs-sm); }
+.su-code-ow label { cursor: pointer; }
+.su-code-preview { margin-top: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); }
+.su-code-preview-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-3);
+  border-bottom: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-2); }
+.su-code-preview pre { margin: 0; padding: var(--s-2); max-height: 360px; overflow: auto; font: var(--fs-xs)/1.45 var(--font-mono); white-space: pre; }
+/* the two Copy buttons: icon and label on one line, the same size beside the command and over the input */
+.su-code-line > .btn, .su-code-preview-h > .btn { flex: none; display: inline-flex; align-items: center; gap: var(--s-1); padding: 3px 9px;
+  font-size: var(--fs-xs); line-height: 1.2; white-space: nowrap; }
+.su-code-line > .btn .i, .su-code-preview-h > .btn .i { flex: none; width: 14px; height: 14px; }
+/* FIX-W20 E: another code's form rows read as CRYSTAL's (.su-row: the same padding and hairline between rows), a
+   note-only section grayed (QE's Spin-orbit coupling), an open list's highlighted entry readable in every theme */
+.setup .sf-sec > .sf-field { padding: var(--s-2) 0; }
+.setup .sf-sec > .sf-field:not([hidden]) ~ .sf-field { border-top: 1px dashed color-mix(in srgb, var(--border) 70%, transparent); }
+.sf-sec-note .su-fold, .sf-sec-note .su-fold .i { color: var(--text-3); }
+/* CRYSTAL's pane, as the QE and LAMMPS panes (rounds 49, 67): the footer in two rows (the launch row, then the state
+   line with Batch Prepare + Submit… and Live at its end; the key cap is the button's tooltip in a narrow inspector) */
+.su-foot-line { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
+.su-foot-line > .su-foot-state { flex: 1 1 auto; min-width: 0; }
+.su-foot-line > .su-foot-next { flex: none; flex-wrap: nowrap; gap: var(--s-1); padding-top: 0; border-top: 0; }
+.su-foot-line .su-live { margin-right: 0; }
+.su-foot-acts { justify-content: flex-start; gap: var(--s-1); }
+.su-foot .tb-btn-text, .su-code-foot .tb-btn-text { padding: 0 var(--s-1); font-size: var(--fs-sm); white-space: nowrap; }
+@container setup (max-width: 560px) { .su-foot kbd, .su-code-foot kbd { display: none; } }
+/* a numbered list with a value of your own (the k-point mesh's Custom…): the field under the list, as QE's .sf-custom */
+.su-row.su-choice .su-ctl { flex-wrap: wrap; }
+.su-custom { flex: 1 0 100%; display: flex; min-width: 0; margin-top: 2px; padding-left: var(--s-3); border-left: 2px solid var(--border); }
+/* a row CRYSTAL does not run here (Target pressure outside 3D): grayed, its reason on the help line */
+.su-row.is-off .su-l { color: var(--text-3); }
+.su-row.is-off .su-ctl input:disabled { opacity: .55; cursor: not-allowed; }
+/* the module forms (modules.js): the Basic / Advanced switch on the step's header, as QE's Structure switch; an
+   option's text wraps inside the control column */
+.su-step:has(> .su-mod) { position: relative; }
+.su-step > .su-mod .su-mod-tier { position: absolute; top: calc(var(--s-4) - 4px); right: 0; }
+.su-mod-checks .su-check { white-space: normal; align-items: flex-start; }
+.su-mod-checks .su-check input { margin-top: 2px; }
+/* a module row's list wider than its column: under its label at the row's full width (modules.js fitRows) */
+.su-mod-row.su-wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "c" "m"; }
+.su-mod-row.su-wide > .su-ro-h { grid-column: 1; }
+/* the Code row's "What this build runs…" (round 229 item 9; code_switch.js codeRowExtra): the button under the code
+   menu, and its popover in the overlay layer with what mace codes CODE prints, one table per group */
+.su-code-row:not(.sf-wide) > .code-row-extra { grid-column: 2; }
+.code-row-extra:empty { display: none; }
+.code-row-extra .code-feat-btn { margin-top: 2px; padding: 0 var(--s-1); font-size: var(--fs-xs); white-space: nowrap; }
+.code-feat { position: fixed; z-index: var(--z-menu); box-sizing: border-box; width: min(600px, calc(100vw / var(--ovz, 1) - 16px));
+  max-height: calc(100dvh / var(--ovz, 1) - 16px); overflow: auto; padding: var(--s-3) var(--s-4) var(--s-4);
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--e3); color: var(--text);
+  font-size: var(--fs-sm); }
+.code-feat:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.code-feat-head { display: flex; align-items: flex-start; gap: var(--s-2); }
+.code-feat-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
+.code-feat-x { flex: none; }
+.code-feat-note { margin: var(--s-2) 0 0; color: var(--text-2); }
+.code-feat-note.bad { color: var(--danger); }
+.code-feat-t { width: 100%; margin-top: var(--s-3); border-collapse: collapse; table-layout: fixed; }   /* one column grid in every group */
+.code-feat-t caption { padding-bottom: var(--s-1); text-align: left; font-weight: 600; color: var(--text); }
+.code-feat-t th { padding: 2px var(--s-2) 2px 0; text-align: left; font-weight: 500; color: var(--text-2); border-bottom: 1px solid var(--border); }
+.code-feat-t td { padding: 2px var(--s-2) 2px 0; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--border); }
+.code-feat-t th:nth-child(1) { width: 32%; }
+.code-feat-t th:nth-child(2) { width: 27%; }
+.code-feat-m { display: inline-block; width: 1.2em; }
+.code-feat-m.ok { color: var(--success); }
+.code-feat-m.warn { color: var(--warning); }
+.code-feat-m.bad { color: var(--danger); }
+.code-feat-m.muted { color: var(--text-2); }
+/* Magnetic order (setup/magnetic.js): the list of orderings, one focus stop (listbox); two lines per entry at the
+   Inspector's width, a table from 720 px; the tick drawn here and hidden from screen readers; colors by token only */
+.sf-mag-host { flex: 1 1 100%; min-width: 0; }
+/* the orderings list under its label across the whole row (MAG-SPEC 4.3): an entry takes about two lines at the
+   Inspector's width, not six in the control column; "Edit as Custom" under the order's list, not in the label column */
+.sf-field[data-type="orderings"] > :is(label, .sf-ctl, .sf-meta) { grid-column: 1 / -1; }
+.sf-field > .sf-mag-actions { grid-column: 2; }
+.sf-mag-head, .sf-mag-foot { margin: 2px 0; font-size: var(--fs-sm); color: var(--text-2); }
+.sf-mag-foot { display: flex; flex-wrap: wrap; gap: 4px var(--s-2); align-items: baseline; }
+.sf-mag-list { margin: 2px 0; padding: 2px 0; border: 1px solid var(--border); border-radius: var(--r-md, 4px);
+  background: var(--surface); max-height: 18em; overflow: auto; container-type: inline-size; }
+.sf-mag-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sf-mag-list.sf-mag-busy { opacity: 0.6; }
+.sf-mag-opt { display: grid; grid-template-columns: 1.4em 5.2em minmax(0, 1fr); column-gap: var(--s-2); padding: 2px var(--s-2);
+  cursor: pointer; color: var(--text); }
+.sf-mag-opt[aria-selected="true"] { background: var(--accent-soft, var(--surface-2)); }
+.sf-mag-opt.sf-mag-active { outline: 1px dashed var(--focus); outline-offset: -1px; }
+.sf-mag-tick { grid-row: 1 / span 2; width: 0.9em; height: 0.9em; margin-top: 0.25em; border: 1px solid var(--border-strong);
+  border-radius: 2px; }
+.sf-mag-opt[aria-selected="true"] .sf-mag-tick { background: var(--accent); border-color: var(--accent); }
+.sf-mag-id { font-weight: 600; }
+.sf-mag-pat { min-width: 0; overflow-wrap: anywhere; }     /* wraps at Inspector width: the description is never cut */
+.sf-mag-arrows { font-family: var(--font-mono, ui-monospace, monospace); margin-right: var(--s-1); }
+.sf-mag-meta { grid-column: 2 / -1; font-size: var(--fs-sm); color: var(--text-2); min-width: 0; overflow-wrap: anywhere; }
+.sf-mag-note { grid-column: 2 / -1; font-size: var(--fs-sm); color: var(--text-3); }
+@container (min-width: 720px) {
+  .sf-mag-opt { grid-template-columns: 1.4em 5.2em minmax(0, 1fr) 9em 9em 4em 3em; }
+  .sf-mag-tick { grid-row: auto; }
+  .sf-mag-meta { display: contents; }
+  .sf-mag-meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sf-mag-note { grid-column: 3 / -1; }
+}
+.sf-mag-meta > span + span::before { content: " · "; }
+@container (min-width: 720px) { .sf-mag-meta > span + span::before { content: none; } }
+.sf-mag-state { margin: 2px 0; font-size: var(--fs-sm); color: var(--text-2); }
+.sf-mag-state.bad { color: var(--danger); }
+.sf-mag-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sf-mag-link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline;
+  font: inherit; }
+.sf-mag-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sf-mag-lines > .sf-meta { margin: 1px 0 0; }
+/* the Starting spins rows (--atomspin) give way while an order is set: one source of moments at a time */
+.sf-form.sf-mag-set [data-charge-row="atomspin"] { display: none; }
+/* Custom's rows (setup/magnetic.js customRows): per element, per set of equivalent atoms, one atom per row; the
+   warning before a set is split; T-3, T-21, T-31 under them; Spin polarized read-only under Nonmagnetic */
+.sf-mag-custom { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sf-mag-custom > [data-mag-persite] { align-self: flex-start; font-size: var(--fs-sm); }
+.sf-mag-crow { display: grid; grid-template-columns: minmax(4em, max-content) minmax(0, 1fr) auto; column-gap: var(--s-2);
+  align-items: center; }
+.sf-mag-cname { overflow-wrap: anywhere; }
+.sf-mag-cin { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.sf-mag-cin > input { min-width: 0; flex: 1 1 4em; }
+/* a row's action ("Set atoms separately…") on its own line under the field, so the field keeps the width of the
+   other rows' fields and shows its whole value or placeholder (FR-D-7) */
+.sf-mag-crow > .sf-mag-link { font-size: var(--fs-sm); grid-column: 2 / -1; justify-self: start; }
+.sf-mag-group { display: flex; flex-direction: column; gap: 2px; padding-left: var(--s-2); border-left: 2px solid var(--border); }
+.sf-mag-group > .sf-mag-link { align-self: flex-start; font-size: var(--fs-sm); }
+.sf-mag-atom:hover, .sf-mag-atom:focus-within { background: var(--surface-2); }
+.sf-mag-warn { padding: 2px var(--s-2); border: 1px solid var(--border-strong); border-radius: var(--r-md, 4px);
+  background: var(--surface); }
+.sf-mag-warn > .sf-mag-state { color: var(--text); }
+.sf-mag-actions:empty { display: none; }
+/* Flip and Edit as Custom while grayed (aria-disabled, so the reason stays reachable): drawn as grayed */
+.sf-mag-actions button[aria-disabled="true"] { color: var(--text-3); cursor: not-allowed; }
+.sf-field.sf-lock > .sf-locked { opacity: 1; color: var(--text-2); }

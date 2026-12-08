@@ -2,7 +2,7 @@
  *
  * A chart host registers with attach(actsEl, adapter): the toolbar gets the
  * quick controls only, so a narrow split pane stays readable
- *   Log Y · Units ▾ · Export ▾ (PNG, SVG, CSV, Copy as TSV, Publication Figure…) · ⋯ Plot Options
+ *   Log Y · Units ▾ · Export ▾ (PNG, SVG, In Another Style, CSV, Copy as TSV, Publication Figure) · ⋯ Plot Options
  * and the popover holds Log X, Relative to, Segments, Per, Range (from/to per axis,
  * blank = auto), Line width and Reset Zoom. The adapter owns its document's
  * option model and its persistence (per document); plotkit owns the unit
@@ -18,7 +18,8 @@
  * adapter = { name, host (the chart element), features: {logY, logX, units: "energy" | "wavenumber" | null,
  *   per, relTo, segments, range, width, png, svg, image, csv, pub, logYLabel, logYTitle (the Log Y button's
  *   words: a band + DOS plot's reads Log DOS)}, get() -> opts, set(patch, label),
- *   table() -> {columns, rows}, png(), svg(), image() (Export Image…), pub(), resetZoom(), axes() -> {x: label, y: label},
+ *   table() -> {columns, rows, next (a second block)}, png(), svg(), styles() -> [{id, label}] and exportStyled(id, fmt) (Export ›
+ *   In Another Style), image() (Export Image…), pub(), resetZoom(), axes() -> {x: label, y: label},
  *   buttons() -> [{key, label, title}] (the plot's own buttons after Log Y: a band plot's Add DOS…), button(key) }
  * opts = {ylog, xlog, unit, per, relTo, segments ("continuous" | "separate"), xr: [from, to], yr: [from, to], width} */
 import { overlayHost, place } from "./ui.js";
@@ -49,13 +50,23 @@ export function dataUrlBlob(url) {
   }
   return new Blob([decodeURIComponent(data)], { type });
 }
+/* plotly writes a quote inside a style attribute as its marker TOBESTRIPPED ("Segoe UI" in the font list): a single
+   quote in its place keeps the double-quoted attribute whole, so the SVG parses and the named fonts match */
+export function svgQuotes(text) { return String(text).replace(/TOBESTRIPPED/g, "'"); }
+/** An SVG data: URL (Plotly.toImage) with svgQuotes applied. */
+export function svgDataUrl(url) {
+  const k = url.indexOf(","), head = url.slice(0, k);
+  if (!/^data:image\/svg\+xml/.test(head) || head.includes(";base64")) return url;
+  return `${head},${encodeURIComponent(svgQuotes(decodeURIComponent(url.slice(k + 1))))}`;
+}
 
 /* ------------------------------------------------------------ tables */
 const cellText = (v) => (v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v)) ? "" : String(v));
-export function toTSV(t) { return [t.columns.join("\t"), ...t.rows.map((r) => r.map(cellText).join("\t"))].join("\n") + "\n"; }
+// a table may carry a second block (t.next: a band structure's DOS), written after one empty line in the same text
+export function toTSV(t) { return [t.columns.join("\t"), ...t.rows.map((r) => r.map(cellText).join("\t"))].join("\n") + "\n" + (t.next ? "\n" + toTSV(t.next) : ""); }
 export function toCSV(t) {
   const q = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  return [t.columns.map(q).join(","), ...t.rows.map((r) => r.map((v) => q(cellText(v))).join(","))].join("\n") + "\n";
+  return [t.columns.map(q).join(","), ...t.rows.map((r) => r.map((v) => q(cellText(v))).join(","))].join("\n") + "\n" + (t.next ? "\n" + toCSV(t.next) : "");
 }
 /** The clipboard: the async API on a secure origin, else a hidden textarea and execCommand. */
 export async function copyText(text) {
@@ -75,7 +86,10 @@ export async function copyText(text) {
 /* ------------------------------------------------------------ registry */
 export const hosts = new Set();
 let menuOpen = null;
-function closeMenus() { if (menuOpen) { const m = menuOpen; menuOpen = null; m.close(); } }
+function closeMenus(refocus = true) { if (menuOpen) { const m = menuOpen; menuOpen = null; m.close(refocus); } }
+// another document shown: the open menu or popover was the one before's (one listener for every toolbar; the
+// keyboard's focus stays where the switch put it)
+document.addEventListener("mace-doc-switch", () => closeMenus(false));
 /* A menu or the options popover opens in the overlay layer (ui.js), so the
  * plot's panel can neither clip nor cover it, right-aligned under its button
  * and kept on screen. Tab past either end closes it and goes on from the button. */
@@ -83,6 +97,12 @@ function float(el, btn) {
   overlayHost().appendChild(el);
   // the button's rect is screen px; the element's width is its own px (the layer's zoom)
   const r = btn.getBoundingClientRect(), z = window.maceZoom.of(el);
+  // taller than the room below the button (the Export menu with its other styles, at a large UI scale): it
+  // stays under the button and scrolls, or above it where there is more room; it never covers its button
+  const below = innerHeight - r.bottom - 8 * z, above = r.top - 8 * z;
+  if (el.offsetHeight * z > below) {
+    Object.assign(el.style, { boxSizing: "border-box", maxHeight: `${Math.floor(Math.max(below, above) / z) - 1}px`, overflowY: "auto" });
+  }
   place(el, { left: r.right - el.offsetWidth * z, right: r.right, top: r.top, bottom: r.bottom }, "bottom", 4);
   el.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
@@ -121,7 +141,7 @@ export function attach(acts, adapter, H) {
     sig = s;
     acts.innerHTML = `${f.logY ? `<button type="button" class="tb-btn-text pk-logy" aria-pressed="false" title="${esc(f.logYTitle || "Logarithmic value axis")}">${esc(f.logYLabel || "Log Y")}</button>` : ""}
     ${own.map((x) => `<button type="button" class="tb-btn-text pk-own" data-own="${esc(x.key)}" title="${esc(x.title || x.label)}">${esc(x.label)}</button>`).join("")}
-    ${f.units ? `<span class="pk-wrap"><button type="button" class="tb-btn-text pk-units" aria-haspopup="menu" aria-expanded="false" title="Units">Units<span class="pk-u"></span> ▾</button></span>` : ""}
+    ${f.units ? `<span class="pk-wrap"><button type="button" class="tb-btn-text pk-units" aria-haspopup="menu" aria-expanded="false" title="Units"><span>Units<span class="pk-u"></span></span> ▾</button></span>` : ""}
     ${f.style && adapter.styleMenu && !cats().length ? `<span class="pk-wrap"><button type="button" class="tb-btn-text pk-style" aria-haspopup="menu" aria-expanded="false" title="Plot style, spin colors and DOS look of this plot">Style ▾</button></span>` : ""}
     ${cats().map((c) => `<span class="pk-wrap"><button type="button" class="tb-btn-text pk-cat ${c.type === "menu" ? "pk-style" : "pk-catpop"}" data-cat="${esc(c.key)}" aria-haspopup="${c.type === "menu" ? "menu" : "dialog"}" aria-expanded="false" title="${esc(c.title || c.label)}">${esc(c.label)} ▾</button></span>`).join("")}
     <span class="pk-wrap"><button type="button" class="tb-btn-text pk-export" aria-haspopup="menu" aria-expanded="false" title="Export the plot or its data">${icon("download")}<span>Export</span> ▾</button></span>
@@ -136,10 +156,10 @@ export function attach(acts, adapter, H) {
     m.className = "pk-menu";
     m.setAttribute("role", "menu");
     m.innerHTML = items.map((it) => it === "-" ? `<div class="pk-sep" role="separator"></div>` : it.head ? `<div class="pk-head${it.group ? " pk-group" : ""}" role="presentation"${it.group ? ` data-group="${esc(it.group)}"` : ""}>${esc(it.head)}</div>` :
-      `<button type="button" role="${it.checked !== undefined ? (it.toggle ? "menuitemcheckbox" : "menuitemradio") : "menuitem"}" data-v="${esc(it.v)}"${it.checked !== undefined ? ` aria-checked="${it.checked}"` : ""}${it.disabled ? ' aria-disabled="true" disabled' : ""}>${esc(it.label)}</button>`).join("");
+      `<button type="button" role="${it.checked !== undefined ? (it.toggle ? "menuitemcheckbox" : "menuitemradio") : "menuitem"}" data-v="${esc(it.v)}"${it.checked !== undefined ? ` aria-checked="${it.checked}"` : ""}${it.disabled ? ' aria-disabled="true" disabled' : ""}${it.title ? ` title="${esc(it.title)}"` : ""}>${esc(it.label)}</button>`).join("");
     float(m, btn);
     btn.setAttribute("aria-expanded", "true");
-    m.close = () => { m.remove(); btn.setAttribute("aria-expanded", "false"); btn.focus(); };
+    m.close = (refocus = true) => { m.remove(); btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); };
     menuOpen = m;
     const btns = [...m.querySelectorAll("button:not([disabled])")];
     (btns.find((b) => b.getAttribute("aria-checked") === "true") || btns[0])?.focus();
@@ -171,13 +191,14 @@ export function attach(acts, adapter, H) {
         .map(([v, t]) => `<option value="${v}"${(o.segments || "continuous") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
       ${f.per ? `<label class="pk-row"><span>Per</span><select data-k="per" aria-label="Energy per">${[["cell", "Cell"], ["atom", "Atom"], ["fu", "Formula unit"]]
         .map(([v, t]) => `<option value="${v}"${o.per === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+      ${f.range && extra ? `<div class="pk-head pk-zoom" role="presentation">Zoom</div>` : ""}
       ${f.range ? `<div class="pk-row pk-range"><span>${esc(ax.x)}</span>${num("x", 0, (o.xr || [])[0])}<span>–</span>${num("x", 1, (o.xr || [])[1])}</div>
         <div class="pk-row pk-range"><span>${esc(ax.y)}</span>${num("y", 0, (o.yr || [])[0])}<span>–</span>${num("y", 1, (o.yr || [])[1])}</div>` : ""}
       ${f.width ? `<label class="pk-row"><span>Line width</span><input type="number" min="0.5" max="6" step="0.5" data-k="width" value="${o.width ?? 1.5}" aria-label="Line width"></label>` : ""}
       <div class="pk-row"><button type="button" class="tb-btn-text" data-act="resetzoom">Reset Zoom</button></div>`;
     float(p, btn);
     btn.setAttribute("aria-expanded", "true");
-    p.close = () => { p.remove(); btn.setAttribute("aria-expanded", "false"); btn.focus(); };
+    p.close = (refocus = true) => { p.remove(); btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); };
     menuOpen = p;
     (p.querySelector("input, select, button"))?.focus();
     p.addEventListener("change", (e) => {
@@ -216,7 +237,7 @@ export function attach(acts, adapter, H) {
     p.innerHTML = adapter.catPop(key).html;
     float(p, btn);
     btn.setAttribute("aria-expanded", "true");
-    p.close = () => { p.remove(); btn.setAttribute("aria-expanded", "false"); btn.focus(); };
+    p.close = (refocus = true) => { p.remove(); btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); };
     menuOpen = p;
     p.querySelector("input, select, button")?.focus();
     const again = (id) => {
@@ -260,9 +281,17 @@ export function attach(acts, adapter, H) {
       const items = [];
       if (f.png) items.push({ v: "png", label: "PNG" });
       if (f.svg) items.push({ v: "svg", label: "SVG" });
+      // one file in another Plot style (the display keeps its own): every style of this plot's family but the one shown
+      const other = (f.png || f.svg) && adapter.styles ? adapter.styles() : [];
+      if (other.length) {
+        items.push({ head: "In Another Style", group: "as" });
+        for (const s of other) for (const fmt of ["png", "svg"]) if (f[fmt]) items.push({ v: `as:${s.id}:${fmt}`, label: `${s.label} ${fmt.toUpperCase()}` });
+        items.push("-");
+      }
       if (f.image && adapter.image) items.push({ v: "image", label: "Image…" });
       if (f.csv) items.push({ v: "csv", label: "CSV" }, { v: "tsv", label: "Copy as TSV" });
-      if (f.pub) items.push("-", { v: "pub", label: "Publication Figure…" });
+      // the figure mace plotting itself writes for this plot (one SVG, no question asked: no "…")
+      if (f.pub) items.push("-", { v: "pub", label: "Publication Figure", title: "The figure mace plotting writes for this plot (SVG), in this plot's style" });
       if (f.cli && adapter.cli) items.push({ v: "cli", label: "Copy CLI Command" });
       menu(b, items, (v) => run(v));
       return;
@@ -288,6 +317,7 @@ export function attach(acts, adapter, H) {
     try {
       if (v === "png") await adapter.png();
       else if (v === "svg") await adapter.svg();
+      else if (v.startsWith("as:")) { const [, id, fmt] = v.split(":"); await adapter.exportStyled(id, fmt); }
       else if (v === "image") await adapter.image();
       else if (v === "pub") await adapter.pub();
       else if (v === "cli") {

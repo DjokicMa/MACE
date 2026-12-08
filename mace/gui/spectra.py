@@ -48,8 +48,13 @@ def _shape(name: str, kind: str, data) -> Dict[str, Any]:
         else:
             label = RAMAN_COLUMNS[j - 1] if j - 1 < len(RAMAN_COLUMNS) else f"column {j + 1}"
         cols[label] = [float(v) for v in np.round(d[:, j], 7)]
+    from mace.plotting.handlers.spectra_api import ZERO_NOTE, zero_columns
     out = {"x": [float(v) for v in np.round(d[:, 0], 5)], "columns": cols, "n_points": int(len(data)),
            "ylabel": "Absorbance" if kind == "ir" else "Raman activity"}
+    # the curves whose every value is zero: when all drawn are, the plot says so (spectra_api.zero_note, the CLI's)
+    zero = set(zero_columns(data))
+    out["zero_columns"] = [label for j, label in zip(range(IR_FIRST if kind == "ir" else 1, d.shape[1]), cols) if j in zero]
+    out["zero_note"] = ZERO_NOTE.format(what="IR" if kind == "ir" else "Raman")
     if kind == "ir":
         out["wavelength_nm"] = [float(v) for v in np.round(d[:, 1], 5)]
     return out

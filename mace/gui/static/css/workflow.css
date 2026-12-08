@@ -26,6 +26,10 @@
 .wfv-item:focus-visible, .wfv-node:focus-visible, .wfv-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .wfv-item-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wfv-item-seq, .wfv-item-sub { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the state chip as wide as its text; the steps that need the user on a line of their own under it */
+.wfv-item > .wfv-badge { justify-self: end; align-self: start; }
+.wfv-item-counts { grid-column: 1 / -1; font-weight: 600; }
+.wfv-item-counts b { font-variant-numeric: tabular-nums; }
 
 /* state badges, counts and step cells share the tones */
 .wfv-badge, .wfv-count { display: inline-flex; align-items: center; gap: 4px; padding: 1px var(--s-2); border-radius: 999px;
@@ -47,10 +51,14 @@
 .wfv-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
 .wfv-title h3 { margin: 0; font-size: var(--fs-lg); }
 .wfv-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-1) var(--s-4); margin: 0; }
-.wfv-meta div { min-width: 0; }
+.wfv-meta > dl { min-width: 0; margin: 0; }
 .wfv-meta dt { font-size: var(--fs-xs); color: var(--text-2); }
 .wfv-meta dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wfv-link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+/* a long plan name ends in an ellipsis inside its column (its path is the tooltip) */
+.wfv-meta dd .wfv-link { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: bottom; }
+.wfv-dbline { margin: 0; }
 .wfv-note { display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--border);
   border-radius: var(--r-md); background: var(--surface); }
 .wfv-note.warn { border-color: var(--warning); }
@@ -77,12 +85,16 @@
 .wfv-att { margin-left: 2px; font-size: var(--fs-xs); color: var(--text-2); }
 .wfv-bar { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
 .wfv-bar > span { display: block; height: 100%; background: currentColor; }
+/* a sampled step's cell: the step, then its frames indented under it */
+.wfv-cell-frames, .wfv-frames { display: flex; flex-direction: column; gap: 2px; }
+.wfv-frames { padding-left: var(--s-3); }
 
 /* the selected step */
 .wfv-node-detail h3 { margin: 0 0 var(--s-2); font-size: var(--fs-md); }
 .wfv-kv { border-collapse: collapse; font-size: var(--fs-sm); }
 .wfv-kv th, .wfv-kv td { padding: 2px var(--s-3) 2px 0; text-align: left; vertical-align: top; }
 .wfv-kv th { color: var(--text-2); font-weight: 500; white-space: nowrap; }
+.wfv-handoff { margin: 0; padding-left: var(--s-3); }
 .wfv-tau { margin: var(--s-3) 0; }
 .wfv-tau h4 { margin: 0 0 var(--s-2); font-size: var(--fs-sm); }
 .wfv-tau p { margin: var(--s-1) 0; }
@@ -98,3 +110,19 @@
 .wfv-wf-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
 .wfv-act-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin: var(--s-2) 0; }
 .wfv-act-row .small { min-width: 0; flex: 1 1 16rem; }
+/* the Cancel dialog's command, under Details */
+.wfv-run-details { margin-top: var(--s-2); }
+.wfv-run-details summary { cursor: pointer; color: var(--text-2); }
+.wfv-run-details code { font: var(--fs-sm) var(--font-mono); overflow-wrap: anywhere; }
+/* the choice among the magnetic orderings of a structure (mace workflow --status, "Orderings:") */
+.wfv-ord { margin: var(--s-3) 0; }
+.wfv-ord h4 { margin: 0 0 var(--s-2); font-size: var(--fs-sm); }
+.wfv-ord-entry { margin: 0 0 var(--s-2); }
+.wfv-ord-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin: 0; }
+.wfv-ord-head { min-width: 0; overflow-wrap: anywhere; }
+.wfv-ord-notes { margin: var(--s-1) 0 0; padding-left: var(--s-3); list-style: none; }
+.wfv-ord-notes li { margin: 2px 0; overflow-wrap: anywhere; }
+.wfv-ord-mark { color: var(--warning); margin-right: var(--s-1); }
+.wfv-ord-mark svg { width: 14px; height: 14px; vertical-align: -2px; }
+.wfv-ord-cmd { padding: 1px var(--s-1); border-radius: var(--r-sm); background: var(--surface-2); font: var(--fs-sm) var(--font-mono); overflow-wrap: anywhere; }
+.wfv-ord-copy { margin-left: var(--s-1); vertical-align: middle; }

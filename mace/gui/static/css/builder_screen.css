@@ -1,0 +1,28 @@
+/* The Screen panel (js/lazy/builder_screen.js; BUILDER BK109, §15.10): the form over one screen run's table, its
+ * model line, and the run's actions. Wider than the 480 px frame (the table's six columns), narrower than the
+ * window; the table scrolls inside its own box, so the panel never scrolls sideways. Tokens only. */
+dialog.builder-dialog.bsc-dlg { width: min(760px, calc(100vw - 32px)); }
+.bsc-acad { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--text-2); }
+.bsc-note { min-height: 0; }
+.bsc-note .mono { font-family: var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.bsc-view { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--border); min-width: 0; }
+.bsc-view[hidden] { display: none; }
+.bsc-h { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.bsc-counts, .bsc-model { margin: 0; font-size: var(--fs-sm); color: var(--text-2); overflow-wrap: anywhere; }
+.bsc-model { color: var(--text); }
+.bsc-scroll { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); min-width: 0; }
+.bsc-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text); }
+.bsc-table th, .bsc-table td { padding: var(--s-1) var(--s-2); text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.bsc-table thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--text-2); font-weight: 600; z-index: 1; }
+.bsc-table .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.bsc-table th.num { font-family: inherit; }
+.bsc-table .mono { font-family: var(--font-mono); }
+.bsc-table tbody tr:hover { background: var(--surface-3); }
+.bsc-table tr.bsc-out td { color: var(--text-3); }
+.bsc-sort { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: right; }
+.bsc-sort:hover, th[aria-sort="ascending"] .bsc-sort, th[aria-sort="descending"] .bsc-sort { color: var(--accent); }
+th[aria-sort="ascending"] .bsc-sort::after { content: " ▲"; }
+th[aria-sort="descending"] .bsc-sort::after { content: " ▼"; }
+.bsc-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.bsc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
+.bsc-acts:empty { display: none; }

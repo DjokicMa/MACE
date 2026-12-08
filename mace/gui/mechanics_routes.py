@@ -1,5 +1,5 @@
 """Routes of Calculation Setup > 4 ELASTIC ... 7 CPHF (elastic/generate), of
-Analysis > Mechanical Properties Results (ELASTCON & co., EOS) and of the
+Analysis > Results (ELASTCON & co., EOS) and of the
 Relaxation Time dialog (transport tau).
 
 GET  elastic/modes                     the modules (QHA included), their manual pages, sub-keywords
@@ -64,10 +64,7 @@ def _gen(handler, body) -> None:
 
 
 def _elastic_module():
-    cd = str(_REPO / "Crystal_d12")
-    if cd not in sys.path:
-        sys.path.insert(0, cd)
-    import d12_calc_elastic
+    from mace.codes.crystal.d12 import d12_calc_elastic
     return d12_calc_elastic
 
 
@@ -192,8 +189,8 @@ def estimate(body) -> Dict[str, Any]:
                                           "m_star": str(body.get("m_star_source") or "given")})
     else:
         dim = int(body.get("dim") or 3)
-        res = dpt.estimate(dim, num("m_star"), num("e1"), num("c"), num("temperature", False) or 300.0,
-                           num("m_other", False),
+        res = dpt.estimate(dim, num("m_star"), num("e1"), num("c"),
+                           num("temperature", False) or dpt.DEFAULT_TEMPERATURE_K, num("m_other", False),
                            {k: str(body.get(f"{k.lower()}_source") or "given") for k in ("m_star", "E1", "C")})
     return {"result": res, "report": dpt.report(res)}
 
@@ -246,8 +243,8 @@ def fit(st, body) -> Dict[str, Any]:
                                           band, dos, inside=st.root)
     sources.update({k: ("given" if v.startswith("given") else v) for k, v in msrc.items()})
     m_other = float(body["m_other"]) if body.get("m_other") not in (None, "") else None
-    res = dpt.estimate(ft["dimensionality"], m, e1, c, float(body.get("temperature") or 300.0), m_other,
-                       sources, carrier=carrier, axis=ft["axis"], m_dos=md)
+    res = dpt.estimate(ft["dimensionality"], m, e1, c, float(body.get("temperature") or dpt.DEFAULT_TEMPERATURE_K),
+                       m_other, sources, carrier=carrier, axis=ft["axis"], m_dos=md)
     res["fit"] = ft
     out = {"result": res, "report": dpt.report(res)}
     if am:
@@ -283,7 +280,10 @@ def fit(st, body) -> Dict[str, Any]:
 def get(handler, route: str, query):
     st = handler.state
     if route == "elastic/modes":
-        return handler._json(modes())
+        # with each module's form (mace.optionform/1, UXR2-SF1 A.5), whose keys are elastic/generate's settings
+        from . import setup as gui_setup
+        meta = modes()
+        return handler._json({**meta, "forms": gui_setup.module_forms(meta)})
     if route == "elastic/analyze":
         p = st.resolve(_q(query, "path", ""))
         if not p.is_file():

@@ -21,8 +21,9 @@ function rememberFolder(p) {
 }
 
 /* Modified documents first: Save All, Don't Save (drafts stay in this
- * browser) or Cancel. Resolves true to go on. */
-export function confirmDirty(H, what) {
+ * browser) or Cancel. Resolves true to go on; else `why`, when given, gets the sentence saying why not. */
+const NOT_SAVED = (e) => `Not opened: the changes could not be saved (${e}). Save or discard them, then Open again.`;
+export function confirmDirty(H, what, why = null) {
   const names = H.dirtyDocs();
   if (!names.length) return Promise.resolve(true);
   return new Promise((resolve) => {
@@ -33,8 +34,14 @@ export function confirmDirty(H, what) {
       foot: `<button class="tb-btn-text" data-r="cancel">Cancel</button><button class="tb-btn-text" data-r="discard">Don't Save</button>` +
         `<button class="tb-btn-text primary" data-r="save">Save All</button>`,
       onClose: async () => {
-        if (choice === "save") { try { await H.saveAll(); } catch (e) { resolve(false); return; } resolve(!H.dirtyDocs().length); }
-        else resolve(choice === "discard");
+        const no = (msg) => { if (why) why(msg); resolve(false); };
+        if (choice === "save") {
+          try { await H.saveAll(); } catch (e) { no(NOT_SAVED(e.message)); return; }
+          const left = H.dirtyDocs();
+          if (!left.length) resolve(true);
+          else no(NOT_SAVED(left.length === 1 ? `${left[0]} was not saved` : `${left.length} documents were not saved`));
+        } else if (choice === "discard") resolve(true);
+        else no("Not opened: this window has unsaved changes. Save or discard them, then Open again.");
       } });
     $$("[data-r]", d).forEach((b) => b.addEventListener("click", () => { choice = b.dataset.r; d.close(); }));
   });
@@ -78,17 +85,28 @@ export async function openFolder(H, startPath) {
       <p class="insp-hint" id="of-trunc" hidden>Only the first 2000 folders are listed.</p>
       <label class="of-paste">Paste a path <input id="of-path" type="text" spellcheck="false" autocomplete="off" placeholder="/path/to/folder"></label>
       <p class="of-error" id="of-error" role="alert" hidden></p>
+      <button class="tb-btn-text" id="of-tasks" type="button" hidden>Tasks</button>
+      <p class="insp-hint" id="of-wait" role="status" hidden></p>
       <p class="insp-hint">Open now: <code id="of-current" class="root-path"></code></p>
       <div id="of-recent-wrap" hidden><h3 class="of-h">Recent folders</h3><ul class="of-recent" id="of-recent"></ul></div>`,
   foot: `<button class="tb-btn-text" data-close-dlg>Cancel</button><button class="tb-btn-text primary" id="of-open">Open</button>` });
   $("[data-close-dlg]", d).addEventListener("click", () => d.close());
   $("#of-current", d).textContent = info.root || "";
-  const showError = (msg) => { const e = $("#of-error", d); e.textContent = msg || ""; e.hidden = !msg; };
+  // every stop says why here, in the dialog (R2-R15); running tasks also get the Tasks button
+  const showError = (msg, tasks = false) => {
+    const e = $("#of-error", d); e.textContent = msg || ""; e.hidden = !msg;
+    $("#of-tasks", d).hidden = !(msg && tasks);
+  };
+  $("#of-tasks", d).addEventListener("click", () => { d.close(); H.run("view.tasks"); });
+  let listError = "";
   async function list(path) {
     showError("");
     try {
       listing = await H.api("folders" + (path ? `?path=${encodeURIComponent(path)}` : ""));
-    } catch (e) { showError(e.message); return; }
+    } catch (e) { listError = e.message; showError(e.message); return; }
+    // the listed folder is the one Open opens (the crumbs show its path): a typed path no longer wins over a pick;
+    // text typed while this listing was on its way is the user's next choice and stays
+    if ($("#of-path", d).value.trim() === String(path || "")) $("#of-path", d).value = "";
     selected = null;
     $("#of-roots", d).innerHTML = listing.roots.map((r) => `<button class="chip" data-root="${H.esc(r.path)}" title="${H.esc(r.path)}">${H.esc(r.label)}</button>`).join("");
     quotaChips(d, H);
@@ -109,6 +127,7 @@ export async function openFolder(H, startPath) {
   d.addEventListener("click", (e) => {
     const r = e.target.closest("[data-root]"), c = e.target.closest("[data-go]"), li = e.target.closest("#of-list li[data-dir]");
     const rec = e.target.closest("[data-of-recent]");
+    if (r || c || li) $("#of-path", d).value = "";
     if (r) list(r.dataset.root);
     else if (c) list(c.dataset.go);
     else if (rec) open(rec.dataset.ofRecent);
@@ -132,17 +151,33 @@ export async function openFolder(H, startPath) {
     $("#of-recent-wrap", d).hidden = false;
     $("#of-recent", d).innerHTML = rec.map((p) => `<li><button class="link" data-of-recent="${H.esc(p)}">${H.esc(p)}</button></li>`).join("");
   }
+  let opening = false;
   async function open(path) {
+    if (opening) return;                 // one request at a time: a second click sends nothing
     showError("");
-    if (!(await confirmDirty(H, "Opening another folder reloads this window."))) return;
+    if (!(await confirmDirty(H, "Opening another folder reloads this window.", (msg) => showError(msg)))) return;
     H.flushDrafts();
+    const btn = $("#of-open", d), wait = $("#of-wait", d);
+    opening = true;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    const slow = setTimeout(() => {
+      wait.textContent = `Waiting for the server to open ${path}...; closing this dialog does not stop it.`;
+      wait.hidden = false;
+    }, 3000);
     let r;
     try { r = await H.api("open-folder", { body: { path } }); }
     catch (e) {
-      if (e.status === 409) {
-        H.toast("Cancel or wait for the running tasks first", "warning", { label: "Tasks", run: () => H.run("view.tasks") });
-      } else showError(e.message);
+      if (e.status === 409) showError(e.message, true);        // the server names the running tasks
+      else if (e.status >= 500) showError(`Not opened: the server failed (${e.message}). Copy Diagnostics has the details.`);
+      else showError(e.message);
       return;
+    } finally {
+      clearTimeout(slow);
+      wait.hidden = true;
+      opening = false;
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
     }
     rememberFolder(r.root);
     H.leave("./");
@@ -150,7 +185,7 @@ export async function openFolder(H, startPath) {
   $("#of-open", d).addEventListener("click", () => {
     const typed = $("#of-path", d).value.trim();
     if (typed && (!listing || typed !== listing.path)) return open(typed);
-    if (!listing) return;
+    if (!listing) return showError(`The folder list did not load (${listError}). Pick a place above or paste a path.`);
     open(selected ? child(selected) : listing.path);
   });
   await list(startPath || info.root);
@@ -204,6 +239,7 @@ export async function tunnel(H) {
   $("[data-close-dlg]", d).addEventListener("click", () => d.close());
   $$("[data-copy]", d).forEach((b) => b.addEventListener("click", () => H.copyText($("#" + b.dataset.copy, d).textContent, "Copied")));
   $("#cn-stop", d).addEventListener("click", () => { d.close(); H.run("file.signOut"); });
+  ($(".dlg-body :is(button, a[href])", d) || d).focus();   // the first control, not the whole dialog (U-214 d)
 }
 
 /* ---------------------------------------------------------------- File ▸ Sign Out and Stop Server… */
@@ -436,7 +472,7 @@ export async function reportProblem(H, text = null, select = false) {
       <p>MACE GUI sends this nowhere: read and edit it, then share it. Paths, file and folder names, tokens, user
         and host names were removed.</p>
       <textarea id="diag-text" spellcheck="false" aria-label="Diagnostics">${H.esc(text || "Collecting…")}</textarea>
-      <p class="insp-hint"><a id="diag-issue" href="${H.esc((H.repoUrl ? H.repoUrl() : "https://github.com/DjokicMa/MACE") + "/issues/new")}"
+      <p class="insp-hint"><a id="diag-issue" style="color: var(--accent)" href="${H.esc((H.repoUrl ? H.repoUrl() : "https://github.com/DjokicMa/MACE") + "/issues/new")}"
         target="_blank" rel="noopener noreferrer">Open an issue on GitHub</a> and paste it there with what you did and what you saw.</p>`,
   foot: `<button class="tb-btn-text" id="diag-save">${H.icon("download")}<span>Save as File</span></button>` +
     `<button class="tb-btn-text primary" id="diag-copy">${H.icon("copy")}<span>Copy</span></button>` });

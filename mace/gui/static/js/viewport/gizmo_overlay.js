@@ -90,6 +90,21 @@ export function haloText(g, text, x, y, color, bg, { align = "center", font = "6
   g.restore();
 }
 
+/** A tool panel sits at the view's bottom right; when it shows and the gizmo's screen box [x0, y0, x1, y1] (the
+ *  view's own px, its labels included) lies under it there and not at the bottom left, it takes the bottom left. The
+ *  place is chosen once each time the panel shows: a pivot or an axis chosen in the panel moves the gizmo, and the
+ *  panel does not jump away from the pointer. */
+export function dockClear(panel, el, box) {
+  if (!panel || panel.hidden || !panel.isConnected || !el || !box || panel.dataset.docked) return;
+  const z = window.maceZoom ? window.maceZoom.of(el) : 1, cr = el.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+  const b = [cr.left + box[0] * z, cr.top + box[1] * z, cr.left + box[2] * z, cr.top + box[3] * z];
+  const here = [pr.left, pr.top, pr.right, pr.bottom], there = [cr.left + cr.right - pr.right, pr.top, cr.left + cr.right - pr.left, pr.bottom];
+  const hit = (r) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1];
+  const left = panel.classList.contains("gz-left");
+  if (left ? !hit(there) : hit(here) && !hit(there)) panel.classList.toggle("gz-left", !left);
+  panel.dataset.docked = "1";
+}
+
 /** A gizmo panel: a title bar with a Hide/Show toggle (kept per tool), the body, and the keys behind "Keys".
  *  Returns the panel element; the caller fills .gz-body. */
 export function gizmoPanel(id, title, help, profile) {
@@ -110,6 +125,8 @@ export function gizmoPanel(id, title, help, profile) {
     btn.title = open ? "Hide the fields" : "Show the fields";
   };
   set(profile.ui(`gizmoPanel.${id}`, "open") !== "closed");
+  // hidden (the tool put away): its place is chosen again when it shows (dockClear)
+  new MutationObserver(() => { if (panel.hidden) delete panel.dataset.docked; }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   btn.addEventListener("click", () => {
     const open = panel.classList.contains("collapsed");
     set(open);

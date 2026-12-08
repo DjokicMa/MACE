@@ -15,6 +15,7 @@ flags, one per task slot.
 from __future__ import annotations
 
 import os
+import pickle
 import signal
 import sys
 import threading
@@ -36,7 +37,7 @@ class JobCanceled(Exception):
     """The task's cancel flag was set; the job stopped at its next check."""
 
 
-def init(progress, cancel, niceness: int = 10, pids=None) -> None:
+def init(progress, cancel, niceness: int = 10, pids=None, server=None) -> None:
     """The pool's initializer: lower priority, one BLAS/OpenMP thread, few
     malloc arenas (spec section 9), and the progress/cancel channels."""
     global _PROGRESS, _CANCEL, _PIDS
@@ -55,7 +56,7 @@ def init(progress, cancel, niceness: int = 10, pids=None) -> None:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
     except (ValueError, OSError):
         pass
-    _exit_with_parent(os.getppid())
+    _exit_with_parent(os.getppid() if server is None else server)
     for k in THREAD_VARS:
         os.environ[k] = "1"
     try:
@@ -79,9 +80,13 @@ def _exit_with_parent(ppid: int) -> None:
     it no time to stop the pool: a daemon thread polls the parent pid (a
     spawn worker holds both ends of its call queue's pipe, so it would never
     see end-of-file). prctl(PR_SET_PDEATHSIG) is not used: it follows the
-    thread that started the worker, and the server's request threads end."""
+    thread that started the worker, and the server's request threads end.
+    ``ppid`` is the server's pid as the pool passed it: a server killed before
+    this worker's start was already gone here, and the worker ends at once."""
     if ppid <= 1:
         return
+    if os.getppid() != ppid:
+        os._exit(0)
 
     def watch():
         while True:
@@ -116,10 +121,18 @@ def check(slot: int) -> None:
 
 
 class Ctx:
-    """What a job function gets: its slot's progress and cancel check."""
+    """What a job function gets: its slot's progress and cancel check, and ``work_dir``, where a job keeps its work
+    files while it runs (Packmol's): the job's own folder when its payload names one (a Builder job's ``out``),
+    else the folder ``mace gui`` runs in."""
 
-    def __init__(self, slot: int):
+    def __init__(self, slot: int, work_dir: Any = None):
         self.slot = slot
+        self._work_dir = work_dir
+
+    @property
+    def work_dir(self) -> str:
+        own = self._work_dir
+        return str(own) if own and os.path.isdir(str(own)) else os.getcwd()
 
     def progress(self, fraction: float, message: str = "", force: bool = False) -> None:
         report(self.slot, fraction, message, force)
@@ -249,10 +262,33 @@ def _burn(ctx: Ctx, seconds: float = 1.0, **_):
     return {"pid": os.getpid(), "cpu": time.process_time()}
 
 
+class _TwoArgError(RuntimeError):
+    """Test hook: an error class that cannot be rebuilt from its pickled args (two required arguments)."""
+
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+def _refuse(ctx: Ctx, **_):
+    """Test hook: a job that refuses (the Builder's refusals are raised in the worker)."""
+    from mace.core.refusal import Refusal, RefusedError
+    raise RefusedError([Refusal("the test job is refused on purpose", category="input")])
+
+
+def _unpicklable(ctx: Ctx, **_):
+    raise _TwoArgError("test", "the test job's two-argument error")
+
+
+def _exit(ctx: Ctx, **_):
+    """Test hook: the worker process exits in the middle of the job."""
+    os._exit(3)
+
+
 JOBS: Dict[str, Callable] = {"sleep": _sleep, "probe": _probe, "freq.parse": _freq, "out.meta": _out_meta,
                              "out.track": _out_track, "properties.compute": _props_compute}
 if os.environ.get("MACE_GUI_TEST_HOOKS") == "1":
-    JOBS["test.burn"] = _burn
+    JOBS.update({"test.burn": _burn, "test.refuse": _refuse, "test.unpicklable": _unpicklable, "test.exit": _exit})
 # jobs that must never run twice: never resubmitted after a broken pool (all pure today)
 NOT_IDEMPOTENT: set = set()
 
@@ -273,12 +309,15 @@ def run(kind: str, payload: Dict[str, Any], slot: int):
             fn = _orbitals(kind.split(".", 1)[1])
         elif kind == "calc.run":                       # the Calculators panel (mace calc)
             from .calc_routes import run_job as fn
+        elif kind.startswith("builder."):              # the Builder: builder.run.<kind>, .setup.<tool>, .job.<kind>
+            from .builder_routes import pool_job
+            fn = pool_job(kind)
         else:
             raise ValueError(f"unknown pool job {kind!r}")
     _LAST.pop(slot, None)
     if _PIDS is not None and 0 <= slot < len(_PIDS):
         _PIDS[slot] = os.getpid()
-    ctx = Ctx(slot)
+    ctx = Ctx(slot, (payload or {}).get("out"))
     try:
         return fn(ctx, **(payload or {}))
     except JobCanceled:
@@ -286,4 +325,22 @@ def run(kind: str, payload: Dict[str, Any], slot: int):
     except Exception as exc:
         # the traceback text travels with it (the Tasks panel's Details)
         exc.mace_traceback = traceback.format_exc()
+        if not _round_trips(exc):
+            # the server could not unpickle it, and concurrent.futures would break the whole pool over it
+            # (BUILDER_UX_AUDIT.md S1): send its text as a plain error instead
+            err = WorkerError(f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__)
+            err.mace_traceback = exc.mace_traceback
+            raise err from None
         raise
+
+
+class WorkerError(RuntimeError):
+    """A job's exception that would not survive the trip back to the server, as its text."""
+
+
+def _round_trips(exc: BaseException) -> bool:
+    try:
+        pickle.loads(pickle.dumps(exc))
+        return True
+    except Exception:  # boundary: any error of a job's own exception class while pickling or rebuilding it
+        return False

@@ -14,9 +14,9 @@ with ``mace/`` (or a working directory inside the checkout) on a child's
   HPCC the module system puts its Python bundles on ``PYTHONPATH``, and the
   children need the same packages as the server.
 * ``clean_sys_path`` does the same for a pool worker's ``sys.path`` (the
-  spawn start method copies the server's): the checkout root and the folders
-  the server added for the CLI's modules (``Crystal_d12``, ``Crystal_d3``)
-  stay, since the worker's jobs import from them.
+  spawn start method copies the server's): the checkout root, which the
+  worker's jobs import from (``mace.codes.crystal.d12`` and ``.d3`` included),
+  and every other absolute entry stay.
 * ``neutral_cwd`` is a working directory outside the checkout for children
   that do not need a particular one.
 
@@ -68,7 +68,7 @@ def clean_pythonpath(value: Optional[str], pkg: str = MACE_PKG) -> Optional[str]
 def clean_sys_path(paths: Iterable[str], pkg: str = MACE_PKG) -> List[str]:
     """A worker's sys.path: without ``mace/`` or any folder below it and
     without relative entries; everything else (the checkout root, which the
-    worker imports from, Crystal_d12, ...) stays."""
+    worker imports from, ...) stays."""
     out: List[str] = []
     for p in paths:
         if not p or not os.path.isabs(p):

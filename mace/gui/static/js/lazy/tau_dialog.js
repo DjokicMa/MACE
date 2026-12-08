@@ -41,7 +41,7 @@ export async function open(H, opts = {}) {
           <label for="tau-mo" data-show="2">m* across (mₑ)</label><input id="tau-mo" type="number" step="any" class="field" data-k="m_other" data-show="2" placeholder="2D: the in-plane mass across transport (default m*)">
           <label for="tau-e1">E1 (eV)</label><input id="tau-e1" type="number" step="any" class="field" data-k="e1" placeholder="deformation potential">
           <label for="tau-c" data-k="c-label">C (GPa)</label><input id="tau-c" type="number" step="any" class="field" data-k="c" placeholder="elastic constant along transport">
-          <label for="tau-t">T (K)</label><input id="tau-t" type="number" step="any" class="field" data-k="temperature" value="300">
+          <label for="tau-t">T (K)</label><input id="tau-t" type="number" step="any" class="field" data-k="temperature" value="298.15">
           <label>Instead</label><span class="mx-inline"><label class="mx-check"><input type="checkbox" data-k="use-mob"> From a mobility</label>
             <input type="number" step="any" class="field" data-k="mobility" placeholder="cm²/(V s)" disabled></span>
         </div>
@@ -60,7 +60,7 @@ export async function open(H, opts = {}) {
           <label for="tau-fmo">m* across (2D)</label><input id="tau-fmo" type="number" step="any" class="field" data-k="f_m_other">
           <label for="tau-cf">C from ELASTCON</label><input id="tau-cf" class="field" data-k="c_from" spellcheck="false" placeholder="optional 3D: relaxed-ion C_ii of an ELASTCON output">
           <label for="tau-fe1">E1 override (eV)</label><input id="tau-fe1" type="number" step="any" class="field" data-k="f_e1">
-          <label for="tau-ft">T (K)</label><input id="tau-ft" type="number" step="any" class="field" data-k="f_temperature" value="300">
+          <label for="tau-ft">T (K)</label><input id="tau-ft" type="number" step="any" class="field" data-k="f_temperature" value="298.15">
           <label></label><label class="mx-check"><input type="checkbox" data-k="save"> Save the result as tau_&lt;carrier&gt;_&lt;axis&gt;.json next to the outputs</label>
         </div>
         <div class="mx-actions"><button class="tb-btn-text primary" data-act="fit">Fit E1 and C, Compute τ</button><button class="tb-btn-text" data-act="copy-fit">Copy</button>

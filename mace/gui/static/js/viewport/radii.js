@@ -1,8 +1,8 @@
-/* Atom radii for Settings › Viewport › Radii (B7, 1.1.6). The spheres are drawn at Atom scale × the
+/* Atom radii for Settings › Viewport › Radii (B7, 1.1.6). The spheres are drawn at Atom size × the
  * element's radius from the chosen set; app.js installs the set as 3Dmol's radius table (GLModel.vdwRadii,
  * which every view and the clipping and picking code read), so one switch reaches them all.
  *
- * - atomic: VESTA's atomic radii (its elements.ini). Atom scale 0.4 then draws VESTA's ball-and-stick
+ * - atomic: VESTA's atomic radii (its elements.ini). Atom size 0.4 then draws VESTA's ball-and-stick
  *   rule, 40 % of the atomic radius (T9).
  * - covalent: Cordero et al. 2008, as ase.data.covalent_radii (geom/core.js COVALENT, the bond table's).
  * - ionic: Shannon (1976) effective ionic radii, six-coordinate, of each element's commonest ion; an
@@ -57,6 +57,6 @@ export function table(set, vdw0) {
   return out;
 }
 
-/** Atom scale's factor for a set: with bonds, VESTA's rule (scale × radius) for atomic, covalent and ionic;
+/** Atom size's factor for a set: with bonds, VESTA's rule (scale × radius) for atomic, covalent and ionic;
  *  × 0.7 for van der Waals (the 0.28 × vdW the classic views always drew); without bonds × 1.357 more. */
 export const factor = (set, bonds) => (set === "vdw" ? 0.7 : 1) * (bonds ? 1 : 0.95 / 0.7);

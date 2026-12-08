@@ -1,7 +1,7 @@
 /* Build › Symmetrize… (spec §2.5, plan T7): the space group spglib finds at
  * 13 tolerances from 1e-5 to 0.1 Å (the stops where it changes in bold);
  * picking one previews the refined structure as ghosts, with arrows from
- * each atom to where it goes and the largest and RMS shift. Accept (Enter)
+ * each atom to where it goes and the largest and RMS shift. Apply (Enter)
  * is one undo step "Symmetrize at 1e-3 Å"; Cancel (Esc) leaves none. */
 import { openBuilder, fmtN, stemOf } from "./builder_util.js";
 
@@ -13,13 +13,13 @@ export function open(H, opts = {}) {
   const S = H.shell();
   return openBuilder(H, {
     id: "symmetrize", title: "Symmetrize", route: "build/symmetrize", defaultResult: "inplace", primary: "Create",
-    primaryInPlace: "Accept",
+    primaryInPlace: "Apply",
     render(host, api) {
       const cur = api.ed ? api.ed.symprec : 1e-3;
       k = STOPS.reduce((best, t, i) => (Math.abs(Math.log(t / cur)) < Math.abs(Math.log(STOPS[best] / cur)) ? i : best), 0);
       host.innerHTML = `<label class="bld-row"><span>Tolerance</span><input type="range" class="bld-slider" min="0" max="${STOPS.length - 1}" step="1" value="${k}" data-k="tol" aria-label="Tolerance"></label>
         <div class="bld-row"><span></span><b class="num" data-k="tolv"></b></div>
-        <div class="bld-row" style="align-items:start"><span>Group at each stop</span><ul class="bld-list" role="listbox" aria-label="Group at each tolerance" data-k="sweep"><li class="bld-empty">Asking spglib…</li></ul></div>`;
+        <div class="bld-row" style="align-items:start"><span>Group at each stop</span><ul class="bld-list" role="listbox" aria-label="Group at each tolerance" data-k="sweep"><li class="bld-empty" role="option" aria-disabled="true">Asking spglib…</li></ul></div>`;
       host.querySelector('[data-k="tol"]').addEventListener("input", (e) => { k = Number(e.target.value); paint(host); });
       host.querySelector('[data-k="sweep"]').addEventListener("click", (e) => {
         const li = e.target.closest("[data-i]"); if (!li) return;

@@ -97,6 +97,12 @@ def run_job(ctx=None, structure=None, spec=None, mlip_lease=None, **_):
     atoms = structio.atoms_from_payload(structure)
     if structure.get("source_path"):          # a model that takes a charge and spin reads them from the file
         atoms.info["source_path"] = structure["source_path"]
+    if spec.get("dimensionality_vacuum_A") is None:
+        # the GUI's vacuum rule (Settings › structure.dimVacuum), recorded in the report as mace calc's
+        from mace.core.dimensionality import DIM_VACUUM_A
+        from . import settings as gui_settings
+        v = gui_settings.load().get("structure.dimVacuum")
+        spec = dict(spec, dimensionality_vacuum_A=DIM_VACUUM_A if v is None else float(v))
     s = base.CalcSpec(**spec)
     if mlip_lease is not None:
         s.options = dict(s.options or {}, _lease=mlip_lease)
@@ -114,7 +120,8 @@ def run_job(ctx=None, structure=None, spec=None, mlip_lease=None, **_):
 # ---------------------------------------------------------------- routes
 
 _NUM = {"fmax": float, "steps": int, "displacement": float, "temperature": float, "timestep": float,
-        "md_steps": int, "friction": float, "pressure": float, "interval": int, "time_limit": float, "threads": int}
+        "md_steps": int, "friction": float, "pressure": float, "taut": float, "taup": float, "interval": int,
+        "time_limit": float, "threads": int}
 _BOOL = ("relax_cell", "keep_symmetry")
 _STR = {"optimizer": ("fire", "bfgs", "lbfgs"), "ensemble": ("nve", "nvt", "npt")}
 _OPTIONS = {"kpts", "kpoint_density", "skf_dir", "engine", "charges", "cutoff", "charge_centers", "eqeq_method",

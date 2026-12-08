@@ -12,6 +12,8 @@ import * as K from "../kpath.js";
 import { createBZ } from "../bz_view.js";
 import * as CF from "./charge.js";
 import * as MOD from "./modules.js";
+import * as TIER from "./section_tier.js";
+import * as SFORM from "./schema_form.js";
 
 const css = loadCss(import.meta.url, "../../css/setup.css");
 let S = null, U = null;               // the shell API and its UI helpers (esc, icon, toast, dialog)
@@ -20,6 +22,44 @@ const states = new Map();             // doc id -> setup state
 const timers = new Map();
 let running = null;                   // {docId, task} of the run in flight
 const AUTO_MS = 600;
+// CRYSTAL's Advanced rows (rounds 69 Q1 and 70; FIX-W20 T1): a setting the CLI asks in its main flow stays Basic
+// (SCF max cycles, Fermi smearing and its width by round 69 Q1; the DFT grid, NUMDERIV, the BAND and DOSS rows); a
+// setting it asks only past its advanced gate or after a Custom choice is Advanced: FMIXING, PPAN and the SCF
+// records (mace convert's "use these default advanced settings?", opt2d12's "modify settings"), Symmetry handling
+// (round 70 Q2; the symmetry gate), TRANSPORT's own spacing and NEWK IS and ORBITALS' custom IS. Layout only: the
+// CLI and the deck are untouched. Charged system and Spin-orbit coupling (no CLI question) have their own lists.
+const CRYSTAL_ADVANCED = new Set(["fmixing", "ppan", "scf_method", "levshift", "levshift_values", "spinlock",
+  "symmetry", "transport_k_spacing", "transport_is", "orbitals_is", "guessp_restart", "dispersion_form", "gcp", "fixed_atoms",
+  // the rows for the CLI's own questions past a gate or a non-default answer (CRY-SET1a; setup.py CLI_ROWS, tier "adv")
+  "scf_direct", "histdiis", "histdiis_size", "memory_sizes", "biposize", "exchsize", "maxtradius_set", "maxtradius",
+  "atom_writing", "validate_symmetry", "trigonal_axes", "nonstandard_setting", "cif_setting", "origin_choice", "rejoin_margin",
+  "low_dim_symmetry", "point_group", "rod_group", "freq_rod_group", "freq_modes",
+  "ir_spectrum",
+  "raman_spectrum", "spectral_range", "freq_min", "freq_max", "spectrum_step", "broadening", "fwhm", "ramanexp",
+  "laser_wavelength", "raman_temperature", "temperature_range", "temperature_points", "temperature_min",
+  "temperature_max", "supercell_custom", "supercell_n1", "supercell_n2", "supercell_n3", "supercell_method",
+  "expansion_x", "expansion_y", "expansion_z", "interphess", "interphess_l1", "interphess_l2", "interphess_l3",
+  "interphess_print", "polar", "phonon_bands", "phonon_points", "phonon_path_method", "phonon_band_path",
+  "phonon_path_format", "phonon_crystal_system", "phonon_path_template", "phonon_mixed_segments", "phonon_k_density",
+  "phonon_shrink", "phonon_segment_points", "phonon_dos", "phonon_dos_type", "phonon_dos_max", "phonon_dos_bins",
+  "phonon_dos_projected", "ins", "ins_max", "ins_bins", "spectrum_bins", "ins_weighting", "ins_type", "raman",
+  "relocal", "cphf_maxcycle", "cphf_tolerance", "thermo", "atom_projected_modes", "zero_point_energy",
+  "mode_tracking", "freq_restart", "checkpoint_interval", "parallel_displacements", "eckart", "anharmonic",
+  "anharm_symmetry", "anharm_grid", "isotopes", "freq_print", "mode_following", "freq_symmetry", "transport_t_min",
+  "transport_t_max", "transport_t_step", "transport_mu_options", "transport_mu_lo", "transport_mu_hi",
+  "transport_mu_step", "transport_e_min", "transport_e_max", "transport_e_step", "transport_tau",
+  "transport_smearing", "transport_smear_width", "transport_smear_type", "nonperiodic_range", "nonperiodic_scale",
+  "bipolar_tolerance", "potential_mode", "derivative_order", "charge_density",
+  // COOP's range, points and NPOL (its quantity and interactions are Basic)
+  "coop_range", "coop_first_band", "coop_last_band", "coop_window_lo", "coop_window_hi", "coop_points", "coop_npol",
+  // XFAC's cell, B, density and XRDSPEC (its reflections and wavelength are Basic)
+  "xfac_cell", "xfac_b", "xfac_density", "xfac_xrdspec",
+  // SPOLBP's NEWK mesh (its reference is Basic)
+  "spolbp_mesh", "spolbp_newk"]);
+const TIER_CODE = "crystal";
+// the codes Setup can show (setup/codes, asked once per document path): the default alone unless the development fakes
+// are registered, and then nothing here changes; every code's form is drawn by schema_form.js (CRYSTAL's too, UXR2-SF2)
+let codes = null, codesAsked = false, codesFor = "", SF = SFORM, CS = null;
 
 export async function init(shell, ui) {
   S = shell; U = ui;
@@ -63,6 +103,9 @@ function stateFor(d) {
     const mode = mo.mode === "follow" ? "opt2d12" : "cif2d12";
     st = M.newState(mode, (schema.default_calc || {})[mode] || (ct[mode] || ["OPT"])[0]);
   }
+  st.code = codeDraft(d);             // another code than the default: {name, calc_type, method, ensemble, values}
+  // another code's finished run: its own code's follow-up pane (mace convert --code <code> <run>)
+  if (mo.mode === "code-follow" && !st.code) st.code = { name: mo.code, calc_type: null, method: null, ensemble: null, values: {}, form: null, error: null };
   states.set(d.id, st);
   return st;
 }
@@ -110,13 +153,16 @@ function schedule(d, preview = null, delay = null) {
 
 async function run(d, preview) {
   const st = stateFor(d);
-  if (!st || guardFor(d, st) || MOD.isModule(st.calc)) return null;
+  if (!st || guardFor(d, st) || MOD.isModule(st.calc) || nonDefaultCode(st)) return null;
   const { source, name } = await sourceFor(d, st);
   const body = M.request(st, source, d.id, preview);
   if (name) body.name = name;
   // Settings' Functional and Basis set (this session > the folder's mace-folder.toml > yours): the
   // CLI's defaults for a deck without a parent (a follow-up keeps its parent's)
-  if (st.mode !== "opt2d3") body.defaults = { functional: S.setting("functional") || "", basis_set: S.setting("basisSet") || "" };
+  if (st.mode !== "opt2d3") body.defaults = { functional: S.setting("functional") || "", basis_set: S.setting("basisSet") || "", rejoin: S.setting("rejoin") || "", rejoin_margin: String(S.setting("rejoinMargin") ?? "") };
+  // where each of those defaults comes from (A.1 (h)): the server writes "Default X · this folder" on its row
+  const ds = st.mode === "cif2d12" ? defaultSources() : null;
+  if (ds) body.default_sources = ds;
   // the charged-system switches (Charged system, or the defect builder's charge hint), as the CLI takes them
   if (chargeFlags(st)) body.flags = chargeFlags(st);
   const mine = { docId: d.id, t: performance.now(), preview };
@@ -135,10 +181,17 @@ async function run(d, preview) {
     st.busy = null;
     if (MOD.isModule(st.calc)) return null;         // 4-7 or Phonopy was picked meanwhile: no opt2d12 deck
     st.result = r;
+    st.pendingKeys = null;
+    // an answer this calculation's menu does not list (SP's Loose SCF tolerances kept for a FREQ): the server left it
+    // out, and so does the pane, with the toast a change of calculation type gives
+    const gone = (r.dropped_answers || []).filter((g) => g.id in st.answers);
+    if (gone.length) {
+      for (const g of gone) delete st.answers[g.id];
+      S.toast(`Reset for ${calcText(st.calc)}: ${gone.map((g) => `${g.label} (${g.value} is not offered here)`).join(", ")}.`, "info");
+    }
     st.jsonText = r.json_text;
     st.error = null;
     if (st.pos >= 0 && st.history[st.pos]) st.history[st.pos].jsonText = r.json_text;
-    if (!st.defaultsSha && !Object.keys(st.answers).length && !Object.keys(st.patches).length && st.hand === null) st.defaultsSha = r.json_sha256;
     if (preview) { st.previewSha = r.json_sha256; st.stale = false; S.setupDeck(d, r, mine.explicit); }
     else st.stale = st.previewSha !== r.json_sha256;
     problems(d, r);
@@ -175,6 +228,8 @@ function problems(d, r) {
 /* ---------------------------------------------------------------- edits */
 function edit(d, field, value, mergeKey = null) {
   const st = stateFor(d);
+  // a Method type change drops the functional (CRT-UX M8): the server's default inside the new type applies
+  if (field.id === "method" && String(st.answers.method ?? field.value) !== String(value)) delete st.answers.functional;
   const label = M.applyEdit(st, field, value);
   M.record(st, label, mergeKey);
   persist(d, st);
@@ -192,6 +247,226 @@ function bulk(d, label, fn, toastText) {
   return before;
 }
 
+/** The Settings sources of the defaults a new deck takes from Settings (this folder's mace-folder.toml, yours, this
+ * session), as setup/run's default_sources; null when none is set there. */
+const SETTING_OF = { functional: "functional", basis_set: "basisSet", rejoin: "rejoin", rejoin_margin: "rejoinMargin" };
+function defaultSources() {
+  if (!S.settingSource) return null;
+  const out = {};
+  for (const [id, sk] of Object.entries(SETTING_OF)) {
+    const v = S.setting(sk);
+    if (v === undefined || v === null || v === "") continue;
+    const where = S.settingSource(sk);
+    if (["folder", "user", "session"].includes(where)) out[id] = where;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/* ---------------------------------------------------------------- CRYSTAL's rows (UXR2-SF2 A.1)
+ * The run's form document (result.optionform, setup.py to_optionform: one field per row of result.form, the Charged
+ * system switches and the Spin-orbit coupling keys) drawn by schema_form.js, as every other code's form: 1 Structure
+ * holds its Structure section, 2 Settings the rest (the calculation is the grid of buttons, not a row). A change goes
+ * back into the answers, patches and flags the legacy rows wrote (model.js applyValues), so what is posted and the
+ * deck it previews stay what they were. */
+const STRUCTURE_SEC = "structure";
+function cryForm(d, st, host, part) {
+  const r = st.result, doc = r && r.optionform;
+  if (!doc || !Array.isArray(doc.fields)) return false;
+  const mine = (f) => f.key !== "calc_type" && (f.section === STRUCTURE_SEC) === (part === "structure");
+  // the tiers CRYSTAL's rows had (CRYSTAL_ADVANCED: the CLI's flow, round 69 T1/T4) beside the document's own
+  const fields = doc.fields.filter(mine).map((f) => (CRYSTAL_ADVANCED.has(f.key) && !f.advanced ? { ...f, advanced: true } : f));
+  const used = new Set(fields.map((f) => f.section));
+  // a section with nothing to set here keeps its note (Spin-orbit coupling outside a single point)
+  const sections = (doc.sections || []).filter((s) => used.has(s.id) || (part !== "structure" && s.note));
+  if (!fields.length && !sections.length) return false;
+  mapFolds(doc.sections || []);
+  const values = M.valuesOf(r, st.answers, st.patches, st.flags, !!st.chargeOn);
+  SF.render(host, { ...doc, fields, sections }, values, (next) => cryChange(d, st, next),
+    { tiers: true, numbers: true, unitsAfter: true, defaultLine: "all", tierKey: TIER_CODE,
+      // SPOLBP's Reference structure: Choose… offers the outputs the server lists (U-027: a wavefunction beside them)
+      files: (key) => (key === "spolbp_reference" ? r.reference_candidates || [] : null) });
+  host.addEventListener("input", (e) => cryInput(d, st, e));
+  host.addEventListener("change", (e) => { const t = e.target; if (t && t.dataset && t.dataset.charge) chargeChange(d, st, t); });
+  if (part !== "structure") foldSections(host, TIER_CODE);
+  decorate(d, st, host);
+  return true;
+}
+
+/** A change in CRYSTAL's form: the keys whose value differs from what the state holds, written back as the legacy rows
+ * did (one history entry, one CLI run); the Charged system switch alone posts nothing. A value typed in a text field
+ * was taken while typing (cryInput), so its change event finds nothing new. */
+function cryChange(d, st, next) {
+  const r = st.result;
+  if (!r) return;
+  const was = M.valuesOf(r, st.answers, st.patches, st.flags, !!st.chargeOn);
+  const doc = r.optionform || { fields: [] };
+  const grayed = new Set(doc.fields.filter((f) => typeof f.grayed === "string").map((f) => f.key));
+  const keys = [...new Set([...Object.keys(was), ...Object.keys(next)])]
+    .filter((k) => !grayed.has(k) && JSON.stringify(was[k]) !== JSON.stringify(next[k]));
+  if (!keys.length) return;
+  const changed = Object.fromEntries(keys.map((k) => [k, next[k]]));
+  // option 3 of the basis set (your own folder): the folder is picked first, the list keeps its value until then
+  const basis = (r.form || []).find((f) => f.id === "basis_set");
+  if ("basis_set" in changed && basis && (basis.options || []).some((o) => o.custom && o.head === changed.basis_set && o.head !== basis.value)) {
+    pickBasisFolder(d, st, basis);
+    render();
+    return;
+  }
+  // a Method type change drops the functional (CRT-UX M8): the server's default inside the new type applies
+  const method = (r.form || []).find((f) => f.id === "method");
+  if ("method" in changed && method && String(st.answers.method ?? method.value) !== String(changed.method)) delete st.answers.functional;
+  const labels = M.applyValues(st, r, changed, CF.withValue);
+  if (!labels.length) { render(); return; }               // Charged system turned on: its switches show, nothing posted
+  st.pendingKeys = new Set(keys);
+  M.record(st, labels.join("; "));
+  persist(d, st);
+  schedule(d);
+}
+
+/** Magnetic order's actions under its rows (setup/magnetic.js, MAG-SPEC §4.4), one entry of the form's history each:
+ * "Flip selected" (and its command) multiplies the starting moment of each selected magnetic atom by −1, after the
+ * warning of a row whose equivalent atoms the selection splits; "Edit as Custom" sets Custom with the pattern shown
+ * now, one row per magnetic atom, when that pattern sits on the opened cell. */
+const NOT_ON_CELL = "This ordering needs a larger cell than the open structure, so it cannot be edited as Custom here.";
+async function magneticAction(d, st, { kind }) {
+  const r = st && st.result, rowOf = (id) => r && (r.form || []).find((x) => x.id === id);
+  const moments = rowOf("magnetic.moments"), order = rowOf("magnetic.order");
+  const field = r && r.optionform && (r.optionform.fields || []).find((x) => x.key === "magnetic.moments");
+  if (!moments || !order || !field) return;
+  const mag = await import("./magnetic.js");
+  if (kind === "custom") {
+    const p = mag.currentPattern(d), s = S.structureOf(d);
+    const SP = await import("../viewport/spin_pattern.js");
+    const on = p && s ? SP.onAtoms(p, s) : null;
+    if (!on || !on.length) { S.toast(NOT_ON_CELL, "info"); return; }
+    // each magnetic atom's starting moment (the sites of the answer the pattern came from) with the pattern's sign
+    const size = new Map();
+    for (const row of p.sizes || []) for (const a of row.atoms) size.set(a, row.moment);
+    const map = Object.fromEntries(on.map(([i, sign]) => [String(i + 1), sign * (size.get(i + 1) || 1)]));
+    M.applyEdit(st, order, "custom");
+    // Custom sets its moments on this cell or a supercell: a searched cell goes (form.py cell_under_custom)
+    const cell = rowOf("magnetic.cell");
+    if (cell && ["2x", "4x"].includes(String(st.answers["magnetic.cell"]))) M.applyEdit(st, cell, null);
+    M.applyEdit(st, moments, map);
+    M.record(st, `Edit as Custom: ${p.id}`);
+    persist(d, st);
+    schedule(d);
+    return;
+  }
+  const values = M.valuesOf(r, st.answers, st.patches, st.flags, !!st.chargeOn);
+  const now = values["magnetic.moments"] || (field.default && field.default.value) || {};
+  const answer = mag.answerNow(), atoms = mag.selected();
+  let plan = mag.flipPlan(now, atoms, answer);
+  if (plan.state === "none") { S.toast(plan.reason, "info"); return; }
+  if (plan.state === "split") {
+    const t = field.texts || {};
+    const body = String(t.T2 || "").replace("{G}", plan.G).replace("{n}", String(plan.n)).replace("{El}", plan.element);
+    const ok = await S.confirm({ title: "Flip Spin of Selected Atoms", body, yes: t.T2_button || "Set separately", no: "Cancel" });
+    if (!ok) return;
+    plan = mag.flipPlan(now, atoms, answer, { split: true });
+  }
+  M.applyEdit(st, moments, plan.next);
+  M.record(st, `Flip spin: ${plan.names.join(", ")}`);
+  persist(d, st);
+  schedule(d);
+}
+
+/** A Starting spins select (--atomspin, drawn by charge.js under the Charged system section): given, changed or
+ * removed (one history entry, one CLI run). */
+function chargeChange(d, st, t) {
+  const def = (schema.charge_flags || []).find((x) => x.id === t.dataset.charge);
+  if (!def) return;
+  const v = CF.valueOf(def, t);
+  if (JSON.stringify(v ?? "") === JSON.stringify((st.flags || {})[def.id] ?? "")) return;
+  const said = v !== undefined && typeof v === "object" ? CF.argsText([def], { [def.id]: v }) : `${def.switch} ${v}`;
+  bulk(d, v === undefined ? `${def.switch} removed` : said, (s) => { s.flags = CF.withValue(s.flags, def.id, v); });
+}
+
+/** Typing in a row's text field (an answer or a settings-file row): one history entry per field within 1 s, one CLI
+ * run 600 ms after the last key, as the legacy rows ran it. */
+function cryInput(d, st, e) {
+  const t = e.target, x = t && t.closest && t.closest(".sf-field");
+  if (!x || t.tagName !== "INPUT" || t.type === "checkbox" || t.disabled || !t.hasAttribute("data-part")) return;
+  const row = st.result && (st.result.form || []).find((f) => f.id === x.dataset.key);
+  if (!row) return;
+  const v = t.value.trim();
+  const label = M.applyEdit(st, row, v === "" ? null : v);
+  M.record(st, label, `field:${row.id}`);
+  persist(d, st);
+  x.classList.add("pending");
+  st.pendingKeys = new Set([...(st.pendingKeys || []), row.id]);
+  st.stale = true;
+  st.pendingRun = true;
+  clearTimeout(timers.get(d.id));
+  timers.set(d.id, setTimeout(() => { st.pendingRun = false; run(d, S.setting("setupAutoPreview") !== false); }, AUTO_MS));
+  paintFooter();
+}
+
+/** The pane's own lines on the drawn rows: a row waiting for its run (.pending, A.1 (a)), the CLI's question as the
+ * label's tooltip (f), the help line, the field's note and the deck's mesh, the basis set's element coverage and its Choose… (d), the
+ * k-point mesh's automatic mesh as its placeholder, and the SOC section's metal warning, "Use <smear>" and the CLI's
+ * SOC notes. */
+function decorate(d, st, host) {
+  const r = st.result, doc = r.optionform, rowOf = (id) => (r.form || []).find((f) => f.id === id);
+  const at = (key) => host.querySelector(`.sf-field[data-key="${CSS.escape(key)}"]`);
+  for (const k of st.pendingKeys || []) { const x = at(k); if (x) x.classList.add("pending"); }
+  // a section's note over its rows (the Charged system's, U-014 a): the renderer draws one only in an empty section
+  for (const sec of doc.sections || []) {
+    const h = sec.note && host.querySelector(`.sf-sec[data-sec="${CSS.escape(sec.id)}"]:not(.sf-sec-note) > .sf-sec-h`);
+    if (h) h.insertAdjacentHTML("afterend", `<p class="sf-meta sf-note">${esc(sec.note)}</p>`);
+  }
+  for (const f of doc.fields) {
+    const x = at(f.key);
+    if (!x) continue;
+    const row = rowOf(f.key), lab = x.querySelector(":scope > label");
+    if (row && row.question && lab) {
+      const q = `Asked by ${M.MODES[st.mode]}: ${row.question.replace(/\s*\[[^\]]*\]\s*:?\s*$|\s*\(default[^)]*\)\s*:?\s*$|:\s*$/, "")}`;
+      lab.title = lab.title ? `${lab.title} · ${q}` : q;
+    }
+    // the help line stays in sight under the default line, as CRYSTAL's rows had it (the renderer's label title too)
+    const meta = x.querySelector(":scope > .sf-meta");
+    // a charged-system switch's command-line flag is in the label's tooltip only (U-014 c)
+    const seen = f.help && f.key.startsWith("charge.") ? f.help.split(" · Command line: ")[0] : f.help;
+    if (seen && !f.grayed) (meta || lab).insertAdjacentHTML("afterend", `<p class="sf-meta sf-fnote sf-help">${esc(seen)}</p>`);
+    const note = [f.note, f.key === "k_mesh" && st.mode === "cif2d12" && r.shrink ? `The deck: SHRINK ${r.shrink}` : ""].filter(Boolean).join(". ");
+    if (note) x.insertAdjacentHTML("beforeend", `<p class="sf-meta sf-fnote">${esc(note)}</p>`);
+    if (f.key === "k_mesh" && row && row.auto_mesh) { const i = x.querySelector(".sf-ctl input"); if (i) i.placeholder = row.auto_mesh; }
+    if (f.key === "basis_set" && row) x.querySelector(".sf-ctl").insertAdjacentHTML("beforeend", coverage(d, row) + basisChoose(row));
+  }
+  const soc = r.soc || {}, sc = schema.soc || {};
+  const smear = at("smear");
+  if (smear && !smear.hidden) {
+    const v = M.socValue(st, soc.base || {}, "smear"), sug = sc.metal_smear;
+    if (sug !== undefined && String(v) !== String(sug)) {
+      smear.querySelector(".sf-ctl").insertAdjacentHTML("beforeend",
+        `<button type="button" class="tb-btn-text sm${soc.metal ? " primary" : ""}" data-soc-use="smear">Use ${esc(sug)}</button>`);
+    }
+    // the CLI's evidence that the parent is a metal (opt2d12 reads the .out): SMEAR is suggested more strongly
+    if (soc.metal) smear.insertAdjacentHTML("beforebegin", `<p class="su-warnline su-soc-metal" id="su-soc-metal">${icon("triangle-alert")}<span>The parent looks metallic: ${esc(soc.metal)}</span></p>`);
+  }
+  // Starting spins (--atomspin, one list per element or CIF site) stay charge.js's rows, under the Charged system section
+  const csec = host.querySelector('.sf-sec[data-sec="charged"]');
+  const spins = csec ? (schema.charge_flags || []).filter((x) => x.id === "atomspin" && (!x.modes || x.modes.includes(st.mode))) : [];
+  if (spins.length) csec.insertAdjacentHTML("beforeend", `<div class="su-rows su-charge">${CF.rowsHtml(spins, st.flags, { esc, prefix: "su-cf", sites: r.site_labels })}</div>`);
+  const notes = socNotes(st, r, soc);
+  const sec = host.querySelector(`.sf-sec[data-sec="soc"]`);
+  if (notes && sec) sec.appendChild(notes);
+}
+
+/** CRYSTAL's sections were remembered shut by their names ("Method"); they fold by "crystal|<section id>" now, as
+ * another code's: a stored name of a section of this form is taken over (once: the name is dropped). */
+function mapFolds(sections) {
+  const shut = new Set(profile.ui("setupCollapsed", []) || []);
+  let moved = false;
+  for (const s of sections) {
+    if (!shut.has(s.label)) continue;
+    shut.delete(s.label);
+    shut.add(`${TIER_CODE}|${s.id}`);
+    moved = true;
+  }
+  if (moved) profile.setUi("setupCollapsed", [...shut]);
+}
+
 /* ---------------------------------------------------------------- render */
 function el(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 
@@ -200,17 +475,66 @@ function render() {
   subject = subjectDoc();
   const d = subject;
   const st = stateFor(d);
+  // with the document's CIF, setup/codes runs each other code's dimensionality check on its structure (a code that
+  // cannot set it up is offered:false with its reason and caption); asked again when the document changes
+  const cpath = (d && codePath(d)) || "";
+  if (!codesAsked || codesFor !== cpath) {
+    codesAsked = true; codesFor = cpath;
+    S.api(cpath ? `setup/codes?path=${encodeURIComponent(cpath)}` : "setup/codes")
+      .then((r) => { if (codesFor !== cpath) return; const again = !codes || JSON.stringify(codes) !== JSON.stringify(r); codes = r; if (r.codes.length > 1 && again) render(); }, () => {});
+  }
+  if (codes && codes.codes.length > 1) applyPending(d, st);
+  const many = !!(st && codes && codes.codes.length > 1);
+  const other = many && st.code && st.code.name !== codes.default ? st.code : null;
+  // the default code after another code's finished run: what mace next offers there (setup/codes' kinds)
+  const cross = many && !other && codes.parent && codes.parent !== codes.default ? codeRowOf(codes.default) : null;
   const focus = rememberFocus();
   root.innerHTML = "";
   // Expand all / Collapse all once the form has its sections (View › Inspector Sections has the keys)
   const allBtn = (act, cmd, ic, label) => `<button type="button" class="icon-btn sm" data-act="${act}" data-tip="${label}" data-tip-cmd="${cmd}" aria-label="${label}">${icon(ic)}</button>`;
-  const acts = st && st.result ? `<span class="su-head-acts" role="group" aria-label="Setup sections">${allBtn("expandAll", "view.expandSections", "chevrons-up-down", "Expand All Sections")}` +
+  const acts = st && (other ? other.form : st.result) ? `<span class="su-head-acts" role="group" aria-label="Setup sections">${allBtn("expandAll", "view.expandSections", "chevrons-up-down", "Expand All Sections")}` +
     `${allBtn("collapseAll", "view.collapseSections", "chevrons-down-up", "Collapse All Sections")}</span>` : "";
-  const mod = st && MOD.isModule(st.calc) ? MOD.MODULES[st.calc] : null;
-  const chip = mod ? esc(mod.cmd) : st ? `${esc(st.mode)} · ${esc(M.MODES[st.mode])}` : "";
-  root.appendChild(el(`<header class="su-head"><h2 class="su-title">Calculation Setup</h2>${st ? `<span class="su-chip" title="The CLI command that makes this deck">${chip}</span>` : ""}${mod ? "" : acts}</header>`));
+  const mod = st && !other && MOD.isModule(st.calc) ? MOD.MODULES[st.calc] : null;
+  // another code: its name and the CLI command its pane runs, as CRYSTAL's "<mode> · mace convert"
+  const chip = other ? `${esc(codeLabel(other.name))} · mace convert` : cross ? `${esc(codeLabel(codes.default))} · mace next`
+    : mod ? esc(mod.cmd) : st ? `${esc(st.mode)} · ${esc(M.MODES[st.mode])}` : "";
+  root.appendChild(el(`<header class="su-head"><h2 class="su-title">Calculation Setup</h2>${st ? `<span class="su-chip" title="${other ? "The code this calculation is for" : "The CLI command that makes this deck"}">${chip}</span>` : ""}${mod ? "" : acts}</header>`));
   const body = el(`<div class="su-body"></div>`);
   root.appendChild(body);
+  if (many) { body.appendChild(codeRow(d, st)); fitCode(body); }
+  // the Code row's hook (code_switch.js codeRowExtra: What This Build Runs…), drawn again with the row on each change
+  if (many) { const x = body.querySelector("#su-code-row > .code-row-extra"), c = body.querySelector("#su-code-name").value, p = codePath(d) || ""; import("./code_switch.js").then((m) => m.codeRowExtra(x, c, { path: p, api: (u) => S.api(u) }), () => {}); }
+  if (other) {
+    // another code's pane (code_switch.js: its form, command and launch) in place of steps 1-3 and the footer
+    if (other.error) body.appendChild(el(`<p class="su-warnline" role="alert">${icon("triangle-alert")}<span>${esc(other.error)}</span></p>`));
+    if (!CS) {
+      body.appendChild(el(`<p class="su-note"><span>Loading the form…</span></p>`));
+      import("./code_switch.js").then((m) => { CS = m; render(); }, (e) => { other.error = e.message; render(); });
+    } else {
+      const path = codePath(d);
+      if (other.form && other.formPath !== path) askForm(d, st);     // saved or edited since: the form again
+      CS.pane(body, d, other, { S, esc, icon, el, path, src: codeSrc(d), groups: (schema.calc_groups && schema.calc_groups.groups) || [],
+        form: (host, part) => codeForm(d, st, host, part), ask: () => askForm(d, st), pick: (axis, v) => codeAxis(d, st, axis, v), render,
+        foot: (bar) => root.appendChild(bar), next: (codeRowOf(other.name) || {}).kinds || null });
+    }
+    restoreFocus(focus);
+    lastRender = performance.now();
+    return;
+  }
+  if (cross) {
+    // its kinds (grayed with mace next's reasons), the hand-off rows and the deck mace next writes (code_switch.js
+    // nextPane: setup/next/form and setup/next/write, F456-207)
+    if (!CS) {
+      body.appendChild(el(`<p class="su-note"><span>Loading the form…</span></p>`));
+      import("./code_switch.js").then((m) => { CS = m; render(); }, () => {});
+    } else {
+      CS.nextPane(body, st, cross, { S, esc, icon, el, d, path: codePath(d), src: codeSrc(d), groups: (schema.calc_groups && schema.calc_groups.groups) || [],
+        run: codes.run, parent: codeLabel(codes.parent), text: calcText, render, foot: (bar) => root.appendChild(bar) });
+    }
+    restoreFocus(focus);
+    lastRender = performance.now();
+    return;
+  }
   body.appendChild(step1(d, st));
   if (mod) {
     // 4 ELASTIC ... 7 CPHF and Phonopy: their own form and command (modules.js), no opt2d12 footer
@@ -224,6 +548,7 @@ function render() {
     body.appendChild(step2(d, st));
     body.appendChild(step3(d, st));
     root.appendChild(footer(d, st));
+    SF.fitLists(body);                    // CRYSTAL's form lists, measured once they are in the page
   }
   restoreFocus(focus);
   lastRender = performance.now();
@@ -231,15 +556,18 @@ function render() {
 
 /* A re-render keeps the focused control focused (by id, or by what it is: a calc
  * button, an action, a section head), so keys like Mod+Z keep reaching the panel. */
-const FOCUS_KEYS = ["data-calc", "data-act", "data-reset", "data-hist", "data-soc-reset", "data-soc-use"];
+const FOCUS_KEYS = ["data-calc", "data-act", "data-hist", "data-soc-use"];
 function rememberFocus() {
   const a = document.activeElement;
   const scroll = root.querySelector(".su-body") ? root.querySelector(".su-body").scrollTop : 0;
   if (!a || !root.contains(a)) return { scroll, none: true };
+  // the Code row's "What this build runs…": drawn after the row (code_switch.js codeRowExtra), which gives it the
+  // focus back; never the chosen calculation in its place
+  if (a.classList.contains("code-feat-btn")) return { scroll, none: true };
   const attr = FOCUS_KEYS.find((k) => a.hasAttribute(k));
-  const sec = a.classList.contains("su-sec-h") ? a.parentElement.dataset.sec : null;
+  const sec = a.classList.contains("su-sec-h") ? a.closest(".su-sec").dataset.sec : null;
   return { id: a.id, start: a.selectionStart, end: a.selectionEnd, scroll,
-    sel: attr ? `[${attr}="${CSS.escape(a.getAttribute(attr))}"]` : sec ? `.su-sec[data-sec="${CSS.escape(sec)}"] > .su-sec-h` : null };
+    sel: attr ? `[${attr}="${CSS.escape(a.getAttribute(attr))}"]` : sec ? `.su-sec[data-sec="${CSS.escape(sec)}"] .su-sec-h` : null };
 }
 function restoreFocus(f) {
   const b = root.querySelector(".su-body");
@@ -250,16 +578,273 @@ function restoreFocus(f) {
   if (e) { e.focus({ preventScroll: true }); if (f.start !== undefined && e.setSelectionRange) try { e.setSelectionRange(f.start, f.end); } catch (x) { /* not text */ } }
 }
 
+/* ---------------------------------------------------------------- another code (setup/codes, setup/form) */
+const codeLabel = (name) => ((codes && codes.codes.find((c) => c.name === name)) || {}).label || name;
+const codeRowOf = (name) => (codes && codes.codes.find((c) => c.name === name)) || null;
+/** mace next offers `kind` of code `name` after the document's run (setup/codes' kinds; true without a run) */
+const nextOk = (name, kind) => {
+  const k = ((codeRowOf(name) || {}).kinds || []).find((x) => x.kind === kind);
+  return !k || k.offered;
+};
+const codeKey = (d) => `${draftKey(d)}.code`;
+
+/** The code a document's Setup was left on (this browser only, beside its draft); null for the default. */
+function codeDraft(d) {
+  try {
+    const c = JSON.parse(localStorage.getItem(codeKey(d)) || "null");  // ls-key: mace.gui.setup.
+    if (!c || typeof c.name !== "string") return null;
+    return { name: c.name, calc_type: c.calc_type || null, method: c.method || null, ensemble: c.ensemble || null,
+      values: c.values && typeof c.values === "object" ? c.values : {}, form: null, error: null, switched: c.switched === true };
+  } catch (e) { return null; }
+}
+
+// `switched` is kept with the draft: a document closed before the first answer after a Code pick reopens with the
+// previous code's carried values, and that answer (its first after the reopen) drops what this code does not offer
+function saveCode(d, st) {
+  try {
+    const c = st.code;
+    if (!c) localStorage.removeItem(codeKey(d));  // ls-key: mace.gui.setup.
+    else localStorage.setItem(codeKey(d), JSON.stringify({ name: c.name, calc_type: c.calc_type, method: c.method, ensemble: c.ensemble, values: c.values, switched: !!c.switched }));  // ls-key: mace.gui.setup.
+  } catch (e) { /* full or private */ }
+}
+
+/** The Code row (only when setup/codes lists more than one code): one select, the default first (a finished run's
+ * own code first, named as mace next names it, " (the parent's code)"); with the rows'
+ * `category_label` (UX-5) one optgroup per category in the listed order, each code by its product name and its scope
+ * (` · periodic` / ` · molecular`; a code with both shows neither); no numbers (README rule 10). A code that cannot
+ * run here is disabled with its caption, the full reason as its title. */
+function codeRow(d, st) {
+  const cur = st.code ? st.code.name : codes.default;
+  const top = codes.parent || codes.default;
+  const list = [...codes.codes].sort((a, b) => (b.name === top) - (a.name === top));
+  const why = (c) => (!c.offered ? c.reason : c.name !== codes.default && c.schema !== "optionspec" ? `${c.label} keeps its own Setup` : "");
+  const scope = (c) => {
+    const s = Array.isArray(c.scope) ? c.scope : c.scope ? [c.scope] : [];
+    return s.length === 1 ? ` · ${s[0]}` : "";
+  };
+  const opt = (c) => {
+    const reason = why(c), label = (c.product_name || c.label || c.name) + scope(c) + (c.parent ? codes.parent_tag || "" : "");
+    return `<option value="${esc(c.name)}"${c.name === cur ? " selected" : ""}${reason ? ` disabled title="${esc(reason)}"` : ""}>${esc(reason ? `${label} (${c.short || reason})` : label)}</option>`;
+  };
+  let items;
+  if (list.some((c) => c.category_label)) {
+    const cats = [];
+    for (const c of list) { const k = c.category_label || ""; if (!cats.includes(k)) cats.push(k); }
+    items = cats.map((k) => {
+      const inner = list.filter((c) => (c.category_label || "") === k).map(opt).join("");
+      return k ? `<optgroup label="${esc(k)}">${inner}</optgroup>` : inner;
+    }).join("");
+  } else items = list.map(opt).join("");
+  return el(`<section class="su-step su-code" aria-label="Code"><div class="su-code-row" id="su-code-row"><label for="su-code-name">Code</label><select id="su-code-name" data-code="name">${items}</select><span class="code-row-extra"></span></div></section>`);
+}
+
+/** The Code select drawn whole (as schema_form.js's lists): when its longest entry is wider than the control column,
+ * the select goes under its label at the row's full width ("sf-wide"), measured in its own font; again on a resize. */
+let fitCtx = null, fitWidth = -1;
+function fitCode(body) {
+  const row = body.querySelector(".su-code-row"), s = row && row.querySelector("select");
+  if (!s || !s.options.length) return;
+  requestAnimationFrame(() => {
+    if (!row.isConnected) return;
+    fitCtx = fitCtx || document.createElement("canvas").getContext("2d");
+    const cs = getComputedStyle(s);
+    fitCtx.font = cs.font;
+    const pad = 28 + ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce((t, k) => t + (parseFloat(cs[k]) || 0), 0);
+    const need = Math.max(...[...s.options].map((o) => fitCtx.measureText(o.text).width)) + pad;
+    const label = row.classList.contains("sf-wide") ? 140 : ((row.querySelector("label") || {}).offsetWidth || 132) + 8;
+    row.classList.toggle("sf-wide", need > row.clientWidth - label + 1);
+  });
+  if (fitWidth < 0 && typeof ResizeObserver === "function") {
+    fitWidth = root.clientWidth;
+    new ResizeObserver(() => { if (root.isConnected && root.clientWidth !== fitWidth) { fitWidth = root.clientWidth; const b = root.querySelector(".su-body"); if (b) fitCode(b); } }).observe(root);
+  }
+}
+
+/** The file line of another code's 1 Structure (CRYSTAL's step 1 line). Its chip is the file's kind; a .log, which
+ * only its content tells apart (a LAMMPS log and a CRYSTAL output share the suffix), is named by the code its file
+ * details name: "LAMMPS log", never the role it opened as. */
+function codeSrc(d) {
+  if (!d) return null;
+  const path = d.path || d.srcPath || "";
+  const name = (path || d.title || "").split("/").pop(), dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+  const G = globalThis.MACE, det = (path && G && G.state && G.state.details && G.state.details[path]) || null;
+  let kind = d.fileKind || "cif", chip = kind === "out" ? "out" : kind.toUpperCase();
+  if (det && det.code && (kind === "log" || kind === "joblog")) {
+    kind = "log";
+    chip = `${codeLabel(det.code)} ${name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "log"}`;
+  }
+  return el(`<div class="su-src"><span class="kb ${esc(kind)}">${esc(chip)}</span>
+    <span class="su-name" title="${esc(path || d.title)}">${esc(name)}</span><span class="muted">${esc(dir)}</span></div>`);
+}
+
+
+/** Another code's form: setup/form's answer drawn by schema_form.js into `host` (asked when missing); `part`:
+ * "structure" (1 Structure) or "settings" (2 Settings). */
+function codeForm(d, st, host, part) {
+  const c = st.code;
+  if (!c.form) {
+    if (part === "structure") return;
+    host.appendChild(el(`<p class="su-note"><span>${c.error ? "No form" : "Loading the form…"}</span></p>`));
+    if (!c.error) askForm(d, st);
+    return;
+  }
+  const f = CS.formPart(c.form, part);   // code_switch.js: the one form function (the Workflow dialog's too)
+  if (!f) return;
+  const s = S.structureOf(d) || {};
+  const species = Array.isArray(s.symbols) ? [...new Set(s.symbols)] : null;
+  SF.render(host, f, c.values, (values) => { c.values = values; saveCode(d, st); askForm(d, st); }, {
+    species,
+    // the force-field row posts the axis as the Code row's menus did (UX-4a §1.7); a display question is never recorded
+    onAxis: (axis, value) => { if (!String(axis).startsWith("display:")) codeAxis(d, st, axis, value); },
+  });
+  if (part !== "structure") foldSections(host, c.name);
+}
+
+/** CRYSTAL's section header control on another code's sections (UX-4b §1.1): the title becomes a button with the
+ * chevron that opens or shuts its section, remembered in the profile as CRYSTAL's are (ui.setupCollapsed, the entry
+ * "<code>|<section id>"). schema_form.js redraws its host on some picks, so the control is put back after each draw. */
+function foldSections(host, code) {
+  const put = () => {
+    const shut = new Set(profile.ui("setupCollapsed", []) || []);
+    for (const sec of host.querySelectorAll(".sf-sec[data-sec]")) {
+      const h4 = sec.querySelector(":scope > .sf-sec-h > h4");
+      if (!h4 || h4.querySelector(".su-fold")) continue;
+      const open = !shut.has(`${code}|${sec.dataset.sec}`);
+      sec.classList.toggle("su-folded", !open);
+      h4.innerHTML = `<button type="button" class="su-fold" aria-expanded="${open}">${icon("chevron-down")}<span>${esc(h4.textContent)}</span></button>`;
+    }
+  };
+  put();
+  new MutationObserver(put).observe(host, { childList: true });
+  host.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".su-fold");
+    if (!b || !host.contains(b)) return;
+    const sec = b.closest(".sf-sec"), open = sec.classList.contains("su-folded");
+    // Alt- or Shift-click opens or shuts every section of the form the way this one goes, as CRYSTAL's headers do
+    const all = e.altKey || e.shiftKey ? [...host.querySelectorAll(".sf-sec[data-sec]")].filter((x) => x.querySelector(".su-fold")) : [sec];
+    const shut = new Set(profile.ui("setupCollapsed", []) || []);
+    for (const x of all) {
+      const k = `${code}|${x.dataset.sec}`;
+      if (open) shut.delete(k); else shut.add(k);
+      x.classList.toggle("su-folded", !open);
+      x.querySelector(".su-fold").setAttribute("aria-expanded", String(open));
+    }
+    profile.setUi("setupCollapsed", [...shut]);
+  });
+}
+
+/** A pick on an axis of another code (the calculation grid, the Ensemble list, the force-field row). */
+function codeAxis(d, st, key, v) {
+  if (!st.code) return;
+  st.code[key] = v === "" ? null : v;
+  if (key === "calc_type") st.code.ensemble = null;
+  st.code.cmd = null;
+  askForm(d, st);
+  saveCode(d, st);
+  render();
+}
+
+/** Setup with `code` picked for the document in front (UX-5's Calculation › Code ›): `S.run("calc.setup", {code})`
+ * reaches this through the panel's API; a code the Code row would gray says why and changes nothing. */
+let pendingCode = null;
+export function openWithCode(code) {
+  pendingCode = code;
+  if (root && root.isConnected) render();
+  return true;
+}
+function applyPending(d, st) {
+  if (!pendingCode || !st || !codes) return;
+  const name = pendingCode;
+  pendingCode = null;
+  const row = codes.codes.find((c) => c.name === name);
+  if (!row) { S.toast(`No code ${name}`, "info"); return; }
+  if (name !== codes.default && (!row.offered || row.schema !== "optionspec")) {
+    S.toast(`${row.product_name || row.label}: ${row.offered ? `${row.label} keeps its own Setup` : row.reason}`, "info");
+    return;
+  }
+  if ((st.code ? st.code.name : codes.default) === name) return;
+  codePick(d, st, { dataset: { code: "name" }, value: name });
+}
+
+/** The document's CIF on disk when the pane may read it: Setup's own rule (model.js modeOf), so an edited or
+ * unsaved structure, or another kind of file, sends none and the server answers its "Save the structure as a
+ * CIF first" note; another code's finished run (or its input) sends its path (the follow-up's source), and so does
+ * a CRYSTAL output (another code's source, and what setup/codes lists mace next's offers for). */
+function codePath(d) {
+  const mo = M.modeOf(d, info(d));
+  if (mo.mode === "code-follow" || (mo.mode === "follow" && mo.out)) return mo.path;
+  return mo.mode === "cif2d12" && mo.source === "path" && d.path ? d.path : null;
+}
+
+/** POST setup/form for the document's code, axes and values; the first offered calculation and ensemble are
+ * taken when none is chosen yet (one more request), and the method mace convert writes without a method flag
+ * (subject.default_method), once the calculation is known, else the first offered. */
+function askForm(d, st) {
+  const c = st.code, mine = (c.asked = (c.asked || 0) + 1);
+  const pbc = (S.structureOf(d) || {}).pbc;
+  // a CIF on disk: the server reads it (the detected dimensionality unless one is picked); else the open cell's
+  const path = codePath(d);
+  c.formPath = path;
+  const selection = { code: c.name, calc_type: c.calc_type, method: c.method, ensemble: c.ensemble,
+    dimensionality: c.dimensionality ?? (path ? null : Array.isArray(pbc) ? pbc.filter(Boolean).length : null) };
+  S.api("setup/form", { body: { selection, values: c.values, host: "setup", path, qe_functional: S.setting("qeFunctional") || "", lammps_force_field: S.setting("lammpsForceField") || "", rejoin: S.setting("rejoin") || "", rejoin_margin: String(S.setting("rejoinMargin") ?? "") } }).then((r) => {
+    // an answer for a document closed meanwhile writes nothing (its Setup draft could otherwise come back)
+    if (st.code !== c || c.asked !== mine || states.get(d.id) !== st) return;
+    c.form = r;
+    c.error = null;
+    const subj = r.subject || {}, axes = subj.axes || {};
+    let again = false;
+    if (c.switched) {
+      // the first form after a Code pick: what the previous code had and this one does not offer is dropped, and
+      // takes this code's default below (a method or calculation it does offer stays)
+      c.switched = false;
+      for (const key of ["calc_type", "method", "ensemble"]) {
+        if (c[key] && !(axes[key] || []).some((x) => x.offered && x.value === c[key])) { c[key] = null; again = true; }
+      }
+    }
+    // the calculation and the ensemble start on the first offered; no method axis is sent you did not set (UX-4b
+    // §1.1): the form resolves subject.default_method, the method mace convert writes without a method flag
+    for (const key of ["calc_type", "ensemble"]) {
+      if (c[key]) continue;
+      const first = (axes[key] || []).find((x) => x.offered && (key !== "calc_type" || nextOk(c.name, x.value)));
+      if (first) { c[key] = first.value; again = true; }
+    }
+    saveCode(d, st);
+    if (again) askForm(d, st);
+    render();
+  }, (e) => {
+    if (st.code !== c || c.asked !== mine || states.get(d.id) !== st) return;
+    c.error = e.message;
+    render();
+  });
+}
+
+/** A pick in the Code row: the default code shows its own pane again (its state is kept); another code
+ * keeps the calculation and method chosen so far when it offers them, else takes its own default (askForm). */
+function codePick(d, st, t) {
+  const key = t.dataset.code, v = t.value || null;
+  if (key === "name") {
+    const was = st.code;
+    st.code = v === codes.default ? null : { name: v, calc_type: was ? was.calc_type : null, method: was ? was.method : null,
+      ensemble: null, values: {}, form: null, error: null, switched: true };
+  } else if (st.code) {
+    codeAxis(d, st, key, v || "");
+    return;
+  }
+  saveCode(d, st);
+  render();
+}
+
 function step1(d, st) {
   const s = el(`<section class="su-step" aria-label="Structure"><h3 id="su-s1"><span class="num">1</span>Structure</h3></section>`);
-  if (!d) {
-    s.appendChild(el(`<div class="su-empty"><p>Open a CIF, a CRYSTAL output (.out) or a .d12 deck to set up a calculation.</p>
-      <button class="tb-btn-text" data-cmd="file.open">${icon("folder-open")}<span>Open…</span><kbd>${esc(S.shortcut("file.open"))}</kbd></button></div>`));
+  const mo = d ? M.modeOf(d, info(d)) : { mode: null };
+  // nothing that holds a structure (the pane beside Workflows, Jobs or Batch): nothing to save, no button (U-013)
+  if (!d || (!mo.mode && !S.structureOf(d))) {
+    s.appendChild(el(`<div class="su-empty"><p>Open a structure, a finished output or an input to set up a calculation.</p></div>`));
     return s;
   }
-  const mo = M.modeOf(d, info(d));
   if (!mo.mode) {
-    s.appendChild(el(`<div class="su-empty"><p>A deck needs a CIF (a new calculation), a CRYSTAL .out or a .d12 deck in the folder (a follow-up). Save this structure as CIF?</p>
+    s.appendChild(el(`<div class="su-empty"><p>A new calculation needs this structure as a CIF. Save it as CIF?</p>
       <button class="tb-btn-text" data-act="saveAsCif">${icon("save")}<span>Save As CIF…</span></button></div>`));
     return s;
   }
@@ -295,6 +880,12 @@ function step1(d, st) {
     s.appendChild(el(`<div class="su-hintline">${icon("zap")}<span>From the defect builder: net charge ${charge > 0 ? "+" : ""}${esc(charge)}</span>
       <button class="tb-btn-text" data-act="${on ? "chargeOff" : "chargeOn"}">${on ? "Applied · Undo" : "Apply"}</button></div>`));
   }
+  // the Structure rows of the CLI's questions (Dimensionality, Symmetry handling) sit here, under the file (UX-4b §1.1),
+  // with the section's Basic / Advanced switch on the step's header, as another code's Structure section
+  if (st && st.result) {
+    const host = el(`<div class="su-form su-form-structure"></div>`);
+    if (cryForm(d, st, host, "structure")) { s.classList.add("su-cry-s1"); s.appendChild(host); }
+  }
   return s;
 }
 
@@ -308,7 +899,9 @@ function parentLine(d, st, name) {
   const how = deck ? "mace opt2d12 --d12-file" : st.mode === "opt2d3" ? "mace opt2d3 -i" : "mace opt2d12 --out-file";
   const p = st.result && st.result.parent;
   const warn = p && p.warning ? `<p class="su-warnline su-parent-warn" role="note">${icon("triangle-alert")}<span>${esc(p.name)}: ${esc(p.warning)}. The deck is the CLI's (${esc(how)}).</span></p>` : "";
-  return el(`<div class="su-parentbox"><p class="su-note su-parent">${icon("info")}<span>${what} (${esc(how)}); fields marked “from parent .${deck ? "d12" : "out"}” keep its values.</span></p>${warn}</div>`);
+  // the rows the parent's values fill say so on their default line ("· parent deck", "· parent output")
+  const src = (st.result && st.result.parent_source) || (deck ? "parent deck" : "parent output");
+  return el(`<div class="su-parentbox"><p class="su-note su-parent">${icon("info")}<span>${what} (${esc(how)}); rows whose default reads “· ${esc(src)}” keep its values.</span></p>${warn}</div>`);
 }
 
 /** What Setup's gate (setup/model.js calcBlocked) reads of this document. */
@@ -332,7 +925,7 @@ function calcSegment(d, st) {
     (t.n ? ` data-n="${t.n}"` : "") +
     (refused[t.calc] ? ` aria-disabled="true" title="${esc(refused[t.calc])}" aria-describedby="${whyId(t.calc)}"`
       : MOD.isModule(t.calc) ? ` title="${esc(MOD.MODULES[t.calc].title)}"` : ` title="${esc(t.label)}"`) +
-    `>${esc(t.calc === "CHARGE+POTENTIAL" ? "CHG+POT" : MOD.isModule(t.calc) ? MOD.MODULES[t.calc].label : t.calc)}</button>`;
+    `>${esc(calcText(t.calc))}</button>`;
   // two groups as the Calculation menu has them, in rows of three equal segments: the runs (opt2d12, and
   // Phonopy's displaced supercells) above the properties of a run's wavefunction (opt2d3)
   const TITLE = { regular: "A new run from this file (mace convert or mace opt2d12; ELASTIC ... PHONOPY: mace opt2d12 --calc-type)",
@@ -345,15 +938,51 @@ function calcSegment(d, st) {
   }).join("") + "</div>" + why;
 }
 
-/** Pick calculation type c: the CLI mode that writes it, a fresh form, one undo step. */
+/** A calculation type's name on CRYSTAL's grid buttons (CHG+POT, a module's own label). */
+const calcText = (c) => (c === "CHARGE+POTENTIAL" ? "CHG+POT" : MOD.isModule(c) ? MOD.MODULES[c].label : c);
+
+/** Pick calculation type c: the CLI mode that writes it, the settings that still apply, one undo step. */
 function choose(d, st, c) {
-  const was = st.calc;
+  const was = st.calc, mode0 = st.mode;
   st.calc = c;
   if (st.mode !== "cif2d12") st.mode = M.followMode(c, schema.calc_types);
-  st.answers = {}; st.patches = {}; st.hand = null; st.result = null;
+  const mode1 = st.mode, dropped = [];
+  // The answers are an answer script over the CLI's questions (gui/setup.py answer_rules): another mode starts
+  // fresh. Otherwise a field's answer stays when the schema asks that field in this mode and calculation, and a
+  // patch when its entry applies here and it is not a spin-orbit key (CRYSTAL23 refuses a spin-orbit
+  // optimization); an Other questions answer (q:<question>) matches any prompt, so it goes. The calculation's
+  // own answer (calc_type) is this click.
+  if (mode1 !== mode0) { st.answers = {}; st.patches = {}; }
+  else {
+    const asks = (e) => !!e && (e.modes || []).includes(mode1) && (!e.calcs || e.calcs.includes(c));
+    const answers = {}, patches = {};
+    let other = 0, soc = false;
+    for (const [k, v] of Object.entries(st.answers)) {
+      if (k.startsWith("q:")) { other += 1; continue; }
+      if (k === "calc_type") continue;
+      // Magnetic order's rows (setup.py magnetic_fields, not in the schema) apply to every calculation of a new deck
+      if (k.startsWith("magnetic.")) { answers[k] = v; continue; }
+      const f = (schema.fields || []).find((x) => x.id === k);
+      if (asks(f)) answers[k] = v; else dropped.push(f ? f.label : k);
+    }
+    for (const [k, v] of Object.entries(st.patches)) {
+      const p = (schema.patch_fields || {})[k];
+      if (p && p.kind === "soc") soc = true;
+      else if (asks(p)) patches[k] = v;
+      else dropped.push(p && p.label ? p.label : k);
+    }
+    if (soc) dropped.push("Spin-orbit coupling");
+    if (other) dropped.push(`${other} answer${other === 1 ? "" : "s"} under Other questions`);
+    st.answers = answers; st.patches = patches;
+  }
+  st.hand = null; st.result = null;
   M.record(st, `Calculation ${was} → ${c}`);
   persist(d, st);
   schedule(d, null, 0);
+  if (dropped.length) {
+    const more = dropped.length > 4 ? ` and ${dropped.length - 4} more` : "";
+    S.toast(`Reset for ${calcText(c)}: ${dropped.slice(0, 4).join(", ")}${more}.`, "info", { label: "Undo", run: () => api.undo() });
+  }
 }
 
 function step2(d, st) {
@@ -368,27 +997,18 @@ function step2(d, st) {
   if (r.save_blocked) {
     s.appendChild(el(`<div class="su-refused" role="alert">${icon("circle-alert")}<p>${esc(r.save_blocked)}</p></div>`));
   }
-  // opt2d12 starts from the parent's settings; opt2d3's defaults are its own (Enter-through)
-  const fol = st.mode === "opt2d12";
-  if (st.mode === "cif2d12" && r.shrink) {
-    s.appendChild(el(`<div class="su-ro"><span class="su-ro-l">k-point mesh</span><span class="su-ro-v mono">auto from the cell: SHRINK ${esc(r.shrink)}</span>
-      <span class="su-ro-h">convert works the mesh out from each cell; it has no setting for it</span></div>`));
+  // a run with no form (a hand-written settings file) shows the deck's k-point mesh read-only; with a form, the
+  // k-point mesh row says it (decorate)
+  if (st.mode === "cif2d12" && r.shrink && !(r.form || []).some((f) => f.id === "k_mesh")) {
+    s.appendChild(el(`<div class="su-ro"><span class="su-ro-l">k-point mesh</span><span class="su-ro-v mono">SHRINK ${esc(r.shrink)}</span>
+      <span class="su-ro-h">the deck's mesh: the settings file's k_points_for_all_files, else auto from the cell</span></div>`));
   }
+  const host = el(`<div class="su-form su-cry-form"></div>`);
+  s.appendChild(host);
+  cryForm(d, st, host, "settings");
+  if (st.mode === "opt2d3" && schema.static_kpath && (r.form || []).some((f) => f.section === "BAND")) s.appendChild(staticKpathRow(st));
   const collapsed = new Set(profile.ui("setupCollapsed", []) || []);
-  for (const [name, rows] of M.sections(r.form)) {
-    const open = !collapsed.has(name) && name !== "Other questions" || (name === "Other questions" && !collapsed.has(name) && collapsed.has("__other_open"));
-    const sec = el(`<div class="su-sec${open ? "" : " collapsed"}" data-sec="${esc(name)}">
-      <button class="su-sec-h" aria-expanded="${open}">${icon("chevron-down")}<span>${esc(name)}</span>
-      <span class="su-count">${rows.filter((f) => f.changed).length ? `${rows.filter((f) => f.changed).length} changed` : ""}</span></button><div class="su-rows"></div></div>`);
-    const host = sec.querySelector(".su-rows");
-    for (const f of rows) host.appendChild(row(d, st, f, fol));
-    if (name === "BAND" && st.mode === "opt2d3" && schema.static_kpath) host.appendChild(staticKpathRow(st));
-    s.appendChild(sec);
-  }
   if (st.mode === "opt2d3" && st.calc === "BAND" && r.kpath) s.appendChild(kpathSection(d, st, r.kpath, collapsed));
-  if (chargeable(st)) s.appendChild(chargeSection(st, collapsed));
-  const socSec = socSection(d, st, r, collapsed);
-  if (socSec) s.appendChild(socSec);
   s.appendChild(advanced(d, st));
   return s;
 }
@@ -400,8 +1020,8 @@ function staticKpathRow(st) {
   return el(`<div class="su-row${on ? " changed" : ""}" data-static-row="1">
     <label for="su-static-kpath" class="su-l" id="su-static-kpath-l">${esc(sk.label)}</label>
     <div class="su-ctl"><span class="su-switch"><input type="checkbox" role="switch" id="su-static-kpath" data-static="1" aria-checked="${on}"
-      aria-labelledby="su-static-kpath-l" aria-describedby="su-static-kpath-h"${on ? " checked" : ""}><span aria-hidden="true">${on ? "On" : "Off"}</span></span></div>
-    <div class="su-meta"><code class="cf-switch">${esc(sk.switch)}</code><span class="su-h" id="su-static-kpath-h">${esc(sk.hint)}</span></div></div>`);
+      aria-labelledby="su-static-kpath-l" aria-describedby="su-static-kpath-h"${on ? " checked" : ""}><span aria-hidden="true">${on ? "Yes" : "No"}</span></span></div>
+    <div class="su-meta"><code class="cf-switch">${esc(sk.switch)}</code></div>${helpLine("su-static-kpath-h", sk.hint)}</div>`);
 }
 
 /** The k-path to compute (opt2d3 BAND): the editor of the band plot, on the path the deck computes.
@@ -436,128 +1056,6 @@ function kpathSection(d, st, kp, collapsed) {
   return sec;
 }
 
-/** Charged system (1.1.6): the CLI's charged-system switches (charge.js). Shut until one is given. */
-function chargeSection(st, collapsed) {
-  const name = CF.SECTION, n = Object.keys(st.flags || {}).length;
-  const open = collapsed.has("__charge_open") || (n > 0 && !collapsed.has(name));
-  const sec = el(`<div class="su-sec${open ? "" : " collapsed"}" data-sec="${esc(name)}">
-    <button class="su-sec-h" aria-expanded="${open}">${icon("chevron-down")}<span>${esc(name)}</span>
-    <span class="su-count">${n ? `${n} switch${n === 1 ? "" : "es"}` : ""}</span></button><div class="su-rows su-charge"></div></div>`);
-  const host = sec.querySelector(".su-rows");
-  host.insertAdjacentHTML("beforeend", `<p class="su-h su-charge-note">The ${esc(st.mode === "cif2d12" ? "mace convert" : "mace opt2d12")} switches for ions, charged cells and odd electron counts; the command below carries them. The CLI checks them and says why when it refuses.</p>`);
-  host.insertAdjacentHTML("beforeend", CF.rowsHtml(schema.charge_flags, st.flags, { esc, prefix: "su-cf" }));
-  return sec;
-}
-
-/* ---------------------------------------------------------------- spin-orbit coupling (1.1.6)
- * The SOC section: keys of the CLI's own settings file (schema.soc.keys), sent as patches, never
- * a CLI question. Enabled for single points (cif2d12, opt2d12); for OPT, FREQ and properties it
- * shows the CLI's own reason. Warnings and the refusal are the CLI's words (problems, field "soc"). */
-const SOC_SEC = "Spin-orbit coupling";
-
-function socSection(d, st, r, collapsed) {
-  const sc = schema.soc;
-  if (!sc) return null;
-  const soc = r.soc || { values: {}, base: {}, guesses: [], metal: null, changes: [], refusal: null };
-  const base = soc.base || {};
-  const applies = (sc.calcs || []).includes(st.calc) && (sc.modes || []).includes(st.mode);
-  const on = M.socValue(st, base, "soc") === true;
-  const fol = st.mode === "opt2d12", pk = M.parentKind(d);   // as the form rows: opt2d3 starts from its own defaults
-  const why = applies ? "" : ((sc.not_for || {})[st.calc] || (sc.not_for || {}).OPT || "");
-  const open = !collapsed.has(SOC_SEC);
-  const n = M.socChanged(st);
-  const sec = el(`<div class="su-sec su-soc${open ? "" : " collapsed"}" data-sec="${SOC_SEC}">
-    <button class="su-sec-h" aria-expanded="${open}">${icon("chevron-down")}<span>${SOC_SEC}</span>
-    <span class="su-count">${n ? `${n} changed` : on ? "on" : ""}</span></button><div class="su-rows"></div></div>`);
-  const host = sec.querySelector(".su-rows");
-  const meta = (key, changed, was, label, hintId, hint) => {
-    const b = M.badge({ changed, default: was }, fol, pk);
-    return `<div class="su-meta"><span class="su-badge ${b.kind}">${esc(b.text)}</span>${changed
-      ? `<button type="button" class="su-reset" data-soc-reset="${key}" aria-label="Reset ${esc(label)}">Reset</button>` : ""}
-      <span class="su-h" id="${hintId}">${esc(hint || "")}</span></div>`;
-  };
-  // the switch: off for OPT, FREQ and properties (the CLI's reason), unless the parent's settings have it on
-  const canSwitch = applies || on;
-  const swHint = applies ? "A two-component SCF (TWOCOMPON), written as \"soc\" in the settings file" : why;
-  host.appendChild(el(`<div class="su-row su-soc-row${"soc" in st.patches ? " changed" : ""}" data-soc-row="soc">
-    <label for="su-soc-on" id="su-soc-on-l" class="su-l">Spin-orbit coupling</label>
-    <div class="su-ctl"><span class="su-switch"><input type="checkbox" role="switch" id="su-soc-on" data-soc="soc" aria-checked="${on}"
-      aria-labelledby="su-soc-on-l" aria-describedby="su-soc-on-h"${on ? " checked" : ""}${canSwitch ? "" : ' disabled aria-disabled="true"'}><span aria-hidden="true">${on ? "On" : "Off"}</span></span></div>
-    ${meta("soc", "soc" in st.patches, base.soc === true ? "on" : "off", "Spin-orbit coupling", "su-soc-on-h", swHint)}</div>`));
-  if (on && applies) {
-    host.appendChild(socRoute(d, st, sc, base, meta));
-    host.appendChild(socGuess(st, soc, base, meta));
-    // the CLI's evidence that the parent is a metal (opt2d12 reads the .out): SMEAR is suggested more strongly
-    if (soc.metal) host.appendChild(el(`<p class="su-warnline su-soc-metal" id="su-soc-metal">${icon("triangle-alert")}<span>The parent looks metallic: ${esc(soc.metal)}</span></p>`));
-    host.appendChild(socSmear(st, sc, soc, base, meta));
-  }
-  const notes = socNotes(st, r, soc);
-  if (notes) host.appendChild(notes);
-  return sec;
-}
-
-/** One radio option; a disabled one says why (aria-describedby to its reason, shown under it). */
-function socOpt(name, key, value, checked, label, sub, whyId) {
-  const id = `su-soc-${name}-${value || "none"}`;
-  return `<label class="su-opt${whyId ? " is-off" : ""}" for="${id}"><input type="radio" name="su-soc-${name}" id="${id}" value="${esc(value)}" data-soc="${key}"${checked ? " checked" : ""}${
-    whyId ? ` disabled aria-disabled="true" aria-describedby="${whyId}"` : ""}><span><span class="su-opt-name">${esc(label)}</span>${sub ? ` <span class="su-opt-sub">${esc(sub)}</span>` : ""}${whyId ? ' <span class="su-opt-sub">(not available)</span>' : ""}</span></label>`;
-}
-
-function socRoute(d, st, sc, base, meta) {
-  const route = M.socRoute(st, base);
-  // STUTSC is refused for some elements (the CLI's table and words): grayed when the structure has one
-  const s = S.structureOf(d);
-  const zs = s ? new Set(s.numbers.map((z) => z % 100 || z)) : new Set();
-  const refused = Object.entries(sc.stutsc_refused || {}).filter(([z]) => zs.has(Number(z)));
-  const sym = (z) => (s && s.symbols[s.numbers.findIndex((n) => (n % 100 || n) === Number(z))]) || `Z=${z}`;
-  const fam = (sc.soc_basis_families || [])[0] || "";
-  const whyStutsc = refused.length ? `<p class="su-why" id="su-soc-why-stutsc">${refused.map(([z, w]) => `${esc(sym(z))}: ${esc(w)}`).join("<br>")}</p>` : "";
-  const changed = "soc_ecp" in st.patches || "soc_basis" in st.patches;
-  const was = M.socRouteLabel(base.soc_basis ? "basis" : base.soc_ecp === "stutsc" ? "stutsc" : "inpsoc");
-  return el(`<div class="su-row su-soc-row${changed ? " changed" : ""}" data-soc-row="route">
-    <span class="su-l" id="su-soc-route-l">Spin-orbit ECP</span>
-    <div class="su-ctl su-soc-opts" role="radiogroup" aria-labelledby="su-soc-route-l" aria-describedby="su-soc-route-h">
-      ${socOpt("route", "route", "inpsoc", route === "inpsoc", "INPSOC", "the CLI's default: the ECP's SOC terms written into the deck", null)}
-      ${socOpt("route", "route", "stutsc", route === "stutsc", "STUTSC", "CRYSTAL's internal Stuttgart SOC ECPs", refused.length ? "su-soc-why-stutsc" : null)}${whyStutsc}
-      ${socOpt("route", "route", "basis", route === "basis", "Official SOC basis", fam, null)}
-    </div>${meta("route", changed, was, "Spin-orbit ECP", "su-soc-route-h", 'written as "soc_ecp" or "soc_basis"')}</div>`);
-}
-
-function socGuess(st, soc, base, meta) {
-  const cur = M.socValue(st, base, "soc_guess") || "";
-  const gs = soc.guesses && soc.guesses.length ? soc.guesses : [{ value: null, ok: true }];
-  const SUB = { guesspnoso: "from the parent's spin-polarized run without symmetry", guesspso: "from the parent's two-component run" };
-  // one reason shown once for the options it disables (a CIF has no parent for either)
-  const reasons = [];
-  for (const g of gs) if (!g.ok && g.reason && !reasons.includes(g.reason)) reasons.push(g.reason);
-  const rid = (g) => (g.ok ? null : `su-soc-why-guess-${reasons.indexOf(g.reason)}`);
-  let html = "";
-  gs.forEach((g, i) => {
-    html += socOpt("guess", "soc_guess", g.value || "", (g.value || "") === cur, M.socGuessLabel(g.value).replace(/^from scratch$/, "From scratch"), g.value ? SUB[g.value] : "no restart", rid(g));
-    const k = reasons.indexOf(g.reason);
-    if (!g.ok && g.reason && !gs.slice(i + 1).some((x) => !x.ok && x.reason === g.reason)) html += `<p class="su-why" id="su-soc-why-guess-${k}">${esc(g.reason)}</p>`;
-  });
-  const changed = "soc_guess" in st.patches;
-  return el(`<div class="su-row su-soc-row${changed ? " changed" : ""}" data-soc-row="soc_guess">
-    <span class="su-l" id="su-soc-guess-l">Starting guess</span>
-    <div class="su-ctl su-soc-opts" role="radiogroup" aria-labelledby="su-soc-guess-l" aria-describedby="su-soc-guess-h">${html}</div>
-    ${meta("soc_guess", changed, M.socGuessLabel(base.soc_guess), "Starting guess", "su-soc-guess-h", 'written as "soc_guess"; the CLI checks the parent')}</div>`);
-}
-
-function socSmear(st, sc, soc, base, meta) {
-  const v = M.socValue(st, base, "smear");
-  const sug = sc.metal_smear;
-  const changed = "smear" in st.patches;
-  const use = sug !== undefined && String(v) !== String(sug)
-    ? `<button type="button" class="tb-btn-text sm${soc.metal ? " primary" : ""}" data-soc-use="smear" aria-describedby="su-soc-smear-h">Use ${esc(sug)}</button>` : "";
-  return el(`<div class="su-row su-soc-row${changed ? " changed" : ""}" data-soc-row="smear">
-    <label for="su-soc-smear" id="su-soc-smear-l" class="su-l">SMEAR for metals</label>
-    <div class="su-ctl"><input id="su-soc-smear" class="mono" data-soc="smear" inputmode="decimal" placeholder="none" spellcheck="false" autocomplete="off"
-      value="${esc(v ?? "")}" aria-describedby="${soc.metal ? "su-soc-metal " : ""}su-soc-smear-h"><span class="su-unit">Ha</span>${use}</div>
-    ${meta("smear", changed, base.smear ?? "none", "SMEAR", "su-soc-smear-h",
-    `empty: no SMEAR (the CLI never adds it by itself); ${sug} Ha converged fcc Au at SHRINK 10 10`)}</div>`);
-}
-
 /** The CLI's SOC warnings and refusal (problems on field "soc"), and its "SOC deck:" lines, verbatim. */
 function socNotes(st, r, soc) {
   const probs = (r.problems || []).filter((p) => p.field === "soc");
@@ -576,82 +1074,16 @@ function socNotes(st, r, soc) {
   return box;
 }
 
-function socChange(d, st, t) {
-  const r = st.result;
-  if (!r) return;
-  const base = (r.soc || {}).base || {};
-  const k = t.dataset.soc;
-  let label;
-  if (k === "soc") {
-    t.setAttribute("aria-checked", String(t.checked));
-    M.socSwitch(st, base, t.checked);
-    label = `Spin-orbit coupling ${t.checked ? "off → on" : "on → off"}`;
-  } else if (k === "route") {
-    const was = M.socRoute(st, base);
-    M.socSetRoute(st, base, t.value, (schema.soc.soc_basis_families || [])[0]);
-    label = `Spin-orbit ECP ${M.socRouteLabel(was)} → ${M.socRouteLabel(t.value)}`;
-  } else if (k === "soc_guess") {
-    const was = M.socValue(st, base, "soc_guess");
-    M.socSet(st, base, "soc_guess", t.value || undefined);
-    label = `Starting guess ${M.socGuessLabel(was)} → ${M.socGuessLabel(t.value)}`;
-  } else if (k === "smear") {
-    const raw = t.value.trim(), num = Number(raw);
-    // a number goes as a number; anything else as typed, for the CLI's own check to answer
-    const v = raw === "" ? undefined : Number.isFinite(num) ? num : raw;
-    const was = M.socValue(st, base, "smear");
-    if (String(was ?? "") === String(v ?? "")) return;
-    M.socSet(st, base, "smear", v);
-    label = `SMEAR ${was ?? "none"} → ${v ?? "none"}`;
-  } else return;
-  M.record(st, label);
-  persist(d, st);
-  schedule(d);
+/** A row's help line under its default line, the width of the control (QE's .sf-meta; .su-ro-h places it in the
+ * control's column); kept empty and hidden when there is nothing to say, so aria-describedby always names it. */
+function helpLine(hid, text) {
+  return `<span class="su-h su-ro-h sf-meta" id="${hid}"${text ? "" : " hidden"}>${esc(text || "")}</span>`;
 }
 
-const fid = (f) => "su-f-" + f.id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60);
-
-function row(d, st, f, fol) {
-  const id = fid(f);
-  let b = M.badge(f, fol, M.parentKind(d));
-  // a default that comes from Settings (the folder's file, yours, or this session) says so
-  const sk = { functional: "functional", basis_set: "basisSet" }[f.id];
-  if (sk && !fol && !f.changed && S.settingSource && S.setting(sk)) {
-    const where = { folder: "this folder", user: "your settings", session: "this session" }[S.settingSource(sk)];
-    if (where) b = { kind: "default", text: `default (${where})` };
-  }
-  const pending = f.id in st.answers && String(st.answers[f.id]) !== String(f.value) && f.kind !== "yesno";
-  let ctl;
-  if (f.kind === "menu") {
-    const opts = f.options || [];
-    const cur = f.id in st.answers ? String(st.answers[f.id]) : f.value;
-    const groups = new Map();
-    for (const o of opts) { const g = o.group || ""; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(o); }
-    const optHtml = [...groups.entries()].map(([g, os]) => {
-      const inner = os.map((o) => `<option value="${esc(o.head)}"${o.head === cur ? " selected" : ""} title="${esc(o.text)}">${esc(M.optionLabel(o))}</option>`).join("");
-      return g ? `<optgroup label="${esc(g)}">${inner}</optgroup>` : inner;
-    }).join("");
-    const missing = cur && !opts.some((o) => o.head === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : "";
-    // a long choice (TOLINTEG ..., TOLDEG ...) does not fit the box: the title carries it whole
-    const sel = opts.find((o) => o.head === cur);
-    const tip = [sel ? M.optionLabel(sel) : cur, f.detail].filter(Boolean).join(" · ");
-    ctl = `<select id="${id}" aria-describedby="${id}-h"${tip ? ` title="${esc(tip)}"` : ""}>${missing}${optHtml}</select>`;
-  } else if (f.kind === "yesno") {
-    const on = f.id in st.answers ? [true, "y", "Yes"].includes(st.answers[f.id]) : f.value === "Yes";
-    // one label per control (WCAG 1.3.1): the row's own; the Yes/No text is visual only
-    ctl = `<span class="su-switch"><input type="checkbox" role="switch" id="${id}" aria-checked="${on}" aria-labelledby="${id}-l" aria-describedby="${id}-h"${on ? " checked" : ""}><span aria-hidden="true">${on ? "Yes" : "No"}</span></span>`;
-  } else {
-    const v = f.id in st.answers ? st.answers[f.id] : f.id in st.patches ? st.patches[f.id] : (f.value ?? "");
-    ctl = `<input id="${id}" class="mono" value="${esc(v)}" aria-describedby="${id}-h" spellcheck="false" autocomplete="off"${f.how === "patch" ? ' placeholder="the parent\'s mesh"' : ""}>`;
-  }
-  const cover = f.id === "basis_set" ? coverage(d, f) : "";
-  // the CLI's own question is the label's tooltip; the hint line says what the field does, when that needs saying
-  const q = f.question ? `Asked by ${M.MODES[st.mode]}: ${f.question.replace(/\s*\[[^\]]*\]\s*:?\s*$|\s*\(default[^)]*\)\s*:?\s*$|:\s*$/, "")}` : "";
-  const r = el(`<div class="su-row${f.changed ? " changed" : ""}${pending ? " pending" : ""}" data-field="${esc(f.id)}">
-    <label for="${id}" id="${id}-l" class="su-l" title="${esc(q)}">${esc(f.label)}</label>
-    <div class="su-ctl">${ctl}${f.unit ? `<span class="su-unit">${esc(f.unit)}</span>` : ""}${cover}</div>
-    <div class="su-meta"><span class="su-badge ${b.kind}">${esc(b.text)}</span>${f.changed ? `<button class="su-reset" data-reset="${esc(f.id)}" aria-label="Reset ${esc(f.label)}">Reset</button>` : ""}
-    <span class="su-h" id="${id}-h">${esc(f.hint || "")}${f.note ? esc((f.hint ? ". " : "") + f.note) : ""}</span></div></div>`);
-  return r;
+/** Choose… beside the basis set when it is a folder of your own (option 3): another folder of the served folder. */
+function basisChoose(f) {
+  const o = (f.options || []).find((x) => x.custom);
+  return o && o.head === f.value ? `<button type="button" class="tb-btn-text sm" data-act="basisPick" aria-label="Choose another basis folder">Choose…</button>` : "";
 }
 
 /** The basis set's element coverage (the CLI's own tables): "def2-mSVP has no Pb". */
@@ -669,7 +1101,7 @@ function advanced(d, st) {
   const r = st.result;
   const open = !!st.advancedOpen;
   const sec = el(`<div class="su-sec${open ? "" : " collapsed"}" data-sec="Advanced">
-    <button class="su-sec-h" aria-expanded="${open}">${icon("chevron-down")}<span>Advanced: the settings file</span>
+    <button class="su-sec-h" aria-expanded="${open}">${icon("chevron-down")}<span>Options file (JSON)</span>
     <span class="su-count">${st.hand !== null ? "hand-edited" : ""}</span></button><div class="su-rows"></div></div>`);
   const host = sec.querySelector(".su-rows");
   if (open) {
@@ -691,8 +1123,10 @@ function advanced(d, st) {
 function step3(d, st) {
   const r = st.result;
   const open = !!st.saveOpen || !!st.saved;
-  const s = el(`<section class="su-step${open ? "" : " folded"}" aria-label="Save for the CLI"><h3 id="su-s3"><span class="num">3</span>Save for the CLI</h3></section>`);
+  // "3 Save" as every code's pane (REV-b nit 40); the step also saves the JSON for the CLI, which its help says
+  const s = el(`<section class="su-step${open ? "" : " folded"}" aria-label="Save"><h3 id="su-s3" title="Write Input writes the deck and the JSON for the CLI; Save Settings JSON… the JSON only"><span class="num">3</span>Save</h3></section>`);
   if (!open) return s;
+  s.appendChild(el(`<p class="su-h">Write Input writes the deck and the JSON for the CLI (the command below reads it); Save Settings JSON… saves the JSON only.</p>`));
   const mo = M.modeOf(d, info(d));
   if (mo.source === "session") {
     s.appendChild(el(`<div class="su-empty"><p>Save the structure as CIF first: the command reads a file in the folder.</p>
@@ -702,38 +1136,49 @@ function step3(d, st) {
   if (r && r.save_blocked) { s.appendChild(el(`<p class="su-note">${icon("info")}<span>${esc(r.save_blocked)}</span></p>`)); return s; }
   const layout = st.layout || (st.mode === "cif2d12" ? "own" : "beside");
   const others = st.mode === "cif2d12" ? S.cifCount(d.path) - 1 : 0;
+  // another structure's files hold setup/<stem>/ (the server's own_folder): what Save writes there carries that
+  // folder's name (setup/NiO_B/ -> NiO_B), the settings file and the deck the command writes alike
+  const srcStem = d.path.split("/").pop().replace(/\.cif$/i, "");
+  const ownRun = st.mode === "cif2d12" && r && r.own_folder ? r.own_folder.replace(/\/+$/, "").split("/").pop() : null;
   if (st.mode === "cif2d12") {
     const dir = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/") + 1) : "./";
     const stem = d.path.split("/").pop().replace(/\.cif$/i, "");
+    // the folder it will write: setup/<stem>/, or this CIF's own when that one holds another CIF's files (the server's)
+    const own = (r && r.own_folder) || `setup/${stem}/`;
+    // the target before anything is written (U-015): each place names where the files go
     s.appendChild(el(`<div class="su-layout" role="radiogroup" aria-label="Where the settings go">
-      <label class="su-radio"><input type="radio" name="su-layout" value="own"${layout === "own" ? " checked" : ""}><span><b>Own folder</b><br><span class="muted small">setup/${esc(stem)}/: a copy of the CIF and its settings</span></span></label>
-      <label class="su-radio"><input type="radio" name="su-layout" value="inplace"${layout === "inplace" ? " checked" : ""}><span><b>In place</b><br><span class="muted small">${others > 0 ? `converts all ${others + 1} CIFs in ${esc(dir)}` : `beside ${esc(d.path.split("/").pop())}`}</span></span></label></div>`));
+      <label class="su-radio"><input type="radio" name="su-layout" value="own"${layout === "own" ? " checked" : ""}><span><b>Own folder: ${esc(own)}</b><br><span class="muted small">a copy of the CIF and its settings</span></span></label>
+      <label class="su-radio"><input type="radio" name="su-layout" value="inplace"${layout === "inplace" ? " checked" : ""}><span><b>In place: beside ${esc(d.path.split("/").pop())}</b>${others > 0 ? `<br><span class="muted small">converts all ${others + 1} CIFs in ${esc(dir)}</span>` : ""}</span></label></div>`));
+  } else {
+    // a follow-up of a run has no choice: its files are written beside its parent
+    s.appendChild(el(`<p class="su-target">${icon("folder")}<span>Files go beside ${esc(d.path.split("/").pop())}</span></p>`));
   }
-  const def = st.mode === "cif2d12" ? `${d.path.split("/").pop().replace(/\.cif$/i, "")}_options.json`
+  const def = st.mode === "cif2d12" ? `${(layout === "own" && ownRun) || srcStem}_options.json`
     : st.mode === "opt2d12" ? `${d.path.split("/").pop().replace(/\.[^.]+$/, "")}_${st.calc}_options.json`
       : `${d.path.split("/").pop().replace(/\.[^.]+$/, "")}_${st.calc.replace("+", "_")}_d3.json`;
   const pref = S.setting("optionsFileName");
-  s.appendChild(el(`<div class="su-saverow"><label for="su-name" class="su-l">File</label><input id="su-name" class="mono" value="${esc(st.saveName || (pref && pref !== "gui_options.json" ? pref : def))}" spellcheck="false">
+  // the file name: its label, then the field at the row's width (U-036 b)
+  s.appendChild(el(`<div class="su-saverow"><label for="su-name" class="su-l">File</label><input id="su-name" class="mono" value="${esc(st.saveName || (pref && pref !== "gui_options.json" ? pref : def))}" spellcheck="false"></div>`));
+  // Save Settings JSON… writes the settings file only; the decks are the footer's Write Input (it runs the command)
+  s.appendChild(el(`<div class="su-saveacts"><button class="tb-btn-text" data-act="save"${!r || !r.json_text ? " disabled" : ""}>${icon("save")}<span>Save Settings JSON…</span><kbd>${esc(S.shortcut("calc.saveJson"))}</kbd></button>
     <label class="su-check"><input type="checkbox" id="su-over"${st.overwrite ? " checked" : ""}> Overwrite</label></div>`));
-  s.appendChild(el(`<div class="su-saveacts"><button class="tb-btn-text primary" data-act="save"${!r || !r.json_text ? " disabled" : ""}>${icon("save")}<span>Save Settings</span><kbd>${esc(S.shortcut("calc.saveJson"))}</kbd></button>
-    <label class="su-check" title="Run the printed command now, in the folder: it writes the decks${st.mode === "opt2d3" ? " and copies the wavefunction" : ""}"><input type="checkbox" id="su-write"${st.writeDecks ? " checked" : ""}> Write decks now</label></div>`));
-  if (st.mode === "opt2d3" && r && r.f9 && r.f9.live) {
-    // the run is still going: its .f9 is copied when it ends (PLAN_analysis C18.7)
-    const w = s.querySelector("#su-write");
-    if (w) { w.checked = false; w.disabled = true; st.writeDecks = false; }
-    s.appendChild(el(`<p class="su-warnline">${icon("triangle-alert")}<span>The run is still going; its wavefunction (.f9) is copied when the run ends.</span></p>`));
-  } else if (st.mode === "opt2d3" && r && r.f9 && st.writeDecks) {
-    s.appendChild(el(`<p class="su-warnline">${icon("triangle-alert")}<span>This copies ${esc(r.f9.name)} (${esc(mb(r.f9.bytes))}) to ${esc(r.deck_name ? r.deck_name.replace(/\.d3$/, ".f9") : "the deck's name")}.</span></p>`));
+  if (f9Live(st)) {
+    // the run is still going: its .f9 is copied when it ends (PLAN_analysis C18.7); Write Input waits (paintFooter)
+    s.appendChild(el(`<p class="su-warnline">${icon("triangle-alert")}<span>${esc(F9_LIVE)}</span></p>`));
   }
   if (st.saved) {
     const sv = st.saved;
+    const ownDeck = ownRun && sv.layout === "own" && r.deck_name && r.deck_name.startsWith(srcStem + "_");
+    const deck = ownDeck ? ownRun + r.deck_name.slice(srcStem.length) : r && r.deck_name;
     s.appendChild(el(`<div class="su-saved" role="status">${icon("circle-check")}<div class="su-saved-b">
       <div class="su-saved-path"><span class="mono">${esc(sv.json)}</span>${sv.stale ? '<span class="su-badge changed">settings changed since</span>' : ""}</div>
+      ${sv.line ? `<div class="muted small" data-part="own-line">${esc(sv.line)}</div>` : ""}
       <div class="su-cmd"><code class="mono" id="su-cmd">${esc(sv.command)}</code><button class="icon-btn sm" data-act="copyCmd" aria-label="Copy command">${icon("copy")}</button></div>
       ${sv.written && sv.written.length ? `<div class="muted small">Wrote ${sv.written.map(esc).join(", ")}</div>` : ""}
+      ${st.mode === "opt2d3" && r && r.f9 && sv.written && sv.written.some((x) => /\.d3$/.test(x)) ? `<div class="muted small">Copied ${esc(r.f9.name)} (${esc(mb(r.f9.bytes))}) to ${esc(sv.written.find((x) => /\.d3$/.test(x)).replace(/\.d3$/, ".f9"))}</div>` : ""}
       ${sv.backups && sv.backups.length ? `<div class="muted small">Kept the old ${sv.backups.length === 1 ? "deck" : "decks"} as ${sv.backups.map(esc).join(", ")}</div>` : ""}
       ${sv.warning ? `<div class="su-warnline">${icon("triangle-alert")}<span>${esc(sv.warning)}</span></div>` : ""}
-      <div class="muted small">then: <code class="mono">mace submit ${esc((sv.written && sv.written[0]) || (r && r.deck_name) || "<deck>")}</code></div>
+      <div class="muted small">then: <code class="mono">mace submit ${esc((sv.written && sv.written[0]) || deck || "<deck>")}</code></div>
       <div class="su-saved-acts"><button class="tb-btn-text" data-act="reveal">${icon("files")}<span>Reveal in Explorer</span></button>${
         sv.written && sv.written.some((x) => /\.(d12|d3)$/.test(x)) ? `<button class="tb-btn-text" data-act="submitDecks">${icon("play")}<span>Submit…</span></button>` : ""}</div></div></div>`));
   }
@@ -742,20 +1187,37 @@ function step3(d, st) {
 
 function mb(n) { return n >= 2 ** 20 ? `${(n / 2 ** 20).toFixed(0)} MB` : n >= 1024 ? `${(n / 1024).toFixed(0)} KB` : `${n} B`; }
 
+/* The footer in two rows (FIX-W20 D ruling (3)): the launch row (Preview, Write Input, Run on This Node…, Submit…,
+ * every code's row and order, round 70 Q3 a), then the state line with Batch Prepare + Submit… and Live at its end;
+ * in a narrow inspector the shortcut is the Preview button's tooltip, not a key cap (setup.css). The one footer of
+ * every code (schema_form.js launchFooter, U-022): another code's pane draws it with its own actions. */
 function footer(d, st) {
-  const f = el(`<footer class="su-foot"><div class="su-foot-state" id="su-state" aria-live="polite"></div>
-    <div class="su-foot-acts">
-      <label class="su-live" title="Preview the deck while editing (Settings › Calculation)"><input type="checkbox" id="su-auto"${S.setting("setupAutoPreview") !== false ? " checked" : ""}><span>Live</span></label>
-      <button class="tb-btn-text" data-act="saveOpen">${icon("save")}<span>Save…</span></button>
-      <button class="tb-btn-text primary" data-act="preview" data-cmd-hint="calc.preview">${icon("file-text")}<span>Preview</span><kbd>${esc(S.shortcut("calc.preview"))}</kbd></button>
-    </div>
-    <div class="su-foot-next" role="group" aria-label="Then">
-      <button class="tb-btn-text" data-act="submitNow" title="Write this deck (Save with Write decks now), then open Submit on it: you confirm there before anything is submitted">${icon("play")}<span>Submit…</span></button>
-      <button class="tb-btn-text" data-act="batchNow" title="Batch Setup on this folder: these settings for every file like this one, written, then Submit">${icon("list-checks")}<span>Batch Prepare + Submit…</span></button>
-    </div></footer>`);
+  const f = el(SF.launchFooter({ hooks: SF.FOOT_CRYSTAL, live: S.setting("setupAutoPreview") !== false, acts: [
+    { id: "preview", label: "Preview", icon: "file-text", primary: true, kbd: S.shortcut("calc.preview"), attrs: ' data-cmd-hint="calc.preview"' },
+    { id: "writeNow", label: "Write Input", icon: "save", title: WRITE_TIP },
+    { id: "runNow", label: "Run on This Node…", icon: "terminal", title: RUN_TIP },
+    { id: "submitNow", label: "Submit…", icon: "play", title: SUBMIT_TIP },
+    { id: "batchNow", label: "Batch Prepare + Submit…", icon: "list-checks", then: true, title: BATCH_TIP }] }, icon));
   setTimeout(paintFooter, 0);
   return f;
 }
+
+/** The last preview of these settings wrote no deck (the CLI refused, e.g. a SOC deck it does not write): the footer
+ * and the SOC section's box say the same thing (FIX-W20 D ruling (3)). */
+const noDeck = (st) => !!(st && st.result && st.result.json_sha256 && st.previewSha === st.result.json_sha256 && !st.stale && !st.result.deck);
+
+const NEED_REFERENCE = "Choose the reference structure's output first";
+const WRITE_TIP = "Write this deck now: the settings file and the deck, in the folder";
+const RUN_TIP = "Write this deck, then open Run on This Node on it (mace run, previewed first): you confirm there before anything runs";
+const SUBMIT_TIP = "Write this deck, then open Submit on it: you confirm there before anything is submitted";
+const BATCH_TIP = "Batch Setup on this folder: these settings for every file like this one, written, then Submit";
+// the reasons the footer's buttons are grayed while there is no deck to write yet
+const WAIT_PREVIEW = "Wait for the deck preview to finish.";
+const PREVIEW_FAILED = "The deck preview failed: its reason is on the line below.";
+const NO_DECK_YET = "There is no deck to write yet.";
+/** A properties parent still running: its wavefunction is copied when it ends, so Write Input waits (C18.7). */
+const F9_LIVE = "The run is still going; its wavefunction (.f9) is copied when the run ends.";
+const f9Live = (st) => !!(st && st.mode === "opt2d3" && st.result && st.result.f9 && st.result.f9.live);
 
 function paintFooter() {
   const box = root && root.querySelector("#su-state");
@@ -763,12 +1225,27 @@ function paintFooter() {
   const d = subject, st = stateFor(d);
   if (!st) { box.innerHTML = ""; return; }
   const g = guardFor(d, st);
-  const pv = root.querySelector('[data-act="preview"]'), sv = root.querySelector('[data-act="saveOpen"]');
-  if (pv) { pv.disabled = !!g; pv.title = g ? "Choose which geometry the deck uses" : ""; }
-  if (sv) { sv.disabled = !!g || !st.result || !!(st.result && st.result.save_blocked); sv.title = g ? "Choose which geometry the deck uses" : (st.result && st.result.save_blocked) || ""; }
+  const pv = root.querySelector('[data-act="preview"]'), sv = root.querySelector('[data-act="writeNow"]');
+  const GEOMETRY = "Choose which geometry the deck uses";
+  // a grayed button's reason is its tooltip and its description (SF.grayWhy); an enabled one keeps its own tooltip
+  const set = (b, off, why, title) => { if (b) { b.disabled = off; SF.grayWhy(b, off ? why : "", title); } };
+  // why the deck is not there to write, run or submit yet: the preview at work, or one that failed
+  const waiting = st.busy ? WAIT_PREVIEW : !st.result ? (st.error ? PREVIEW_FAILED : WAIT_PREVIEW) : "";
+  set(pv, !!g, GEOMETRY, `Preview the deck (${S.shortcut("calc.preview")})`);
+  // SPOLBP before its reference is chosen (U-027): nothing to write yet, and Write Input says what to do first
+  const need = st.result && st.result.needs_input === "reference" ? NEED_REFERENCE : "";
+  if (sv) {
+    const off = !!g || !st.result || !!(st.result && st.result.save_blocked) || f9Live(st);
+    set(sv, off, g ? GEOMETRY : need || (st.result && st.result.save_blocked) || (f9Live(st) ? F9_LIVE : waiting), WRITE_TIP);
+  }
   const sn = root.querySelector('[data-act="submitNow"]'), bn = root.querySelector('[data-act="batchNow"]');
-  if (sn) sn.disabled = !!g || !st.result || !st.result.json_text || !!st.result.save_blocked || !!st.busy;
-  if (bn) bn.disabled = !!g || !st.result || !!st.busy;
+  const rn = root.querySelector('[data-act="runNow"]');
+  for (const b of [sn, rn]) {
+    if (!b) continue;
+    const off = !!g || !st.result || !st.result.json_text || !!st.result.save_blocked || !!st.busy;
+    set(b, off, g ? GEOMETRY : waiting || (st.result && st.result.save_blocked) || NO_DECK_YET, b === sn ? SUBMIT_TIP : RUN_TIP);
+  }
+  if (bn) set(bn, !!g || !st.result || !!st.busy, g ? GEOMETRY : waiting, BATCH_TIP);
   let html;
   if (g) html = `<span class="warn">${icon("triangle-alert")}Choose which geometry the deck uses</span>`;
   else if (st.busy) {
@@ -776,8 +1253,18 @@ function paintFooter() {
     html = `<span class="spinner sm"></span><span class="su-busy-t">${esc(st.busy.message || "Running")}</span>` +
       `<span class="st-task-bar" role="progressbar" aria-label="Deck preview" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></span>` +
       (st.busy.id ? `<button class="su-cancel" data-act="cancel">Cancel</button>` : "");
-  } else if (st.error) html = `<span class="bad">${icon("circle-alert")}${esc(st.error.split("\n")[0].slice(0, 160))}</span>`;
-  else if (st.result && st.result.save_blocked) html = `<span class="bad">${icon("circle-alert")}The CLI wrote no deck</span>`;
+  } else if (st.error) html = `<span class="bad" title="${esc(st.error)}">${icon("circle-alert")}${esc(st.error.split("\n")[0].length > 160 ? `${st.error.split("\n")[0].slice(0, 159)}…` : st.error.split("\n")[0])}</span>`;   // U7-EH-3: the whole error is the tooltip
+  else if (need) html = `<span>${icon("info")}No deck yet</span>`;
+  // a deck that was written but may not be saved yet (Magnetic order: "Tick at least one ordering.", no ordering fits
+  // this cell): what Write Input waits for; no deck: the CLI refused, its reason is the button's title and Problems
+  else if (st.result && st.result.save_blocked && st.result.deck) html = `<span class="warn" title="${esc(st.result.save_blocked)}">${icon("info")}${esc(st.result.save_blocked)}</span>`;
+  else if (st.result && (st.result.save_blocked || noDeck(st))) {
+    // the CLI's reason after it (its last line, as Problems shows it), whole in the tooltip
+    const why = String(st.result.save_blocked || st.result.refused_line || st.result.refused || "").trim().split("\n").pop().trim()
+      .replace(/^\[(?:ERROR|WARN|WARNING)\]\s*/, "");          // the plain terminal's tag is not the sentence
+    const text = why ? `The CLI wrote no deck: ${why}` : "The CLI wrote no deck";
+    html = `<span class="bad" title="${esc(text)}">${icon("circle-alert")}${esc(text)}</span>`;
+  }
   else if (st.result && st.previewSha === st.result.json_sha256 && !st.stale) html = `<span class="ok">${icon("circle-check")}Deck matches these settings</span>`;
   else if (st.result) html = `<span class="warn">${icon("circle-dot")}Preview is out of date</span>`;
   else html = "";
@@ -796,9 +1283,18 @@ function rememberSection(c, name, open) {
 function onClick(e) {
   const d = subject, st = stateFor(d);
   const t = e.target;
+  // a section's Basic / Advanced switch, or its "N more in Advanced" (the state is the profile's ui.setupTier)
+  const tierBtn = t.closest(".su-tier [data-su-tier], [data-su-more]");
+  if (tierBtn && !tierBtn.closest(".su-form, .sf-form")) {
+    // the segment names its section; a "N more in Advanced" row is inside it (step 1's Structure rows too)
+    const seg = tierBtn.closest("[data-su-tier-sec]"), box = tierBtn.closest(".su-sec, .su-s1-rows");
+    const name = seg ? seg.dataset.suTierSec : box && box.dataset.sec;
+    if (name) { TIER.setTier(TIER_CODE, name, tierBtn.matches("[data-su-more]") ? "advanced" : tierBtn.dataset.suTier); render(); }
+    return;
+  }
   const sec = t.closest(".su-sec-h");
   if (sec) {
-    const box = sec.parentElement, name = box.dataset.sec;
+    const box = sec.closest(".su-sec"), name = box.dataset.sec;
     const nowOpen = box.classList.contains("collapsed");
     // Alt- or Shift-click opens or shuts every section the way this one goes
     if (e.altKey || e.shiftKey) { api.setAllSections(nowOpen); return; }
@@ -814,19 +1310,10 @@ function onClick(e) {
   if (calc && st) {
     const c = calc.dataset.calc;
     if (c === st.calc || calc.getAttribute("aria-disabled") === "true") return;
+    // the chosen cell takes the focus (a click does not focus a button in every browser): each re-render keeps it
+    // there, and no ring is left on the cell chosen before (U-021)
+    calc.focus({ preventScroll: true });
     choose(d, st, c);
-    return;
-  }
-  const socReset = t.closest("[data-soc-reset]");
-  if (socReset && st && st.result) {
-    const k = socReset.dataset.socReset;
-    const LABEL = { soc: "Spin-orbit coupling", route: "Spin-orbit ECP", soc_guess: "Starting guess", smear: "SMEAR" };
-    if (k === "soc") M.socReset(st);
-    else for (const x of k === "route" ? ["soc_ecp", "soc_basis"] : [k]) delete st.patches[x];
-    st.hand = null;
-    M.record(st, `Reset ${LABEL[k] || k}`);
-    persist(d, st);
-    schedule(d);
     return;
   }
   const socUse = t.closest("[data-soc-use]");
@@ -835,15 +1322,6 @@ function onClick(e) {
     const was = M.socValue(st, base, "smear");
     M.socSet(st, base, "smear", schema.soc.metal_smear);
     M.record(st, `SMEAR ${was ?? "none"} → ${schema.soc.metal_smear}`);
-    persist(d, st);
-    schedule(d);
-    return;
-  }
-  const reset = t.closest("[data-reset]");
-  if (reset && st) {
-    const f = (st.result.form || []).find((x) => x.id === reset.dataset.reset);
-    M.resetField(st, reset.dataset.reset);
-    M.record(st, `Reset ${f ? f.label : reset.dataset.reset}`);
     persist(d, st);
     schedule(d);
     return;
@@ -860,7 +1338,10 @@ function onClick(e) {
   else if (a === "reveal" && st.saved) S.reveal(st.saved.json);
   else if (a === "submitDecks" && st.saved) S.run("calc.submit", { paths: (st.saved.written || []).filter((x) => /\.(d12|d3)$/.test(x)) });
   else if (a === "submitNow") api.submitDeck();
+  else if (a === "runNow") api.submitDeck("calc.runHere");
+  else if (a === "writeNow") api.writeDeck();
   else if (a === "batchNow") api.batchFrom();
+  else if (a === "basisPick" && st && st.result) { const f = (st.result.form || []).find((x) => x.id === "basis_set"); if (f) pickBasisFolder(d, st, f); }
   else if (a === "guardParent") { st.guard = "parent"; st.guardFor = guardSig(d); S.showParentGeometry(d); persist(d, st); render(); schedule(d, null, 0); }
   else if (a === "guardCif" || a === "saveAsCif") S.saveAsCifForSetup(d);
   else if (a === "applyJson") {
@@ -878,20 +1359,12 @@ function onClick(e) {
 function onChange(e) {
   const d = subject, st = stateFor(d);
   const t = e.target;
+  if (t.dataset && t.dataset.code && st && codes) { codePick(d, st, t); return; }
+  if (t.closest && t.closest(".su-form")) return;      // the generic form reports its own changes
   if (t.id === "su-auto") { S.set("setupAutoPreview", t.checked); if (t.checked && st && st.stale) schedule(d, true, 0); return; }
   if (t.name === "su-layout") { st.layout = t.value; persist(d, st); render(); return; }
   if (t.id === "su-name") { st.saveName = t.value.trim(); return; }
   if (t.id === "su-over") { st.overwrite = t.checked; return; }
-  if (t.id === "su-write") { st.writeDecks = t.checked; render(); return; }
-  if (t.dataset && t.dataset.charge && st) {
-    // a charged-system switch: given, changed or removed (one history entry, one CLI run)
-    const def = (schema.charge_flags || []).find((x) => x.id === t.dataset.charge);
-    if (!def) return;
-    const v = CF.valueOf(def, t);
-    if (String(v ?? "") === String((st.flags || {})[def.id] ?? "")) return;
-    bulk(d, v === undefined ? `${def.switch} removed` : `${def.switch} ${v}`, (s) => { s.flags = CF.withValue(s.flags, def.id, v); });
-    return;
-  }
   if (t.dataset && t.dataset.static && st) {
     bulk(d, t.checked ? `${schema.static_kpath.switch} on` : `${schema.static_kpath.switch} off`, (s) => {
       s.flags = { ...(s.flags || {}) };
@@ -899,36 +1372,19 @@ function onChange(e) {
     });
     return;
   }
-  if (t.dataset && t.dataset.soc && st) { socChange(d, st, t); return; }
-  const r = t.closest(".su-row");
-  if (!r || !st || !st.result) return;
-  const f = st.result.form.find((x) => x.id === r.dataset.field);
-  if (!f) return;
-  if (f.kind === "yesno") { t.setAttribute("aria-checked", String(t.checked)); edit(d, f, t.checked); }
-  else if (f.kind === "menu") edit(d, f, t.value);
-  // typing already applied this value (onInput) and scheduled its run: Chromium fires a change when
-  // the form is drawn again under the focused field, which must not start a second CLI run
-  else if (t.dataset.applied === undefined || t.dataset.applied !== t.value.trim()) edit(d, f, t.value.trim(), `field:${f.id}`);
 }
 
-function onInput(e) {
-  const t = e.target;
-  const r = t.closest && t.closest(".su-row");
-  if (!r || t.tagName !== "INPUT" || t.type === "checkbox" || t.type === "radio" || t.dataset.soc) return;
-  const d = subject, st = stateFor(d);
-  const f = st && st.result && st.result.form.find((x) => x.id === r.dataset.field);
-  if (!f) return;
-  // typing: one history entry per field within 1 s, one CLI run 600 ms after the last key
-  const label = M.applyEdit(st, f, t.value.trim() === "" ? null : t.value.trim());
-  t.dataset.applied = t.value.trim();
-  M.record(st, label, `field:${f.id}`);
-  persist(d, st);
-  r.classList.add("pending");
-  st.stale = true;
-  st.pendingRun = true;
-  clearTimeout(timers.get(d.id));
-  timers.set(d.id, setTimeout(() => { st.pendingRun = false; run(d, S.setting("setupAutoPreview") !== false); }, AUTO_MS));
-  paintFooter();
+/** Q5 (a): option 3 of the basis set, your own basis folder. The palette's pick list (as schema_form.js's Choose…)
+ * over the served folder's folders that hold numbered basis files (setup/run's basis_folders, listed by the server
+ * inside the served folder only); the pick is the answer, "<folder>/", which the server hands to the CLI as its
+ * custom folder. */
+function pickBasisFolder(d, st, f) {
+  const folders = (st.result && st.result.basis_folders) || [];
+  const cur = f.id in st.answers ? String(st.answers[f.id]) : "";
+  import("../palette.js").then((P) => P.openPick({ title: "Choose a basis folder",
+    placeholder: folders.length ? "A folder inside the served folder (elsewhere: copy it here or use mace convert)"
+      : "No folder with numbered basis files in the served folder: copy one here or use mace convert",
+    items: folders.map((x) => ({ label: x, current: x === cur, run: () => edit(d, f, x) })) }));
 }
 
 function onKey(e) {
@@ -949,22 +1405,23 @@ function onKey(e) {
 }
 
 function focusField(id) {
-  if (id === "soc" || (schema.soc && (schema.soc.keys || []).includes(id))) {
-    // the SOC section: opened, and its first control that can be used (else its heading)
-    const sec = root && root.querySelector(`.su-sec[data-sec="${SOC_SEC}"]`);
-    if (!sec) return;
-    if (sec.classList.contains("collapsed")) sec.querySelector(".su-sec-h").click();
-    sec.scrollIntoView({ block: "nearest" });
-    const c = sec.querySelector("input:not([disabled])") || sec.querySelector(".su-sec-h");
-    if (c) c.focus();
-    return;
+  if (!root) return;
+  // the Spin-orbit ECP's problems name its route ("route"): its list
+  const key = id === "route" ? "soc_ecp" : id;
+  let r = root.querySelector(`.sf-field[data-key="${CSS.escape(key)}"]`);
+  // a problem on Spin-orbit coupling where the section has no field (its note): the section
+  const box = r ? r.closest(".sf-sec") : key === "soc" || (schema.soc && (schema.soc.keys || []).includes(key)) ? root.querySelector('.sf-sec[data-sec="soc"]') : null;
+  if (!box) return;
+  if (box.classList.contains("su-folded")) { const b = box.querySelector(".su-fold"); if (b) b.click(); }
+  if (r && r.offsetParent === null && box.dataset.suTier === "basic" && r.matches('[data-sf-tier="advanced"]')) {
+    // an Advanced row a problem names: its section shows Advanced first
+    TIER.setTier(TIER_CODE, box.dataset.sec, "advanced");
+    render();
+    r = root.querySelector(`.sf-field[data-key="${CSS.escape(key)}"]`);
+    if (!r) return;
   }
-  const r = root && root.querySelector(`.su-row[data-field="${CSS.escape(id)}"]`);
-  if (!r) return;
-  const sec = r.closest(".su-sec");
-  if (sec && sec.classList.contains("collapsed")) sec.querySelector(".su-sec-h").click();
-  r.scrollIntoView({ block: "nearest" });
-  const c = r.querySelector("select, input");
+  (r || box).scrollIntoView({ block: "nearest" });
+  const c = r ? r.querySelector("[data-part]") : box.querySelector("button, input:not([disabled])");
   if (c) c.focus();
 }
 
@@ -978,21 +1435,46 @@ function moduleOnly(st) {
   return true;
 }
 
+/** Another code is picked (st.code is null for the default code): Preview, Save, Submit, Batch, Preflight and
+ * Copy CLI run CRYSTAL's CLI, so they do nothing; the code pane's own launch row (code_switch.js) acts. */
+function nonDefaultCode(st) {
+  return !!(st && st.code && !(codes && st.code.name === codes.default));
+}
+
 /* ---------------------------------------------------------------- the API the shell uses */
 const api = {
-  /** Expand or collapse every section of the form (Advanced only collapses: it holds the hand-edited file). */
+  openWithCode,
+  /** Expand or collapse every section of the pane: the form's sections (Charged system among them), and "Options file
+   * (JSON)" (U-011), CRYSTAL's and another code's. */
   setAllSections(open) {
     if (!root || !root.isConnected) return;
     const c = new Set(profile.ui("setupCollapsed", []) || []);
+    // another code's sections (foldSections): "<code>|<section id>" entries
+    const code = ((stateFor(subject) || {}).code || {}).name || TIER_CODE;
+    for (const box of root.querySelectorAll(".sf-sec[data-sec]")) {
+      const b = box.querySelector(":scope > .sf-sec-h .su-fold");
+      if (!b) continue;
+      if (open) c.delete(`${code}|${box.dataset.sec}`); else c.add(`${code}|${box.dataset.sec}`);
+      box.classList.toggle("su-folded", !open);
+      b.setAttribute("aria-expanded", String(open));
+    }
+    const st = stateFor(subject);
+    let again = false;
     for (const box of root.querySelectorAll(".su-sec")) {
-      if (box.dataset.sec === "Advanced") continue;
+      // "Options file (JSON)" draws its rows only while open (CRYSTAL's st.advancedOpen, another code's opts.open):
+      // it opens and shuts with the others in a new draw
+      const o = box.dataset.sec === "Advanced" ? st : box.matches(".su-code-opts") ? st && st.code && st.code.opts : null;
+      if (o) {
+        const key = o === st ? "advancedOpen" : "open";
+        if (!!o[key] !== open) { o[key] = open; again = true; }
+        continue;
+      }
       rememberSection(c, box.dataset.sec, open);
       box.classList.toggle("collapsed", !open);
       box.querySelector(".su-sec-h").setAttribute("aria-expanded", String(open));
     }
     profile.setUi("setupCollapsed", [...c]);
-    const st = stateFor(subject);
-    if (!open && st && st.advancedOpen) { st.advancedOpen = false; render(); }
+    if (again) render();
   },
   mount(host) {
     if (!root) {
@@ -1002,8 +1484,8 @@ const api = {
       root.setAttribute("aria-label", "Calculation Setup");
       root.addEventListener("click", onClick);
       root.addEventListener("change", onChange);
-      root.addEventListener("input", onInput);
       root.addEventListener("keydown", onKey);
+      root.addEventListener("mace-magnetic-action", (e) => { const d = subject; if (d) magneticAction(d, stateFor(d), e.detail || {}); });
     }
     host.appendChild(root);
     this.refresh();
@@ -1024,7 +1506,7 @@ const api = {
   async preview(explicit = true) {
     const d = subject || subjectDoc(), st = stateFor(d);
     if (!st) { S.toast("Open a CIF or a CRYSTAL output to set up a calculation", "info"); return null; }
-    if (moduleOnly(st)) return null;
+    if (moduleOnly(st) || nonDefaultCode(st)) return null;
     if (guardFor(d, st)) { S.toast("Choose which geometry the deck uses first", "info"); return null; }
     clearTimeout(timers.get(d.id));
     const p = run(d, true);
@@ -1033,19 +1515,21 @@ const api = {
     if (r && explicit) S.setupDeck(d, r, true);
     return r;
   },
-  async save() {
+  /** Save the settings file; with `o.writeDecks` also run the printed command (the decks: the footer's Write Input). */
+  async save(o = {}) {
     const d = subject, st = stateFor(d);
-    if (!st || !st.result || !st.result.json_text) return null;
+    if (nonDefaultCode(st) || !st || !st.result || !st.result.json_text) return null;
     if (st.stale) { const r = await api.preview(false); if (!r) return null; }
     const name = (root.querySelector("#su-name") || {}).value || st.saveName;
     const body = { source: { path: d.path }, calc_type: st.calc, json_text: st.result.json_text, name: (name || "").trim() || undefined,
-      layout: st.mode === "cif2d12" ? (st.layout || "own") : undefined, overwrite: !!st.overwrite, write_decks: !!st.writeDecks,
+      layout: st.mode === "cif2d12" ? (st.layout || "own") : undefined, overwrite: !!st.overwrite, write_decks: !!o.writeDecks,
       flags: chargeFlags(st) || undefined };
     try {
       const r = await S.apiTask("setup/save", body);
       st.saved = { ...r, sha: st.result.json_sha256, stale: false };
       persist(d, st);
-      S.toast(`Saved ${r.json}`, "success");
+      // the result card says it (U-036 d); a toast only when Setup is not on screen
+      if (!(root && root.isConnected)) S.toast(`Saved ${r.json}`, "success");
       S.refreshFiles();
       render();
       return r;
@@ -1053,7 +1537,7 @@ const api = {
   },
   async copyCli() {
     const d = subject, st = stateFor(d);
-    if (!st) return;
+    if (!st || nonDefaultCode(st)) return;
     if (MOD.isModule(st.calc)) {
       const f = MOD.formFor(S, U, d, st.calc);
       if (!f.command) { moduleOnly(st); return; }
@@ -1070,9 +1554,9 @@ const api = {
    * dialog on it. The dialog is the one Calculation › Submit opens: its preview, its single-use
    * preview id and its own Submit click; nothing here submits. Refused up front while the GUI is open
    * to the network (the dialog refuses it too), before anything is written. */
-  async submitDeck() {
+  async submitDeck(cmd = "calc.submit") {
     const d = subject, st = stateFor(d);
-    if (moduleOnly(st)) return null;
+    if (moduleOnly(st) || nonDefaultCode(st)) return null;
     if (!st || !st.result || !st.result.json_text) { S.toast("Preview a deck first", "info"); return null; }
     if (st.result.save_blocked) { S.toast(st.result.save_blocked, "error"); return null; }
     if (M.modeOf(d, info(d)).source === "session") {
@@ -1082,7 +1566,7 @@ const api = {
     }
     let caps = {};
     try { caps = await S.api("submit/capabilities"); } catch (e) { caps = {}; }
-    if (caps.network) { S.toast("Submitting is turned off while MACE GUI is open to the network", "error"); return null; }
+    if (caps.network) { S.toast(`${cmd === "calc.runHere" ? "Running" : "Submitting"} is turned off while MACE GUI is open to the network`, "error"); return null; }
     const decksOf = (sv) => (sv && sv.written ? sv.written : []).filter((x) => /\.(d12|d3)$/i.test(x));
     let decks = st.saved && !st.stale && st.saved.sha === st.result.json_sha256 ? decksOf(st.saved) : [];
     if (!decks.length && st.mode === "opt2d3" && st.result.f9 && st.result.f9.live) {
@@ -1090,15 +1574,27 @@ const api = {
       return null;
     }
     if (!decks.length) {
-      st.saveOpen = true; st.writeDecks = true;
+      st.saveOpen = true;
       render();
-      const r = await api.save();
+      const r = await api.save({ writeDecks: true });
       if (!r) return null;
       decks = decksOf(r);
-      if (!decks.length) { S.toast(r.warning || "No deck was written; see Save for the CLI", "error"); return null; }
+      if (!decks.length) { S.toast(r.warning || "No deck was written; see 3 Save", "error"); return null; }
     }
-    S.run("calc.submit", { paths: decks });
+    S.run(cmd, { paths: decks });
     return decks;
+  },
+  /** The footer's Write Input (round 70 Q3 a, the launch row of every code): 3 Save with Write decks now, run at
+   * once (the settings file and the deck, in the folder); the step stays open with what was written. */
+  async writeDeck() {
+    const d = subject, st = stateFor(d);
+    if (!st || moduleOnly(st) || nonDefaultCode(st)) return null;
+    if (!st.result || !st.result.json_text) { S.toast("Preview a deck first", "info"); return null; }
+    if (f9Live(st)) { S.toast(F9_LIVE, "info"); return null; }
+    st.saveOpen = true;
+    render();
+    if (M.modeOf(d, info(d)).source === "session") return null;      // step 3 says: Save As CIF first
+    return api.save({ writeDecks: true });
   },
   /** The sidebar's Batch Prepare + Submit…: Batch Setup on this file's folder, for the files like
    * this one (CIFs, runs needing this follow-up, or decks), this calculation, this file as the
@@ -1106,7 +1602,7 @@ const api = {
    * folder of decks and its step 4 opens Submit on them. */
   batchFrom() {
     const d = subject, st = stateFor(d);
-    if (!st || !d || moduleOnly(st)) return null;
+    if (!st || !d || moduleOnly(st) || nonDefaultCode(st)) return null;
     const mo = M.modeOf(d, info(d));
     if (mo.source === "session" || !d.path) {
       S.toast("Save the structure as a CIF in the folder first: Batch Setup reads files in a folder", "info");
@@ -1140,6 +1636,7 @@ const api = {
   async preflight() {
     const d = subject || subjectDoc(), st = stateFor(d);
     const r = st && st.result;
+    if (nonDefaultCode(st)) return null;
     if (!r || !r.deck) { S.toast("Preview a deck first", "info"); return null; }
     if (!/\.d12$/i.test(r.deck_name)) { S.toast("Preflight checks .d12 decks (CRYSTAL reads them with TESTPDIM)", "info"); return null; }
     st.preflight = { state: "running" };
@@ -1185,8 +1682,8 @@ const api = {
   docChanged() { if (root && root.isConnected) { const d = subjectDoc(); if (d !== subject) api.refresh(); else render(); } },
   state: (d) => stateFor(d || subject),
   subject: () => subject,
-  hasDeck: () => { const st = stateFor(subject); return !!(st && st.result && st.result.deck); },
-  focus() { const c = root && root.querySelector(".su-calc [aria-checked=true], .su-row select, .su-row input"); if (c) c.focus(); },
+  hasDeck: () => { const st = stateFor(subject); return !!(st && st.result && st.result.deck) && !nonDefaultCode(st); },
+  focus() { const c = root && root.querySelector(".su-calc [aria-checked=true], .sf-field select, .sf-field input"); if (c) c.focus(); },
   historyRows: (d) => { const st = stateFor(d || subject); return st ? st.history.map((h, k) => ({ label: h.label, t: h.t, cur: k === st.pos })) : []; },
   jump: (k) => { const d = subject, st = stateFor(d); M.jump(st, k); persist(d, st); schedule(d, null, 0); },
   bytes: () => [...states.values()].reduce((t, s) => t + M.historyBytes(s), 0),

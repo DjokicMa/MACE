@@ -53,7 +53,9 @@ function provider(X) {
   if (X.traj && v) {
     const at = X.traj.current();
     return {
-      label: "the optimization's steps",
+      // a trajectory file's frames (a LAMMPS dump, an MD or NEB extended XYZ: its document's data says dump) or an
+      // optimization's steps (U-224)
+      label: X.doc && X.doc.data && X.doc.data.dump ? "the trajectory's frames" : "the optimization's steps",
       async start() { this.n = X.traj.steps(); },
       async set(k) { X.traj.step(k); await frame(); await frame(); },
       async restore() { X.traj.step(at); },
@@ -125,10 +127,13 @@ async function recode(url, w, h) {
   return webp.startsWith("data:image/webp") ? webp : url;
 }
 
+/** A file's size: under 0.1 MB in kB with no decimal ("5 kB"), else in MB with one ("1.3 MB"). */
+const sizeText = (n) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} kB` : `${(n / 1e6).toFixed(1)} MB`);
+
 /** The dialog. `X` (the shell's): {M, apiTask, doc, kind, viewer, stem, path, bg, setting, download, freq, traj}. */
 export async function open(H, X) {
   await loadCss(import.meta.url, "../../css/dialogs.css");
-  const P = provider(X), fileOk = !!(X.path && /\.(out|o|log|xyz|extxyz|traj)$/i.test(X.path));
+  const P = provider(X), fileOk = !!(X.path && /\.(out|o|log|xyz|extxyz|traj|pwo|lammpstrj)$/i.test(X.path));
   if (!P && !fileOk) { H.toast("Open a FREQ output's modes, an optimization, or an MD or NEB trajectory", "info"); return null; }
   const p = prefs(X);
   if (!P) p.source = "file";
@@ -211,7 +216,7 @@ export async function open(H, X) {
           background: r.background === "theme" ? tone : r.background, patterns: r.patterns, every: r.every, name,
           grayscale: (X.setting && X.setting("atomColor")) === "gray",
           // the document's bond criteria: the frames draw the bonds the viewer draws
-          bonds: window.__mace && window.__mace.bondValues ? window.__mace.bondValues() : undefined,
+          bonds: H.bondValues ? H.bondValues() : undefined,
           ...(fd && fd.mode ? { mode: fd.mode.mode, amplitude: fd.opts ? fd.opts.amplitude : 1,
             amplitude_scale: fd.opts && fd.opts.scale === "normalized" ? "normalized" : "physical" } : {}) });
       } else {
@@ -241,7 +246,7 @@ export async function open(H, X) {
       if (window.__maceAnimHook) window.__maceAnimHook({ ...res, blobBytes: got.blob.size, type: got.blob.type }, got.blob);
       X.download(got.blob, name);
       d.close();
-      H.toast(`Exported ${name} (${res.frames} frames, ${res.size[0]} × ${res.size[1]}, ${(got.blob.size / 1e6).toFixed(2)} MB)`, "success");
+      H.toast(`Exported ${name} (${res.frames} frames, ${res.size[0]} × ${res.size[1]}, ${sizeText(got.blob.size)})`, "success");
     } catch (e) {
       if (key) X.M.api("anim/cancel", { body: { key } }).catch(() => {});
       if (!cancel) body.querySelector(".err").textContent = e.message || String(e);

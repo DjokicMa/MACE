@@ -1,0 +1,12 @@
+/* A trajectory's Go to and Playback line (js/lazy/traj_play.js loads this file with them) */
+/* Go to, in a trajectory's Steps group: the field and its choice, the sentence of a refusal above them, ending where
+   they end (the Steps line is the Timeline card's last: a box under it is cut by the card's edge) */
+.o-goto { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); margin-left: var(--s-2); }
+.o-goto input { width: 9ch; height: var(--h-control); padding: 0 6px; border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); font-variant-numeric: tabular-nums; }
+.o-goto select { height: var(--h-control); }
+.o-goto-msg { position: absolute; bottom: calc(100% + 2px); right: 0; z-index: 3; width: max-content; max-width: 44ch; white-space: normal;
+  padding: 1px 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 12px; }
+.o-goto-msg:empty { display: none; }
+/* the Playback line of a trajectory under its Speed row: the section's width (not a column of the row's grid) */
+#tr-rate { margin: 0 0 var(--s-2); }

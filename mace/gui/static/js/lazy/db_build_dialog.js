@@ -7,6 +7,9 @@ import { loadCss } from "./lazy_util.js";
 const CHIPS = [["new", "New"], ["changed", "Changed"], ["unchanged", "Unchanged"],
   ["not tracked (always re-extracted)", "Not tracked"], ["unreadable", "Unreadable"], ["incomplete", "Incomplete"], ["skipped", "Skipped"]];
 const ROW_H = 26, OVERSCAN = 8;
+// the grid while it has no file row (the preview not read yet, or a chip that matches none): one row a screen reader
+// hears, out of sight (the note under the table says it), so the grid always holds a row
+const NO_ROWS = `<div class="dbb-none sr-only" role="row"><span role="gridcell">No files to show</span></div>`;
 const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`);
 const dirOf = (p) => (p && p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
@@ -31,12 +34,13 @@ export async function open(H, opts = {}) {
         <label class="dbb-opt"><input type="checkbox" class="dbb-register" checked> Register calculations (recommended)</label>
         <label class="dbb-opt"><input type="checkbox" class="dbb-skip" checked> Only new and changed files <span class="note dbb-skip-why"></span></label>
         <label class="dbb-opt"><input type="checkbox" class="dbb-backup" checked> Back up the database first</label>
+        <label class="dbb-opt"><input type="checkbox" class="dbb-hidden"> Include hidden folders</label>
         <label class="dbb-opt dbb-keep-l">Keep the last <input type="number" class="field dbb-keep" min="1" max="100" value="3" aria-label="Keep the last N backups"> backups</label>
         <p class="note dbb-backups"></p>
       </fieldset>
       <section class="dbb-preview" aria-label="Preview">
         <div class="dbb-chips" role="group" aria-label="Show files"></div>
-        <div class="dbb-table" role="grid" aria-label="Files" tabindex="0"><div class="dbb-space"></div><div class="dbb-rows" role="rowgroup"></div></div>
+        <div class="dbb-table" role="grid" aria-label="Files" tabindex="0"><div class="dbb-space"></div><div class="dbb-rows" role="rowgroup">${NO_ROWS}</div></div>
         <p class="note dbb-pnote" aria-live="polite">Reading the folder…</p>
       </section>
       <div class="dbb-cmdrow"><code class="dbb-cmd" aria-label="Equivalent command"></code><button class="tb-btn-text dbb-copy" type="button">${H.icon("copy")}<span>Copy</span></button></div>
@@ -59,9 +63,9 @@ export async function open(H, opts = {}) {
 
   const body = () => ({ folder: $(".dbb-folder").value.trim(), db: $(".dbb-db").value.trim() || null,
     register: $(".dbb-register").checked, skip_unchanged: $(".dbb-skip").checked && !$(".dbb-skip").disabled,
-    backup: $(".dbb-backup").checked, keep: Number($(".dbb-keep").value) || 3 });
+    backup: $(".dbb-backup").checked, keep: Number($(".dbb-keep").value) || 3, include_hidden: $(".dbb-hidden").checked });
   const qs = (b) => new URLSearchParams({ folder: b.folder, ...(b.db ? { db: b.db } : {}), register: b.register ? "1" : "0",
-    skip: b.skip_unchanged ? "1" : "0", backup: b.backup ? "1" : "0", keep: String(b.keep) });
+    skip: b.skip_unchanged ? "1" : "0", backup: b.backup ? "1" : "0", keep: String(b.keep), hidden: b.include_hidden ? "1" : "0" });
 
   async function loadInfo() {
     const b = body();
@@ -137,7 +141,7 @@ export async function open(H, opts = {}) {
     $(".dbb-rows").style.transform = `translateY(${first * ROW_H}px)`;
     $(".dbb-rows").innerHTML = list.slice(first, last).map((f, k) => `<div class="dbb-row" role="row" aria-rowindex="${first + k + 1}">
       <span role="gridcell" class="dbb-name" title="${H.esc(f.rel)}">${H.esc(f.rel)}</span><span role="gridcell" class="dbb-cls">${H.esc(f.class)}</span>
-      <span role="gridcell">${H.esc(f.material_id || "–")}</span><span role="gridcell">${H.esc(f.calc_type || "–")}</span></div>`).join("");
+      <span role="gridcell">${H.esc(f.material_id || "–")}</span><span role="gridcell">${H.esc(f.calc_type || "–")}</span></div>`).join("") || NO_ROWS;
   }
   $(".dbb-table").addEventListener("scroll", () => requestAnimationFrame(paintRows));
   $(".dbb-chips").addEventListener("click", (e) => {
@@ -156,6 +160,7 @@ export async function open(H, opts = {}) {
   $(".dbb-skip").addEventListener("change", () => changed(false));
   $(".dbb-keep").addEventListener("change", () => changed(false));
   $(".dbb-backup").addEventListener("change", () => changed(false));
+  $(".dbb-hidden").addEventListener("change", () => changed(true));
 
   $(".dbb-go").addEventListener("click", async () => {
     const b = body(), i = st.info;

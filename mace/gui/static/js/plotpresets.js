@@ -45,10 +45,25 @@ export function bandColor(pid, family = "band", tone = "light", custom = null, i
   if (own) return own[tone === "dark" ? "dark" : "light"] || own.light;
   return ink;
 }
-/** A band structure without a gap at E_F (presets.py is_metallic): one of its bands (either spin) reaches
- *  SHARED.metal_tol eV above and below the Fermi energy (band.fermi, the energies' own scale). */
+// with the run's electron count (a payload's n_occupied): occupied and empty bands closer than this (eV) meet (presets.py GAP_TOL)
+export const GAP_TOL = 0.001;
+/** A band structure without a gap at E_F (presets.py is_metallic). With the run's electron count (band.n_occupied:
+ *  per spin channel, the occupied bands among the bands the payload carries): in some channel the highest occupied
+ *  band's maximum is not below the lowest empty band's minimum by more than GAP_TOL eV. Without it: one of its bands
+ *  (either spin) reaches SHARED.metal_tol eV above and below the Fermi energy (band.fermi, the energies' own scale). */
 export function isMetallic(band) {
   if (!band) return false;
+  const occ = band.n_occupied;
+  if (Array.isArray(occ) && occ.length) {
+    const blocks = [band.up || [], band.down || []];
+    for (let s = 0; s < Math.min(occ.length, 2); s++) {
+      const edges = blocks[s].map((b) => b.filter((e) => e !== null && e !== undefined));
+      const tops = edges.slice(0, occ[s]).filter((v) => v.length).map((v) => Math.max(...v));
+      const bottoms = edges.slice(occ[s]).filter((v) => v.length).map((v) => Math.min(...v));
+      if (tops.length && bottoms.length && Math.max(...tops) > Math.min(...bottoms) - GAP_TOL) return true;
+    }
+    return false;
+  }
   const ef = band.fermi || 0, tol = SHARED.metal_tol;
   for (const block of [band.up || [], band.down || []]) {
     for (const b of block) {
@@ -208,6 +223,8 @@ export function dosStyles(labels, { mode = "auto", elementColors = {}, preset = 
   const parsed = labels.map((label) => ({ ...parseProjection(label), label }));
   let used = !mode || mode === "auto" ? autoDosMode(parsed) : mode;
   if (!SHARED.dos_modes.includes(used)) used = "element";
+  // no Total line to fall back on (a COOP/COHP figure: its lines are interactions): the unnamed lines are drawn
+  if (used === "total" && !parsed.some((p) => p.orbital === "total")) used = "element";
   const hasAll = new Set(parsed.filter((p) => p.element && p.orbital === "all").map((p) => p.element));
   const elements = [...new Set(parsed.filter((p) => p.element).map((p) => p.element))];
   const place = places(parsed, weights), ecol = {}, edash = {}, eplace = {};

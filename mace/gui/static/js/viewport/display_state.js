@@ -20,6 +20,8 @@ import { LIGHTING, STYLES, LIGHTING_KEYS, STYLE_KEYS } from "./presets.js";
 /* POLY_KEYS (1.1.6): the polyhedra's centers, face opacity, edges and center atom, in the Style group (its Reset
  * and Save as Default) but set by no style preset, so changing one never makes the style Custom. */
 export const POLY_KEYS = ["polyCenters", "polyOpacity", "polyEdges", "polyCenterAtom"];
+/* CARTOON_KEYS (1.1.7): a protein's cartoon (viewport/cartoon.js), its own group (Inspector › Biomolecule › Cartoon). */
+export const CARTOON_KEYS = ["cartoon.shape", "cartoon.width", "cartoon.coilRadius", "cartoon.arrows", "cartoon.opacity", "cartoon.quality"];
 export const GROUPS = {
   range: ["displayLo", "displayHi", "showBoundary", "bondedOutside"],
   render: ["renderPreset", ...LIGHTING_KEYS],
@@ -27,8 +29,10 @@ export const GROUPS = {
   vacuum: ["viewport.vacuumMode", "viewport.vacuumGap"],
   rotate: ["viewport.rotatePivot"],
   bonds: ["bondTolerance", "bondMin", "bondMetalMetal", "bondPairs"],
+  cartoon: CARTOON_KEYS,
 };
-export const KEYS = new Set([...GROUPS.range, ...GROUPS.render, ...GROUPS.style, ...GROUPS.vacuum, ...GROUPS.rotate, ...GROUPS.bonds]);
+export const KEYS = new Set([...GROUPS.range, ...GROUPS.render, ...GROUPS.style, ...GROUPS.vacuum, ...GROUPS.rotate, ...GROUPS.bonds,
+  ...GROUPS.cartoon]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /* The presets of each dropdown ({id: values}, viewport/presets.js): Default lighting is

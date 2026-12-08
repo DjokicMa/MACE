@@ -7,13 +7,14 @@ path, $MACE_CRYSTAL_BIN, the site's [crystal] bin_dir and only it when set,
 $EBROOTCRYSTAL/bin, PATH), CRYSTAL reads the deck
 with TESTPDIM; otherwise the structure check runs alone (``--static-only``)
 and Problems says so: the CLI's own "module load" probe can take a minute
-on a workstation that has no CRYSTAL, so the GUI does not start it.
+on a workstation that has no CRYSTAL, so the GUI does not start it. The CLI
+tries that probe before $EBROOTCRYSTAL and PATH; the GUI passes the crystal
+it found as --crystal-bin, and its result names that binary.
 """
 from __future__ import annotations
 
 import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -23,23 +24,10 @@ _ERROR_LINE = re.compile(r"ERROR\s+\*{4}")
 
 
 def fast_crystal(explicit: Optional[str] = None) -> Optional[str]:
-    """The serial crystal binary, by the CLI's own search order minus the module probe."""
-    def usable(p):
-        return p if p and os.path.isfile(p) and os.access(p, os.X_OK) else None
-    if explicit:
-        return usable(os.path.expanduser(explicit))
-    from mace.submission.preflight import _site_bin_dir_crystal
-    if usable(os.environ.get("MACE_CRYSTAL_BIN")):
-        return os.environ["MACE_CRYSTAL_BIN"]
-    site_crystal = _site_bin_dir_crystal()
-    if site_crystal is not None:
-        # [crystal] bin_dir is the job scripts' CRYSTAL: its crystal or none
-        return usable(site_crystal)
-    for cand in (os.path.join(os.environ["EBROOTCRYSTAL"], "bin", "crystal") if os.environ.get("EBROOTCRYSTAL") else None,
-                 shutil.which("crystal")):
-        if usable(cand):
-            return cand
-    return None
+    """The serial crystal binary, by the CLI's own search order minus the module probe
+    (``runtime.serial_crystal`` without ``module_root``)."""
+    from mace.codes.crystal import runtime
+    return runtime.serial_crystal(explicit)
 
 
 def run(deck_name: str, deck_text: str, work: Path, ctx: Any = None, crystal_bin: Optional[str] = None) -> Dict[str, Any]:

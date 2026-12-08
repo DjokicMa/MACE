@@ -24,9 +24,10 @@ export const LIGHTING = [
     values: { lightStrength: 1.1, lightDirection: "upper-left", ambient: 0.18, depthCue: 0.45, outline: false, ambientOcclusion: 0, background: "black", shininess: 0.7 } },
 ];
 
-/* needs: "polyhedra" (the structure view draws them), "spins" (Mulliken spin moments of the matching run) */
+/* needs: "polyhedra" (the structure view draws them), "spins" (Mulliken spin moments of the matching run),
+ * "residues" (chain and residue names: a protein's PDB or mmCIF, a fetched or built protein) */
 export const STYLES = [
-  { id: "default", label: "Default", help: "Ball and stick with the Display section's atom style, Settings' colors and radii",
+  { id: "default", label: "Default", help: "Ball and stick in the chosen Atom style, Settings' colors and radii",
     values: { atomDraw: "auto", atomColor: "scheme", atomRadii: "auto", styleOutline: false, atomScale: 0.4, bondRadius: 0.12, showPolyhedra: false } },
   { id: "vesta", label: "VESTA-like", help: "VESTA's ball and stick: its atomic radii at 40 %, its colors, 0.12 Å bonds, whatever Settings choose",
     values: { atomDraw: "ballstick", atomColor: "vesta", atomRadii: "atomic", styleOutline: false, atomScale: 0.4, bondRadius: 0.12, showPolyhedra: false } },
@@ -42,6 +43,9 @@ export const STYLES = [
   { id: "magnetic", label: "Magnetic (spin-colored)", needs: "spins",
     help: "Atoms colored by their Mulliken spin moment: blue spin down, white none, red spin up",
     values: { atomDraw: "ballstick", atomColor: "spin", atomRadii: "auto", styleOutline: false, atomScale: 0.4, bondRadius: 0.12, showPolyhedra: false } },
+  { id: "cartoon", label: "Cartoon (proteins)", needs: "residues",
+    help: "Ribbons for helices, arrows for strands and tubes for the coil, colored by secondary structure; ligands, ions and the selected residues as ball and stick",
+    values: { atomDraw: "cartoon", atomColor: "ss", atomRadii: "auto", styleOutline: false, atomScale: 0.4, bondRadius: 0.12, showPolyhedra: false } },
 ];
 
 export const LIGHTING_KEYS = ["depthCue", "lightStrength", "lightDirection", "ambient", "shininess", "outline", "outlineWidth",

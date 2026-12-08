@@ -1,0 +1,52 @@
+/* The Explorer's file operations (js/fileops.js) and the Trash dialog (js/lazy/trash_dialog.js), loaded with the
+ * first of them; the drop target on a folder row is drawn here too (the drag loads this file). Tokens only. */
+
+/* ---------------------------------------------------------------- Explorer rows */
+#file-list .folder[tabindex]:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+#file-list .folder.drop-into { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#file-list .file.dragging, #file-list .folder.dragging { opacity: .55; }
+#file-list .folder .fo-empty { font-weight: 400; }
+
+/* ---------------------------------------------------------------- the small dialogs */
+dialog.fo-dlg .dlg-body { display: flex; flex-direction: column; gap: var(--s-2); }
+.fo-dlg .fo-label { font-weight: 500; }
+.fo-dlg .fo-name { width: 100%; height: var(--h-control); }
+.fo-dlg .fo-hint, .fo-dlg .fo-fact { margin: 0; }
+.fo-err { margin: 0; min-height: 1.2em; color: var(--danger); white-space: pre-line; }
+.fo-err:empty { min-height: 0; }
+.fo-lines { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.fo-warn { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; color: var(--warning, var(--text)); }
+.fo-warn .i { flex: none; margin-top: 2px; }
+
+/* Move to…: the folder picker */
+dialog.fo-move-dlg { width: min(560px, calc(92vw / var(--dlgz, 1))); }
+.fo-move-dlg .fo-filter { width: 100%; height: var(--h-control); }
+.fo-dirs { margin: 0; padding: var(--s-1); border: 1px solid var(--border); border-radius: var(--r-md); max-height: min(360px, calc(46vh / var(--dlgz, 1)));
+  overflow: auto; display: flex; flex-direction: column; gap: 1px; background: var(--surface-2); }
+.fo-dir { display: flex; align-items: center; gap: var(--s-2); min-height: var(--h-row); padding: 0 var(--s-2); border-radius: var(--r-sm);
+  cursor: pointer; }
+.fo-dir:hover { background: var(--surface-3); }
+.fo-dir:has(input:checked) { background: var(--accent-soft); }
+.fo-dir:has(input:focus-visible) { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.fo-dir input { accent-color: var(--accent); margin: 0; }
+.fo-dir .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-dir.cur { cursor: default; color: var(--text-2); }
+.fo-dir[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- the Trash */
+dialog.trash-dlg { width: min(760px, calc(94vw / var(--dlgz, 1))); }
+.trash-dlg .dlg-body { display: flex; flex-direction: column; gap: var(--s-3); }
+.tr-facts { display: flex; flex-direction: column; gap: 2px; }
+.tr-facts p { margin: 0; overflow-wrap: anywhere; }
+.tr-facts code { font: var(--fs-sm) var(--font-mono); }
+.tr-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-md); max-height: min(420px, calc(50vh / var(--dlgz, 1)));
+  overflow: auto; }
+.tr-row { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border); }
+.tr-row:last-child { border-bottom: 0; }
+.tr-row > .i { flex: none; color: var(--text-2); }
+.tr-row.other .tr-name { color: var(--text-2); }
+.tr-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tr-meta > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-acts { flex: none; display: flex; gap: var(--s-2); }
+.tr-acts [aria-disabled="true"] { opacity: .5; cursor: default; }
+.tr-empty { margin: 0; padding: var(--s-4); text-align: center; }

@@ -149,15 +149,17 @@ def main(argv):
         if used is None:
             known_as = next((k for k, kr in enumerate(known) if kr.search(question)), None)
             if known_as is None:
-                # the prompt and the line before it, menu lines left out ("Select ...:" / "Enter your choice:")
-                lines = [x.strip() for x in question.splitlines() if x.strip() and not _OPTION.match(x)]
-                asked = " / ".join(lines[-2:])[-400:]
-                transcript["error"] = f"a question Setup does not know (not answered): {asked!r}"
-                transcript["questions"].append({"question": question[-1500:], "prompt": str(prompt)[-300:],
+                # the prompt first, then the line before it, menu lines left out ("Enter your choice:" after
+                # "Select ...:"): a message cut to its first line's start still names the question
+                lines = [x.strip() for x in question.splitlines() if x.strip() and not _OPTION.match(x)] or [""]
+                asked = repr(lines[-1][-200:]) + (f" (after {lines[-2][-200:]!r})" if len(lines) > 1 else "")
+                transcript["error"] = f"a question Setup does not know (not answered): {asked}"
+                transcript["questions"].append({"question": question[-1500:], "prompt": str(prompt),
                                                 "answer": None, "rule": None, "known": None})
                 save()
                 raise Stop(3)
-        transcript["questions"].append({"question": question[-1500:], "prompt": str(prompt)[-300:],
+        # the prompt whole, as input() got it: a cut would fall where the length of a path it names puts it
+        transcript["questions"].append({"question": question[-1500:], "prompt": str(prompt),
                                         "answer": reply, "rule": used, "known": known_as})
         return reply
 

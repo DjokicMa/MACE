@@ -80,32 +80,6 @@ function loadImage(url) {
   return new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = url; });
 }
 
-/** The axis triad's SVG drawn onto a 2D canvas (bottom left, scaled with the image). */
-function triadImage(svgEl) {
-  return new Promise((resolve) => {
-    if (!svgEl || !svgEl.innerHTML.trim()) { resolve(null); return; }
-    const clone = svgEl.cloneNode(true);
-    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    const r = svgEl.getBoundingClientRect();
-    clone.setAttribute("width", r.width || 80); clone.setAttribute("height", r.height || 80);
-    // the triad's colors come from CSS variables: inline the computed ones
-    const css = getComputedStyle(svgEl);
-    const srcs = svgEl.querySelectorAll("*");
-    clone.querySelectorAll("*").forEach((n, k) => {
-      const cs = getComputedStyle(srcs[k]);
-      for (const p of ["fill", "stroke", "stroke-width", "font-size", "font-family", "font-weight"]) {
-        const v = cs.getPropertyValue(p);
-        if (v) n.style.setProperty(p, v);
-      }
-    });
-    clone.style.color = css.color;
-    const img = new Image();
-    img.onload = () => resolve({ img, w: r.width || 80, h: r.height || 80, left: r.left, bottom: r.bottom });
-    img.onerror = () => resolve(null);
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
-  });
-}
-
 /**
  * Draw the image: {width, height, transparent, triad, labels, cell} -> data URL.
  * `X` is what the shell lends: {viewer, scene, bg(), triadEl}; a Volume document's also {el: its viewer's element,
@@ -114,7 +88,8 @@ function triadImage(svgEl) {
 export async function render(X, o) {
   const v = X.viewer, el = X.el || document.getElementById("viewer-main"), canvas = v.getCanvas();
   const viewRect = canvas.getBoundingClientRect();
-  const triad = o.triad ? await triadImage(X.triadEl) : null;
+  // the triad as the view shows it, drawn again at the picture's own size (export_svg.js triadParts, triadMarkup)
+  const TS = o.triad ? await import("./export_svg.js") : null, triad = TS ? TS.triadParts(X.triadEl) : null;
   // the canvas holds devicePixelRatio x the UI scale's zoom pixels per own px (app.js sharpUnderZoom)
   const dpr = (window.devicePixelRatio || 1) * (window.maceZoom ? window.maceZoom.of(el) : 1);
   const restoreScene = X.scene ? X.scene.forExport({ cell: o.cell, measurements: o.labels }) : () => {};
@@ -173,9 +148,12 @@ export async function render(X, o) {
   }
   if (X.overlay) X.overlay(g, o.width, o.height, k);
   if (triad) {
-    // the triad keeps its share of the picture
-    const x = (triad.left - viewRect.left) * k, h = triad.h * k;
-    g.drawImage(triad.img, x, (triad.bottom - viewRect.top) * k - h, triad.w * k, h);
+    // at the picture's own lower left, sized by its shorter side (placed from the view's box, a picture of another
+    // aspect put it outside), its letters drawn whole
+    const side = Math.min(o.width, o.height), size = Math.round(TS.TRIAD_SIZE * side), m = Math.round(TS.TRIAD_MARGIN * side);
+    const ti = await loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${TS.triadMarkup(triad, 0, 0, size)}</svg>`));
+    if (ti) g.drawImage(ti, m, o.height - m - size, size, size);
   }
   return out.toDataURL("image/png");
 }
@@ -215,12 +193,16 @@ export async function open(H, X) {
   // Analysis overlays (pore surfaces, a crystal shape, planes, a net) are WebGL meshes: PNG only
   let overlays = false, pores = false;
   try { const A = window.__maceAnalysis; overlays = !X.plot && !X.volume && !!A && ["pores", "mesh", "planes", "net"].some((k) => A.overlay.count(k) > 0); pores = overlays && A.overlay.count("pores") > 0; } catch (e) { overlays = false; }
+  // the 3D view's Spin arrows are a WebGL layer too, and the SVG has no arrow code (viewport/scene.js setSpins)
+  let spinArrows = false;
+  try { const sc = !X.plot && !X.volume && window.__mace.viewport && window.__mace.viewport.scene(); spinArrows = !!sc && sc.spins(sc.doc).length > 0; } catch (e) { spinArrows = false; }
   if (refuse && p.format === "svg") p.format = "png";
   body.innerHTML = `<label class="f">Format<select class="field" data-k="format" aria-label="Format">
       <option value="png"${p.format !== "svg" ? " selected" : ""}>PNG</option>
       <option value="svg"${p.format === "svg" ? " selected" : ""}${refuse ? ` disabled title="${H.esc(refuse)}"` : ""}>SVG${refuse ? ` (${H.esc(refuse)})` : ""}</option></select></label>
     <p class="note svg-note" hidden>Vector drawing of the orthographic view: one circle per drawn atom, the bonds and the cell. Flat colors: lighting, depth cueing and outline apply to PNG only.${overlays
-      ? " The analysis overlays shown (pore surfaces, crystal shape, planes or net) are left out: export PNG to keep them." : ""}</p>
+      ? " The analysis overlays shown (pore surfaces, crystal shape, planes or net) are left out: export PNG to keep them." : ""}${spinArrows
+      ? " Spin arrows are not part of the SVG export." : ""}</p>
     <label class="f size-f">Size<select class="field" data-k="size" aria-label="Size">${PRESETS.map(([v, t]) =>
       `<option value="${v}"${v === p.size ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <div class="row custom"><label class="f">Width<input class="field" type="number" min="16" max="${M}" step="1" data-k="w" value="${p.w}"></label>
@@ -233,7 +215,7 @@ export async function open(H, X) {
     <label class="f shading-f" hidden>Shading<select class="field" data-k="shading"><option value="flat"${p.shading !== "shaded" ? " selected" : ""}>Flat</option><option value="shaded"${p.shading === "shaded" ? " selected" : ""}>Shaded</option></select></label>
     <p class="note shading-note" hidden>Shaded uses a gradient per atom; fog and ambient occlusion are raster only.</p>
     <label class="chk"><input type="checkbox" data-k="transparent"${p.transparent ? " checked" : ""}> Transparent background</label>
-    <label class="chk"><input type="checkbox" data-k="triad"${p.triad ? " checked" : ""}> Include the axis triad</label>
+    <label class="chk"><input type="checkbox" data-k="triad"${p.triad && p.format !== "svg" ? " checked" : ""}> Include the axis triad</label>
     <label class="chk"><input type="checkbox" data-k="labels"${p.labels ? " checked" : ""}> Include measurement labels</label>
     <label class="chk"><input type="checkbox" data-k="cell"${p.cell ? " checked" : ""}> Include the cell</label>
     <label class="chk remesh-f"${pores ? "" : " hidden"} title="The pore surfaces are made again, densely, for this image only (can take seconds); the view keeps its own"><input type="checkbox" data-k="remesh"${p.remesh ? " checked" : ""}> Re-mesh the pore surfaces at Publication quality for this image</label>
@@ -250,7 +232,7 @@ export async function open(H, X) {
     shading: q("shading").value, legend: q("legend").value, patterns: q("patterns").value, remesh: q("remesh").checked });
   const check = () => {
     const r = read(), svg = r.format === "svg";
-    for (const k of ["px", "triad", "labels"]) { const el = q(k); (el.closest("label") || el).hidden = svg; }
+    for (const k of ["px", "labels"]) { const el = q(k); (el.closest("label") || el).hidden = svg; }
     body.querySelector(".size-f").hidden = svg;
     body.querySelector(".svg-note").hidden = !svg;
     body.querySelector(".shading-f").hidden = !svg || !!X.plot;
@@ -275,6 +257,14 @@ export async function open(H, X) {
     body.querySelector(".err").textContent = big ? `At most ${M} pixels a side: the largest image this browser's graphics can draw` : small ? "At least 16 pixels a side" : "";
     return big || small ? null : [w, h];
   };
+  // the axis triad starts checked for PNG and unchecked for SVG (1.1.6 drew none in an SVG); a format change sets the
+  // box to the new format's default until the box is changed by hand in this dialog. The PNG choice is the one kept.
+  let triadByHand = false, pngTriad = p.triad, fmt = q("format").value;
+  q("triad").addEventListener("change", () => { triadByHand = true; if (q("format").value !== "svg") pngTriad = q("triad").checked; });
+  q("format").addEventListener("change", () => {
+    if (q("format").value !== fmt && !triadByHand) q("triad").checked = q("format").value !== "svg" && pngTriad;
+    fmt = q("format").value;
+  });
   body.addEventListener("input", check);
   body.addEventListener("change", check);
   const d = panel(H, { id: "export-image", title: "Export Image", body,
@@ -285,7 +275,7 @@ export async function open(H, X) {
     const wh = check();
     if (!wh) return;
     const r = read();
-    keep(r, H);
+    keep(r.format === "svg" ? { ...r, triad: pngTriad } : r, H);
     if (r.format === "svg") {
       let name = q("name").value.trim() || `${X.stem}_${X.view}.svg`;
       if (!/\.svg$/i.test(name)) name += ".svg";
@@ -298,7 +288,7 @@ export async function open(H, X) {
           H.toast(`Exported ${name}`, "success");
           return;
         }
-        const n = await exportSvg(X, { transparent: r.transparent, cell: r.cell, name, shading: r.shading, legend: r.legend });
+        const n = await exportSvg(X, { transparent: r.transparent, cell: r.cell, name, shading: r.shading, legend: r.legend, triad: r.triad });
         d.close();
         H.toast(`Exported ${name} (${n} atoms)`, "success");
       } catch (e) { body.querySelector(".err").textContent = e.message || String(e); }
@@ -331,7 +321,7 @@ export async function open(H, X) {
 }
 
 /** The structure view as SVG (js/lazy/export_svg.js); returns the number of atoms drawn. */
-export async function exportSvg(X, { transparent = false, cell = true, name = "structure.svg", shading = "flat", legend = "none" } = {}) {
+export async function exportSvg(X, { transparent = false, cell = true, name = "structure.svg", shading = "flat", legend = "none", triad = false } = {}) {
   const S = await import("./export_svg.js");
   const why = S.refuseReason(X.viewState && X.viewState.projection);
   if (why) throw new Error(why);
@@ -346,6 +336,12 @@ export async function exportSvg(X, { transparent = false, cell = true, name = "s
     const inner = L.svg.slice(L.svg.indexOf("<g id=\"element-legend\""), L.svg.lastIndexOf("</svg>")).trim();
     const [x, y] = corner(legend, c.clientWidth, c.clientHeight, L.width, L.height, 12);
     text = text.replace(/<\/svg>\s*$/, `<g id="legend-corner" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">\n${inner}\n</g>\n</svg>`);
+  }
+  const tp = triad ? S.triadParts(X.triadEl) : null;
+  if (tp) {
+    // the axis triad at the lower left: three lines and the letters as <text>, sized by the picture's shorter side
+    const side = Math.min(c.clientWidth, c.clientHeight), size = Math.round(S.TRIAD_SIZE * side), m = Math.round(S.TRIAD_MARGIN * side);
+    text = text.replace(/<\/svg>\s*$/, `${S.triadMarkup(tp, m, c.clientHeight - m - size, size)}\n</svg>`);
   }
   performance.mark("ui:svg:end");
   performance.measure("ui:svg", "ui:svg:start", "ui:svg:end");

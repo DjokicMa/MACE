@@ -22,15 +22,21 @@ const KIND_LABEL = { cif: "CIF", d12: "d12", d3: "d3", out: "out", band: "BAND",
   // kinds hidden before plan E1, and the content chips of outputs and logs
   cube: "cube", orbitals: "orb", xyz: "xyz", poscar: "vasp", mol: "mol", pdb: "pdb", gen: "gen", fort34: "f34", f25: "f25",
   transport: "trn", crystaldata: "data", wavefunction: "wf", script: "sh", log: "log", joblog: "log",
-  OPT: "OPT", SP: "SP", FREQ: "FREQ", BAND: "BAND", DOSS: "DOSS", "CHARGE+POTENTIAL": "CHG+POT", TRANSPORT: "TRANSP", ORBITALS: "ORB",
-  PROPERTIES: "PROPS", props: "PROPS" };
+  OPT: "OPT", SP: "SP", FREQ: "FREQ", BAND: "BAND", DOSS: "DOSS", "CHARGE+POTENTIAL": "CHG+POT", TRANSPORT: "TRANSP", ORBITALS: "ORB", COOP: "COOP", XFAC: "XFAC", SPOLBP: "SPOLBP",
+  PROPERTIES: "PROPS", props: "PROPS",
+  // documents' kinds (the shell's tabs, Open Editors and status bar read this table too, U-170)
+  mcif: "MCIF", data: "data", volume: "vol", convergence: "conv" };
+// a structure's periodicity as the setup menus name it (mace.codes.labels.DIMENSIONALITY_LABELS): the payload's
+// keyword (structures._DIM_NAMES) -> label
+const DIM_LABEL = { CRYSTAL: "3D (bulk)", SLAB: "2D (slab)", POLYMER: "1D (polymer)", MOLECULE: "0D (molecule)" };
 const FILTERS = [
   ["all", "All", null],
-  ["struct", "Structures", ["cif", "d12", "out", "xyz", "poscar", "mol", "pdb", "gen", "fort34"]],
+  ["struct", "Structures", ["cif", "d12", "out", "xyz", "poscar", "mol", "pdb", "gen", "fort34", "pwi", "pwo", "lmp", "trj", "mcif"]],
   // Properties (spec §1.1): band, DOS, IR and Raman data, FREQ outputs (by their index: the details), plots,
   // volumes, fort.25, transport data and properties outputs (by content)
   ["results", "Properties", ["band", "dos", "ir", "raman", "image", "html", "freq", "cube", "orbitals", "f25", "transport", "props"]],
-  ["setup", "Setup", ["json", "d12", "d3"]],
+  // the inputs Calculation Setup writes and reads: CRYSTAL decks and settings, QE and LAMMPS inputs (FIX-W20 c5c)
+  ["setup", "Setup", ["json", "d12", "d3", "pwi", "lmp"]],
   ["db", "Databases", ["db"]],
   ["logs", "Logs & data", ["joblog", "script", "crystaldata", "wavefunction", "log"]],
 ];
@@ -42,6 +48,9 @@ const state = {
 };
 
 /* ---------------------------------------------------------------- utils */
+/* The server not reachable (U-182): the one sentence of a request that never reached it (api() here; the shell's
+ * module loads read it through window.MACE.UNREACHABLE). */
+const UNREACHABLE = "The MACE server is not reachable. Nothing was changed.";
 /* One request to the server. opts: body (JSON, POST), raw (a Blob or
  * string, POST as application/octet-stream), headers, signal (an
  * AbortController's), blob (the answer as a Blob, for downloads), withStatus
@@ -66,11 +75,27 @@ async function api(path, opts = {}) {
   const t0 = performance.now();
   let res;
   try { res = await fetch("api/" + path, init); }
-  catch (e) { noteFailed(init.method || "GET", path, 0, t0); throw e; }
+  catch (e) {
+    noteFailed(init.method || "GET", path, 0, t0);
+    // the caller's own abort stays an AbortError; a request that never reached the server says so in one sentence,
+    // never the browser's "NetworkError when attempting to fetch resource" (U-182 a)
+    if ((e && e.name === "AbortError") || (opts.signal && opts.signal.aborted)) throw e;
+    throw Object.assign(new Error(UNREACHABLE), { status: 0, unreachable: true });
+  }
   if (!res.ok) noteFailed(init.method || "GET", path, res.status, t0);
   if (opts.blob && res.ok) return { blob: await res.blob(), headers: res.headers, status: res.status };
   let data;
-  try { data = await res.json(); } catch (e) { data = { error: res.statusText }; }
+  try { data = await res.json(); } catch (e) {
+    // a 2xx body that could not be read (aborted, cut off, not JSON) is never data for the caller;
+    // the caller's own abort is an AbortError (each browser names the body's error its own way)
+    if (res.ok && opts.signal && opts.signal.aborted) throw (e && e.name === "AbortError" ? e : new DOMException("The operation was aborted.", "AbortError"));
+    if (res.ok) {
+      const err = new Error("MACE could not read the server's answer; try again.");
+      err.status = res.status; err.data = null;
+      throw err;
+    }
+    data = { error: res.statusText };
+  }
   if (!res.ok) {
     const err = new Error(data.error || data.message || res.statusText);
     err.status = res.status; err.data = data;
@@ -250,7 +275,8 @@ function applyTheme(t) {
   else if (t) document.documentElement.setAttribute("data-theme", t);
   syncSurfaces();
   Object.values(state.viewers).forEach((v) => {
-    if (v) { v.setBackgroundColor(viewerBg()); v.render(); }
+    // the structure view redraws itself on mace-theme (js/editor/main.js marks it): a render here first lost its atoms
+    if (v) { v.setBackgroundColor(viewerBg()); if (!v.__sceneRedraws) v.render(); }
   });
   if (state.traj) drawEnergy();
   document.dispatchEvent(new CustomEvent("mace-theme"));
@@ -312,13 +338,35 @@ function rebuild(v) {
 
 /* ---------------------------------------------------------------- files */
 function renderFilterChips() {
-  $("#kind-chips").innerHTML = FILTERS.map(([k, label, kinds]) => {
+  // an empty folder draws no chips (U-176); the counts show once the files' details are in (an output joins
+  // Properties by its index, read with the details), so they do not change on their own (U-170)
+  const html = !state.files.length ? "" : FILTERS.map(([k, label, kinds]) => {
     const n = kinds ? state.files.filter((f) => matches(f, kinds)).length : state.files.length;
-    return `<button class="kind-chip ${state.filter === k ? "active" : ""}" data-f="${k}">${label} ${n}</button>`;
+    // one Tab stop for the row (the chosen kind's); the arrow keys, Home and End move between the chips
+    return `<button class="kind-chip ${state.filter === k ? "active" : ""}" data-f="${k}" aria-pressed="${state.filter === k}"` +
+      ` tabindex="${state.filter === k ? 0 : -1}">${label}${state.detailsReady ? ` ${n}` : ""}</button>`;
   }).join("");
+  const box = $("#kind-chips");
+  if (box.innerHTML === html) return;
+  const had = box.contains(document.activeElement);
+  box.innerHTML = html;
   $$(".kind-chip").forEach((b) => b.addEventListener("click", () => {
     state.filter = b.dataset.f; renderFiles();
   }));
+  if (had) { const a = box.querySelector(".kind-chip.active"); if (a) a.focus(); }
+  if (!box.dataset.rove) {
+    box.dataset.rove = "1";
+    box.setAttribute("role", "toolbar");
+    box.setAttribute("aria-label", "File kinds");
+    box.addEventListener("keydown", (e) => {
+      const chips = [...box.querySelectorAll(".kind-chip")], i = chips.indexOf(document.activeElement);
+      if (i < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const j = e.key === "Home" ? 0 : e.key === "End" ? chips.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + chips.length) % chips.length;
+      chips.forEach((c, k) => c.setAttribute("tabindex", k === j ? "0" : "-1"));
+      chips[j].focus();
+    });
+  }
 }
 /* Settings › Files › Exclude: shell-style globs ("*.bak") matched against
  * the name and each folder of the path; the list is filtered here, in the
@@ -340,24 +388,196 @@ function renderFiles() {
   const text = state.text.toLowerCase();
   const shown = state.files.filter((f) => (!kinds || matches(f, kinds))
     && (!text || f.path.toLowerCase().includes(text)) && !excluded(f.path));
-  let html = "", folder = null;
+  // folders that hold no listed file (New Folder…, one a move emptied): rows of their own in the listing's
+  // order, so they show and take drops (not while a filter narrows the list)
+  const empty = !kinds && !text ? emptyDirs() : [];
+  const back = focusKey();                     // keyboard focus survives the redraw
+  const list = $("#file-list"), anchor = listAnchor(list);
+  const rows = [];                             // one element's markup each
+  let folder = null, e = 0;
   for (const f of shown) {
-    const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "this folder";
-    if (dir !== folder) { folder = dir; html += `<div class="folder" data-dir="${esc(f.path.includes("/") ? dir : "")}" title="Right-click: Batch Setup, Submit Folder, Create or Update Database from This Folder…">${esc(dir)}</div>`; }
+    // a workflow's own database is listed in its workflow's folder, not in the hidden one it sits in (U-059)
+    const dir = f.workflow ? f.workflow.folder : f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
+    if (dir !== folder) {
+      while (e < empty.length && dirOrder(empty[e], dir) < 0) rows.push(folderRow(empty[e++], true));
+      folder = dir; rows.push(folderRow(dir, false));
+    }
     const det = detailText(f);
-    html += `<button class="file ${state.active === f.path ? "active" : ""}${state.selected && state.selected.has(f.path) ? " msel" : ""}" data-path="${esc(f.path)}"${state.selected && state.selected.has(f.path) ? ' aria-selected="true"' : ""} title="${esc(f.path)} · ${sizeLabel(f.size)}${det ? " · " + esc(det) : ""}">
-      ${chipHtml(f)}${middleName(f.name)}${det ? `<span class="file-det">${esc(det.split(" · ").slice(0, 2).join(" · "))}</span>` : ""}</button>`;
+    rows.push(`<button class="file ${state.active === f.path ? "active" : ""}${state.selected && state.selected.has(f.path) ? " msel" : ""}" data-path="${esc(f.path)}" draggable="true"${state.selected && state.selected.has(f.path) ? ' aria-describedby="file-selected-note"' : ""} title="${esc(f.path)} · ${sizeLabel(f.size)}${det ? " · " + esc(det) : ""}">
+      ${chipHtml(f)}${middleName(f.name)}${det ? `<span class="file-det">${esc(det.split(" · ").slice(0, 2).join(" · "))}</span>` : ""}</button>`);
   }
-  $("#file-list").innerHTML = html || '<p class="muted" style="padding:12px">No matching files.</p>';
+  while (e < empty.length) rows.push(folderRow(empty[e++], true));
+  keyedRows(list, rows.length ? rows : [`<p class="muted" style="padding:12px">${state.files.length ? "No matching files." : "This folder has no files MACE opens."}</p>`]);
+  // the footer counts what the list shows (U-174): "2 of 86 files" under a filter
+  const n = state.files.length, plural = (k) => `${k} file${k === 1 ? "" : "s"}`;
+  $("#side-foot").textContent = state.truncated ? truncatedFoot(shown.length, n) : (shown.length === n ? plural(n) : `${shown.length} of ${plural(n)}`);
   fitDetails();
+  refocus(back);
+  rovingFiles();
+  holdAnchor(list, anchor);
+}
+/* The row the user is looking at keeps its place in the list across a redraw (a file listed above it, the details
+ * giving the rows above a second line): the focused row when it is in view, else the first row whose top is in view
+ * (none while the list is at its top). Read before the update, applied once the details are fitted. */
+function listAnchor(list) {
+  const box = list.getBoundingClientRect();
+  if (!box.height) return null;
+  const a = document.activeElement, f = a && a.closest && a.closest(ROVING_ROWS);
+  let row = null;
+  if (f && list.contains(f)) {
+    const b = f.getBoundingClientRect();
+    if (b.height && b.bottom > box.top && b.top < box.bottom) row = f;
+  }
+  if (!row && list.scrollTop > 0) {
+    for (const r of list.querySelectorAll(ROVING_ROWS)) {
+      const t = r.getBoundingClientRect().top;
+      if (t >= box.top - 0.5) { if (t < box.bottom) row = r; break; }
+    }
+  }
+  return row ? { key: rowKey(row), dy: row.getBoundingClientRect().top - box.top } : null;
+}
+function holdAnchor(list, an) {
+  if (!an) return;
+  const id = CSS.escape(an.key.slice(2)), row = list.querySelector(an.key[0] === "f" ? `.file[data-path="${id}"]` : `.folder[data-dir="${id}"]`);
+  if (!row) return;
+  const d = row.getBoundingClientRect().top - list.getBoundingClientRect().top - an.dy;
+  if (Math.abs(d) >= 1) list.scrollTop += d;
+}
+/* The file list is one Tab stop (U-198): its rows (files and folders) take a roving tab index and the arrow keys move
+ * inside it (below). The stop is the row focused last while it is listed, else the open file's, else the first. */
+const ROVING_ROWS = "#file-list .file[data-path], #file-list .folder[data-dir]";
+let rovingKey = null;
+const rowKey = (r) => (r.dataset.path !== undefined ? `f:${r.dataset.path}` : `d:${r.dataset.dir}`);
+function rovingFiles() {
+  const rows = [...document.querySelectorAll(ROVING_ROWS)];
+  const stop = rows.find((r) => rowKey(r) === rovingKey) || rows.find((r) => r.classList.contains("active")) || rows[0];
+  for (const r of rows) r.tabIndex = r === stop ? 0 : -1;
+}
+$("#file-list").addEventListener("focusin", (e) => {
+  const row = e.target.closest && e.target.closest(ROVING_ROWS);
+  if (row) { rovingKey = rowKey(row); rovingFiles(); }
+});
+/* The list's rows keyed by what they are (a file's path, a folder's; any other row by its markup): a listed row keeps
+ * its element and takes new markup in place (the open file's mark, a pick, the details), so a listing with no change
+ * touches nothing (F456-63) and no update takes the focused row out of the page. Rows are inserted and removed one
+ * at a time where the sequence differs, never by emptying the list: Chromium laid the list out while it moved the
+ * focused row out in one bulk call, and the list's offset went to 0 (round 299). */
+function rowId(n) {
+  return n.dataset && n.dataset.path !== undefined ? `f:${n.dataset.path}` : n.dataset && n.dataset.dir !== undefined ? `d:${n.dataset.dir}` : `h:${n.__rowHtml}`;
+}
+function keyedRows(list, rows) {
+  const kids = [...list.children];
+  if (kids.length === rows.length && kids.every((n, i) => n.__rowHtml === rows[i])) return;
+  const t = document.createElement("template");
+  t.innerHTML = rows.join("");
+  const fresh = [...t.content.children], old = new Map();
+  for (const n of kids) if (n.__rowHtml !== undefined && !old.has(rowId(n))) old.set(rowId(n), n);
+  const next = fresh.map((f, i) => {
+    f.__rowHtml = rows[i];
+    const o = old.get(rowId(f));
+    if (!o) return f;
+    old.delete(rowId(f));
+    if (o.__rowHtml !== f.__rowHtml) {
+      // the roving tab index is the list's own (rovingFiles), not the markup's
+      for (const a of [...o.attributes]) if (a.name !== "tabindex" && !f.hasAttribute(a.name)) o.removeAttribute(a.name);
+      for (const a of [...f.attributes]) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+      o.replaceChildren(...f.childNodes);
+      o.__rowHtml = f.__rowHtml;
+    }
+    return o;
+  });
+  const keep = new Set(next);
+  for (const n of kids) if (!keep.has(n)) n.remove();
+  let cur = list.firstElementChild;
+  for (let i = 0; i < next.length;) {
+    if (next[i] === cur) { cur = cur.nextElementSibling; i++; continue; }
+    if (next[i].parentNode === list) { list.insertBefore(next[i++], cur); continue; }    // a kept row listed elsewhere
+    const run = document.createDocumentFragment();                                       // new rows, together
+    while (i < next.length && next[i].parentNode !== list) run.appendChild(next[i++]);
+    list.insertBefore(run, cur);
+  }
+}
+/* A folder row: its menu on a right-click, Enter or Shift+F10; a drop target; F2 and Delete when focused. */
+function folderRow(dir, isEmpty) {
+  return `<div class="folder${isEmpty ? " no-files" : ""}" data-dir="${esc(dir)}" tabindex="0" role="button" aria-haspopup="menu"${dir ? ' draggable="true"' : ""}` +
+    ` title="Right-click: Batch Setup, Submit Folder, Create or Update Database, New Folder, Rename, Move, Move to Trash">${esc(dir || "this folder")}` +
+    `${isEmpty ? '<span class="fo-empty"> · empty</span>' : ""}</div>`;
+}
+/* The server's listing order (server.py list_files): a folder's subfolders by name, then its own files. */
+function dirOrder(a, b) {
+  const A = a ? a.split("/") : [], B = b ? b.split("/") : [];
+  for (let i = 0; i < Math.min(A.length, B.length); i++) {
+    const x = A[i].toLowerCase(), y = B[i].toLowerCase();
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return B.length - A.length;
+}
+function emptyDirs() {
+  const held = new Set();
+  for (const f of state.files) {
+    const parts = f.path.split("/");
+    for (let k = 1; k < parts.length; k++) held.add(parts.slice(0, k).join("/"));
+  }
+  return (state.dirs || []).filter((d) => !held.has(d) && !excluded(d)).sort(dirOrder);
+}
+function focusKey() {
+  const a = document.activeElement;
+  const row = a && a.closest && a.closest("#file-list .file[data-path], #file-list .folder[data-dir]");
+  return row ? (row.dataset.path !== undefined ? { path: row.dataset.path } : { dir: row.dataset.dir }) : null;
+}
+function refocus(k) {
+  if (!k) return;
+  const sel = k.path !== undefined ? `#file-list .file[data-path="${CSS.escape(k.path)}"]` : `#file-list .folder[data-dir="${CSS.escape(k.dir)}"]`;
+  const row = document.querySelector(sel);
+  if (row) row.focus({ preventScroll: true });
+}
+/* The Explorer's folders (GET files/dirs), for the empty ones' rows; asked after each listing, when the page is idle. */
+function loadDirs() {
+  return api("files/dirs").then((r) => {
+    // the rows are drawn again only when the folders without files changed (the others' rows stay as they are)
+    const before = JSON.stringify(emptyDirs());
+    state.dirs = r.dirs || [];
+    if (JSON.stringify(emptyDirs()) !== before) renderFiles();
+  }).catch(() => {});
 }
 /* A row's details show whole or not at all: a cut "Ag2Br3 · 3…" or a lone
  * "A" beside a long name reads as noise. One layout read for the list. */
 function fitDetails() {
   const dets = [...document.querySelectorAll("#file-list .file-det")];
-  dets.forEach((el) => el.classList.remove("cut"));
+  dets.forEach((el) => { el.classList.remove("cut"); el.parentElement.classList.remove("det-wrap"); });
+  // a name the details squeeze too far goes first, the details on a second line: its last characters cut (or the row
+  // overflowing), a short name (no kept tail) cut at all, or a long name's head down to fewer than 6 characters
+  const squeezed = (row) => {
+    const nm = row.querySelector(".nm"), a = nm && nm.querySelector(".mid-a"), b = nm && nm.querySelector(".mid-b");
+    if (!nm || !a) return false;
+    if (nm.scrollWidth > nm.clientWidth + 1) return true;
+    if (!b || !b.textContent) return a.scrollWidth > a.clientWidth + 1;
+    return a.scrollWidth > a.clientWidth + 1 && a.clientWidth < (a.scrollWidth / a.textContent.length) * 6;
+  };
+  const over = dets.filter((el) => el.parentElement.scrollWidth > el.parentElement.clientWidth + 1 || squeezed(el.parentElement));
+  over.forEach((el) => el.parentElement.classList.add("det-wrap"));
   const cut = dets.filter((el) => el.scrollWidth > el.clientWidth + 1);
   cut.forEach((el) => el.classList.add("cut"));
+  closeMiddleCuts();
+}
+/* A name cut in the middle shows its head, the ellipsis and its tail with no gap (U-174): the ellipsis falls on a
+ * character boundary and left up to a character's width blank before the tail, so a cut head's box is narrowed to
+ * the characters and the ellipsis that show. One read pass, one write pass. */
+let cutCanvas = null;
+function closeMiddleCuts() {
+  const heads = [...document.querySelectorAll("#file-list .nm.mid .mid-a")];
+  heads.forEach((a) => { a.style.flex = ""; a.style.width = ""; });
+  const cutHeads = heads.filter((a) => a.scrollWidth > a.clientWidth + 1).map((a) => [a, a.clientWidth, getComputedStyle(a).font]);
+  if (!cutHeads.length) return;
+  const g = (cutCanvas = cutCanvas || document.createElement("canvas")).getContext("2d");
+  for (const [a, w, font] of cutHeads) {
+    g.font = font;
+    const t = a.textContent;
+    let lo = 0, hi = t.length;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (g.measureText(t.slice(0, m) + "…").width <= w) lo = m; else hi = m - 1; }
+    const fit = Math.ceil(g.measureText(t.slice(0, lo) + "…").width);
+    if (fit < w) { a.style.flex = "none"; a.style.width = `${fit}px`; }
+  }
 }
 if (window.ResizeObserver && $("#file-list")) {
   let fitFrame = 0, lastW = 0;
@@ -399,7 +619,93 @@ $("#file-list").addEventListener("click", (e) => {
   }
   if (state.selected.size) { state.selected.clear(); }
   lastPicked = p;
-  document.dispatchEvent(new CustomEvent("mace-open", { detail: p }));
+  // a workflow's own database opens titled with its workflow's name (U-059; shell.js openWorkflowDb)
+  const wf = fileByPath(p) && fileByPath(p).workflow;
+  document.dispatchEvent(new CustomEvent(wf ? "mace-open-workflow-db" : "mace-open", { detail: p }));
+});
+/* The keyboard (the file operations of 1.1.7): Up and Down move between rows, Home and End to the ends, Shift+Up/Down pick a range
+ * from the last pick (as Shift-click); Enter on a folder row opens its menu. Delete, F2 and Mod+A are commands
+ * (actions.js, while the list has the focus). */
+$("#file-list").addEventListener("keydown", (e) => {
+  const row = e.target.closest && e.target.closest(".file[data-path], .folder[data-dir]");
+  if (!row || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (row.classList.contains("folder") && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    const r = row.getBoundingClientRect();
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + Math.min(r.width / 2, 40), clientY: r.bottom }));
+    return;
+  }
+  const extend = e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp");
+  const rows = [...document.querySelectorAll(extend ? "#file-list .file[data-path]" : "#file-list .file[data-path], #file-list .folder[data-dir]")];
+  const i = rows.indexOf(row);
+  let to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key];
+  if (i < 0 && extend) {          // from a folder row: the file below it, or the one above
+    const after = rows.findIndex((x) => row.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+    to = after < 0 ? rows.length - 1 : e.key === "ArrowDown" ? after : after - 1;
+  }
+  if (to === undefined || !rows.length || to < 0 && i < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const next = rows[Math.max(0, Math.min(rows.length - 1, to))];
+  next.focus();
+  if (!extend) return;
+  const files = rows.map((x) => x.dataset.path);
+  // the range starts at the last pick while it is still picked, else at the row the keys start from
+  const from = lastPicked && state.selected.has(lastPicked) && files.includes(lastPicked) ? lastPicked : (row.dataset.path || next.dataset.path);
+  lastPicked = from;
+  const [a, b] = [files.indexOf(from), files.indexOf(next.dataset.path)].sort((x, y) => x - y);
+  files.slice(a, b + 1).forEach((x) => state.selected.add(x));
+  renderFiles();
+});
+/** Mod+A in the Explorer (actions.js explorer.selectAll): every file it lists now. */
+function selectAllFiles() {
+  document.querySelectorAll("#file-list .file[data-path]").forEach((x) => state.selected.add(x.dataset.path));
+  renderFiles();
+}
+/* Drag a file (with the other picks when it is one of them) or a folder onto a folder row, or "this folder", to move
+ * it there (js/fileops.js, through actions.js). A drop never leaves the Explorer: files from the computer still
+ * open as before (shell.js). */
+const DRAG_TYPE = "application/x-mace-paths";
+$("#file-list").addEventListener("dragstart", (e) => {
+  const row = e.target.closest && e.target.closest(".file[data-path], .folder[data-dir]");
+  const p = row && (row.dataset.path !== undefined ? row.dataset.path : row.dataset.dir);
+  if (!p || !e.dataTransfer) { if (row) e.preventDefault(); return; }
+  const paths = row.dataset.path !== undefined && state.selected.has(p) ? [...state.selected] : [p];
+  e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(paths));
+  e.dataTransfer.setData("text/plain", paths.join("\n"));
+  e.dataTransfer.effectAllowed = "move";
+  row.classList.add("dragging");
+  document.dispatchEvent(new CustomEvent("mace-drag-files"));
+});
+const dropRow = (e) => {
+  const t = e.target.closest && e.target.closest("#file-list .folder[data-dir]");
+  return t && e.dataTransfer && [...(e.dataTransfer.types || [])].includes(DRAG_TYPE) ? t : null;
+};
+$("#file-list").addEventListener("dragover", (e) => {
+  const t = dropRow(e);
+  if (!t) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  document.querySelectorAll("#file-list .drop-into").forEach((x) => { if (x !== t) x.classList.remove("drop-into"); });
+  t.classList.add("drop-into");
+});
+$("#file-list").addEventListener("dragleave", (e) => {
+  const t = e.target.closest && e.target.closest("#file-list .folder");
+  if (t && !t.contains(e.relatedTarget)) t.classList.remove("drop-into");
+});
+$("#file-list").addEventListener("dragend", () => {
+  document.querySelectorAll("#file-list .dragging, #file-list .drop-into").forEach((x) => x.classList.remove("dragging", "drop-into"));
+});
+$("#file-list").addEventListener("drop", (e) => {
+  const t = dropRow(e);
+  if (!t) return;
+  e.preventDefault();
+  t.classList.remove("drop-into");
+  let paths = [];
+  try { paths = JSON.parse(e.dataTransfer.getData(DRAG_TYPE) || "[]"); } catch (err) { paths = []; }
+  const to = t.dataset.dir;
+  // a folder dropped on itself or into its own subfolder: nothing to do
+  paths = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === "string" && to !== p && !to.startsWith(p + "/"));
+  if (paths.length) document.dispatchEvent(new CustomEvent("mace-move-files", { detail: { paths, to } }));
 });
 let filterTimer = 0;
 $("#file-filter").addEventListener("input", (e) => {
@@ -408,32 +714,115 @@ $("#file-filter").addEventListener("input", (e) => {
 });
 
 async function loadFiles(given) {
-  const data = given || await api("files");
+  // an open while a listing is on its way waits for it (U-450): openFile reads state.listing
+  const asked = given ? Promise.resolve(given) : api("files");
+  state.listing = asked.catch(() => null);
+  let data;
+  try { data = await asked; } catch (e) { if (!state.root) listFailed(e); throw e; }    // nothing listed yet: say why
+  if (data.root !== state.root) { state.root = data.root; state.unlisted.clear(); }    // another folder (Open Folder)
   state.files = data.files;
+  state.truncated = !!data.truncated;
+  state.unreached = data.truncated ? data.unreached || [] : [];
+  renderUnreached();
+  const sig = detailsSig(data.files);
+  // the chips' counts wait for these files' details (none to read: at once)
+  if (sig !== state.detailsSig) state.detailsReady = sig.startsWith("0:");
   document.dispatchEvent(new CustomEvent("mace-files"));
-  $("#side-foot").textContent = `${data.files.length} files` + (data.truncated ? " (list truncated)" : "");
   renderFiles();
+  if (!data.truncated) (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(loadDirs, { timeout: 2000 });
   fillSelectors();
-  if (!state.detailsAsked) {
-    // formula and atom count for the explorer, once, when the page is idle (plan T11);
-    // a reload of the same folder reuses them (the request would cost the reload's budget)
-    state.detailsAsked = true;
-    const sig = detailsSig(data.files), key = "mace.gui.details";
+  if (sig !== state.detailsSig) {
+    // formula and atom count for the explorer when the page is idle (plan T11), and again whenever a file the
+    // details reader reads is added or changed (a run written while the page is open: Calculation Setup needs its
+    // details); a reload of the same folder reuses them (the request would cost the reload's budget)
+    const first = state.detailsSig === undefined, key = "mace.gui.details";
+    state.detailsSig = sig;
     let kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(key) || "null"); } catch (e) { kept = null; }
-    if (kept && kept.sig === sig) { state.details = kept.details || {}; renderFiles(); }
+    if (first) try { kept = JSON.parse(sessionStorage.getItem(key) || "null"); } catch (e) { kept = null; }
+    if (kept && kept.sig === sig) { state.details = kept.details || {}; state.detailsReady = true; renderFiles(); }
     else {
       const ask = () => api("files?details=1").then((r) => {
+        if (state.detailsSig !== sig) return;          // listed again since: that listing's request answers
         state.details = r.details || {};
+        state.detailsReady = true;
         try { sessionStorage.setItem(key, JSON.stringify({ sig, details: state.details })); } catch (e) { /* full or private */ }
         renderFiles();
-      }).catch(() => {});
+      }).catch(() => { if (state.detailsSig === sig) { state.detailsReady = true; renderFiles(); } });
       (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(ask, { timeout: 3000 });
     }
   }
 }
 
-function fileByPath(p) { return state.files.find((f) => f.path === p); }
+function fileByPath(p) { return state.files.find((f) => f.path === p) || (state.unlisted && state.unlisted.get(p)); }
+/* A file the Explorer does not list (U-192, U-450). The page hands out paths below the four folder levels the listing
+ * walks (a workflow step's output, input and job script; a job's output): ``handed`` opens those; the server's
+ * file?path= checks the served folder (no depth limit) and gives the entry, kept so fileByPath finds it. Anything
+ * else gets one sentence: below the listed depth, does not exist, or a kind MACE does not open. */
+state.unlisted = new Map();
+async function unlistedFile(path, handed = false) {
+  if (state.listing) await state.listing;
+  const listed = state.files.find((f) => f.path === path) || state.unlisted.get(path);
+  if (listed) return listed;
+  let e;
+  try {
+    e = await api("file?" + q({ path }));
+  } catch (err) {
+    throw err.status === 400 && PHONON_DAT.test(path) ? phononRefusal(path) : err;
+  }
+  if (!e.listed && !handed) {
+    throw Object.assign(new Error(`${e.name} is below the four folder levels the Explorer lists. Open that folder with File › Open Folder…`), { status: 400 });
+  }
+  state.unlisted.set(path, e);
+  return e;
+}
+/* The listing stopped at its cap (server.py list_files): the footer says so and "Not listed" names the folders the
+ * walk did not reach or left part-way; a row opens the Open Folder dialog at that folder (the server checks it). */
+function truncatedFoot(shown, n) {
+  return `${shown === n ? "Showing the first" : `${shown} of the first`} ${n} files. Open one of the folders below to see the rest.`;
+}
+function renderUnreached() {
+  let box = document.getElementById("file-unreached");
+  const rows = state.unreached || [];
+  if (!rows.length) { if (box) box.hidden = true; return; }
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "file-unreached";
+    box.className = "side-section";
+    box.style.cssText = "flex: none; max-height: 30vh; overflow: auto";   // up to 200 rows: the file list keeps its room
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-unreached]");
+      if (b) document.dispatchEvent(new CustomEvent("mace-open-folder-at", { detail: b.dataset.unreached }));
+    });
+    $("#file-list").after(box);
+  }
+  const abs = (p) => state.root.replace(/\/$/, "") + "/" + p;
+  box.innerHTML = `<h3 class="section-label" id="file-unreached-h">Not listed</h3>` + rows.map((u) =>
+    `<button class="file" data-unreached="${esc(abs(u.path))}" title="${esc(abs(u.path))}${u.partial ? " · partly listed" : ""}">${esc(u.path)}</button>`).join("");
+  box.setAttribute("aria-labelledby", "file-unreached-h");
+  box.hidden = false;
+}
+/* Nothing could be listed (the boot's or the first files request failed): the Explorer says why, with Retry, and the
+ * footer stays empty (never "0 files"). Retry lists again, or reloads when the page itself did not start. */
+function listFailed(err) {
+  const where = state.root ? state.root.split("/").filter(Boolean).pop() : "";
+  const msg = `The files of ${where || "this folder"} could not be listed: ${err && err.message ? err.message : err}`;
+  $("#file-list").innerHTML = `<p class="muted" style="padding:12px" role="alert"><span class="list-failed">${esc(msg)}</span> ` +
+    `<button class="tb-btn-text" type="button" id="file-retry">Retry</button></p>`;
+  $("#side-foot").textContent = "";
+  $("#file-retry").addEventListener("click", () => {
+    if (!state.info) { location.reload(); return; }
+    loadFiles().catch(() => {});
+  });
+}
+/* A phonon run's PHONBANDS.DAT or PHONDOS.DAT (U-203): MACE reads that run from its .f25, which the refusal's button
+ * opens when it is in the same folder (the shell's toast takes the error's `action`). */
+const PHONON_DAT = /\.(PHONBANDS|PHONDOS)\.DAT$/i;
+function phononRefusal(path) {
+  const name = path.split("/").pop(), f25 = `${path.slice(0, path.length - name.length)}${name.replace(PHONON_DAT, "")}.f25`;
+  const f = fileByPath(f25);
+  const action = f ? { label: `Open ${f.name}`, run: () => document.dispatchEvent(new CustomEvent("mace-open", { detail: f.path })) } : null;
+  return Object.assign(new Error("MACE plots a phonon run from its .f25."), { status: 400, action });
+}
 /** What the content says an output or log is (plan E1): {role, calc, dim} once its details are in. */
 function roleInfo(f) {
   const d = f && state.details && state.details[f.path];
@@ -441,12 +830,22 @@ function roleInfo(f) {
 }
 /** The kind a filter sees: a job log, a properties output or plain text by content, else the name's kind. */
 function filterKind(f) {
+  // a LAMMPS dump without its run's record opens as text (FIX-W20 c5d): listed with the text files, not Structures
+  if (f.kind === "trj" && !trjRecord(f)) return "log";
   const r = roleInfo(f);
   if (r && r.role === "joblog") return "joblog";
   if (r && r.role === "properties_out") return "props";
   if (r && r.role === "crystal_out" && f.kind === "log") return "out";
   return f.kind;
 }
+/** A .lammpstrj's run record, <run>.mace.json beside it (<run>.lammpstrj and <run>_final.lammpstrj are run
+ * <run>'s, structures._code_structure), as listed; without it the server reads the dump's own element column, and a
+ * dump without that column has no structure for MACE (U-200). */
+function trjRecord(f) {
+  const dir = f.path.slice(0, f.path.length - f.name.length), stem = f.name.replace(/\.lammpstrj$/i, "").replace(/_final$/, "");
+  return fileByPath(`${dir}${stem}.mace.json`) || null;
+}
+const TRJ_TEXT = (name) => `${name}: a LAMMPS trajectory without its run record or an element column`;      // REV-W20b 26, "; opened as text" follows
 /** A job log (by content, or a .e/.err by name): never opened as a CRYSTAL output. */
 function isJobLog(f) {
   if (typeof f === "string") f = fileByPath(f);
@@ -482,6 +881,16 @@ function chipOf(f) {
   const k = f.kind === "out" && isFreq(f.path) ? "freq" : f.kind;
   return { cls: k, label: KIND_LABEL[k] || k, tip: "" };
 }
+/** One chip vocabulary (U-170): the Explorer's chip of a file, in upper case as every chip shows it (the status bar). */
+function chipLabel(f) { return String(chipOf(f).label || "").toUpperCase(); }
+/** A document's chip on its tab, in Open Editors and in the status bar: its file's Explorer chip ({cls, label, tip});
+ * a document with no listed file (unsaved, dropped, a preview) its kind's, else ``fallback`` ({cls, label}). */
+function docChip(d, fallback = {}) {
+  const p = d && (d.path || d.srcPath), f = p ? fileByPath(p) : null;
+  if (f) return chipOf(f);
+  const k = d && d.fileKind;
+  return k ? { cls: k, label: KIND_LABEL[k] || k, tip: "" } : { cls: fallback.cls || "out", label: fallback.label || "", tip: "" };
+}
 function chipHtml(f) {
   const c = chipOf(f);
   return `<span class="kb ${esc(c.cls)}"${c.tip ? ` data-tip="${esc(c.tip)}"` : ""}>${esc(c.label)}</span>`;
@@ -503,21 +912,26 @@ async function roleOf(path) {
 }
 /** A CRYSTAL output with normal modes (its index, read with the explorer's details; never the listing). */
 function isFreq(p) { const d = state.details && state.details[p]; return !!(d && d.kind === "freq"); }
-/** The structure files' paths, sizes and modification times, hashed: their details still hold while it is the same. */
+/** The kinds whose details the server reads (server.py DETAIL_KINDS: the same list, a test keeps them equal). */
+const DETAIL_KINDS = ["cif", "d12", "out", "log", "pwi", "pwo", "lmp", "trj"];
+/** The paths, sizes and modification times of the files with details, hashed: their details hold while it is the same. */
 function detailsSig(files) {
-  let h = 0;
+  let h = 0, n = 0;
   for (const f of files) {
-    if (!["cif", "d12", "out", "log"].includes(f.kind)) continue;
+    if (!DETAIL_KINDS.includes(f.kind)) continue;
+    n += 1;
     const t = `${f.path}:${f.size}:${f.mtime_ns || f.mtime}|`;
     for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
   }
-  return `${files.length}:${h >>> 0}`;
+  return `${n}:${h >>> 0}`;
 }
 /** "MgO · 8 atoms · Fm-3m" for a structure file whose details are in. */
 function detailText(f) {
   const d = state.details && state.details[f.path];
   if (!d || d.error || !d.formula) return "";
-  return `${d.formula} · ${d.n} atom${d.n === 1 ? "" : "s"}${d.sg ? ` · ${d.sg}` : ""}`;
+  // a trajectory frame too large for the listing to compute its space group: "Ar · 2001 atoms, symmetry n/a" in the row,
+  // the note in the tooltip
+  return `${d.formula} · ${d.n} atom${d.n === 1 ? "" : "s"}${d.sym_note ? `, symmetry n/a · ${d.sym_note}` : d.sg ? ` · ${d.sg}` : ""}`;
 }
 
 /* Load a file into its view. Returns the document kind the shell shows it
@@ -525,13 +939,33 @@ function detailText(f) {
  * earlier open returned (the shell keeps it), so switching back to a
  * document tab costs no request. */
 async function openFile(path, cached) {
-  const f = fileByPath(path);
-  if (!f) throw new Error(`${path} is not in the served folder`);
+  let f = fileByPath(path);
+  if (!f && state.listing) { await state.listing; f = fileByPath(path); }      // the listing on its way (U-450)
+  // a LAMMPS dump that is gone: the frames materials.db stored for its run (F456-66)
+  if (!f && DUMP.test(path)) {
+    const T = await trj(), t = cached && cached.dump ? cached : await T.dumpTrajectory(path, true);
+    return { kind: await T.loadDump(path, t), data: t };
+  }
+  if (!f) f = await unlistedFile(path);          // not listed: the server's check and its sentence (U-192)
   state.active = path;
   renderFiles();
-  if (["cif", "d12", "xyz", "poscar", "mol", "pdb", "gen", "fort34"].includes(f.kind)) {
+  // a LAMMPS dump of two frames or more is a trajectory the Timeline steps through (F456-66); one frame, or a dump
+  // the frames route cannot read (no run record), opens as one structure below, as before
+  if (f.kind === "trj") {
+    const T = await trj(), t = cached && cached.dump ? cached : cached ? null : await T.dumpTrajectory(path, false);
+    if (t) return { kind: await T.loadDump(path, t), data: t };
+  }
+  if (["cif", "d12", "xyz", "poscar", "mol", "pdb", "gen", "fort34", "pwi", "pwo", "lmp", "trj", "mcif"].includes(f.kind)) {
     // the shell fetches it packed (base64 arrays, spec §8.4.5) once the decoder is here
-    const s = cached || await (window.MACE.fetchStructure ? window.MACE.fetchStructure(path) : api("structure?" + q({ path })));
+    let s = cached;
+    try {
+      s = s || await (window.MACE.fetchStructure ? window.MACE.fetchStructure(path) : api("structure?" + q({ path })));
+    } catch (e) {
+      // a trajectory without its run record (the reader's RF1 names an input and mace convert): what it is; the
+      // shell then opens it as text (FIX-W20 b26)
+      if (f.kind === "trj" && e.status === 400 && !trjRecord(f)) throw Object.assign(new Error(TRJ_TEXT(f.name)), { status: 400 });
+      throw e;
+    }
     await loadStructure(path, s); showTab("structure");
     return { kind: "structure", data: s };
   }
@@ -792,6 +1226,7 @@ function pivotMark(v, el, ownPointer) {
     mark.hidden = !at;
   };
   v.flashPivot = (ms = 700) => { v.showPivot(true); flash = setTimeout(() => { mark.hidden = true; }, ms); };
+  if (window.MACE.onView) window.MACE.onView(el, ownPointer);   // js/view_target.js
   if (ownPointer) return;
   // 3Dmol's own mouse: a left-drag without Shift or Ctrl turns the view
   let down = null;
@@ -1044,7 +1479,20 @@ function spinHexes(sp) {
   }
   return spinCache.hex;
 }
+/* Chain and Residue (1.1.7): a document with chain and residue names (the shell's docResidues) colors each atom
+ * by its chain or its residue's class from the --bio-* tokens; lazy/builder_bio.js, loaded with such a document,
+ * makes the per-atom list (bioColors); an unnamed atom keeps its element color. */
+const BIO_COLORS = ["chain", "residue", "ss", "position", "bfactor", "custom"];
+function bioData() {
+  const how = setting("atomColor", "scheme"), M = window.MACE;
+  // 1.1.7: Secondary structure, Position in chain, B-factor and Custom chain colors too (the protein cartoon's)
+  if (!BIO_COLORS.includes(how)) return null;
+  const r = M.docResidues ? M.docResidues() : null;
+  return r && M.bioColors ? M.bioColors(r, how) : null;
+}
 function colorSpec() {
+  const bio = bioData();
+  if (bio) return { colorfunc: (a) => bio[a.properties && Number.isInteger(a.properties.base) ? a.properties.base : a.serial - 1] || elementColor(a.elem) };
   const sp = spinData();
   if (!sp) return { colorscheme: colorScheme() };
   const hex = spinHexes(sp), fb = cssVar("--fallback-atom");
@@ -1057,6 +1505,9 @@ function effDraw(style, bonds) {
   if (d === "spacefill") return { style: "spacefill", bonds: false };
   if (d === "sticks") return { style: "stick", bonds };
   if (d === "ballstick") return { style: "ballstick", bonds };
+  // the protein cartoon (1.1.7): the atoms it leaves drawn (ligands, ions, selected residues) as ball and stick;
+  // a document without chain and residue names draws the Display section's style
+  if (d === "cartoon" && window.MACE.docResidues && window.MACE.docResidues()) return { style: "ballstick", bonds };
   return { style, bonds };
 }
 /* The color scale in a corner of a 3D view while Magnetic colors its atoms (checked at every paint). */
@@ -1114,13 +1565,18 @@ function styleFor(kind, bonds, opacity = 1) {
   applyRadii();                         // the drawn document's radii (its style can choose them)
   const cs = colorSpec();
   if (kind === "spacefill") return { sphere: { scale: spaceScale(), ...cs, opacity } };
+  if (kind === "wireframe") return { line: { ...cs, opacity }, sphere: { scale: 0.1, ...cs, opacity } };
   // Wireframe / sticks: the style's thin bond radius; the Display section's Stick style 0.16 Å at the default
   if (kind === "stick") return { stick: { radius: stickRadius(), ...cs, opacity } };
   return bonds ? { sphere: { scale: sphereScale(true), ...cs, opacity }, stick: { radius: num("bondRadius", 0.12), ...cs, opacity } }
                : { sphere: { scale: sphereScale(false), ...cs, opacity } };
 }
 
+const OWN_A = { repeatCells, num, setting, mixHex, xyz, cellBox };
 function addModel(v, s, atoms, o) {
+  // a preview's or the player's own display state (js/lazy/view_own.js)
+  const W = window.MACE.own, own = v.maceView && v.maceView.display && W;
+  if (own) ({ atoms, o } = own.pre(v, s, atoms, o, OWN_A));
   const bonds = o.bonds ? bondsFor(atoms, s) : atoms.map(() => []);
   const m = v.addModel();
   m.addAtoms(atoms.map((a, k) => ({ elem: s.symbols[a.i], x: a.cart[0], y: a.cart[1], z: a.cart[2],
@@ -1128,6 +1584,7 @@ function addModel(v, s, atoms, o) {
     atom: `${s.symbols[a.i]}${a.i + 1}`, properties: { image: a.image, shift: a.shift || [0, 0, 0] } })));
   m.setStyle({}, styleFor(o.style, o.bonds, o.opacity ?? 1));
   m.enableContextMenu({}, true);    // a right-click on an atom reaches the shell's atom menu
+  if (own) own.post(v, s, atoms, OWN_A); else if (W && o.lab) W.label(v, s, atoms, OWN_A);
   return m;
 }
 
@@ -1148,7 +1605,9 @@ function cellBox(s, n = 1, purpose = "draw") {
   return { o, C };
 }
 function drawCell(v, s, color, radius = 0.025, n = 1, dashed = false) {
-  const { o, C } = cellBox(s, n);
+  const own = v.maceView && v.maceView.display && window.MACE.own, box = own ? own.box(v, s, OWN_A, n) : cellBox(s, n);
+  if (!box) return null;
+  const { o, C } = box;
   const corners = [[0, 0, 0], C[0], C[1], C[2], add(C[0], C[1]), add(C[0], C[2]), add(C[1], C[2]), add(add(C[0], C[1]), C[2])].map((p) => add(p, o));
   const edges = [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 4], [2, 6], [3, 5], [3, 6], [4, 7], [5, 7], [6, 7]];
   // an Open vacuum axis has no wall: its edges have no length (as the structure view, viewport/scene.js)
@@ -1211,7 +1670,7 @@ function drawStructure(keepView = false) {
   v.render();
 }
 $$("#tab-structure .viewer-toolbar input, #opt-style, #opt-colors").forEach((el) =>
-  el.addEventListener("change", () => { drawStructure(true); if (state.traj && state.cmp) drawOpt(); }));
+  el.addEventListener("change", () => { drawStructure(true); if (state.traj) drawOpt(); }));
 /* A Settings change that changes what the 3D views draw: redraw them, camera kept. */
 function redrawViews() {
   Object.values(state.viewers).forEach((v) => v && v.setBackgroundColor(viewerBg()));
@@ -1324,6 +1783,10 @@ $$("[data-view]").forEach((b) => b.addEventListener("click", () => {
   viewAlong(v, s.cell["abc".indexOf(b.dataset.view)]);
 }));
 
+/** A formula with real subscripts (U-197): "SiO2" -> SiO<sub>2</sub>, each part escaped; the payload keeps the plain text. */
+function formulaHtml(f) {
+  return String(f || "").split(/(\d+(?:\.\d+)?)/).map((p, i) => (i % 2 ? `<sub>${p}</sub>` : esc(p))).join("");
+}
 /* kind: the document's file kind; an edited structure's payload says "edit" */
 let infoFor = null;
 function renderStructureInfo(s, kind) {
@@ -1331,9 +1794,12 @@ function renderStructureInfo(s, kind) {
   infoFor = { s, kind };
   $("#s-title").textContent = s.path;
   $("#s-title").title = s.path;
-  $("#s-formula").innerHTML = esc(s.reduced_formula || s.formula) +
-    (s.z ? ` <span class="zbadge" title="formula units in this cell (cell formula ${esc(s.formula)})">Z = ${s.z}</span>` : "");
-  const b = [`<span class="badge accent">${esc(s.dimensionality)}</span>`,
+  $("#s-formula").innerHTML = formulaHtml(s.reduced_formula || s.formula) +
+    (s.z ? ` <span class="zbadge" style="white-space: nowrap" title="formula units in this cell (cell formula ${esc(s.formula)})">Z = ${s.z}</span>` : "");
+  // the periodicity in the setup menus' words (labels.DIMENSIONALITY_LABELS, FIX-W20 b28), never a CRYSTAL keyword
+  // read as a code name ("CRYSTAL" on a QE input); a CRYSTAL file's keyword is in the tooltip
+  const kw = s.dimensionality, crystalFile = ["d12", "out", "fort34"].includes(kind || (s.source || {}).kind);
+  const b = [`<span class="badge accent" id="s-dim"${crystalFile && kw ? ` title="${esc(`CRYSTAL keyword ${kw}`)}"` : ""}>${esc(DIM_LABEL[kw] || kw || "")}</span>`,
     `<span class="badge">${s.numbers.length} atoms</span>`,
     `<span class="badge">${esc(kind || s.source.kind)}</span>`];
   if (s.frame_label) b.push(`<span class="badge">${esc(s.frame_label)} geometry</span>`);
@@ -1348,14 +1814,15 @@ function renderStructureInfo(s, kind) {
   if (src.geometry_edits && src.geometry_edits.length) {
     b.push(`<span class="badge" id="s-geometry-edits" title="The deck edits this geometry after its atoms (${esc(src.geometry_edits.join(", "))}); CRYSTAL runs the edited structure, drawn here before the edits">before ${esc(src.geometry_edits.join(", "))}</span>`);
   }
-  // plan E10: a periodic cell that holds a molecule, a slab or a polymer says so (a suggestion; Setup asks)
+  // plan E10: a periodic cell that holds a molecule, a slab or a polymer says so (a suggestion; Setup asks); a
+  // structure with chain and residue names (a biomolecule) is none of them (U-197)
   const hint = s.dim_hint;
-  if (hint && hint.from === "vacuum" && hint.dim !== "CRYSTAL" && s.dimensionality === "CRYSTAL") {
+  if (hint && hint.from === "vacuum" && hint.dim !== "CRYSTAL" && s.dimensionality === "CRYSTAL" && !s.residues) {
     const word = { SLAB: "a slab", POLYMER: "a polymer", MOLECULE: "a molecule" }[hint.dim];
     const along = hint.vacuum_axes.map((a) => `${hint.vacuum[a].toFixed(1)} Å along ${a}`).join(", ");
     const turn = hint.oriented ? "" : hint.dim === "SLAB" ? " (MACE rotates it so the vacuum is along c for a SLAB deck)"
       : " (MACE rotates it so the chain runs along a for a POLYMER deck)";
-    b.push(`<span class="badge dim-hint" id="s-dim-hint" title="Vacuum ${esc(along)}${esc(turn)}. Calculation Setup › Dimensionality sets it up as ${esc(hint.dim)}.">Looks like ${word} (vacuum ${esc(along)})</span>`);
+    b.push(`<span class="badge dim-hint" id="s-dim-hint" title="Empty space between atom surfaces (the gap minus the covalent radii): ${esc(along)}${esc(turn)}. Calculation Setup › Dimensionality sets it up as ${esc(hint.dim)}.">Looks like ${word} (vacuum ${esc(along)})</span>`);
   }
   if (s.energy_au != null) b.push(`<span class="badge">E = ${s.energy_au.toFixed(6)} Ha</span>`);
   $("#s-badges").innerHTML = b.join("");
@@ -1451,11 +1918,16 @@ async function ensureStep(t, i, prefetch = true) {
   if (prefetch) for (const j of [i - 1, i + 1]) if (j >= 0 && j < t.frames.length && !t.frames[j]) ensureStep(t, j, false).catch(() => {});
   if (t.frames[i]) return t.frames[i];
   if (!t.pending) t.pending = new Map();
+  if (t.ondemand) return TJ.step(t, i);
   if (!t.pending.has(i)) {
     t.pending.set(i, api("out/step?" + q({ path: t.path, step: i })).then((f) => { t.frames[i] = f; t.pending.delete(i); return f; },
       (e) => { t.pending.delete(i); throw e; }));
   }
   return t.pending.get(i);
+}
+function optWords(t) {
+  const s = t.opt_status || "", n = +((/POINTS\s+(\d+)/.exec(s) || [])[1] || t.frames.length);
+  return `Optimization ${/CONVERGED/.test(s) ? "converged" : s ? "ended" : "not finished"}, ${n.toLocaleString("en-US")} point${n === 1 ? "" : "s"}`;
 }
 async function loadOut(path, traj) {
   const t = traj || expandSummary(await api("out/summary?" + q({ path })));
@@ -1467,7 +1939,7 @@ async function loadOut(path, traj) {
   if (!t.is_opt && last.frame_label === "initial") last.frame_label = "single-point";
   await loadStructure(path, last);
   if (t.frames.length > 1 && t.is_opt) {
-    setTrajectory(t, path, t.opt_status || (t.is_opt ? "optimization (no OPT END line: unfinished)" : ""));
+    setTrajectory(t, path.split("/").pop(), optWords(t));
     markTab("opt", true);
     showTab("opt");
     startLive(path);
@@ -1476,6 +1948,57 @@ async function loadOut(path, traj) {
   showTab("structure");
   return "structure";
 }
+
+/* ---------------------------------------------------------------- a LAMMPS dump in the Timeline (F456-66)
+ * Its parts (and an extended XYZ's) are js/lazy/trajectory.js, loaded with the first trajectory opened. */
+const DUMP = /\.lammpstrj$/i;
+let TJ = null;
+const trj = async () => TJ || (TJ = (await import(new URL(assetUrl("js/lazy/trajectory.js"), document.baseURI).href)).init({ $, $$, setting,
+  liveChip, frameOut, drawOpt, autoScale, fmtLen, lenUnit, dispSet, cellChangeText, seqStops, ensureStep, tableHtml, sortedRows,
+  cardOpts, E_UNITS, decadeTicks, decadeLabel, logTickRoom, niceTicks }));
+/** CRYSTAL's numbering of a run's frames (U-195, U-201): frame k > 0 is the geometry after k steps, and POINT p's
+ * geometry is step p − 1 (runplot.js: frame k is POINT k+1), so a restart that starts at POINT 3 starts at step 2 and
+ * the last step of an unfinished run is the point it stopped after. Frames past the last point the server numbered
+ * (out/convergence) count on from it; before that answer, frame k is step k. */
+function optStep(t, k) {
+  const c = state.trajConv && state.trajConv.path === t.path ? state.trajConv.points || [] : [];
+  let at = null;
+  for (const p of c) if (p.frame !== null && p.frame !== undefined && p.frame <= k && (!at || p.frame >= at.frame)) at = p;
+  return at ? at.point - 1 + (k - at.frame) : k;
+}
+/** The frame line: the dump's own label ("Frame 6 of 11 · timestep 5000 · E = … eV · t = 0.5 ps"; "Frame 6 of 11 ·
+ * timestep 5000" with energy false); a CRYSTAL run's "Initial geometry", then "Step 3 of 6 · E = … Ha" ("Step 3 of 6"
+ * with energy false); two structures compared, "1 · B". */
+function frameText(t, i, energy = true) {
+  if (t.dump) return TJ.frameText(t, i, energy);
+  if (!t.path) return `${i} · ${(t.labels || [])[i] || ""}`;
+  if (!i) return "Initial geometry";
+  const e = energy ? optEnergies(t)[i] : null;
+  return `Step ${optStep(t, i)} of ${optStep(t, t.frames.length - 1)}${e !== null && e !== undefined ? ` · E = ${fmt(e, 6).replace("-", "−")} Ha` : ""}`;
+}
+/** The Step slider's readout: a CRYSTAL run's "Step 3 of 6" and a dump's "Frame 6 of 11 · timestep 5000" (the Step
+ * controls keep one row at 1280x800, U-196), the
+ * whole line with the step's energy its tooltip and the slider's aria-valuetext. The readout keeps the width of the
+ * run's longest line, so the slider beside it stays put while it is dragged. */
+function frameOut(t, i) {
+  const s = frameText(t, i), o = $("#o-frame-out");
+  o.textContent = frameText(t, i, false);
+  o.dataset.tip = o.textContent === s ? "" : s;
+  o.style.minWidth = `${readoutCh(t)}ch`;
+  $("#o-frame").setAttribute("aria-valuetext", s);
+}
+/** The longest readout line of a run, in characters (the readout is monospace): a dump's longest readout; a CRYSTAL
+ * run's "Step M of M", at least "Initial geometry". Kept until the point map changes. */
+function readoutCh(t) {
+  if (t.outCh && t.outConv === state.trajConv) return t.outCh;
+  let n = 14;
+  if (t.dump) n = TJ.readout(t, n);
+  else if (!t.path) n = Math.max(n, ...(t.labels || []).map((l) => String(l).length));
+  else n = Math.max(16, 9 + 2 * String(optStep(t, t.frames.length - 1)).length);
+  t.outCh = n; t.outConv = state.trajConv;
+  return n;
+}
+function dumpParts(on) { if (TJ) TJ.parts(on); }
 
 /* ---------------------------------------------------------------- live runs (PLAN_analysis C18.4)
  * A run with no terminal marker is never dropped from refresh: out/live (a
@@ -1551,7 +2074,7 @@ async function refreshRun(path) {
   } else {
     state.frame = Math.min(state.frame, t.frames.length - 1);
     fr.value = state.frame;
-    $("#o-frame-out").textContent = `${state.frame} · ${t.labels[state.frame] || "final"}`;
+    frameOut(t, state.frame);
     renderComparison(); drawEnergy();
   }
   document.dispatchEvent(new CustomEvent("mace-run-updated", { detail: { path, n: t.frames.length } }));
@@ -1568,12 +2091,15 @@ function setTrajectory(t, title, status) {
   $("#o-status").textContent = status || "";
   const fr = $("#o-frame");
   fr.max = t.frames.length - 1; fr.value = state.frame;
-  $("#o-frame-out").textContent = `${state.frame} · ${(t.labels || [])[state.frame] || "final"}`;
-  $("#o-frame-wrap").classList.toggle("hidden", !t.path || t.frames.length < 3);
+  frameOut(t, state.frame);
+  // a dump of two frames steps too (a CRYSTAL run's slider starts at three: its first and last frame are the ends)
+  $("#o-frame-wrap").classList.toggle("hidden", !t.path || t.frames.length < (t.dump ? 2 : 3));
+  if (t.dump || $("#o-dump")) dumpParts(!!t.dump);
+  document.dispatchEvent(new CustomEvent("mace-trajectory", { detail: { path: t.path || null, dump: !!t.dump } }));
   autoScale();
   renderComparison();
   requestAnimationFrame(() => { drawOpt(); drawEnergy(); });
-  if (t.path) loadTrajConv(t);
+  if (t.path && !t.dump) loadTrajConv(t);
 }
 
 /* The arrows: the longest drawn 1.5 Å long. The slider reaches further than ×200 when the
@@ -1583,7 +2109,7 @@ function autoScale() {
   const s = m > 1e-9 ? Math.max(1, Math.min(100000, Math.round(1.5 / m))) : 1;
   const sl = $("#o-scale");
   sl.max = Math.max(200, s);
-  sl.value = s; $("#o-scale-out").textContent = s;
+  sl.value = s; $("#o-scale-out").textContent = s; sl.setAttribute("aria-valuetext", `${s} times`);
 }
 
 /* The displacement shown (the server's compare): "cart" is r_final − r_initial in Å with the
@@ -1633,6 +2159,7 @@ const CMP_SUBS = ["all", "energy", "cell", "bonds", "disp", "sym"];
 state.cmpSub = "all";
 state.cmpSort = {};
 function cmpTables() {
+  if (state.traj && state.traj.dump) return TJ ? TJ.tables() : {};
   const c = state.cmp, t = state.traj;
   if (!c || !t) return {};
   const now = state.frame === t.frames.length - 1 ? "final" : "selected";
@@ -1685,6 +2212,7 @@ function tableHtml(key, tb) {
 const CMP_TABLE_EL = { cell: "#o-cell", bonds: "#o-bonds", disp: "#o-disp", sym: "#o-sym" };
 function renderComparison() {
   const c = state.cmp, t = state.traj;
+  if (t && t.dump) return TJ && TJ.render();
   if (!c) return;
   const vol = c.cell.find((r) => r.param === "volume");
   const es = optEnergies(t);
@@ -1741,7 +2269,7 @@ function showSub(sub, focus = true) {
   if (sub === "energy" || sub === "all") requestAnimationFrame(drawEnergy);
   if (focus) { const r = sub !== "all" && CMP_TABLE_EL[sub] && $(CMP_TABLE_EL[sub] + " tbody tr[tabindex='0']"); if (r) r.focus(); }
 }
-/** The active table as {name, columns, rows} (Export Table and Copy TSV). */
+/** The active table as {name, columns, rows} (Export Table and Copy as TSV). */
 function cmpActiveTable() {
   const tabs = cmpTables();
   const key = state.cmpSub === "all" ? "disp" : state.cmpSub;
@@ -1759,7 +2287,7 @@ function cmpExport(fmt) {
   if (!tb) return null;
   const stem = ((state.traj && state.traj.path) || "comparison").split("/").pop().replace(/\.[^.]+$/, "");
   if (fmt === "json") {
-    return { name: `${stem}_${tb.name}.json`, blob: new Blob([JSON.stringify({ table: tb.name, match: state.cmp.match || "index",
+    return { name: `${stem}_${tb.name}.json`, blob: new Blob([JSON.stringify({ table: tb.name, match: (state.cmp || {}).match || "index",
       columns: tb.columns, rows: tb.rows.map((r) => Object.fromEntries(tb.keys.map((k, i) => [tb.columns[i], r[k] ?? null]))) }, null, 1)], { type: "application/json" }) };
   }
   const cell = (v) => { const x = v == null ? "" : String(v); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
@@ -1819,9 +2347,11 @@ function optFitted(v) {
   }).observe(el);
 }
 function drawOpt() {
-  const t = state.traj, c = state.cmp;
-  if (!t || !c) return;
-  const s0 = t.frames[0], s1 = t.frames[state.frame];
+  // a LAMMPS dump or an extended XYZ (F456-66): the frame on the slider against its reference (js/lazy/traj_cmp.js),
+  // or alone when the two cannot be compared (its reason in the legend)
+  const t = state.traj, dump = !!(t && t.dump), c = dump ? TJ && TJ.now(t) : state.cmp;
+  if (!t || (!c && !dump)) return;
+  const s0 = t.frames[(c && c.ref) || 0], s1 = t.frames[state.frame];
   // a molecule (no periodic direction, plan E2/E10): it has no unit cell, only its Vacuum mode's box
   const periodic = (s) => !!(s && s.pbc && s.pbc.some(Boolean));
   // a slab, polymer or molecule: the structure view's box (its Vacuum mode, viewport/vacuum.js) around each
@@ -1852,34 +2382,50 @@ function drawOpt() {
     fitViewBox(v, periodic(s) ? s : { ...s, cell: null }, atoms, n, pts || fitPoints(s, atoms, n),
       v.viewerId === "viewer-before" ? { ...opts, done: () => optFitted(v) } : opts);
   if (!s0 || !s1) return;                      // a step still loading
-  const side = state.layout === "side";
-  const showArrows = $("#o-arrows").checked, ghost = $("#o-ghost").checked;
+  const side = !!c && state.layout === "side";
+  const showArrows = $("#o-arrows").checked && !(c && c.noArrows), ghost = $("#o-ghost").checked;
   const scale = Number($("#o-scale").value);
   const vb = viewer("viewer-before");
   if (!vb) return;
+  vb.optDraw = drawOpt;
   // a text alternative for the drawing (WCAG 1.1.1): the Timeline and the
   // Atoms tab below give the numbers
   const host = document.getElementById("opt-viewers");
   if (host) {
     host.setAttribute("role", "img");
-    host.setAttribute("aria-label", `Optimization, ${s0.symbols.length} atoms: the first geometry and step ${state.frame} of ${t.frames.length - 1}` +
+    host.setAttribute("aria-label", dump ? `Trajectory, ${s1.symbols.length} atoms: ${frameText(t, state.frame)}` +
+      `${s1.formula ? `, ${s1.formula}` : ""}. The Timeline and Atoms tabs in the bottom panel list the values.`
+      : `Optimization, ${s0.symbols.length} atoms: the first geometry and step ${state.frame} of ${t.frames.length - 1}` +
       `${s1.formula ? `, ${s1.formula}` : ""}. The Timeline and Atoms tabs in the bottom panel list the values.`);
   }
   const keep = vb.getModel() ? vb.getView() : null;
-  [vb, side ? viewer("viewer-after") : null].forEach((v) => v && (v.removeAllModels(), v.removeAllShapes(), v.removeAllLabels(), v.arrowCount = 0, v.cellCorners = []));
+  [vb, state.layout === "side" ? viewer("viewer-after") : null].forEach((v) => v && (v.removeAllModels(), v.removeAllShapes(), v.removeAllLabels(), v.arrowCount = 0, v.cellCorners = []));
+  const own = window.MACE.own;   // lab: Show Labels (js/lazy/view_own.js)
   // 1.1.6: Display Range (whole cells, n1×n2×n3: window.__mace.optCells) repeats both geometries, each with its own cell
   const cells = (window.__mace && window.__mace.optCells && window.__mace.optCells()) || [1, 1, 1];
+  if (!c) {
+    const at = (s) => (own && own.at(s, cells, OWN_A)) || repeatCells(s.cart.map((p, i) => ({ i, cart: p, image: false })), s, cells);
+    const atoms = at(s1);
+    addModel(vb, s1, atoms, { ...effDraw(($("#opt-style") && $("#opt-style").value) || "ballstick", !$("#opt-bonds") || $("#opt-bonds").checked), lab: 1 });
+    drawCell(vb, s1, cssVar("--accent"), 0.03, cells);
+    // first drawn: fitted to the first and the last frame, so the run stays in view as it plays
+    if (keep && !state.refit) vb.setView(keep); else fitView(vb, s1, at(t.frames[0]).concat(at(t.frames[t.frames.length - 1])), cells);
+    state.refit = false;
+    vb.render();
+    return;
+  }
   const atoms0 = repeatCells(c.before_cart.map((p, i) => ({ i, cart: p, image: false })), s0, cells);
   const s0w = { ...s0, cart: c.before_cart };
   const s1u = { ...s1, cart: c.after_unwrapped_cart };
   const atoms1 = repeatCells(s1u.cart.map((p, i) => ({ i, cart: p, image: false })), s1, cells);
-  const base = effDraw(($("#opt-style") && $("#opt-style").value) || "ballstick", !$("#opt-bonds") || $("#opt-bonds").checked);
+  const shown1 = (c.trj && own && own.at(s1u, cells, OWN_A)) || atoms1;
+  const base = { ...effDraw(($("#opt-style") && $("#opt-style").value) || "ballstick", !$("#opt-bonds") || $("#opt-bonds").checked), lab: 1 };
   const muted = cssVar("--muted"), accent = cssVar("--accent");
   renderLegend(c);
   if (state.layout === "twotone") {
     const ca = cssVar("--cmp-a"), cb = cssVar("--cmp-b");
-    tint(addModel(vb, s0w, atoms0, base), s0w, (a) => mixHex(elementColor(s0w.symbols[a.serial - 1]), ca, 0.7), base);
-    tint(addModel(vb, s1u, atoms1, base), s1u, (a) => mixHex(elementColor(s1u.symbols[a.serial - 1]), cb, 0.7), base);
+    tint(addModel(vb, s0w, atoms0, { ...base, lab: 0 }), s0w, (a) => mixHex(elementColor(s0w.symbols[a.serial - 1]), ca, 0.7), base);
+    tint(addModel(vb, s1u, shown1, base), s1u, (a) => mixHex(elementColor(s1u.symbols[a.serial - 1]), cb, 0.7), base);
     drawCell(vb, s0w, ca, 0.02, cells, true);
     drawCell(vb, s1u, cb, 0.03, cells);
     if (keep && !state.refit) vb.setView(keep); else fitView(vb, s1u, atoms0.concat(atoms1), cells);
@@ -1890,7 +2436,7 @@ function drawOpt() {
   if (state.layout === "dmap") {
     const L = dispSet(c).list.map((d) => d.length);
     const lo = Math.min(...L), hi = Math.max(...L);
-    tint(addModel(vb, s1u, atoms1, base), s1u, (a) => seqColor(hi > lo ? (L[a.serial - 1] - lo) / (hi - lo) : 0), base);
+    tint(addModel(vb, s1u, shown1, base), s1u, (a) => seqColor(hi > lo ? (L[a.serial - 1] - lo) / (hi - lo) : 0), base);
     drawCell(vb, s1u, accent, 0.03, cells);
     if (showArrows) arrowsCells(vb, atoms1, c, scale);
     if (keep && !state.refit) vb.setView(keep); else fitView(vb, s1u, atoms1, cells);
@@ -1901,8 +2447,9 @@ function drawOpt() {
   if (side) {
     const va = viewer("viewer-after");
     if (!va) return;
-    addModel(vb, s0w, atoms0, base); drawCell(vb, s0w, muted, 0.03, cells);
-    addModel(va, s1u, atoms1, base); drawCell(va, s1u, accent, 0.03, cells);
+    // a trajectory's reference frame draws its boundary atoms as the shown frame does (the left view is the one in use)
+    addModel(vb, s0w, (c.trj && own && own.at(s0w, cells, OWN_A)) || atoms0, base); drawCell(vb, s0w, muted, 0.03, cells);
+    addModel(va, s1u, shown1, base); drawCell(va, s1u, accent, 0.03, cells);
     if (showArrows) arrowsCells(va, atoms1, c, scale);
     const pts = fitPoints(s0w, atoms0, cells).concat(fitPoints(s1u, atoms1, cells));
     // one rotation center for both (the views are linked): the selected frame's
@@ -1923,7 +2470,7 @@ function drawOpt() {
     }
     drawCell(vb, s0w, muted, 0.02, cells, true);
   }
-  if (!state.soloGhost) addModel(vb, s1u, atoms1, base);   // soloGhost: a test hook (the ghost contrast check)
+  if (!state.soloGhost) addModel(vb, s1u, shown1, base);   // soloGhost: a test hook (the ghost contrast check)
   drawCell(vb, s1u, accent, 0.03, cells);
   if (showArrows && !state.soloGhost) arrowsCells(vb, atoms1, c, scale);
   if (keep && !state.refit) vb.setView(keep); else fitView(vb, s1u, atoms0.concat(atoms1), cells);
@@ -1954,6 +2501,7 @@ function seqColor(f) {
   return mixHex(st[k], st[k + 1], x - k);
 }
 function renderLegend(c) {
+  if (c.trj) return TJ.legend(c);           // a trajectory's words (js/lazy/traj_cmp.js)
   const el = $("#o-legend");
   const look = state.layout;
   let html;
@@ -1987,8 +2535,8 @@ function renderLegend(c) {
  * per pane its viewer, and the atoms with the colors and opacity of the current look. */
 function compareSvgItems() {
   const t = state.traj, c = state.cmp;
-  if (!t || !c) return null;
-  const s0 = t.frames[0], s1 = t.frames[state.frame];
+  if (!t || (!c && !t.dump)) return null;
+  const s0 = t.frames[(c && c.ref) || 0], s1 = t.frames[state.frame];
   const vdw = (sym) => { const r = (window.$3Dmol && window.$3Dmol.GLModel && window.$3Dmol.GLModel.vdwRadii) || {}; return r[sym] || 1.5; };
   const k = sphereScale(true), look = state.layout;
   const frameOf = (v) => {
@@ -2010,7 +2558,8 @@ function compareSvgItems() {
   const vb = state.viewers["viewer-before"], va = state.viewers["viewer-after"];
   const el = (i, sy) => elementColor(sy[i]);
   const panes = [];
-  if (look === "side" && va) {
+  if (!c) panes.push({ v: vb, id: "frame", items: items(vb, s1.cart, s1.symbols, (i) => el(i, s1.symbols), 1) });   // a dump: the frame shown
+  else if (look === "side" && va) {
     panes.push({ v: vb, id: "initial", items: items(vb, c.before_cart, s0.symbols, (i) => el(i, s0.symbols), 1) });
     panes.push({ v: va, id: "final", items: items(va, c.after_unwrapped_cart, s1.symbols, (i) => el(i, s1.symbols), 1) });
   } else {
@@ -2065,6 +2614,7 @@ function arrowsCells(v, atomsAt, c, scale) {
   v.arrowCount = count;
 }
 function arrows(v, atomsAt, c, scale) {
+  if (c.trj && TJ) return TJ.arrows(v, atomsAt, c, scale, cssVar("--sel"));
   v.arrowCount = 0;                 // how many were drawn (the tests read it; the cell's edges are shapes too)
   dispSet(c).list.forEach((d, i) => {
     // drawn length, not the real one: a 1e-4 Å relaxation at ×2000 is a 0.2 Å arrow
@@ -2085,7 +2635,7 @@ function arrows(v, atomsAt, c, scale) {
  * one reference across the FINALRUN restarts (dotted lines mark them);
  * "separate" re-references each FINALRUN segment (D6). The twin of
  * mace.utils.out_convergence.energy_along_run (`mace analyze --convergence
- * FILE --energy`), whose TSV is the Copy TSV here. */
+ * FILE --energy`), whose TSV is the Copy as TSV here. */
 const E_UNITS = { eV: 1, meV: 1000, Ha: 1 / 27.211386245988, "kJ/mol": 96.48533212331, "kcal/mol": 23.060547830619 };
 function cardKey(t) { return `mace.gui.runcard.${(state.info && state.info.dir_hash) || ""}.${t.path || ""}`; }
 function cardOpts(t) {
@@ -2133,6 +2683,7 @@ function drawEnergy() {
   const t = state.traj;
   const el = $("#o-energy");
   if (!t) return;
+  if (t.dump) return TJ && TJ.energy();
   drawScf();
   const { pts: all, o, conv, nSeg, grp } = energySeries(t);
   const pts = all.filter((p) => p.y !== null);
@@ -2143,7 +2694,8 @@ function drawEnergy() {
   const of = nSeg > 1 ? (o.segments === "separate" ? " of each FINALRUN segment" : " of the run") : "";
   $("#o-energy-label").innerHTML = `Energy along the run <span class="muted">· ${esc(o.unit)}, ${o.log ? "log |ΔE|, " : ""}relative to the ${o.rel === "final" ? "final" : "first"} point${of}</span>`;
   if (all.length < 2 || pts.length < 1) { el.innerHTML = ""; return; }
-  const W = Math.max(240, el.clientWidth || 360), H = 200, L = 60, R = 12, T = 10, B = 34;
+  const W = Math.max(240, el.clientWidth || 360), H = 200, R = 12, T = 10, B = 34;
+  let L = 60;       // a log axis's wider labels (2×10⁻⁵) move it right: logTickRoom
   const ys = pts.map((p) => (o.log ? Math.log10(p.y) : p.y));
   let lo = Math.min(...ys), hi = Math.max(...ys);
   if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
@@ -2151,11 +2703,13 @@ function drawEnergy() {
   const x0 = Math.min(...all.map((p) => p.x)), x1 = Math.max(...all.map((p) => p.x));
   const span = Math.max(1, x1 - x0);
   const X = (x) => L + (W - L - R) * ((x - x0) / span), Y = (y) => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
-  const ticks = niceTicks(lo, hi, 5);
+  const lg = o.log ? decadeTicks(lo, hi) : null;
+  if (lg) { lo = lg.lo; hi = lg.hi; L = logTickRoom(lg.ticks, L); }
+  const ticks = lg ? lg.ticks : niceTicks(lo, hi, 5);
   const xstep = Math.max(1, Math.ceil(span / 10));
   let svg = `<svg class="echart" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Energy along the run" data-plotkit="1">`;
   ticks.forEach((v) => { svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>` +
-    `<text class="tick" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${o.log ? `1e${Math.round(v)}` : +v.toFixed(Math.abs(hi - lo) < 0.1 ? 4 : 2)}</text>`; });
+    `<text class="tick" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${o.log ? decadeLabel(v) : +v.toFixed(Math.abs(hi - lo) < 0.1 ? 4 : 2)}</text>`; });
   for (let x = x0; x <= x1; x += xstep) svg += `<text class="tick" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${x}</text>`;
   // FINALRUN restarts: a dotted line between the segments (the curve runs on across it unless Separate)
   if (conv) for (const sgm of conv.segments.slice(1)) {
@@ -2185,7 +2739,7 @@ function drawEnergy() {
 /* The SCF card: one SCF's cycles (out_convergence.scf_timeline, with the convergence), |ΔE| per
  * cycle on a log axis against TOLDEE (or E minus the last cycle's), the notable cycles marked
  * (mixing, DIIS, the spin lock's release, conducting-state warnings); the latest SCF by default,
- * which follows a running job. `mace analyze --convergence FILE --scf` prints the same (Copy TSV
+ * which follows a running job. `mace analyze --convergence FILE --scf` prints the same (Copy as TSV
  * writes its columns). One component, two places: the run view's Timeline (an optimization) and
  * the inspector's SCF section (a single point, a FREQ, any output that opens without the run view). */
 const SCF_CARD_HTML = `
@@ -2194,7 +2748,7 @@ const SCF_CARD_HTML = `
     <label class="o-e-sel" title="Which SCF: the latest (it follows a running job) or one the output prints per cycle">Step <select data-s="step" aria-label="SCF step"></select></label>
     <button type="button" class="tb-btn-text" data-s="log" aria-pressed="true" title="Log of |ΔE| per cycle; off: E minus the last cycle's">Log |ΔE|</button>
     <label class="o-e-sel">Units <select data-s="unit" aria-label="SCF energy unit"><option>Ha</option><option>eV</option><option>meV</option><option value="kJ/mol">kJ/mol</option><option value="kcal/mol">kcal/mol</option></select></label>
-    <button type="button" class="tb-btn-text" data-s="tsv" title="Copy the cycles as tab-separated text (as mace analyze --convergence FILE --scf prints them)">Copy TSV</button>
+    <button type="button" class="tb-btn-text" data-s="tsv" title="Copy the cycles as tab-separated text (as mace analyze --convergence FILE --scf prints them)">Copy as TSV</button>
     <button type="button" class="tb-btn-text" data-s="plot" title="Run Analysis › SCF">Open as Plot</button>
   </div>
   <div data-s="chart" class="chart o-scf-chart"></div>`;
@@ -2236,8 +2790,12 @@ function renderScfCard(root, path, tl) {
   if (!tl || !el) return;
   const { blk, pts: all, f } = scfSeriesOf(tl, o);
   const sel = q1("step"), bl = tl.blocks || [];
-  sel.innerHTML = [["latest", "Latest"], ...bl.map((b, i) => [String(i + 1), `${b.label} · ${b.cycles.length} cycles`])]
-    .map(([v, l]) => `<option value="${v}"${v === String(o.step || "latest") ? " selected" : ""}>${esc(l)}</option>`).join("");
+  // the options are written again only when the run's SCF list changed: a redraw (the Timeline draws this card
+  // several times as its reads arrive) keeps the nodes a pointer or a test holds (F2-SCF-TIMELINE-CR)
+  const opts = [["latest", "Latest"], ...bl.map((b, i) => [String(i + 1), `${b.label} · ${b.cycles.length} cycles`])]
+    .map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  sel.value = String(o.step || "latest");
   sel.closest("label").hidden = bl.length < 2;
   q1("log").setAttribute("aria-pressed", String(!!o.log)); q1("unit").value = o.unit;
   const thr = tl.toldee;
@@ -2249,7 +2807,8 @@ function renderScfCard(root, path, tl) {
       `${tl.moved_to_scfout_log && !tl.scfout ? " CRYSTAL prints the cycles of the first point only; the rest went to SCFOUT.LOG, which a MACE job copies back as <job>.SCFOUT.LOG (cycles per point: Run Analysis › SCF)." : ""}</p>`;
     return;
   }
-  const W = Math.max(240, el.clientWidth || 360), H = 200, L = 60, R = 12, T = 22, B = 34;
+  const W = Math.max(240, el.clientWidth || 360), H = 200, R = 12, T = 22, B = 34;
+  let L = 60;       // a log axis's wider labels (2×10⁻⁵) move it right: logTickRoom
   const tv = thr && o.log ? thr.value * f : null;
   const ys = pts.map((p) => (o.log ? Math.log10(p.y) : p.y)).concat(tv ? [Math.log10(tv)] : []);
   let lo = Math.min(...ys), hi = Math.max(...ys);
@@ -2259,8 +2818,10 @@ function renderScfCard(root, path, tl) {
   const X = (x) => L + (W - L - R) * ((x - x0) / span), Y = (y) => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
   const yv = (p) => Y(o.log ? Math.log10(p.y) : p.y);
   let svg = `<svg class="echart" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="SCF convergence" data-plotkit="1">`;
-  niceTicks(lo, hi, 5).forEach((v) => { svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>` +
-    `<text class="tick" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${o.log ? `1e${Math.round(v)}` : +v.toPrecision(3)}</text>`; });
+  const lg = o.log ? decadeTicks(lo, hi) : null;
+  if (lg) { lo = lg.lo; hi = lg.hi; L = logTickRoom(lg.ticks, L); }
+  (lg ? lg.ticks : niceTicks(lo, hi, 5)).forEach((v) => { svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>` +
+    `<text class="tick" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${o.log ? decadeLabel(v) : +v.toPrecision(3)}</text>`; });
   const xstep = Math.max(1, Math.ceil(span / 10));
   for (let x = x0; x <= x1; x += xstep) svg += `<text class="tick" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${x}</text>`;
   if (tv) svg += `<line class="thr-line" x1="${L}" x2="${W - R}" y1="${Y(Math.log10(tv))}" y2="${Y(Math.log10(tv))}"><title>TOLDEE ${thr.value} Ha (${esc(thr.source || "")})</title></line>` +
@@ -2337,6 +2898,7 @@ function scfSection(path) {
 function energyTSV() {
   const t = state.traj;
   if (!t) return "";
+  if (t.dump) return TJ.energyTsv();
   const { pts, o } = energySeries(t);
   // the columns of `mace analyze --convergence FILE --energy`; the segment is 1-based
   return [`point\tsegment\tframe\tE_Ha\tdE_${o.unit}`, ...pts.map((p) => `${p.x}\t${p.seg + 1}\t${p.k}\t${p.e}\t${p.dE}`)].join("\n") + "\n";
@@ -2372,8 +2934,45 @@ $("#o-energy").addEventListener("click", (e) => {
 async function loadTrajConv(t) {
   try {
     const r = await api("out/convergence?" + q({ path: t.path }));
-    if (state.traj === t || (state.traj && state.traj.path === t.path)) { state.trajConv = { ...r, path: t.path }; drawEnergy(); }
+    if (state.traj === t || (state.traj && state.traj.path === t.path)) { state.trajConv = { ...r, path: t.path }; drawEnergy(); frameOut(state.traj, state.frame); }
   } catch (e) { /* the card works without it (x = frame + 1) */ }
+}
+/* A log axis (log10 values lo..hi) as k's bandfig.js and Run Analysis draw one (UXR2-m1's rule): ticks at whole
+ * decades only, at most six; a range with no whole decade grows to the one nearest its middle, so every label is
+ * true. Labels "1", "10", then 10 with a raised exponent and a true minus ("10−5"), never "1e-5".
+ * Fewer than two whole decades inside the range (data inside one decade): the ticks are 1, 2 and 5 of each decade,
+ * the range grown to the nearest of them below and above the data, and to three labels at least, so the labels
+ * bracket the data ("2", "5", "10"; "2×10−5" in the same form). The energy card and the SCF cards use this. */
+function decadeTicks(lo, hi) {
+  const a = Math.ceil(lo), b = Math.floor(hi);
+  if (b - a >= 1) {
+    const step = Math.max(1, Math.ceil((b - a) / 5)), ticks = [];
+    for (let k = a; k <= b; k += step) ticks.push(k);
+    return { lo, hi, ticks };
+  }
+  const all = [], eps = 1e-9;
+  for (let k = Math.floor(lo) - 1; k <= Math.ceil(hi) + 1; k++) all.push(k, k + Math.log10(2), k + Math.log10(5));
+  let i = 0, j = all.length - 1;
+  while (all[i + 1] <= lo + eps) i++;
+  while (all[j - 1] >= hi - eps) j--;
+  while (j - i < 2) { if (lo - all[i - 1] < all[j + 1] - hi) i--; else j++; }
+  return { lo: all[i], hi: all[j], ticks: all.slice(i, j + 1) };
+}
+function decadeLabel(v) {
+  const k = Math.floor(v + 1e-9), m = Math.round(Math.pow(10, v - k));
+  const ten = k === 0 ? "1" : k === 1 ? "10" : `10<tspan dy="-0.45em" font-size="0.75em">${String(k).replace("-", "\u2212")}</tspan>`;
+  if (m === 1) return ten;
+  if (k === 0 || k === 1) return k === 0 ? String(m) : `${m}0`;
+  return `${m}×${ten}`;
+}
+/* the left margin a log axis needs so its widest label stays clear of the axis title (drawn at x = 12): about 7.5 px
+ * a character of the label, 5.5 px a character of its raised exponent; never less than the given margin */
+function logTickRoom(ticks, L) {
+  const w = Math.max(0, ...ticks.map((v) => {
+    const s = decadeLabel(v), m = /^(.*?)<tspan[^>]*>(.*)<\/tspan>$/.exec(s);
+    return m ? 7.5 * m[1].length + 5.5 * m[2].length : 7.5 * s.length;
+  }));
+  return Math.max(L, Math.ceil(28 + w));
 }
 function niceTicks(lo, hi, count) {
   const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -2383,7 +2982,7 @@ function niceTicks(lo, hi, count) {
   return out;
 }
 
-$("#o-scale").addEventListener("input", (e) => { $("#o-scale-out").textContent = e.target.value; drawOpt(); });
+$("#o-scale").addEventListener("input", (e) => { $("#o-scale-out").textContent = e.target.value; e.target.setAttribute("aria-valuetext", `${e.target.value} times`); drawOpt(); });
 $("#o-arrows").addEventListener("change", drawOpt);
 $("#o-dmode").addEventListener("change", (e) => {
   store("mace.gui.cmp.dispMode", e.target.value);
@@ -2392,11 +2991,13 @@ $("#o-dmode").addEventListener("change", (e) => {
 $("#o-ghost").addEventListener("change", drawOpt);
 $("#o-frame").addEventListener("input", async (e) => {
   const want = Number(e.target.value);
-  state.frame = want;
   const t = state.traj;
-  $("#o-frame-out").textContent = `${state.frame} · ${t.labels[state.frame]}`;
+  if (t.ondemand && !(await TJ.shown(t, want, e.target))) return;      // a dump's frame read from the file when shown
+  state.frame = want;
+  frameOut(t, want);
   // one event keeps the slider, the Timeline, the energy card, Run Analysis and the panels in step
   document.dispatchEvent(new CustomEvent("mace-frame-changed", { detail: { path: t.path, frame: want } }));
+  if (t.dump) { TJ.markRow(); drawOpt(); state.dumpDraws = -~state.dumpDraws; return; }      // nothing CRYSTAL's to compare
   try {
     const [cmp] = await Promise.all([api("trajectory/compare?" + q({ path: t.path, i: 0, j: want })), ensureStep(t, want)]);
     if (state.frame !== want) return;          // a newer scrub won
@@ -2417,6 +3018,17 @@ $("#cmp-go").addEventListener("click", async () => {
   } catch (e) { refused(e.message); }
 });
 
+/** Tools › Compare Two Structures… (U-202): the page with its two lists, whatever the Timeline showed before. `back`:
+ * {title, run} of the document the command came from, for the page's "Back to <file>" button. */
+function comparePage(back) {
+  showTab("opt");
+  $("#opt-empty").classList.remove("hidden");
+  $("#opt-view").classList.add("hidden");
+  const b = $("#cmp-back");
+  b.hidden = !back;
+  b.textContent = back ? `Back to ${back.title}` : "";
+  b.onclick = back ? () => back.run() : null;
+}
 function matchNote(c) {
   return c && c.match === "position" ? `two structures, atoms matched by position (max mismatch ${fmt(c.max_mismatch, 3)} Å)` : "two structures, same atom order";
 }
@@ -2516,18 +3128,19 @@ async function start() {
     // the shell keeps it in step with Settings' colorScheme, both ways
     if (colors) fillColorOptions();
     await loadFiles(boot.files);
-  } catch (e) { toast(e.message, true); }
+  } catch (e) { if (!state.root) listFailed(e); toast(e.message, true); }
   // the shell module may run after this (it is loaded later): it also checks the flag
   state.ready = true;
   document.dispatchEvent(new CustomEvent("mace-app-ready", { detail: state.info || null }));
 }
 window.addEventListener("resize", () => Object.values(state.viewers).forEach((v) => v && (v.resize(), v.render())));
-window.MACE = { spaceScale, stickRadius, isFreq, isJobLog, roleOf, roleInfo, chipOf, middleName, api, q, esc, fmt, signed, hm, toast, cssVar, plotVar, plotVarIn, plotTone, vpVar, plotPaper, styleFigure, isPublication, plotPreset, presetOf, spinStyle, volumeColors, mapScale, elementColors: () => currentPalette(), syncSurfaces, store, viewer, openFile, load3Dmol,
+window.MACE = { DIM_LABEL, optStep, spaceScale, stickRadius, isFreq, isJobLog, roleOf, roleInfo, chipOf, middleName, api, q, esc, fmt, signed, hm, toast, cssVar, plotVar, plotVarIn, plotTone, vpVar, plotPaper, styleFigure, isPublication, plotPreset, presetOf, spinStyle, volumeColors, mapScale, elementColors: () => currentPalette(), syncSurfaces, store, viewer, openFile, comparePage, load3Dmol,
   loadPlotly, assetUrl, applyTheme, drawStructure, viewAlong, fileByPath, renderFiles, drawEnergy, energyTSV, scfTSV, drawScf, scfSection, displayAtoms, bondsFor, addModel,
   drawCell, axisLabels, fitView, fitPoints, styleFor, colorSpec, effDraw, elementColor, showTab, state, highlightDeck,
   colorScheme, paletteMap, paletteIds, paletteLabel, setPalettes, setPaletteDraft, fillColorOptions,
   redrawViews, sphereScale, schemeName, viewerBg, renderStructureInfo,
-  loadFiles: () => loadFiles(), loadStructure: (p, d) => loadStructure(p, d), ensureStep: (t, i) => ensureStep(t, i), expandSummary,
+  loadFiles: () => loadFiles(), selectAllFiles, loadStructure: (p, d) => loadStructure(p, d), ensureStep: (t, i) => ensureStep(t, i), expandSummary, fetchFrames: (...a) => TJ.fetchFrames(...a), dumpGrown: (t) => TJ.dumpGrown(t), trj,
+  ensureFile: (p, handed) => unlistedFile(p, handed), UNREACHABLE, chipLabel, docChip,
   setTrajectory: (t, title, status) => setTrajectory(t, title, status), markTab,
   /** Select frame k of the run at path (Run Analysis' clicks; the run must be the one loaded). */
   selectFrame: (path, k) => {
@@ -2540,6 +3153,6 @@ window.MACE = { spaceScale, stickRadius, isFreq, isJobLog, roleOf, roleInfo, chi
   frameOf: (path) => (state.traj && state.traj.path === path ? state.frame : null),
   isLive: (p) => !!(state.live && state.live.path === p && !state.live.done), liveState: () => state.live && { ...state.live, timer: undefined },
   stopLive, startLive: (p) => startLive(p),
-  setLook, cycleLook, showSub, compareSvgItems, cmpExport, cmpTsv, matchNote, refused, look: () => state.layout };
+  setLook, cycleLook, trajReference: (m) => TJ && TJ.reference(m), showSub, compareSvgItems, cmpExport, cmpTsv, matchNote, refused, look: () => state.layout };
 start();
 })();

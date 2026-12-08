@@ -51,7 +51,7 @@ export function sitesOf(s, selection) {
 export function createCoordPanel(host, deps) {
   let shown = { rows: [], s: null, key: "" };
   host.innerHTML = `<p class="empty-note coord-empty">Open a structure to see its coordination.</p>
-    <div class="coord-head" hidden><span class="coord-what muted"></span><button class="btn small coord-copy" type="button">Copy TSV</button></div>
+    <div class="coord-head" hidden><span class="coord-what muted"></span><button class="btn small coord-copy" type="button">Copy as TSV</button></div>
     <div class="table-scroll"><table class="data coord-table" role="grid" hidden></table></div>`;
   const table = host.querySelector(".coord-table"), head = host.querySelector(".coord-head"), empty = host.querySelector(".coord-empty");
   const COLS = ["site", "Wyckoff", "CN", "ECoN", "nearest Å", "mean Å", "neighbors", "shells"];

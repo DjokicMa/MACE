@@ -33,22 +33,29 @@
 .pc-from .pc-from-proj { flex-basis: 100%; color: var(--text-3); }
 .pc-ro .kv td.num { font-variant-numeric: tabular-nums; }
 .pc-ro .pc-ro-src { overflow-wrap: anywhere; }
+/* the source file's name: cut in the middle (app.js middleName) when it is longer than the line, never past the column */
+.pc-from .pc-from-s { min-width: 0; }
+.pc-ro .pc-ro-name { margin: 0 0 var(--s-1); min-width: 0; color: var(--text-2); font-size: var(--fs-sm); }
+:is(.pc-from-s, .pc-ro-name) > .nm.mid { display: inline-flex; max-width: 100%; vertical-align: bottom; }
 
 /* 1.1.6: a file name's underscores ("Inspector · NaCl_opt.out") sit below the baseline: the labels above
  * clip at their own line box (overflow: hidden), so it is 1.4, not 1, tall */
 
 /* ---------------------------------------------------------------- the Inspector column's tabs (js/inspector_tiers.js)
- * Inspector | Setup on top (they scroll away; the Inspector's own header stays); Basic | Advanced at the right */
-.insp-tabs { display: flex; align-items: center; gap: var(--s-2); min-height: 34px;
+ * Inspector | Setup on top (they scroll away; the Inspector's own header stays); Basic | Advanced at the right.
+ * The tabs are never cut: when they and the switch do not fit with 8 px between, the switch goes to a line of its own */
+.insp-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); min-height: 34px;
   padding: var(--s-1) var(--s-2); background: var(--surface-2); border-bottom: 1px solid var(--border); }
-.insp-tabs-list { display: flex; gap: 2px; flex: 1; min-width: 0; }
+.insp-tabs-list { display: flex; gap: 2px; flex: 1 0 auto; }
+.insp-tabs > .insp-tier { margin-left: auto; }
 .insp-tab { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 26px; padding: 0 var(--s-3); border: 1px solid transparent;
   border-radius: var(--r-md); background: none; color: var(--text-2); font: 600 var(--fs-sm)/1.4 var(--font-sans); cursor: pointer; white-space: nowrap; }
 .insp-tab .i { width: 14px; height: 14px; }
 .insp-tab:hover { background: var(--surface-3); color: var(--text); }
 .insp-tab[aria-selected="true"] { background: var(--surface); border-color: var(--border); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
 .insp-tab[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-.insp-tier button { min-height: 24px; padding: 0 var(--s-2); font-size: var(--fs-xs); }
+/* 4 px a side: with Noto Sans the switch stays beside the tabs at the Inspector's default 300 px */
+.insp-tier button { min-height: 24px; padding: 0 var(--s-1); font-size: var(--fs-xs); }
 /* Setup fills the rest of the column */
 #inspector > .insp-tabs + .setup { height: auto; flex: 1 1 0; min-height: 0; }
 #inspector:has(> .setup) > .insp-tabs { flex: none; }
@@ -67,7 +74,7 @@
 .cells-in .cells-n { width: 3.4em; padding: 2px 2px 2px var(--s-1); text-align: center; font-variant-numeric: tabular-nums; }
 .cells-in .cells-n:disabled { opacity: .55; }
 .cells-x { color: var(--text-3); font-size: var(--fs-sm); }
-.cells-link { font: 600 var(--fs-sm)/1 var(--font-mono); }
+.cells-link { font-size: var(--fs-sm); white-space: nowrap; }
 .cells-link[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .cells-preset { width: auto; max-width: 7.5em; }
 .cells-dlg { display: grid; gap: var(--s-3); min-width: 280px; }

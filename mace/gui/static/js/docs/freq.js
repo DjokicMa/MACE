@@ -18,9 +18,11 @@
  * their vector is drawn as CRYSTAL prints it. The arrows keep their own scale
  * (the largest 0.5 Å × Arrow length) in both. */
 import * as PK from "../plotkit.js";
+import { niceTicks } from "../maprange.js";
 import { cellsPicker } from "../cells_picker.js";
+import { playClock, speedRow } from "../playspeed.js";
 
-const FRAMES = 24, FPS = 30;
+const FRAMES = 24;
 
 export function createFreqView(host, tableHost, optsHost, H) {
   const { api, q, esc, icon, toast, apiTask, download, M } = H;
@@ -29,14 +31,16 @@ export function createFreqView(host, tableHost, optsHost, H) {
       <button class="tb-btn-text fv-ir" data-act="ir" data-tip="IR spectrum: CRYSTAL's IRSPEC.DAT, else broadened from the modes">${icon("chart-spline")}<span>IR</span></button>
       <button class="tb-btn-text fv-raman" data-act="raman" data-tip="Raman spectrum: CRYSTAL's RAMSPEC.DAT, else broadened from the modes">${icon("chart-spline")}<span>Raman</span></button>
       <button class="tb-btn-text fv-diel" data-act="dielectric" hidden data-tip="Born charges, ε∞ and ε0, LO-TO splitting (INTCPHF): the output's dielectric results">${icon("table")}<span>Dielectric</span></button>
+      <button class="tb-btn-text fv-qha" data-act="qha" hidden data-tip="V(T), thermal expansion, B(T) and heat capacity: the output's quasi-harmonic results">${icon("chart-line")}<span>Quasi-harmonic Results</span></button>
       <button class="tb-btn-text fv-steps" data-act="steps" hidden data-tip="The optimization before the frequencies">${icon("chart-line")}<span>Pre-optimization Steps</span></button>
       <button class="tb-btn-text primary fv-play" data-act="play" aria-pressed="false">${icon("play")}<span>Play</span><kbd>Space</kbd></button></div>
+    <p class="fv-flag" role="note" hidden></p>
     <div class="fv-view"><div class="viewer" id="viewer-freq" tabindex="0" aria-label="Normal mode"></div>
       <div class="fv-msg" hidden></div></div></div>`;
   tableHost.innerHTML = `<div class="fm"><div class="pv-acts fm-acts"></div><svg class="fm-spec" role="img" aria-label="IR and Raman sticks"></svg>
     <div class="fm-grid" role="grid" aria-label="Normal modes" tabindex="0"><div class="fm-head" role="row" aria-rowindex="1">
       <span role="columnheader">#</span><span role="columnheader" class="num">cm⁻¹</span><span role="columnheader">Irrep</span>
-      <span role="columnheader" class="num">IR</span><span role="columnheader" class="num">Raman</span><span role="columnheader">Active</span></div>
+      <span role="columnheader" class="num">IR (km/mol)</span><span role="columnheader" class="num">Raman (arb. units)</span><span role="columnheader">Active</span></div>
       <div class="fm-rows" role="rowgroup"></div></div></div>`;
   const $ = (s, el = host) => el.querySelector(s);
   const grid = $(".fm-grid", tableHost), rowsEl = $(".fm-rows", tableHost);
@@ -203,30 +207,19 @@ export function createFreqView(host, tableHost, optsHost, H) {
     if (r && r.then) r.then(paint); else paint();
   }
 
-  /* the loop: on demand, ≤30 fps, never while hidden or unfocused */
-  function tick(now) {
-    timer = 0;
-    if (!playing || !doc) return;
-    if (document.hidden || !document.hasFocus()) { last = now; return; }        // resumes on focus / visibility
-    if (now - last >= 1000 / FPS - 1) {
-      phase = (phase + ((now - last) / 1000) * doc.opts.speed) % 1;
-      last = now;
-      const k = Math.floor(phase * FRAMES) % FRAMES;
-      if (k !== frame) setFrame(k);
-    }
-    timer = requestAnimationFrame(tick);
-  }
+  /* the loop: on demand, ≤30 fps, never while hidden or unfocused (js/playspeed.js, the trajectory's Play too) */
+  const clock = playClock({ active: () => playing && !!doc, tick: (dt) => {
+    phase = (phase + (dt / 1000) * doc.opts.speed) % 1;
+    const k = Math.floor(phase * FRAMES) % FRAMES;
+    if (k !== frame) setFrame(k);
+  } });
   function play(on = !playing) {
     playing = on;
     $(".fv-play").setAttribute("aria-pressed", String(on));
     $(".fv-play").innerHTML = `${icon(on ? "pause" : "play")}<span>${on ? "Pause" : "Play"}</span><kbd>Space</kbd>`;
     draw(true);
-    if (on && !timer) { last = performance.now(); timer = requestAnimationFrame(tick); }
-    if (!on && timer) { cancelAnimationFrame(timer); timer = 0; }
+    if (on) clock.start(); else clock.stop();
   }
-  const wake = () => { if (playing && !timer && !document.hidden) { last = performance.now(); timer = requestAnimationFrame(tick); } };
-  document.addEventListener("visibilitychange", wake);
-  addEventListener("focus", wake);
 
   /* the modes table */
   function fmt(x, d = 2) { return x === null || x === undefined ? "—" : Number(x).toFixed(d); }
@@ -237,7 +230,7 @@ export function createFreqView(host, tableHost, optsHost, H) {
       aria-rowindex="${k + 2}" aria-selected="${!!(doc.mode && doc.mode.mode === m.mode)}" tabindex="${k === doc.active ? 0 : -1}" data-k="${k}">
       <span role="gridcell">${m.mode}</span><span role="gridcell" class="num">${fmt(m.freq, 1)}</span><span role="gridcell">${esc(m.irrep)}</span>
       <span role="gridcell" class="num">${m.ir_active ? fmt(m.ir_intens, 2) : "—"}</span><span role="gridcell" class="num">${m.raman_active ? fmt(m.raman_intens, 2) : "—"}</span>
-      <span role="gridcell">${[m.ir_active ? "IR" : "", m.raman_active ? "Raman" : ""].filter(Boolean).join(" · ") || "silent"}</span></div>`).join("");
+      <span role="gridcell">${zeroMode(m) ? "—" : [m.ir_active ? "IR" : "", m.raman_active ? "Raman" : ""].filter(Boolean).join(" · ") || "silent"}</span></div>`).join("");
     sticks();
   }
   // a plot style change (Settings › Appearance) redraws the sticks in the new preset
@@ -247,14 +240,19 @@ export function createFreqView(host, tableHost, optsHost, H) {
     // the Spectra family's preset (Settings › Appearance › Plot style): its stick colors and weights (freq.css)
     const pid = window.MACE && window.MACE.plotPreset ? window.MACE.plotPreset("spectra") : "default";
     if (pid !== "default") svg.setAttribute("data-plot-preset", pid); else svg.removeAttribute("data-plot-preset");
-    const W = Math.max(300, svg.clientWidth || 600), Hh = 80, max = Math.max(...ms.map((m) => m.freq), 100);
+    // the sticks in the top 80 px, the wavenumber axis in the 20 px under them
+    const W = Math.max(300, svg.clientWidth || 600), Hh = 80, AX = 20, max = Math.max(...ms.map((m) => m.freq), 100);
     const irMax = Math.max(...ms.map((m) => m.ir_intens || 0), 1e-9), raMax = Math.max(...ms.map((m) => m.raman_intens || 0), 1e-9);
     const x = (f) => 8 + (W - 16) * (f / max);
     const ir = ms.filter((m) => m.ir_active && m.ir_intens > 0).map((m) => `<line class="ir" data-mode="${m.mode}" x1="${x(m.freq)}" x2="${x(m.freq)}" y1="${Hh / 2}" y2="${Hh / 2 - (Hh / 2 - 4) * m.ir_intens / irMax}"><title>${fmt(m.freq, 1)} cm⁻¹ IR ${fmt(m.ir_intens)}</title></line>`).join("");
     const ra = ms.filter((m) => m.raman_active && m.raman_intens > 0).map((m) => `<line class="ra" data-mode="${m.mode}" x1="${x(m.freq)}" x2="${x(m.freq)}" y1="${Hh / 2}" y2="${Hh / 2 + (Hh / 2 - 4) * m.raman_intens / raMax}"><title>${fmt(m.freq, 1)} cm⁻¹ Raman ${fmt(m.raman_intens)}</title></line>`).join("");
     const sel = doc.mode ? `<line class="cur" x1="${x(doc.mode.freq)}" x2="${x(doc.mode.freq)}" y1="0" y2="${Hh}"/>` : "";
-    svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
-    svg.innerHTML = `<line class="axis" x1="0" x2="${W}" y1="${Hh / 2}" y2="${Hh / 2}"/>${ir}${ra}${sel}${!ir && !ra ? `<text x="${W / 2}" y="${Hh / 2 - 6}" class="lab" text-anchor="middle">Every IR and Raman intensity in this output is zero or not computed</text>` : ""}<text x="8" y="12" class="lab">IR ↑</text><text x="8" y="${Hh - 4}" class="lab">Raman ↓</text>`;
+    // round ticks from 0 (maprange.js niceTicks), the unit at the right end and no tick label under it
+    const ticks = niceTicks(0, max, Math.max(3, Math.min(8, Math.floor(W / 90)))).filter((t) => x(t) <= W - 48)
+      .map((t) => `<line class="axis" x1="${x(t)}" x2="${x(t)}" y1="${Hh}" y2="${Hh + 4}"/><text x="${x(t)}" y="${Hh + 15}" class="lab tick" text-anchor="${x(t) < 16 ? "start" : "middle"}">${t}</text>`).join("");
+    svg.setAttribute("viewBox", `0 0 ${W} ${Hh + AX}`);
+    svg.innerHTML = `<line class="axis" x1="0" x2="${W}" y1="${Hh / 2}" y2="${Hh / 2}"/>${ir}${ra}${sel}${!ir && !ra ? `<text x="${W / 2}" y="${Hh / 2 - 6}" class="lab" text-anchor="middle">Every IR and Raman intensity in this output is zero or not computed</text>` : ""}<text x="8" y="12" class="lab">IR ↑</text><text x="8" y="${Hh - 4}" class="lab">Raman ↓</text>`
+      + `<line class="axis" x1="8" x2="${W - 8}" y1="${Hh}" y2="${Hh}"/>${ticks}<text x="${W - 4}" y="${Hh + 15}" class="lab tick-u" text-anchor="end">cm⁻¹</text>`;
   }
   async function select(k) {
     const m = doc.modes[k];
@@ -310,6 +308,8 @@ export function createFreqView(host, tableHost, optsHost, H) {
     else if (e.target.closest("[data-act=steps]") && doc && H.openStructure) H.openStructure(doc.path);
     else if (e.target.closest("[data-act=ir]") && doc && H.openSpectrum) H.openSpectrum(doc.path, "ir");
     else if (e.target.closest("[data-act=dielectric]") && doc && H.openMech) H.openMech(doc.path);
+    // a QHA output's results document (the host's openMech opens a FREQ output's dielectric results)
+    else if (e.target.closest("[data-act=qha]") && doc && H.openResults) H.openResults(doc.path);
     else if (e.target.closest("[data-act=raman]") && doc && H.openSpectrum) H.openSpectrum(doc.path, "raman");
   });
   /* the stick spectrum: a click picks the nearest IR- or Raman-active mode */
@@ -350,8 +350,8 @@ export function createFreqView(host, tableHost, optsHost, H) {
         <button type="button" role="radio" data-fo-scale="normalized" aria-checked="${!phys}" title="Every mode scaled so its largest atom moves 0.5 Å">Fit 0.5 Å</button></span></div>
       <label class="po-row"><span>${phys ? "Exaggeration" : "Amplitude"}</span><input type="range" id="fo-amp" ${phys ? 'min="0" max="2" step="0.05"' : 'min="0.2" max="4" step="0.1"'} value="${ampToSlider(o)}"
         aria-valuetext="×${fmtX(o.amplitude)}"><span class="po-u">${fmtX(o.amplitude)}×</span></label>
-      <p class="muted small po-row fo-amp-note" aria-live="polite">${esc(ampNote())}</p>
-      <label class="po-row"><span>Speed</span><input type="range" id="fo-speed" min="0.2" max="3" step="0.1" value="${o.speed}"><span class="po-u">${o.speed.toFixed(1)}/s</span></label>
+      <p class="muted small po-row po-stack fo-amp-note" aria-live="polite">${esc(ampNote())}</p>
+      ${speedRow({ id: "fo-speed", min: "0.2", max: "3", step: "0.1", value: o.speed, text: `${o.speed.toFixed(1)}/s` })}
       <label class="chk po-row"><input type="checkbox" id="fo-arrows"${o.arrows ? " checked" : ""}> Arrows</label>
       ${doc.arrowsCapped ? `<p class="muted small po-row">This structure has too many moving atoms for arrows during the animation: they show when paused</p>` : ""}
       <label class="po-row" data-tier="advanced" title="The arrows' own scale: the largest is 0.5 Å × this, whatever the amplitude"><span>Arrow length</span><input type="range" id="fo-ascale" min="0.5" max="8" step="0.5" value="${o.arrowScale}"><span class="po-u">${o.arrowScale}×</span></label>
@@ -428,13 +428,17 @@ export function createFreqView(host, tableHost, optsHost, H) {
           const core = await import("../geom/core.js");
           G = core;
           Object.assign(d, { modes: r.modes, structure: core.decodePacked(r.structure), imaginary: r.imaginary, active: 0,
-            nFrames: r.n_frames || 1, gamma: r.gamma !== false, born: !!r.born });
+            nFrames: r.n_frames || 1, gamma: r.gamma !== false, born: !!r.born, note: r.note || "" });
           if (r.mode_atoms && r.mode_atoms !== r.n_atoms) throw new Error(`the modes move ${r.mode_atoms} atoms, the geometry has ${r.n_atoms}`);
           H.imaginary(d, r.imaginary);
         } catch (e) { msg.textContent = e.message; return; }
       }
       if (doc !== d) return;
       msg.hidden = true;
+      // a run flagged nonstationary (mace.workflow.status.plot_note): its sentence over the view, words and a mark
+      const flag = $(".fv-flag");
+      flag.hidden = !d.note;
+      flag.innerHTML = d.note ? `${icon("triangle-alert")}<span>${esc(d.note)}</span>` : "";
       renderTable();
       renderOpts();
       await M().load3Dmol();
@@ -442,6 +446,8 @@ export function createFreqView(host, tableHost, optsHost, H) {
       $(".fv-ir").hidden = !d.modes.some((m) => m.ir_active && m.ir_intens > 0);
       $(".fv-raman").hidden = !d.modes.some((m) => m.raman_active && m.raman_intens > 0);
       $(".fv-diel").hidden = !d.born;                       // INTCPHF: Born charges and the dielectric results
+      // a QHA output opens as its modes: its quasi-harmonic results are one click away
+      $(".fv-qha").hidden = !(H.calcOf && H.opensAsResults && H.calcOf(d.path) === "QHA" && H.opensAsResults(d.path));
       const want = d.wantMode ? d.modes.findIndex((m) => m.mode === d.wantMode) : -1;
       d.wantMode = null;
       const k = want >= 0 ? want : d.mode ? d.active : Math.max(0, d.modes.findIndex((m) => !m.imaginary && m.freq > 1));

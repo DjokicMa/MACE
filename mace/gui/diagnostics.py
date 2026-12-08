@@ -31,6 +31,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from mace.utils import helpfmt
+
 from .redact import HEADER, Redactor, default_redactor
 
 PACKAGES = ("numpy", "ase", "spglib", "seekpath", "plotly", "pandas", "pyarrow", "scipy", "phonopy", "torch",
@@ -270,7 +272,8 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(prog="mace gui diagnostics",
                                 description="Print the MACE GUI diagnostics (versions, OS, packages, settings) for a "
                                             "bug report, with paths, file and folder names, tokens, user and host "
-                                            "names removed. Works when the GUI cannot start.")
+                                            "names removed. Works when the GUI cannot start.",
+                                formatter_class=helpfmt.MaceHelpFormatter)
     p.add_argument("--dir", "-d", default=".", help="the folder you serve (its path and names are removed too)")
     p.add_argument("--json", action="store_true", help="print JSON")
     args = p.parse_args(argv)

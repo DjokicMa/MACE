@@ -1,0 +1,25 @@
+/* Set Composition…'s panel (js/lazy/builder_compose.js): the fractions as rows (element chip, percent box) and
+ * the Shells table under the form. Loaded by the panel itself; tokens only. */
+.bco-hidden { display: none; }
+.bco-ratio { display: flex; flex-direction: column; gap: var(--s-1); }
+.bco-rrow { display: flex; align-items: center; gap: var(--s-1); }
+.bco-pct { width: 7em; height: var(--h-control); font-variant-numeric: tabular-nums; }
+.bco-unit { color: var(--text-2); font-size: var(--fs-sm); }
+.bco-del { height: var(--h-control); min-width: var(--h-control); padding: 0 var(--s-1); color: var(--text-2); }
+.bco-del:hover { color: var(--text); }
+.bco-rfoot { display: flex; align-items: center; gap: var(--s-2); }
+.bco-sum { color: var(--text-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bco-sum.bco-off { color: var(--warning); }
+.bco-shells { margin-top: var(--s-2); }
+.bco-table { max-height: 260px; overflow: auto; }
+.bco-list { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.bco-list caption { caption-side: top; text-align: left; padding: 0 0 var(--s-1); color: var(--text-2); }
+.bco-list th { position: sticky; top: 0; background: var(--surface); color: var(--text-2); font-weight: 500;
+  text-align: right; padding: 2px var(--s-2); border-bottom: 1px solid var(--border); }
+.bco-list td { text-align: right; padding: 2px var(--s-2); }
+.bco-list th:last-child, .bco-list td:last-child { text-align: left; }
+.bco-list .sf-chip { height: 24px; }
+/* a thin rule where a layer ends */
+.bco-row.bco-rule td { border-top: 1px solid var(--border); }
+.bco-row:hover td { background: var(--surface-2); }
+.bco-counts { font-variant-numeric: tabular-nums; }

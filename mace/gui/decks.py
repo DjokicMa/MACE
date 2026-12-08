@@ -20,10 +20,7 @@ from typing import Any, Dict, List, Optional
 
 _REPO = Path(__file__).resolve().parents[2]
 MACE_CLI = _REPO / "mace_cli"
-EXAMPLES_D12 = _REPO / "Crystal_d12" / "example_configs"
-
-if str(_REPO / "Crystal_d12") not in sys.path:
-    sys.path.insert(0, str(_REPO / "Crystal_d12"))
+EXAMPLES_D12 = _REPO / "mace" / "codes" / "crystal" / "d12" / "example_configs"
 
 MODES = ("cif2d12", "opt2d12")
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$")
@@ -54,7 +51,7 @@ def templates(summary: bool = False) -> List[Dict[str, Any]]:
 
 def validate(mode: str, data: Any) -> List[str]:
     """Problems that would stop the CLI from using this JSON (empty = fine)."""
-    from d12_config import config_to_cif_options, unwrap_d12_config
+    from mace.codes.crystal.d12.d12_config import config_to_cif_options, unwrap_d12_config
 
     if mode not in MODES:
         return [f"unknown mode {mode!r}"]
@@ -69,7 +66,7 @@ def validate(mode: str, data: Any) -> List[str]:
     conf = unwrap_d12_config(data)
     if not isinstance(conf, dict):
         return ["no settings object in the config file"]
-    from d12_constants import normalize_config_functionals
+    from mace.codes.crystal.d12.d12_constants import normalize_config_functionals
     return list(normalize_config_functionals(dict(conf))[1])
 
 
@@ -100,8 +97,8 @@ def preview(mode: str, data: Dict[str, Any], structure: Path) -> Dict[str, Any]:
     if problems:
         raise DeckError("; ".join(problems))
     structure = Path(structure)
-    if mode == "cif2d12" and structure.suffix.lower() != ".cif":
-        raise DeckError("cif2d12 previews take a .cif structure")
+    if mode == "cif2d12" and structure.suffix.lower() not in (".cif", ".mcif"):
+        raise DeckError("cif2d12 previews take a .cif or .mcif structure")
     if mode == "opt2d12" and structure.suffix.lower() not in (".out", ".o"):
         raise DeckError("opt2d12 previews take a CRYSTAL .out")
 

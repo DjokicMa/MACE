@@ -1,0 +1,33 @@
+/* The Builder form's own controls (UX-BLD1; BUILDER_UX_AUDIT.md §4.0 B3, B7, B9, B12), drawn by
+ * setup/schema_form.js when js/lazy/builder_dialog.js passes pickElements / pickAtoms, and loaded by
+ * builder_dialog.js beside builders.css (its own BK88 module). Tokens only. */
+.sf-chip { display: inline-flex; align-items: center; gap: var(--s-1); height: var(--h-control); padding: 0 var(--s-2);
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text);
+  font: inherit; font-size: var(--fs-sm); white-space: nowrap; }
+button.sf-chip { cursor: pointer; }
+button.sf-chip:hover { border-color: var(--accent); }
+button.sf-chip:focus-visible, .sf-chip-edit:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
+.sf-chip.sf-empty { color: var(--text-2); border-style: dashed; }
+.sf-el { font-weight: 600; }
+.sf-el-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px var(--border); }
+.sf-atoms { font-family: var(--font-mono); font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sf-chip-edit { height: var(--h-control); min-width: var(--h-control); padding: 0 var(--s-1); border: 0; border-radius: var(--r-sm);
+  background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+.sf-chip-edit:hover { color: var(--text); background: var(--surface-2); }
+.sf-presets { display: flex; flex-wrap: wrap; gap: var(--s-1); flex-basis: 100%; }
+.sf-preset { height: 24px; font-family: var(--font-mono); }
+.sf-preset[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+/* a prefill from the selection is not a change to undo: no Reset on an atom field */
+.builder-dialog .sf-field[data-type="atoms"] [data-sf-reset] { display: none; }
+/* B9: a refusal under the field its axis names; the hint of an untouched required field */
+.bld-field-refusal { grid-column: 2; margin: 2px 0 0; color: var(--danger); font-size: var(--fs-sm); }
+.bld-hint { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
+.bld-hint[hidden] { display: none; }
+/* the seed's Not set line: Keep and New */
+.bld-seed { display: inline-flex; gap: var(--s-1); margin-left: var(--s-2); vertical-align: middle; }
+.bld-seed button { height: 22px; padding: 0 var(--s-2); }
+/* a Build menu entry's title whole (a long kind title wraps in its row, never cut; builder_manifest.js) */
+.menu-item[data-cmd-id^="build."] { white-space: normal; padding-block: 4px; }
+.menu-item[data-cmd-id^="build."] .lbl { overflow: visible; text-overflow: clip; }
+/* the Name row's input in the form's control column (builders.css: the form's 172 px label column and its gap) */
+dialog.builder-dialog .bld-out .bld-name { grid-template-columns: 172px minmax(0, 1fr); column-gap: 8px; }

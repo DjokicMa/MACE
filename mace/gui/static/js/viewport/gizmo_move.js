@@ -13,7 +13,7 @@
  * space group) stays js/editor/tools.js's. */
 import * as G from "../geom/core.js";
 import * as M from "./gizmo_math.js";
-import { haloText, vpColor, gizmoPanel } from "./gizmo_overlay.js";
+import { haloText, vpColor, gizmoPanel, dockClear } from "./gizmo_overlay.js";
 import * as profile from "../profile.js";
 
 const HIT_PX = 7, ARROW_PX = 78, CENTER_PX = 9;
@@ -110,6 +110,10 @@ export function createMoveGizmo(c) {
   function draw(g, e, state = {}) {
     const h = handles(e, state.d || [0, 0, 0]);
     if (!h) return false;
+    // the panel keeps clear of the arrows, their letters and the "Δx … Δy … Δz …" readout right of the center
+    const xs = [h.ps[0] - CENTER_PX, h.ps[0] + 16 + 240, ...h.axes.map((a) => a.tip[0] - 14), ...h.axes.map((a) => a.tip[0] + 14)];
+    const ys = [h.ps[1] - CENTER_PX, h.ps[1] + 30, ...h.axes.map((a) => a.tip[1] - 14), ...h.axes.map((a) => a.tip[1] + 14)];
+    dockClear(panel, canvasEl(), [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
     const bg = vpColor("--viewport-bg"), text = vpColor("--text"), accent = vpColor("--accent");
     const act = state.active ? state.active.key : null, hv = hover ? hover.key : null;
     for (const p of h.planes) {

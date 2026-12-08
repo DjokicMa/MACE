@@ -8,11 +8,11 @@ This module only reshapes their arrays into JSON for the browser:
 * energies in eV; with a POTC run beside the data (``<material>_POTC.POTC.DAT``
   and ``<material>_POTC.out``) the plotters shift everything onto the vacuum
   scale, so the Fermi level sits at that shift (``fermi``), not at 0;
-* CRYSTAL writes two spin blocks even for a closed-shell run; when the beta
-  block equals the alpha one (bands) or its negative (DOS) the run is
-  reported closed-shell and only one set is sent; beta bands within 10 meV of
-  alpha (a non-magnetic spin-polarized run) are sent once too, flagged
-  ``spin_identical``;
+* a spin-polarized run has two spin blocks, a closed-shell run one (NSPIN 1);
+  when the beta bands equal alpha's or lie within 10 meV of them (a
+  non-magnetic spin-polarized run) only one set is sent, flagged
+  ``spin_identical``; a DOS whose beta block is alpha's negative is sent as
+  alpha + beta (``spin_summed``);
 * a path discontinuity (``U|K``) gets a break (null) so no line joins the
   two sides.
 """
@@ -120,41 +120,143 @@ def _fermi_note(path: Path) -> str:
     return fl.note if fl.derived or (not fl.known and fermi_level.is_placeholder(fl.file_au)) else ""
 
 
-def _from_f25(path: Path, kind: str, reference: str, window, domain: str, run: int) -> Dict[str, Any]:
+def f25_raw(path: Path, kind: str, reference: str = "auto", domain: str = "auto", run: int = -1) -> Dict[str, Any]:
     """A fort.25's BAND or DOSS blocks as the data of a BAND.DAT/DOSS.DAT of the same run: converted into a
-    scratch folder beside copies of the run's small files (mace/plotting/f25.py) and read by the same code."""
+    scratch folder beside copies of the run's small files (mace/plotting/f25.py) and read by the same code
+    (band_raw, dos_raw), with the f25's own Fermi note and run count."""
     import tempfile
     from mace.plotting import f25
     info = f25.describe(path, domain)
     with tempfile.TemporaryDirectory(prefix="mace-f25-") as tmp:
         dat, _ = f25.materialize(path, tmp, "BAND" if kind == "band" else "DOSS", domain, run=run)
-        data = band_data(dat, reference, window) if kind == "band" else dos_data(dat, reference)
-    data["name"] = path.name
+        raw = band_raw(dat, reference) if kind == "band" else dos_raw(dat, reference)
+    # the converted DAT holds the corrected E_F: the note is the f25's
+    raw["f25_note"] = _fermi_note(path) if kind == "band" else ""
+    raw["n_runs"] = info.get("n_runs", 1)
+    return raw
+
+
+def _f25_payload(name: str, kind: str, raw: Dict[str, Any], window) -> Dict[str, Any]:
+    data = _band_payload(raw, window) if kind == "band" else _dos_payload(raw)
+    data["name"] = name
     data["source"] = "f25"
-    note = _fermi_note(path) if kind == "band" else ""
-    if note:                  # the converted DAT holds the corrected E_F: the note is the f25's
-        data["fermi_note"] = note
-    data["n_runs"] = info.get("n_runs", 1)
+    if raw["f25_note"]:
+        data["fermi_note"] = raw["f25_note"]
+    data["n_runs"] = raw["n_runs"]
+    return data
+
+
+def _from_f25(path: Path, kind: str, reference: str, window, domain: str, run: int) -> Dict[str, Any]:
+    return _f25_payload(path.name, kind, f25_raw(path, kind, reference, domain, run), window)
+
+
+# the database the band and DOS data of a run whose files are gone come from (mace.database.arrays):
+# None, the nearest materials.db beside or above the file; "none", no database (mace plotting --db)
+ARRAY_DB: Optional[str] = None
+
+
+def _stored(path: Path, kind: str, reference: str, domain: str, run: int, db) -> Optional[Dict[str, Any]]:
+    """The reader's data of a band or DOS file that is not there, as materials.db stored it at
+    extraction (mace.database.arrays); None when it holds none for this file and these options."""
+    if db is None:
+        db = ARRAY_DB
+    if isinstance(db, str) and db.lower() == "none":
+        return None
+    from mace.database import arrays
+    raw = arrays.reader_data(path, kind, db)
+    if raw is None or run != -1 or domain not in ("auto", raw["domain"]):
+        return None
+    reference = (reference or "auto").lower()
+    if reference == "fermi" and raw["vacuum"]:
+        return None                  # stored on the vacuum scale (its POTC run): not the Fermi one
+    if reference == "vacuum" and not raw["vacuum"]:
+        _potc(path.parent, _material(_stem(path.name, BAND_SUFFIXES if kind == "band" else DOS_SUFFIXES),
+                                     "_band" if kind == "band" else "_doss"), "vacuum")
+        return None
+    return raw
+
+
+def _from_db(path: Path, kind: str, raw: Dict[str, Any], window) -> Dict[str, Any]:
+    from mace.plotting import f25 as _f25
+    if kind == "band" and raw["domain"] != "phonon":
+        # the file's count (band_data): the run's electrons, from its .out where the file was, over the stored bands
+        raw = {**raw, "occupied": _occupied_counts(path, raw)}
+    if _f25.is_f25_name(path.name):
+        data = _f25_payload(path.name, kind, raw, window)
+    else:
+        data = _band_payload(raw, window) if kind == "band" else _dos_payload(raw)
+    data["source"] = "database"
     return data
 
 
 def band_data(path: Path, reference: str = "auto", window: Optional[Tuple[float, float]] = None,
-              domain: str = "auto", run: int = -1) -> Dict[str, Any]:
+              domain: str = "auto", run: int = -1, db=None) -> Dict[str, Any]:
     """The band plot's data. ``window`` (eV around E_F, Fermi shift included): mace plotting's
     requested energies, every band in it (see _window); None: the GUI's. A fort.25 (``*.f25``) is read
     through its blocks (``domain``: electronic or phonon, auto from the run; ``run``: which of the runs
-    the file holds, the last by default)."""
+    the file holds, the last by default). A file that is not there: the data materials.db stored for it
+    at extraction (``db``: that database, None the nearest beside or above the file, "none" none),
+    ``source`` "database". ``n_occupied``: per spin channel sent, the occupied bands among the bands sent
+    (from the run's electron count, mace.transport.mass.occupied_counts; absent when it gives none)."""
     path = Path(path)
+    if not path.exists():
+        raw = _stored(path, "band", reference, domain, run, db)
+        if raw is not None:
+            return _from_db(path, "band", raw, window)
     from mace.plotting import f25 as _f25
     if _f25.is_f25_name(path.name):
-        return _from_f25(path, "band", reference, window, domain, run)
+        # the count is of the file's last run (mass.occupied_counts)
+        occupied = _occupied_counts(path) if run == -1 else None
+        return _f25_payload(path.name, "band", {**f25_raw(path, "band", reference, domain, run), "occupied": occupied}, window)
+    return _band_payload({**band_raw(path, reference), "occupied": _occupied_counts(path)}, window)
+
+
+def _occupied_counts(path: Path, stored: Optional[Dict[str, Any]] = None) -> Optional[Tuple[int, ...]]:
+    """mace.transport.mass.occupied_counts of a band file; None (no n_occupied) when it cannot tell. ``stored``: the
+    reader's data materials.db holds for a file that is gone (_stored), whose bands are counted in its place."""
+    from mace.transport import mass
+    try:
+        if stored is None:
+            return mass.occupied_counts(path)
+        # a beta block is stored when the file has one (mace.database.arrays._band_entries)
+        beta = bool(np.any(stored["Eb"]) or np.any(stored["Bb"]))
+        return mass.occupied_counts_of(path, [stored["B"], stored["Bb"]] if beta else [stored["B"]])
+    except Exception:   # boundary: the band plot never fails for its count (the old metal rule draws it)
+        return None
+
+
+def _n_occupied(counts, blocks: List[np.ndarray], sent: List[np.ndarray]) -> Optional[List[int]]:
+    """band_data's n_occupied: per spin block sent, how many of the bands sent are occupied (the file's count,
+    less the occupied bands _window left out). ``blocks``: the file's bands per spin block, (k, bands); ``sent``:
+    the bands _window kept of each, in the file's order. None when there is no count or it does not fit."""
+    from mace.transport import mass
+    if not counts:
+        return None
+    cs = list(counts)
+    if len(blocks) == 1 and len(cs) == 2 and cs[0] == cs[1]:      # alpha = beta, sent as one set
+        cs = cs[:1]
+    if len(cs) != len(blocks) or not all(1 <= n <= b.shape[1] for b, n in zip(blocks, cs)):
+        return None
+    out = []
+    for blk, occ, kept in zip(blocks, mass.occupied_masks(blocks, cs), sent):
+        # occupied_counts gives no count when an occupied band reaches above an empty one: an occupied band's maximum
+        # is at most the valence top, an empty band's (its minimum at least the valence top) above it
+        top = float(blk[:, occ].max())
+        out.append(int(np.count_nonzero(kept.max(axis=0) <= top)) if kept.size else 0)
+    return out
+
+
+def band_raw(path: Path, reference: str = "auto") -> Dict[str, Any]:
+    """What band_data reads from a BAND.DAT and the files beside it (the reader's arrays, the k-path
+    labels, the reference, the run's E_F label and note), before the payload is shaped from it
+    (_band_payload); mace.database.arrays stores it at extraction."""
+    path = Path(path)
     ipb, _ = _plotters()
     stem = _stem(path.name, BAND_SUFFIXES)
     material = _material(stem, "_band")
     dat, out, has_potc = _potc(path.parent, material, reference)
     E, B, Eb, Bb, ticks, maxV, _kidx, _np = ipb.read_band_data(
         str(path), dat if has_potc else None, out if has_potc else None)
-    n = len(E)
     labels: List[str] = []
     for cand in (path.parent / f"{stem}.d3", path.parent / f"{material}_band.d3",
                  path.parent / f"{material}.d3"):
@@ -162,14 +264,34 @@ def band_data(path: Path, reference: str = "auto", window: Optional[Tuple[float,
             all_labels, _segs, _clean = ipb.parse_kpoint_path_and_segments(str(cand))
             labels = [_plotly_label(lab) for lab in (all_labels or [])]
             break
+    domain = _domain(path)
+    if not labels and domain == "phonon":        # a phonon fort.25 has no .d3: the DAT's panel labels
+        from mace.plotting import f25
+        labels = [_plotly_label(lab) for lab in f25.dat_labels(path)]
+    fl = ipb._fermi_level().band_fermi(str(path))
+    return {"name": path.name, "E": E, "B": B, "Eb": Eb, "Bb": Bb, "ticks": ticks, "maxV": maxV,
+            # the reader's E_F correction, eV (read_band_data: the file's values * H + this + maxV)
+            "shift_ev": fl.shift_au * ipb._constants().HARTREE_TO_EV,
+            # no E_F (CRYSTAL's -1.0 with nothing to derive it from) and no vacuum scale: the zero is the file's own
+            "fermi_known": bool(fl.known or has_potc),
+            "labels": labels, "domain": domain, "vacuum": bool(has_potc),
+            "has_potc": Path(dat).is_file() and Path(out).is_file(),
+            # a molecule's E_F is its HOMO: the axis, legend and readout say so (absent: E_F)
+            "homo": bool(domain != "phonon" and _fermi_label(path, "band")),
+            "fermi_note": _fermi_note(path)}
+
+
+def _band_payload(raw: Dict[str, Any], window: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
+    """band_data's payload of band_raw's data."""
+    ipb, _ = _plotters()
+    E, B, Eb, Bb, maxV = raw["E"], raw["B"], raw["Eb"], raw["Bb"], raw["maxV"]
+    n = len(E)
+    labels = list(raw["labels"])
     # each spin block repeats the tick spec: keep the first copy
-    ticks = [float(t) for t in ticks]
+    ticks = [float(t) for t in raw["ticks"]]
     half = len(ticks) // 2
     if half and len(ticks) % 2 == 0 and np.allclose(ticks[:half], ticks[half:]):
         ticks = ticks[:half]
-    if not labels and _domain(path) == "phonon":        # a phonon fort.25 has no .d3: the DAT's panel labels
-        from mace.plotting import f25
-        labels = [_plotly_label(lab) for lab in f25.dat_labels(path)]
     if len(labels) != len(ticks):
         labels = labels[: len(ticks)] + [""] * max(0, len(ticks) - len(labels))
     breaks = ipb.path_break_indices(E[:n], ticks, labels)
@@ -182,23 +304,31 @@ def band_data(path: Path, reference: str = "auto", window: Optional[Tuple[float,
     beyond = 0 if window is not None else int(B.shape[1] - _near_count(B, fermi))
     x, up_cols = _with_breaks(E[:n], up[:n], breaks)
     result = {
-        "kind": "band", "name": path.name, "x": x, "up": up_cols,
+        "kind": "band", "name": raw["name"], "x": x, "up": up_cols,
         "down": None, "spin_polarized": spin, "fermi": fermi,
         # a spin-polarized run whose beta bands match alpha (non-magnetic): one set
         "spin_identical": state == "identical", "spin_max_diff": spin_diff,
-        "reference": "vacuum" if has_potc else "fermi",
+        "reference": "vacuum" if raw["vacuum"] else "fermi",
+        **({"fermi_label": "HOMO"} if raw["homo"] else {}),
         "ticks": ticks, "labels": labels, "truncated": trunc_up,
         "n_kpoints": n, "n_bands": int(B.shape[1]),
         "window_ev": WINDOW_EV, "n_beyond": beyond,
-        "domain": _domain(path), "has_potc": Path(dat).is_file() and Path(out).is_file(),
+        "domain": raw["domain"], "has_potc": raw["has_potc"],
     }
-    note = _fermi_note(path)
+    note = raw["fermi_note"]
     if note:
         result["fermi_note"] = note
+    if raw.get("fermi_known") is False and raw["domain"] != "phonon":
+        result["fermi_known"] = False       # the axis says "E_F not known" and no E_F line is drawn
     if spin:
         down, trunc_down = _window(Bb, fermi, window)
         _, result["down"] = _with_breaks(Eb[:n], down[:n], breaks)
         result["truncated"] = trunc_up or trunc_down
+    # the electron count (band_data passes it as raw["occupied"]): the plots' metal rule (presets.is_metallic)
+    occupied = None if raw["domain"] == "phonon" else _n_occupied(
+        raw.get("occupied"), [B, Bb] if spin else [B], [up, down] if spin else [up])
+    if occupied:
+        result["n_occupied"] = occupied
     return result
 
 
@@ -213,11 +343,63 @@ def _domain(dat: Path) -> str:
     return f25.dat_domain(dat)
 
 
-def dos_data(path: Path, reference: str = "auto", domain: str = "auto", run: int = -1) -> Dict[str, Any]:
+def dos_data(path: Path, reference: str = "auto", domain: str = "auto", run: int = -1, db=None,
+             coop: Optional[str] = None) -> Dict[str, Any]:
+    """The DOS plot's data (a fort.25 and a file that is not there: as band_data); a COOP/COHP run's fort.25: its
+    ``coop`` quantity (coop_data)."""
     path = Path(path)
     from mace.plotting import f25 as _f25
+    if not path.exists():
+        raw = _stored(path, "dos", reference, domain, run, db)
+        if raw is not None:
+            return _from_db(path, "dos", raw, None)
+        if _f25.is_f25_name(path.name):
+            # a COOP/COHP run's fort.25 that is gone: the curves the database stored (arrays.stored_coop)
+            from mace.database import arrays
+            stored = arrays.stored_coop(path, ARRAY_DB if db is None else db)
+            if stored is not None:
+                return dict(coop_data(path, coop, data=stored), source="database")
     if _f25.is_f25_name(path.name):
+        if _f25.plot_kind(path) == "coop":
+            return coop_data(path, coop)
         return _from_f25(path, "dos", reference, None, domain, run)
+    return _dos_payload(dos_raw(path, reference))
+
+
+def coop_data(path: Path, kind: Optional[str] = None, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """A COOP/COHP run's fort.25 as the DOS figure's payload: its interactions as the projections, each spin
+    with its own sign (spin_polarized: the figure's two-sided axis), COOP (or, without it, -COHP) on the axis
+    the payload names (axis_title); the arrays are mace plotting --coop's (f25.read_coop, f25.coop_curves). ``kind``
+    is a --coop-quantity choice, COOP or COHP (drawn as −COHP), refused when the run did not compute it; the name
+    (the figure's title) ends with the quantity."""
+    from mace.plotting import f25 as _f25
+    if data is None:
+        data = _f25.read_coop(path, db=ARRAY_DB)
+    kind = (kind or ("COOP" if "COOP" in data["quantities"] else "COHP")).upper()
+    if kind not in _f25.COOP_AXIS:
+        raise ValueError("coop is COOP or COHP")
+    if kind not in data["quantities"]:
+        raise ValueError(f"{path.name} holds no {kind}: its quantities are {', '.join(sorted(data['quantities']))}")
+    curves = _f25.coop_curves(data, kind)
+    energy = data["energy_ev"]
+    spin = any(c["down"] is not None for c in curves)
+    note = _f25.COOP_NOTE[kind]
+    return {
+        "kind": "dos", "coop": kind, "quantities": sorted(data["quantities"]),
+        "name": f"{path.name} · {'−COHP' if kind == 'COHP' else 'COOP'}",
+        "energy": energy, "domain": "electronic", "has_potc": False, "fermi": 0.0, "reference": "fermi",
+        "spin_polarized": spin, "spin_summed": False, "axis_title": _f25.COOP_AXIS[kind],
+        "reach_note": "", "notes": [note], "edge_pileup": 0,
+        "window": [float(energy[0]), float(energy[-1])] if energy else None,
+        "projections": [{"label": c["label"], "up": c["up"], "down": c["down"]} for c in curves],
+    }
+
+
+def dos_raw(path: Path, reference: str = "auto") -> Dict[str, Any]:
+    """What dos_data reads from a DOSS.DAT and the files beside it (the reader's columns, the
+    projection labels, the reference, the run's E_F label, the reach note), before the payload is
+    shaped from it (_dos_payload); mace.database.arrays stores it at extraction."""
+    path = Path(path)
     _, ipd = _plotters()
     stem = _stem(path.name, DOS_SUFFIXES)
     material = _material(stem, "_doss")
@@ -247,6 +429,19 @@ def dos_data(path: Path, reference: str = "auto", domain: str = "auto", run: int
         labels = [f"projection {k}" for k in range(1, nproj)] + ["Total"]
     maxV = ipd.vacuum_shift(dat, out) if has_potc else 0
     cols = ipd.read_doss_columns(str(path), len(labels) + 1, maxV)
+    domain = _domain(path)
+    # a band-index DOS (a 1D material's default) that stops below E_F + 15 eV (mace.utils.doss_reach)
+    from mace.utils import doss_reach
+    return {"name": path.name, "nspin": nspin, "labels": labels, "maxV": maxV, "cols": cols,
+            "domain": domain, "vacuum": bool(has_potc), "has_potc": Path(dat).is_file() and Path(out).is_file(),
+            "homo": bool(domain != "phonon" and _fermi_label(path, "dos")),
+            "reach_note": doss_reach.cached_note(path)}
+
+
+def _dos_payload(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """dos_data's payload of dos_raw's data."""
+    _, ipd = _plotters()
+    nspin, labels, maxV, cols = raw["nspin"], raw["labels"], raw["maxV"], raw["cols"]
     n_all = len(cols[0])
     half = n_all // 2 if nspin == 2 and n_all % 2 == 0 else n_all
     # the bin at a window edge that holds the states outside the window (same as mace plotting --dos)
@@ -256,7 +451,7 @@ def dos_data(path: Path, reference: str = "auto", domain: str = "auto", run: int
     up = [c[:half] for c in cols[1:]]
     down = [c[half:] for c in cols[1:]] if half < n_all else None
     # one rule with mace plotting (presets.dos_spin_polarized, B2): spin-polarized unless spin down is spin
-    # up's mirror image (a closed-shell run, which CRYSTAL writes as two blocks too)
+    # up's mirror image (alpha = beta) or there is no spin down (a closed-shell run: one block, NSPIN 1)
     from mace.plotting.presets import dos_spin_polarized
     spin = dos_spin_polarized(up, down)
     # an unrestricted run with alpha = beta (MACE's SPIN default makes most runs unrestricted): each
@@ -265,14 +460,13 @@ def dos_data(path: Path, reference: str = "auto", domain: str = "auto", run: int
     summed = down is not None and not spin
     if summed:
         up = [u - d for u, d in zip(up, down)]
-    # a band-index DOS (a 1D material's default) that stops below E_F + 15 eV (mace.utils.doss_reach)
-    from mace.utils import doss_reach
-    reach = doss_reach.cached_note(path)
+    reach = raw["reach_note"]
     return {
         "reach_note": reach, "notes": [reach] if reach else [],
-        "kind": "dos", "name": path.name, "energy": energy.tolist(), "domain": _domain(path),
-        "has_potc": Path(dat).is_file() and Path(out).is_file(),
-        "fermi": float(maxV), "reference": "vacuum" if has_potc else "fermi",
+        "kind": "dos", "name": raw["name"], "energy": energy.tolist(), "domain": raw["domain"],
+        "has_potc": raw["has_potc"],
+        "fermi": float(maxV), "reference": "vacuum" if raw["vacuum"] else "fermi",
+        **({"fermi_label": "HOMO"} if raw["homo"] else {}),
         "spin_polarized": spin, "spin_summed": summed,
         # the computed DOS window: no data beyond it (the plot shades that region)
         "window": [float(energy[0]), float(energy[-1])] if len(energy) else None,
@@ -284,11 +478,8 @@ def dos_data(path: Path, reference: str = "auto", domain: str = "auto", run: int
 
 
 def _d3_tools():
-    d3 = Path(__file__).resolve().parents[2] / "Crystal_d3"
-    if str(d3) not in sys.path:
-        sys.path.insert(0, str(d3))
-    import d3_band_path
-    import d3_bz
+    from mace.codes.crystal.d3 import d3_band_path
+    from mace.codes.crystal.d3 import d3_bz
     return d3_band_path, d3_bz
 
 
@@ -405,24 +596,101 @@ def kpath_info(path: Path, inside=None) -> Optional[Dict[str, Any]]:
 
 
 def partner(path: Path, kind: str) -> Optional[Path]:
-    """The DOSS file of the same run as a BAND file (and the reverse)."""
+    """The DOSS file of the same run as a BAND file (and the reverse): the first of ``partners``."""
+    return next(iter(partners(path, kind)), None)
+
+
+# the step folders a band file's DOS sits in beside its own (and the reverse), by domain
+_SIBLING_DIRS = {("electronic", "band"): ("DOSS", "DOS"), ("electronic", "dos"): ("BAND",),
+                 ("phonon", "band"): ("PHONON_DOS",), ("phonon", "dos"): ("PHONON_BAND",)}
+_ENGINE_STEP = re.compile(r"step_(\d+)_(BAND|DOSS)")       # manual_progress.step_folder: step_<NNN>_<CALC>/<material_id>/
+
+
+def partners(path: Path, kind: str) -> List[Path]:
+    """Every file that may be the other half of ``path``'s run (a DOS for a ``kind`` "band" file, else a band
+    file), the most likely first; ``partner`` takes the first. 1. today's names beside it; 2. the phonon runs'
+    names beside it (<m>_phonon_band.f25 and <m>_phonon_dos.f25); 3. the sibling step folders of the same
+    material (BAND/ and DOSS/ or DOS/, PHONON_BAND/ and PHONON_DOS/, <core>_band[<n>]/ and <core>_doss[<n>]/
+    with the same <n>, else none); 4. the workflow engine's step_<NNN>_BAND/<material_id>/ and
+    step_<MMM>_DOSS/<material_id>/, the nearest later step first, then the nearest earlier one; 5. the runs
+    materials.db records with the same parent calculation (``arrays.lineage_partners``), wherever their folders
+    are. Beyond the first rule an electronic half pairs only with an electronic one and a phonon half with a
+    phonon one; a pair is still checked by ``pair_check``."""
     from mace.plotting import f25
+    path = Path(path)
     if f25.is_f25_name(path.name) and f25.plot_kind(path, "band") and f25.plot_kind(path, "dos"):
-        return path                    # a phonon run's fort.25 holds the band structure and the DOS
+        return [path]                  # a phonon run's fort.25 holds the band structure and the DOS
+    want = "dos" if kind == "band" else "band"
+    stem = _stem(path.name, BAND_SUFFIXES if kind == "band" else DOS_SUFFIXES)
+    material = _material(stem, "_band" if kind == "band" else "_doss")
     if kind == "band":
-        material = _material(_stem(path.name, BAND_SUFFIXES), "_band")
         names = (f"{material}_doss.DOSS.DAT", f"{material}.DOSS.DAT", f"{material}_doss.dat", f"{material}_doss.f25")
     else:
-        material = _material(_stem(path.name, DOS_SUFFIXES), "_doss")
         names = (f"{material}_band.BAND.DAT", f"{material}.BAND.DAT", f"{material}_band.dat",
                  f"{material}.band.band.dat", f"{material}_band.f25")
-    for name in names:
-        c = path.parent / name
-        if c.is_file():
-            if name.endswith(".f25") and not _f25_is(c, "dos" if kind == "band" else "band"):
+    tag = "_phonon_band" if kind == "band" else "_phonon_dos"
+    phonon = stem[: -len(tag)] if stem.endswith(tag) and len(stem) > len(tag) else None
+    # (a phonon run's PHONBANDS.DAT and PHONDOS.DAT are not read as phonon data: its fort.25 files pair)
+    ph_names = (f"{phonon}_phonon_{want}.f25",) if phonon else ()
+    found: List[Path] = []
+    domain = None
+
+    def take(folder: Path, cands, check_domain: bool) -> None:
+        for name in cands:
+            c = folder / name
+            if c in found or c == path or not c.is_file():
                 continue
-            return c
-    return None
+            if name.endswith(".f25") and not _f25_is(c, want):
+                continue
+            if check_domain and half_domain(c) != domain:
+                continue
+            found.append(c)
+
+    take(path.parent, names, False)                                   # 1
+    domain = half_domain(path)
+    take(path.parent, ph_names, True)                                 # 2
+    every = names + ph_names
+    folder = path.resolve().parent             # (a relative path's folder: "." has no name and no parent)
+    here, up = folder.name, folder.parent
+    for sib in _SIBLING_DIRS.get((domain, kind), ()):                  # 3
+        if sib != here:
+            take(up / sib, every, True)
+    for sib in _step_siblings(here, kind):
+        # a step's files may carry the step folder's name (<core>_band2.BAND.DAT, <core>_doss2.DOSS.DAT)
+        own = (f"{sib}.DOSS.DAT", f"{sib}.f25") if kind == "band" else (f"{sib}.BAND.DAT", f"{sib}.f25")
+        take(up / sib, every + (own if stem == here else ()), True)
+    m = _ENGINE_STEP.fullmatch(up.name)                               # 4
+    if m and m.group(2) == ("BAND" if kind == "band" else "DOSS") and up.parent.is_dir():
+        n, other = int(m.group(1)), "DOSS" if kind == "band" else "BAND"
+        steps = []
+        for d in up.parent.iterdir():
+            mm = _ENGINE_STEP.fullmatch(d.name)
+            if mm and mm.group(2) == other and int(mm.group(1)) != n and d.is_dir():
+                steps.append((int(mm.group(1)), d))
+        later = sorted((s for s in steps if s[0] > n), key=lambda s: s[0])
+        earlier = sorted((s for s in steps if s[0] < n), key=lambda s: -s[0])
+        for _, d in later + earlier:
+            take(d / here, every, True)
+    # 5. the database's lineage (round 59): a run of the same parent calculation, wherever its folder is
+    from mace.database import arrays
+    for c in arrays.lineage_partners(path, kind, domain, ARRAY_DB):
+        if c not in found and c != path and half_domain(c) == domain:
+            found.append(c)
+    return found
+
+
+def _step_siblings(step: str, kind: str) -> List[str]:
+    """<core>_doss<n> then <core>_doss for a band file in <core>_band<n> (the workflow engine's step folders,
+    engine._name_is_material_step), <core>_doss alone for one in <core>_band; never another <n>."""
+    own, other = ("band", "doss") if kind == "band" else ("doss", "band")
+    m = re.fullmatch(r"(.+)_%s(\d*)" % own, step)
+    if not m:
+        return []
+    from mace.workflow.engine import _name_is_material_step
+    core, n = m.group(1), m.group(2)
+    if not _name_is_material_step(step, core, own.upper()):
+        return []
+    return [f"{core}_{other}{n}", f"{core}_{other}"] if n else [f"{core}_{other}"]
 
 
 def _f25_is(path: Path, kind: str) -> bool:
@@ -434,10 +702,6 @@ def _f25_is(path: Path, kind: str) -> bool:
 PAIR_FERMI_TOL_EV = 0.05        # E_F of the two runs agree within this (a DOSS output prints it to 1 mHa)
 PAIR_CELL_TOL = 0.01            # and their periodic lattice lengths within 1 %
 from mace.constants import HARTREE_TO_EV as HARTREE_EV  # noqa: E402
-_FERMI_RE = (re.compile(r"EFERMI\s+(-?\d*\.\d+(?:E[+-]?\d+)?)"),
-             re.compile(r"FERMI ENERGY\s+(-?\d*\.\d+(?:E[+-]?\d+)?)"),
-             re.compile(r"TOP OF VALENCE BANDS.*EIG\s+(-?\d*\.\d+(?:E[+-]?\d+)?)"))
-
 
 def run_output(path: Path, kind: str) -> Optional[Path]:
     """The CRYSTAL output of the run a band or DOS file comes from: its .out beside it, else the SCF run's."""
@@ -456,35 +720,28 @@ def run_output(path: Path, kind: str) -> Optional[Path]:
 
 
 def _fermi_ev(path: Path, out: Optional[Path]) -> Optional[float]:
-    """The run's Fermi energy (eV, absolute): a fort.25's header, else the last one its output prints;
-    CRYSTAL's -1.0 Ha placeholder (a spin-locked SCF) is replaced by the run's derived E_F, as everywhere
-    (mace.utils.fermi_level.run_fermi), else there is none."""
+    """The run's Fermi energy (eV, absolute), the stored one (fermi_level.output_fermi of its
+    output; CRYSTAL's -1.0 Ha placeholder is replaced by the run's derived E_F, else there is none); a
+    fort.25 whose output prints none (or has no output beside it) gives its header's."""
     from mace.plotting import f25
-    from mace.utils import fermi_level
-    printed = None
-    if f25.is_f25_name(path.name):
-        try:
-            blocks = f25.read_blocks(path, ("BAND", "DOSS"))
-            if blocks:
-                printed = float(blocks[-1].ef)
-        except Exception:
-            pass
-    if printed is None and out is not None:
-        try:
-            text = out.read_text(errors="replace")
-        except OSError:
-            text = ""
-        for rx in _FERMI_RE:
-            hits = rx.findall(text)
-            if hits:
-                printed = float(hits[-1])
-                break
-    if printed is None:
+    from mace.codes.crystal.properties import fermi_level as shared
+    fl = shared.output_fermi(out, band_file=path if f25.is_f25_name(path.name) else None)
+    return None if fl.value_au is None else fl.value_au * HARTREE_EV
+
+
+def _fermi_label(path: Path, kind: str) -> Optional[str]:
+    """"HOMO" for a molecule's band or DOS file (fermi_level.fermi_label of its run's output), else None
+    (the payload then says nothing: E_F)."""
+    from mace.codes.crystal.properties import fermi_level as shared
+    from mace.codes.crystal import dimensionality
+    try:
+        out = run_output(path, kind)
+    except Exception:           # no run beside the file: E_F
         return None
-    if fermi_level.is_placeholder(printed):
-        value = fermi_level.run_fermi(out, printed).value_au if out is not None else None
-        return None if value is None else value * HARTREE_EV
-    return printed * HARTREE_EV
+    if out is None:
+        return None
+    label = shared.fermi_label(dimensionality.of_output(out)[0])
+    return label if label == "HOMO" else None
 
 
 def _run_facts(path: Path, kind: str, inside=None) -> Dict[str, Any]:
@@ -600,6 +857,16 @@ def _out_facts(out: Path) -> Dict[str, Any]:
     return facts
 
 
+def pair_name(path: Path, start: Path) -> str:
+    """``path`` relative to the folder ``start`` (``../DOSS/diamond_doss.DOSS.DAT``; the name when it is beside
+    it): how a refusal, a note and the CLI's "with" line name the other half of a pair (as the GUI chip)."""
+    try:
+        rel = os.path.relpath(str(Path(path).resolve()), str(Path(start).resolve()))
+    except ValueError:              # another drive (Windows)
+        return Path(path).name
+    return rel.replace(os.sep, "/")
+
+
 def pair_check(band: Path, dos: Path, inside=None) -> Dict[str, Any]:
     """Whether a band file and a DOS file from another folder are one system: the same reduced formula
     (refused when not), the same periodic lattice lengths within 1 % and E_F within 0.05 eV (warned). With
@@ -609,6 +876,11 @@ def pair_check(band: Path, dos: Path, inside=None) -> Dict[str, Any]:
     b, d = _run_facts(Path(band), "band", inside), _run_facts(Path(dos), "dos", inside)
     out: Dict[str, Any] = {"band": b, "dos": d, "error": None, "warnings": [], "notes": [], "dos_shift": 0.0,
                            "domain": b["domain"]}
+    # the texts name the DOS by its path from the band file's folder (REV-W20b 23: the suite has three
+    # diamond_doss.DOSS.DAT); the facts above keep the bare names
+    here = Path(band).resolve().parent
+    d = {**d, "file": pair_name(Path(dos), here),
+         "out": pair_name(Path(dos).resolve().parent / d["out"], here) if d.get("out") else d.get("out")}
     if b["domain"] != d["domain"]:
         what = {("band", "phonon"): "a phonon dispersion", ("band", "electronic"): "an electronic band structure",
                 ("dos", "phonon"): "a phonon DOS", ("dos", "electronic"): "an electronic DOS"}
@@ -643,7 +915,8 @@ def pair_check(band: Path, dos: Path, inside=None) -> Dict[str, Any]:
         if abs(delta) > PAIR_FERMI_TOL_EV:
             out["dos_shift"] = delta
             out["warnings"].append(f"The Fermi levels differ by {delta:+.3f} eV ({b['fermi_ev']:.3f} eV for the bands, "
-                                   f"{d['fermi_ev']:.3f} eV for the DOS): the DOS is drawn on the band run's E_F")
+                                   f"{d['fermi_ev']:.3f} eV for the DOS): the DOS is drawn on the band run's "
+                                   f"{_fermi_label(Path(band), 'band') or 'E_F'}")
     else:
         out["notes"].append("A Fermi level was not found: each half is drawn on its own run's E_F")
     return out
@@ -660,14 +933,16 @@ TRANSPORT_QUANTITIES = {k: (_TP.QUANTITIES[k]["label"], _TP.QUANTITIES[k]["unit"
 _TRANSPORT_RE = _TP.NAME_RE
 
 
-def transport_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_fs=None, inside=None) -> Dict[str, Any]:
+def transport_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_fs=None, inside=None,
+                   db=None) -> Dict[str, Any]:
     """A BOLTZTRA run's quantity for the transport plot (default: the opened file's own), per
     temperature against the chemical potential (the TDF against energy): the average of the
     diagonal and its xx, yy, zz, from the database extractor's own rows (an open-shell run's alpha
     and beta blocks summed), and which quantities the run's files beside it allow
-    (``available``). See mace.utils.transport_plot.quantity_data."""
-    from mace.utils import transport_mesh
-    return transport_mesh.add_note(_TP.quantity_data(path, quantity, kappa_l, tau_fs, inside), path)
+    (``available``). A run whose files are gone: the arrays materials.db stored (``db``: that
+    database, None ARRAY_DB's), ``source`` "database". See mace.utils.transport_plot.quantity_data."""
+    data = _TP.quantity_data(path, quantity, kappa_l, tau_fs, inside, db=ARRAY_DB if db is None else db)
+    return _TP.with_mesh_note(data, path)
 
 
 def _transport_siblings(path: Path, stem: str) -> Dict[str, str]:

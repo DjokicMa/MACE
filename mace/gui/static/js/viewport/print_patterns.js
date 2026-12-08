@@ -119,7 +119,8 @@ export function sceneOf(v) {
   const toward = [right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]];
   const depth = (a) => a.x * toward[0] + a.y * toward[1] + a.z * toward[2];
   const sc = v.modelToScreen(atoms.map((x) => ({ x: x.a.x, y: x.a.y, z: x.a.z })));
-  const out = atoms.map((x, k) => ({ x: (sc[k].x - off.left) / W, y: (sc[k].y - off.top) / H, r: (x.r * s) / W, z: depth(x.a), sym: x.sym }));
+  // zf: the sphere's point nearest the viewer (its center's depth plus its radius, Å), what a bond must be in front of
+  const out = atoms.map((x, k) => ({ x: (sc[k].x - off.left) / W, y: (sc[k].y - off.top) / H, r: (x.r * s) / W, z: depth(x.a), zf: depth(x.a) + x.r, sym: x.sym }));
   const ends = bonds.length ? v.modelToScreen(bonds.flatMap((b) => [{ x: b.a.x, y: b.a.y, z: b.a.z }, { x: b.b.x, y: b.b.y, z: b.b.z }])) : [];
   const rOf = new Map(atoms.map((x) => [x.a, (x.r * s) / W]));
   const bout = bonds.map((b, k) => ({ x1: (ends[2 * k].x - off.left) / W, y1: (ends[2 * k].y - off.top) / H, x2: (ends[2 * k + 1].x - off.left) / W,
@@ -142,7 +143,8 @@ export function paint(g, S, map, { width, height, scale = 1, colorOf }) {
     if (!tiles.has(key)) tiles.set(key, g.createPattern(tile(id, ink, px), "repeat"));
     return tiles.get(key);
   };
-  const items = S.atoms.map((a) => ({ kind: "a", z: a.z, a })).concat(S.bonds.map((b) => ({ kind: "b", z: b.z + 1e-6, b })));
+  // an atom is painted after every bond its front surface hides (a bond behind it cleared a band of its hatch)
+  const items = S.atoms.map((a) => ({ kind: "a", z: a.zf !== undefined ? a.zf : a.z, a })).concat(S.bonds.map((b) => ({ kind: "b", z: b.z + 1e-6, b })));
   items.sort((p, q) => p.z - q.z);
   let n = 0;
   for (const it of items) {
@@ -166,7 +168,8 @@ export function paint(g, S, map, { width, height, scale = 1, colorOf }) {
     const p = patternFor(a.sym);
     if (!p) continue;
     g.save();
-    g.beginPath(); g.arc(x, y, r * 0.97, 0, 2 * Math.PI); g.clip();
+    // the whole disc (0.97 of it left a ring without the hatch round every sphere)
+    g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.clip();
     g.translate(x, y);                     // the pattern sits on the atom (it moves with it)
     g.fillStyle = p; g.fillRect(-r, -r, 2 * r, 2 * r);
     g.restore();

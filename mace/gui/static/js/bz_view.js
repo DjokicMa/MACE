@@ -20,7 +20,8 @@ export const listening = () => live;
 // the tests reach it without importing the module again (a second URL would be a second module)
 if (typeof window !== "undefined") window.__maceBz = { listening };
 
-export function createBZ({ api, path, onHover, onSelect, onPick, pickable = false }) {
+// noZone(err): the page's own sentence when the zone cannot be drawn (null: the server's message)
+export function createBZ({ api, path, onHover, onSelect, onPick, pickable = false, noZone = null }) {
   const el = document.createElement("div");
   el.className = "kp-bz";
   const vid = `kp-bz-${++serial}`;
@@ -40,12 +41,19 @@ export function createBZ({ api, path, onHover, onSelect, onPick, pickable = fals
     if (!loading) loading = Promise.all([api(`bz?path=${encodeURIComponent(path)}`), M().load3Dmol()]).then(([d]) => {
       data = d;
       draw();
-    }).catch((e) => { failed = e.message || String(e); note(failed); el.querySelector(".kp-bz-gl").hidden = true; });   // no zone: no empty box
+    }).catch((e) => { failed = e.message || String(e); note((noZone && noZone(e)) || failed); el.querySelector(".kp-bz-gl").hidden = true; });   // no zone: no empty box
     return loading;
   }
   function viewer() {
     if (v || !el.isConnected) return v;
     v = M().viewer(vid);
+    // the View commands act on the zone while it is the view pointed at last (js/view_target.js): Reset View fits it
+    // again; a*, b*, c* look along its reciprocal axes (the real cell's reciprocal is the zone's own)
+    if (v) v.maceView = { name: "the Brillouin zone", kind: "zone", reset: () => { fitted = null; draw(); },
+      cell: () => {
+        const B = data && data.bz && data.bz.recip, x = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+        return B ? [x(B[1], B[2]), x(B[2], B[0]), x(B[0], B[1])] : null;      // along each a (up to its length): reciprocal of B
+      } };
     if (v) { try { v.setHoverDuration && v.setHoverDuration(40); } catch (e) { /* older 3Dmol */ } }
     return v;
   }
@@ -99,16 +107,17 @@ export function createBZ({ api, path, onHover, onSelect, onPick, pickable = fals
       prev = { s, b };
     });
     // the points: those on the path labeled bold; the zone's other points small (a click adds one in Setup)
+    const marks = [];
     for (const [lab, p] of Object.entries(data.points)) {
       const used = on.has(lab);
       v.addSphere({ center: P(p.cart), radius: used ? r * 2.6 : r * 1.8, color: p.inside === false ? warn : used ? text : faint,
         clickable: pickable, callback: pickable ? () => onPick && onPick(lab, p) : undefined });
-      v.addLabel(K.plain(lab), { position: P(p.cart.map((x) => x + span * 0.02)), fontSize: used ? 15 : 12, fontColor: used ? text : edge,
-        backgroundOpacity: 0, showBackground: false, inFront: true, bold: used });
+      marks.push({ lab, p, used });
     }
     // fitted at the size it is shown at (the panel can be drawn before it has its width)
     const gl = el.querySelector(".kp-bz-gl"), size = `${gl.clientWidth}x${gl.clientHeight}`;
     if (gl.clientWidth > 0 && fitted !== size) { v.resize(); fit(); fitted = size; }
+    placeLabels(gl, marks, text, edge);
     v.render();
     const missing = segs.filter((s) => !kOf(s, "from") || !kOf(s, "to")).length;
     const out = Object.entries(data.points).filter(([lab, p]) => on.has(lab) && p.inside === false).map(([lab]) => K.plain(lab));
@@ -119,6 +128,29 @@ export function createBZ({ api, path, onHover, onSelect, onPick, pickable = fals
       row.innerHTML = `<span class="kp-sub">Add a point:</span>` + Object.entries(data.points).map(([lab, p]) =>
         `<button type="button" data-bz-pick="${lab}" data-tip="Add a segment to ${K.plain(lab)} (${p.k.map((x) => +x.toFixed(4)).join(" ")}); a click on the point in the zone does the same">${K.display(lab)}</button>`).join("");
       row.addEventListener("click", (e) => { const b = e.target.closest("[data-bz-pick]"); if (b && onPick) onPick(b.dataset.bzPick, data.points[b.dataset.bzPick]); });
+    }
+  }
+  /* each point's label beside its point on screen, offset outward from the zone's center (6 px past the point, at most
+     13 px from it to the label's center) and kept inside the sketch's box: placed after the fit, as the view shows it */
+  let placed = [];
+  function placeLabels(gl, marks, text, edge) {
+    placed = [];
+    const W = gl.clientWidth, Hh = gl.clientHeight, box = gl.getBoundingClientRect();
+    const scr = (c) => { const q = v.modelToScreen(P(c)); return { x: q.x - box.left, y: q.y - box.top }; };
+    const o = W > 0 ? scr([0, 0, 0]) : null;
+    for (const { lab, p, used } of marks) {
+      const name = K.plain(lab), fs = used ? 15 : 12;
+      if (!o) { v.addLabel(name, { position: P(p.cart), fontSize: fs, fontColor: used ? text : edge, backgroundOpacity: 0, showBackground: false, inFront: true, bold: used }); continue; }
+      const s = scr(p.cart), w = 0.62 * fs * [...name].length + 2, h = 1.2 * fs;
+      let ux = s.x - o.x, uy = s.y - o.y;
+      const n = Math.hypot(ux, uy);
+      if (n < 1) { ux = Math.SQRT1_2; uy = -Math.SQRT1_2; } else { ux /= n; uy /= n; }
+      const d = Math.min(13, 6 + Math.abs(ux) * w / 2 + Math.abs(uy) * h / 2);
+      const cx = Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, s.x + ux * d)), cy = Math.max(h / 2 + 1, Math.min(Hh - h / 2 - 1, s.y + uy * d));
+      // 3Dmol's screen offset is in px with y up
+      v.addLabel(name, { position: P(p.cart), alignment: "center", screenOffset: { x: cx - s.x, y: s.y - cy }, fontSize: fs, fontColor: used ? text : edge,
+        backgroundOpacity: 0, showBackground: false, inFront: true, bold: used });
+      placed.push({ label: name, point: [s.x, s.y], box: [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] });
     }
   }
   function fit() {
@@ -147,7 +179,7 @@ export function createBZ({ api, path, onHover, onSelect, onPick, pickable = fals
     selectSegment(i) { if (onSelect) onSelect(i); },
     pickPoint(lab) { if (onPick && data && data.points[lab]) onPick(lab, data.points[lab]); },
     state: () => ({ loaded: !!data, failed, segments: segs.length, hl, points: data ? Object.keys(data.points) : [], viewer: !!v,
-      dim: data ? data.bz.dim : null,
+      dim: data ? data.bz.dim : null, labels: placed.map((x) => ({ ...x })),
       fitted, colors: data ? { bg: bg(), edge: legible(css("--text-3"), bg()), text: legible(css("--text"), bg(), 4.5), accent: legible(css("--accent"), bg()) } : null }),
     /** Its document closed (or Setup made a new one): stop following the theme, let the viewer go. */
     destroy() {

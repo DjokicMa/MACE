@@ -76,9 +76,10 @@ def property_rows(db: Path) -> Optional[int]:
         conn.close()
 
 
-def count_outputs(folder: Path) -> int:
+def count_outputs(folder: Path, include_hidden: bool = False) -> int:
+    from mace.codes.outputs import iter_visible
     n = 0
-    for _ in folder.rglob("*.out"):
+    for _ in iter_visible(folder, "*.out", include_hidden=include_hidden):
         n += 1
         if n >= OUTPUT_SCAN_CAP:
             break
@@ -95,18 +96,47 @@ def context_db(folder: Path) -> Optional[Path]:
     return None
 
 
+CONTEXT_PREFIX = ".mace_context_"
+# U-059: a workflow's own database is listed by its workflow's name and is read-only in the GUI
+WORKFLOW_DB = "{name} (workflow database)"
+WORKFLOW_DB_READONLY = WORKFLOW_DB + " is the workflow's own record: MACE does not change it here."
+
+
+def workflow_name(folder: Path, workflow_id: str) -> str:
+    """A workflow's name: its plan's label (the Workflows view's title), else its id."""
+    from mace.workflow import status as wf_status
+    plan = wf_status.load_plan(folder, workflow_id) or {}      # None for a missing or unreadable plan
+    label = plan.get("label")
+    return label.strip() if isinstance(label, str) and label.strip() else workflow_id
+
+
+def workflow_db(path: Path) -> Optional[Dict[str, Any]]:
+    """{id, name, folder} when ``path`` is a workflow's own database (the file materials.db directly inside a
+    ``.mace_context_<id>`` folder), else None. The path is read as given (no link resolved)."""
+    p = Path(path)
+    ctx = p.parent
+    if p.name != "materials.db" or not ctx.name.startswith(CONTEXT_PREFIX) or len(ctx.name) == len(CONTEXT_PREFIX):
+        return None
+    wid = ctx.name[len(CONTEXT_PREFIX):]
+    return {"id": wid, "name": workflow_name(ctx.parent, wid), "folder": ctx.parent}
+
+
+def workflow_db_refusal(path: Path) -> Optional[str]:
+    """The one sentence a write into a workflow's own database gets (None for any other path)."""
+    w = workflow_db(path)
+    return WORKFLOW_DB_READONLY.format(name=w["name"]) if w else None
+
+
 def choose_db(root: Path, folder: Path, open_db: Optional[Path]) -> Dict[str, Any]:
     """The database the dialog proposes: the open one, then
-    ``<folder>/materials.db``, then the workflow-context database, then a new
-    ``<folder>/materials.db``."""
+    ``<folder>/materials.db``, then a new ``<folder>/materials.db``; never a
+    workflow's own database (its ``.mace_context_*`` folder), which the GUI
+    does not write (U-059)."""
     if open_db is not None:
         return {"path": open_db, "source": "open"}
     here = folder / "materials.db"
     if here.is_file():
         return {"path": here, "source": "folder"}
-    ctx = context_db(folder)
-    if ctx is not None:
-        return {"path": ctx, "source": "context"}
     return {"path": here, "source": "new"}
 
 
@@ -129,7 +159,7 @@ def rel_or_abs(root: Path, p: Path) -> str:
 
 
 def cli_args(folder: str, db: str, register: bool, skip_unchanged: bool, backup: bool, keep: int,
-             dry_run: bool = False, progress: bool = False) -> List[str]:
+             dry_run: bool = False, progress: bool = False, include_hidden: bool = False) -> List[str]:
     """The arguments after ``mace``: one list for the command shown, the
     preview and the build."""
     a = ["analyze", "--extract-properties", folder, "--db-path", db]
@@ -137,6 +167,8 @@ def cli_args(folder: str, db: str, register: bool, skip_unchanged: bool, backup:
     a.append("--register" if register else "--no-register")
     if skip_unchanged:
         a.append("--skip-unchanged")
+    if include_hidden:            # "Include hidden folders": never ticked by the GUI itself
+        a.append("--include-hidden")
     if backup:
         a += ["--backup", "--keep-backups", str(int(keep))]
     if dry_run:
@@ -162,13 +194,15 @@ def options(body: Dict[str, Any], db_exists: bool) -> Dict[str, Any]:
     if not 1 <= keep <= 100:
         raise ValueError("Keep the last N backups: a number from 1 to 100")
     backup = True if db_exists else bool(body.get("backup", False))
-    return {"register": register, "skip_unchanged": skip, "backup": backup, "keep": keep}
+    return {"register": register, "skip_unchanged": skip, "backup": backup, "keep": keep,
+            "include_hidden": body.get("include_hidden", False) is True}
 
 
 def preview(root: Path, folder_arg: str, db_arg: str, opts: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     """``--dry-run --json`` in a CLI child: the classification of every
     output (new, changed, unchanged, not tracked, unreadable, incomplete)."""
-    args = cli_args(folder_arg, db_arg, opts["register"], False, False, opts["keep"], dry_run=True)
+    args = cli_args(folder_arg, db_arg, opts["register"], False, False, opts["keep"], dry_run=True,
+                    include_hidden=opts.get("include_hidden", False))
     r = clirun.run(clirun.mace_argv("--no-banner", *args), root, ctx, timeout=600)
     doc = None
     for line in r.stdout.splitlines():
@@ -193,7 +227,7 @@ def build(root: Path, folder_arg: str, db_arg: str, opts: Dict[str, Any], ctx: A
     A cancel stops the CLI (SIGTERM then SIGKILL); extraction commits per
     file, so what was written stays and the summary names it."""
     args = cli_args(folder_arg, db_arg, opts["register"], opts["skip_unchanged"], opts["backup"], opts["keep"],
-                    progress=True)
+                    progress=True, include_hidden=opts.get("include_hidden", False))
     state: Dict[str, Any] = {"files": [], "done": None, "backup": None, "pruned": [], "resumed": None}
 
     def on_line(line: str) -> None:

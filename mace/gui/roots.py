@@ -193,3 +193,75 @@ def hidden_component(parts: Sequence[str]) -> Optional[str]:
         if name.startswith(".") and name not in (".", ".."):
             return name
     return None
+
+
+SQLITE_HEADER = b"SQLite format 3\x00"
+
+
+def hidden_refusal(found: str) -> str:
+    """What a read of a hidden (dot) folder or file answers."""
+    return f"{found} is a hidden folder or file; MACE GUI does not open it."
+
+
+def _sqlite_file(p: Path) -> bool:
+    try:
+        with open(p, "rb") as fh:
+            return fh.read(16) == SQLITE_HEADER
+    except OSError:
+        return False
+
+
+def _example_db_parts(root: Path):
+    """The parts of the example database of a read-only install relative to ``root`` (as written and as
+    resolved), or none when it lies outside."""
+    from mace import examples_suite
+    db = examples_suite.user_data_dir() / examples_suite.DB_NAME
+    out = []
+    for p in (Path(os.path.normpath(str(db))), db.resolve()):
+        try:
+            out.append(p.relative_to(root).parts)
+        except ValueError:
+            pass
+    return out
+
+
+def mace_entry(root: Path, parts: Sequence[str]) -> bool:
+    """True when ``parts`` (relative to the served folder ``root``) name one of the hidden entries MACE itself
+    writes and the page reads by a path; the one table for reads (as ``credential_component`` is the one list for
+    secrets). A row matches with exactly one hidden component, anchored there, with the row's number of trailing
+    components, and the file is of the row's kind:
+    T1 ``<dirs>/.mace_context_<id>/materials.db``, a workflow's own database (``dbbuild.workflow_db``), an
+    SQLite file; T2 ``<dirs>/.mace_arrays/<tag>/logs/<tag>-<A>_<T>.o`` or ``.e``, a job array task's log;
+    T3 ``.mace/builder/classes`` directly in the root and the ``.json`` classes in it, the project's class library;
+    T4 the example database of a read-only install (``examples_suite.user_data_dir()``), an SQLite file."""
+    parts = tuple(parts)
+    hidden = [i for i, name in enumerate(parts) if name.startswith(".") and name not in (".", "..")]
+    if len(hidden) != 1 or ".." in parts:
+        return False
+    h = hidden[0]
+    name, tail = parts[h], parts[h + 1:]
+    path = Path(root, *parts)
+    if len(tail) == 1 and tail[0] == "materials.db" and name.startswith(".mace_context_"):
+        from . import dbbuild
+        if dbbuild.workflow_db(path):
+            return _sqlite_file(path)
+    if name == ".mace_arrays" and len(tail) == 3 and tail[1] == "logs":
+        return re.fullmatch(re.escape(tail[0]) + r"-\d+_\d+\.[oe]", tail[2]) is not None
+    if name == ".mace" and h == 0 and tail[:2] == ("builder", "classes"):
+        if len(tail) == 2:
+            return not path.exists() or path.is_dir()
+        return len(tail) == 3 and tail[2].endswith(".json")
+    if parts in _example_db_parts(Path(root)):
+        return _sqlite_file(path)
+    return False
+
+
+def hidden_read(root: Path, *sides: Sequence[str]) -> Optional[str]:
+    """The hidden component a read of these parts (the asked ones and the resolved ones, each relative to the
+    served folder) is refused for, or None: each side holds no hidden component or is a MACE entry (``mace_entry``).
+    The credential check (``credential_component``) runs before this one."""
+    for parts in sides:
+        found = hidden_component(parts)
+        if found and not mace_entry(root, parts):
+            return found
+    return None

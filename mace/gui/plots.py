@@ -291,7 +291,8 @@ def command(path: Path, kind: str, fmt: str = "", band_path: Optional[list] = No
     DOS pair from two folders its other half (--partner, relative to the folder)."""
     import shlex
     other = [f"--partner {shlex.quote(os.path.relpath(partner, path.parent))}"] if partner is not None else []
-    return " ".join([f"mace plotting {KINDS[kind][0]} {shlex.quote(path.name)}"] + other + ([f"--format {fmt}"] if fmt else [])
+    alone = ["--no-band-dos"] if kind == "band" else []      # the bands alone, as the GUI drew them
+    return " ".join([f"mace plotting {KINDS[kind][0]} {shlex.quote(path.name)}"] + alone + other + ([f"--format {fmt}"] if fmt else [])
                     + ([f"--band-path {BAND_PATH_FILE}"] if band_path else [])
                     + _window_args(kind, ewin, shift, reference, explicit) + list(look or []))
 
@@ -362,8 +363,15 @@ def render(path: Path, kind: str, disk, ctx: Any = None, fmt: str = "", band_pat
                     other = None
                 if other is None:
                     raise ValueError(f"{path.name}: no band structure and DOS of the same run beside each other")
-                shutil.copy2(other, work / other.name)
-                datas.append((other, work))
+                if other.parent != path.parent:
+                    # found in a sibling step folder: in a folder of its own with its run's files, as a chosen pair
+                    partner = other
+                    (work / PARTNER_DIR).mkdir()
+                    shutil.copy2(other, work / PARTNER_DIR / other.name)
+                    datas.append((other, work / PARTNER_DIR))
+                else:
+                    shutil.copy2(other, work / other.name)
+                    datas.append((other, work))
             # a transport file: the run's other files (its derived quantities need them), .out and .d3
             if kind == "transport":
                 for sib in transport_files(path, inside):
@@ -392,7 +400,8 @@ def render(path: Path, kind: str, disk, ctx: Any = None, fmt: str = "", band_pat
                     shutil.copy2(sib, work / sib.name)
             if ctx is not None:
                 ctx.progress(0.3, f"Running {command(path, kind, fmt, band_path, ewin, shift, reference, look, explicit, partner)}")
-            args = ["--no-banner", "plotting", KINDS[kind][0], str(work / path.name)]
+            # a band plot alone (the GUI's switch off, or no DOS shown): never a DOS it did not show
+            args = ["--no-banner", "plotting", KINDS[kind][0], str(work / path.name)] + (["--no-band-dos"] if kind == "band" else [])
             if partner is not None:
                 args += ["--partner", str(work / PARTNER_DIR / partner.name)]
             if fmt:

@@ -56,7 +56,7 @@ function coarsen(P, N, F, lab, h, frame = null) {
         else if (f > 1 - FACE) { side += `${k}+`; x -= fr.L[k][0]; y -= fr.L[k][1]; z -= fr.L[k][2]; }
       }
     }
-    const k = `${Math.floor(x / h)},${Math.floor(y / h)},${Math.floor(z / h)},${lab[v]}${side}`;
+    const k = `${Math.floor(x / h + GRID_OFF)},${Math.floor(y / h + GRID_OFF)},${Math.floor(z / h + GRID_OFF)},${lab[v]}${side}`;
     let i = key.get(k);
     if (i === undefined) { i = cnt.length; key.set(k, i); sum.push(0, 0, 0); nrm.push(0, 0, 0); cnt.push(0); group.push(lab[v]); }
     map[v] = i;
@@ -76,6 +76,10 @@ function coarsen(P, N, F, lab, h, frame = null) {
 }
 const NONE = 65535;              // a vertex of no feature (porosity.py's "feature" array)
 const FACE = 1e-4;               // a vertex this close (fractional) to a cell face lies on it
+// coarsen's grid lines a little (in steps) off 0: a coordinate of 0 comes as 0 or +-1e-17 (the BLAS's
+// rounding of porosity.py's matrix product), and a line at 0 would merge a face's vertices on both
+// sides of it, unlike the next cell's copy of the opposite face (moved back to about 0, in float32)
+const GRID_OFF = 1e-3;
 
 /* The cell a pore mesh was made in: its origin, lattice rows (the render grid's voxels times its
  * intervals: porosity.py _render_fields) and their inverse (fractional = (r - o) L⁻¹). */
@@ -219,7 +223,7 @@ function meshShapes(vw, m, { color, opacity, lk, step, palette, hidden, hl, hlCo
 /* The overlays of every document: one per kind and document (pores, a
  * crystal shape, Miller planes, a net), each with the options it was shown
  * with (``base``: Settings › Viewport › pores.* for pores) and its own
- * changes on top (``over``: the Inspector's 3D Overlays section), drawn only
+ * changes on top (``over``: the Inspector's 3D overlays section), drawn only
  * while its document is on screen and unedited since. */
 export function createOverlay({ viewer, activeDocId, cssVar, docRev, remesh = null, onError = null, display = null }) {
   const items = new Map();     // "doc|kind" -> { key, kind, doc, rev, data, base, over, meta, shapes, visible, hidden, hl, t, pending, meshes, tiles }

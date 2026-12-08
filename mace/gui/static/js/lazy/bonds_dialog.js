@@ -27,7 +27,7 @@ export async function open(handle) {
   if (!doc || !H.structureOf(doc)) { H.toast("Open a structure first", "info"); return null; }
   const { esc } = H;
   const body = `<p class="bd-doc muted small" id="bd-doc"></p>
-    <div class="grid3">
+    <div class="grid3" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content; align-items: end">
       <label class="f"><span>Tolerance (× Σ r<sub>cov</sub>)</span><input class="field" type="number" min="${G.BOND_TOL.min}" max="${G.BOND_TOL.max}" step="0.01" data-k="bondTolerance"></label>
       <label class="f">Shortest bond (Å)<input class="field" type="number" min="0" max="3" step="0.05" data-k="bondMin"></label>
       <label class="f">Across cell boundaries<select class="field" data-k="bondedOutside">${BOUNDARY.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("")}</select></label>

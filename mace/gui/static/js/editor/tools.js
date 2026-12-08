@@ -298,7 +298,12 @@ export function createTools(E, S, V) {
   async function addAt(point) {
     const e = ed();
     if (!G.zOf(element)) { S.toast("Pick an element first", "info"); return; }
-    return E.edit(e, "add", { element, frac: G.fracOf(e.structure.cell, point) });
+    // in Sym mode one click adds the whole orbit: once the server has answered, the toast says how many, with Undo
+    const before = e.structure.numbers.length, el = element;
+    const r = await E.edit(e, "add", { element, frac: G.fracOf(e.structure.cell, point) });
+    const n = e.structure.numbers.length - before;
+    if (n > 1) S.toast(`Added ${n} ${el} atoms (one orbit)`, "info", { label: "Undo", run: () => E.undo(e) });
+    return r;
   }
   /** Add Atom Here (the empty-space menu): the current element where the menu opened. */
   function addHere(clientX, clientY) {
@@ -398,8 +403,9 @@ export function createTools(E, S, V) {
     // an orbit drag under way (any tool but Rotate, which reads out its own): the turn since it began
     const orb = !grab && tool !== "rotate" && V.cam() ? V.cam().orbitReadout() : null;
     if (orb) {
-      const parts = orb.parts ? orb.parts.map((x) => `${x.name} ${bothWays(x.deg).join(" / ")}`)
-        : [`turned ${bothWays(orb.total).join(" / ")}`];
+      // one angle, the shorter way round, with its sign ("+37.9°", not "+37.9° / −322.1°")
+      const shorter = (deg) => bothWays(((((deg + 180) % 360) + 360) % 360) - 180)[0];
+      const parts = orb.parts ? orb.parts.map((x) => `${x.name} ${shorter(x.deg)}`) : [`turned ${shorter(orb.total)}`];
       return `${pre}Orbit · ${parts.join(" · ")}${orb.step ? ` · snap ${+orb.step.toFixed(3)}°` : ""}`;
     }
     if (grab) {

@@ -169,10 +169,17 @@ def run_tool(tool: str, st, params: Dict[str, Any], pattern=None, ctx=None) -> D
         return out
     if tool == "pxrd":
         rng = (_num(p, "min", 5.0, 0.5, 170), _num(p, "max", 90.0, 1.0, 179))
-        out = pxrd.simulate(st, p.get("source") or "CuKa", rng, _num(p, "step", 0.02, 0.001, 1.0),
-                            _num(p, "b_iso", 0.0, -2, 20), _num(p, "U", 0.0), _num(p, "V", 0.0),
-                            _num(p, "W", 0.01, 0.0, 5.0), _num(p, "eta", 0.5, 0.0, 1.0),
-                            _num(p, "size_nm", None, 0.5, 1e5) if p.get("size_nm") not in (None, "") else None)
+        args = (st, p.get("source") or "CuKa", rng, _num(p, "step", 0.02, 0.001, 1.0),
+                _num(p, "b_iso", 0.0, -2, 20), _num(p, "U", 0.0), _num(p, "V", 0.0),
+                _num(p, "W", 0.01, 0.0, 5.0), _num(p, "eta", 0.5, 0.0, 1.0),
+                _num(p, "size_nm", None, 0.5, 1e5) if p.get("size_nm") not in (None, "") else None)
+        # the structure factors: atomic (the form-factor sum), computed (an XFAC run's, mace analyze pxrd
+        # --factors computed: the same function), or both (the computed pattern, the atomic one beside it)
+        fac = p.get("_factors") if p.get("factors") in ("computed", "both") else None
+        out = pxrd.simulate(*args, factors=fac) if fac is not None else pxrd.simulate(*args)
+        if fac is not None and p.get("factors") == "both":
+            at = pxrd.simulate(*args)
+            out["atomic"] = {"two_theta": at["two_theta"], "intensity": at["intensity"], "peaks": at["peaks"]}
         if pattern is not None:
             out["measured"] = {"two_theta": pattern["two_theta"], "intensity": pattern["intensity"],
                                "name": pattern.get("name")}
@@ -286,12 +293,24 @@ def handle(handler, method: str, route: str, payload):
             raise ValueError(f"tool must be one of {', '.join(TOOLS)}")
         method_ = (body.get("params") or {}).get("method")
         need_st = tool in NEEDS_STRUCTURE and not (tool == "refine" and method_ == "pawley" and not body.get("source"))
+        # PXRD from an XFAC run's computed structure factors: the run's structure and factors (its .out, or the
+        # arrays materials.db stored), whatever document is open
+        xfac = None
+        if tool == "pxrd" and (body.get("params") or {}).get("factors") in ("computed", "both"):
+            from mace.codes.crystal.properties.xfac import structure_and_factors
+            rel = str((body.get("params") or {}).get("xfac") or "")
+            if not rel:
+                raise ValueError("computed structure factors need an XFAC run's output (xfac)")
+            xfac = structure_and_factors(st.resolve(rel))
+            need_st = False
         need_pat = tool in NEEDS_PATTERN or (tool == "pxrd" and (body.get("pattern_path") or body.get("pattern_text")))
         # a pattern path outside the folder is refused before the structure loads (which may need ase)
         pat_file = st.resolve(str(body["pattern_path"])) if need_pat and body.get("pattern_path") else None
-        stc = _structure(handler, body, need=need_st) if (need_st or body.get("source")) else None
+        stc = xfac[0] if xfac else (_structure(handler, body, need=need_st) if (need_st or body.get("source")) else None)
         pattern = _pattern(handler, body, pat_file) if need_pat else None
         params = body.get("params") or {}
+        if xfac:
+            params = {**params, "_factors": xfac[1]}
         if tool == "refine" and stc is None:
             raise ValueError("Pawley in the GUI starts from the open structure's cell: open the structure first")
         title = {"porosity": "Porosity", "pxrd": "Powder pattern", "peaks": "Peak search", "index": "Indexing",

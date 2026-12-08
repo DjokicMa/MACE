@@ -68,6 +68,11 @@ export function createVolumeView(host, optsHost, H) {
       : await apiTask("volume?" + q({ path: d.path, ...gridQuery(d) }));
     const r = await api("volume/grid?" + q({ key: meta.grid_key }), { blob: true });
     const buf = await r.blob.arrayBuffer();
+    // a difference density's pair (volume.py names the two files beside this cube): as the folder's paths
+    if (meta.pair && d.path && !meta.pair.dir) {
+      const dir = d.path.replace(/[^/]*$/, "");
+      meta.pair = { ...meta.pair, dir, scf: dir + meta.pair.scf, pato: dir + meta.pair.pato };
+    }
     d.meta = meta;
     d.vd = volumeData(meta, new Float32Array(buf));
   }
@@ -323,6 +328,7 @@ export function createVolumeView(host, optsHost, H) {
       // inside (at most ~83%)
       if (d.orbitals) { if (m.periodic) fitBox(vw, m); else vw.zoom(1.9); }
       if (pv && pv.every(Number.isFinite)) { const w = vw.getView(); vw.setView([-pv[0], -pv[1], -pv[2], ...w.slice(3)]); }
+      keepInView(vw, vw.getModel() ? vw.getModel().selectedAtoms({}) : []);
     }
     if (dd.cell) M().drawCell(vw, dd.box, M().vpVar("--cell"), 0.02, 1);
     if (o.slice) drawPlane(vw, d);
@@ -334,6 +340,28 @@ export function createVolumeView(host, optsHost, H) {
     if (note && d.lastNote !== note) toast(note, "warning");
     d.lastNote = note;
     renderBar(d);
+  }
+  /** zoomTo frames the bounding sphere for a view about as tall as it is wide, around its own center: in a wide,
+   * short view (a small window with the panels open), around the rotation center, a tall range ran off the top
+   * and bottom. Zoom out, never in, until the drawn atoms are inside (the cell is not part of the fit: a slab's c
+   * spans its vacuum). 3Dmol brings its matrices up to date when it paints, so they are brought up to date here
+   * first (as viewport/camera.js does). */
+  function keepInView(vw, pts) {
+    try {
+      for (let pass = 0; pass < 3; pass++) {
+        if (vw.setSlabAndFog) vw.setSlabAndFog();
+        if (vw.scene && vw.scene.updateMatrixWorld) vw.scene.updateMatrixWorld(true);
+        const r = vw.getCanvas().getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        if (!(r.width > 0 && r.height > 0)) return;
+        let over = 0;
+        for (const p of pts) {
+          const q = vw.modelToScreen({ x: p.x, y: p.y, z: p.z });
+          over = Math.max(over, 2 * Math.abs(q.x - cx) / r.width, 2 * Math.abs(q.y - cy) / r.height);
+        }
+        if (!Number.isFinite(over) || over <= 1) return;
+        vw.zoom(0.9 / over);
+      }
+    } catch (e) { /* no canvas yet: keep the first view */ }
   }
   /** The 8 corners (Å) of the drawn box: the grid's cell origin plus its edge vectors. */
   function boxCorners(m) {
@@ -495,20 +523,20 @@ export function createVolumeView(host, optsHost, H) {
     const lh = fs * 1.3, pad = BAR.pad * k, bh = BAR.h * k;
     const ph = pad * 2 + lines.length * lh + (m.top ? lh : 0) + fs * 0.6 + bh + fs * 0.6 + (m.bottom ? lh : 0) + (m.note ? lh : 0);
     const pw = w + pad * 2, x0 = W - BAR.right * k - pw, y0 = (H - ph) / 2;
-    g.globalAlpha = 0.9; g.fillStyle = css("--surface") || "#ffffff";
+    g.globalAlpha = 0.9; g.fillStyle = css("--surface");
     g.beginPath(); (g.roundRect ? g.roundRect(x0, y0, pw, ph, 6 * k) : g.rect(x0, y0, pw, ph)); g.fill();
-    g.globalAlpha = 1; g.strokeStyle = css("--border") || "#cccccc"; g.lineWidth = Math.max(1, k); g.stroke();
+    g.globalAlpha = 1; g.strokeStyle = css("--border"); g.lineWidth = Math.max(1, k); g.stroke();
     g.textBaseline = "top"; g.textAlign = "left";
     let y = y0 + pad;
-    g.fillStyle = css("--text") || "#111111"; g.font = font(600); g.fillText(m.title, x0 + pad, y); y += lh;
-    g.fillStyle = css("--text-2") || "#555555"; g.font = font(); g.fillText(m.unit, x0 + pad, y); y += lh;
+    g.fillStyle = css("--text"); g.font = font(600); g.fillText(m.title, x0 + pad, y); y += lh;
+    g.fillStyle = css("--text-2") || css("--text"); g.font = font(); g.fillText(m.unit, x0 + pad, y); y += lh;
     if (m.top) { g.fillText(m.top, x0 + pad, y); y += lh; }
     y += fs * 0.6;
     const gx = x0 + pad, lin = g.createLinearGradient(0, y + bh, 0, y);
     m.stops.forEach((s) => lin.addColorStop(s.f, s.c));
     g.fillStyle = lin; g.fillRect(gx, y, BAR.w * k, bh);
-    g.strokeStyle = css("--border") || "#cccccc"; g.strokeRect(gx, y, BAR.w * k, bh);
-    g.fillStyle = css("--text-2") || "#555555"; g.textBaseline = "middle";
+    g.strokeStyle = css("--border"); g.strokeRect(gx, y, BAR.w * k, bh);
+    g.fillStyle = css("--text-2") || css("--text"); g.textBaseline = "middle";
     for (const t of m.ticks) {
       const ty = y + bh * (1 - t.f);
       g.fillRect(gx + BAR.w * k, ty - k / 2, 4 * k, k);
@@ -619,26 +647,34 @@ export function createVolumeView(host, optsHost, H) {
         + (r.mode === "hkl" && r.spacing_A ? ` · h x + k y + l z = ${r.miller_t.toFixed(3)}, d = ${r.spacing_A.toFixed(3)} Å` : "")
         + (r.preview ? " · preview from the 3D view's grid" : "");
     }
-    const zrows = plane ? r.z : transpose(r.cart);
+    const values = plane ? r.z : transpose(r.cart);
     const signed = signedOf(d);
-    let zmax = null;
-    if (signed) { zmax = 1e-30; for (const row of zrows) for (const x of row) if (x !== null && Math.abs(x) > zmax) zmax = Math.abs(x); }
+    // the color range of mace plotting's slices (js/maprange.js: the 1st to 99th percentile, symmetric about 0 for a
+    // signed map), so a nucleus's spike does not take the whole scale; a density in log10 (its points at or below
+    // zero drawn at the lower bound), its color bar as the GUI's other log maps (plot.js): value ticks, no log10
+    const log = !signed && d.meta.type === "density";
+    let zrows = values, zr;
+    if (log) {
+      zr = MR.robustRange(values.map((row) => row.filter((x) => x !== null && x > 0).map(Math.log10)));
+      zrows = values.map((row) => row.map((x) => (x === null ? null : x > 0 ? Math.log10(x) : zr[0])));
+    } else zr = MR.robustRange(values, { signed });
     // the Maps & volumes preset's colormap: signed + blue / − red (plotly.js RdBu reversed), as the 3D view and
     // mace plotting; a potential in physics colors (Potential colors) the other way round: red = +
     const sc = M().mapScale ? M().mapScale(signed) : { colorscale: signed ? "RdBu" : "Viridis", reversescale: signed, contours: "both" };
     if (signed && isPot(d.meta.type) && !chemOf(d)) sc.reversescale = !sc.reversescale;
     const trace = { type: "contour", x: r.x, y: r.y, z: zrows, colorscale: sc.colorscale, reversescale: sc.reversescale,
-      ncontours: d.opts.contours, contours: { coloring: sc.contours === "lines" ? "lines" : "heatmap", showlines: sc.contours !== "filled" }, line: { width: 0.5 },
-      zmid: signed ? 0 : undefined, zmin: signed ? -zmax : undefined, zmax: signed ? zmax : undefined,
+      ncontours: d.opts.contours, autocontour: false,
+      contours: { coloring: sc.contours === "lines" ? "lines" : "heatmap", showlines: sc.contours !== "filled", start: zr[0], end: zr[1], size: (zr[1] - zr[0]) / Math.max(2, d.opts.contours) },
+      line: { width: 0.5 }, zauto: false, zmid: signed ? 0 : undefined, zmin: zr[0], zmax: zr[1],
       // the colorbar names the quantity and its unit (mace plotting's slices too: plot markup, labels.js)
-      colorbar: { thickness: 10, len: 0.9, title: { text: `${L.html(d.meta.label || "")}${d.meta.unit ? `<br>(${d.meta.unit})` : ""}`, font: { size: 10 } } },
-      hovertemplate: `%{x:.2f}, %{y:.2f} Å: %{z:.4g}${d.meta.unit ? ` ${d.meta.unit}` : ""}<extra></extra>` };
+      colorbar: { thickness: 10, len: 0.9, title: { text: `${L.html(d.meta.label || "")}${d.meta.unit ? `<br>(${d.meta.unit})` : ""}`, font: { size: 10 } }, ...(log ? logTicks(zr) : {}) },
+      hovertemplate: `%{x:.2f}, %{y:.2f} Å: ${log ? "10<sup>%{z:.3f}</sup>" : "%{z:.4g}"}${d.meta.unit ? ` ${d.meta.unit}` : ""}<extra></extra>` };
     const css = M().plotVar || M().cssVar;     // the theme's tokens, or the forced plot surface's
     // a (hkl) or [uvw] plane: its in-plane axes, and the outline of the cut through the box
     // (slice_cli._axes names them alike): a grid plane along its first cell axis and across it, in the plane
     const a1 = "abc".replace(r.axis || d.opts.axis || "c", "")[0];
     const ax = plane ? [L.withUnit(`Along ${L.SYMBOLS.e_1}`, "A"), L.withUnit(`Along ${L.SYMBOLS.e_2}`, "A")]
-      : [L.withUnit(`Along ${a1}`, "A"), L.withUnit(`⊥ ${a1}`, "A")];
+      : [L.withUnit(`Along ${a1}`, "A"), L.withUnit(`Distance along ⊥ ${a1}`, "A")];
     const shapes = plane && r.outline ? [{ type: "path", line: { color: css("--text-2"), width: 1 },
       path: r.outline[0].map((u, k) => `${k ? "L" : "M"}${u},${r.outline[1][k]}`).join(" ") + " Z" }] : [];
     const fig = { traces: [trace], layout: { margin: { l: 44, r: 10, t: 6, b: 36 },
@@ -661,6 +697,12 @@ export function createVolumeView(host, optsHost, H) {
   // the preview looks at the box from the 3D view's direction: it turns with the view
   document.addEventListener("mace-painted", (e) => { if (e.detail === "viewer-volume" && preview && doc && !preview.dragging) preview.draw(); });
   const transpose = (a) => a[0].map((_, j) => a.map((row) => row[j]));
+  /** A log color bar's ticks (log10 units): 1 and 3 of every decade in the range, the values as text (plot.js logTicks). */
+  function logTicks(zr) {
+    const vals = [];
+    for (let e = Math.floor(zr[0]) - 1; e <= Math.ceil(zr[1]); e++) for (const m of [1, 3]) { const v = Math.log10(m) + e; if (v >= zr[0] - 1e-9 && v <= zr[1] + 1e-9) vals.push(v); }
+    return vals.length >= 2 ? { tickmode: "array", tickvals: vals, ticktext: vals.map((v) => String(Number(Math.pow(10, v).toPrecision(1)))) } : {};
+  }
 
   /* ---------------------------------------------------------------- the inspector */
   function logSlider(d) {
@@ -712,7 +754,12 @@ export function createVolumeView(host, optsHost, H) {
       ? `<p class="vo-stat" title="${esc(st.integral_note)}">Integrated density: not shown (${esc(st.integral_note)})</p>`
       : `<p class="vo-stat" title="${esc(st.integral_note)}">Integrated density on this grid: <b>${st.integral.toFixed(1)} e</b></p>`) : "";
     const noise = st.noise_note ? `<p class="vo-stat vo-warn">${esc(st.noise_note)}</p>` : "";
-    optsHost.innerHTML = `<div class="po-h">Surface</div>${noise}
+    const base = (p) => p.split("/").pop();
+    const pair = m.pair ? `<p class="vo-stat" id="vo-pair">${m.pair.role === "pato"
+      ? `The superposition of atomic densities (PATO). The SCF density on the same grid: ${esc(base(m.pair.scf))}.`
+      : `The SCF density. The superposition of atomic densities (PATO) on the same grid: ${esc(base(m.pair.pato))}.`}
+      Difference… starts from SCF − PATO, the difference density.</p>` : "";
+    optsHost.innerHTML = `<div class="po-h">Surface</div>${noise}${pair}
       <label class="po-row"><span>Level</span><input type="range" id="vo-level" min="${sl.min}" max="${sl.max}" step="${sl.step}" value="${sl.value}" data-log="${sl.log}"><span class="po-u mono" id="vo-level-v">${fmtv(o.level)}</span></label>
       ${orb ? `<p class="vo-stat">Default level ${fmtv(m.level)}: about 90 % of |ψ|² is inside the surface.</p>
         <div class="po-acts"><button class="tb-btn-text" data-vo="orbLevel">${icon("rotate-ccw")}<span>Default Level</span></button></div>` : ""}
@@ -882,7 +929,7 @@ export function createVolumeView(host, optsHost, H) {
   $("#viewer-volume").addEventListener("pointerdown", () => $("#viewer-volume").focus({ preventScroll: true }), true);
   host.addEventListener("keydown", (e) => {
     // arrow keys step the slice, as the CLI's slice browser does
-    if (!doc || !doc.opts.slice || !e.target.closest(".viewer") || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+    if (!doc || !doc.opts.slice || !e.target.closest(".viewer") || !["ArrowUp", "ArrowDown"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (planeMode(doc.opts)) { sliceChange(doc, { pos: e.key === "ArrowUp" ? 0.01 : -0.01 }, true); return; }
     const n = doc.meta.full_shape["abc".indexOf(doc.opts.axis)];
@@ -1101,8 +1148,9 @@ export function createVolumeView(host, optsHost, H) {
     },
     /** The lattice the axes and View Along use: null for a molecule. */
     cell: () => { const m = doc && doc.meta; return m && m.periodic && m.lattice && G && G.reciprocal(m.lattice) ? m.lattice : null; },
-    state: () => doc && doc.meta && { path: doc.path, type: doc.meta.type, level: doc.opts.level, plus: doc.opts.plus, minus: doc.opts.minus,
+    state: () => doc && doc.meta && doc.opts && { path: doc.path, type: doc.meta.type, level: doc.opts.level, plus: doc.opts.plus, minus: doc.opts.minus,
       surfaces: stats.surfaces, vertices: stats.vertices, shape: doc.meta.shape, stride: doc.meta.stride,
+      pair: doc.meta.pair || null, combined: doc.meta.combined || null, signed: !!doc.meta.signed,
       mesh: { ...meshOf(doc), upsample: doc.meta.upsample || 1, quality: meshOf(doc).quality, grid: doc.meta.quality, loading: !!doc.loadingMesh },
       slice: doc.slice ? { axis: doc.slice.axis, index: doc.slice.index, mode: doc.slice.mode, ints: doc.slice.ints, pos: doc.slice.pos,
         tilt: doc.slice.tilt, twist: doc.slice.twist, polygon: doc.slice.polygon, min: doc.slice.min, max: doc.slice.max } : null,

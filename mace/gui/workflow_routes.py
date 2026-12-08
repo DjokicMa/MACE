@@ -29,6 +29,8 @@ POST workflow/recover/run {preview_id, include_stale?}
                                             -> task: the same with --yes (single-use id)
 POST workflow/process                       -> task: mace workflow --process ID
 GET  workflow/clone?id=ID&folder=REL        the builder's draft of that workflow (read only)
+GET  workflow/open-spec?path=REL            the builder's draft of a spec file (Open Workflow Spec…;
+                                            read as mace workflow --spec reads it; read only)
 
 Nothing in the read-only routes writes: the plan, the database (opened
 read-only), your jobs (the GUI's shared own-jobs cache) and the control file
@@ -52,7 +54,7 @@ from . import workflow as wf
 from . import workflow_actions as wa
 from . import workflow_build as wb
 
-GET_ROUTES = {"workflow/list", "workflow/status", "workflow/templates", "workflow/clone"}
+GET_ROUTES = {"workflow/list", "workflow/status", "workflow/templates", "workflow/clone", "workflow/open-spec"}
 POST_ROUTES = {"workflow/inputs", "workflow/defaults", "workflow/step-form", "workflow/preview", "workflow/run",
                "workflow/control", "workflow/recover/preview", "workflow/recover/run", "workflow/process"}
 
@@ -102,6 +104,11 @@ def get(handler, route: str, query):
     if route == "workflow/clone":
         folder, wid, plan = wa.target(st.root, _q(query, "folder", "") or "", _q(query, "id"))
         return handler._json(wa.clone(st.root, folder, wid, plan))
+    if route == "workflow/open-spec":
+        path = st.resolve(_q(query, "path"))           # 403 outside the served folder, 404 missing
+        if not path.is_file():
+            raise wb.BuildError(f"{_q(query, 'path')} is not a file")
+        return handler._json(wa.open_spec(st.root, path))
     return handler._error(404, f"unknown API route {route}")
 
 

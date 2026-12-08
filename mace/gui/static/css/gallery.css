@@ -34,6 +34,9 @@
   border-radius: var(--r-sm); background: var(--surface-2); opacity: .5; }
 .gal-atoms { width: 100%; height: 100%; display: block; }
 .gal-err { margin: var(--s-3); font-size: var(--fs-xs); color: var(--danger); }
+/* a pane's note (FIX-W20 cPb): a band pane drawn without its DOS, and why; the full text is its tooltip */
+.gal-pane-note { margin: 0; padding: 2px var(--s-2); border-top: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gal-empty { margin: var(--s-4); }
 .gal-cycle { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; align-items: center;
   gap: var(--s-2); min-height: 360px; flex: 1 0 auto; }

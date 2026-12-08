@@ -78,9 +78,12 @@ export async function open(H, args = {}) {
     `<button type="button" role="tab" class="an-tab" data-tab="${k}">${H.esc(t)}</button>`).join("")}</div>
     <div class="an-doc insp-hint" data-k="doc"></div><div class="an-body" data-k="body"></div>`;
   state.d = panel(H, { id: "analysis-panel", title: "Structure Analysis", body, wide: true, resizable: true,
-    foot: `<span class="insp-hint an-cli" data-k="cli"></span><button class="tb-btn-text" data-k="batch" title="One tool on many structure files, a few at a time (Explorer › Analyze Structures…)">Batch…</button>
+    // the buttons, then the tab's command line on a row of its own under them, with Copy
+    foot: `<button class="tb-btn-text" data-k="batch" title="One tool on many structure files, a few at a time (Explorer › Analyze Structures…)">Batch…</button>
       <button class="tb-btn-text" data-k="results" title="Every result of this structure, with its settings and tables (the bottom panel's Analysis tab)">All Results</button>
-      <button class="tb-btn-text" data-k="clear3d">Clear 3D Overlays</button>`,
+      <button class="tb-btn-text" data-k="clear3d">Clear 3D Overlays</button>
+      <div class="an-cli-row"><span class="an-cli-k" id="an-cli-k">Command line</span><code class="an-cli" data-k="cli" aria-labelledby="an-cli-k"></code>
+        <button type="button" class="tb-btn-text" data-k="copycli" title="Copy this command line">Copy</button></div>`,
     onClose: () => {} });
   const d = state.d;
   d.classList.add("an-panel");
@@ -88,6 +91,7 @@ export async function open(H, args = {}) {
   d.querySelector('[data-k="clear3d"]').addEventListener("click", () => { state.overlay.hide(); render(); });
   d.querySelector('[data-k="results"]').addEventListener("click", () => S.showBottom("analysis"));
   d.querySelector('[data-k="batch"]').addEventListener("click", () => H.run("explorer.analyze"));
+  d.querySelector('[data-k="copycli"]').addEventListener("click", () => S.copyText(d.querySelector('[data-k="cli"]').textContent, "Command line copied"));
   if (!state.info) {
     try { state.info = await H.api("analysis/info"); } catch (e) { state.info = { probes: {}, sources: {}, error: e.message }; }
   }
@@ -261,23 +265,30 @@ function patternPicker(root) {
   const p = state.pattern;
   const box = document.createElement("div");
   box.className = "an-row";
-  box.innerHTML = `<label>Measured pattern</label>
-    <input type="file" accept=".xy,.xye,.dat,.txt,.csv,.xrdml" data-k="pfile" aria-label="Pattern file on this computer">
-    <span class="insp-hint">or a file in the folder:</span>
-    <input type="text" data-k="ppath" placeholder="patterns/sample.xy" value="${esc(p && p.body.pattern_path ? p.body.pattern_path : "")}" size="18">
-    <span class="insp-hint" data-k="pname">${p ? esc(p.name) : "none"}</span>`;
+  // the browser's own file control is hidden: the app's button opens it, and the chosen file's name stands beside it
+  box.innerHTML = `<span class="an-f an-pick"><span>Measured pattern</span>
+    <input type="file" accept=".xy,.xye,.dat,.txt,.csv,.xrdml" data-k="pfile" hidden aria-label="Pattern file on this computer">
+    <button type="button" class="tb-btn-text" data-k="pchoose">Choose File…</button>
+    <span class="insp-hint an-pname" data-k="pname">${p && !p.body.pattern_path ? esc(p.name) : ""}</span></span>
+    <label class="an-f"><span>or a file in the folder</span>
+    <input type="text" data-k="ppath" placeholder="patterns/sample.xy" value="${esc(p && p.body.pattern_path ? p.body.pattern_path : "")}" size="18"></label>`;
+  box.querySelector('[data-k="pchoose"]').addEventListener("click", () => box.querySelector('[data-k="pfile"]').click());
   box.querySelector('[data-k="pfile"]').addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     if (f.size > 20 * 1024 * 1024) { state.H.toast("The pattern is over 20 MB", "error"); return; }
     const rd = new FileReader();
-    rd.onload = () => { state.pattern = { name: f.name, body: { pattern_text: String(rd.result), pattern_name: f.name } }; box.querySelector('[data-k="pname"]').textContent = f.name; };
+    rd.onload = () => {
+      state.pattern = { name: f.name, body: { pattern_text: String(rd.result), pattern_name: f.name } };
+      box.querySelector('[data-k="pname"]').textContent = f.name;
+      box.querySelector('[data-k="ppath"]').value = "";
+    };
     rd.readAsText(f);
   });
   box.querySelector('[data-k="ppath"]').addEventListener("change", (e) => {
     const v = e.target.value.trim();
     state.pattern = v ? { name: v, body: { pattern_path: v } } : null;
-    box.querySelector('[data-k="pname"]').textContent = v || "none";
+    box.querySelector('[data-k="pname"]').textContent = "";
   });
   root.appendChild(box);
 }
@@ -305,7 +316,7 @@ function render() {
   const cli = { porosity: "mace analyze porosity FILE", pxrd: "mace analyze pxrd FILE", fit: "mace analyze peaks | index | refine PATTERN",
     topology: "mace analyze topology FILE", polyhedra: "mace analyze polyhedra FILE", bonds: "mace analyze bonds FILE",
     morphology: "mace analyze morphology FILE", planes: "mace analyze planes FILE --hkl h k l" }[state.tab];
-  d.querySelector('[data-k="cli"]').textContent = `Command line: ${cli}`;
+  d.querySelector('[data-k="cli"]').textContent = cli;
 }
 
 function form(root, html, label, onRun) {
@@ -324,13 +335,13 @@ function form(root, html, label, onRun) {
 function tabPorosity(root) {
   const info = state.info || {};
   const probes = Object.entries(info.probes || {});
-  const out = form(root, `<div class="an-row"><label>Adsorbate</label><select data-p="probe">${probes.map(([k, p]) =>
+  const out = form(root, `<div class="an-row"><label class="an-f"><span>Adsorbate</span><select data-p="probe">${probes.map(([k, p]) =>
     `<option value="${esc(k)}"${k === "N2" ? " selected" : ""}>${esc(k)}, ${esc(p.label)} (r ${fmt(p.radius, 3)} Å)</option>`).join("")}
-    <option value="">Custom radius…</option></select>
-    <label>Probe radius (Å)</label><input type="number" step="0.01" min="0" max="10" data-p="probe_radius" placeholder="from the adsorbate" size="6"></div>
+    <option value="">Custom radius…</option></select></label>
+    <label class="an-f"><span>Probe radius (Å)</span><input type="number" step="0.01" min="0" max="10" data-p="probe_radius" placeholder="from the adsorbate" size="6"></label></div>
     <details class="an-adv" data-tier="advanced"><summary>Advanced</summary><div class="an-row">
-    <label>Atomic radii</label><select data-p="radii"><option value="ccdc">CCDC (Zeo++ default)</option><option value="uff">UFF (σ/2)</option></select>
-    <label>Grid spacing (Å)</label><input type="number" step="0.01" min="0.05" max="1" value="0.15" data-p="spacing">
+    <label class="an-f"><span>Atomic radii</span><select data-p="radii"><option value="ccdc">CCDC (Zeo++ default)</option><option value="uff">UFF (σ/2)</option></select></label>
+    <label class="an-f"><span>Grid spacing (Å)</span><input type="number" step="0.01" min="0.05" max="1" value="0.15" data-p="spacing"></label>
     <label><input type="checkbox" data-p="zeopp"${info.zeopp ? "" : " disabled"}> Also run Zeo++</label>
     ${info.zeopp ? "" : `<span class="insp-hint">${esc(info.zeopp_hint || "Zeo++ is not installed")}</span>`}</div></details>`,
   "Compute Pores", async (p) => {
@@ -417,21 +428,27 @@ function renderPorosity(out, r) {
   });
 }
 
+/** A source's name as written in print: CuKa is Cu Kα, MoKa1 is Mo Kα₁ (the value sent stays the key). */
+const radiation = (k) => String(k).replace(/^([A-Z][a-z]?)Ka([12])?$/, (m, el, n) => `${el} Kα${n ? "₁₂"[n - 1] : ""}`);
 function sourceOptions(sel = "CuKa") {
   return Object.entries((state.info || {}).sources || {}).map(([k, s]) =>
-    `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(k)} (${fmt(s.wavelength, 5)} Å)</option>`).join("");
+    `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(radiation(k))} (${fmt(s.wavelength, 5)} Å)</option>`).join("");
 }
 
 function tabPxrd(root) {
-  const out = form(root, `<div class="an-row"><label>Radiation</label><select data-p="source">${sourceOptions()}</select>
-    <label>2θ from</label><input type="number" data-p="min" value="5" step="0.5" size="5"><label>to</label><input type="number" data-p="max" value="90" step="0.5" size="5">
+  const out = form(root, `<div class="an-row"><label class="an-f"><span>Radiation</span><select data-p="source">${sourceOptions()}</select></label>
+    <span class="an-fgrp"><label class="an-f"><span>2θ from</span><input type="number" data-p="min" value="5" step="0.5" size="5"></label>
+    <label class="an-f"><span>to</span><input type="number" data-p="max" value="90" step="0.5" size="5"></label></span>
     <label><input type="checkbox" data-p="compare"> Compare with the measured pattern</label></div>
+    <div class="an-row"><label class="an-f"><span>Structure factors</span><select data-p="factors" title="atomic: the sum of the atoms' form factors; computed: an XFAC run's, from its density (mace analyze pxrd --factors)">
+    <option value="atomic">Atomic form factors</option><option value="computed">Computed (an XFAC run)</option><option value="both">Both, overlaid</option></select></label>
+    <label class="an-f"><span>XFAC run</span><input type="text" data-p="xfac" size="24" placeholder="its .out, in this folder" value="${esc(xfacGuess())}"></label></div>
     <details class="an-adv" data-tier="advanced"><summary>Peak shape and sample</summary><div class="an-row">
-    <label>Step</label><input type="number" data-p="step" value="0.02" step="0.005">
-    <label>B<sub>iso</sub> (Å²)</label><input type="number" data-p="b_iso" value="0" step="0.1">
-    <label>U</label><input type="number" data-p="U" value="0" step="0.001"><label>V</label><input type="number" data-p="V" value="0" step="0.001">
-    <label>W</label><input type="number" data-p="W" value="0.01" step="0.001"><label>η</label><input type="number" data-p="eta" value="0.5" step="0.05" min="0" max="1">
-    <label>Crystallite size (nm)</label><input type="number" data-p="size_nm" step="1" min="0.5" placeholder="none"></div></details>`,
+    <label class="an-f"><span>Step</span><input type="number" data-p="step" value="0.02" step="0.005"></label>
+    <label class="an-f"><span>B<sub>iso</sub> (Å²)</span><input type="number" data-p="b_iso" value="0" step="0.1"></label>
+    <label class="an-f"><span>U</span><input type="number" data-p="U" value="0" step="0.001"></label><label class="an-f"><span>V</span><input type="number" data-p="V" value="0" step="0.001"></label>
+    <label class="an-f"><span>W</span><input type="number" data-p="W" value="0.01" step="0.001"></label><label class="an-f"><span>η</span><input type="number" data-p="eta" value="0.5" step="0.05" min="0" max="1"></label>
+    <label class="an-f"><span>Crystallite size (nm)</span><input type="number" data-p="size_nm" step="1" min="0.5" placeholder="none"></label></div></details>`,
   "Simulate", async (p) => {
     const extra = {};
     if (!p.compare) { const saved = state.pattern; state.pattern = null; const r = await run("pxrd", p); state.pattern = saved; landed(r, out, () => renderPxrd(out, r)); return; }
@@ -443,14 +460,22 @@ function tabPxrd(root) {
   if (res().pxrd) renderPxrd(out, res().pxrd);
 }
 
+/** The XFAC output beside the open document (<base>_xfac.out), the computed factors' default run. */
+function xfacGuess() {
+  const d = state.H.shell().activeDoc(), p = (d && d.path) || "";
+  return /_xfac\.out$/i.test(p) ? p : "";
+}
+
 function renderPxrd(out, r) {
   const series = [{ x: r.two_theta, y: r.intensity, cls: "calc" }];
+  // computed factors with the atomic pattern beside them (Both): the atomic one in the difference color
+  if (r.atomic) series.push({ x: r.atomic.two_theta, y: r.atomic.intensity, cls: "diff" });
   if (r.measured) {
     const m = Math.max(...r.measured.intensity) || 1;
     series.unshift({ x: r.measured.two_theta, y: r.measured.intensity.map((y) => 100 * y / m), cls: "obs" });
   }
   const sticks = r.peaks.map((p) => ({ x: p.two_theta, y: p.intensity, title: `${hklStr(p.hkl)} ${fmt(p.two_theta)}°` }));
-  let html = `<div class="an-sub">${esc(r.formula)} · ${esc(r.source)} λ = ${fmt(r.wavelength, 6)} Å${r.wavelength2 ? ` (Kα2 ${fmt(r.wavelength2, 6)} Å)` : ""}</div>`;
+  let html = `<div class="an-sub">${esc(r.formula)} · ${esc(r.source)} λ = ${fmt(r.wavelength, 6)} Å${r.wavelength2 ? ` (Kα2 ${fmt(r.wavelength2, 6)} Å)` : ""}${r.factors === "computed" ? ` · structure factors computed (XFAC)${r.atomic ? "; atomic form factors: the second line" : ""}` : ""}</div>`;
   html += chart({ series, sticks, xlabel: TWO_THETA, ylabel: "Intensity" });
   if (r.similarity) html += `<div class="insp-hint">Against ${esc(r.measured.name || "the measured pattern")}: Pearson r = ${fmt(r.similarity.pearson, 4)}, misfit ${fmt(100 * r.similarity.rwp, 1)}%</div>`;
   html += `<div class="an-row"><button type="button" class="tb-btn-text" data-o="xy">Download Pattern (.xy)</button>

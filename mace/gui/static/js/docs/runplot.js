@@ -16,6 +16,9 @@
  * kept per document; the defaults come from Settings › Plots. */
 import * as PK from "../plotkit.js";
 import * as L from "../labels.js";
+// k's axis rule (U-131): a log axis prints powers of ten at the decades, horizontally; a linear one plain numbers
+import { AXIS_NUMBERS } from "./bandfig.js";
+import { loadCss } from "../lazy/lazy_util.js";
 
 const TABS = [["energy", "Energy"], ["convergence", "Convergence"], ["scf", "SCF"], ["cell", "Cell"], ["tracked", "Tracked"]];
 const CRIT = [["max_grad", "Max gradient", "maxgrad"], ["rms_grad", "RMS gradient", "toldeg"], ["max_disp", "Max displacement", "maxdisp"],
@@ -50,9 +53,10 @@ export function scfBlock(tl, step) {
 
 export function createRunPlot(host, H) {
   const { api, q, esc, icon, toast, cssVar, loadPlotly, download } = H;
+  loadCss(import.meta.url, "../../css/mechanics.css");    // the view strip's segmented control (.mv-seg), as a results document's
   host.innerHTML = `<div class="rp pv" tabindex="-1">
     <div class="pv-head"><div class="pv-title"></div><div class="pv-chips"></div><div class="pv-acts"></div></div>
-    <div class="rp-tabs" role="tablist" aria-label="Run Analysis">${TABS.map(([k, t], i) =>
+    <div class="rp-tabs mv-seg" role="tablist" aria-label="Run Analysis">${TABS.map(([k, t], i) =>
       `<button role="tab" class="chip${i ? "" : " active"}" data-tab="${k}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${t}</button>`).join("")}
       <span class="rp-tabopts"></span></div>
     <div class="pv-note muted small"></div>
@@ -150,9 +154,9 @@ export function createRunPlot(host, H) {
       legend: PK.legendTop(),
       modebar: { bgcolor: "rgba(0,0,0,0)", color: css("--text-2"), activecolor: css("--accent") },
       xaxis: { title: { text: XT }, gridcolor: grid, showline: true, mirror: true, linecolor: grid, zeroline: false,
-        type: o.xlog ? "log" : "linear", range: o.xr || undefined, dtick: undefined },
+        type: o.xlog ? "log" : "linear", range: o.xr || undefined, ...AXIS_NUMBERS(!!o.xlog), dtick: o.xlog ? 1 : undefined },
       yaxis: { gridcolor: grid, showline: true, mirror: true, linecolor: grid, zeroline: false, type: o.ylog ? "log" : "linear",
-        range: o.yr || undefined } };
+        range: o.yr || undefined, ...AXIS_NUMBERS(!!o.ylog) } };
   }
   function selLine(r, lay, yref = "paper") {
     const fr = H.frameOf ? H.frameOf(r.path) : null;
@@ -298,13 +302,15 @@ export function createRunPlot(host, H) {
     const lay = base(o);
     lay.shapes = []; lay.annotations = [];
     lay.grid = { rows: 2, columns: 1, pattern: "independent", roworder: "top to bottom" };
+    // two panels share the height: a legend above them would take theirs (116b-06 c); from 420 px it sits at their right
+    if (el.clientWidth >= 420) lay.legend = PK.legendSide();
     const pal = Array.from({ length: 6 }, (_, k) => css(`--plot-${k + 1}`));
     const pts = conv.points;
     const traces = [];
     if (pts.length) {
       traces.push({ x: pts.map((p) => p.point), y: pts.map((p) => p.scf_cycles), customdata: pts.map((p) => p.frame), type: "bar", name: "SCF cycles per point",
-        meta: "cycles", marker: { color: pal[0] }, xaxis: "x", yaxis: "y", hovertemplate: "POINT %{x}: %{y} cycles<extra></extra>" });
-      lay.yaxis = { ...lay.yaxis, title: { text: "SCF cycles" }, type: "linear", domain: [0.58, 1] };
+        meta: "cycles", marker: { color: css("--text-2") }, xaxis: "x", yaxis: "y", hovertemplate: "POINT %{x}: %{y} cycles<extra></extra>" });   // a count: the neutral ink
+      lay.yaxis = { ...lay.yaxis, title: { text: "SCF cycles" }, type: "linear", domain: [0.58, 1], ...AXIS_NUMBERS(false), showexponent: undefined, dtick: undefined, tickangle: undefined };
       lay.xaxis = { ...lay.xaxis, domain: [0, 1], anchor: "y", title: { text: "" } };
       const mc = conv.thresholds.scf_maxcycle;
       if (mc) {
@@ -321,7 +327,7 @@ export function createRunPlot(host, H) {
     const grid = css("--line");
     lay.xaxis2 = { title: { text: "SCF cycle" }, domain: [0, 1], anchor: "y2", gridcolor: grid, showline: true, mirror: true, linecolor: grid };
     lay.yaxis2 = { title: { text: o.ylog ? `|ΔE| (${ul})` : `E − E(last cycle) (${ul})` }, type: o.ylog ? "log" : "linear", domain: [0, pts.length ? 0.42 : 1],
-      anchor: "x2", gridcolor: grid, showline: true, mirror: true, linecolor: grid };
+      anchor: "x2", gridcolor: grid, showline: true, mirror: true, linecolor: grid, ...AXIS_NUMBERS(!!o.ylog) };
     if (!pts.length) { lay.yaxis = { visible: false }; lay.xaxis = { visible: false }; }
     d.scfNote = "";
     d.scfBlock = blk;
@@ -330,7 +336,9 @@ export function createRunPlot(host, H) {
       const last = blk.cycles.length ? blk.cycles[blk.cycles.length - 1].etot : 0;
       const y = (c) => (o.ylog ? Math.abs(c.detot) * f : (c.etot - last) * f);
       traces.push({ x: cyc.map((c) => c.cyc), y: cyc.map(y), xaxis: "x2", yaxis: "y2", mode: "lines+markers", type: "scatter",
-        name: `${o.ylog ? "|ΔE|" : "E"} per cycle (${blk.label})`, meta: "detail",
+        // the step on a line of its own, as the reference lines' sources: a narrow figure keeps its legend narrow
+        // (F2-PLOT-LEGENDS: at 125 % and 900 px the one-line entries made a 210 px column beside a 68 px plot)
+        name: `${o.ylog ? "|ΔE|" : "E"} per cycle<br>(${blk.label})`, meta: "detail",
         marker: { size: 7, symbol: cyc.map((c) => (o.ylog && c.detot > 0 ? "triangle-up" : "circle")) },
         line: { color: blk.ended === "too_many_cycles" ? css("--danger") : pal[1], width: o.width },
         hovertemplate: `cycle %{x}: %{y:.3e} ${esc(ul)}<extra></extra>` });
@@ -345,7 +353,7 @@ export function createRunPlot(host, H) {
       blk.events.forEach((e) => {
         const line = { color: e.kind === "too_many_cycles" ? css("--danger") : css("--text-3"), width: 1, dash: "dot" };
         lay.shapes.push({ type: "line", name: `scf-event-${e.kind}`, xref: "x2", x0: e.cyc, x1: e.cyc, yref: "y2 domain", y0: 0, y1: 1, line });
-        refKey(lay, `${esc(e.text)} (cycle ${e.cyc})`, { line });
+        refKey(lay, `${esc(e.text)}<br>(cycle ${e.cyc})`, { line });
       });
       if (blk.ended === "too_many_cycles") d.scfNote = "This SCF did not converge (TOO MANY CYCLES): see Problems.";
       else if (blk.running) d.scfNote = `${blk.label}: running, ${blk.cycles.length} cycles so far (updates while the output grows).`;
@@ -403,6 +411,12 @@ export function createRunPlot(host, H) {
       return { x: xs, y: t.values, customdata: t.values.map((_, k) => k), mode: "lines+markers", type: "scatter", name: t.label, meta: `track${i}`,
         line: { color: pal[i % 6], width: o.width }, hovertemplate: `POINT %{x}: %{y:.4f} ${t.type === "distance" ? "Å" : "°"}<extra>${esc(t.label)}</extra>` };
     });
+    if (!traces.length) {
+      // nothing tracked yet: the sentence above the plot, and no empty axes under it
+      lay.xaxis = { visible: false };
+      lay.yaxis = { visible: false };
+      return { traces, layout: lay };
+    }
     lay.yaxis.title = { text: d.tracks.some((t) => t.type !== "distance") ? "Distance (Å) · angle (°)" : "Distance (Å)" };
     selLine(r, lay);
     return { traces, layout: lay };
@@ -427,6 +441,19 @@ export function createRunPlot(host, H) {
       if (xs.length && Math.max(...xs) - Math.min(...xs) <= 20) { a.tick0 = 0; a.dtick = 1; }
     }
   }
+  /* a log axis labels whole decades; a short panel (SCF's |ΔE|, about 100 px for 12 decades) labels every n-th one,
+   * about 24 px apart, so the labels never overlap (U-131) */
+  function decadeSteps(fig) {
+    const h = el.clientHeight || 300;
+    for (const [ax, name] of [["yaxis", "y"], ["yaxis2", "y2"]]) {
+      const a = fig.layout[ax];
+      if (!a || a.type !== "log" || a.range) continue;
+      const ys = fig.traces.filter((t) => (t.yaxis || "y") === name).flatMap((t) => t.y || []).filter((v) => typeof v === "number" && v > 0);
+      if (ys.length < 2) continue;
+      const span = Math.log10(Math.max(...ys)) - Math.log10(Math.min(...ys)) + 1, share = a.domain ? a.domain[1] - a.domain[0] : 1;
+      a.dtick = Math.max(1, Math.ceil(span / Math.max(2, Math.floor((h - 64) * share / 24))));
+    }
+  }
   async function redraw() {
     if (!doc || !doc.run) return;
     if (building) { again = true; return; }
@@ -438,6 +465,7 @@ export function createRunPlot(host, H) {
       const fig = ({ energy: energyFigure, convergence: convergenceFigure, scf: scfFigure, cell: cellFigure, tracked: trackedFigure })[doc.tab](doc);
       const config = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
       integerTicks(fig);
+      decadeSteps(fig);
       // the reference lines' legend entries after the data's; the margins kept from the last fit (fitLegends)
       fig.traces.push(...(fig.layout._keys || []));
       delete fig.layout._keys;

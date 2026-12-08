@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from mace.codes.crystal.facts import _CORRECTED as _CORRECTED_TEXT
+
 from . import structures as S
 
 CHUNK = 1 << 20
@@ -30,8 +32,9 @@ PROBE_LINES = 24             # enough lines after a block start to tell an empty
 LAST_CAP = 1 << 20           # the last block is read in windows from this size up (it ends at EOF)
 _BLOCK_START = re.compile(rb"^\s*PRIMITIVE CELL(?:\s+- CENTRING CODE|\s*$)")
 _ENERGY = re.compile(rb"TOTAL ENERGY\((?:DFT|HF)\)\(AU\)\(\s*\d+\)\s+(\S+)")
-# CRYSTAL's corrected total (D3 and/or gCP): the energy the optimizer compares for the first point
-_CORRECTED = re.compile(rb"TOTAL ENERGY \+ (?:DISP|GCP)(?: \+ (?:DISP|GCP))? \(AU\)\s+(\S+)")
+# CRYSTAL's corrected total (D3 and/or gCP, the HF-3c family's own lines): the energy the optimizer
+# compares for the first point; the one pattern of mace.codes.crystal.facts, as bytes
+_CORRECTED = re.compile(_CORRECTED_TEXT.pattern.encode("ascii"))
 _OPT_END_E = re.compile(rb"OPT END.*?E\(AU\):\s*(\S+)")
 # version 2: the FREQ markers and the FREQ section's byte range (plan B5): a FREQ output is found,
 # and its modes are read, without reading the whole file
@@ -39,7 +42,7 @@ _OPT_END_E = re.compile(rb"OPT END.*?E\(AU\):\s*(\S+)")
 # dispersion/gCP-corrected total, the final frame's OPT END energy)
 # version 4: molecules (dimensionality 0: no PRIMITIVE CELL block, Angstrom tables instead) have frames
 # (the 1.1.5 pre-releases called either change version 3)
-VERSION = 4
+VERSION = 5
 _MOL_START = re.compile(rb"^\s*(?:GEOMETRY FOR WAVE FUNCTION|FINAL OPTIMIZED GEOMETRY) - DIMENSIONALITY OF THE SYSTEM\s+0\s*$")
 
 
@@ -135,7 +138,7 @@ class OutIndex:
     def block_structure(self, k: int) -> Dict[str, Any]:
         """The k-th frame's {cell, frac, cart, numbers, pbc[, origin]}, parsed
         from that block's lines only by the validated block parser."""
-        from seekpath_interface import _geometry_blocks
+        from mace.codes.crystal.d3.seekpath_interface import _geometry_blocks
         b = self.blocks[k]
         lines = self._lines(b)
         if self.dim == 0 and self.molecule:
@@ -174,7 +177,7 @@ def _is_real_block(lines: List[str], at: int, dim: int) -> Tuple[bool, bool, boo
     """(real, final, opt_point) for the block starting at line ``at`` of
     ``lines`` (the context lines, the start and up to PROBE_LINES after it):
     the validated parser decides, on that window only."""
-    from seekpath_interface import _geometry_blocks
+    from mace.codes.crystal.d3.seekpath_interface import _geometry_blocks
     blocks = [x for x in _geometry_blocks(lines) if x["line"] == at]
     if not blocks:
         return False, False, False
@@ -224,7 +227,7 @@ class _Scan:
                     self.energies.append((self.line_no, float(m.group(1))))
                 except ValueError:
                     pass
-        elif b"TOTAL ENERGY + " in raw:
+        elif b"TOTAL ENERGY " in raw:
             m = _CORRECTED.search(raw)
             if m:
                 try:
@@ -287,7 +290,7 @@ def _block_complete(path: Path, ctx_start: int, ctx_lines: int, end: int) -> boo
     """The last block's atom table is written: as many atom rows as the
     block's "ATOMS IN THE UNIT CELL" says (read from complete lines only, by
     the validated parser)."""
-    from seekpath_interface import _geometry_blocks
+    from mace.codes.crystal.d3.seekpath_interface import _geometry_blocks
     with open(path, "rb") as fh:
         fh.seek(ctx_start)
         raw = fh.read(max(0, min(end - ctx_start, 4 << 20)))

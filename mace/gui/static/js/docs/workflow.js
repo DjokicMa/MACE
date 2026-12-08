@@ -77,17 +77,26 @@ export function createWorkflowView(host, H) {
     if (!list) { setHtml(listEl, `<p class="muted small wfv-pad">Loading…</p>`); return; }
     if (!items.length) { setHtml(listEl, ""); return; }
     const sel = cur && cur.wfKey;
-    setHtml(listEl, `<ul role="list">${items.map((w) => {
+    setHtml(listEl, `<ul>${items.map((w) => {
       const k = keyOf(w), on = k === sel;
       const sub = [w.folder_rel ? w.folder_rel : "this folder", `${w.materials} material${w.materials === 1 ? "" : "s"}`].join(" · ");
       return `<li><button type="button" class="wfv-item${on ? " on" : ""}" data-key="${esc(k)}" aria-current="${on ? "true" : "false"}">
         <span class="wfv-item-title">${esc(w.label || "Unnamed workflow")}</span>
         ${badge(w.state, w.state_label, w.state_help)}
-        ${w.held_total ? `<span class="wfv-count tone-warn small" title="${esc(heldText(w.held))}">Held <b>${w.held_total}</b></span>` : ""}
+        ${itemCounts(w)}
         <span class="wfv-item-seq small">${esc((w.sequence || []).join(" → "))}</span>
         <span class="wfv-item-sub muted small">${esc(sub)}</span>
         <span class="wfv-item-sub muted small mono">${esc(w.workflow_id)}</span></button></li>`;
     }).join("")}</ul>`);
+  }
+
+  /** A listed workflow's steps that need the user, after its state: "Failed 1 · Not submitted 1 · Held 1". */
+  function itemCounts(w) {
+    const c = w.counts || {}, labels = (list && list.states) || {};
+    const parts = [["failed", c.failed, ""], ["stale", c.stale, ""], ["held", w.held_total, heldText(w.held)]]
+      .filter(([, n]) => n > 0)
+      .map(([k, n, tip]) => `<span class="tone-${TONE[k]}"${tip ? ` title="${esc(tip)}"` : ""}>${esc((labels[k] || [k === "held" ? "Held" : k])[0])} <b>${n}</b></span>`);
+    return parts.length ? `<span class="wfv-item-counts small">${parts.join(" · ")}</span>` : "";
   }
 
   function emptyHtml() {
@@ -101,32 +110,79 @@ export function createWorkflowView(host, H) {
       <p class="muted small">Workflows are found in this folder and two levels of subfolders (wherever a <code>workflow_configs/</code> folder holds a plan).</p></div>`;
   }
 
-  function nodeCell(m, n) {
+  /* A mixed-code workflow (plan_version): each node names its code, and a sampled step (and the steps after it in
+   * its branches) has one entry per frame, `<step>#f<i>`, in `frames`; a structure run with several magnetic orderings
+   * has one entry per ordering there, `<step>#<id>` with its `ordering`; an entry's details are found like a step's. */
+  const findNode = (m, step) => {
+    for (const x of (m && m.nodes) || []) {
+      if (x.step === step) return x;
+      const f = (x.frames || []).find((y) => y.step === step);
+      if (f) return f;
+    }
+    return null;
+  };
+  const frameOf = (step) => {
+    const k = /^(.*)#f(\d+)$/.exec(step || "");
+    if (k) return { step: k[1], frame: k[2] };
+    const o = /^(.*)#([^#]+)$/.exec(step || "");
+    return o ? { step: o[1], ordering: o[2] } : null;
+  };
+  const nodeName = (step) => {
+    const k = frameOf(step);
+    if (!k) return stepName(step);
+    return k.ordering ? `${stepName(k.step)}, ordering ${k.ordering}` : `${stepName(k.step)}, frame ${k.frame}`;
+  };
+  // a step whose entries are magnetic orderings (each carries its `ordering`), not sampled frames
+  const byOrdering = (n) => (n.frames || []).some((f) => f.ordering);
+  const labelOf = (n) => n.label || ((status && status.states && status.states[n.state]) || [n.state])[0];
+  const helpOf = (n) => n.refused ? "The step it is built from finished, but this step cannot follow it (Why says the reason)."
+    : n.help || ((status && status.states && status.states[n.state]) || [])[1] || "";
+  const codeName = (c) => ((status && status.codes && status.codes[c]) || {}).name || c;
+
+  function nodeButton(m, n, frame) {
     const sel = cur && cur.wfNode && cur.wfNode.mid === m.material_id && cur.wfNode.step === n.step;
     const eta = n.eta || null;
     const pct = eta && eta.percent !== null && eta.percent !== undefined ? Math.max(0, Math.min(100, eta.percent)) : null;
-    const extra = n.state === "running" ? (eta ? esc(eta.text) : "time left unknown") :
+    const extra = n.frames ? "" : n.state === "running" ? (eta ? esc(eta.text) : "time left unknown") :
       n.attempts > 1 ? `attempt ${n.attempts}` : "";
-    const aria = `${m.material_id}, ${stepName(n.step)}: ${n.label}${extra ? `, ${extra}` : ""}`;
-    return `<td><button type="button" class="wfv-node tone-${TONE[n.state] || "idle"}${sel ? " on" : ""}" data-mid="${esc(m.material_id)}" data-step="${esc(n.step)}"
-      aria-pressed="${sel ? "true" : "false"}" aria-label="${esc(aria)}" title="${esc(n.help || "")}">
-      <span class="wfv-node-state">${icon(STATE_ICON[n.state] || "circle-dot")}<span>${esc(n.label)}</span>${n.attempts > 1 ? `<span class="wfv-att" title="Attempts (recoveries included)">×${n.attempts}</span>` : ""}${n.group ? `<span class="wfv-att" title="Strained single points finished">${n.group.done}/${n.group.total}</span>` : ""}</span>
+    const label = labelOf(n);
+    const aria = `${m.material_id}, ${nodeName(n.step)}: ${label}${extra ? `, ${extra}` : ""}`;
+    const group = n.group ? `<span class="wfv-att" title="${n.frames ? (byOrdering(n) ? "Orderings completed" : "Frames completed") : "Strained single points finished"}">${n.group.done}/${n.group.total}</span>` : "";
+    const code = n.code && !frame ? `<span class="wfv-badge tone-idle wfv-code" title="Code">${esc(codeName(n.code))}</span>` : "";
+    return `<button type="button" class="wfv-node tone-${TONE[n.state] || "idle"}${sel ? " on" : ""}" data-mid="${esc(m.material_id)}" data-step="${esc(n.step)}"
+      aria-pressed="${sel ? "true" : "false"}" aria-label="${esc(aria)}" title="${esc(helpOf(n))}">
+      <span class="wfv-node-state">${icon(STATE_ICON[n.state] || "circle-dot")}<span>${esc(label)}</span>${n.attempts > 1 ? `<span class="wfv-att" title="Attempts (recoveries included)">×${n.attempts}</span>` : ""}${group}${frame ? `<span class="wfv-att">${n.ordering ? esc(n.ordering) : `frame ${esc(n.frame)}`}</span>` : ""}</span>
       ${extra && n.state === "running" ? `<span class="wfv-node-eta small">${extra}</span>` : ""}
       ${pct !== null && n.state === "running" ? `<span class="wfv-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>` : ""}
-    </button></td>`;
+      ${code}
+    </button>`;
+  }
+
+  function nodeCell(m, n) {
+    if (!(n.frames && n.frames.length)) return `<td>${nodeButton(m, n, false)}</td>`;
+    // the step, then its frames (or its orderings) indented under it in the order of the branch index
+    return `<td><div class="wfv-cell-frames" data-step="${esc(n.step)}">${nodeButton(m, n, false)}
+      <div class="wfv-frames" role="group" aria-label="${esc(`${m.material_id}, ${stepName(n.step)}: one entry per ${byOrdering(n) ? "ordering" : "frame"}`)}">${n.frames.map((f) => nodeButton(m, f, true)).join("")}</div></div></td>`;
   }
 
   function nodeDetail(st) {
     const sel = cur && cur.wfNode;
     if (!sel) return `<p class="muted small wfv-hint">Select a step to see its job, files and progress.</p>`;
     const m = (st.materials || []).find((x) => x.material_id === sel.mid);
-    const n = m && m.nodes.find((x) => x.step === sel.step);
+    const n = findNode(m, sel.step);
     if (!n) return "";
     const rows = [];
     const add = (k, v) => { if (v !== null && v !== undefined && v !== "") rows.push(`<tr><th scope="row">${esc(k)}</th><td>${v}</td></tr>`); };
-    add("State", `${badge(n.state, n.label, n.help)} <span class="small">${esc(n.help || "")}</span>`);
+    add("State", `${badge(n.state, labelOf(n), helpOf(n))} <span class="small">${esc(helpOf(n))}</span>`);
     if (n.reason) add("Why", esc(n.reason));
-    add("Built from", n.parent ? esc(stepName(n.parent)) : "the input structure");
+    if (n.refused && n.refused.fix) add("Fix", esc(`add ${n.refused.fix} before ${n.refused.step || n.step}`));
+    add("Built from", n.parent ? esc(nodeName(n.parent)) : "the input structure");
+    // a later deck of one material given with its first one: this step's settings (mace workflow --status: "Settings")
+    if (n.settings_from) add("Settings", esc(`from ${n.settings_from}`));
+    if (n.code) add("Code", esc(codeName(n.code)));
+    // the contract's "geometry from LAMMPS NVT, frame 40" under the label Geometry: "Geometry: from LAMMPS NVT, frame 40"
+    if (n.geometry) add("Geometry", esc(n.geometry.replace(/^geometry (?=from )/, "")));
+    if ((n.handoff || []).length) add("Hand-off", `<ul class="wfv-handoff small">${n.handoff.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`);
     if (n.job_id) add("SLURM job", `<span class="mono">${esc(n.job_id)}</span>${n.squeue_state ? ` <span class="muted small">(${esc(n.squeue_state.toLowerCase())})</span>` : ""}`);
     if (n.elapsed) add("Run time", `${esc(n.elapsed)}${n.time_limit ? ` of ${esc(n.time_limit)}` : ""}`);
     if (n.eta) {
@@ -136,13 +192,13 @@ export function createWorkflowView(host, H) {
       if (n.eta.risk && n.eta.risk.sentence) add("Walltime", `<span class="small wfv-risk">${esc(n.eta.risk.sentence)}</span>`);
     }
     if (n.attempts > 1) add("Attempts", `${n.attempts} <span class="muted small">(recoveries resubmit a failed step)</span>`);
-    if (n.group) add("Strained runs", `${n.group.done} of ${n.group.total} finished${n.group.failed ? `, ${n.group.failed} failed` : ""}${n.group.running ? `, ${n.group.running} running` : ""}`);
+    if (n.group) add(n.frames ? (byOrdering(n) ? "Orderings" : "Frames") : "Strained runs", `${n.group.done} of ${n.group.total} ${n.frames ? "completed" : "finished"}${n.group.failed ? `, ${n.group.failed} failed` : ""}${n.group.running ? `, ${n.group.running} running` : ""}`);
     if (n.relaxation_time) {
       const rt = n.relaxation_time;
       add("Relaxation time", `${esc(rt.relaxation_time_fs)} fs <span class="muted small">(${rt.fallback ? `fallback: ${esc(rt.reason || "")}` : `from ${esc(rt.source)}, ${esc(rt.carrier)}s along ${esc(rt.axis)}${rt.low_confidence ? ", low confidence" : ""}`})</span>`);
     }
     if (n.calc_id) add("Calculation", `<span class="mono small">${esc(n.calc_id)}</span>`);
-    if (n.error_type) add("Error", esc(n.error_type));
+    if (n.error_text || n.error_type) add("Error", `<span title="${esc(n.error_type || "")}">${esc(n.error_text || n.error_type)}</span>`);
     if (n.submitted_at) add("Submitted", esc(when(n.submitted_at)));
     if (n.completed_at) add("Finished", esc(when(n.completed_at)));
     const btns = [];
@@ -150,12 +206,42 @@ export function createWorkflowView(host, H) {
     if (n.deck_rel) btns.push(`<button type="button" class="tb-btn-text" data-open="${esc(n.deck_rel)}" data-kind="deck">${icon("file-code")}<span>Open Input Deck</span></button>`);
     if (n.script_rel) btns.push(`<button type="button" class="tb-btn-text" data-open="${esc(n.script_rel)}" data-kind="script">${icon("terminal")}<span>Open Job Script</span></button>`);
     if (n.job_id) btns.push(`<button type="button" class="tb-btn-text" data-job="${esc(n.job_id)}">${icon("activity")}<span>Job Details</span></button>`);
+    // with no job or file, the sentence says so, also beside Open Calculation
+    const none = btns.length ? "" : n.frames ? `<p class="muted small">Select ${byOrdering(n) ? "an ordering" : "a frame"} for its job and files.</p>` : `<p class="muted small">No job or files yet.</p>`;
+    // a failed step's row in the workflow's database, on its Calculation page (U-059)
+    if (n.state === "failed" && n.calc_id && st.database_rel) btns.push(`<button type="button" class="tb-btn-text" data-calc="${esc(n.calc_id)}">${icon("database")}<span>Open Calculation</span></button>`);
     const acts = nodeActions(st, m, n);
-    return `<h3>${esc(m.material_id)} · ${esc(stepName(n.step))}</h3>
+    return `<h3>${esc(m.material_id)} · ${esc(nodeName(n.step))}</h3>
       <table class="wfv-kv">${rows.join("")}</table>
       ${n.tau ? tauCard(n.tau) : ""}
       ${acts}
-      ${btns.length ? `<div class="wfv-actions">${btns.join("")}</div>` : `<p class="muted small">No job or files yet.</p>`}`;
+      ${none}${btns.length ? `<div class="wfv-actions">${btns.join("")}</div>` : ""}`;
+  }
+
+  /* The choice among the magnetic orderings of each structure that has one (`orderings` of the status: the lines of
+   * `mace workflow --status` under "Orderings:"): one entry per structure with its state, its line (the chosen
+   * ordering and the others' ΔE), its notes as a list; a warning carries a mark named "Warning", and a command is
+   * selectable text with the view's copy control. A workflow without such a structure shows nothing here. */
+  const ORD_STATE = { chosen: ["Chosen", "completed"], waiting: ["Waiting", "waiting"], held: ["On hold", "held"],
+    blocked: ["Blocked", "blocked"], paused: ["Paused", "paused"] };
+  function orderingsBlock(st) {
+    const list = st.orderings || [];
+    if (!list.length) return "";
+    const note = (n) => {
+      const mark = n.warning ? `<span class="wfv-ord-mark" role="img" aria-label="Warning" title="Warning">${icon("triangle-alert")}</span>` : "";
+      let text = esc(n.text);
+      const at = n.command ? n.text.indexOf(n.command) : -1;
+      if (at >= 0) {
+        text = `${esc(n.text.slice(0, at))}<code class="wfv-ord-cmd">${esc(n.command)}</code><button type="button" class="tb-btn-text wfv-ord-copy" data-copy="${esc(n.command)}" title="Copy the command">${icon("copy")}<span>Copy</span></button>${esc(n.text.slice(at + n.command.length))}`;
+      }
+      return `<li class="wfv-ord-note${n.warning ? " warn" : ""}">${mark}<span class="wfv-ord-text">${text}</span></li>`;
+    };
+    return `<section class="wfv-ord" aria-label="Orderings"><h4>Orderings</h4>${list.map((e) => {
+      const [label, look] = ORD_STATE[e.state] || [e.state, e.state];
+      return `<div class="wfv-ord-entry" data-mid="${esc(e.material)}" data-state="${esc(e.state)}">
+        <p class="wfv-ord-line">${badge(look, label, "")}<span class="wfv-ord-head">${esc(e.line)}</span></p>
+        ${(e.notes || []).length ? `<ul class="wfv-ord-notes small">${e.notes.map(note).join("")}</ul>` : ""}</div>`;
+    }).join("")}</section>`;
   }
 
   /** A TAU step's result: what TRANSPORT runs with, and E1, C, the masses (with where they came from) and τ. */
@@ -189,8 +275,10 @@ export function createWorkflowView(host, H) {
   const held = (st) => { const c = (st.control || {}).state; return c === "paused" || c === "canceled" ? c : ""; };
   function actBtn(act, ic, label, help, why, primary) {
     const off = !!why || !!busy;
-    return `<button type="button" class="tb-btn-text${primary ? " primary" : ""}" data-wact="${act}"${off ? " disabled" : ""}
-      title="${esc(why || help)}"${why ? ` aria-describedby="wfv-why-${act}"` : ""}>${icon(busy === act ? "loader-circle" : ic)}<span>${esc(label)}</span></button>`;
+    // a grayed action's reason is its tooltip and the hidden line its aria-describedby names (words rule 9)
+    const said = off ? why || "Wait for the action under way to finish." : "";
+    return `<button type="button" class="tb-btn-text${primary ? " primary" : ""}" data-wact="${act}"${off ? ` disabled aria-describedby="wfv-why-${act}"` : ""}
+      title="${esc(said || help)}">${icon(busy === act ? "loader-circle" : ic)}<span>${esc(label)}</span></button>${said ? `<span id="wfv-why-${act}" hidden>${esc(said)}</span>` : ""}`;
   }
   /** What a selected step can do: Recover a failed one, Process Now one that was not submitted. */
   function nodeActions(st, m, n) {
@@ -245,16 +333,27 @@ export function createWorkflowView(host, H) {
     if (!l.confirm) { toast(l.error || "Cancel failed", "error"); return; }
     const jobs = l.jobs || [], n = jobs.length;
     const pre = jobs.map((j) => `${j.job_id}  ${j.calc_type || ""}  ${j.material_id || ""}  (${String(j.state || "").toLowerCase()})`).join("\n");
-    const body = n ? `Progression stops (Resume lifts it), and scancel cancels exactly these ${n === 1 ? "job" : `${n} jobs`} of this workflow. This runs: ${l.run_argv.join(" ")}`
-      : l.squeue ? `Progression stops (Resume lifts it). None of its jobs is queued or running, so no job is canceled. This runs: ${l.run_argv.join(" ")}`
-        : `Progression stops (Resume lifts it). SLURM cannot be asked from here, so no job is canceled. This runs: ${l.run_argv.join(" ")}`;
-    const ok = await H.confirm({ title: "Cancel Workflow?", body, pre, yes: n ? `Cancel Workflow and ${n === 1 ? "1 Job" : `${n} Jobs`}` : "Cancel Workflow",
+    // each job's own scheduler (its "via", else the one in use, from the Jobs panel's answer; SLURM's words when
+    // that cannot be read): scancel, another scheduler's command, or MACE's local queue (its commands are internal)
+    let q = {};
+    try { q = (await api("jobs?scope=all&refresh=0&visible=0")).queue || {}; } catch (e) { q = {}; }
+    const inUse = q.backend || "slurm";
+    const word = (b) => b === "slurm" ? "scancel" : b === "none" ? "MACE's local queue" : (b === inUse && q.commands && q.commands.cancel) || b;
+    const words = [...new Set(jobs.map((j) => word(j.via || inUse)))];
+    const who = inUse === "slurm" ? "SLURM" : inUse === "none" ? "MACE's local queue" : inUse;
+    const body = `Cancel this workflow? ${n ? `${n === 1 ? "Its 1 queued or running job is" : `Its ${n} queued and running jobs are`} canceled (${words.join(" and ")}).`
+      : l.squeue ? "None of its jobs is queued or running, so no job is canceled." : `${who} cannot be asked from here, so no job is canceled.`} Resume starts it again later.`;
+    const asked = H.confirm({ title: "Cancel Workflow?", body, pre, yes: n ? `Cancel Workflow and ${n === 1 ? "1 Job" : `${n} Jobs`}` : "Cancel Workflow",
       no: "Keep It Running", defaultNo: true });
+    // the command it runs, folded under Details (the dialog is drawn when confirm() is called)
+    const dlgBody = document.querySelector("#setup-confirm[open] .dlg-body");
+    if (dlgBody) dlgBody.insertAdjacentHTML("beforeend", `<details class="wfv-run-details"><summary>Details</summary><p class="small">This runs: <code>${esc(l.run_argv.join(" "))}</code></p></details>`);
+    const ok = await asked;
     if (!ok) return;
     const r = await control("cancel", { confirm: true, jobs: jobs.map((j) => j.job_id) });
     if (r.changed) { toast(r.error, "warning"); return; }
     if (!r.ok && !(r.refused || []).length) { toast(r.error || "Cancel failed", "error"); return; }
-    toast((r.canceled || []).length ? `Canceled; scancel ${r.canceled.join(", ")}` : "Canceled", "success");
+    toast((r.canceled || []).length ? `Canceled (${words.join(" and ")}): ${r.canceled.join(", ")}` : "Canceled", "success");
     for (const x of r.refused || []) toast(`${x.job_id}: ${x.reason}`, "warning");
   }
   async function recover(n) {
@@ -277,13 +376,16 @@ export function createWorkflowView(host, H) {
     const c = (st.control || {}).state;
     let html = "";
     if (c === "paused") html = `<div class="wfv-note warn">${icon("pause")}<div><b>Paused.</b> Completions are recorded; no next step and no recovery job is submitted until you click Resume.</div></div>`;
-    else if (c === "canceled") html = `<div class="wfv-note warn">${icon("circle-x")}<div><b>Canceled.</b> Progression stopped; Resume lifts it.</div></div>`;
+    else if (c === "canceled") html = `<div class="wfv-note warn">${icon("circle-x")}<div><b>Canceled.</b> Resume starts it again.</div></div>`;
     if (!st.auto_progression) html += `<div class="wfv-note warn">${icon("pause")}<div><b>Automatic progression is off</b> in this plan: each next step waits for you.</div></div>`;
     if (st.squeue && !st.squeue.available) html += `<div class="wfv-note">${icon("info")}<div>SLURM cannot be asked from here: queued and running states are the database's.</div></div>`;
     if (network(st)) html += `<div class="wfv-note">${icon("info")}<div>MACE GUI is open to the network: Resume, Cancel, Recover and Process Now are turned off (Pause still works).</div></div>`;
     return html;
   }
 
+  // the line under the heading: which database the view shows (workflow.py database_kind)
+  const DB_KIND = { own: "Database: this workflow's own", archived: "Database: archived with the workflow (read-only)",
+    shared: "Database: this folder's materials.db" };
   const HELD_WORDS = { budget: "queue budget full", workflow_cap: "the workflow's max_jobs reached",
     slurm_limit: "SLURM refused it (submit limit)" };
   function heldText(held) {
@@ -310,13 +412,15 @@ export function createWorkflowView(host, H) {
     if (st.error) { setHtml(detail, `<p class="wfv-note warn">${icon("triangle-alert")}<span>${esc(st.error)}</span></p>`); return; }
     const seq = st.sequence || [];
     const meta = [];
-    const add = (k, v) => { if (v) meta.push(`<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`); };
+    const add = (k, v) => { if (v) meta.push(`<dl><dt>${esc(k)}</dt><dd>${v}</dd></dl>`); };
     add("Workflow ID", `<span class="mono">${esc(st.workflow_id)}</span>`);
     add("Folder", esc(st.folder_rel || "this folder"));
     add("Started", esc(when(st.created)));
     add("Steps", esc(seq.join(" → ")));
-    add("Plan", st.plan_rel ? `<button type="button" class="wfv-link" data-open="${esc(st.plan_rel)}" data-kind="plan">${esc(st.plan_rel.split("/").pop())}</button>` : "");
-    add("Database", esc(st.database_rel || (st.database ? st.database : "none yet")));
+    add("Plan", st.plan_rel ? `<button type="button" class="wfv-link" data-open="${esc(st.plan_rel)}" data-kind="plan" title="${esc(st.plan_rel)}">${esc(st.plan_rel.split("/").pop())}</button>` : "");
+    // the workflow's database opened as a Database document titled with its name (U-059); its path is the tooltip
+    add("Database", st.database_rel ? `<button type="button" class="wfv-link" data-opendb="1" title="${esc(st.database_rel)}">Open Database</button>`
+      : esc(st.database || "none yet"));
     const head = seq.map((s, i) => {
       const parent = (st.materials[0] && st.materials[0].nodes[i] && st.materials[0].nodes[i].parent) || null;
       return `<th scope="col"><span class="wfv-col">${esc(s)}</span><span class="muted small">${parent ? `from ${esc(parent.replace(/_(\d+)$/, ""))}` : "first step"}</span></th>`;
@@ -327,14 +431,15 @@ export function createWorkflowView(host, H) {
       `<li>${badge(k, st.states[k][0], "")}<span class="small">${esc(st.states[k][1])}</span></li>`).join("");
     const legendOpen = !!detail.querySelector(".wfv-legend[open]");
     setHtml(detail, `<div class="wfv-title"><h3>${esc(st.label || "Unnamed workflow")}</h3>${badge(st.state, st.state_label, st.state_help)}<span class="small muted">${esc(st.state_help || "")}</span></div>
+      ${DB_KIND[st.database_kind] ? `<p class="wfv-dbline small muted">${esc(DB_KIND[st.database_kind])}</p>` : ""}
       ${wfActions(st)}
-      <dl class="wfv-meta">${meta.join("")}</dl>
+      <div class="wfv-meta">${meta.join("")}</div>
       ${controlNote(st)}
       <div class="wfv-counts">${counts(st)}</div>
       ${heldNote(st)}
       <div class="wfv-grid-wrap"><table class="wfv-grid"><caption class="sr-only">Steps of every material</caption>
         <thead><tr><th scope="col">Material</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-      <div class="wfv-node-detail">${nodeDetail(st)}</div>
+      ${orderingsBlock(st)}<div class="wfv-node-detail">${nodeDetail(st)}</div>
       <details class="wfv-legend"${legendOpen ? " open" : ""}><summary>What the states mean</summary><ul>${legend}</ul></details>`);
   }
 
@@ -384,7 +489,7 @@ export function createWorkflowView(host, H) {
   function nodeOf() {
     const sel = cur && cur.wfNode;
     const m = sel && status && (status.materials || []).find((x) => x.material_id === sel.mid);
-    return m ? m.nodes.find((x) => x.step === sel.step) || null : null;
+    return m ? findNode(m, sel.step) : null;
   }
 
   host.addEventListener("click", (e) => {
@@ -412,6 +517,13 @@ export function createWorkflowView(host, H) {
       const same = cur.wfNode && cur.wfNode.mid === t.dataset.mid && cur.wfNode.step === t.dataset.step;
       cur.wfNode = same ? null : { mid: t.dataset.mid, step: t.dataset.step };
       renderDetail();
+      return;
+    }
+    if ((t.dataset.opendb || t.dataset.calc) && status && status.database_rel) {
+      // titled as the Explorer names the same file (shell.js openWorkflowDb's default when it is listed)
+      H.openWorkflowDb(status.database_rel, { title: status.label ? `${status.label} (workflow database)` : undefined,
+        calc: t.dataset.calc || undefined })
+        .catch((err) => toast(err.message, "error"));
       return;
     }
     if (t.dataset.open) { H.openPath(t.dataset.open, t.dataset.kind); return; }
