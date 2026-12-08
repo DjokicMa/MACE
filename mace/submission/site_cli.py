@@ -21,10 +21,15 @@ import sys
 from typing import List, Optional
 
 from mace.submission import site
+from mace.utils import helpfmt
 
 SOURCE_WORDS = {"default": "built-in, loads here", "site.toml": "site.toml, loads here",
                 "unchecked": "not checked: no module system here", "discovered": "discovered here",
                 "not found here": "not found here"}
+#: the account line on SLURM when no account is set and mace site check has not stored the user's accounts
+ACCOUNT_NOT_READ = "your SLURM default (not read yet: mace site check)"
+#: the last line of the "Settings by table" block
+INIT_EVERY_KEY = "mace site --init writes a file with every key."
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -39,13 +44,16 @@ def build_parser() -> argparse.ArgumentParser:
                     "MACE_SITE_GROUP_CONFIG), then MACE's built-in values. With no setting of your own, the "
                     "built-in account is left out unless you are a member of it, Python modules that do not "
                     "load are replaced by the Python that runs MACE, and the queue limits follow your "
-                    "MaxSubmitJobs. MACE submits jobs with SLURM only; PBS, Torque and LSF are planned for "
-                    "MACE 1.2 or later (mace run runs decks on the node you are on). "
+                    "MaxSubmitJobs. MACE submits jobs with SLURM, PBS Pro, OpenPBS or Torque; LSF and SGE/UGE "
+                    "arrive in MACE 1.2.1 (mace run runs decks on the node you are on). "
                     "mace site check tests the settings against this cluster, with sbatch --test-only.",
-        epilog="Example: mace site --init, then edit the [slurm] account line, then mace site check. "
-               "Or: mace site set resources.ntasks 16; mace site set resources.properties.ntasks 14; "
-               "mace site set resources.FREQ.walltime 3-00:00:00; mace site unset resources.ntasks. "
-               "See docs/cli.md, section Site settings.")
+        epilog="Examples:\n"
+               "  mace site --init, then edit the [slurm] account line, then mace site check.\n"
+               "  Or: mace site set resources.ntasks 16;\n"
+               "  mace site set resources.properties.ntasks 14;\n"
+               "  mace site set resources.FREQ.walltime 3-00:00:00;\n"
+               "  mace site unset resources.ntasks. See docs/cli.md, section Site settings.",
+        formatter_class=helpfmt.MaceHelpFormatter)
     p.add_argument("action", nargs="?", choices=("show", "check", "set", "unset", "suggest"), default="show",
                    help="show (default): the settings and where each comes from; check: test them here "
                         "(SLURM, account, partition, job size, CRYSTAL, MPI, Python, scratch, and a dry "
@@ -71,6 +79,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--account", metavar="A", help="check: test this account instead of the settings' one")
     p.add_argument("--kind", choices=("scf", "prop", "both"), default="both",
                    help="check: the job scripts to test (Pcrystal, Pproperties or both; default both)")
+    from mace import codes
+    p.add_argument("--code", action="append", choices=codes.names(), metavar="CODE", dest="codes",
+                   help="check: only the check lines of this code (%s; give it once per code; default every "
+                        "code)" % ", ".join(codes.names()))
     p.add_argument("--type", metavar="T", dest="calc_type",
                    help="suggest: size the decks as this calculation type (OPT, SP, FREQ, ELASTIC, BAND, DOSS, ...)")
     p.add_argument("--no-sbatch", action="store_true",
@@ -124,6 +136,130 @@ def _fit_text(r: dict) -> str:
             f"{f['node_mem'] // 1024}G; set [resources] ntasks = {f['suggest']['ntasks']}")
 
 
+def code_settings(env: Optional[dict] = None) -> List[dict]:
+    """The site keys of every listed code other than CRYSTAL (its ``site_tables()``, CODES §4), in
+    registration order, for ``mace site`` after CRYSTAL's lines: per code its short name, the modules and
+    executables its job scripts use (``runtime(site)``) and each key of its own table and of
+    ``[modules]`` as set (with where it comes from) or built-in. ``[]`` when the site file does not load
+    (``describe`` reports that error)."""
+    from mace import codes
+    try:
+        loaded = site.load(env)
+    except site.SiteConfigError:
+        return []
+    out = []
+    for name in codes.names(include_dev=False):
+        if name == site.TABLES_CODE:
+            continue
+        row: dict = {"code": name, "label": codes.entry(name).label, "modules": [], "binaries": {}, "keys": [],
+                     "error": None}
+        try:
+            backend = codes.get(name)
+            tables = backend.site_tables()
+        except (codes.CodeUnavailable, NotImplementedError):
+            continue
+        builtin = _builtin_values(name, loaded, env)
+        for section in (name, "modules"):
+            for key in sorted(tables.get(section) or ()):
+                full = f"{section}.{key}"
+                given = (loaded.code_values.get(section) or {}).get(key)
+                row["keys"].append({"key": f"[{section}] {key}", "value": given, "set": given is not None,
+                                    "source": loaded.sources.get(full, "built-in") if given is not None else "built-in",
+                                    "origin": loaded.origins.get(full) if given is not None else None,
+                                    "builtin": None if given is not None else builtin.get((section, key))})
+        try:
+            rt = backend.runtime(loaded)
+            row["modules"], row["binaries"] = list(rt.modules), dict(rt.binaries)
+        except (ValueError, NotImplementedError) as exc:
+            row["error"] = str(exc)
+        out.append(row)
+    return out
+
+
+#: (section, key) -> the environment variable that wins over the key's built-in value (``mace.codes.qe.pseudo.ROOT_ENV``)
+_ENV_BUILTINS = {("qe", "pseudo_root"): "MACE_QE_PSEUDO_ROOT"}
+
+
+def _builtin_values(name: str, loaded, env: Optional[dict] = None) -> dict:
+    """``{(section, key): value}`` a code uses for each of its unset site keys: its runtime module's resolved site
+    values (``site_values``; ``[modules] <code>`` and ``<code>_gpu`` are its module lists), ``{}`` when it has none
+    (REV-b 14: ``mace site`` and Settings print the value, as CRYSTAL's rows do); a key's environment variable
+    (``_ENV_BUILTINS``) wins when it is set, as the code reads it."""
+    import importlib
+    import os
+    try:
+        values = importlib.import_module(f"mace.codes.{name}.runtime").site_values(loaded)
+    except (ImportError, AttributeError, ValueError):
+        return {}
+    out = {(name, k): v for k, v in values.items() if k not in ("modules", "gpu_modules")}
+    environ = os.environ if env is None else env
+    for (section, key), var in _ENV_BUILTINS.items():
+        given = (environ.get(var) or "").strip()
+        if section == name and given:
+            out[(section, key)] = os.path.expanduser(given)
+    out[("modules", name)] = values.get("modules")
+    if "gpu_modules" in values:
+        out[("modules", f"{name}_gpu")] = values["gpu_modules"]
+    return out
+
+
+def _code_lines(rows: List[dict]) -> List[str]:
+    """``code_settings`` as ``mace site`` prints it, in the CRYSTAL lines' format."""
+    def text(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, (list, tuple)):
+            return " then ".join(str(x) for x in v) or "(none)"
+        return str(v)
+    lines = []
+    for row in rows:
+        exe = ", ".join(row["binaries"].values()) or "(none)"
+        how = f"{exe} from {' then '.join(row['modules'])}" if row["modules"] else f"{exe} (no module)"
+        lines.append(f"  {(row['label'] + ':').ljust(12)} {row['error'] or how}")
+        width = max(len(k["key"]) for k in row["keys"]) if row["keys"] else 0
+        for k in row["keys"]:
+            if k["set"]:
+                value = f"{text(k['value'])}  ({_src(k)})"
+            else:                                     # the code's own value, in CRYSTAL's "<value>  (built-in)"
+                value = f"{text(k['builtin']) if k.get('builtin') is not None else '(none)'}  (built-in)"
+            lines.append(f"               {k['key'].ljust(width)}  {value}")
+    return lines
+
+
+def _literal(value) -> str:
+    """A setting's value as site.toml writes it."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    return json.dumps(value)
+
+
+def _table_lines(tables: List[dict]) -> List[str]:
+    """The settings tables (site.describe_tables) in which a settings file sets a key, one entry each: the keys
+    it sets, one per line with their source, then the keys left at their built-in values, wrapped under the text
+    column (the GUI's Settings shows the same text in about 84 columns); then ``INIT_EVERY_KEY``. With no key set
+    anywhere, one line."""
+    import textwrap
+    if not tables:
+        return []
+    tables = [t for t in tables if any(k["set"] for k in t["keys"])]
+    if not tables:
+        return ["  Settings by table: none set (every value is built-in). " + INIT_EVERY_KEY]
+    width = max(len(t["table"]) for t in tables) + 2
+    pad = " " * (4 + width + 2)
+    lines = ["  Settings by table (the values your settings files set; the others are built-in):"]
+    for t in tables:
+        parts = [f"{k['key']} = {_literal(k['value'])}  ({_src(k)})" for k in t["keys"] if k["set"]]
+        rest = [k["key"] for k in t["keys"] if not k["set"]]
+        if rest:
+            parts += textwrap.wrap("built-in: " + ", ".join(rest), width=max(40, 84 - len(pad)),
+                                   subsequent_indent="  ", break_on_hyphens=False)
+        for i, part in enumerate(parts or ["(no keys)"]):
+            lines.append(f"    {('[' + t['table'] + ']').ljust(width)}  {part}" if i == 0 else pad + part)
+    return lines + ["    " + INIT_EVERY_KEY]
+
+
 def render(d: dict) -> List[str]:
     cfg = d["config"]
     lines = ["MACE site settings (what MACE writes into the job scripts it generates)"]
@@ -135,14 +271,32 @@ def render(d: dict) -> List[str]:
     for g in cfg.get("group") or []:
         lines.append(f"  Group file:  {g['path']} (owner {g.get('owner') or '?'}; its values apply unless "
                      "yours set them)")
+    sched = d.get("scheduler")
+    if sched and sched.get("shown"):                    # off SLURM, or set: a SLURM site's lines read as before
+        lines.append(f"  Scheduler:   {sched['label']}  ([scheduler] backend = \"{sched['setting']}\")")
     acct = d["account"]
-    lines.append(f"  Account:     {site.account_label(acct['value'])}  ({_src(acct)})")
+    chosen_none = acct["value"] is None and acct.get("check") == "set"      # [slurm] account = ""
+    on_pbs = acct.get("directive") is not None                              # a PBS site: describe() names its line
+    if on_pbs:
+        shown = acct.get("label") or site.account_label(acct["value"])
+    else:
+        shown = "(no account line: SLURM charges your default account)" if chosen_none else \
+            acct.get("label") or site.account_label(acct["value"])
+    if not on_pbs and not chosen_none and acct["value"] is None and acct.get("source") == site.NOT_DETERMINED:
+        lines.append("  Account:     " + ACCOUNT_NOT_READ)              # SLURM's default, not stored yet
+    else:
+        lines.append(f"  Account:     {shown}  ({_src(acct)})")
     part = d["partition"]
     lines.append(f"  Partition:   {part['value'] or '(none)'}  ({_src(part)})")
     extra = d.get("slurm_extra") or {}
     for key, label in (("qos", "QOS:        "), ("constraint", "Constraint: ")):
         if key in extra:
             lines.append(f"  {label} {extra[key]['value'] or '(none)'}  ({_src(extra[key])})")
+    nf = d.get("node_features")
+    if nf is not None:
+        # [crystal] node_features: written as --constraint into every CRYSTAL job script
+        lines.append(f"  Node types:  {nf['value']}  ([crystal] node_features, CRYSTAL jobs)  ({_src(nf)})"
+                     if nf["value"] else "  Node types:  not set  ([crystal] node_features, CRYSTAL jobs)")
     if "extra" in extra:
         lines.append(f"  Extra:       {' '.join(extra['extra']['value']) or '(none)'}  ({_src(extra['extra'])})")
     res = d.get("resources") or {}
@@ -193,6 +347,7 @@ def render(d: dict) -> List[str]:
             lines.append(f"  Executables: {inst['scf']}, {inst['properties']} in {inst['bin_dir']}  ({_src(inst)})")
         else:
             lines.append(f"  Executables: {inst['scf']}, {inst['properties']} from the module  ({_src(inst)})")
+    lines.extend(_code_lines(d.get("codes") or []))
     purge = d.get("modules_purge")
     if purge and not purge["value"]:
         lines.append(f"  Modules:     no module purge before loading  ({_src(purge)})")
@@ -220,12 +375,22 @@ def render(d: dict) -> List[str]:
     if d.get("walltime_cap"):
         w = d["walltime_cap"]
         lines.append(f"  Walltime:    at most {w['value']} (partition {w['partition']})")
+    lines.extend(_table_lines(d.get("tables") or []))
     for key, label in (("gateway_message", "Login-node text"), ("module_message", "Module text")):
         m = d["messages"][key]
         if m["source"] != "built-in":
             lines.append(f"  {label}: {m['value']}  ({m['source']})")
     chk = d.get("account_check") or {}
-    if chk.get("status") == "member":
+    if chk.get("status") == "pbs":
+        lines.append("  Account check: not checked on PBS (no account records MACE can read; the site checks the "
+                     "line at qsub)")
+    elif chk.get("status") == "local queue":
+        lines.append("  Account check: not checked (MACE's local queue: the jobs run on this machine)")
+    elif chosen_none:
+        dflt = chk.get("default")
+        lines.append("  Account check: no #SBATCH -A line, as set; SLURM charges your default account"
+                     + (f" ({dflt})" if dflt else ""))
+    elif chk.get("status") == "member":
         lines.append(f"  Account check: {acct['value']} is one of your SLURM accounts")
     elif chk.get("status") == "default":
         dflt = chk.get("default")
@@ -412,7 +577,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         from mace.submission import site_check
         kinds = ("scf", "prop") if args.kind == "both" else (args.kind,)
         report = site_check.run(partition=args.partition, account=args.account, kinds=kinds,
-                                sbatch=not args.no_sbatch)
+                                sbatch=not args.no_sbatch, codes=args.codes)
         if args.json:
             print(json.dumps(report, indent=1, default=str))
         else:
@@ -431,10 +596,12 @@ def main(argv: Optional[List[str]] = None) -> int:
               "then check with: mace site")
         return 0
     d = site.describe(check_account=True, refresh=args.refresh)
+    d["codes"] = code_settings()
     if args.json:
         print(json.dumps(d, indent=1, default=str))
     else:
-        print("\n".join(render(d)))
+        from mace.utils import ui
+        print(ui.wrap("\n".join(render(d)), indent=2))       # for the terminal; a pipe gets every line whole
     return 2 if d.get("errors") else 0
 
 

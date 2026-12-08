@@ -53,10 +53,16 @@ def producer(name: str, calc_types: Sequence[str], where: str = ""):
 def _run_card(out: Path, calc_type):
     from mace.gui import runinfo
     m = runinfo.meta_job(path=str(out))
-    pairs = {"energy_au": "total_energy_au", "energy_ev_per_atom": "energy_per_atom_ev", "functional": "dft_functional",
+    pairs = {"energy_ev_per_atom": "energy_per_atom_ev", "functional": "dft_functional",
              "basis": "basis_set", "crystal_version": "crystal_version", "mpi_processes": "mpi_processes",
              "atoms": "atoms_in_unit_cell", "cpu_s": "cpu_time_total_s"}
-    return {db: m.get(card) for card, db in pairs.items()}
+    out = {db: m.get(card) for card, db in pairs.items()}
+    # the card's energy is the reported final energy (ruling A1), stored under the key energy_source
+    # names; the plain total (without D3/gCP/SRB) is energy_plain_au
+    out["total_energy_au"] = m.get("energy_plain_au")
+    if m.get("energy_source"):
+        out[m["energy_source"] + "_au"] = m.get("energy_au")
+    return out
 
 
 @producer("automatic masses", ("BAND",), "Relaxation Time dialog (m* auto) and mace tau --m-star auto")
@@ -98,7 +104,7 @@ def _transport_zt(out: Path, calc_type):
 
 
 @producer("mechanics results", ("ELASTIC", "EOS", "QHA", "CPHF", "FREQ"),
-          "Mechanical Properties Results (mace/elastic/views.document)")
+          "Analysis › Results (mace/elastic/views.document)")
 def _mechanics_results(out: Path, calc_type):
     from mace.elastic import properties as P
     from mace.elastic import views
@@ -107,7 +113,10 @@ def _mechanics_results(out: Path, calc_type):
     if calc_type == "FREQ" and "ATOMIC BORN CHARGE TENSOR" not in text:
         return {}
     doc = views.document(text, out)
-    return M.keys_of(P.all_properties(doc["data"], text)) if doc["data"] else {}
+    if not doc["data"]:
+        return {}
+    return {**M.keys_of(P.all_properties(doc["data"], text)), **M.cphf_polarizability(doc["data"])[0],
+            **M.qha_298k_low_dim(doc["data"])}
 
 
 # ------------------------------------------------------------------ comparisons

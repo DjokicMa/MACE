@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import threading
+import importlib.util
 from datetime import datetime, timedelta
 from pathlib import Path
 from contextlib import contextmanager
@@ -27,22 +28,108 @@ from mace.utils import property_keys  # the key registry and the old-name aliase
 # original spelling because existing databases already hold it.
 STATUS_CANCELED_DB = "cancelled"  # british-ok: stored database value
 
-# ASE integration for structure storage
+# ASE integration for structure storage. ase.db (with ase.io and scipy, about
+# 0.2 s) is imported when a database first uses its structure store; the
+# availability check below imports only the light ase package.
 try:
-    from ase.db import connect as ase_connect
+    if importlib.util.find_spec("ase.db") is None:
+        raise ImportError("No module named 'ase.db'")
     from ase import Atoms
     HAS_ASE = True
-except ImportError:
+except (ImportError, ValueError):
     HAS_ASE = False
     # a warning, so stderr: stdout may be a JSON stream (--progress-json, --dry-run --json)
     print("Warning: ASE not available. Structure storage will be limited.", file=sys.stderr)
 
+# MaterialDatabase._ase_db before its first use: connect then
+_ASE_PENDING = object()
+
+
+def _ase_connect(path: str):
+    """ase.db.connect(path), imported on first use. None, with the warning above (once), when
+    ase.db cannot be imported although the availability check passed (a broken install)."""
+    global HAS_ASE
+    try:
+        from ase.db import connect
+    except ImportError:
+        if HAS_ASE:
+            HAS_ASE = False
+            print("Warning: ASE not available. Structure storage will be limited.", file=sys.stderr)
+        return None
+    return connect(path)
+
+
+def __getattr__(name):
+    # ase_connect stays importable from this module for outside code, without
+    # importing ase.db when the module is imported
+    if name == "ase_connect" and HAS_ASE:
+        from ase.db import connect
+        return connect
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+# seconds MaterialDatabase.resolve_material_id trusts that a database has no material_aliases table
+ALIAS_RECHECK_S = 2.0
+
+
+class MergeRefused(ValueError):
+    """A merge the user named that cannot be done (``MaterialDatabase.merge_material``): one sentence, nothing
+    written."""
+
+
+# merge_material's refusals (``mace database --action merge-materials --from ID --into ID``)
+MERGE_NO_MATERIAL = "there is no material {id} in this database"
+MERGE_SAME = "--from and --into name one material ({id})"
+MERGE_LOOP = "{into} already stands for {source} (an earlier merge): {source} cannot be merged into it"
+MERGE_NO_CALC = "there is no calculation {calc} in this database"
+MERGE_NOT_FROM = "calculation {calc} belongs to {owner}, not to {source}"
+MERGE_CLASH = ("{source} and {into} both store {names} without a calculation: nothing was merged (export or "
+               "delete one of them first)")
+# metadata_json keys a material's structure gives it: not kept when merge_material sets its formula from other runs
+MERGE_DERIVED_META = ("cell_formula", "formula_source", "symmetry", "periodicity")
+# what to do about a material merge_material left without a formula (its runs store no structure)
+MERGE_EXTRACT_AGAIN = "mace analyze --extract-properties on its outputs reads it again"
 
 # PRAGMA user_version of the schema this MACE writes: 1 = the 1.1.6
 # properties schema (unique (material, calculation, property) rows, an index
 # on calc_id, the property_blobs side table)
 SCHEMA_VERSION = 1
 
+# The 1.1.7 additions (contracts/QE.md Q17, DB_ARRAYS.md §5), added by
+# _migrate_117 to every database without changing user_version: the code of
+# each run and its method, appended to calculations in this order (a row
+# written earlier reads code 'crystal' through the default) ...
+CALC_COLUMNS_117 = (
+    ("code", "TEXT DEFAULT 'crystal'"),
+    ("code_version", "TEXT"),
+    ("method_json", "TEXT"),
+    ("method_fingerprint", "TEXT"),
+    ("geometry_source_calc_id", "TEXT"),
+    ("flags_json", "TEXT"),
+)
+# ... and the table of stored arrays (empty until MACE writes arrays), one
+# row per (material, calculation, property)
+PROPERTY_ARRAYS_DDL = (
+    "CREATE TABLE IF NOT EXISTS property_arrays ("
+    "array_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+    "material_id TEXT NOT NULL, calc_id TEXT, property_name TEXT NOT NULL, "
+    "dtype TEXT, shape TEXT, codec TEXT, precision TEXT, bound TEXT, sha256 TEXT, data BLOB NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_property_arrays_key "
+    "ON property_arrays (material_id, ifnull(calc_id, ''), property_name)",
+)
+
+
+
+#: the sentence for a file that is not a materials database: the GUI routes' words (``gui/db_routes._db`` and
+#: the other routes that refuse such a file), the CLI's and MCP's (F456-96)
+NOT_A_DATABASE = "{} is not a MACE materials database"
+
+
+class NotAMaterialsDatabase(sqlite3.DatabaseError):
+    """The file at a database path is not an SQLite file (F456-96): ``NOT_A_DATABASE`` with its name."""
+
+    def __init__(self, path):
+        super().__init__(NOT_A_DATABASE.format(Path(str(path)).name))
 
 class MaterialDatabase:
     """
@@ -53,6 +140,7 @@ class MaterialDatabase:
     """
     
     def __init__(self, db_path: str = "materials.db", ase_db_path: str = "structures.db", auto_initialize: bool = True):
+        self._given_path = str(db_path)     # the path as the caller wrote it, for the schema line
         self.db_path = Path(db_path).resolve()
         self.ase_db_path = Path(ase_db_path).resolve()
         self.lock = threading.RLock()
@@ -64,23 +152,63 @@ class MaterialDatabase:
             
             # Initialize ASE database if available
             if HAS_ASE:
-                self.ase_db = ase_connect(str(self.ase_db_path))
+                # a .db store connects on first use (ase_db); any other suffix now,
+                # so that connect's ValueError for a bad path is raised here
+                if os.path.splitext(str(self.ase_db_path))[1] == ".db":
+                    self._ase_db = _ASE_PENDING
+                else:
+                    self._ase_db = _ase_connect(str(self.ase_db_path))
             else:
-                self.ase_db = None
+                self._ase_db = None
         else:
-            self.ase_db = None
+            self._ase_db = None
+
+    @classmethod
+    def open_existing(cls, path, ase_db_path=None) -> "MaterialDatabase":
+        """The materials database at ``path``, which must exist: ``FileNotFoundError`` when ``path`` is not a file,
+        and then neither file is created. ``ase_db_path`` None means the ``structures.db`` beside ``path`` (not in
+        the working folder). An older schema is updated as on every open, with its one line."""
+        if not Path(path).is_file():
+            import errno
+            raise FileNotFoundError(errno.ENOENT, "no materials database", str(path))
+        if ase_db_path is None:
+            ase_db_path = Path(path).resolve().parent / "structures.db"
+        return cls(str(path), str(ase_db_path))
+
+    @property
+    def ase_db(self):
+        """The ASE structure database (None without ase), connected on first use."""
+        # connecting late gives the same object as at construction: ase_db_path is
+        # absolute and only __init__ assigns it
+        if self._ase_db is _ASE_PENDING:
+            with self.lock:
+                if self._ase_db is _ASE_PENDING:
+                    self._ase_db = _ase_connect(str(self.ase_db_path))
+        return self._ase_db
+
+    @ase_db.setter
+    def ase_db(self, value):
+        self._ase_db = value
             
     def _ensure_initialized(self):
         """Ensure database is initialized before use."""
         if not self._initialized:
             self._initialize_database()
-            if HAS_ASE and self.ase_db is None:
-                self.ase_db = ase_connect(str(self.ase_db_path))
+            if HAS_ASE and self._ase_db is None:
+                if os.path.splitext(str(self.ase_db_path))[1] == ".db":
+                    self._ase_db = _ASE_PENDING
+                else:
+                    self._ase_db = _ase_connect(str(self.ase_db_path))
             self._initialized = True
             
     def _initialize_database(self):
         """Create database tables if they don't exist."""
         self._initialized = True
+        # a file this open creates gets the current schema and says nothing about columns (U-302)
+        try:
+            self._existed = self.db_path.stat().st_size > 0
+        except OSError:
+            self._existed = False
         with self._get_connection() as conn:
             conn.executescript("""
                 -- Materials table: Core material information
@@ -260,16 +388,19 @@ class MaterialDatabase:
             cursor = conn.execute("PRAGMA table_info(calculations)")
             calc_columns = [row[1] for row in cursor.fetchall()]
             
+            # one line for a schema change of a file that existed (U-303); a file this open created gets the
+            # columns its creation schema lacks (input_settings_json) and says nothing
+            changed = False
             if 'recovery_attempts' not in calc_columns:
-                print("Adding recovery_attempts column to calculations table...")
+                changed = True
                 conn.execute("ALTER TABLE calculations ADD COLUMN recovery_attempts INTEGER DEFAULT 0")
                 
             if 'completion_type' not in calc_columns:
-                print("Adding completion_type column to calculations table...")
+                changed = True
                 conn.execute("ALTER TABLE calculations ADD COLUMN completion_type TEXT DEFAULT 'first_try'")
             
             if 'input_settings_json' not in calc_columns:
-                print("Adding input_settings_json column to calculations table...")
+                changed = True
                 conn.execute("ALTER TABLE calculations ADD COLUMN input_settings_json TEXT")
             
             # Check if workflow config columns exist in workflow_instances table
@@ -277,16 +408,60 @@ class MaterialDatabase:
             workflow_columns = [row[1] for row in cursor.fetchall()]
             
             if 'workflow_config_json' not in workflow_columns:
-                print("Adding workflow_config_json column to workflow_instances table...")
+                changed = True
                 conn.execute("ALTER TABLE workflow_instances ADD COLUMN workflow_config_json TEXT")
                 
             if 'workflow_scripts_json' not in workflow_columns:
-                print("Adding workflow_scripts_json column to workflow_instances table...")
+                changed = True
                 conn.execute("ALTER TABLE workflow_instances ADD COLUMN workflow_scripts_json TEXT")
 
             version = conn.execute("PRAGMA user_version").fetchone()[0]
+        self._schema_backup = None
         if version < SCHEMA_VERSION:
-            self._migrate_properties_116()
+            changed = self._migrate_properties_116() or changed
+        changed = self._migrate_117() or changed
+        if changed and getattr(self, '_existed', True):
+            backup = self._schema_backup
+            print(f"{self._given_path}: updated to the current schema"
+                  + (f"; a copy as it was is {backup}" if backup else ""), file=sys.stderr)
+
+    def _missing_117(self, conn) -> bool:
+        """Whether any 1.1.7 column, the property_arrays table or its index is absent."""
+        have = {row[1] for row in conn.execute("PRAGMA table_info(calculations)")}
+        if any(name not in have for name, _ in CALC_COLUMNS_117):
+            return True
+        found = {row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE name IN ('property_arrays', 'idx_property_arrays_key')")}
+        return len(found) < 2
+
+    def _migrate_117(self) -> bool:
+        """The 1.1.7 schema on any database: the six run columns of
+        calculations (CALC_COLUMNS_117) and the empty property_arrays table
+        with its unique index. Additive (no row is rewritten, so no backup),
+        silent, and PRAGMA user_version stays SCHEMA_VERSION, so MACE 1.1.6
+        still opens the file. An up-to-date file is only read; otherwise one
+        transaction under the write lock looks the columns up again and adds
+        what is missing, so two processes opening an old file add them once.
+        A read-only file is read as it is (its rows read as CRYSTAL rows,
+        core.run.code_of). Returns whether it changed the file."""
+        with self._get_connection() as conn:
+            if not self._missing_117(conn):
+                return False
+        try:
+            with self.transaction() as conn:
+                if not self._missing_117(conn):
+                    return False  # another process did it meanwhile
+                have = {row[1] for row in conn.execute("PRAGMA table_info(calculations)")}
+                for name, decl in CALC_COLUMNS_117:
+                    if name not in have:
+                        conn.execute(f"ALTER TABLE calculations ADD COLUMN {name} {decl}")
+                for statement in PROPERTY_ARRAYS_DDL:
+                    conn.execute(statement)
+        except sqlite3.OperationalError as e:
+            if "readonly" not in str(e):
+                raise
+            return False
+        return True
 
     def _migrate_properties_116(self) -> bool:
         """The 1.1.6 properties schema on a database an earlier MACE built:
@@ -317,11 +492,12 @@ class MaterialDatabase:
                     backup = dbsafety.snapshot_backup(self.db_path, self.db_path.parent,
                                                       f"{self.db_path.stem}_pre116_backup")
                 except Exception as e:
-                    print(f"⚠️  {self.db_path.name}: not updated to the MACE 1.1.6 schema, as its backup "
+                    print(f"{self.db_path.name}: not updated to the MACE 1.1.6 schema, as its backup "
                           f"failed ({e}); it is tried again the next time MACE opens it", file=sys.stderr)
                     return False
-                print(f"💾 {self.db_path.name}: updating to the MACE 1.1.6 schema; a copy of it as it was "
+                print(f"{self.db_path.name}: updating to the MACE 1.1.6 schema; a copy of it as it was "
                       f"is {backup}", file=sys.stderr)
+                self._schema_backup = backup
             # one row per (material, calculation, property): the newest
             # (extracted_at, then the higher row id) of a duplicate set. One
             # pass over the table: a correlated EXISTS was quadratic in the
@@ -363,8 +539,15 @@ class MaterialDatabase:
         # Journal mode by file system (dbsafety): WAL on a local disk as
         # before, the rollback journal on a network/cluster file system
         # (WAL is not safe across nodes); busy_timeout 30 s either way
-        dbsafety.configure(conn, self.db_path)
-        conn.execute("PRAGMA cache_size=-64000")  # 64MB cache
+        try:
+            dbsafety.configure(conn, self.db_path)
+            conn.execute("PRAGMA cache_size=-64000")  # 64MB cache
+        except sqlite3.DatabaseError as e:
+            conn.close()
+            # a file that is not SQLite (F456-96): one sentence, never a traceback
+            if "file is not a database" in str(e):
+                raise NotAMaterialsDatabase(self.db_path) from e
+            raise
         return conn
 
     def _shared_connection(self):
@@ -498,6 +681,9 @@ class MaterialDatabase:
             
         Returns:
             calc_id of the created calculation
+
+        A material with no ``source_file`` takes this calculation's input when it is a ``.d12`` or ``.cif``:
+        its source file is the input of its first calculation, in creation order, that has one (F456-95).
         """
         # Generate unique calculation ID with microsecond precision to avoid collisions
         calc_id = f"{material_id}_{calc_type}_{datetime.now().strftime('%Y%m%d_%H%M%S%f')[:-3]}"
@@ -527,6 +713,13 @@ class MaterialDatabase:
             else:
                 raise sqlite3.IntegrityError(
                     f"could not create a unique calc_id from {base_calc_id}")
+            # The material's source_file is its first calculation's deck: a material first registered from a
+            # properties run (a BAND .d3 sorts before FREQ/'s .d12) had none (F456-95). Rule: a material whose
+            # source_file is empty takes the input of the first of its calculations, in the order they are
+            # created, whose input is a .d12 or .cif; a set source_file never moves.
+            if input_file and str(input_file).lower().endswith(('.d12', '.cif')):
+                conn.execute("UPDATE materials SET source_file = ? WHERE material_id = ? AND "
+                             "(source_file IS NULL OR source_file = '')", (str(input_file), material_id))
 
         return calc_id
         
@@ -653,6 +846,24 @@ class MaterialDatabase:
                     (status, r['slurm_job_id'], r.get('job_script'), json.dumps(settings),
                      now, r.get('output_file'), r['calc_id']))
 
+    def store_run_columns(self, calc_id: str, **columns) -> None:
+        """Set some of the six 1.1.7 run columns (CALC_COLUMNS_117: code,
+        code_version, method_json, method_fingerprint, geometry_source_calc_id,
+        flags_json) of one calculations row. Any other name raises ValueError,
+        an unknown calc_id KeyError; inside transaction() it joins the block."""
+        names = [name for name, _ in CALC_COLUMNS_117]
+        other = sorted(set(columns) - set(names))
+        if other:
+            raise ValueError(f"store_run_columns sets only {', '.join(names)}, not {', '.join(other)}")
+        if not columns:
+            return
+        given = [name for name in names if name in columns]
+        with self._get_connection() as conn:
+            cursor = conn.execute(f"UPDATE calculations SET {', '.join(f'{n} = ?' for n in given)} "
+                                  "WHERE calc_id = ?", [columns[n] for n in given] + [calc_id])
+            if cursor.rowcount == 0:
+                raise KeyError(f"no calculation {calc_id}")
+
     def get_calculation_by_slurm_id(self, slurm_job_id: str) -> Optional[Dict]:
         """Get calculation record by SLURM job ID."""
         with self._get_connection() as conn:
@@ -665,6 +876,7 @@ class MaterialDatabase:
     def get_calculations_by_status(self, status: str = None, calc_type: str = None,
                                   material_id: str = None) -> List[Dict]:
         """Get calculations filtered by status, type, or material."""
+        material_id = self.resolve_material_id(material_id)
         conditions = []
         params = []
         
@@ -690,6 +902,7 @@ class MaterialDatabase:
             
     def get_material(self, material_id: str) -> Optional[Dict]:
         """Get material record by ID."""
+        material_id = self.resolve_material_id(material_id)
         with self._get_connection() as conn:
             cursor = conn.execute("""
                 SELECT * FROM materials WHERE material_id = ?
@@ -702,7 +915,468 @@ class MaterialDatabase:
                     material['metadata'] = json.loads(material['metadata_json'])
                 return material
             return None
-            
+
+    # The reader seam for a built material (BUILDER BK47, BK55, BK56): a save stores
+    # metadata={"build": BuildRecord.to_dict(), "build_schema": 1} and, for a material
+    # saved from a class, "material_class" beside it. Readers use these three methods and
+    # never parse metadata_json themselves. Read-only: one SELECT each, no schema change.
+    def get_build_record(self, material_id: str):
+        """The ``BuildRecord`` the material was saved with, or None (no such material, or no
+        ``build`` in its metadata). A build record schema other than 1 raises ValueError."""
+        resolved = self.resolve_material_id(material_id)
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT metadata_json FROM materials WHERE material_id = ?",
+                               (resolved,)).fetchone()
+        meta = json.loads(row[0]) if row is not None and row[0] else None
+        if not isinstance(meta, dict) or meta.get("build") is None:
+            return None
+        schema = meta.get("build_schema", 1)
+        if schema != 1:
+            raise ValueError(f"material {material_id}: build record schema {schema} is newer "
+                             f"than this MACE reads")
+        from mace.core.structure import BuildRecord
+        return BuildRecord.from_dict(meta["build"])
+
+    def get_material_class(self, material_id: str) -> Optional[Dict[str, Any]]:
+        """The class JSON of a material saved from a class (``material_class``), or None."""
+        resolved = self.resolve_material_id(material_id)
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT metadata_json FROM materials WHERE material_id = ?",
+                               (resolved,)).fetchone()
+        meta = json.loads(row[0]) if row is not None and row[0] else None
+        return meta.get("material_class") if isinstance(meta, dict) else None
+
+    def materials_with_class(self) -> List[Tuple[str, Dict[str, Any]]]:
+        """(material_id, class JSON) of every material that carries a ``material_class``,
+        ordered by material_id."""
+        with self._get_connection() as conn:
+            rows = conn.execute("SELECT material_id, metadata_json FROM materials "
+                                "WHERE metadata_json IS NOT NULL ORDER BY material_id").fetchall()
+        out = []
+        for material_id, text in rows:
+            meta = json.loads(text) if text else None
+            if isinstance(meta, dict) and meta.get("material_class") is not None:
+                out.append((material_id, meta["material_class"]))
+        return out
+
+    def resolve_material_id(self, material_id: str) -> str:
+        """The material an alias stands for (``add_material_alias``), else
+        ``material_id`` unchanged. The read getters call it first, so an old
+        database is read by either id; writes never do. A database without the
+        material_aliases table answers without a lookup: a found table is
+        remembered, its absence for ALIAS_RECHECK_S seconds (another process
+        may create it), so a build's many reads open no connection for it."""
+        import time
+        if not material_id:
+            return material_id
+        if not getattr(self, '_has_aliases', False) and time.monotonic() < getattr(self, '_no_aliases_until', 0.0):
+            return material_id
+        with self._get_connection() as conn:
+            if not getattr(self, '_has_aliases', False):
+                if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                                    "AND name = 'material_aliases'").fetchone():
+                    self._no_aliases_until = time.monotonic() + ALIAS_RECHECK_S
+                    return material_id
+                self._has_aliases = True
+            try:
+                row = conn.execute("SELECT material_id FROM material_aliases WHERE alias = ?",
+                                   (material_id,)).fetchone()
+            except sqlite3.OperationalError:     # the table's creation was rolled back
+                self._has_aliases = False
+                return material_id
+        return row[0] if row else material_id
+
+    def add_material_alias(self, alias: str, material_id: str, reason: str = None) -> None:
+        """Record ``alias`` as another id of ``material_id``; idempotent (an
+        alias already recorded keeps its first material). The material_aliases
+        table is created with the first alias, so a database that never needs
+        one never gets it, and PRAGMA user_version is not changed (1.1.6
+        ignores the table). Joins the caller's transaction()."""
+        with self._get_connection() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS material_aliases (alias TEXT PRIMARY KEY, "
+                         "material_id TEXT NOT NULL REFERENCES materials(material_id), "
+                         "created_at TEXT NOT NULL, reason TEXT)")
+            conn.execute("INSERT OR IGNORE INTO material_aliases (alias, material_id, created_at, reason) "
+                         "VALUES (?, ?, ?, ?)", (alias, material_id, datetime.now().isoformat(), reason))
+        self._has_aliases = True
+
+    def merge_materials(self, apply: bool = False) -> Dict[str, Any]:
+        """The merges of materials that MACE's material-id rule now files under one material
+        (``create_material_id_from_file``: a material's CPHF, ELASTIC, EOS, QHA and phonon runs, which
+        earlier rules gave ids of their own, "diamond_cphf", "diamond_phonon"), and with ``apply`` the
+        merges done, in one transaction: the calculations and every stored row move to the material,
+        the material's row is created from the fragment's when it has none, and each old id is kept as
+        an alias of it (reason "merge-materials"), so links and ``--material-id`` keep working.
+
+        A material merges into ``to`` when every one of its calculations' files gives ``to``, its id is
+        ``to`` followed only by those run words, and ``to`` holds the same structure (its formula and
+        space group, where both are known). A SPOLBP chain's reference run (``<base>_spolbp_ref``) merges
+        into the material the folder build files it under, its reference structure's
+        (``populate_completed_jobs.spolbp_reference_material``). It is listed under ``skipped`` with the
+        reason instead when rows without a calculation of both would collide, or when the files beside a
+        reference run do not tell its reference structure. The property history and the material's
+        versions move too (``property_history``, ``material_versions``, when the database has them); a
+        version whose number ``to`` already has is renumbered after ``to``'s last one, never dropped
+        (``renumbered``). Returns ``{"merges": [{"from", "to", "calculations", "rows", "creates"[,
+        "renumbered": [{"from_version", "to_version"}]]}], "skipped": [{"from", "to", "reason"}],
+        "applied"}``; never run by itself (``mace database --action merge-materials``)."""
+        import re
+        words = set(CALC_WORDS) | set(_MODULE_ID_SUFFIXES) | {"phonon"} | set(_PHONON_ID_TAILS) | set(_SPOLBP_ID_TAILS)
+
+        def known(m, k):        # a value a build wrote (1 is its space group placeholder)
+            v = m.get(k)
+            return v not in (None, "", "Unknown") and not (k == "space_group" and v == 1)
+        with self._get_connection() as conn:
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            mats = {r["material_id"]: dict(r) for r in conn.execute(
+                "SELECT material_id, formula, space_group FROM materials")}
+            files: Dict[str, List[str]] = {}
+            from mace.core.screen_rows import runs_sql     # a machine-learned pre-screen's index names no material
+            for r in conn.execute(f"SELECT material_id, output_file, input_file FROM calculations WHERE {runs_sql(conn)}"):
+                files.setdefault(r["material_id"], []).append(r["output_file"] or r["input_file"] or "")
+            row_tables = [t for t in ("properties", "property_blobs", "property_arrays") if t in tables]
+            history = [t for t in ("property_history", "material_versions") if t in tables]
+            versions: Dict[str, List[Tuple[int, int]]] = {}    # material -> [(version_id, version_number)]
+            if "material_versions" in tables:
+                for r in conn.execute("SELECT version_id, material_id, version_number FROM material_versions "
+                                      "ORDER BY version_number, version_id"):
+                    versions.setdefault(r["material_id"], []).append((r["version_id"], r["version_number"]))
+            taken = {m: {n for _, n in vs} for m, vs in versions.items()}
+            merges, skipped = [], []
+            for old in sorted(files):
+                targets = {create_material_id_from_file(Path(f).name) for f in files[old] if f}
+                if len(targets) != 1:
+                    continue
+                to = targets.pop()
+                tail = old[len(to) + 1:].split("_") if old.startswith(to + "_") else None
+                if to == old or not tail:
+                    continue
+                low = [re.sub(r"\d+$", "", t.lower()) for t in tail]
+                if low[-2:] == ["spolbp", "ref"] and all(t in words for t in low[:-1]):
+                    # a SPOLBP chain's reference run belongs to its reference structure: the material the folder
+                    # build files it under (populate_completed_jobs.spolbp_reference_material, R456-B-9), read
+                    # from the files beside it; named, with the way to place it, when they cannot tell
+                    from mace.database.populate_completed_jobs import spolbp_reference_material
+                    refs = {spolbp_reference_material(self, self.resolve_path({"f": f}, "f")) for f in files[old] if f}
+                    if len(refs) != 1 or None in refs or old in refs:
+                        skipped.append({"from": old, "to": to, "reason": "a SPOLBP chain's reference run belongs to "
+                                        "its reference structure, not to " + to + ": build the folder again (mace "
+                                        "analyze --extract-properties FOLDER --register) to file it there"})
+                        continue
+                    to = refs.pop()
+                elif not all(t in words for t in low):
+                    continue
+                a, b = mats.get(old) or {}, mats.get(to) or {}
+                if b and any(known(a, k) and known(b, k) and a[k] != b[k] for k in ("formula", "space_group")):
+                    skipped.append({"from": old, "to": to, "reason": f"{to} holds another structure "
+                                    f"({b.get('formula')}, space group {b.get('space_group')})"})
+                    continue
+                clash = sorted({r[0] for t in row_tables for r in conn.execute(
+                    f"SELECT property_name FROM {t} WHERE material_id = ? AND calc_id IS NULL "
+                    f"INTERSECT SELECT property_name FROM {t} WHERE material_id = ? AND calc_id IS NULL",
+                    (old, to))})
+                if clash:
+                    skipped.append({"from": old, "to": to, "reason": "rows without a calculation of both "
+                                    "would collide: " + ", ".join(clash[:5]) + ("…" if len(clash) > 5 else "")})
+                    continue
+                n_rows = sum(conn.execute(f"SELECT count(*) FROM {t} WHERE material_id = ?", (old,)).fetchone()[0]
+                             for t in row_tables + history)
+                merge = {"from": old, "to": to, "calculations": len(files[old]), "rows": n_rows,
+                         "creates": to not in mats}
+                # a version number the material already has: the next one after its last (kept, never dropped)
+                have = taken.setdefault(to, set())
+                moves = []
+                for version_id, number in versions.get(old, []):
+                    new = number if number not in have else max(have) + 1
+                    have.add(new)
+                    moves.append((version_id, new))
+                    if new != number:
+                        merge.setdefault("renumbered", []).append({"from_version": number, "to_version": new})
+                merge["_versions"] = moves
+                merges.append(merge)
+        moves = {m["from"]: m.pop("_versions") for m in merges}
+        if not apply or not merges:
+            return {"merges": merges, "skipped": skipped, "applied": bool(apply and merges)}
+        with self.transaction() as conn:
+            for m in merges:
+                old, to = m["from"], m["to"]
+                if not conn.execute("SELECT 1 FROM materials WHERE material_id = ?", (to,)).fetchone():
+                    cols = [r[1] for r in conn.execute("PRAGMA table_info(materials)")]
+                    rest = [c for c in cols if c != "material_id"]
+                    conn.execute(f"INSERT INTO materials (material_id, {', '.join(rest)}) "
+                                 f"SELECT ?, {', '.join(rest)} FROM materials WHERE material_id = ?", (to, old))
+                for t in ["calculations"] + row_tables + [t for t in ("workflow_instances", "workflow_states",
+                                                                       "property_history") if t in tables]:
+                    conn.execute(f"UPDATE {t} SET material_id = ? WHERE material_id = ?", (to, old))
+                for version_id, number in moves[old]:
+                    conn.execute("UPDATE material_versions SET material_id = ?, version_number = ? "
+                                 "WHERE version_id = ?", (to, number, version_id))
+                if "material_aliases" in tables:
+                    conn.execute("UPDATE material_aliases SET material_id = ? WHERE material_id = ?", (to, old))
+                conn.execute("DELETE FROM materials WHERE material_id = ?", (old,))
+                self.add_material_alias(old, to, "merge-materials")
+                tables.add("material_aliases")
+        return {"merges": merges, "skipped": skipped, "applied": True}
+
+    def merge_material(self, source: str, into: str, calc_ids: Optional[List[str]] = None,
+                       apply: bool = False) -> Dict[str, Any]:
+        """The merge the user names (``mace database --action merge-materials --from ID --into ID``): every
+        calculation and stored row of ``source`` moves to ``into`` (with ``calc_ids``: only those calculations
+        and the rows of their calc_id), in one transaction with ``apply``. Either id may be an alias: it stands
+        for its material. ``into`` is created from ``source``'s row when no material has its id (a rename).
+        A whole merge deletes ``source``'s row, keeps ``source`` as an alias of ``into`` (reason
+        "merge-materials") and appends ``source``'s source file and ``inputs`` to ``into``'s ``inputs`` when
+        ``into`` existed. With ``calc_ids`` the moved runs' inputs are added to ``into``'s ``inputs``, each moved
+        input's stem is recorded as an alias of ``into`` (where no material or alias has that id), a new
+        ``into`` records ``split_from`` (the name the moved runs' files give), and ``source``'s source file
+        moves on to its first remaining deck when it was a moved run's input. A created ``into``, and ``source``
+        after a ``calc_ids`` move, take formula, space group and dimensionality from their own runs' stored rows
+        (``from_runs``), never from the row they were copied from; a material whose runs give no formula is left at
+        "Unknown" and listed in ``extract_again``. ``MergeRefused`` (one sentence,
+        nothing written): an id or a calculation that does not exist, ``source`` = ``into``, a calculation of
+        another material, rows without a calculation that both hold (a whole merge), a new ``into`` that the
+        material id rule reads as another material. Returns ``{"from", "to", "calculations", "rows",
+        "creates", "calc_ids", "aliases", "restate", "extract_again", "applied"}``; never run by itself."""
+        from mace.core import names
+        with self._get_connection() as conn:
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+
+            def material(mid):
+                row = conn.execute("SELECT * FROM materials WHERE material_id = ?", (mid,)).fetchone()
+                return dict(row) if row else None
+
+            def alias_of(mid):
+                if "material_aliases" not in tables:
+                    return None
+                row = conn.execute("SELECT material_id FROM material_aliases WHERE alias = ?", (mid,)).fetchone()
+                return row[0] if row else None
+            old = alias_of(source) or source
+            if material(old) is None:
+                raise MergeRefused(MERGE_NO_MATERIAL.format(id=source))
+            to = alias_of(into) or into
+            if to == old:
+                if into != to:
+                    raise MergeRefused(MERGE_LOOP.format(into=into, source=source))
+                raise MergeRefused(MERGE_SAME.format(id=into))
+            creates = material(to) is None
+            if creates:
+                try:
+                    names._check_given(to, True)
+                except ValueError as exc:
+                    raise MergeRefused(str(exc))
+            calcs = [dict(r) for r in conn.execute("SELECT calc_id, material_id, input_file, created_at FROM "
+                                                   "calculations WHERE material_id = ? ORDER BY created_at, calc_id",
+                                                   (old,))]
+            moved = calcs
+            if calc_ids is not None:
+                wanted = list(dict.fromkeys(calc_ids))
+                for calc in wanted:
+                    row = conn.execute("SELECT material_id FROM calculations WHERE calc_id = ?", (calc,)).fetchone()
+                    if row is None:
+                        raise MergeRefused(MERGE_NO_CALC.format(calc=calc))
+                    if row[0] != old:
+                        raise MergeRefused(MERGE_NOT_FROM.format(calc=calc, owner=row[0], source=source))
+                moved = [c for c in calcs if c["calc_id"] in wanted]
+            row_tables = [t for t in ("properties", "property_blobs", "property_arrays") if t in tables]
+
+            def has_calc(t):
+                return any(r[1] == "calc_id" for r in conn.execute(f"PRAGMA table_info({t})"))
+            history = [t for t in ("property_history", "material_versions") if t in tables]
+            if calc_ids is None:
+                clash = sorted({r[0] for t in row_tables for r in conn.execute(
+                    f"SELECT property_name FROM {t} WHERE material_id = ? AND calc_id IS NULL "
+                    f"INTERSECT SELECT property_name FROM {t} WHERE material_id = ? AND calc_id IS NULL", (old, to))})
+                if clash:
+                    raise MergeRefused(MERGE_CLASH.format(source=source, into=into, names=", ".join(clash[:5])
+                                                          + ("…" if len(clash) > 5 else "")))
+                n_rows = sum(conn.execute(f"SELECT count(*) FROM {t} WHERE material_id = ?", (old,)).fetchone()[0]
+                             for t in row_tables + history)
+                calc_tables = []
+            else:
+                calc_tables = [t for t in row_tables + ["property_history"] if t in tables and has_calc(t)]
+                ids = [c["calc_id"] for c in moved]
+                marks = ",".join("?" * len(ids))
+                n_rows = sum(conn.execute(f"SELECT count(*) FROM {t} WHERE material_id = ? AND calc_id IN ({marks})",
+                                          [old] + ids).fetchone()[0] for t in calc_tables) if ids else 0
+            aliases = []
+            if calc_ids is not None:
+                for c in moved:
+                    stem = Path(str(c["input_file"])).stem if c.get("input_file") else None
+                    if not stem or stem in (old, to) or stem in aliases or alias_of(stem) or material(stem):
+                        continue
+                    aliases.append(stem)
+            src_row, to_row = material(old), material(to)
+
+            def from_runs(runs, row):
+                """The columns a material's structure gives it, from these runs' stored rows: the reduced formula
+                of each run's input atoms (``initial_atomic_positions``, a whole cell: as many atoms as
+                ``atoms_in_unit_cell``) and its ``space_group_number``, each when every run that stores it agrees;
+                ``row``'s formula text where it reduces to the same formula, and ``row``'s dimensionality only when
+                formula and space group are both ``row``'s. What the runs do not give: "Unknown" (the placeholder an
+                extraction fills in) and None."""
+                from mace.utils.formula import PAULING, count_symbols, parse_formula, reduced_formula
+                formulas, groups = set(), set()
+                ids = [c["calc_id"] for c in runs]
+                cols = ({r[1] for r in conn.execute("PRAGMA table_info(properties)")} if "properties" in tables
+                        else set())
+                if ids and {"calc_id", "property_value_text"} <= cols:
+                    got = {}
+                    marks = ",".join("?" * len(ids))
+                    for calc, name, num, text in conn.execute(
+                            f"SELECT calc_id, property_name, property_value, property_value_text FROM properties "
+                            f"WHERE calc_id IN ({marks}) AND property_name IN ('initial_atomic_positions', "
+                            f"'atoms_in_unit_cell', 'space_group_number')", ids):
+                        got.setdefault(calc, {})[name] = text if num is None else num
+                    for p in got.values():
+                        if p.get("initial_atomic_positions") is not None:
+                            symbols, whole = [], False
+                            try:
+                                symbols = [str(a["element"]).capitalize()
+                                           for a in json.loads(p["initial_atomic_positions"])]
+                                n = p.get("atoms_in_unit_cell")
+                                whole = (bool(symbols) and all(s in PAULING for s in symbols)
+                                         and (n is None or int(float(n)) == len(symbols)))
+                            except (TypeError, ValueError, KeyError):
+                                pass
+                            formulas.add(reduced_formula(count_symbols(symbols))[0] if whole else None)
+                        if p.get("space_group_number") not in (None, ""):
+                            try:
+                                groups.add(int(float(p["space_group_number"])))
+                            except (TypeError, ValueError):
+                                groups.add(None)
+                formula = formulas.pop() if len(formulas) == 1 else None
+                group = groups.pop() if len(groups) == 1 else None
+                counts = parse_formula(str(row.get("formula") or ""))
+                if formula is not None and counts and reduced_formula(counts)[0] == formula:
+                    formula = row["formula"]
+                same = formula is not None and formula == row.get("formula") and group == row.get("space_group")
+                return {"formula": formula or "Unknown", "space_group": group,
+                        "dimensionality": row.get("dimensionality") if same else None, "runs": len(runs)}
+            # a created --into, and --from after some of its runs left, take these columns from their own runs,
+            # never from the row they were copied from
+            restate = {}
+            if creates:
+                restate[to] = from_runs(moved, src_row)
+            if calc_ids is not None:
+                restate[old] = from_runs([c for c in calcs if c not in moved], src_row)
+            plan = {"from": old, "to": to, "calculations": len(moved), "rows": n_rows, "creates": creates,
+                    "calc_ids": [c["calc_id"] for c in moved] if calc_ids is not None else None,
+                    "aliases": aliases, "restate": restate,
+                    "extract_again": [m for m, v in restate.items() if v["formula"] == "Unknown" and v["runs"]],
+                    "applied": False}
+        if not apply:
+            return plan
+
+        def entry(path):
+            p = self.resolve_path({"f": path}, "f")
+            digest = None
+            if p is not None and p.is_file():
+                import hashlib
+                digest = hashlib.sha256(p.read_bytes()).hexdigest()
+            return {"path": str(path), "sha256": digest}
+
+        def meta_of(row):
+            try:
+                got = json.loads(row["metadata_json"]) if row and row.get("metadata_json") else {}
+            except ValueError:
+                return None                     # not ours to rewrite
+            return got if isinstance(got, dict) else None
+
+        def with_inputs(meta, row, paths):
+            have = [dict(e) for e in (meta.get("inputs") or []) if isinstance(e, dict)]
+            if not have and row and row.get("source_file") not in (None, "", "unknown"):
+                have.append(entry(row["source_file"]))
+            for path in paths:
+                if path not in (None, "", "unknown") and all(e.get("path") != str(path) for e in have):
+                    have.append(entry(path))
+            return dict(meta, inputs=have)
+        now = datetime.now().isoformat()
+        with self.transaction() as conn:
+            if creates:
+                cols = [r[1] for r in conn.execute("PRAGMA table_info(materials)")]
+                rest = [c for c in cols if c != "material_id"]
+                conn.execute(f"INSERT INTO materials (material_id, {', '.join(rest)}) "
+                             f"SELECT ?, {', '.join(rest)} FROM materials WHERE material_id = ?", (to, old))
+            if calc_ids is None:
+                for t in ["calculations"] + row_tables + [t for t in ("workflow_instances", "workflow_states",
+                                                                       "property_history") if t in tables]:
+                    conn.execute(f"UPDATE {t} SET material_id = ? WHERE material_id = ?", (to, old))
+                if "material_versions" in tables:
+                    have = [r[0] for r in conn.execute("SELECT version_number FROM material_versions "
+                                                       "WHERE material_id = ?", (to,))]
+                    for version_id, number in conn.execute("SELECT version_id, version_number FROM material_versions "
+                                                           "WHERE material_id = ? ORDER BY version_number, version_id",
+                                                           (old,)).fetchall():
+                        new = number if number not in have else max(have) + 1
+                        have.append(new)
+                        conn.execute("UPDATE material_versions SET material_id = ?, version_number = ? "
+                                     "WHERE version_id = ?", (to, new, version_id))
+                if not creates:
+                    meta = meta_of(to_row)
+                    if meta is not None:
+                        old_meta = meta_of(src_row) or {}
+                        paths = [src_row.get("source_file")] + [e.get("path") for e in old_meta.get("inputs") or []
+                                                                if isinstance(e, dict)]
+                        conn.execute("UPDATE materials SET metadata_json = ?, updated_at = ? WHERE material_id = ?",
+                                     (json.dumps(with_inputs(meta, to_row, paths)), now, to))
+                if "material_aliases" in tables:
+                    conn.execute("UPDATE material_aliases SET material_id = ? WHERE material_id = ?", (to, old))
+                conn.execute("DELETE FROM materials WHERE material_id = ?", (old,))
+                self.add_material_alias(old, to, "merge-materials")
+            else:
+                ids = plan["calc_ids"]
+                marks = ",".join("?" * len(ids))
+                if ids:
+                    conn.execute(f"UPDATE calculations SET material_id = ? WHERE calc_id IN ({marks})", [to] + ids)
+                    for t in calc_tables:
+                        conn.execute(f"UPDATE {t} SET material_id = ? WHERE material_id = ? AND calc_id IN ({marks})",
+                                     [to, old] + ids)
+                inputs = [c["input_file"] for c in moved]
+                decks = [p for p in inputs if p and str(p).lower().endswith((".d12", ".cif"))]
+                if creates:
+                    meta = {k: v for k, v in (meta_of(src_row) or {}).items() if k not in ("inputs", "split_from")}
+                    meta = with_inputs(meta, None, inputs)
+                    told = {create_material_id_from_file(str(p)) for p in inputs if p}
+                    if len(told) == 1:
+                        meta["split_from"] = told.pop()
+                    conn.execute("UPDATE materials SET source_file = ?, metadata_json = ?, created_at = ?, "
+                                 "updated_at = ? WHERE material_id = ?",
+                                 (decks[0] if decks else None, json.dumps(meta), now, now, to))
+                else:
+                    meta = meta_of(to_row)
+                    if meta is not None:
+                        conn.execute("UPDATE materials SET metadata_json = ?, updated_at = ? WHERE material_id = ?",
+                                     (json.dumps(with_inputs(meta, to_row, inputs)), now, to))
+                left = [c["input_file"] for c in calcs if c not in moved and c.get("input_file")
+                        and str(c["input_file"]).lower().endswith((".d12", ".cif"))]
+                src = src_row.get("source_file")
+                # the source file is a moved run's input (by its path, or by its name: a source recorded relative to
+                # the folder a database was built in, an input absolute) and no remaining deck has its name
+                if src and (src in inputs or (Path(str(src)).name in {Path(str(p)).name for p in inputs if p}
+                                              and Path(str(src)).name not in {Path(str(p)).name for p in left})):
+                    conn.execute("UPDATE materials SET source_file = ?, updated_at = ? WHERE material_id = ?",
+                                 (left[0] if left else None, now, old))
+                for stem in aliases:
+                    self.add_material_alias(stem, to, "merge-materials")
+            for mid, got in restate.items():
+                formula, group, dim, raw = conn.execute("SELECT formula, space_group, dimensionality, metadata_json "
+                                                        "FROM materials WHERE material_id = ?", (mid,)).fetchone()
+                changed = (formula, group, dim) != (got["formula"], got["space_group"], got["dimensionality"])
+                meta = meta_of({"metadata_json": raw})
+                new_raw = raw
+                if meta is not None:
+                    new = {k: v for k, v in meta.items() if not (changed and k in MERGE_DERIVED_META)}
+                    new.pop("extract_again", None)
+                    if mid in plan["extract_again"]:
+                        new["extract_again"] = "merge-materials"
+                    if new != meta:
+                        new_raw = json.dumps(new)
+                if changed or new_raw != raw:
+                    conn.execute("UPDATE materials SET formula = ?, space_group = ?, dimensionality = ?, "
+                                 "metadata_json = ?, updated_at = ? WHERE material_id = ?",
+                                 (got["formula"], got["space_group"], got["dimensionality"], new_raw, now, mid))
+        return dict(plan, applied=True)
+
     def get_materials_by_status(self, status: str = 'active') -> List[Dict]:
         """Get all materials with given status."""
         with self._get_connection() as conn:
@@ -743,12 +1417,14 @@ class MaterialDatabase:
         Returns:
             Analysis results with missing data summary and recommendations
         """
+        material_ids = [self.resolve_material_id(m) for m in material_ids] if material_ids else material_ids
         from mace.database.analysis.missing_data import MissingDataAnalyzer
         analyzer = MissingDataAnalyzer(self)
         return analyzer.analyze_missing_data(material_ids, target_properties)
         
     def get_material_calculations(self, material_id: str) -> List[Dict]:
         """Get all calculations for a specific material."""
+        material_id = self.resolve_material_id(material_id)
         with self._get_connection() as conn:
             cursor = conn.execute("""
                 SELECT * FROM calculations 
@@ -775,12 +1451,25 @@ class MaterialDatabase:
     
     def get_recent_calculations(self, limit: int = 20) -> List[Dict]:
         """Get recent calculations with detailed information."""
+        from mace.core.screen_rows import runs_sql     # calculation runs, not machine-learned pre-screens
         with self._get_connection() as conn:
-            cursor = conn.execute("""
-                SELECT * FROM calculations ORDER BY created_at DESC LIMIT ?
+            cursor = conn.execute(f"""
+                SELECT * FROM calculations WHERE {runs_sql(conn)} ORDER BY created_at DESC LIMIT ?
             """, (limit,))
             return [dict(row) for row in cursor.fetchall()]
             
+    def resolve_path(self, row: Optional[Dict], key: str) -> Optional[Path]:
+        """The file a calculations row records under ``key`` (``output_file``, ``input_file``, ``work_dir``): a path
+        relative to this database's folder (a folder build with ``--relative-paths``, the example database) joined
+        to it, an absolute one as it is; None when the row records none. Opens no connection (a database built
+        with ``auto_initialize=False`` resolves too): the one resolver of the Database explorer, the Properties
+        tab, ``mace database`` and ``mace plotting --db``."""
+        value = (row or {}).get(key)
+        if not value:
+            return None
+        p = Path(str(value))
+        return p if p.is_absolute() else self.db_path.parent / p
+
     def get_calculation(self, calc_id: str) -> Optional[Dict]:
         """Get calculation record by ID."""
         with self._get_connection() as conn:
@@ -792,6 +1481,7 @@ class MaterialDatabase:
             
     def get_calculations_by_material(self, material_id: str) -> List[Dict]:
         """Get all calculations for a specific material."""
+        material_id = self.resolve_material_id(material_id)
         with self._get_connection() as conn:
             cursor = conn.execute("""
                 SELECT * FROM calculations WHERE material_id = ? ORDER BY created_at DESC
@@ -822,10 +1512,11 @@ class MaterialDatabase:
         # Standard workflow: OPT -> SP -> (BAND + DOSS in parallel)
         completed_calcs = set()
         
+        from mace.core.screen_rows import runs_sql     # a machine-learned pre-screen is not the material's run
         with self._get_connection() as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(f"""
                 SELECT calc_type FROM calculations 
-                WHERE material_id = ? AND status = 'completed'
+                WHERE material_id = ? AND status = 'completed' AND {runs_sql(conn)}
             """, (material_id,))
             completed_calcs = {row[0] for row in cursor.fetchall()}
             
@@ -1004,6 +1695,7 @@ class MaterialDatabase:
     
     def get_workflow_instances_by_material(self, material_id: str) -> List[Dict]:
         """Get all workflow instances for a material."""
+        material_id = self.resolve_material_id(material_id)
         with self._get_connection() as conn:
             cursor = conn.execute(
                 "SELECT * FROM workflow_instances WHERE material_id = ? ORDER BY started_at DESC",
@@ -1227,13 +1919,16 @@ class MaterialDatabase:
         Returns:
             Dictionary with calculation type summaries per material
         """
+        material_id = self.resolve_material_id(material_id)
+        from mace.core.screen_rows import runs_sql     # calculation runs, not machine-learned pre-screens
         with self._get_connection() as conn:
+            run_only = runs_sql(conn)
             if material_id:
                 # Get calculation types for specific material
-                cursor = conn.execute("""
+                cursor = conn.execute(f"""
                     SELECT calc_type, status, COUNT(*) as count 
                     FROM calculations 
-                    WHERE material_id = ?
+                    WHERE material_id = ? AND {run_only}
                     GROUP BY calc_type, status
                     ORDER BY calc_type, status
                 """, (material_id,))
@@ -1261,9 +1956,10 @@ class MaterialDatabase:
                 return summary
             else:
                 # Get calculation types for all materials
-                cursor = conn.execute("""
+                cursor = conn.execute(f"""
                     SELECT material_id, calc_type, status, COUNT(*) as count 
                     FROM calculations 
+                    WHERE {run_only}
                     GROUP BY material_id, calc_type, status
                     ORDER BY material_id, calc_type, status
                 """)
@@ -1298,24 +1994,31 @@ class MaterialDatabase:
 
     def get_database_stats(self) -> Dict:
         """Get statistics about the database contents."""
+        from mace.core.screen_rows import runs_sql, screen_count     # calculation runs, not MLIP pre-screens
         with self._get_connection() as conn:
             stats = {}
+            run_only = runs_sql(conn)
             
             # Material counts
             cursor = conn.execute("SELECT COUNT(*) FROM materials")
             stats['total_materials'] = cursor.fetchone()[0]
             
             # Calculation counts by status
-            cursor = conn.execute("""
-                SELECT status, COUNT(*) FROM calculations GROUP BY status
+            cursor = conn.execute(f"""
+                SELECT status, COUNT(*) FROM calculations WHERE {run_only} GROUP BY status
             """)
             stats['calculations_by_status'] = dict(cursor.fetchall())
             
             # Calculation counts by type
-            cursor = conn.execute("""
-                SELECT calc_type, COUNT(*) FROM calculations GROUP BY calc_type
+            cursor = conn.execute(f"""
+                SELECT calc_type, COUNT(*) FROM calculations WHERE {run_only} GROUP BY calc_type
             """)
             stats['calculations_by_type'] = dict(cursor.fetchall())
+            
+            # the machine-learned pre-screens left out above, named only when there are any
+            screens = screen_count(conn)
+            if screens:
+                stats['screen_runs'] = screens
             
             # Database size
             stats['db_size_mb'] = os.path.getsize(self.db_path) / (1024 * 1024)
@@ -1405,6 +2108,7 @@ class MaterialDatabase:
         """Get all properties for a specific material: the large JSON values
         of the property_blobs table too, unless ``include_blobs`` is False
         (their property_id is None)."""
+        material_id = self.resolve_material_id(material_id)
         with self._get_connection() as conn:
             blobs = ""
             if include_blobs and conn.execute(
@@ -1520,9 +2224,10 @@ class MaterialDatabase:
         """
         from mace.database.query.filters import create_filter_from_strings
         
-        # Get all materials and properties
+        # Get all materials and the values the filters read: one per material
+        # and name, the one the Database view shows (query.filters.filter_rows)
         all_materials = self.get_all_materials()
-        all_properties = self.get_all_properties()
+        all_properties = self._filter_rows(filter_strings)
         
         # Create and apply filter
         filter_obj = create_filter_from_strings(filter_strings, logic)
@@ -1531,6 +2236,13 @@ class MaterialDatabase:
         # Return full material records for matching IDs
         return [m for m in all_materials if m['material_id'] in matching_material_ids]
         
+    def _filter_rows(self, filter_strings: List[str]) -> List[Dict]:
+        """The rows of the names the filters use, one per material (query.filters.filter_rows; "gap": the Band gap
+        column's value)."""
+        from mace.database.query.filters import filter_rows
+        with self._get_connection() as conn:
+            return filter_rows(conn, filter_strings)
+
     def filter_materials_advanced(self, expression: str) -> List[Dict]:
         """
         Filter materials using advanced SQL-like syntax.
@@ -1539,7 +2251,7 @@ class MaterialDatabase:
         - Parentheses: (band_gap > 3 AND space_group = 227) OR total_energy < -1000
         - LIKE operator: formula LIKE 'C%'
         - IN operator: space_group IN (225, 227, 229)
-        - IS NULL/IS NOT NULL: transport_seebeck IS NOT NULL
+        - IS NULL/IS NOT NULL: transport_power_factor_max_avg IS NOT NULL
         
         Args:
             expression: Advanced filter expression
@@ -1549,9 +2261,9 @@ class MaterialDatabase:
         """
         from mace.database.query.advanced_filters import evaluate_advanced_filter
         
-        # Get all materials and their properties
+        # Get all materials and the values the expression reads (filter_rows)
         all_materials = self.get_all_materials()
-        all_properties = self.get_all_properties()
+        all_properties = self._filter_rows([expression])
         
         # Group properties by material
         props_by_material = {}
@@ -1587,6 +2299,7 @@ class MaterialDatabase:
         Returns:
             List of properties that match the filters
         """
+        material_id = self.resolve_material_id(material_id)
         from mace.database.query.filters import create_filter_from_strings
         
         # Get properties
@@ -1601,6 +2314,15 @@ class MaterialDatabase:
 
 
 # Convenience functions for common operations
+# the run names create_material_id_from_file also strips after the older rules: the module runs' words (with an
+# optional number, as opt2) and the second word of the two-word phonon runs
+_MODULE_ID_SUFFIXES = ("cphf", "elastic", "eos", "qha")
+from mace.core.naming import CALC_WORDS  # noqa: E402  (the one calc-type word table, F456-43)
+_PHONON_ID_TAILS = ("band", "dos")
+_SPOLBP_ID_TAILS = ("pol",)              # a SPOLBP chain's polar POLARI run (<run>_spolbp_pol); its _ref run is the
+                                         # reference structure's (the folder build files it there), never merged here
+
+
 def create_material_id_from_file(file_path: str) -> str:
     """
     Generate a consistent material ID from input file path using smart suffix removal.
@@ -1615,6 +2337,14 @@ def create_material_id_from_file(file_path: str) -> str:
     import re
     file_path = Path(file_path)
     name = file_path.stem
+    from mace.core.naming import parse_name     # a name in MACE's naming grammar: its material (CORE §13 N4)
+    parts = parse_name(name)
+    if parts is None and ".final" in name:
+        # a run's final structure (<run>.final.cif, .final.extxyz) or a deck written from one (<run>.final_CRYSTAL_…):
+        # MACE's .final mark is not the material's when the name without it is in the grammar
+        parts = parse_name(re.sub(r"\.final(?=_|$)", "", name))
+    if parts is not None:
+        return parts.material
     
     # First, extract the core material identifier (before the first technical suffix)
     # Look for pattern like "materialname_opt_BULK_..." or "materialname_BULK_..."
@@ -1630,10 +2360,10 @@ def create_material_id_from_file(file_path: str) -> str:
             # This looks like "test1_opt" - the opt is a calc type, not part of material name
             break
         # Check if this part matches a calculation type with optional number (opt, opt2, opt10, etc.)
-        # transport/charge/potential/charge+potential/orbitals are calc types too — without them,
+        # transport/charge/potential/charge+potential/orbitals/coop are calc types too — without them,
         # simple-named TRANSPORT / CHARGE+POTENTIAL outputs registered as brand-new
         # (duplicate) materials, the exact bug the canonical-ID routing exists to fix.
-        if re.match(r'^(opt|sp|band|doss|freq|transport|charge\+potential|charge|potential|orbitals)\d*$', part.lower()):
+        if re.match(r'^(charge\+potential|%s)\d*$' % '|'.join(CALC_WORDS), part.lower()):
             # This looks like opt, opt2, sp10, band3, transport2, etc. - stop here
             break
         # Check if this part is a technical suffix (removed OPT from this list since we handle it specially)
@@ -1648,6 +2378,12 @@ def create_material_id_from_file(file_path: str) -> str:
             break
         # Check if this part is a dispersion correction
         elif 'D3' in part.upper():
+            break
+        # MACE's module and phonon run names (tried after the rules above): a material's CPHF, ELASTIC,
+        # EOS and QHA runs and its phonon bands and DOS (x_phonon_band, x_phonon_dos) are runs of x
+        elif _MODULE_ID_SUFFIXES and re.match(r'^(%s)\d*$' % '|'.join(_MODULE_ID_SUFFIXES), part.lower()):
+            break
+        elif part.lower() == 'phonon' and i + 1 < len(parts) and parts[i + 1].lower() in _PHONON_ID_TAILS:
             break
         else:
             core_parts.append(part)

@@ -16,8 +16,21 @@ def _ts(text: str) -> Optional[float]:
         return None
 
 
+def _repeated_hour(text: str) -> bool:
+    """SLURM prints local time without an offset: True when ``text`` falls in the hour the
+    fall-back night repeats, where it names two instants (fold 0 and fold 1 differ, and both
+    read back as the same wall time; a time in the spring-forward gap reads back as another)."""
+    try:
+        t = datetime.strptime(text.strip(), "%Y-%m-%dT%H:%M:%S")
+        a, b = t.timestamp(), t.replace(fold=1).timestamp()
+        return a != b and all(datetime.fromtimestamp(x).replace(fold=0) == t for x in (a, b))
+    except (ValueError, AttributeError, OverflowError, OSError):
+        return False
+
+
 def parse(text: str) -> List[Dict[str, Any]]:
-    """Records; "No reservations in the system" gives []."""
+    """Records; "No reservations in the system" gives []. ``approx_start``: the start falls in
+    the repeated hour when clocks go back, so ``start_ts`` (the first of the two) is "about"."""
     out = []
     for line in (text or "").splitlines():
         if not line.startswith("ReservationName="):
@@ -26,7 +39,8 @@ def parse(text: str) -> List[Dict[str, Any]]:
         flags = [f for f in (r.get("Flags") or "").split(",") if f]
         out.append({"name": r.get("ReservationName", ""), "start": r.get("StartTime", ""),
                     "end": r.get("EndTime", ""), "start_ts": _ts(r.get("StartTime", "")),
-                    "end_ts": _ts(r.get("EndTime", "")), "nodes": r.get("Nodes", ""),
+                    "end_ts": _ts(r.get("EndTime", "")), "approx_start": _repeated_hour(r.get("StartTime", "")),
+                    "nodes": r.get("Nodes", ""),
                     "node_count": int(r.get("NodeCnt") or 0) if (r.get("NodeCnt") or "").isdigit() else 0,
                     "partition": r.get("PartitionName", "") if r.get("PartitionName") not in ("(null)", None) else "",
                     "flags": flags, "maintenance": "MAINT" in flags,

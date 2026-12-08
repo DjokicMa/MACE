@@ -16,7 +16,7 @@ symmetry, has no real index, or comes from a CPHF that was unstable or did not c
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 
 def _put(out: Dict[str, Dict[str, Any]], name: str, value, unit: str = "") -> None:
@@ -91,24 +91,76 @@ def nearest_300k(temperatures) -> Optional[int]:
     return i if abs(T[i] - 300.0) <= 15.0 else None
 
 
+#: the temperature of the _298k keys (B1: "all should have 298.15 as default")
+T_298K = 298.15
+
+
+def bracket_298k(temperatures) -> Tuple[Optional[Tuple[int, int, float]], Optional[str]]:
+    """((i, j, w), None): the grid temperatures T[i] <= 298.15 K <= T[j] next to it and the weight w of T[j], so a
+    value at 298.15 K is (1 - w) y[i] + w y[j] (linear interpolation; a grid point at 298.15 K gives w = 0); or
+    (None, why) when the grid does not bracket 298.15 K. The default TEMPERAT grid (50 points over 10-300 K, a
+    5.918 K step) has no 298.15 K point: it is 294.08 K and 300 K's."""
+    T = list(temperatures or [])
+    for i in range(len(T)):
+        if T[i] == T_298K:
+            return (i, i, 0.0), None
+    for i in range(len(T) - 1):
+        lo, hi = sorted((T[i], T[i + 1]))
+        if lo < T_298K < hi:
+            a, b = (i, i + 1) if T[i] < T[i + 1] else (i + 1, i)
+            return (a, b, (T_298K - T[a]) / (T[b] - T[a])), None
+    if not T:
+        return None, "no temperatures"
+    return None, f"the temperatures ({min(T):g}-{max(T):g} K) do not bracket 298.15 K"
+
+
+def _at(y, b) -> Any:
+    i, j, w = b
+    try:
+        return (1.0 - w) * float(y[i]) + w * float(y[j])
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
 def qha_properties(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-    """The QHA thermodynamics along V(T) nearest 300 K (qha.thermo) and CRYSTAL's mode Grueneisen
-    parameter there (qha.gruneisen_table)."""
+    """The QHA thermodynamics along V(T) at 298.15 K, linear between the two grid temperatures around it, and
+    nearest 300 K (qha.thermo), and CRYSTAL's mode Grueneisen parameter there (qha.gruneisen_table). A grid that
+    does not bracket 298.15 K gives no _298k key and says why (qha_298k_interpolation)."""
     out: Dict[str, Dict[str, Any]] = {}
     q = data.get("qha") or {}
     th = q.get("thermo")
+    g = q.get("gruneisen")
+    notes = []
     if th:
+        b, why = bracket_298k(th["temperature_k"])
+        if b is not None:
+            _put(out, "qha_entropy_298k", _at(th["entropy_j_mol_k"], b), "J/(mol K)")
+            _put(out, "qha_cv_298k", _at(th["cv_j_mol_k"], b), "J/(mol K)")
+            _put(out, "qha_cp_298k", _at(th["cp_j_mol_k"], b), "J/(mol K)")
+            _put(out, "qha_gamma_thermodynamic_298k", _at(th["gamma_th"], b))
+            T = th["temperature_k"]
+            notes.append(f"thermo: linear between {T[b[0]]:g} K and {T[b[1]]:g} K")
+        else:
+            notes.append(f"thermo: {why}")
         i = nearest_300k(th["temperature_k"])
         if i is not None:
             _put(out, "qha_entropy_300k", th["entropy_j_mol_k"][i], "J/(mol K)")
             _put(out, "qha_cv_300k", th["cv_j_mol_k"][i], "J/(mol K)")
             _put(out, "qha_cp_300k", th["cp_j_mol_k"][i], "J/(mol K)")
             _put(out, "qha_gamma_thermodynamic_300k", th["gamma_th"][i])
-    g = q.get("gruneisen")
     if g:
+        b, why = bracket_298k(g["temperature_k"])
+        if b is not None:
+            _put(out, "qha_gamma_mode_298k", _at(g["gamma"], b))
+            T = g["temperature_k"]
+            notes.append(f"mode Grueneisen: linear between {T[b[0]]:g} K and {T[b[1]]:g} K")
+        else:
+            notes.append(f"mode Grueneisen: {why}")
         i = nearest_300k(g["temperature_k"])
         if i is not None:
             _put(out, "qha_gamma_mode_300k", g["gamma"][i])
+    if notes:
+        out["qha_298k_interpolation"] = {"value": "; ".join(notes), "unit": ""}
     return out
 
 

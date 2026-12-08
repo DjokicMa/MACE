@@ -14,16 +14,14 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-_D3 = Path(__file__).resolve().parents[3] / "Crystal_d3"
 _PLOTTING = Path(__file__).resolve().parents[3] / "Plotting"
 
 
 def _tools():
-    for d in (_D3, _PLOTTING):
-        if str(d) not in sys.path:
-            sys.path.insert(0, str(d))
-    import d3_band_path
-    import d3_bz
+    if str(_PLOTTING) not in sys.path:
+        sys.path.insert(0, str(_PLOTTING))
+    from mace.codes.crystal.d3 import d3_band_path
+    from mace.codes.crystal.d3 import d3_bz
     return d3_band_path, d3_bz
 
 
@@ -42,12 +40,29 @@ def _deck_for(path: Path) -> Optional[Path]:
     return None
 
 
-def plot_bz(files: List[str], band_path: Optional[str], output_dir: str, formats=("png", "svg")) -> List[str]:
+def _stem(path) -> str:
+    """The run a file names: diamond_band.BAND.DAT, diamond_band.d3, diamond.out -> diamond (diamond.BZ.png)."""
+    stem = Path(path).name
+    for suf in (".BAND.DAT", ".band.band.dat", "_band.dat", ".d3", ".out"):
+        if stem.endswith(suf):
+            stem = stem[: -len(suf)]
+            break
+    return stem[:-5] if stem.endswith("_band") else stem
+
+
+def plot_bz(files: List[str], band_path: Optional[str], output_dir: str, formats=("png", "svg"),
+            config=None) -> List[str]:
+    """Each run's zone (<run>.BZ.<format>); two runs of one name drawn into the folder -o names are named apart
+    (bandos_cli.figure_names, S-64; ``config``: mace plotting's "output_given")."""
+    from .. import bandos_cli as BC
     kp, bz = _tools()
     edit = None
     if band_path:
         import ipBANDS_V2
         edit = ipBANDS_V2.load_band_path(band_path)
+    config = config or {}
+    named = BC.named_folder(config, output_dir)
+    renamed = BC.figure_names("bz", files, config, named, formats[0], key=_stem, tail=".BZ", where=output_dir)
     written: List[str] = []
     for f in files:
         p = Path(f)
@@ -65,17 +80,15 @@ def plot_bz(files: List[str], band_path: Optional[str], output_dir: str, formats
             resolved = kp.resolve([dict(s, hidden=False) for s in edit], computed)
             segs = [dict(r, **({"hidden": True} if s.get("hidden") else {})) for r, s in zip(resolved, edit)]
         view = bz.bz_view(str(out), segs)
-        stem = p.name
-        for suf in (".BAND.DAT", ".band.band.dat", "_band.dat", ".d3", ".out"):
-            if stem.endswith(suf):
-                stem = stem[: -len(suf)]
-                break
-        stem = stem[:-5] if stem.endswith("_band") else stem
+        stem = _stem(p)
         title = f"{stem}: first Brillouin zone" + (" (edited k-path)" if edit is not None else "")
         os.makedirs(output_dir, exist_ok=True)
-        for w in bz.plot_bz(view, title, str(Path(output_dir) / stem), formats):
+        new = []
+        for w in bz.plot_bz(view, title, str(Path(output_dir) / (renamed.get(str(p.resolve())) or stem)), formats):
             print(f"    Generated: {Path(w).name}")
-            written.append(w)
+            new.append(w)
+        BC.keep_record(new, p.resolve(), named)
+        written += new
     return written
 
 
@@ -90,4 +103,10 @@ def main(args) -> int:
     fmt = getattr(args, "format", None)
     formats = (fmt,) if fmt in ("png", "svg", "pdf") else ("png", "svg")
     print(f"\n  Drawing the Brillouin zone of {len(files)} run(s)...")
-    return 0 if plot_bz(files, getattr(args, "band_path", None), getattr(args, "output", "."), formats) else 1
+    config = {"output_given": bool(getattr(args, "output_given", False)), "names": list(getattr(args, "name", None) or []),
+              "dry_run": bool(getattr(args, "dry_run", False))}
+    from ..bandos_cli import DryRun
+    try:
+        return 0 if plot_bz(files, getattr(args, "band_path", None), getattr(args, "output", "."), formats, config) else 1
+    except DryRun:
+        return 0

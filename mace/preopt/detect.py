@@ -774,7 +774,7 @@ def weights_status(model: Dict[str, Any]) -> Dict[str, Any]:
 
 _COMMAND = re.compile(r'conda install -c conda-forge "xtb>=6\.7"|module load \S+?(?=,|;|$|\s)|export MACE_XTB=\S+?(?=,|;|$|\s)'
                       r'|mace mlip setup --python \S+?(?=,|;|$|\s)|mace mlip fetch \S+?(?=,|;|$|\s)'
-                      r'|mace mlip setup(?= prints)|[A-Za-z0-9_.-]+==[0-9][A-Za-z0-9_.]*')
+                      r'|mace mlip install(?= |,|;|$)|[A-Za-z0-9_.-]+==[0-9][A-Za-z0-9_.]*')
 
 
 def hint_commands(hint: str) -> List[str]:
@@ -790,8 +790,34 @@ def hint_commands(hint: str) -> List[str]:
     return out
 
 
+#: The words ``mace mlip list`` and ``mace calc list`` print for a status (the ids stay in --json).
+STATUS_WORDS = {"ready": "ready", "needs_setup": "needs setup", "import_failed": "import failed",
+                "probe_timeout": "probe timed out", "bad_hash": "wrong file hash",
+                "unsupported_python": "Python too old", "needs_fetch": "weights not fetched",
+                "needs_ack": "needs the academic-use acknowledgment", "missing": "weights missing"}
+
+
+def status_words(status: Any) -> str:
+    return STATUS_WORDS.get(status, str(status or "").replace("_", " "))
+
+
+def hint_steps(hint: str) -> List[str]:
+    """A hint one step per line: it is cut at "; " and before ", then " (that line starts with "then")."""
+    steps: List[str] = []
+    for part in (hint or "").split("; "):
+        pieces = part.split(", then ")
+        steps += [pieces[0]] + ["then " + p for p in pieces[1:]]
+    return [s for s in steps if s.strip()]
+
+
+def next_lines(hint: str, lead: str) -> List[str]:
+    """``<lead>next: <step>`` and the further steps under it (one step per line), for a listing to print
+    through ui.wrap."""
+    return [lead + ("next: " if i == 0 else " " * 6) + s for i, s in enumerate(hint_steps(hint))]
+
+
 def setup_hint(model: Dict[str, Any]) -> str:
-    return ("set up an ML environment (mace mlip setup prints how), then record it: "
+    return ("set up an ML environment: mace mlip install; or record one you made: "
             "mace mlip setup --python DIR/bin/python" +
             (f"; then mace mlip fetch {model['id']}" if "url" in (model.get("weights") or {}) else ""))
 
@@ -861,7 +887,3 @@ def mlip_status(model: Dict[str, Any], recheck: bool = False, timeout: float = P
         return {**base, "status": ws["status"], "reason": ws["reason"],
                 "hint": f"mace mlip fetch {model['id']}"}
     return {**base, "status": "ready", "reason": "", "hint": ""}
-
-
-def python_version_ok() -> bool:
-    return sys.version_info >= (3, 8)

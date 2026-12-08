@@ -355,8 +355,8 @@ def piezo_figure(data: Dict[str, Any], shape: str = "surface", n_theta: int = 46
 
 # ------------------------------------------------------------------ equations of state
 def eos_energy(name: str, V: float, f: Dict[str, float]) -> float:
-    """E(V) in hartree of one CRYSTAL fit (V in A^3)."""
-    V0, E0, B0, Bp = f["volume_ang3"], f["energy_au"], f["bulk_modulus_gpa"], f["bulk_modulus_prime"]
+    """E(V) in hartree of one CRYSTAL fit (V in A^3; a slab's area, a chain's length: A.eos_size)."""
+    (V0, B0), E0, Bp = A.eos_size(f), f["energy_au"], f["bulk_modulus_prime"]
     k = B0 * GPA_A3_HARTREE                         # GPa -> hartree / A^3
     if name == "murnaghan":
         return E0 + k * V / Bp * ((V0 / V) ** Bp / (Bp - 1.0) + 1.0) - k * V0 / (Bp - 1.0)
@@ -375,7 +375,7 @@ def eos_energy(name: str, V: float, f: Dict[str, float]) -> float:
 
 def eos_pressure(name: str, V: float, f: Dict[str, float]) -> float:
     """P(V) = -dE/dV in GPa of one CRYSTAL fit."""
-    V0, B0, Bp = f["volume_ang3"], f["bulk_modulus_gpa"], f["bulk_modulus_prime"]
+    (V0, B0), Bp = A.eos_size(f), f["bulk_modulus_prime"]
     if name == "murnaghan":
         return B0 / Bp * ((V0 / V) ** Bp - 1.0)
     if name == "birch_murnaghan":
@@ -391,7 +391,7 @@ def eos_pressure(name: str, V: float, f: Dict[str, float]) -> float:
 
 
 def _eos_grid(eos: Dict[str, Any], n: int = 161) -> List[float]:
-    vs = [p[0] for p in eos.get("points") or []] or [f["volume_ang3"] for f in (eos.get("fits") or {}).values()]
+    vs = [p[0] for p in eos.get("points") or []] or [A.eos_size(f)[0] for f in (eos.get("fits") or {}).values()]
     lo, hi = min(vs), max(vs)
     pad = 0.02 * (hi - lo or lo)
     lo, hi = lo - pad, hi + pad
@@ -526,7 +526,7 @@ def eos_figure(data: Dict[str, Any], view: str, compare: Optional[Sequence[Tuple
     if view in ("bp", "vp"):
         for k, f in fits.items():
             P = [eos_pressure(k, v, f) for v in grid]
-            y = [eos_bulk(k, v, f) for v in grid] if view == "bp" else [v / f["volume_ang3"] for v in grid]
+            y = [eos_bulk(k, v, f) for v in grid] if view == "bp" else [v / A.eos_size(f)[0] for v in grid]
             series.append({"name": EOS_LABELS.get(k, k), "key": k, "role": "fit", "x": _round(P, 7), "y": _round(y, 7)})
         if view == "bp":
             return {"view": "bp", "title": "B(P)", "x_label": "P (GPa)", "y_label": "B (GPa)", "series": series,
@@ -628,8 +628,9 @@ def qha_figure(data: Dict[str, Any], view: str, text: Optional[str] = None) -> D
     T = q["temperature_k"]
     th = q.get("thermo") or {}
     if view == "volume":
+        # markers at the printed points: CRYSTAL prints V to four decimals (a line would draw its steps)
         return {"view": view, "title": "V(T)", "x_label": "T (K)", "y_label": "V (Å<sup>3</sup>)",
-                "series": [{"name": "V (P = 0)", "role": "curve", "x": T, "y": q["volume_ang3"]}],
+                "series": [{"name": "V (P = 0)", "role": "points", "x": T, "y": q["volume_ang3"]}],
                 "note": "Equilibrium volume of the primitive cell at zero pressure (zero-point energy included)"}
     if view == "vratio":
         v0 = q["volume_ang3"][0]
@@ -644,20 +645,24 @@ def qha_figure(data: Dict[str, Any], view: str, text: Optional[str] = None) -> D
                 "series": series, "note": f"Volume and lattice parameters relative to their values at T<sub>0</sub> = {T[0]:g} K "
                                           "(zero pressure, zero-point energy included)"}
     if view == "expansion":
-        series = [{"name": "α<sub>V</sub>", "role": "curve", "x": T, "y": q["alpha_v_per_k"]}]
+        # alpha_V from the table the database's qha_thermal_expansion_* keys come from (one rule, in the extractor)
+        from mace.codes.crystal.properties.extractor import qha_expansion
+        ex = qha_expansion(data)
+        series = [{"name": "α<sub>V</sub>", "role": "curve", "x": ex["temperature_k"], "y": ex["alpha_per_k"]}]
         lat = q.get("lattice")
         if lat:
             for g in _axis_groups(lat):
                 series.append({"name": " = ".join(f"α<sub>{ax}</sub>" for ax in g), "role": "curve", "x": lat["temperature_k"],
                                "y": lat[f"alpha_{g[0]}_per_k"], "dash": "dash"})
         return {"view": view, "title": "Thermal expansion", "x_label": "T (K)", "y_label": "α (K<sup>−1</sup>)", "series": series,
-                "exponent": True, "note": "Volume thermal expansion α<sub>V</sub> and the linear α of the conventional cell's a, b, c "
-                                          "(zero pressure; one curve per distinct axis)"}
+                "exponent": True, "note": "Volume thermal expansion α<sub>V</sub>"
+                                          + (" (CRYSTAL's Grüneisen table, as the database stores it)" if ex["source"] == "gruneisen" else "")
+                                          + " and the linear α of the conventional cell's a, b, c (zero pressure; one curve per distinct axis)"}
     if view == "bulk":
         return {"view": view, "title": "B(T)", "x_label": "T (K)", "y_label": "B (GPa)",
                 "note": "Isothermal and adiabatic bulk moduli at zero pressure",
-                "series": [{"name": "B<sub>T</sub> (isothermal)", "role": "curve", "x": T, "y": q["bulk_modulus_t_gpa"]},
-                           {"name": "B<sub>S</sub> (adiabatic)", "role": "curve", "x": T, "y": q["bulk_modulus_s_gpa"], "dash": "dash"}]}
+                "series": [{"name": "B<sub>T</sub> (isothermal)", "role": "points", "x": T, "y": q["bulk_modulus_t_gpa"]},
+                           {"name": "B<sub>S</sub> (adiabatic)", "role": "points", "hollow": True, "x": T, "y": q["bulk_modulus_s_gpa"]}]}
     if view == "gamma":
         series = []
         g = q.get("gruneisen")
@@ -768,12 +773,21 @@ def frequencies(rows: Sequence[Dict[str, Any]]) -> List[float]:
     return sorted({r["frequency_ev"] for r in rows})
 
 
-def tensor3(rows: Sequence[Dict[str, Any]], key: str) -> List[List[float]]:
-    """The symmetric 3x3 tensor of one frequency's six independent components."""
+def tensor3(rows: Sequence[Dict[str, Any]], key: str, fill: Optional[Dict[str, str]] = None) -> List[List[float]]:
+    """The symmetric 3x3 tensor of one frequency's printed components (a component not printed is 0).
+    ``fill`` (mace.elastic.tensor.cphf_fill's map, missing: source): each diagonal component CRYSTAL left out
+    as equal by symmetry takes the printed source's value of the same ``key``; a printed component is never
+    overwritten. Empty or None: the printed components only."""
     m = [[0.0] * 3 for _ in range(3)]
+    printed = {}
     for r in rows:
         i, j = "XYZ".index(r["component"][0]), "XYZ".index(r["component"][1])
         m[i][j] = m[j][i] = r[key]
+        printed[r["component"]] = r[key]
+    for missing, source in (fill or {}).items():
+        if missing not in printed and source in printed:
+            i, j = "XYZ".index(missing[0]), "XYZ".index(missing[1])
+            m[i][j] = m[j][i] = printed[source]
     return m
 
 
@@ -980,12 +994,8 @@ def deck_block(d12: Path) -> Optional[Dict[str, Any]]:
         lines = d12.read_text(errors="replace").splitlines()
     except OSError:
         return None
-    import sys
-    repo = Path(__file__).resolve().parents[2]
-    if str(repo / "Crystal_d12") not in sys.path:
-        sys.path.insert(0, str(repo / "Crystal_d12"))
     try:
-        import d12_calc_elastic as E
+        from mace.codes.crystal.d12 import d12_calc_elastic as E
     except Exception:                       # the deck tools are not importable: the output still tells
         return None
     for i, ln in enumerate(lines):
@@ -1170,15 +1180,27 @@ def document(text: str, path: Optional[Path] = None, epsilon=None) -> Dict[str, 
         rows = dielectric_spectrum(text) or de["components"]
         f0 = frequencies(rows)[0]
         first = [r for r in rows if r["frequency_ev"] == f0]
-        out["cphf"] = {"frequency_ev": f0, "epsilon": tensor3(first, "epsilon"), "alpha": tensor3(first, "alpha"),
-                       "chi1": tensor3(first, "chi1"), "n_frequencies": len(frequencies(rows))}
-        if (data.get("optics") or {}).get("principal"):
-            out["cphf"]["principal"] = data["optics"]["principal"]
+        fill = T.cphf_fill(first, de.get("principal_epsilon"))
+        if fill is not None:                   # None: a printed set MACE does not complete (no tables)
+            out["cphf"] = {"frequency_ev": f0, "epsilon": tensor3(first, "epsilon", fill),
+                           "alpha": tensor3(first, "alpha", fill), "chi1": tensor3(first, "chi1", fill),
+                           "n_frequencies": len(frequencies(rows))}
+            if (data.get("optics") or {}).get("principal"):
+                out["cphf"]["principal"] = data["optics"]["principal"]
+    if data.get("qha"):
+        # alpha_V as the database stores it: the tile shows qha_thermal_expansion_300k_per_k (None when the run stores
+        # none: the table's row nearest 300 K); the table, the export and the alpha(T) plot read the same table
+        from mace.codes.crystal.properties.extractor import qha_expansion, qha_reference_values
+        out["qha_expansion"] = {**qha_expansion(data),
+                                "value_300k": qha_reference_values(data).get("qha_thermal_expansion_300k_per_k")}
     g = (data.get("qha") or {}).get("gruneisen")
     if g:
-        # the row of CRYSTAL's Grueneisen table the database's qha_gamma_mode_300k comes from
-        from .properties import nearest_300k
+        # the row of CRYSTAL's Grueneisen table the database's qha_gamma_mode_300k comes from, and the database's
+        # qha_gamma_mode_298k (linear between the two rows around 298.15 K; None when they do not bracket it)
+        from .properties import bracket_298k, nearest_300k, _at
         out["gruneisen_300k"] = nearest_300k(g.get("temperature_k"))
+        b, _why = bracket_298k(g.get("temperature_k"))
+        out["gruneisen_298k"] = None if b is None else {"rows": [b[0], b[1]], "gamma": _at(g["gamma"], b)}
     out["born"] = born_criteria(data)
     der = data.get("derived") or {}
     if der.get("directional"):

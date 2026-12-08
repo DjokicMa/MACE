@@ -28,7 +28,8 @@ import re
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
-_SCF_END = re.compile(r"== SCF ENDED - (.*?)\s+E\(AU\)\s+(\S+)\s+CYCLES\s+(\d+)")
+# CYCLES is *** past 999 cycles (ruling A9: the count is unknown, flagged as an overflow)
+_SCF_END = re.compile(r"== SCF ENDED - (.*?)\s+E\(AU\)\s+(\S+)\s+CYCLES\s+(\d+|\*+)")
 _MULL = re.compile(r"MULLIKEN POPULATION ANALYSIS - NO\. OF ELECTRONS\s+(\S+)")
 _ATOM_ROW = re.compile(r"^\s*(\d+)\s+([A-Za-z]{1,2})\s+(\d+)\s+(-?\d+\.\d+)")
 _CONT_ROW = re.compile(r"^\s+-?\d+\.\d+(\s+-?\d+\.\d+)*\s*$")
@@ -77,11 +78,20 @@ def total_energy(text: str) -> Tuple[Optional[float], str, Optional[float], Opti
 
 
 def scf_cycles(text: str) -> Optional[int]:
-    """Number of SCF cycles on the last '== SCF ENDED' line."""
+    """Number of SCF cycles on the last '== SCF ENDED' line; None when CRYSTAL
+    printed ``CYCLES ***`` (more than 999: see ``scf_cycles_overflow``)."""
     found = None
     for found in _SCF_END.finditer(text):
         pass
-    return int(found.group(3)) if found else None
+    return int(found.group(3)) if found and found.group(3).isdigit() else None
+
+
+def scf_cycles_overflow(text: str) -> bool:
+    """True when the last '== SCF ENDED' line prints ``CYCLES ***``."""
+    found = None
+    for found in _SCF_END.finditer(text):
+        pass
+    return bool(found) and found.group(3).startswith("*")
 
 
 def header_electrons(text: str) -> Optional[int]:
@@ -283,6 +293,7 @@ class OutputSummary:
     energy: Optional[float] = None       # SCF + D3 + gCP (Ha): what formation energies use
     reason: str = ""
     cycles: Optional[int] = None
+    cycles_overflow: bool = False        # CYCLES *** (more than 999): cycles unknown
     electrons: Optional[float] = None
     header_electrons: Optional[int] = None
     spin: Optional[float] = None
@@ -307,6 +318,7 @@ def summarize(name: str, text: str) -> OutputSummary:
     mul = mulliken(text)
     spin = mulliken_spin(text)
     return OutputSummary(name=name, energy=e, reason=reason, cycles=scf_cycles(text),
+                         cycles_overflow=scf_cycles_overflow(text),
                          electrons=mul.total if mul else None,
                          header_electrons=header_electrons(text),
                          spin=spin.total if spin else None, edges=band_edges(text),

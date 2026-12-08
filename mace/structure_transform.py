@@ -226,16 +226,18 @@ def transform(payload: dict, atoms: Optional[str] = None, rotate: float = 0.0, a
                        f"({u[0]:.4f}, {u[1]:.4f}, {u[2]:.4f}) through {pname} at ({pivot[0]:.4f}, {pivot[1]:.4f}, {pivot[2]:.4f}) Å")
     if translate is not None and translate_frac is not None:
         raise TransformError("give --translate (Å) or --translate-frac, not both")
+    # after a turn the atoms are named already
+    moved = "them" if summary else f"atom {idx[0] + 1}" if len(idx) == 1 else f"{len(idx)} atoms"
     if translate is not None:
         d = np.asarray(translate, float)
         new = new + d
-        summary.append(f"moved them by ({d[0]:g}, {d[1]:g}, {d[2]:g}) Å")
+        summary.append(f"moved {moved} by ({d[0]:g}, {d[1]:g}, {d[2]:g}) Å")
     if translate_frac is not None:
         if not usable:
             raise TransformError("--translate-frac needs a cell")
         df = np.asarray(translate_frac, float)
         new = new + df @ cell
-        summary.append(f"moved them by ({df[0]:g}, {df[1]:g}, {df[2]:g}) of a, b, c")
+        summary.append(f"moved {moved} by ({df[0]:g}, {df[1]:g}, {df[2]:g}) of a, b, c")
     if not summary:
         raise TransformError("nothing to do: give --rotate/--axis and/or --translate/--translate-frac")
     out_cart = cart.copy()
@@ -296,7 +298,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     src = Path(args.input)
     if not src.is_file():
-        print(f"Error: {src}: no such file", file=sys.stderr)
+        print(f"mace transform: {args.input}: no such file", file=sys.stderr)
         return 2
     out = Path(args.output) if args.output else src.with_name(f"{src.stem}_transformed.cif")
     if out.exists() and not args.force:

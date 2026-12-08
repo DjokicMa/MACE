@@ -30,6 +30,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from mace.constants import ANGSTROM_TO_BOHR
+
 from .structure import Structure
 
 # (K-alpha1, K-alpha2, I(K-alpha2)/I(K-alpha1)); Angstrom (Hoelzer et al. 1997, ITC Vol. C)
@@ -125,6 +127,50 @@ def structure_factors(st: Structure, H: np.ndarray, d: np.ndarray, b_iso=0.0,
     return (F * F.conj()).real
 
 
+BOHR_PER_ANGSTROM = ANGSTROM_TO_BOHR             # mace/constants.py (CODATA 2018)
+
+
+def _point_rotations(st: Structure) -> List[np.ndarray]:
+    """The point group's rotations of ``st`` as Cartesian matrices (spglib), with the identity alone when
+    spglib finds none; a reciprocal vector turns with them as a Cartesian vector does."""
+    try:
+        import spglib
+        ds = spglib.get_symmetry((st.cell, st.frac, st.numbers), symprec=1e-3)
+    except Exception:       # boundary: spglib missing, or its own error on this cell: the identity alone
+        ds = None
+    if not ds:
+        return [np.eye(3)]
+    A = st.cell.T                                    # columns: the lattice vectors
+    Ainv = np.linalg.inv(A)
+    return [A @ np.asarray(R, float) @ Ainv for R in ds["rotations"]]
+
+
+def computed_factor_squares(st: Structure, H: np.ndarray, factors: Dict) -> np.ndarray:
+    """|F|^2 of each reflection H (Miller indices of ``st``'s cell) from structure factors computed by CRYSTAL
+    (XFAC, mace.codes.crystal.properties.xfac): ``factors`` = {"k_bohr": the non-equivalent reflections'
+    Cartesian reciprocal vectors (bohr^-1, as CRYSTAL prints PX PY PZ), "F": |F| of each}. A reflection takes
+    the |F| of the computed one its point group (and Friedel's law, |F(-h)| = |F(h)|) maps onto it; a reflection
+    no computed one reaches is refused, with how many are missing."""
+    k = np.asarray(factors["k_bohr"], float).reshape(-1, 3)
+    F = np.asarray(factors["F"], float)
+    orbit, value = [], []
+    for R in _point_rotations(st):
+        for sign in (1.0, -1.0):
+            orbit.append(sign * k @ R.T)
+            value.append(F)
+    orbit = np.concatenate(orbit)
+    value = np.concatenate(value)
+    g = 2 * np.pi * (H @ np.linalg.inv(st.cell).T) / BOHR_PER_ANGSTROM   # bohr^-1: g (1/Angstrom) x 0.529 Angstrom/bohr
+    # CRYSTAL prints 3 decimals: a match is within 0.002 bohr^-1, far below the spacing of reflections
+    dist = np.linalg.norm(g[:, None, :] - orbit[None, :, :], axis=2)
+    best = dist.argmin(axis=1)
+    ok = dist[np.arange(len(H)), best] <= 2e-3
+    if not ok.all():
+        raise ValueError(f"the computed structure factors hold {int(ok.sum())} of the {len(H)} reflections of the "
+                         f"range: compute more reflections (a larger |ISS|) or narrow the 2-theta range")
+    return value[best] ** 2
+
+
 def _group(two_theta: np.ndarray, tol: float = 1e-4) -> List[np.ndarray]:
     order = np.argsort(two_theta)
     groups, cur = [], [order[0]] if len(order) else []
@@ -156,10 +202,13 @@ def conventional(st: Structure, symprec: float = 1e-3) -> Structure:
 
 def reflections(st: Structure, wavelength=DEFAULT_SOURCE, two_theta_range=(5.0, 90.0), b_iso=0.0,
                 mono_2theta: float = 0.0, min_rel: float = 1e-3, lam: Optional[float] = None,
-                standardize: bool = True) -> List[Dict]:
+                standardize: bool = True, *, factors: Optional[Dict] = None) -> List[Dict]:
     """The peaks of a structure at the K-alpha1 (or the single) wavelength:
     [{two_theta, d, intensity (max 100), hkl, families, multiplicity, F2}].
-    With ``standardize`` the Miller indices refer to the conventional cell."""
+    With ``standardize`` the Miller indices refer to the conventional cell. ``factors``: structure factors
+    computed by CRYSTAL (computed_factor_squares) in place of the atomic form-factor sum; the peak positions,
+    the multiplicities (every symmetry-equivalent (h k l) of the powder ring counted once), the
+    Lorentz-polarization factor and B (|F|^2 exp(-2 B s^2), s = sin(theta)/lambda) are the same."""
     st.require_3d("Powder diffraction")
     if standardize:
         st = conventional(st)
@@ -176,7 +225,10 @@ def reflections(st: Structure, wavelength=DEFAULT_SOURCE, two_theta_range=(5.0, 
     H, d, tt = H[ok], d[ok], tt[ok]
     if not len(H):
         return []
-    F2 = structure_factors(st, H, d, b_iso)
+    if factors is None:
+        F2 = structure_factors(st, H, d, b_iso)
+    else:
+        F2 = computed_factor_squares(st, H, factors) * np.exp(-2.0 * float(b_iso) * (1.0 / (2 * d)) ** 2)
     I = F2 * lorentz_polarization(tt, mono_2theta)
     out = []
     for g in _group(tt):
@@ -244,17 +296,22 @@ def profile(peaks: Sequence[Dict], two_theta: np.ndarray, wavelength=DEFAULT_SOU
 
 
 def simulate(st: Structure, wavelength=DEFAULT_SOURCE, two_theta_range=(5.0, 90.0), step=0.02, b_iso=0.0,
-             U=0.0, V=0.0, W=0.01, eta=0.5, size_nm=None, mono_2theta=0.0, min_rel=1e-3) -> Dict:
-    """Stick list and profile of a structure."""
+             U=0.0, V=0.0, W=0.01, eta=0.5, size_nm=None, mono_2theta=0.0, min_rel=1e-3, *,
+             factors: Optional[Dict] = None) -> Dict:
+    """Stick list and profile of a structure (``factors``: CRYSTAL's computed structure factors, reflections)."""
     l1, l2, ratio, label = source(wavelength)
-    peaks = reflections(st, wavelength, two_theta_range, b_iso, mono_2theta, min_rel)
+    if factors is None:
+        peaks = reflections(st, wavelength, two_theta_range, b_iso, mono_2theta, min_rel)
+    else:
+        peaks = reflections(st, wavelength, two_theta_range, b_iso, mono_2theta, min_rel, factors=factors)
     x = np.arange(two_theta_range[0], two_theta_range[1] + step / 2, step)
     y = profile(peaks, x, wavelength, U, V, W, eta, size_nm)
     return {"source": label, "wavelength": l1, "wavelength2": l2, "ka2_ratio": ratio,
             "range": list(two_theta_range), "step": step, "peaks": peaks,
             "two_theta": x.tolist(), "intensity": y.tolist(),
             "profile": {"U": U, "V": V, "W": W, "eta": eta, "size_nm": size_nm}, "b_iso": b_iso,
-            "formula": st.formula(), "lattice": st.lattice()}
+            "formula": st.formula(), "lattice": st.lattice(),
+            **({"factors": "computed"} if factors is not None else {})}
 
 
 # ---------------------------------------------------------------------------

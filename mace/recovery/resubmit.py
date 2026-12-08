@@ -9,7 +9,9 @@ confirmed, hands each calculation to that same path:
 2. classify each output as the queue manager does
    (EnhancedCrystalQueueManager.analyze_calculation_error, which reads the
    shared table in mace.utils.crystal_errors, plus SLURM's walltime verdict);
-   every class has a handler or a "no automatic recovery: why";
+   a row of another code keeps the class its callback stored and takes its
+   code's own recovery table (mace.recovery.code_recovery); every class has a
+   handler or a "no automatic recovery: why";
 3. show a table: calculation, error class, proposed fix, retries used of the
    limit (per error type from recovery_config.yaml, and per lineage); a step
    of a paused or canceled workflow is skipped (resume it first), as the job
@@ -103,6 +105,16 @@ def _no_recovery_reason(error_type: str, message: str) -> str:
     return f"no recovery handler for {error_type}"
 
 
+def _other_code_reason(code: str) -> str:
+    """Why a row of another registered code has no automatic recovery (its code has no recovery table)."""
+    from mace import codes
+    try:
+        label = codes.entry(code).label
+    except codes.UnknownCode:
+        label = code
+    return f"no recovery table for {label} runs yet"
+
+
 def describe_fix(handler: str, cfg: Dict) -> str:
     """What a recovery handler will do, in the words of its configuration."""
     if handler == 'fixk_handler':
@@ -156,6 +168,16 @@ def script_exports(calc: Dict) -> Dict[str, str]:
         return {}
 
 
+#: ``settings_json.run_mode`` of rows no automatic recovery acts on (the recovery engine's sweep, the queue's
+#: drain): a folder build's record of a run that did not complete (``populate_completed_jobs.RECORDED``), a
+#: `mace run` (DBV-SPEC §12.1 WO-4 (2)) and a job `mace submit` recorded without --track ("submitted")
+NOT_SUBMITTED = ("recorded", "local", "submitted")
+#: the rows the hand-run ``mace recover`` takes only with ``--calc-id``: a folder build's record. A `mace run`
+#: row ("local") stays the command's, as before: its preview names the job script `mace run` wrote
+#: (``.mace_local/<name>.sh``), or says that it is gone
+COMMAND_SKIPS = ("recorded",)
+
+
 def _settings(calc: Dict) -> Dict:
     try:
         return json.loads(calc.get('settings_json') or '{}')
@@ -163,9 +185,62 @@ def _settings(calc: Dict) -> Dict:
         return {}
 
 
+def scheduler_key(env: Optional[Dict[str, str]] = None) -> str:
+    """"slurm", "pbs" or "none": the site's scheduler backend, which recover's queue read and the commands it
+    prints follow (F456-47 N2); "slurm" where it cannot be named (today's texts)."""
+    from mace.submission import site as site_mod
+    e = dict(os.environ if env is None else env)
+    try:
+        s = site_mod.load(e)
+    except site_mod.SiteConfigError:
+        s = site_mod.Site()
+    return site_mod._backend_name(s, e) or "slurm"
+
+
+def queue_command(where, script, note: str = "", dry_run: bool = True,
+                  env: Optional[Dict[str, str]] = None) -> str:
+    """The one line that queues ``script`` in ``where`` on the site's scheduler, for --dry-run and --prepare-only:
+    SLURM "cd <where> && sbatch <script>" (v1.1.6's line), PBS "qsub"; MACE's local queue has no command a user
+    types to queue a script, so the dry run says that recover would queue it and --prepare-only names the command
+    that does (mace recover, which submits a prepared recovery as it is)."""
+    q = lambda v: shlex.quote(str(v))
+    rules = {"slurm": lambda: f"cd {q(where)} && sbatch {q(script)}{note}",
+             "pbs": lambda: f"cd {q(where)} && qsub {q(script)}{note}",
+             "none": lambda: (f"mace recover would queue {q(script)} on this machine (MACE's local queue, in "
+                              f"{q(where)}){note}" if dry_run else
+                              f"cd {q(where)} && mace recover   (queues the prepared {q(script)} on this machine: "
+                              f"MACE's local queue)")}
+    return rules.get(scheduler_key(env), rules["slurm"])()
+
+
+def _backend_queue_rows(env: Optional[Dict[str, str]] = None) -> Optional[List[Dict[str, str]]]:
+    """The user's queued and running jobs from PBS's or the local queue's own list (the scheduler interface), None
+    when it cannot be read."""
+    from mace.cluster.reader import SQUEUE_FORMAT
+    from mace.queue.budget import LIVE_SLURM_STATES
+    from mace.submission import scheduler
+    e = dict(os.environ if env is None else env)
+    user = e.get('USER') or e.get('LOGNAME') or ''
+    try:
+        backend = scheduler.for_site(None, e)
+        r = subprocess.run(backend.own_jobs_argv(user, SQUEUE_FORMAT), capture_output=True, text=True, timeout=60,
+                           env=e, stdin=subprocess.DEVNULL)
+    except (scheduler.SchedulerUnavailable, OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return [{'id': str(row.get('id', '')), 'name': str(row.get('name', '')), 'state': str(row.get('state', '')),
+             'workdir': str(row.get('workdir', ''))}
+            for row in backend.parse_own_jobs(r.stdout) if str(row.get('state', '')) in LIVE_SLURM_STATES]
+
+
 def queue_rows(env: Optional[Dict[str, str]] = None) -> Optional[List[Dict[str, str]]]:
-    """The user's queued jobs ({id, name, state, workdir}), None without squeue."""
+    """The user's queued jobs ({id, name, state, workdir}), None without squeue (on PBS and the local queue: their
+    own list, through the scheduler interface)."""
     from mace.queue.slurm_ids import slurm_env
+    from mace.submission import site as site_mod
+    if not site_mod.slurm_in_use(env=env):
+        return _backend_queue_rows(env)
     user = os.environ.get('USER') or os.environ.get('LOGNAME') or ''
     try:
         r = subprocess.run(['squeue', '-h', '-u', user, '-o', '%i|%j|%T|%Z'], capture_output=True,
@@ -289,6 +364,65 @@ def _inside(path: Optional[str], folder: Path) -> bool:
         return False
 
 
+def _shown(path) -> str:
+    """A path as the user reads it: relative to the working folder when it lies in it (the shell's spelling of
+    the folder or the resolved one), else as stored."""
+    p = str(path)
+    here = os.getcwd()
+    bases = [here, os.path.realpath(here)]
+    pwd = os.environ.get('PWD')
+    if pwd and os.path.realpath(pwd) == os.path.realpath(here):
+        bases.insert(0, pwd)
+    for base in dict.fromkeys(b.rstrip(os.sep) for b in bases):
+        if p == base:
+            return "."
+        if p.startswith(base + os.sep):
+            return p[len(base) + 1:]
+    return p
+
+
+def named_refusals(dbs: List[Path], args) -> List[str]:
+    """The sentences for what --calc-id and --errors name and the databases do not hold: an id no database
+    has, an id whose row has not failed, a name that is no error class (empty when all is known)."""
+    from mace.utils import crystal_errors
+    from mace.recovery.failure_text import SENTENCES
+    from mace.recovery.recovery import ERROR_TYPE_ALIASES
+    want = list(dict.fromkeys(c.strip() for v in args.calc_id for c in v.split(',') if c.strip()))
+    errors = [x.strip() for x in (args.errors or '').split(',') if x.strip()]
+    rows, stored = {}, set()
+    for db in dbs:
+        try:
+            with contextlib.closing(sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)) as conn:
+                if want:
+                    marks = ",".join("?" * len(want))
+                    for cid, status, out in conn.execute(
+                            f"SELECT calc_id, status, output_file FROM calculations WHERE calc_id IN ({marks})",
+                            want):
+                        rows.setdefault(cid, (status, out))
+                stored |= {r[0] for r in conn.execute(
+                    "SELECT DISTINCT error_type FROM calculations WHERE error_type IS NOT NULL")}
+        except sqlite3.Error:
+            continue                       # the planner says what is wrong with this database
+    lines = []
+    names = ", ".join(_shown(db) for db in dbs)
+    for cid in want:
+        if cid not in rows:
+            lines.append(f"mace recover: no calculation '{cid}' in {names}")
+        elif rows[cid][0] != 'failed':
+            status, out = rows[cid]
+            line = f"mace recover: {cid} is {status}, not failed."
+            if status == 'completed' and out:
+                line += f" To run it again with other settings: mace next {shlex.quote(_shown(out))}."
+            lines.append(line)
+    known = set(SENTENCES) | set(ERROR_TYPE_ALIASES) | set(ERROR_TYPE_ALIASES.values()) | stored
+    known |= {c.key for c in crystal_errors.ERROR_CLASSES} | {c.error_type for c in crystal_errors.ERROR_CLASSES}
+    known |= {_class_key(t) for t in stored}
+    for name in errors:
+        if name not in known:
+            lines.append(f"mace recover: {name} is not an error class (mace recover --help lists them)")
+    return lines
+
+
 # ------------------------------------------------------------------ the plan
 class Planner:
     """Classification, fix and retry state of failed rows, read-only."""
@@ -326,6 +460,10 @@ class Planner:
         want = {c for v in self.args.calc_id for c in v.split(',') if c.strip()}
         if want:
             rows = [r for r in rows if r['calc_id'] in want]
+        else:
+            # a run a folder build recorded was never a job MACE submitted or ran: only --calc-id (the user's
+            # own act, previewed first) takes it; a `mace run` row is the command's (the sweeps skip it)
+            rows = [r for r in rows if _settings(r).get('run_mode') not in COMMAND_SKIPS]
         if self.args.dir:
             folder = Path(self.args.dir).expanduser()
             rows = [r for r in rows if _inside(r.get('work_dir') or (
@@ -338,6 +476,13 @@ class Planner:
         SLURM's walltime verdict over it, the recorded type when the output
         says nothing more."""
         from mace.recovery.recovery import canonical_error_type
+        if self.mgr._other_code(calc):
+            # another code's row: the class its own classifier gave (QE.md Q12), as the callback stored it;
+            # CRYSTAL's walltime override and error-type names are CRYSTAL's
+            if calc.get('error_type'):
+                return calc['error_type'], calc.get('error_message') or ''
+            with _quiet():
+                return self.mgr.analyze_calculation_error(calc)
         view = dict(calc)
         out = _output_of(calc)
         if out is not None:
@@ -376,13 +521,23 @@ class Planner:
 
     def plan(self, calc: Dict, queue: Optional[List[Dict[str, str]]]) -> Dict:
         error_type, message = self.classify(calc)
-        engine = self.engine_for(calc)
-        cfg = engine.config.get('error_recovery', {}).get(error_type, {})
-        handler = cfg.get('handler')
-        recoverable = (error_type in self.mgr.RECOVERABLE_ERRORS and bool(handler)
-                       and hasattr(engine, handler))
+        other = self.mgr._other_code(calc)
+        code_plan = None
+        if other:
+            # the code's own table (mace.recovery.code_recovery), never CRYSTAL's config
+            from mace.recovery import code_recovery
+            code_plan = code_recovery.plan(self.engine_for(calc), dict(calc, error_type=error_type))
+            recoverable = code_plan['handler'] is not None and (code_plan['stop'] is None or code_plan['capped'])
+            handler = code_plan['handler'] if recoverable else None
+            cfg = {'max_retries': code_plan['cap']} if code_plan['handler'] else {}
+        else:
+            engine = self.engine_for(calc)
+            cfg = engine.config.get('error_recovery', {}).get(error_type, {})
+            handler = cfg.get('handler')
+            recoverable = (error_type in self.mgr.RECOVERABLE_ERRORS and bool(handler)
+                           and hasattr(engine, handler))
         lineage = self.mgr.get_recovery_attempt_count(calc['calc_id'])
-        spent = self.mgr._error_retry_count(calc['calc_id'], error_type)
+        spent = code_plan['spent'] if code_plan else self.mgr._error_retry_count(calc['calc_id'], error_type)
         per_max = cfg.get('max_retries')
         entry = {
             'calc_id': calc['calc_id'], 'db': str(self.db_path), 'calc_type': calc.get('calc_type'),
@@ -391,11 +546,18 @@ class Planner:
             'workflow_id': _settings(calc).get('workflow_id'),
             'error_type': error_type, 'error_class': _class_key(error_type), 'message': message,
             'handler': handler if recoverable else None,
-            'fix': (describe_fix(handler, cfg) if recoverable
-                    else "no automatic recovery: " + _no_recovery_reason(error_type, message)),
+            'fix': ((code_plan['fix'] if code_plan else describe_fix(handler, cfg)) if recoverable
+                    else "no automatic recovery: " + ((code_plan['stop'] or _other_code_reason(other)) if other
+                                                      else _no_recovery_reason(error_type, message))),
             'retries': {'error': [spent, per_max], 'total': [lineage, self.args.max_recovery_attempts]},
             'ended_at': None, 'stale': False, 'blocked': None, 'held': None,
+            # why it is not resubmitted, in words (no_fix, blocked); None for a ready entry
+            'why': None,
         }
+        entry['error_text'] = error_words(entry)
+        if other:
+            entry['code'] = other
+            entry['_code_preview'] = (code_plan or {}).get('preview')
         held = workflow_hold(calc, [self.db_path.parent])
         if held:
             entry['workflow_id'] = held[0]
@@ -409,7 +571,7 @@ class Planner:
         blocked = (hold_reason(held) if held else None) or active_successor(self.db, calc) \
             or (queued_twin(calc, queue) if queue else None)
         if blocked:
-            entry['state'], entry['blocked'] = 'blocked', blocked
+            entry['state'], entry['blocked'], entry['why'] = 'blocked', blocked, blocked
             return entry
         ended = self.ended_at(calc)
         entry['ended_at'] = ended.isoformat(timespec='minutes') if ended else None
@@ -423,6 +585,23 @@ class Planner:
     def preview(self, calc: Dict, entry: Dict) -> Dict:
         """The fix applied to copies: the files it would write or change
         (with diffs) and the sbatch command, nothing touched."""
+        if entry.get('code'):
+            # another code: its handler on copies (mace.recovery.code_recovery.preview); the run directory it
+            # would delete is listed and left in place
+            got = entry.get('_code_preview') or {}
+            if not got.get('ok'):
+                return {'ok': False, 'changes': [], 'notes': [got.get('stop') or ''], 'commands': []}
+            fixed = Path(calc['input_file'])
+            target_dir, target, _template, wf = self._target(calc, fixed)
+            # the script the run was started with: mace submit's beside the input, else mace run's
+            # (.mace_local/<name>.sh); never a command naming a file that is not there
+            name = Path(target).with_suffix('.sh').name
+            script = next((s for s in (name, f".mace_local/{name}") if (Path(target_dir) / s).is_file()), None)
+            if script is None:
+                return {'ok': False, 'changes': [], 'commands': [],
+                        'notes': ["no job script beside the input; write it again with mace submit --nosubmit"]}
+            return {'ok': True, 'changes': got['changes'], 'notes': [], 'workflow_context': wf,
+                    'commands': [queue_command(target_dir, script, "   (the existing job script, reused)")]}
         engine = self.engine_for(calc)
         cfg = engine.config['error_recovery'][entry['error_type']]
         deck = Path(calc['input_file']) if calc.get('input_file') else None
@@ -513,17 +692,16 @@ class Planner:
                             'diff': f"(a copy of {Path(fixed_input).name}: the workflow folder's deck name)\n"})
         existing = Path(target).with_suffix('.sh')
         if fixed_script:
-            commands.append(f"cd {shlex.quote(str(target_dir))} && sbatch {shlex.quote(str(fixed_script))}")
+            commands.append(queue_command(target_dir, fixed_script))
         elif existing.is_file() and not self.args.overwrite_sh:
-            commands.append(f"cd {shlex.quote(str(target_dir))} && sbatch {shlex.quote(str(existing))}"
-                            "   (the existing job script, reused)")
+            commands.append(queue_command(target_dir, existing, "   (the existing job script, reused)"))
         else:
             if existing.is_file():
                 changes.append({'path': str(existing), 'kind': 'replaced', 'from': template,
                                 'diff': "(written again from the template: --overwrite-sh)\n"})
             commands.append(f"cd {shlex.quote(str(target_dir))} && bash {shlex.quote(str(template))} "
                             f"{shlex.quote(Path(target).stem)}   (writes {Path(target).stem}.sh)")
-            commands.append(f"cd {shlex.quote(str(target_dir))} && sbatch {shlex.quote(str(existing))}")
+            commands.append(queue_command(target_dir, existing))
         return {'ok': True, 'changes': changes, 'notes': notes, 'commands': commands,
                 'workflow_context': wf}
 
@@ -543,6 +721,9 @@ class Planner:
         from types import SimpleNamespace
         from mace.queue.manager import EnhancedCrystalQueueManager as M
         work = Path(calc.get('work_dir') or Path(fixed_input).parent)
+        if M._other_code(calc):
+            # another code's input is resubmitted where it is, with its existing job script
+            return work, Path(fixed_input), None, False
         exports = script_exports(calc)
         saved_env = {k: os.environ.get(k) for k in _CONTEXT_VARS}
         cwd = os.getcwd()
@@ -555,9 +736,12 @@ class Planner:
             ns.is_workflow_context = M._detect_workflow_context(ns)
             ns.script_paths = M._setup_script_paths(ns)
             ns.create_calculation_folder = lambda *a, **k: M.create_calculation_folder(ns, *a, **k)
+            # a workflow row: its branch and its step's own template, as the queue manager resubmits it
+            from mace.queue.manager import _workflow_row_target
+            branch, template = _workflow_row_target(ns, calc)
             calc_dir, target = M.submission_target(ns, Path(fixed_input), calc['calc_type'],
-                                                   calc['material_id'], work_dir=work)
-            template = M._get_submit_script_for_calc_type(ns, calc['calc_type'])
+                                                   calc['material_id'], work_dir=work, branch=branch)
+            template = template or M._get_submit_script_for_calc_type(ns, calc['calc_type'])
             return calc_dir, target, template, bool(ns.is_workflow_context)
         finally:
             os.chdir(cwd)
@@ -575,7 +759,15 @@ STATE_ACTION = {
     'limit': "skip: retry limit reached",
     'manual': "skip: needs a person",
     'blocked': "skip: {blocked}",
+    # the dry run applied the fix to copies and it changed nothing: there is nothing to resubmit
+    'no_fix': "nothing to change: not resubmitted",
 }
+
+
+def no_fix_why(preview: Dict) -> str:
+    """Why a fix that produced nothing is not resubmitted, in words (the fix's own last line when it said one)."""
+    notes = [n for n in (preview.get('notes') or []) if n.strip()]
+    return "the fix produced nothing" + (f": {notes[-1]}" if notes else "")
 
 
 def _retries(e: Dict) -> str:
@@ -585,22 +777,29 @@ def _retries(e: Dict) -> str:
     return f"{per}, total {lin}/{lin_max}"
 
 
+def error_words(e: Dict) -> str:
+    """The entry's error in readable words: its class's own (two atoms too close is one geometry_error), else its
+    type's (mace.recovery.failure_text)."""
+    from mace.recovery.failure_text import SENTENCES, sentence
+    return sentence(e['error_class'] if e.get('error_class') in SENTENCES else e.get('error_type'))
+
+
 def render_table(entries: List[Dict]) -> str:
+    """Two lines per run: its number, id and action; then the error in words with its class (what --errors
+    takes), the retries and the fix. Each line is wrapped for the terminal (a pipe gets them whole)."""
+    from mace.utils import ui
     if not entries:
         return "No failed calculations to recover."
-    rows = [("#", "Calculation", "Error", "Retries", "Proposed fix", "Action")]
+    lines = []
     for i, e in enumerate(entries, 1):
         action = STATE_ACTION[e['state']].format(ended=(e.get('ended_at') or '?').replace('T', ' '),
                                                  days=stale_days(), blocked=e.get('blocked'))
-        rows.append((str(i), e['calc_id'], f"{e['error_class']} ({e['error_type']})"
-                     if e['error_class'] != e['error_type'] else e['error_type'],
-                     _retries(e) if e['handler'] else "-", e['fix'], action))
-    widths = [max(len(r[c]) for r in rows) for c in range(4)]
-    lines = ["  ".join(r[c].ljust(widths[c]) for c in range(4)) + "  " + r[4] + "  [" + r[5] + "]"
-             for r in rows]
-    db_names = sorted({e['db'] for e in entries})
-    head = "Failed calculations in " + ", ".join(db_names) + ":"
-    return head + "\n" + "\n".join("  " + l for l in lines)
+        detail = f"{error_words(e)} ({e['error_class']})"
+        detail += f"; retries {_retries(e)}; fix: {e['fix']}" if e['handler'] else f"; {e['fix']}"
+        lines += [ui.wrap(f"  {i}  {e['calc_id']}  [{action}]"), ui.wrap(f"     {detail}")]
+    db_names = sorted({_shown(e['db']) for e in entries})
+    head = ui.wrap("Failed calculations in " + ", ".join(db_names) + ":")
+    return head + "\n" + "\n".join(lines)
 
 
 def render_summary(entries: List[Dict]) -> str:
@@ -612,6 +811,8 @@ def render_summary(entries: List[Dict]) -> str:
         parts.append(f"{count('limit')} at the retry limit")
     if count('manual'):
         parts.append(f"{count('manual')} without automatic recovery")
+    if count('no_fix'):
+        parts.append(f"{count('no_fix')} whose fix changes nothing")
     held = sum(1 for e in entries if e['state'] == 'blocked' and e.get('held'))
     if count('blocked') - held:
         parts.append(f"{count('blocked') - held} already queued or running")
@@ -632,11 +833,13 @@ def render_preview(i: int, e: Dict) -> str:
     for c in p.get('changes', []):
         verb = {'new': 'would write', 'modified': 'would change', 'replaced': 'would replace',
                 'deleted': 'would delete'}[c['kind']]
-        lines.append(f"    {verb} {c['path']}")
-        for d in (c.get('diff') or '').splitlines():
+        lines.append(f"    {verb} {_shown(c['path'])}")
+        for k, d in enumerate((c.get('diff') or '').splitlines()):
+            if k < 2 and d.startswith(("--- ", "+++ ")):  # the diff's file names, as the line above names them
+                d = d[:4] + _shown(d[4:])
             lines.append(f"      {d}")
     for cmd in p.get('commands', []):
-        lines.append(f"    would run: {cmd}")
+        lines.append(f"    {cmd}" if cmd.startswith("mace recover would ") else f"    would run: {cmd}")
     if e.get('workflow_id') and e.get('held'):
         lines.append(f"    workflow {e['workflow_id']} is {e['held']}: nothing is resubmitted until it is resumed")
     elif e.get('workflow_id'):
@@ -747,14 +950,28 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
     dbs = discover_dbs(args.db, args.dir)
     payload = {'entries': [], 'results': [], 'dry_run': bool(args.dry_run), 'stale_days': stale_days()}
     if not dbs:
-        where = args.db or (f"{args.dir}" if args.dir else "this folder")
-        print(f"No tracked database found ({where}); nothing to recover.")
+        # nothing is created here (a status 0 answer, as in 1.1.6)
+        name = os.path.basename(args.db) if args.db else "materials.db"
+        where = (os.path.dirname(args.db) if args.db else args.dir) or "this folder"
+        print(f"mace recover: no {name} in {where}; nothing to recover.")
         return 0, payload
+    refusals = named_refusals(dbs, args)
+    if refusals:
+        for line in refusals:
+            print(line, file=sys.stderr)
+        payload['error'] = " ".join(refusals)
+        return 2, payload
+    # the jobs mace submit recorded whose job left the queue without settling its row: ./materials.db or the
+    # --db given, never a workflow's database found under --dir
+    from mace.database.run_record import settle_left_queue
+    settle_left_queue(Path(args.db) if args.db else Path("materials.db"),
+                      out=(lambda line: print(line, file=sys.stderr)) if json_mode else print)
     errors = {x.strip() for x in (args.errors or '').split(',') if x.strip()}
     queue = queue_rows()
     if queue is None:
-        print("squeue is not available: the queue is checked again (and the database) before each "
-              "resubmission")
+        from mace.submission import site as site_mod
+        print(("squeue is not available" if site_mod.slurm_in_use() else "the scheduler's job list cannot be read")
+              + ": the queue is checked again (and the database) before each resubmission")
     entries, calcs = [], {}
     unreadable = 0
     for db in dbs:
@@ -780,6 +997,13 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
     clean = lambda e: {k: v for k, v in e.items() if not k.startswith('_')}
     if unreadable and unreadable == len(dbs):
         return 1, payload
+    if args.dry_run:
+        # the fix on copies first: one that produces nothing is not counted as ready (state no_fix)
+        for e in entries:
+            if e['state'] in ('ready', 'stale'):
+                e['preview'] = e['_planner'].preview(calcs[(e['db'], e['calc_id'])], e)
+                if not e['preview'].get('ok'):
+                    e['state'], e['why'] = 'no_fix', no_fix_why(e['preview'])
     print(render_table(entries))
     if not entries:
         return (1 if unreadable else 0), payload
@@ -788,9 +1012,11 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
         print()
         print("Dry run: nothing is changed or submitted.")
         for i, e in enumerate(entries, 1):
-            if e['state'] in ('ready', 'stale'):
-                e['preview'] = e['_planner'].preview(calcs[(e['db'], e['calc_id'])], e)
+            if e.get('preview') is not None:
                 print(render_preview(i, e))
+            elif e.get('code'):
+                print(f"[{i}] {e['calc_id']} - {e['fix']}\n    nothing is changed or resubmitted for it, "
+                      f"with --yes too")
         payload['entries'] = [clean(e) for e in entries]
         return 0, payload
     payload['entries'] = [clean(e) for e in entries]
@@ -818,27 +1044,28 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
         print(f"Resubmitting the first {args.max_recoveries} (--max-recoveries); "
               f"{len(chosen) - args.max_recoveries} left for the next run.")
         chosen = chosen[:args.max_recoveries]
+    from mace.utils import ui
     failures = 0
     for i, e in enumerate(chosen, 1):
         calc = calcs[(e['db'], e['calc_id'])]
-        print(f"[{i}/{len(chosen)}] {e['calc_id']}: {e['fix']}")
+        print(ui.wrap(f"  [{i}/{len(chosen)}] {e['calc_id']}: {e['fix']}")[2:])   # continued two columns in
         res = run_worker(e, calc, args)
         for line in (res.get('log') or '').splitlines():
             if line.strip():
                 print(f"    {line}")
         status = res.get('status')
         if status == 'submitted':
-            print(f"  Resubmitted: job {res.get('job_id')} ({res.get('new_calc_id')}), "
-                  f"script {res.get('job_script')}")
+            print(ui.wrap(f"  Resubmitted: job {res.get('job_id')} ({res.get('new_calc_id')}), "
+                          f"script {_shown(res.get('job_script'))}"))
         elif status == 'throttled':
             left = len(chosen) - i
-            print(f"  Not submitted: {res.get('why')}; {left} more left for a later run.")
+            print(ui.wrap(f"  Not submitted: {res.get('why')}; {left} more left for a later run."))
             payload['results'].append(dict(res, calc_id=e['calc_id'], log=None))
             break
         else:
             if status in ('failed', 'busy'):     # busy: the queue lock timed out; run again
                 failures += 1
-            print(f"  Not submitted: {res.get('why')}")
+            print(ui.wrap(f"  Not submitted: {res.get('why')}"))
         payload['results'].append(dict(res, calc_id=e['calc_id'], log=None))
     done = sum(1 for r in payload['results'] if r.get('status') == 'submitted')
     print(f"Resubmitted {done} of {len(chosen)} calculation(s).")
@@ -939,12 +1166,18 @@ def _resubmit_locked(mgr, a) -> Dict:
         conn.execute("UPDATE calculations SET error_type = ?, error_message = ? WHERE calc_id = ?",
                      (a.error_type, a.error_message or None, calc['calc_id']))
     before = {r['calc_id'] for r in mgr.db.get_calculations_by_status(material_id=calc['material_id'])}
+    # a recovery prepared earlier (--prepare-only) is submitted as it is: no new row, so it is read back
+    waiting = mgr.error_recovery_engine.unsubmitted_recovery(calc['calc_id']) if mgr.error_recovery_engine else None
     ok = mgr.attempt_error_recovery(calc, a.error_type, a.error_message,
                                     reuse_job_script=not a.overwrite_sh)
     new = [r for r in mgr.db.get_calculations_by_status(material_id=calc['material_id'])
            if r['calc_id'] not in before]
+    if not new and waiting:
+        new = [mgr.db.get_calculation(waiting['calc_id']) or {}]
     if not ok:
-        return {'status': 'failed', 'why': "the fix or the submission failed (see above)"}
+        # the fix's own stop when it produced nothing, else the submission is what failed
+        stop = getattr(mgr.error_recovery_engine, 'last_stop', None)
+        return {'status': 'failed', 'why': stop or "the fixed job could not be submitted"}
     new = new[0] if new else {}
     return {'status': 'submitted', 'new_calc_id': new.get('calc_id'), 'job_id': new.get('slurm_job_id'),
             'job_script': new.get('job_script'), 'input_file': new.get('input_file'),

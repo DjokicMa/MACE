@@ -131,11 +131,11 @@ def run_interactive(directory: str = ".") -> None:
         if action == 'all':
             for entry in present:
                 config = entry.configure(interactive=True)
-                entry.handler(by_kind[entry.kind], config, directory)
+                _draw(entry, by_kind[entry.kind], config, directory)
         else:
             entry = REGISTRY[action]
             config = entry.configure(interactive=True)
-            entry.handler(by_kind[entry.kind], config, directory)
+            _draw(entry, by_kind[entry.kind], config, directory)
 
         print("\n" + "-" * 40)
         if not yes_no_prompt("Plot something else?", "no"):
@@ -163,17 +163,18 @@ def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog='mace plotting',
         description='Plot CRYSTAL calculation outputs (bands, DOS, structures, '
-                    'cube volumetrics, FREQ vibrational modes, IR/Raman spectra, BOLTZTRA transport)',
+                    'cube volumetrics, FREQ vibrational modes, IR/Raman spectra, BOLTZTRA transport) '
+                    'and LAMMPS MD thermo',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   mace plotting                          # Interactive mode in current directory
-  mace plotting --band                   # Plot all band structures with defaults
+  mace plotting --band                   # each band structure with its DOS when one is found (--no-band-dos: bands alone)
   mace plotting --dos                    # Plot all DOS with defaults
   mace plotting --band-dos               # Each band structure with its DOS, one figure (as the GUI)
   mace plotting --phonon-band-dos x_phonon_band.f25 --partner ../PHONON_DOS/x_phonon_dos.f25
                                          # A phonon dispersion with its phonon DOS, one frequency axis
-  mace plotting --band --backend matplotlib   # the figures of MACE 1.1.5 and earlier
+  mace plotting --band --no-band-dos     # the bands alone, as MACE 1.1.5 drew them
   mace plotting --structure              # Visualize all CIF files
   mace plotting --all                    # Plot everything discovered with defaults
 
@@ -185,6 +186,10 @@ Examples:
   mace plotting --orbitals                         # HOMO and LUMO of the ORBITALS run here
   mace plotting --orbitals si_orb_00001_K000_real.molden --mo HOMO --degenerate-sum
   mace plotting --orbitals --list-orbitals         # k points, levels, self-check
+  mace plotting --coop                             # COOP and −COHP of every COOP/COHP run here
+  mace plotting --coop diamond_coop.f25 --coop-quantity cohp
+  mace plotting --map                              # the 2D maps (ECHG, POTM) of every run here
+  mace plotting --map diamond_potential.f25 --db materials.db
   mace plotting --freq mol_freq.out --list-modes
   mace plotting --freq mol_freq.out --mode 7 --gif
   mace plotting --freq mol_freq.out --all-modes
@@ -197,6 +202,8 @@ Examples:
   mace plotting --transport run.SIGMA.dat --quantity zt --kappa-lattice 1.5 --temperature 300
   mace plotting --transport run.KAPPA.dat --quantity lorenz --component all
   mace plotting --transport run.SEEBECK.dat --quantity pf --x-axis carriers
+
+  mace plotting --thermo RUN/job.log --db materials.db   # an MD run's thermo view (--format json: its numbers)
 
   mace plotting --legend MgO.cif         # element legend SVG in the GUI's palette
   mace plotting --legend runs/ --format png --dpi 600 --legend-layout grid
@@ -230,6 +237,13 @@ Examples:
         help="Plot each band structure with its run's DOS in one figure on a shared energy axis "
              "(mace gui's band + DOS view): FILE is a BAND or a DOSS file, its partner sits beside it"
     )
+    parser.add_argument(
+        '--no-band-dos',
+        dest='no_band_dos',
+        action='store_true',
+        help="Plot each band structure alone, without the DOS a band file's run has beside it or in a sibling DOSS "
+             "folder (the default draws them in one figure, as mace gui)"
+    )
     mode_group.add_argument(
         '--phonon-band-dos',
         dest='phonon_band_dos',
@@ -253,6 +267,20 @@ Examples:
         action='store_true',
         help='Plot orbitals from a CRYSTAL ORBITALS run (.molden files): choose the orbital, '
              'k point and spin; a cube is built in <job>_orbitals/ and drawn like other cubes'
+    )
+    mode_group.add_argument(
+        '--map',
+        action='store_true',
+        help='Plot the 2D maps of a run\'s fort.25 (<job>.f25): ECHG charge and spin density, POTM potential '
+             '(and its gradient), as the GUI draws them (<job>.MAP.png); a file that is not here is drawn from '
+             'the database (--db)'
+    )
+    mode_group.add_argument(
+        '--coop',
+        action='store_true',
+        help='Plot the bonding populations of a COOP/COHP run (its fort.25, <job>.f25): each interaction\'s '
+             'COOP and −COHP against E − E_F, both spins (<job>.COOP.png, <job>.COHP.png); a file that is '
+             'not here is drawn from the database (--db)'
     )
     mode_group.add_argument(
         '--freq', '--vibmodes',
@@ -280,6 +308,13 @@ Examples:
         action='store_true',
         help='Plot BOLTZTRA transport data: any of a run\'s .SEEBECK/.SIGMA/.SIGMAS/.KAPPA/.TDF.dat files, '
              'and with --quantity what the run\'s files beside it give (ZT, power factor, Lorenz number, ...)'
+    )
+    mode_group.add_argument(
+        '--thermo',
+        action='store_true',
+        help="Draw an MD run's thermo view (temperature, potential and total energy, and pressure for 3D cells "
+             "against time, with the equilibration cut and the stored averages) from materials.db, as the GUI's "
+             "Properties tab: FILE is the run's output, input or _traj.extxyz"
     )
     mode_group.add_argument(
         '--bz',
@@ -315,8 +350,9 @@ Examples:
     parser.add_argument(
         '--format',
         choices=['html', 'png', 'svg', 'pdf', 'tsv', 'csv', 'json'],
-        help='Output format: cube/FREQ html (default), png, svg, pdf; band/DOS/band-DOS png, svg, pdf or html '
-             '(default: png and svg); --legend: svg (default), png, tsv, csv or json'
+        help='Output format: cube html (default), png, svg, pdf; --freq: html or --gif; band/DOS/band-DOS png, '
+             'svg, pdf or html (default: png and svg); --structure: svg, png or pdf (default: svg and png); '
+             '--legend: svg (default), png, tsv, csv or json; --thermo: html (default), png, svg, pdf or json'
     )
 
     # Common options
@@ -330,14 +366,31 @@ Examples:
         default='.',
         help='Output directory for generated plots (band, DOS and transport: beside the data when not given)'
     )
+    parser.add_argument(
+        '--name',
+        action='append',
+        default=[],
+        metavar='FILE=NAME',
+        help='Name the figures of the input FILE NAME.<kind>.<format> (repeat for more inputs)'
+    )
+    parser.add_argument(
+        '--dry-run',
+        dest='dry_run',
+        action='store_true',
+        help='Show the figure each input would write, and draw nothing'
+    )
 
     # Plot styles (1.1.6, mace/plotting/presets.py STYLE_OPTIONS: the same names as the GUI's Style controls
     # and a folder's mace-folder.toml [plots] keys)
     from .presets import ORDER, DOS_MODES, SPIN_COLOR_CHOICES, DOS_SMOOTH_SIGMA, BAND_STYLES
     style_group = parser.add_argument_group('plot style options (band, DOS, band + DOS, gallery, spectra, cube maps)')
     style_group.add_argument('--backend', choices=['plotly', 'matplotlib'], default=None,
-                             help='Band/DOS renderer: plotly draws the GUI\'s figure (default, when plotly and kaleido '
-                                  'can export here), matplotlib the figures of MACE 1.1.5 and earlier')
+                             help='Band/DOS renderer: plotly (default: the GUI\'s figure, when plotly and kaleido '
+                                  'can export) or matplotlib')
+    style_group.add_argument('--title', metavar='TEXT', default=None,
+                             help='A title over the figure: the plotly band, DOS and band + DOS figures, cube, Raman, '
+                                  'structure and 2D map figures have none by default (--backend matplotlib band and '
+                                  'DOS figures keep theirs)')
     style_group.add_argument('--style', choices=list(ORDER), default=None,
                              help='Plot style: default, publication (Okabe-Ito after black, no grid, ticks outside), '
                                   'vesta (cube maps and isosurfaces: VESTA-like; other plots draw default), '
@@ -412,7 +465,10 @@ Examples:
     gallery_group.add_argument('--page', type=int, default=None, metavar='N',
                                help='Gallery: a set larger than --max panes is paged; draw page N (1-based, default 1)')
     gallery_group.add_argument('--db', metavar='PATH',
-                               help='Gallery: the materials.db for the captions (default: the one beside the files)')
+                               help='The materials.db for the gallery captions, the database --thermo reads and the '
+                                    'one a band, DOS or cube file that is not here is drawn from (the arrays its '
+                                    'extraction stored; default: the one beside or above the files; none: no database)')
+    gallery_group.add_argument('--db-path', dest='db', help=argparse.SUPPRESS)   # the spelling of mace database
 
     # Band options
     band_group = parser.add_argument_group('band structure options')
@@ -420,13 +476,15 @@ Examples:
         '--e-lower',
         type=float,
         default=-6.0,
-        help='Lower energy limit in eV, from the reference (default: -6, as the GUI)'
+        help='The lower end of the energy window in eV from the reference, whatever --units is '
+             '(default: -6, as the GUI)'
     )
     band_group.add_argument(
         '--e-upper',
         type=float,
         default=6.0,
-        help='Upper energy limit in eV, from the reference (default: 6, as the GUI)'
+        help='The upper end of the energy window in eV from the reference, whatever --units is '
+             '(default: 6, as the GUI)'
     )
     band_group.add_argument(
         '--energy-reference',
@@ -526,12 +584,12 @@ Examples:
         '--bond-cutoff',
         type=float,
         default=1.9,
-        help='Bond cutoff in Angstroms (default: 1.9)'
+        help='Bond cutoff in Å (default: 1.9)'
     )
     struct_group.add_argument(
         '--color-by-coord',
         action='store_true',
-        help='Color atoms by coordination number'
+        help='Color atoms by coordination number, with its legend'
     )
 
     # Element colors (structures, FREQ modes, cube atom overlays), shared with the GUI
@@ -572,15 +630,21 @@ Examples:
     cube_group.add_argument('--spin', action='store_true',
                             help='Cube: select spin density (implies --cube)')
     cube_group.add_argument('--diff', nargs=2, metavar=('A', 'B'),
-                            help='Cube difference A - B (implies --cube)')
+                            help='Cube difference A - B (implies --cube); --cube draws only the files given: the '
+                                 'deformation density is --diff X_charge_DENS.CUBE X_charge_pato_DENS.CUBE, the '
+                                 'PATO cube beside the density')
     cube_group.add_argument('--iso',
                             help='Cube isovalue(s), comma-separated (e.g. 0.001,0.01)')
     cube_group.add_argument('--view', choices=['iso', 'slice', 'slice-all'],
                             help='Cube view (default: iso)')
     cube_group.add_argument('--slice', nargs=2, metavar=('AXIS', 'POS'),
-                            help='Single 2D slice: axis (x/y/z) and integer index')
+                            help='Single 2D slice: axis (x/y/z) and integer index (the figure says its position '
+                                 'in Å)')
     cube_group.add_argument('--slice-all', metavar='AXIS',
                             help='Grid of slices along AXIS (x/y/z)')
+    cube_group.add_argument('--slices', type=int, metavar='N', default=None,
+                            help='--view slice-all: the planes drawn, evenly across the layer that holds the data '
+                                 '(default: 12)')
     cube_group.add_argument('--colorscale', help='Plotly colorscale name')
     cube_group.add_argument('--no-atoms', action='store_true', help='Cube: do not draw atoms')
     cube_group.add_argument('--bonds', action='store_true', help='Cube: draw bonds')
@@ -598,6 +662,15 @@ Examples:
 
     # Vibrational mode options ( --all-modes is deliberately NOT in mode_group,
     # so it never clashes with the top-level --all; see H5 ).
+    map_group = parser.add_argument_group('2D map options (--map)')
+    map_group.add_argument('--map-linear', action='store_true',
+                           help='2D maps: a linear color scale (default: logarithmic for a map of positive values, '
+                                'as the GUI)')
+    map_group.add_argument('--map-contours', type=int, default=None, metavar='N',
+                           help='2D maps: the number of contour levels, 2 to 60 (default 20)')
+    coop_group = parser.add_argument_group('bonding population options (--coop)')
+    coop_group.add_argument('--coop-quantity', choices=['both', 'coop', 'cohp'], default=None,
+                            help='COOP/COHP: the quantities drawn of those the run computed (default: both)')
     orb_group = parser.add_argument_group('orbital options (--orbitals; the cube options above apply too)')
     orb_group.add_argument('--mo', metavar='LIST',
                            help='Orbitals: comma-separated HOMO, LUMO, HOMO-1, LUMO+2 or MO numbers '
@@ -680,18 +753,46 @@ def main(argv: Optional[List[str]] = None) -> int:
         argv: Command-line arguments (defaults to sys.argv[1:])
 
     Returns:
-        Exit code: 0 for success; 1 if a requested kind has no files or any requested figure
-        was not drawn (each plotter goes on to the next file, outcome records the failures).
+        Exit code: 0 for success; 1 if a requested kind has no files; when a requested figure was
+        not drawn (each plotter goes on to the next file; outcome said and recorded each failure in
+        one line where it happened), 2 when nothing could be drawn and 1 when some figures were
+        drawn (S-20e); 2 for an unknown option.
     """
     outcome.reset()
     rc = _main(argv)
-    bad = outcome.failures()
-    if bad:
-        print(f"\n  {len(bad)} figure(s) not drawn:", file=sys.stderr)
-        for name, why in bad:
-            print(f"    {name}: {why}" if why else f"    {name}", file=sys.stderr)
-        return rc or 1
+    if outcome.failures():
+        return 2 if outcome.drawn() == 0 else 1
     return rc
+
+
+def _draw(entry, files, config, output) -> List[str]:
+    """Run a plotter and count the figures it wrote (outcome.drawn). --dry-run: the figures each input would
+    write (bandos_cli.figure_names), drawn by none; a kind that does not name its figures lists its inputs."""
+    from .bandos_cli import DryRun
+    if config.get('dry_run') and entry.kind not in NAMED_KINDS:
+        for f in files:
+            print(f"Would draw: {f} ({entry.label})")
+        return []
+    try:
+        made = entry.handler(files, config, output) or []
+    except DryRun:
+        return []
+    outcome.wrote(*[str(p) for p in made])
+    return made
+
+
+def _unknown_option(parser, unknown: List[str]) -> int:
+    """An option mace plotting does not have: the option, the nearest known ones, where the list is (2)."""
+    from mace.utils import ui
+    flag = next((u for u in unknown if u.startswith("-")), unknown[0]).split("=", 1)[0]
+    if not flag.startswith("-"):
+        parser.error(f"unrecognized arguments: {' '.join(unknown)}")
+    known = [o for o in parser._option_string_actions if o.startswith("--") or len(o) == 2]
+    near = ui.nearest(flag, known, n=1)
+    line = (f"mace plotting: unknown option {flag}." + (f" Did you mean {' or '.join(near)}?" if near else "")
+            + " mace plotting --help lists the options.")
+    print(ui.wrap(line, stream=sys.stderr), file=sys.stderr)
+    return 2
 
 
 def _main(argv: Optional[List[str]] = None) -> int:
@@ -704,12 +805,29 @@ def _main(argv: Optional[List[str]] = None) -> int:
     # default here; a flag on the command line still wins
     folder = _folder_defaults(parser, argv)
 
-    args = parser.parse_args(argv)
+    args, unknown = parser.parse_known_args(argv)
+    if unknown:
+        return _unknown_option(parser, unknown)
+    # a failure names its file as it was typed (outcome.failed)
+    outcome.given([*(getattr(args, 'files', None) or []), *(getattr(args, 'diff', None) or []),
+                   *([args.partner] if getattr(args, 'partner', None) else [])])
     # -o given: band/DOS figures go there (B8); without it they go beside the data, as before
     args.output_given = _fs._given(argv, '-o', '--output') or any(a.startswith('-o') and len(a) > 2 for a in argv)
+    if args.name or args.dry_run:
+        refused = _names_refused(args)
+        if refused:
+            print(f"mace plotting: {refused}", file=sys.stderr)
+            return 2
     # --phonon-band-dos is the band + DOS figure of a phonon run (its plotter, refusing electronic data)
     if getattr(args, 'phonon_band_dos', False):
         args.band_dos = True
+    # --no-band-dos: --band (or band files given alone) draws each band structure without its DOS
+    if getattr(args, 'no_band_dos', False) and not getattr(args, 'band', False) and (
+            _cube_implied(args) or not getattr(args, 'files', None)
+            or any(getattr(args, m, None) for m in ('interactive', 'dos', 'band_dos', 'structure', 'cube', 'orbitals', 'coop', 'map',
+                                                    'freq', 'ir', 'raman', 'spectra', 'transport', 'bz', 'all',
+                                                    'legend', 'gallery'))):
+        parser.error("--no-band-dos is for --band")
     if getattr(args, 'band', False) or getattr(args, 'dos', False) or getattr(args, 'band_dos', False):
         # the energy window runs from a lower to a higher energy, as the GUI requires
         # (equal limits drew a zero-height plot; inverted ones were swapped silently)
@@ -738,6 +856,10 @@ def _main(argv: Optional[List[str]] = None) -> int:
         if used:
             _fs.note(f"using {' '.join(used)} from {folder[0]} (pass the option to use another value)")
     files_pos = list(getattr(args, 'files', []) or [])
+    if getattr(args, 'db', None):
+        # a band or DOS file that is gone: the arrays this database stored at extraction (results.band_data)
+        from mace.gui import results
+        results.ARRAY_DB = args.db
 
     # the element palette for every atom drawn in this run (one loader with the GUI)
     from mace.utils import element_palettes
@@ -749,7 +871,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if getattr(args, 'legend', False):
         from .legend import run_legend
         return run_legend(args, files_pos, parser)
-    if args.format in ('tsv', 'csv', 'json'):
+    if args.format in ('tsv', 'csv') or (args.format == 'json' and not getattr(args, 'thermo', False)):
         parser.error(f'--format {args.format} is for --legend only')
 
     # H4: --diff owns exactly its two operands; extra positionals are an error.
@@ -790,7 +912,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
             files = by_kind.get(entry.kind, [])
             if not files:
                 continue
-            config = entry.configure(interactive=False)
+            config = {**entry.configure(interactive=False), **_run_keys(args)}
             if entry.accepts_energy_range:
                 config['e_lower'] = args.e_lower
                 config['e_upper'] = args.e_upper
@@ -802,7 +924,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
                 config.update(_style_config(args))
                 config.update(_size_config(args))
             print(entry.progress_tmpl.format(n=len(files)))
-            entry.handler(files, config, _output_for(entry, args))
+            _draw(entry, files, config, _output_for(entry, args))
         return 0
 
     # Explicit files with no mode flag: classify each and dispatch by kind.
@@ -812,6 +934,33 @@ def _main(argv: Optional[List[str]] = None) -> int:
     # Interactive mode (default)
     run_interactive(args.directory)
     return 0
+
+
+# the kinds whose figures bandos_cli.figure_names names (--name, --dry-run, S-64)
+NAMED_KINDS = (PlotKind.BAND, PlotKind.DOS, PlotKind.BANDDOS, PlotKind.COOP, PlotKind.MAP, PlotKind.CUBE,
+               PlotKind.FREQ, PlotKind.SPECTRA_IR, PlotKind.SPECTRA_RAMAN)
+NAMES_ARE_FOR = ("--name and --dry-run are for the figures of --band, --dos, --band-dos, --phonon-band-dos, --coop, "
+                 "--map, --cube, --bz, --freq, --ir, --raman, --spectra and --all, or FILEs of those kinds")
+
+
+def _names_refused(args) -> Optional[str]:
+    """Why --name or --dry-run cannot be used in this command (None when they can): a mode that does not name
+    its figures, the interactive mode, a --name value that is not FILE=NAME of an input (names.parse_names)."""
+    modes = ('interactive', 'structure', 'orbitals', 'transport', 'thermo', 'legend', 'gallery')
+    named = ('band', 'dos', 'band_dos', 'phonon_band_dos', 'cube', 'coop', 'map', 'freq', 'ir', 'raman', 'spectra', 'bz',
+             'all')
+    if any(getattr(args, m, None) for m in modes) or not (
+            getattr(args, 'files', None) or _cube_implied(args) or any(getattr(args, m, None) for m in named)):
+        return NAMES_ARE_FOR
+    if args.name and getattr(args, 'diff', None):
+        return "--name is not for --diff: its one figure is named <A>_minus_<B>"
+    if args.name:
+        from mace.core import names
+        try:
+            names.parse_names(args.name, list(getattr(args, 'files', None) or []))
+        except ValueError as exc:
+            return str(exc)
+    return None
 
 
 def _output_for(entry, args):
@@ -851,9 +1000,17 @@ def _filter_cube_subtype(files: List[str], args) -> List[str]:
     return [f for f in files if Path(f).name.lower().endswith(f'_{token}.cube')]
 
 
+def _run_keys(args) -> Dict[str, Any]:
+    """What every plotter is told of the command line: whether -o named the folder (the figures of two inputs
+    of one name are named apart there and recorded, S-64), --name FILE=NAME, --dry-run."""
+    return {'output_given': bool(getattr(args, 'output_given', False)),
+            'names': list(getattr(args, 'name', None) or []), 'dry_run': bool(getattr(args, 'dry_run', False))}
+
+
 def _config_for(entry, args):
-    return (entry.config_from_args(args)
-            if entry.config_from_args else entry.configure(interactive=False))
+    config = (entry.config_from_args(args)
+              if entry.config_from_args else entry.configure(interactive=False))
+    return {**config, **_run_keys(args)}
 
 
 def _dispatch_pinned(entry, args, files_pos: List[str]) -> int:
@@ -878,10 +1035,62 @@ def _dispatch_pinned(entry, args, files_pos: List[str]) -> int:
         print(entry.not_found_msg)
         return 1
 
+    if entry.kind == PlotKind.BAND:
+        files = _band_dos_first(files, args, _output_for(entry, args))
+        if not files:
+            return 0
     config = _config_for(entry, args)
     print(entry.progress_tmpl.format(n=len(files)))
-    entry.handler(files, config, _output_for(entry, args))
+    _draw(entry, files, config, _output_for(entry, args))
     return 0
+
+
+def _band_dos_first(files: List[str], args, output) -> List[str]:
+    """--band and band files given alone (round 63): each band file whose run's DOS results.partner finds
+    (beside it, in a sibling DOSS folder, ...) and results.pair_check accepts is drawn as --band-dos draws it,
+    in one figure, written where the bands figure would go; returns the files left to draw alone (all of them
+    with --no-band-dos). A refused partner: the bands alone and its reason as a warning, as mace gui."""
+    if getattr(args, 'no_band_dos', False):
+        return files
+    from mace.gui import results
+    from . import bandos_cli
+    entry = get(PlotKind.BANDDOS)
+    config = _config_for(entry, args)
+    plotly = bandos_cli.choose_backend(config.get('backend')) == 'plotly'
+    # the matplotlib band + DOS figure draws eV, the DOS total and the run's spin layout only (plot_band_dos)
+    cannot = [what for what, no in (("--units", config.get('units') not in (None, 'eV')),
+                                    ("--no-dos-total", config.get('dos_total') is False),
+                                    ("--dos-spin", config.get('spin_dos') not in (None, 'auto'))) if no]
+    paired, alone, stored = [], [], {}
+    for f in files:
+        path = Path(f).resolve()
+        band, dos = bandos_cli.pair_of(path)
+        if band == path and dos is None and not path.exists() and (results.ARRAY_DB or '').lower() != 'none':
+            # a band file that is gone, its run's DOS too: the DOS materials.db stored for the material
+            from mace.database import arrays
+            dos = stored[f] = arrays.stored_partner(path, "band", results.ARRAY_DB)
+        if band != path or dos is None:
+            alone.append(f)
+            continue
+        check = results.pair_check(band, dos)
+        if check["error"]:
+            print(f"  Warning: {check['error']}")
+            alone.append(f)
+        elif not plotly and (cannot or results.half_domain(band) == "phonon"):
+            print(f"  Note: {path.name} is drawn without {dos.name}: the matplotlib band + DOS figure cannot draw "
+                  f"{', '.join(cannot) or 'phonons'} (--backend plotly draws them in one figure)")
+            alone.append(f)
+        else:
+            paired.append(f)
+    if paired:
+        print(entry.progress_tmpl.format(n=len(paired)))
+        drawn = [f for f in paired if f not in stored]
+        if drawn:
+            _draw(entry, drawn, config, output)
+        for f in paired:
+            if f in stored:                  # its stored DOS is the other half (as --partner names one)
+                _draw(entry, [f], {**config, "partner": str(stored[f])}, output)
+    return alone
 
 
 def _dispatch_kinds(kinds, args, files_pos: List[str], empty_msg: str) -> int:
@@ -899,7 +1108,7 @@ def _dispatch_kinds(kinds, args, files_pos: List[str], empty_msg: str) -> int:
             continue
         config = _config_for(entry, args)
         print(entry.progress_tmpl.format(n=len(files)))
-        entry.handler(files, config, _output_for(entry, args))
+        _draw(entry, files, config, _output_for(entry, args))
         any_done = True
 
     if not any_done:
@@ -913,6 +1122,9 @@ def _dispatch_positional(args, files_pos: List[str]) -> int:
     groups: Dict[PlotKind, List[str]] = {}
     for f in files_pos:
         kind = detect.classify_file(f)
+        if kind is None and not Path(f).exists():
+            outcome.failed(f, "no such file")          # a missing name is a failure, not skipped (S-20e)
+            continue
         if kind is None:
             print(f"  Skipping unrecognized file: {Path(f).name} "
                   f"(force with --cube/--freq/--band/--dos/--transport)")
@@ -920,16 +1132,19 @@ def _dispatch_positional(args, files_pos: List[str]) -> int:
         groups.setdefault(kind, []).append(f)
 
     if not groups:
-        print("  No recognized plottable files.")
+        if not outcome.failures():
+            print("  No recognized plottable files.")
         return 1
 
     for entry in entries():               # registration order
         files = groups.get(entry.kind)
+        if files and entry.kind == PlotKind.BAND:
+            files = _band_dos_first(files, args, _output_for(entry, args))
         if not files:
             continue
         config = _config_for(entry, args)
         print(entry.progress_tmpl.format(n=len(files)))
-        entry.handler(files, config, _output_for(entry, args))
+        _draw(entry, files, config, _output_for(entry, args))
     return 0
 
 

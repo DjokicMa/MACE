@@ -26,6 +26,7 @@ MINUS = "−"
 # a symbol with its sub- or superscript
 SYMBOLS = {
     "E_F": "E<sub>F</sub>",
+    "HOMO": "HOMO",
     "E_vac": "E<sub>vac</sub>",
     "E_ref": "E<sub>ref</sub>",
     "E_min": "E<sub>min</sub>",
@@ -93,16 +94,17 @@ def shift_text(shift: float) -> str:
     return f" {'+' if shift > 0 else MINUS} {q} eV"
 
 
-def energy_title(ref: Optional[str], shift: float = 0.0) -> str:
+def energy_title(ref: Optional[str], shift: float = 0.0, label: Optional[str] = None) -> str:
     """The energy axis of a band or DOS plot: E − E_F, E − E_vac on the vacuum scale, and with a Fermi
-    shift s, which moves the data by −s, E − (E_F + s)."""
-    zero = SYMBOLS["E_vac"] if ref == "vacuum" else SYMBOLS["E_F"]
+    shift s, which moves the data by −s, E − (E_F + s); a molecule's (``label`` "HOMO", the payload's
+    fermi_label) E − HOMO."""
+    zero = SYMBOLS["E_vac"] if ref == "vacuum" else SYMBOLS["HOMO"] if label == "HOMO" else SYMBOLS["E_F"]
     return f"E {MINUS} ({zero}{shift_text(shift)})" if shift else f"E {MINUS} {zero}"
 
 
-def fermi_key(shift: float = 0.0) -> str:
-    """The dotted Fermi line's legend entry: E_F, or E_F + s."""
-    return f"{SYMBOLS['E_F']}{shift_text(shift)}"
+def fermi_key(shift: float = 0.0, label: Optional[str] = None) -> str:
+    """The dotted Fermi line's legend entry: E_F, or E_F + s; a molecule's HOMO."""
+    return f"{SYMBOLS['HOMO'] if label == 'HOMO' else SYMBOLS['E_F']}{shift_text(shift)}"
 
 
 # ---------------------------------------------------------------- the markup for other targets

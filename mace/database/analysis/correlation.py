@@ -7,7 +7,18 @@ Analyze correlations between material properties.
 from typing import List, Dict, Any, Tuple, Optional
 import json
 import math
+import textwrap
 from collections import defaultdict
+
+
+def _selected_rows(db, names, material_ids=None):
+    """One row per material and name (None: every stored key) by the Database
+    view's rule (mace.properties.select)."""
+    from mace.properties import select
+    from mace.utils.property_keys import canonical
+    with db._get_connection() as conn:
+        names = select.stored_names(conn, material_ids) if names is None else [canonical(n) for n in names]
+        return select.rows_for(conn, names, material_ids or None)
 
 
 class PropertyCorrelation:
@@ -23,7 +34,7 @@ class PropertyCorrelation:
         self.db = db
         
     def calculate_correlations(self, property_pairs: List[Tuple[str, str]] = None,
-                             min_samples: int = 3,
+                             min_samples: int = 5,      # S-38 (1.1.6: 3)
                              material_ids: List[str] = None) -> Dict[str, Any]:
         """
         Calculate correlations between properties.
@@ -36,13 +47,10 @@ class PropertyCorrelation:
         Returns:
             Correlation analysis results
         """
-        # Get all properties
-        all_properties = self.db.get_all_properties()
-        
-        # Filter by materials if specified
-        if material_ids:
-            material_set = set(material_ids)
-            all_properties = [p for p in all_properties if p['material_id'] in material_set]
+        # One value per material and property, as the Database view shows it
+        # (mace.properties.select)
+        names = sorted({p for pair in property_pairs for p in pair}) if property_pairs else None
+        all_properties = _selected_rows(self.db, names, material_ids)
             
         # Group properties by material
         props_by_material = defaultdict(dict)
@@ -64,20 +72,43 @@ class PropertyCorrelation:
         for mat_props in props_by_material.values():
             all_prop_names.update(mat_props.keys())
             
+        # A key with one value on every material that has it says nothing
+        # about another key; two keys of one quantity in two units always
+        # give r = 1. Both are left out, and the pairs they drop are named.
+        values_of = defaultdict(set)
+        for mat_props in props_by_material.values():
+            for name, value in mat_props.items():
+                values_of[name].add(value)
+        constant = sorted(n for n, v in values_of.items() if len(v) == 1 and
+                          sum(n in m for m in props_by_material.values()) > 1)
+        dropped = []
+
         # Determine property pairs to analyze
         if property_pairs:
-            pairs_to_analyze = property_pairs
+            pairs_to_analyze = []
+            for prop1, prop2 in property_pairs:
+                reason = self._left_out(prop1, prop2, constant)
+                if reason:
+                    dropped.append({'property_1': prop1, 'property_2': prop2, 'reason': reason})
+                else:
+                    pairs_to_analyze.append((prop1, prop2))
         else:
             # Generate all unique pairs
-            prop_list = sorted(all_prop_names)
+            prop_list = sorted(n for n in all_prop_names if n not in constant)
             pairs_to_analyze = []
             for i in range(len(prop_list)):
                 for j in range(i + 1, len(prop_list)):
-                    pairs_to_analyze.append((prop_list[i], prop_list[j]))
+                    if self._twins(prop_list[i], prop_list[j]):
+                        dropped.append({'property_1': prop_list[i], 'property_2': prop_list[j],
+                                        'reason': 'one quantity in two units'})
+                    else:
+                        pairs_to_analyze.append((prop_list[i], prop_list[j]))
                     
         # Calculate correlations
         results = {
             'correlations': [],
+            'dropped_pairs': dropped,
+            'constant_properties': constant,
             'summary': {
                 'total_materials': len(props_by_material),
                 'total_properties': len(all_prop_names),
@@ -97,8 +128,12 @@ class PropertyCorrelation:
                     y_values.append(mat_props[prop2])
                     materials.append(mat_id)
                     
-            # Skip if not enough samples
+            # Skip if not enough samples (a pair the user named is named back)
             if len(x_values) < min_samples:
+                if property_pairs:
+                    dropped.append({'property_1': prop1, 'property_2': prop2,
+                                    'reason': f"too few materials with both ({len(x_values)}; "
+                                              f"at least {min_samples} needed)"})
                 continue
                 
             # Calculate correlation
@@ -130,6 +165,23 @@ class PropertyCorrelation:
         self._add_summary_stats(results)
         
         return results
+        
+    @staticmethod
+    def _twins(prop1: str, prop2: str) -> bool:
+        """Two keys of one quantity stored in two units (total_energy_au and
+        total_energy_ev): the Properties tab's own rule (mace.properties.units)."""
+        from mace.properties.units import same_as
+        a, b = same_as(prop1) or prop1, same_as(prop2) or prop2
+        return prop1 != prop2 and a == b
+
+    def _left_out(self, prop1: str, prop2: str, constant: List[str]) -> Optional[str]:
+        """Why a pair is not correlated (None: it is)."""
+        if self._twins(prop1, prop2):
+            return 'one quantity in two units'
+        for name in (prop1, prop2):
+            if name in constant:
+                return f"{name} has one value on every material"
+        return None
         
     def _pearson_correlation(self, x: List[float], y: List[float]) -> float:
         """Calculate Pearson correlation coefficient."""
@@ -277,6 +329,23 @@ class PropertyCorrelation:
         lines.append(f"Property pairs analyzed: {results['summary']['pairs_analyzed']}")
         lines.append("")
         
+        # What was left out, and why
+        dropped = results.get('dropped_pairs', [])
+        constant = results.get('constant_properties', [])
+        if dropped or constant:
+            lines.append("=== Left Out ===")
+            for d in dropped[:10]:
+                lines.append(f"  {d['property_1']} vs {d['property_2']}: {d['reason']}")
+            if len(dropped) > 10:
+                lines.append(f"  ... and {len(dropped) - 10} more pairs")
+            if constant:
+                shown = ", ".join(constant[:10])
+                more = f", and {len(constant) - 10} more" if len(constant) > 10 else ""
+                lines.append("  One value on every material (their pairs are left out):")
+                lines.extend(textwrap.wrap(shown + more, 79, initial_indent="    ", subsequent_indent="    ",
+                                           break_on_hyphens=False))
+            lines.append("")
+
         # Strong correlations summary
         strong = results['summary']['strong_correlations']
         if strong:
@@ -341,13 +410,8 @@ class PropertyCorrelation:
         """
         from mace.utils.property_keys import canonical  # a 1.1.6 rename: its current name
         property_1, property_2 = canonical(property_1), canonical(property_2)
-        # Get properties
-        all_properties = self.db.get_all_properties()
-        
-        # Filter by materials if specified
-        if material_ids:
-            material_set = set(material_ids)
-            all_properties = [p for p in all_properties if p['material_id'] in material_set]
+        # One value per material and property (the Database view's rule)
+        all_properties = _selected_rows(self.db, [property_1, property_2], material_ids)
             
         # Group by material
         props_by_material = defaultdict(dict)
@@ -399,7 +463,7 @@ class PropertyCorrelation:
 
 
 def calculate_property_correlations(db, property_pairs: List[Tuple[str, str]] = None,
-                                  min_samples: int = 3,
+                                  min_samples: int = 5,      # S-38 (1.1.6: 3)
                                   output_format: str = 'report',
                                   top_n: int = 20) -> str:
     """

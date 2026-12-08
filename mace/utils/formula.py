@@ -98,6 +98,19 @@ def reduced_formula(counts: Mapping[str, int], order: str = "electronegativity")
     return format_formula(reduced, order), z
 
 
+#: the alkali and alkaline-earth metals: a formula with one of them keeps the electronegativity order ("NaHCO3")
+ALKALI_EARTH = frozenset(("Li", "Na", "K", "Rb", "Cs", "Fr", "Be", "Mg", "Ca", "Sr", "Ba", "Ra"))
+
+
+def display_reduced(counts: Mapping[str, int]) -> Tuple[str, int]:
+    """(reduced formula, Z) as the Materials list and the structure viewer show it: 1.1.6's electronegativity
+    order (LiF, SiO2, SiC, CaCO3, NaHCO3), except an organic formula (C and H, no alkali or alkaline-earth
+    metal) in Hill order (C3H4O3, CH; rounds 140, 149)."""
+    reduced, z = reduce_counts(counts)
+    organic = {"C", "H"} <= set(reduced) and not set(reduced) & ALKALI_EARTH
+    return format_formula(reduced, "hill" if organic else "electronegativity"), z
+
+
 def parse_formula(formula: str) -> Optional[Dict[str, int]]:
     """'F4Li4' (a cell formula, as materials.db stores it) -> {'F': 4, 'Li': 4}.
     None when the text is not a plain formula of known elements (brackets,

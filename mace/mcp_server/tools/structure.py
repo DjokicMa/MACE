@@ -16,89 +16,122 @@ from typing import Any, Dict, List, Optional, Tuple
 
 READ_SUFFIXES = ".cif, .d12, .out, .xyz, POSCAR/CONTCAR/.vasp, fort.34/.f34/.gui, .mol, .pdb, .gen"
 WRITE_FORMATS = {".cif": "cif", ".xyz": "extxyz", ".extxyz": "extxyz", ".vasp": "vasp", ".poscar": "vasp"}
-_PATH = {"type": "string", "description": f"structure file ({READ_SUFFIXES}), relative to the served folder"}
+_PATH = {"type": "string", "description": f"Path of the structure file ({READ_SUFFIXES}), relative to the served folder"}
+_CIF_SETTING = {"type": "string", "description": "Read as…: the setting a CIF without symmetry operators is in, "
+                "instead of the one it names (standard, a choice code such as cab or b2, origin1, origin2, hexagonal, "
+                "rhombohedral); the atoms are built again from the file's records"}
 _FRAME = {"type": "integer", "default": -1, "description": "for a CRYSTAL .out: the geometry frame (-1 = last)"}
-_OUTPUT = {"type": "string", "description": ("file to write (.cif, .xyz extended XYZ, .vasp/POSCAR); default: "
+_OUTPUT = {"type": "string", "description": ("Path of the file to write (.cif, .xyz extended XYZ, .vasp/POSCAR); default: "
                                              "<input stem>_<operation>.cif beside the input (.xyz for a "
                                              "molecule, polymer or slab)")}
 _SYMPREC = {"type": "number", "minimum": 1e-5, "maximum": 0.5, "default": 1e-3,
-            "description": "symmetry tolerance in Angstrom"}
+            "description": "symmetry tolerance in Å"}
+_VACUUM = {"type": "number", "default": 5.0, "description": (
+    "Å of empty space between atom surfaces that makes an axis non-periodic in the dimensionality hint "
+    "(the GUI's Settings > structure.dimVacuum, mace calc --vacuum-threshold)")}
 
 
 def register(reg) -> None:
     reg.tool("structure_inspect", (
-        "Read a structure file (CIF, D12, CRYSTAL output frame, XYZ, POSCAR, fort.34, ...) and report formula, "
-        "lattice, dimensionality, space group and, for small structures, every site."),
-        {"properties": {"path": _PATH, "frame": _FRAME,
+        "Read a structure file (CIF, D12, a frame of a CRYSTAL output, XYZ, POSCAR, fort.34 and more) and report its "
+        "formula, lattice, dimensionality, space group and, for a small structure, every site. Use it before setting up "
+        "a calculation or building from the structure. It writes nothing."),
+        {"properties": {"path": _PATH, "cif_setting": _CIF_SETTING, "frame": _FRAME,
                         "sites": {"type": "boolean", "description": "list every site (default: up to 500 atoms)"},
-                        "symprec": _SYMPREC},
+                        "symprec": _SYMPREC, "vacuum_threshold": _VACUUM},
          "required": ["path"]},
         title="Inspect a structure", group="structure")(structure_inspect)
 
     reg.tool("structure_supercell", (
-        "Build a supercell and write it to a file. matrix is [na, nb, nc] or a 3x3 integer matrix (rows are the "
-        "new vectors in terms of a, b, c). A slab or polymer repeats along its periodic directions only."),
-        {"properties": {"path": _PATH, "matrix": {"type": "array", "minItems": 3, "maxItems": 3,
+        "Build a supercell of a structure and write it to a new file, as mace supercell does. matrix is three repeats "
+        "or a 3x3 integer matrix whose rows are the new vectors in a, b and c. A slab or polymer repeats along its "
+        "periodic directions only (structure_vacuum also repeats across the vacuum). It asks before it overwrites a "
+        "file."),
+        {"properties": {"path": _PATH, "cif_setting": _CIF_SETTING, "matrix": {"type": "array", "minItems": 3, "maxItems": 3,
                                                   "description": "[na, nb, nc] or [[..],[..],[..]]"},
                         "frame": _FRAME, "output": _OUTPUT},
          "required": ["path", "matrix"]},
         title="Supercell", group="structure", writes=True, confirm="on_overwrite")(structure_supercell)
 
     reg.tool("structure_standardize", (
-        "Transform a 3D crystal to spglib's primitive or conventional standard cell, its Niggli-reduced cell, or "
-        "symmetrize it (refined, idealized cell at symprec), and write the result."),
-        {"properties": {"path": _PATH, "kind": {"type": "string", "enum": ["primitive", "conventional", "niggli",
-                                                                           "symmetrize"]},
+        "Write a 3D crystal in a standard cell: spglib's primitive or conventional cell, its Niggli-reduced cell, or a "
+        "symmetrized cell at symprec. With kind setting it moves a crystal or a slab into another setting, origin or "
+        "axes of its own group without changing the structure. It asks before it overwrites a file."),
+        {"properties": {"path": _PATH, "cif_setting": _CIF_SETTING, "kind": {"type": "string", "enum": ["primitive", "conventional", "niggli",
+                                                                           "symmetrize", "setting"],
+                                                                  "description": "the cell to make"},
+                        "standardize_setting": {"type": "string", "description": (
+                            "kind setting: standard, origin1, origin2, hexagonal, rhombohedral or spglib's choice "
+                            "code (cab, b2, ...); structure_inspect lists them under symmetry.settings")},
                         "symprec": _SYMPREC, "frame": _FRAME, "output": _OUTPUT},
          "required": ["path", "kind"]},
         title="Standard cell", group="structure", writes=True, confirm="on_overwrite")(structure_standardize)
 
     reg.tool("structure_slab", (
-        "Cut a slab from a 3D crystal along (hkl) with a number of atomic planes and vacuum, and write it. With "
-        "terminations_only it only lists the distinct terminations (no file)."),
-        {"properties": {"path": _PATH, "hkl": {"type": "array", "items": {"type": "integer"}, "minItems": 3,
-                                               "maxItems": 3},
-                        "layers": {"type": "integer", "minimum": 1, "maximum": 200, "default": 5},
+        "Cut a slab from a 3D crystal along (hkl) with a number of atomic planes and a vacuum, and write it. With "
+        "terminations_only it only lists the distinct terminations and writes no file. It asks before it overwrites a "
+        "file."),
+        {"properties": {"path": _PATH, "cif_setting": _CIF_SETTING, "hkl": {"type": "array", "items": {"type": "integer"}, "minItems": 3,
+                                               "maxItems": 3, "description": "Miller indices of the surface plane"},
+                        "layers": {"type": "integer", "minimum": 1, "maximum": 200, "default": 5,
+                                   "description": "number of atomic layers"},
                         "vacuum": {"type": "number", "minimum": 0, "maximum": 200, "default": 15.0,
-                                   "description": "Angstrom between periodic images along c"},
-                        "termination": {"type": "integer", "minimum": 0, "default": 0},
-                        "symmetric": {"type": "boolean", "default": False},
-                        "terminations_only": {"type": "boolean", "default": False},
+                                   "description": "Å between periodic images along c"},
+                        "termination": {"type": "integer", "minimum": 0, "default": 0, "description": (
+                            "index of the termination, from structure_slab with terminations_only")},
+                        "symmetric": {"type": "boolean", "default": False,
+                                      "description": "make the top and bottom surfaces alike"},
+                        "terminations_only": {"type": "boolean", "default": False,
+                                              "description": "only list the distinct terminations; no file is written"},
                         "frame": _FRAME, "output": _OUTPUT},
          "required": ["path", "hkl"]},
         title="Slab", group="structure", writes=True, confirm="on_overwrite")(structure_slab)
 
     reg.tool("structure_clean", (
-        "Clean/pre-optimize a geometry with `mace preopt` (springs, gfnff, xtb tiers, mlip:<id>, auto) and write "
-        "<stem>_preopt.cif and its provenance JSON. Reads .cif and .d12. The result is a starting geometry, "
-        "not a result: run a CRYSTAL OPT from it."),
-        {"properties": {"path": {"type": "string", "description": "a .cif or .d12"},
+        "Pre-optimize a geometry with mace preopt (springs, GFN-FF, xTB tiers, an ML potential, or auto) and write "
+        "<stem>_preopt.cif with its provenance file. It reads CIF and D12 files; mlip_models lists the ML potentials. "
+        "The result is a starting geometry, not a result: run a CRYSTAL OPT from it. It asks before it overwrites a "
+        "file."),
+        {"properties": {"path": {"type": "string", "description": "Path of a .cif or .d12"},
                         "method": {"type": "string", "default": "springs",
                                    "description": "springs, gfnff, auto, or mlip:<model id> (see mlip_models)"},
-                        "relax_cell": {"type": "boolean", "default": False},
-                        "keep_symmetry": {"type": "boolean", "default": True},
+                        "relax_cell": {"type": "boolean", "default": False,
+                                       "description": "relax the cell as well as the atoms"},
+                        "keep_symmetry": {"type": "boolean", "default": True,
+                                          "description": "keep the space group while relaxing"},
                         "symprec": _SYMPREC,
-                        "charge": {"type": "integer"},
+                        "charge": {"type": "integer", "description": "the total charge (GFN-FF/xTB tiers)"},
                         "uhf": {"type": "integer", "minimum": 0, "default": 0,
                                 "description": "unpaired electrons (GFN-FF/xTB tiers)"},
-                        "steps": {"type": "integer", "minimum": 1, "maximum": 100000},
+                        "steps": {"type": "integer", "minimum": 1, "maximum": 100000,
+                                  "description": "the largest number of optimizer steps"},
                         "time_limit": {"type": "number", "minimum": 1, "maximum": 3600,
                                        "description": "seconds"},
-                        "threads": {"type": "integer", "minimum": 1, "maximum": 16},
-                        "output_dir": {"type": "string", "description": "default: the input's folder"}},
+                        "threads": {"type": "integer", "minimum": 1, "maximum": 16,
+                                    "description": "number of threads the relaxation uses"},
+                        "output_dir": {"type": "string",
+                                       "description": "Path of the folder to write to (default: the input's folder)"}},
          "required": ["path"]},
         title="Clean geometry", group="structure", writes=True, confirm="on_overwrite")(structure_clean)
 
     reg.tool("mlip_models", (
-        "The ML interatomic potentials `mace preopt` can use (mlip:<id>), their licenses and whether they are "
-        "ready on this machine."),
+        "List the ML interatomic potentials mace preopt and structure_clean can use, with their licenses and whether "
+        "each is ready on this machine. An academic-only model is marked as such. It installs and downloads nothing."),
         {"properties": {}}, title="ML potentials", group="structure")(mlip_models)
 
 
 # ---------------------------------------------------------------- helpers
-def read(ctx, path: str, frame: int = -1) -> Tuple[Path, Dict[str, Any]]:
+def read(ctx, path: str, frame: int = -1, cif_setting: Optional[str] = None) -> Tuple[Path, Dict[str, Any]]:
+    """The structure of ``path``; ``cif_setting`` (Read as…): the setting a CIF without symmetry operators is
+    in (mace.utils.read_as), refused for any other file with the sentence every route gives."""
     p = ctx.path(path, kind="file")
     from mace.gui import structures as S
+    if cif_setting not in (None, ""):
+        from mace.utils import read_as
+        if p.suffix.lower() not in (".cif", ".mcif"):
+            raise ValueError(read_as.FROM_A_RUN.format(what=p.name) if p.suffix.lower() in (".out", ".pwo", ".log")
+                             else read_as.NOT_A_CIF.format(name=p.name))
+        return p, S.read_cif(p, setting=str(cif_setting))
     return p, S.read_structure(p, int(frame))
 
 
@@ -200,7 +233,7 @@ def _need_3d(d: Dict[str, Any], what: str) -> None:
 
 # ---------------------------------------------------------------- handlers
 def structure_inspect(ctx, args):
-    p, d = read(ctx, args["path"], args.get("frame", -1))
+    p, d = read(ctx, args["path"], args.get("frame", -1), args.get("cif_setting"))
     symprec = args.get("symprec")
     if symprec is not None and abs(float(symprec) - 1e-3) > 1e-12:
         from mace.gui import structures as S
@@ -208,9 +241,17 @@ def structure_inspect(ctx, args):
         d["symmetry"] = S.symmetry(np.asarray(d["cell"], float), np.asarray(d["frac"], float),
                                    [int(z) for z in d["numbers"]], tuple(d["pbc"]), symprec=float(symprec))
     out = summary(d, ctx, p, args.get("sites"))
+    vacuum = args.get("vacuum_threshold")
+    if vacuum is not None:
+        from mace.core.dimensionality import detect
+        try:      # detect's own check of the value (mace calc --vacuum-threshold's)
+            detect(((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), [], [], float(vacuum))
+        except ValueError as exc:
+            raise ValueError(f"vacuum_threshold: {exc}")
     try:
         from mace.gui.structures import dimensionality_hint
-        hint = dimensionality_hint(d["cell"], _np().asarray(d["cart"], float), tuple(d["pbc"]))
+        hint = dimensionality_hint(d["cell"], _np().asarray(d["cart"], float), tuple(d["pbc"]),
+                                   None if vacuum is None else float(vacuum), numbers=d["numbers"])
         if hint:
             out["dimensionality_hint"] = hint
     except Exception:
@@ -230,7 +271,7 @@ def _matrix(raw) -> List[List[int]]:
 
 
 def structure_supercell(ctx, args):
-    p, d = read(ctx, args["path"], args.get("frame", -1))
+    p, d = read(ctx, args["path"], args.get("frame", -1), args.get("cif_setting"))
     m = _matrix(args["matrix"])
     from mace.gui import builders
     cell, frac, numbers, pbc = _arrays(d)
@@ -241,13 +282,17 @@ def structure_supercell(ctx, args):
 
 
 def structure_standardize(ctx, args):
-    p, d = read(ctx, args["path"], args.get("frame", -1))
+    p, d = read(ctx, args["path"], args.get("frame", -1), args.get("cif_setting"))
     kind = args["kind"]
-    _need_3d(d, "a standard cell")
+    if kind != "setting" or tuple(bool(x) for x in d.get("pbc") or ()) != (True, True, False):
+        _need_3d(d, "a standard cell")
     from mace.gui import builders
     cell, frac, numbers, pbc = _arrays(d)
     symprec = float(args.get("symprec") or 1e-3)
-    if kind == "symmetrize":
+    if kind == "setting":
+        built = builders.standardize(ctx=ctx, cell=cell, frac=frac, numbers=numbers, pbc=pbc, kind=kind,
+                                     symprec=symprec, setting=args.get("standardize_setting") or "standard")
+    elif kind == "symmetrize":
         built = builders.symmetrize(ctx=ctx, cell=cell, frac=frac, numbers=numbers, pbc=pbc, symprec=symprec)
     else:
         built = builders.standardize(ctx=ctx, cell=cell, frac=frac, numbers=numbers, pbc=pbc, kind=kind,
@@ -256,7 +301,7 @@ def structure_standardize(ctx, args):
 
 
 def structure_slab(ctx, args):
-    p, d = read(ctx, args["path"], args.get("frame", -1))
+    p, d = read(ctx, args["path"], args.get("frame", -1), args.get("cif_setting"))
     _need_3d(d, "a slab cut")
     from mace.gui import builders
     cell, frac, numbers, pbc = _arrays(d)
@@ -280,6 +325,8 @@ def structure_clean(ctx, args):
     p = ctx.path(args["path"], kind="file")
     if p.suffix.lower() not in (".cif", ".d12"):
         raise ValueError(f"{p.name}: mace preopt reads .cif and .d12 files")
+    from mace.preopt.core import method_kind
+    method_kind(str(args.get("method") or "springs"))      # mace preopt's own refusal, before any replace preview
     outdir = ctx.path(args["output_dir"], must_exist=False) if args.get("output_dir") else p.parent
     if ctx.config.read_only:
         raise ValueError("the server runs with --read-only")

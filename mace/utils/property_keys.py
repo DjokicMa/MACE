@@ -6,13 +6,13 @@ labels it with ``unit`` from here (it used to guess both from substrings of
 the name). A name the extractor writes that is missing here is a bug that
 tests/test_property_keys.py catches.
 
-Renamed and merged keys (MACE 1.1.6) stay readable under their old names
-for one release: ``ALIASES`` maps each old name to the one it became, and
+Renamed and merged keys (MACE 1.1.6) stay readable under their old names:
+``ALIASES`` maps each old name to the one it became, and
 the read paths (exports, ``mace database`` queries and filters, the GUI's
 Database view) look both up through :func:`query_names` and
 :func:`normalize_rows`. Values of a database built before 1.1.6 keep their
 old names until the outputs are extracted again; those rows are shown under
-the new names. The old names are dropped in MACE 1.1.7.
+the new names. The old names are still read; a note asks for the new one.
 
 Standard library only: the GUI imports it without the mace.database package.
 """
@@ -20,9 +20,6 @@ from __future__ import annotations
 
 import sys
 from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence
-
-#: how long the old names stay readable
-ALIASES_UNTIL = "1.1.7"
 
 
 class Key(NamedTuple):
@@ -36,7 +33,7 @@ CATEGORIES = (
     'lattice', 'structural', 'crystallographic', 'energy', 'electronic',
     'band_structure', 'density_of_states', 'population_analysis', 'optimization',
     'frequency', 'thermodynamics', 'transport', 'charge_potential', 'orbitals',
-    'scf_settings', 'computational', 'mechanical',
+    'scf_settings', 'computational', 'mechanical', 'dynamics', 'polarization',
 )
 
 _AXES = ('xx', 'yy', 'zz')
@@ -101,15 +98,29 @@ def _build() -> Dict[str, Key]:
     k['layer_group_number'] = Key('crystallographic', 'number', 'int',
                                   'layer group of a slab ("TWO-SIDED PLANE GROUP N." of the output)')
     k['layer_group_symbol'] = Key('crystallographic', 'category', 'text', 'layer group symbol of a slab')
+    k['point_group_number'] = Key('crystallographic', 'number', 'int',
+                                  'point group of a molecule in CRYSTAL\'s numbering, 1 to 47 ("POINT GROUP N." '
+                                  'of the output; for another code: found from the final geometry)')
+    k['point_group_symbol'] = Key('crystallographic', 'category', 'text',
+                                  'Schoenflies symbol of a molecule\'s point group (T_d); CRYSTAL prints it after '
+                                  'the Hermann-Mauguin symbol ("-43M OR TD")')
+    k['rod_group_number'] = Key('crystallographic', 'number', 'int',
+                                'rod group of a chain in CRYSTAL\'s numbering, 1 to 99 ("POLYMER GROUP N." of the '
+                                'output; for another code: found from the final geometry)')
+    k['rod_group_symbol'] = Key('crystallographic', 'category', 'text',
+                                'symbol of a chain\'s rod group, the chain along x (P 1 2/m 1); CRYSTAL prints it '
+                                'in capitals ("P 1 2/M 1")')
     k['crystal_system'] = Key('crystallographic', 'category', 'text', 'crystal system')
     k['centering_code'] = Key('crystallographic', 'code', 'text', 'centering code (CENTRING CODE)')  # british-ok: CRYSTAL's word
 
     # ----------------------------------------------------------------- energy
-    k.update(_three('total_energy', 'energy', 'TOTAL ENERGY(DFT): the SCF energy without D3 and gCP'))
-    k.update(_three('total_energy_plus_d3', 'energy', 'total energy + D3 (without gCP)'))
-    k.update(_three('total_energy_corrected', 'energy', 'total energy + D3 + gCP: the energy to compare'))
+    k.update(_three('total_energy', 'energy', 'TOTAL ENERGY(DFT): the SCF energy without D3, gCP and SRB'))
+    k.update(_three('total_energy_plus_d3', 'energy', 'total energy + D3 (without gCP and SRB)'))
+    k.update(_three('total_energy_corrected', 'energy',
+                     'the final energy, with whichever of D3, gCP and SRB the method has: the energy to compare'))
     k.update(_three('d3_dispersion_energy', 'energy', 'D3 dispersion correction'))
     k.update(_three('gcp_energy', 'energy', 'gCP correction (3c methods)'))
+    k.update(_three('srb_energy', 'energy', 'SRB correction (HF-3c, HFsol-3c)'))
     for comp, what in (('kinetic', 'kinetic energy'), ('electron_electron', 'total E-E'),
                        ('electron_nuclear', 'total E-N + N-E'), ('nuclear_nuclear', 'total N-N'),
                        ('exchange', 'exchange energy'), ('correlation', 'correlation energy')):
@@ -122,13 +133,18 @@ def _build() -> Dict[str, Key]:
     k['direct_band_gap'] = Key('electronic', 'eV', 'float', 'band_gap, when it is direct')
     k['indirect_band_gap'] = Key('electronic', 'eV', 'float', 'band_gap, when it is indirect')
     k['band_gap_type'] = Key('electronic', 'category', 'text', 'direct or indirect (of band_gap)')
-    k['alpha_band_gap'] = Key('electronic', 'eV', 'float', 'alpha-channel gap of CRYSTAL\'s summary')
-    k['beta_band_gap'] = Key('electronic', 'eV', 'float', 'beta-channel gap of CRYSTAL\'s summary')
+    k['band_gap_mesh_note'] = Key('electronic', 'category', 'text',
+                                  'the k mesh band_gap is from when a properties run restarts on its own (NEWK): '
+                                  '"from this run\'s 2 × 2 k mesh"; absent for an SCF\'s gap')
+    k['alpha_band_gap'] = Key('electronic', 'eV', 'float', 'alpha-channel gap of the run\'s summary')
+    k['beta_band_gap'] = Key('electronic', 'eV', 'float', 'beta-channel gap of the run\'s summary')
     k['spin_polarized'] = Key('electronic', 'boolean', 'bool',
                               'an unrestricted (spin-polarized) run, whatever its net spin')
     k['fermi_energy_au'] = Key('electronic', 'Hartree', 'float',
-                               'Fermi energy: the last SCF\'s, else the one a BAND or DOSS output prints; '
-                               'never CRYSTAL\'s -1.0 placeholder of a spin-locked SCF (fermi_energy_note)')
+                               'Fermi energy: the most precise one the output prints for its final geometry '
+                               '(EFERMI(AU), else an insulator\'s valence-band maximum, else the EFERMI or FERMI '
+                               'ENERGY a BAND or DOSS output prints); a molecule\'s is its HOMO; never CRYSTAL\'s '
+                               '-1.0 placeholder of a spin-locked SCF (fermi_energy_note)')
     k['fermi_energy_note'] = Key('electronic', 'category', 'text',
                                  'where fermi_energy_au is from when the .out prints CRYSTAL\'s -1.0 placeholder '
                                  '(an SCF that ended with its spins locked, SPINLOCK): derived from the bands '
@@ -247,6 +263,12 @@ def _build() -> Dict[str, Key]:
     k['num_vibrational_modes_total'] = Key('frequency', 'dimensionless', 'int', 'modes, degenerate ones counted')
     k['num_imaginary_frequencies'] = Key('frequency', 'dimensionless', 'int',
                                          'imaginary modes beyond 20 cm⁻¹, rigid-body modes left out')
+    k['num_missing_vibrations'] = Key('frequency', 'dimensionless', 'int',
+                                      'vibrations missing from a molecule\'s mode list (fewer than 3N − 6; 3N − 5 '
+                                      'for a linear one) or a chain\'s at Γ (other than 3N − 4: a vibration '
+                                      'missing, or a rigid-body motion given a frequency); stored only then')
+    k['missing_vibrations_note'] = Key('frequency', 'category', 'text',
+                                       'what is missing from the mode list and how to rerun the deck')
     k['lowest_frequency_cm'] = Key('frequency', 'cm⁻¹', 'float',
                                    'lowest vibration, the 3 (molecule: 6, linear: 5) rigid-body modes '
                                    'closest to zero left out; negative for an imaginary mode')
@@ -338,6 +360,38 @@ def _build() -> Dict[str, Key]:
     k['chargepot_grid_files'] = Key('charge_potential', 'category', 'text', 'the .CUBE files')
     k['chargepot_num_grid_files'] = Key('charge_potential', 'dimensionless', 'int', 'number of .CUBE files')
     k['chargepot_scf_total_energy_au'] = Key('charge_potential', 'Hartree', 'float', 'SCF energy the grids are of')
+    k['chargepot_density_matrix'] = Key('charge_potential', 'category', 'text',
+                                        'atomic_superposition for a PATO run (the density of the non-interacting '
+                                        'atoms on the same grid); absent for the SCF density')
+
+    # ---------------------------------------------- bonding populations (COOP/COHP)
+    k['bonding_populations'] = Key('population_analysis', 'JSON', 'json',
+                                   'a COOP/COHP run: the interactions, the quantities, the energy range and each '
+                                   'interaction\'s integrals to E_F')
+    k['coop_num_interactions'] = Key('population_analysis', 'dimensionless', 'int', 'COOP/COHP interactions')
+    k['bonding_populations_note'] = Key('population_analysis', 'category', 'text',
+                                        'why a COOP/COHP run\'s curves were not read')
+
+    # ---------------------------------------------- X-ray structure factors (XFAC)
+    k['structure_factors'] = Key('crystallographic', 'JSON', 'json',
+                                 'an XFAC run: the Miller indices\' cell, each reflection\'s structure factor '
+                                 '(real and imaginary part, |F|, the reciprocal vector) and F(000)')
+    k['xfac_num_reflections'] = Key('crystallographic', 'dimensionless', 'int', 'X-ray structure factors computed')
+    k['xfac_density_matrix'] = Key('crystallographic', 'category', 'text',
+                                   'atomic_superposition for a PATO run (the factors of the non-interacting '
+                                   'atoms\' density); absent for the SCF density')
+    k['structure_factors_note'] = Key('crystallographic', 'category', 'text',
+                                      'why an XFAC run\'s structure factors were not read')
+
+    # ------------------------------------------- spontaneous polarization (SPOLBP)
+    k['spontaneous_polarization'] = Key('polarization', 'JSON', 'json',
+                                        'a SPOLBP run: the polarization and its quantum along x, y, z (C/m²), the '
+                                        'cell and both structures\' fractional coordinates')
+    k['spolbp_part'] = Key('polarization', 'category', 'text',
+                           'which run of the spontaneous polarization: POLARI (one of the two preliminary runs) or '
+                           'SPOLBP (the third, the polarization)')
+    k['spontaneous_polarization_note'] = Key('polarization', 'category', 'text',
+                                             'why a SPOLBP run\'s polarization was not read')
 
     # ----------------------------------------------------------------- orbitals
     k['orbitals'] = Key('orbitals', 'JSON', 'json', 'the ORBITALS index: files, k points, levels, HOMO/LUMO')
@@ -393,7 +447,7 @@ def _build() -> Dict[str, Key]:
     # ------------------------------------------------------------ computational
     k['calculation_type'] = Key('computational', 'category', 'text',
                                 'the run\'s type, as calculations.calc_type names it: OPT, SP, FREQ, BAND, '
-                                'DOSS, TRANSPORT, CHARGE+POTENTIAL or ORBITALS')
+                                'DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS or COOP')
     k['cpu_time_total_s'] = Key('computational', 'seconds', 'float',
                                 'TOTAL CPU TIME: the CPU time of all processes')
     # ------------------------------------------------- mechanical (1.1.6)
@@ -429,6 +483,9 @@ def _build() -> Dict[str, Key]:
             ('qha_volume_300k_ang3', 'Å³', 'float', 'QHA cell volume at the temperature nearest 300 K'),
             ('qha_bulk_modulus_300k_gpa', 'GPa', 'float', 'QHA isothermal bulk modulus near 300 K'),
             ('qha_thermal_expansion_300k_per_k', '1/K', 'float', 'QHA volumetric thermal expansion near 300 K'),
+            ('qha_volume_298k_ang3', 'Å³', 'float', 'QHA cell volume at 298.15 K (interpolated)'),
+            ('qha_bulk_modulus_298k_gpa', 'GPa', 'float', 'QHA isothermal bulk modulus at 298.15 K (interpolated)'),
+            ('qha_thermal_expansion_298k_per_k', '1/K', 'float', 'QHA volumetric thermal expansion at 298.15 K (interpolated)'),
     ):
         k[name] = Key('mechanical', unit, typ, what)
     # CPHF/KS response (a CPHF, PHOTOELA or FREQ INTCPHF run; mace.elastic.analysis)
@@ -445,6 +502,8 @@ def _build() -> Dict[str, Key]:
     k['two_component_atomic_magnetization'] = Key('electronic', 'μB', 'json', 'final (Mx, My, Mz) of each atom')
     k['wall_time_s'] = Key('computational', 'seconds', 'float', 'wall time: the last TELAPSE of the output')
     k['scf_cycles'] = Key('computational', 'cycles', 'int', 'cycles of the last SCF')
+    k['scf_cycles_overflow'] = Key('computational', 'boolean', 'bool',
+                                   'the last SCF ran more than 999 cycles (CRYSTAL prints CYCLES ***): its count is unknown')
     k['advanced_analysis_note'] = Key('computational', 'category', 'text',
                                       'why a BAND.DAT/DOSS.DAT was not analyzed')
     k['advanced_analysis_error'] = Key('computational', 'category', 'text', 'the band analysis failed')
@@ -461,7 +520,7 @@ KEYS: Dict[str, Key] = _build()
 # (mace/properties/units.py); a derived property's outputs say the same with
 # Output(extensive=..., same_as=...).
 _SCF_ENERGIES = ('total_energy', 'total_energy_plus_d3', 'total_energy_corrected', 'd3_dispersion_energy',
-                 'gcp_energy', 'kinetic_energy', 'electron_electron_energy', 'electron_nuclear_energy',
+                 'gcp_energy', 'srb_energy', 'kinetic_energy', 'electron_electron_energy', 'electron_nuclear_energy',
                  'nuclear_nuclear_energy', 'exchange_energy', 'correlation_energy')
 _THERMO_ENERGIES = ('electronic_energy', 'zero_point_energy', 'thermal_energy', 'pv_term', 'entropy_term',
                     'free_energy_correction', 'gibbs_free_energy', 'enthalpy')
@@ -513,6 +572,122 @@ def register_extra(name: str, k: Key, blob: bool = False) -> None:
         EXTRA_BLOBS.add(name)
     else:
         EXTRA_BLOBS.discard(name)
+
+
+# Quantum ESPRESSO's own keys (contracts/QE.md Q11, the rows marked "new"),
+# written by mace.codes.qe.extract; the keys QE shares with CRYSTAL are the
+# KEYS rows above. Registered here at import, so every reader knows their
+# units and categories without importing a QE module. Q11's "text" unit is
+# spelled "category" and its "count" "dimensionless", as in KEYS; the basis
+# drift is in meV per atom (its name says per atom).
+_QE_KEYS = {
+    'qe_total_magnetization_mub': Key('electronic', 'μB', 'float', 'total magnetization of the cell (pw.x XML)'),
+    'qe_absolute_magnetization_mub': Key('electronic', 'μB', 'float',
+                                         'absolute magnetization of the cell (pw.x XML)'),
+    'qe_site_magnetic_moments': Key('electronic', 'μB', 'json',
+                                    'magnetic moment of each atom, in atom order (pw.x XML site magnetization)'),
+    'qe_final_max_force_ev_per_a': Key('optimization', 'eV/Å', 'float',
+                                       'largest atomic force on the final structure (pw.x XML forces)'),
+    'qe_final_pressure_gpa': Key('optimization', 'GPa', 'float',
+                                 'final pressure (pw.x XML stress; 2D: in-plane, 1D: along the chain, per the '
+                                 "cell's length, which includes vacuum; none for 0D)"),
+    'qe_final_stress_gpa': Key('optimization', 'GPa', 'json',
+                               'final stress tensor, 3×3 (pw.x XML; 2D: in-plane components only, 1D: σxx only; '
+                               'none for 0D)'),
+    'qe_basis_drift_mev_per_atom': Key('optimization', 'meV/atom', 'float',
+                                       'energy of the final SCF of a vc-relax minus its last BFGS energy, per atom'),
+    'qe_ecutwfc_ry': Key('computational', 'Ry', 'float', 'wavefunction cutoff (input ecutwfc)'),
+    'qe_ecutrho_ry': Key('computational', 'Ry', 'float',
+                         'charge-density cutoff (input ecutrho; 4 × ecutwfc when not given)'),
+    'qe_kpoint_grid': Key('computational', 'category', 'text',
+                          'the input k points: the automatic grid and shift (six numbers), "gamma", or the kind '
+                          'and number of listed points'),
+    'qe_kpoints_irreducible': Key('computational', 'dimensionless', 'int',
+                                  'irreducible k points of the run (pw.x "number of k points")'),
+    'qe_sym_ops': Key('crystallographic', 'dimensionless', 'int', 'symmetry operations pw.x found and used'),
+    'qe_unvalidated_features': Key('computational', 'JSON', 'json',
+                                   'input features MACE reads but has not validated for Quantum ESPRESSO'),
+    'qe_notes': Key('computational', 'JSON', 'json', "the Quantum ESPRESSO reader's notes on the run"),
+    # the EXX loop of a hybrid run (PQ-B2; none for a non-hybrid)
+    'qe_exx_outer_iterations': Key('computational', 'cycles', 'int',
+                                   'outer EXX iterations of a hybrid run (pw.x "est. exchange err (dexx)" lines)'),
+    'qe_exx_dexx': Key('computational', 'Ry', 'json',
+                       'the "est. exchange err (dexx)" of each outer EXX iteration of a hybrid run'),
+    'qe_exx_est_exchange_err': Key('computational', 'Ry', 'float',
+                                   'the "est. exchange err (dexx)" of the last outer EXX iteration of a hybrid run'),
+    'qe_exx_converged': Key('computational', 'boolean', 'bool',
+                            'pw.x printed "EXX self-consistency reached" (a hybrid run)'),
+    'band_gap_note': Key('electronic', 'category', 'text',
+                         'why the band gap is stored as 0: below 0.1 meV, a numerical zero (Quantum ESPRESSO)'),
+    'alpha_band_gap_note': Key('electronic', 'category', 'text',
+                               'why the alpha band gap is stored as 0: below 0.1 meV (Quantum ESPRESSO)'),
+    'beta_band_gap_note': Key('electronic', 'category', 'text',
+                              'why the beta band gap is stored as 0: below 0.1 meV (Quantum ESPRESSO)'),
+    'qe_scf_inner_cycles': Key('computational', 'cycles', 'int',
+                               'SCF cycles of the last inner loop of a hybrid run (its SCF cycles count the outer '
+                               'EXX iterations)'),
+}
+for _name, _key in _QE_KEYS.items():
+    register_extra(_name, _key)
+
+# LAMMPS's own keys (contracts/LAMMPS.md L10, the key/unit table; LC4),
+# written by mace.codes.lammps.extract; registered here at import, as QE's
+# are, so every reader knows their units without importing a LAMMPS module.
+# Energies are per input cell (the run's supercell energy divided by its
+# copies), in LAMMPS's metal units as the reader returns them. The MD
+# averages are the ``thermo`` derived property's outputs (mace/properties/defs).
+_LAMMPS_KEYS = {
+    'ff_total_energy_ev': Key('energy', 'eV', 'float', 'force-field potential energy per input cell (LAMMPS pe)'),
+    'ff_energy_per_atom_ev': Key('energy', 'eV/atom', 'float', 'force-field potential energy per atom (LAMMPS pe)'),
+    'ff_bond_energy_ev': Key('energy', 'eV', 'float', 'force-field bond energy per input cell (LAMMPS ebond)'),
+    'ff_angle_energy_ev': Key('energy', 'eV', 'float', 'force-field angle energy per input cell (LAMMPS eangle)'),
+    'ff_torsion_energy_ev': Key('energy', 'eV', 'float',
+                                'force-field torsion energy per input cell (LAMMPS edihed)'),
+    'ff_inversion_energy_ev': Key('energy', 'eV', 'float',
+                                  'force-field inversion energy per input cell (LAMMPS eimp)'),
+    'ff_vdw_energy_ev': Key('energy', 'eV', 'float',
+                            'force-field van der Waals energy per input cell (LAMMPS evdwl)'),
+    'ff_max_force_ev_per_a': Key('optimization', 'eV/Å', 'float',
+                                 'largest atomic force of the final structure, over every simulated atom'),
+    'ff_forces_ev_per_a': Key('mechanical', 'eV/Å', 'json',
+                              'final force on each input atom (the mean over its copies), MACE frame'),
+    'ff_copy_force_spread_ev_per_a': Key('computational', 'eV/Å', 'float',
+                                         'largest distance of a copy force from the mean force of its input atom'),
+    'ff_fold_deviation_a': Key('computational', 'Å', 'float',
+                               'largest distance of a copy from its input atom when the final supercell is folded'),
+    'ff_box_relax_max_dev_bar': Key('optimization', 'bar', 'float',
+                                    'largest stress deviation from the target at the end of a box relaxation'),
+    'ff_pressure_gpa': Key('mechanical', 'GPa', 'float', 'pressure of the final structure (3D; LAMMPS press)'),
+    'ff_stress_gpa': Key('mechanical', 'GPa', 'json',
+                         'stress tensor of the final structure, 3×3, pressure sign, MACE frame (3D)'),
+    'ff_stress_2d_gpa_a': Key('mechanical', 'GPa·Å', 'json',
+                              'in-plane stress per area of the final structure, 2×2 (xx xy / xy yy), MACE frame '
+                              '(2D)'),
+    'ff_supercell': Key('computational', 'category', 'text', 'the simulated supercell "n1 n2 n3"'),
+    'ff_atom_types': Key('computational', 'JSON', 'json', 'UFF atom types and their count per input cell'),
+    'lammps_stop_criterion': Key('optimization', 'category', 'text', 'why the LAMMPS minimization stopped'),
+}
+_LAMMPS_BLOBS = ('ff_forces_ev_per_a',)          # one row per input atom: kept in property_blobs
+for _name, _key in _LAMMPS_KEYS.items():
+    register_extra(_name, _key, blob=_name in _LAMMPS_BLOBS)
+register_extra('md_thermo_series', Key('dynamics', 'JSON', 'json',
+                                       'per-frame thermo series of an MD run, the simulated system '
+                                       '(time_ps and series)'), blob=True)
+
+# The Builder's machine-learned pre-screen (screen.mlip, screen.rank, screen.dedupe): the rows of a screen
+# calculation (code "mlip"), registered here so every reader knows their units, categories and labels
+_SCREEN_KEYS = {
+    'mlip_energy_per_atom': Key('energy', 'eV/atom', 'float', 'energy per atom of the MLIP-relaxed candidate'),
+    'mlip_rank': Key('computational', 'dimensionless', 'int',
+                     "the candidate's rank by MLIP energy per atom (1 = the lowest)"),
+    'mlip_volume_change': Key('structural', '%', 'float',
+                              'cell volume change of the MLIP relaxation, in percent'),
+    'mlip_max_force': Key('optimization', 'eV/Å', 'float', 'largest atomic force after the MLIP relaxation'),
+    'screen_deduped_as': Key('computational', 'category', 'text',
+                             'the method that found the candidate a duplicate of another'),
+}
+for _name, _key in _SCREEN_KEYS.items():
+    register_extra(_name, _key)
 
 # Old name -> the name it became (MACE 1.1.6). Several old names of one new
 # one are listed in the order an old database's rows are taken in.
@@ -589,8 +764,8 @@ def canonical(name: str, warn: bool = True, out=None) -> str:
         return name
     if warn and name not in _warned:
         _warned.add(name)
-        msg = (f"note: the property {name!r} is called {new!r} since MACE 1.1.6; "
-               f"the old name is read until MACE {ALIASES_UNTIL}")
+        msg = (f"Note: the property {name!r} is called {new!r} since MACE 1.1.6; "
+               "the old name is still read; use the new one")
         (out or (lambda m: print(m, file=sys.stderr)))(msg)
     return new
 

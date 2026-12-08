@@ -12,6 +12,9 @@
   says which works, read-only (-NoNet: no ssh logins or DNS lookups); -FixConfig prints a suggested
   ~/.ssh/config block (never written). The same checks and words as mace gui connect --check.
   -UpdateRemote release|preview|latest runs mace update on the cluster first (as --update-remote).
+  -Save saves these settings as a profile in connect.toml (the profile used, else "default"; -SaveAs NAME
+  saves it as NAME), as mace gui connect --save. With no gateway and no node, run in a console, it asks
+  a few questions and saves the answers as a profile.
   -Browser app (the default) opens MACE GUI in its own window of Brave, Chrome, Chromium, Edge or
   Vivaldi (no tabs or address bar); -Browser tab, or no such browser, opens a browser tab.
 
@@ -42,7 +45,9 @@ param(
   [switch]$Check,
   [switch]$NoNet,
   [switch]$FixConfig,
-  [ValidateSet("", "release", "preview", "latest")][string]$UpdateRemote = ""
+  [ValidateSet("", "release", "preview", "latest")][string]$UpdateRemote = "",
+  [switch]$Save,
+  [string]$SaveAs = ""
 )
 
 # >>> mace-gui-connect defaults >>>
@@ -59,6 +64,10 @@ $D_SSH_OPTIONS = @()
 $D_ROOTS = @()
 $D_OPEN = $true
 # <<< mace-gui-connect defaults <<<
+# the stock defaults above: in a copy from mace gui connect --export-script,
+# the values that differ from these are that user's settings, which -Save keeps
+$S_GATEWAY = ""; $S_JUMP = ""; $S_NODE = ""; $S_HOP = "jump"; $S_DIR = ""; $S_MACE = "mace"; $S_SETUP = ""
+$S_CONDA = ""; $S_LOCAL_PORT = 8765; $S_OPEN = $true
 
 $ErrorActionPreference = "Stop"
 
@@ -190,13 +199,14 @@ function Read-Profile([string]$want) {
     }
   }
   if (-not $want) { return $p }
+  $script:ReadName = $want
   $section = ""
   $n = 0
   foreach ($raw in $lines) {
     $n++
     $line = $raw.Trim()
     if (-not $line -or $line.StartsWith("#")) { continue }
-    if ($line -match '^\[(.+)\]$') { $section = $Matches[1]; continue }
+    if ($line -match '^\[(.+)\]$') { $section = $Matches[1]; if ($section -ceq "profiles.$want") { $script:ReadFound = $true }; continue }
     if ($section -ne "profiles.$want") { continue }
     if ($line -notmatch '^([A-Za-z0-9_-]+)\s*=\s*(.*)$') {
       Write-Warning "connect.toml uses a form this script cannot read (line $n); pass the values as flags"; continue
@@ -215,7 +225,206 @@ function Read-Profile([string]$want) {
   return $p
 }
 
+$script:ReadName = ""; $script:ReadFound = $false
 $P = Read-Profile $ProfileName
+
+# ------------------------------------------------------------------ -Save and the first run (as mace gui connect)
+# The profile is written as mace gui connect --save writes it (save_profiles
+# in connect.py): basic strings escaped as _qstr, UTF-8 without a byte order
+# mark (Set-Content and Out-File in Windows PowerShell 5.1 add one, which
+# tomllib refuses), LF, a temporary file put in place with File.Replace (one
+# step on NTFS; Move-Item -Force deletes the old file first). Only the section
+# of the saved profile (and the [defaults] profile line) changes.
+$TomlHeader = @(
+  '# mace gui connect profiles (mace gui connect --help). No passwords or tokens.',
+  '# Fields: gateway (login host, e.g. "me@hpcc.example.edu" or an ~/.ssh/config Host),',
+  '# jump (bastion hosts before the gateway, comma separated), node (the dev node',
+  '# to run on; empty = the gateway itself), hop ("auto", "jump" or "nested"),',
+  '# dir (folder to serve on the node, "~/..." allowed), mace (the mace command',
+  '# there), setup (shell lines run first, e.g. "module load Python"), conda',
+  '# (an environment to activate), local_port, ssh_options (extra ssh arguments),',
+  '# open (open the browser), roots (folders Open Folder may switch to).',
+  '# slurm = true runs MACE GUI as a batch job on a compute node (mace gui --slurm),',
+  '# with slurm_time, slurm_cpus, slurm_mem, slurm_partition, slurm_account,',
+  '# slurm_qos, slurm_constraint, slurm_gpus and slurm_args (extra sbatch options).'
+)
+# PROFILE_KEYS in connect.py: the twelve this script reads, and the others
+$OwnKeys = @("gateway", "jump", "node", "hop", "dir", "mace", "setup", "conda", "local_port", "ssh_options", "open", "roots")
+$OtherKeys = @("remote_shell", "slurm", "slurm_time", "slurm_cpus", "slurm_mem", "slurm_partition", "slurm_account",
+  "slurm_qos", "slurm_constraint", "slurm_gpus", "slurm_args")
+function Toml-Str([string]$s) {
+  # _qstr in connect.py
+  $sb = New-Object System.Text.StringBuilder
+  [void]$sb.Append('"')
+  foreach ($ch in $s.ToCharArray()) {
+    $c = [int]$ch
+    if ($c -eq 92) { [void]$sb.Append('\\') }
+    elseif ($c -eq 34) { [void]$sb.Append('\"') }
+    elseif ($c -eq 10) { [void]$sb.Append('\n') }
+    elseif ($c -eq 9) { [void]$sb.Append('\t') }
+    elseif ($c -lt 32 -or $c -eq 127) { [void]$sb.Append(('\u{0:x4}' -f $c)) }
+    else { [void]$sb.Append($ch) }
+  }
+  [void]$sb.Append('"')
+  return $sb.ToString()
+}
+function Toml-List($items) { return "[" + (@($items | ForEach-Object { Toml-Str $_ }) -join ", ") + "]" }
+function Cannot-Rewrite([int]$n) {
+  Fail "connect.toml has a form this script cannot rewrite (line $n); save with mace gui connect --save" 2
+}
+function Has-P([string]$key) { return ($P.ContainsKey($key) -and ("" + $P[$key]) -ne "") }
+function Save-Profile {
+  $conf = Connect-Toml
+  $name = if ($SaveAs) { $SaveAs } elseif ($ProfileName) { $ProfileName } elseif ($script:ReadFound) { $script:ReadName } else { "default" }
+  if ($name -cnotmatch '^[A-Za-z0-9_-]+$') { Fail "profile names use letters, digits, - and _" 2 }
+  $src = if ($script:ReadFound) { $script:ReadName } else { "" }
+  # the values: flags, then the profile read, then an exported copy's own defaults
+  $new = New-Object 'System.Collections.Generic.List[string]'
+  if ($Gateway -or (Has-P "gateway") -or $D_GATEWAY -ne $S_GATEWAY) { $new.Add("gateway = " + (Toml-Str $GatewayV)) }
+  if ($Jump -or (Has-P "jump") -or $D_JUMP -ne $S_JUMP) { $new.Add("jump = " + (Toml-Str $JumpV)) }
+  if ($Node -or (Has-P "node") -or $D_NODE -ne $S_NODE) { $new.Add("node = " + (Toml-Str $NodeV)) }
+  if ($Hop -or (Has-P "hop") -or $D_HOP -ne $S_HOP) { $h = if ($HopAuto) { "auto" } else { $HopV }; $new.Add("hop = " + (Toml-Str $h)) }
+  if ($Dir -or (Has-P "dir") -or $D_DIR -ne $S_DIR) { $new.Add("dir = " + (Toml-Str $DirV)) }
+  if ($Mace -or (Has-P "mace") -or $D_MACE -ne $S_MACE) { $new.Add("mace = " + (Toml-Str $MaceV)) }
+  if ($Setup -or (Has-P "setup") -or $D_SETUP -ne $S_SETUP) { $new.Add("setup = " + (Toml-Str $SetupV)) }
+  if ($Conda -or (Has-P "conda") -or $D_CONDA -ne $S_CONDA) { $new.Add("conda = " + (Toml-Str $CondaV)) }
+  if ($LocalPort -gt 0 -or $P.ContainsKey("local_port") -or $D_LOCAL_PORT -ne $S_LOCAL_PORT) { $new.Add("local_port = $LocalPortV") }
+  if ($SshOption.Count -or $P.ContainsKey("ssh_options") -or $D_SSH_OPTIONS.Count) { $new.Add("ssh_options = " + (Toml-List $SshOptions)) }
+  if ($NoOpen -or $P.ContainsKey("open") -or $D_OPEN -ne $S_OPEN) { $new.Add("open = " + $(if ($OpenV) { "true" } else { "false" })) }
+  if ($Root.Count -or $P.ContainsKey("roots") -or $D_ROOTS.Count) { $new.Add("roots = " + (Toml-List $Roots)) }
+  # the file: kept lines lose a trailing CR, line 1 a byte order mark
+  $enc = New-Object System.Text.UTF8Encoding $false
+  $lines = New-Object 'System.Collections.Generic.List[string]'
+  if ((Test-Path -LiteralPath $conf) -and (Get-Item -LiteralPath $conf).Length -gt 0) {
+    $text = [System.IO.File]::ReadAllText($conf, $enc)
+    if ($text.EndsWith("`n")) { $text = $text.Substring(0, $text.Length - 1) }
+    foreach ($l in ($text -split "`n")) {
+      if ($l.EndsWith("`r")) { $l = $l.Substring(0, $l.Length - 1) }
+      $lines.Add($l)
+    }
+    $lines[0] = $lines[0].TrimStart([char]0xFEFF)
+  }
+  $str = '"(?:[^"\\]|\\.)*"'
+  $lineRe = '^[A-Za-z0-9_-]+\s*=\s*(?:' + $str + '|true|false|[+-]?[0-9][0-9A-Za-z_.:+-]*|\[\s*(?:' + $str +
+    '\s*(?:,\s*' + $str + '\s*)*,?\s*)?\])$'
+  $names = @(@($name, $src) | Where-Object { $_ })
+  $drop = @{}
+  $extra = New-Object 'System.Collections.Generic.List[string]'
+  $sec = ""; $tStart = -1; $tLast = -1; $defStart = -1; $defLine = -1; $defSet = $false
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    $t = $lines[$i].Trim()
+    if ($t.Contains('"""') -or $t.Contains("'''")) { Cannot-Rewrite ($i + 1) }
+    if (-not $t -or $t.StartsWith("#")) { continue }
+    if ($t.StartsWith("[")) {
+      # a table header: [profiles.NAME] and [defaults] only in their plain form
+      $norm = (($t -replace '#.*$', '') -replace '[\s"'']', '').TrimStart('[').TrimEnd(']')
+      foreach ($x in $names) {
+        if ($norm -ceq "profiles.$x" -and $t -cne "[profiles.$x]") { Cannot-Rewrite ($i + 1) }
+        if ($norm.StartsWith("profiles.$x.", [System.StringComparison]::Ordinal)) { Cannot-Rewrite ($i + 1) }
+      }
+      if ($norm -ceq "defaults" -and $t -cne "[defaults]") { Cannot-Rewrite ($i + 1) }
+      $sec = $norm
+      if ($sec -ceq "profiles.$name") { $tStart = $i; $tLast = $i }
+      if ($sec -ceq "defaults") { $defStart = $i }
+      continue
+    }
+    $k = ($t -split '=', 2)[0] -replace '[\s"'']', ''
+    # a profile or [defaults] given in another form (inline, dotted keys)
+    if ($sec -eq "" -and ($k -ceq "profiles" -or $k -ceq "defaults" -or $k.StartsWith("profiles.", [System.StringComparison]::Ordinal) -or $k.StartsWith("defaults.", [System.StringComparison]::Ordinal))) { Cannot-Rewrite ($i + 1) }
+    if ($sec -ceq "profiles") {
+      foreach ($x in $names) { if ($k -ceq $x -or $k.StartsWith("$x.", [System.StringComparison]::Ordinal)) { Cannot-Rewrite ($i + 1) } }
+    }
+    if ($sec -ceq "defaults" -and $k -ceq "profile") {
+      $defLine = $i
+      $v = ($t -split '=', 2)[1] -replace '\s', ''
+      $defSet = ($v -cne '""' -and $v -cne "''")
+    }
+    $inT = ($sec -ceq "profiles.$name")
+    $inS = ($src -and $sec -ceq "profiles.$src")
+    if ($inT -or $inS) {
+      if ($t -cnotmatch $lineRe) { Cannot-Rewrite ($i + 1) }
+      if ($OwnKeys -ccontains $k) { if ($inT) { $drop[$i] = $true } }
+      elseif (($OtherKeys -ccontains $k) -and $src -cne $name) {
+        # saved as another name: these come from the profile read
+        if ($inT) { $drop[$i] = $true }
+        if ($inS) { $extra.Add($lines[$i]) }
+      }
+      if ($inT) { $tLast = $i }
+    }
+  }
+  $setDef = (-not $defSet) -or $NewName
+  $defText = "profile = " + (Toml-Str $name)
+  $out = New-Object 'System.Collections.Generic.List[string]'
+  if ($lines.Count -eq 0) {
+    foreach ($l in $TomlHeader) { $out.Add($l) }
+    foreach ($l in @("", "[defaults]", $defText, "", "[profiles.$name]")) { $out.Add($l) }
+    foreach ($l in $extra) { $out.Add($l) }
+    foreach ($l in $new) { $out.Add($l) }
+  } else {
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+      if ($i -eq $defLine -and $setDef) { $out.Add($defText) }
+      elseif (-not $drop.ContainsKey($i)) { $out.Add($lines[$i]) }
+      if ($i -eq $defStart -and $defLine -eq -1 -and $setDef) { $out.Add($defText) }
+      if ($i -eq $tLast) { foreach ($l in $extra) { $out.Add($l) }; foreach ($l in $new) { $out.Add($l) } }
+    }
+    if ($defStart -eq -1 -and $setDef) {
+      if ($out[$out.Count - 1] -ne "") { $out.Add("") }
+      $out.Add("[defaults]"); $out.Add($defText)
+    }
+    if ($tStart -eq -1) {
+      if ($out[$out.Count - 1] -ne "") { $out.Add("") }
+      $out.Add("[profiles.$name]")
+      foreach ($l in $extra) { $out.Add($l) }
+      foreach ($l in $new) { $out.Add($l) }
+    }
+  }
+  $folder = Split-Path -Parent $conf
+  if (-not (Test-Path -LiteralPath $folder)) { $null = New-Item -ItemType Directory -Path $folder -Force }
+  $tmp = Join-Path $folder ".connect.toml.$PID.tmp"
+  try {
+    if ($env:OS -ne "Windows_NT") { [System.IO.File]::WriteAllText($tmp, ""); & chmod 600 $tmp }   # pwsh on Linux/macOS: 0600 before the values go in
+    [System.IO.File]::WriteAllText($tmp, (($out -join "`n") + "`n"), $enc)
+    # no backup file: [NullString]::Value, since a $null argument would arrive as ""
+    if (Test-Path -LiteralPath $conf) { [System.IO.File]::Replace($tmp, $conf, [NullString]::Value) } else { [System.IO.File]::Move($tmp, $conf) }
+  } catch {
+    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    Fail "could not write $conf ($($_.Exception.Message))" 2
+  }
+  [Console]::Out.WriteLine("Saved the profile $name in $conf.")
+}
+
+function Ask([string]$q) {
+  # as Python's input(): the question as it is (Read-Host would add ": "); end of input stops, and so does a
+  # Ctrl+Z inside the answer (ReadLine returns the text with U+001A for text, Ctrl+Z, Enter; Trim keeps it)
+  [Console]::Write($q)
+  $a = [Console]::ReadLine()
+  if ($null -eq $a -or $a.IndexOf([char]26) -ge 0) { [Console]::Error.WriteLine(""); exit 2 }
+  return $a.Trim()
+}
+$NewName = ""
+if (-not ($Gateway -or $Node -or $D_GATEWAY -or $D_NODE -or (Has-P "gateway") -or (Has-P "node"))) {
+  if ($DryRun -or $Check -or $FixConfig -or [Console]::IsInputRedirected) {
+    Fail "no profile yet. Pass -Gateway <login host> (and usually -Node <dev node> and -Dir <folder>), or run it in a terminal to answer a few questions." 2
+  }
+  # the questions of mace gui connect (first_run_prompts in connect.py): the answers act as flags
+  [Console]::Out.WriteLine("No connection profile yet: a few questions (saved to $(Connect-Toml), no passwords).")
+  $a = ""
+  while (-not $a) { $a = Ask "Gateway (your cluster's login host, e.g. me@hpcc.example.edu): " }
+  $Gateway = $a
+  [Console]::Out.WriteLine("Login nodes are shared; prefer a dev node for MACE GUI.")
+  $a = Ask "Node to run on (blank = the gateway itself): "; if ($a) { $Node = $a }
+  $a = Ask "Jump host before the gateway (blank = none; most clusters need none): "; if ($a) { $Jump = $a }
+  $a = Ask "Folder to open there (blank = your home folder): "; if ($a) { $Dir = $a }
+  $a = Ask "Setup line run first (blank = none; e.g. module load Python): "; if ($a) { $Setup = $a }
+  $a = Ask "mace command there (blank = mace): "; if ($a) { $Mace = $a }
+  $NewName = Ask "Save as profile name (blank = default): "
+  if (-not $NewName) { $NewName = "default" }
+  if ($NewName -cnotmatch '^[A-Za-z0-9_-]+$') {
+    [Console]::Out.WriteLine("Profile names use letters, digits, - and _; saving as default.")
+    $NewName = "default"
+  }
+  if (-not ($Save -or $SaveAs)) { $SaveAs = $NewName }
+}
 function Pick($flag, $key, $default) {
   if ($flag) { return $flag }
   if ($P.ContainsKey($key) -and $P[$key] -ne "") { return $P[$key] }
@@ -286,9 +495,7 @@ if ($script:Moved.Count) {
   $first = ($script:Moved[0] -split ' as ')[-1]
   Write-Warning "Note: treated $($script:Moved -join ', ') on the remote (your shell turned ~ into this computer's home folder; quote the ~, as '$first', to avoid this)."
 }
-if (-not $GatewayV -and -not $NodeV) {
-  Fail "Pass -Gateway <login host> (and usually -Node <dev node> and -Dir <folder>), or save a profile with mace gui connect --save." 2
-}
+if ($Save -or $SaveAs) { Save-Profile }
 
 # A gateway such as user@university.edu is an email address, not a login host
 # (user@login.university.edu): flagged when the part after @ is two labels

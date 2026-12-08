@@ -18,7 +18,7 @@ outfile=$out$file
 echo '#SBATCH -o '$outfile >> $1.sh
 echo '#SBATCH --cpus-per-task=1' >> $1.sh
 echo '#SBATCH --ntasks=8' >> $1.sh
-echo '#SBATCH -A mendoza_q' >> $1.sh
+# MACE writes the account line here when an account is set (mace site)
 #echo '#SBATCH --exclude=agg-[011-012],amr-[163,178-179]' >> $1.sh
 echo '#SBATCH -N 1' >> $1.sh
 time=2
@@ -46,6 +46,7 @@ module purge
 module load CRYSTAL/23-intel-2023a
 module load Python/3.11.3-GCCcore-12.3.0
 module load Python-bundle-PyPI/2023.06-GCCcore-12.3.0
+module load SciPy-bundle/2023.07-gfbf-2023a
 ' >> $1.sh
 # MACE INSTALL PIN (evaluated when the job script is generated). The job runs
 # under bash --login, which re-reads ~/.bashrc; a MACE_HOME/PYTHONPATH exported
@@ -224,6 +225,10 @@ if ! cp "$DIR/$JOB.d3" "$scratch/$JOB/INPUT" || ! cp "$DIR/$JOB.f9" "$scratch/$J
   echo "ERROR: could not stage $JOB.d3 and $JOB.f9 in $scratch/$JOB. Not running Pproperties." | tee "$DIR/$JOB.out"
   exit 1
 fi
+# SPOLBP (CRYSTAL23 manual pp. 361-362): the unit 27 of the two POLARI runs, beside the deck as $JOB.f28
+# (the reference structure) and $JOB.f29, is read as units 28 and 29; a deck without them is staged as before.
+[ -f "$DIR/$JOB.f28" ] && cp "$DIR/$JOB.f28" "$scratch/$JOB/fort.28"
+[ -f "$DIR/$JOB.f29" ] && cp "$DIR/$JOB.f29" "$scratch/$JOB/fort.29"
 cd "$scratch/$JOB" || { echo "ERROR: cannot enter $scratch/$JOB. Not running CRYSTAL."; exit 1; }
 # ORBITALS writes its Molden files under the root name in the record after
 # it. MACE writes ${JOB}_orb there; a deck renamed since (a workflow step, a
@@ -286,6 +291,8 @@ fi
 [ -f DENS_CUBE.DAT ] && cp DENS_CUBE.DAT "$DIR/${JOB}_DENS.CUBE"
 [ -f POT_CUBE.DAT ] && cp POT_CUBE.DAT "$DIR/${JOB}_POT.CUBE"
 [ -f SPIN_CUBE.DAT ] && cp SPIN_CUBE.DAT "$DIR/${JOB}_SPIN.CUBE"
+# POLARI (one of the two preliminary runs of SPOLBP) writes unit 27: kept as $JOB.f27 for the third run
+[ -f fort.27 ] && cp fort.27 "$DIR/$JOB.f27"
 # ORBITALS: ${JOB}_orb.molden (a molecule) or one ${JOB}_orb_<n>_K<ijk>_real.molden
 # (and _complex.molden) per k point, these exact names only; moved, not
 # copied (a dense k mesh is thousands of files against the scratch file
@@ -331,6 +338,15 @@ if [ -n "$MACE_LOCAL_RUN" ] && [ -z "$SLURM_JOB_ID" ]; then
   exit 0
 fi
 
+# CALLBACK PRE-CHECK. The completion step below runs MACE, which imports
+# numpy, under the Python modules this job loaded (site key [modules] python).
+# Where numpy does not import, the step is skipped with a message, and the job
+# ends as it does when no queue manager is found.
+MACE_NO_CALLBACK=
+if ! python -c "import numpy" 2>/dev/null; then
+    echo "mace: the completion step cannot import numpy with the Python modules this job loaded (site key [modules] python; loaded: $LOADEDMODULES), so it is skipped. The files of the run are in place: the next completion step in this database records the run, or run mace manager --callback-mode completion in $DIR"
+    MACE_NO_CALLBACK=1
+fi
 # First check if MACE_HOME is set and use it
 if [ ! -z "$MACE_HOME" ]; then
     if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
@@ -370,7 +386,9 @@ if [ -z "$QUEUE_MANAGER" ]; then
     fi
 fi
 
-if [ ! -z "$QUEUE_MANAGER" ]; then
+if [ -n "$MACE_NO_CALLBACK" ]; then
+    :   # the pre-check above said why
+elif [ ! -z "$QUEUE_MANAGER" ]; then
     echo "Found queue manager at: $QUEUE_MANAGER"
     # Check for workflow context database
     if [ ! -z "$MACE_CONTEXT_DIR" ] && [ -f "$MACE_CONTEXT_DIR/materials.db" ]; then

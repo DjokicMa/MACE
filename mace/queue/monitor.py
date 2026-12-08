@@ -53,6 +53,9 @@ try:
 except Exception:
     UI_AVAILABLE = False
 
+# the dashboard's title (mace monitor, --action status and report)
+DASHBOARD_TITLE = "MACE: materials and jobs"
+
 
 class MaterialMonitor:
     """
@@ -186,35 +189,37 @@ class MaterialMonitor:
         }
         
         try:
-            # Get SLURM queue information
-            from mace.queue.slurm_ids import Truncated, expand_queue_id, slurm_env, split_squeue_line
-            result = subprocess.run(
-                ['squeue', '-u', os.environ.get('USER', 'unknown'), '-o', '%i,%T,%S,%j'],
-                capture_output=True, text=True, timeout=30, env=slurm_env()
-            )
-            
-            if result.returncode == 0:
-                lines = result.stdout.strip().split('\n')[1:]  # Skip header
-                
-                # A job array's pending tasks are one line (A_[2-3%2]): each
-                # task counts, as SLURM counts it. The job name (last field)
-                # stays whole, commas included.
+            other = _other_queue()
+            if other is not None:
+                # another job scheduler than SLURM (MACE's local queue, PBS): its own list of the user's jobs
+                rows = other[1]
+                if rows is None:
+                    queue['status'] = 'warning'
+                    queue['issues'].append(f'Cannot access the {other[0].label} job queue')
+                    return queue
+                status_counts = Counter(str(r.get('state', '')) for r in rows)
+                queue['total_jobs'] = len(rows)
+                queue['by_status'] = dict(status_counts)
+                queue['sentinel'] = next((r.get('id') for r in rows if r.get('name') == 'mace-drain'), None)
+                if status_counts.get('PENDING', 0) > len(rows) * 0.5:
+                    queue['issues'].append(f"High number of pending jobs: {status_counts.get('PENDING', 0)}")
+                queue['status'] = 'healthy' if not queue['issues'] else 'warning'
+                return queue
+            # The jobs the queue budget counts (mace queue status: every partition,
+            # each array task), so the Queue row's "N of <budget> in use" is the budget's
+            from mace.queue import budget
+            from mace.queue.slurm_ids import Truncated, expand_queue_id, slurm_env
+            snap = budget.squeue_snapshot(slurm_env())
+
+            if snap is not None:
                 status_counts = Counter()
-                total = 0
                 sentinel = None
-                for line in lines:
-                    if line.strip():
-                        parts = split_squeue_line(line, 4)
-                        if len(parts) >= 4 and parts[3].strip() == 'mace-drain':
-                            sentinel = parts[0]
-                        ids = expand_queue_id(parts[0])
-                        n = 1 if isinstance(ids, Truncated) else max(len(ids), 1)
-                        total += n
-                        if len(parts) >= 2:
-                            status_counts[parts[1]] += n
-                    else:
-                        total += 1
-                queue['total_jobs'] = total
+                for jid, state, name in snap.rows:
+                    if name == 'mace-drain':
+                        sentinel = jid
+                    ids = expand_queue_id(jid)
+                    status_counts[state] += 1 if isinstance(ids, Truncated) else max(len(ids), 1)
+                queue['total_jobs'] = snap.count()
                             
                 queue['by_status'] = dict(status_counts)
                 queue['sentinel'] = sentinel
@@ -331,6 +336,21 @@ class MaterialMonitor:
             
         return files
         
+    def _failed_since(self, cutoff: datetime) -> int:
+        """Calculations recorded as failed since ``cutoff`` (their end, else their start)."""
+        n = 0
+        try:
+            for calc in self.db.get_calculations_by_status('failed'):
+                when = calc.get('completed_at') or calc.get('started_at') or calc.get('created_at')
+                try:
+                    if when and datetime.fromisoformat(str(when)) >= cutoff:
+                        n += 1
+                except ValueError:
+                    continue
+        except Exception:  # boundary: an unreadable database counts none here; its own row says so
+            return 0
+        return n
+
     def _check_recent_errors(self) -> Dict[str, any]:
         """Check for recent errors and trends."""
         errors = {
@@ -372,8 +392,10 @@ class MaterialMonitor:
                 
             if errors['trending_up']:
                 errors['issues'].append(f'Increasing error types: {", ".join(errors["trending_up"])}')
-                
+
             errors['status'] = 'healthy' if not errors['issues'] else 'warning'
+            # the runs this database recorded as failed in the last 24 h (the dashboard's "Last 24 h")
+            errors['failed_24h'] = self._failed_since(datetime.now() - timedelta(hours=24))
             
         except Exception as e:
             errors['status'] = 'error'
@@ -479,101 +501,76 @@ class MaterialMonitor:
     def _dashboard_rows(self, status: Dict[str, any]):
         """Build (rows, overall, subtitle) for the ui status dashboard.
 
-        Each StatusRow preserves every datum the legacy text dashboard printed
-        for its subsystem (numbers + any issues/trends), and the badge state is
-        derived via the same thresholds as :meth:`_get_status_color`.
+        Five rows in a user's words (Runs, Queue, Files, Last 24 h, Performance),
+        each with its issues; the badge state follows the thresholds of
+        :meth:`_get_status_color`, and the Last 24 h row warns when a run failed.
+        The overall state is the worst row's. A sparse status dict is fine.
         """
+        def with_issues(text, part):
+            extra = list(part.get('issues') or []) + list(part.get('notes') or [])
+            return " · ".join([text] + extra) if text else " · ".join(extra)
+
         rows = []
 
-        # Database
+        # Runs: the database's calculations by state
         db = status.get('database', {})
-        db_stats = db.get('stats', {})
+        by = (db.get('stats', {}) or {}).get('calculations_by_status', {}) or {}
         if db.get('accessible'):
-            db_detail = (
-                f"{db_stats.get('total_materials', 0)} materials"
-                f" · {db.get('size_mb', 0):.1f} MB"
-                f" · {db_stats.get('calculations_by_status', {})}"
-            )
+            queued = sum(by.get(s, 0) for s in ('submitted', 'pending', 'queued', 'resubmitted'))
+            runs = ([f"{by['completed']} completed"] if by.get('completed') else []) + \
+                [f"{by.get('failed', 0)} failed", f"{by.get('running', 0)} running", f"{queued} queued"]
+            runs_detail = with_issues(" · ".join(runs), db)
         else:
-            db_detail = "not accessible"
-        if db.get('issues'):
-            db_detail += " · " + " · ".join(db['issues'])
-        rows.append(ui.StatusRow("DATABASE", self._state_for(db.get('status', 'unknown')), db_detail))
+            runs_detail = with_issues("the database cannot be read", db)
+        rows.append(ui.StatusRow("Runs", self._state_for(db.get('status', 'unknown')), runs_detail))
 
-        # Queue
+        # Queue: your queued jobs against the queue budget, the held ones, the drain job
         queue = status.get('queue', {})
-        queue_detail = (
-            f"{queue.get('total_jobs', 0)} jobs"
-            f" · {queue.get('by_status', {})}"
-        )
-        if queue.get('budget'):
-            queue_detail += f" · budget {queue['budget']['budget']}"
+        used = queue.get('total_jobs', 0)
+        queue_detail = (f"{used} of {queue['budget']['budget']} in use" if queue.get('budget')
+                        else f"{used} in use")
         if queue.get('held'):
-            queue_detail += (f" · held {sum(queue['held'].values())} ("
-                             + ", ".join(f"{k}: {v}" for k, v in sorted(queue['held'].items())) + ")")
+            queue_detail += f" · {sum(queue['held'].values())} held"
         if queue.get('sentinel'):
             queue_detail += f" · mace-drain job {queue['sentinel']}"
-
-        if queue.get('issues'):
-            queue_detail += " · " + " · ".join(queue['issues'])
-        rows.append(ui.StatusRow("QUEUE", self._state_for(queue.get('status', 'unknown')), queue_detail))
+        rows.append(ui.StatusRow("Queue", self._state_for(queue.get('status', 'unknown')),
+                                 with_issues(queue_detail, queue)))
 
         # Files
         files = status.get('files', {})
-        files_detail = (
-            f"{files.get('total_materials', 0)} materials"
-            f" · {files.get('total_files', 0)} files"
-            f" · {files.get('total_size_mb', 0):.1f} MB"
-            f" · org {files.get('organization_score', 0):.1f}%"
-        )
-        if files.get('issues'):
-            files_detail += " · " + " · ".join(files['issues'])
-        if files.get('notes'):
-            files_detail += " · " + " · ".join(files['notes'])
-        rows.append(ui.StatusRow("FILES", self._state_for(files.get('status', 'unknown')), files_detail))
+        n_files = files.get('total_files', 0)
+        files_detail = f"{n_files} file{'' if n_files == 1 else 's'}, {files.get('total_size_mb', 0):.1f} MB"
+        rows.append(ui.StatusRow("Files", self._state_for(files.get('status', 'unknown')),
+                                 with_issues(files_detail, files)))
 
-        # Errors
+        # Last 24 h: the runs that failed (mace recover fixes and resubmits them)
         errors = status.get('errors', {})
-        errors_detail = (
-            f"{errors.get('recent_count', 0)} in 24h"
-            f" · rate {errors.get('error_rate', 0):.1f}%"
-            f" · {errors.get('critical_errors', 0)} critical"
-        )
-        if errors.get('trending_up'):
-            errors_detail += " · trending up: " + ", ".join(errors['trending_up'])
-        if errors.get('issues'):
-            errors_detail += " · " + " · ".join(errors['issues'])
-        rows.append(ui.StatusRow("ERRORS", self._state_for(errors.get('status', 'unknown')), errors_detail))
+        failed = errors.get('failed_24h', 0) or 0
+        last = f"{failed} failed (mace recover)" if failed else "no failed runs"
+        if errors.get('critical_errors'):
+            last += f" · {errors['critical_errors']} critical errors"
+        state = self._state_for(errors.get('status', 'unknown'))
+        if failed and state == 'OK':
+            state = 'WARN'
+        rows.append(ui.StatusRow("Last 24 h", state, with_issues(last, errors)))
 
-        # Performance
+        # Performance: the runs that ended in the last 7 days (its issues restate these numbers; the badge
+        # warns, and the report gives each issue with its advice)
         perf = status.get('performance', {})
-        perf_detail = (
-            f"success {perf.get('success_rate', 0):.1f}%"
-            f" · avg {perf.get('avg_job_time', 0):.1f}h/step"
-            f" · {perf.get('queue_throughput', 0):.1f} steps/day"
-            f" · {perf.get('materials_per_day', 0):.1f} materials/day"
-        )
-        if perf.get('issues'):
-            perf_detail += " · " + " · ".join(perf['issues'])
-        rows.append(ui.StatusRow("PERFORMANCE", self._state_for(perf.get('status', 'unknown')), perf_detail))
+        perf_detail = f"{perf.get('success_rate', 0):.0f}% succeeded · {perf.get('queue_throughput', 0):.1f} steps a day"
+        if perf.get('avg_job_time'):
+            perf_detail += f" · {perf['avg_job_time']:.1f} h per step"
+        rows.append(ui.StatusRow("Performance", self._state_for(perf.get('status', 'unknown')), perf_detail))
 
-        # Overall system health (mirror the legacy computation). Reuse the locals
-        # extracted above (all .get-guarded) so a sparse status dict can't KeyError.
-        all_statuses = [
-            db.get('status', 'unknown'),
-            queue.get('status', 'unknown'),
-            files.get('status', 'unknown'),
-            errors.get('status', 'unknown'),
-            perf.get('status', 'unknown'),
-        ]
-        if 'error' in all_statuses:
-            overall = 'CRITICAL'
-        elif 'warning' in all_statuses:
-            overall = 'WARNING'
-        else:
-            overall = 'HEALTHY'
+        states = {r.state for r in rows}
+        overall = 'CRITICAL' if 'ERROR' in states else 'WARNING' if 'WARN' in states else 'HEALTHY'
 
-        subtitle = f"Last Updated: {status.get('timestamp', 'unknown')}"
+        stamp = status.get('timestamp')
+        try:
+            stamp = datetime.fromisoformat(stamp).strftime('%H:%M:%S')
+        except (TypeError, ValueError):
+            stamp = stamp or 'unknown'
+        subtitle = f"Updated {stamp}"
 
         return rows, overall, subtitle
 
@@ -582,7 +579,7 @@ class MaterialMonitor:
         if UI_AVAILABLE:
             rows, overall, subtitle = self._dashboard_rows(status)
             ui.status_dashboard(
-                "MACE — CRYSTAL Material Tracking",
+                DASHBOARD_TITLE,
                 rows,
                 overall=overall,
                 subtitle=subtitle,
@@ -734,7 +731,7 @@ class MaterialMonitor:
                     raise
             rows, overall, subtitle = self._dashboard_rows(status)
             return ui.build_status_dashboard(
-                "MACE — CRYSTAL Material Tracking",
+                DASHBOARD_TITLE,
                 rows,
                 overall=overall,
                 subtitle=subtitle,
@@ -838,8 +835,9 @@ class MaterialMonitor:
             for material in materials:
                 mat_id = material['material_id']
                 
-                # Get calculations for this material
-                calcs = self.db.get_calculations_by_status(material_id=mat_id)
+                # Get calculations for this material (its runs, not its machine-learned pre-screens)
+                from mace.core.screen_rows import runs
+                calcs = runs(self.db.get_calculations_by_status(material_id=mat_id))
                 
                 material_info = {
                     'formula': material['formula'],
@@ -877,67 +875,49 @@ class MaterialMonitor:
             
         return report
         
+    # (part of the status, words of the issue, the advice): an issue's first match gives its advice
+    _ADVICE = (
+        ('database', 'Large database size', "Consider running database cleanup to remove old failed calculations"),
+        ('database', 'not updated', "Check if material tracking is running properly"),
+        ('queue', 'pending jobs', "Check cluster resources and job scheduling policies"),
+        ('queue', 'failed jobs', "Investigate common failure causes and implement error recovery"),
+        ('files', 'integrity issues', "Run file integrity checks and repair corrupted files"),
+        ('files', 'file size', "Implement automated file cleanup and archival"),
+        ('files', 'organization', "Use file manager tools to reorganize calculation files"),
+        ('errors', 'error rate', "Review and optimize default calculation settings"),
+        ('errors', 'critical errors', "Address critical system errors immediately"),
+        ('errors', 'Increasing error', "Monitor trending errors and implement proactive fixes"),
+        ('performance', 'success rate', "Implement better error recovery and job retry mechanisms"),
+        ('performance', 'job time', "Optimize calculation settings for better performance"),
+        ('performance', 'throughput', "Consider increasing job submission rate or parallelization"),
+    )
+
     def _generate_recommendations(self, report: Dict[str, any]) -> List[str]:
-        """Generate system recommendations based on report data."""
+        """The advice for each issue the status found, with that issue in parentheses; none without one."""
         recommendations = []
-        
         status = report['system_status']
-        
-        # Database recommendations
-        if status['database']['status'] != 'healthy':
-            for issue in status['database']['issues']:
-                if 'Large database size' in issue:
-                    recommendations.append("Consider running database cleanup to remove old failed calculations")
-                elif 'not updated' in issue:
-                    recommendations.append("Check if material tracking is running properly")
-                    
-        # Queue recommendations
-        if status['queue']['status'] != 'healthy':
-            for issue in status['queue']['issues']:
-                if 'pending jobs' in issue:
-                    recommendations.append("Check cluster resources and job scheduling policies")
-                elif 'failed jobs' in issue:
-                    recommendations.append("Investigate common failure causes and implement error recovery")
-                    
-        # File system recommendations  
-        if status['files']['status'] != 'healthy':
-            for issue in status['files']['issues']:
-                if 'integrity issues' in issue:
-                    recommendations.append("Run file integrity checks and repair corrupted files")
-                elif 'file size' in issue:
-                    recommendations.append("Implement automated file cleanup and archival")
-                elif 'organization' in issue:
-                    recommendations.append("Use file manager tools to reorganize calculation files")
-                    
-        # Error recommendations
-        if status['errors']['status'] != 'healthy':
-            for issue in status['errors']['issues']:
-                if 'error rate' in issue:
-                    recommendations.append("Review and optimize default calculation settings")
-                elif 'critical errors' in issue:
-                    recommendations.append("Address critical system errors immediately")
-                elif 'Increasing error' in issue:
-                    recommendations.append("Monitor trending errors and implement proactive fixes")
-                    
-        # Performance recommendations
-        if status['performance']['status'] != 'healthy':
-            for issue in status['performance']['issues']:
-                if 'success rate' in issue:
-                    recommendations.append("Implement better error recovery and job retry mechanisms")
-                elif 'job time' in issue:
-                    recommendations.append("Optimize calculation settings for better performance")
-                elif 'throughput' in issue:
-                    recommendations.append("Consider increasing job submission rate or parallelization")
-                    
-        # Add general recommendations if no specific issues
-        if not recommendations:
-            recommendations.extend([
-                "System appears healthy - continue regular monitoring",
-                "Consider implementing automated backups if not already in place",
-                "Review and update error recovery strategies periodically"
-            ])
-            
+        for part in ('database', 'queue', 'files', 'errors', 'performance'):
+            sub = status.get(part) or {}
+            if sub.get('status') == 'healthy':
+                continue
+            for issue in sub.get('issues') or []:
+                advice = next((a for p, key, a in self._ADVICE if p == part and key in issue), None)
+                if advice:
+                    recommendations.append(f"{advice} ({issue})")
         return recommendations
+
+    def report_lines(self, report: Dict[str, any]) -> List[str]:
+        """The report as text: the dashboard's rows, the overall state, and the recommendations with their
+        causes (only when there is one)."""
+        rows, overall, subtitle = self._dashboard_rows(report['system_status'])
+        width = max(len(r.subsystem) for r in rows)
+        lines = [f"{DASHBOARD_TITLE} ({subtitle})"]
+        lines += [f"  {r.subsystem:<{width}}  {r.detail}" for r in rows]
+        lines.append(f"Overall: {overall}")
+        if report.get('recommendations'):
+            lines.append("Recommendations:")
+            lines += [f"  - {rec}" for rec in report['recommendations']]
+        return lines
         
     def check_database_connectivity(self) -> bool:
         """Quick database connectivity check."""
@@ -962,34 +942,50 @@ class MaterialMonitor:
             stats['db_size_mb'] = 'N/A'
             
         try:
-            # Quick queue check
-            from mace.queue.slurm_ids import Truncated, expand_queue_id, slurm_env
-            result = subprocess.run(
-                ['squeue', '-u', os.environ.get('USER', 'unknown')],
-                capture_output=True, text=True, timeout=10, env=slurm_env()
-            )
-            if result.returncode == 0:
-                lines = result.stdout.strip().split('\n')[1:]  # Skip header
-                # Each pending task of a job array counts (A_[2-3%2] is 2).
-                count = 0
-                for line in lines:
-                    fields = line.split()
-                    ids = expand_queue_id(fields[0]) if fields else []
-                    count += 1 if isinstance(ids, Truncated) else max(len(ids), 1)
-                stats['queue_jobs'] = count
-            else:
-                stats['queue_jobs'] = 'N/A'
+            other = _other_queue()
+            if other is not None:
+                # another job scheduler than SLURM (MACE's local queue, PBS): its own list of the user's jobs
+                stats['queue_jobs'] = len(other[1]) if other[1] is not None else 'N/A'
+                return stats
+            # The jobs SLURM counts against the submit limit, as mace queue status
+            # counts them (every partition, each array task)
+            from mace.queue import budget
+            from mace.queue.slurm_ids import slurm_env
+            snap = budget.squeue_snapshot(slurm_env())
+            stats['queue_jobs'] = snap.count() if snap is not None else 'N/A'
         except:
             stats['queue_jobs'] = 'N/A'
             
         return stats
 
 
+def _other_queue():
+    """(the site's job scheduler backend, the user's jobs or None when they cannot be read) when it is not SLURM,
+    else None (mace.submission.scheduler; under slurm the squeue reads above run as before)."""
+    from mace.submission import scheduler
+    try:
+        backend = scheduler.for_site()
+    except scheduler.SchedulerUnavailable:
+        return None
+    if backend.name == "slurm":
+        return None
+    from mace.queue.slurm_ids import slurm_env
+    try:
+        res = subprocess.run(backend.own_jobs_argv(os.environ.get('USER', 'unknown'), '%i,%T,%S,%j'),
+                             capture_output=True, text=True, timeout=30, env=slurm_env())
+    except (OSError, subprocess.SubprocessError):
+        return backend, None
+    return backend, (backend.parse_own_jobs(res.stdout) if res.returncode == 0 else None)
+
+
 def main():
     """Main CLI function."""
-    parser = argparse.ArgumentParser(description="CRYSTAL Material Monitor")
+    from mace.utils import helpfmt
+    parser = helpfmt.parser("monitor", "Monitor materials and jobs")
     parser.add_argument("--base-dir", default=".", help="Base directory for monitoring")
-    parser.add_argument("--db-path", default="materials.db", help="Path to materials database")
+    parser.add_argument("--db", dest="db_path", metavar="PATH", default=None,       # None: none named
+                        help="Path to materials database (default: materials.db)")
+    parser.add_argument("--db-path", dest="db_path", help=argparse.SUPPRESS)   # the older spelling
     parser.add_argument("--action", choices=['dashboard', 'status', 'report', 'stats'], 
                        default='dashboard', help="Monitoring action to perform")
     parser.add_argument("--interval", type=int, default=30, 
@@ -1000,9 +996,18 @@ def main():
     parser.add_argument("--workflow-id", help="Specific workflow ID to monitor")
     
     args = parser.parse_args()
-    
+    # a database named here is the one read, never the folder's workflow database
+    named = args.db_path is not None
+    if named:
+        from mace.workflow.context import named_database_note
+        note = named_database_note(args.db_path)
+        if note:
+            print(note)
+    else:
+        args.db_path = "materials.db"
+
     # Try to detect or activate workflow context
-    if not args.no_context and not get_current_context():
+    if not args.no_context and not named and not get_current_context():
         # Look for workflow contexts in current directory
         cwd = Path.cwd()
         context_dirs = list(cwd.glob(".mace_context_*"))
@@ -1049,7 +1054,7 @@ def main():
                 sys.exit(1)
     
     # Create monitor
-    monitor = MaterialMonitor(args.base_dir, args.db_path, use_context=not args.no_context)
+    monitor = MaterialMonitor(args.base_dir, args.db_path, use_context=not (args.no_context or named))
     
     # Check database connectivity first
     if not monitor.check_database_connectivity():
@@ -1063,23 +1068,18 @@ def main():
         monitor.print_status_dashboard(status)
         
     elif args.action == 'report':
-        output_file = args.output or f"system_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-        report = monitor.generate_detailed_report(output_file)
-        
-        print(f"\nSystem Report Summary:")
-        print(f"Materials: {len(report.get('material_details', {}))}")
-        print(f"Overall Status: {report['system_status']}")
-        if report['recommendations']:
-            print(f"\nTop Recommendations:")
-            for i, rec in enumerate(report['recommendations'][:3], 1):
-                print(f"{i}. {rec}")
-                
+        # a file only when one is named (--output FILE, JSON); the summary as text
+        report = monitor.generate_detailed_report(args.output)
+        for line in monitor.report_lines(report):
+            print(ui.wrap(line, 4) if UI_AVAILABLE else line)
+
     elif args.action == 'stats':
         stats = monitor.get_quick_stats()
+        size = stats['db_size_mb']
         print("Quick Statistics:")
         print(f"  Materials: {stats['materials']}")
         print(f"  Calculations: {stats['calculations']}")
-        print(f"  Database size: {stats['db_size_mb']} MB")
+        print(f"  Database size: {size:.1f} MB" if isinstance(size, (int, float)) else f"  Database size: {size}")
         print(f"  Queue jobs: {stats['queue_jobs']}")
 
 

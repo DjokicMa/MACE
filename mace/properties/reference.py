@@ -197,8 +197,9 @@ class Part:
     def __init__(self, label: str, props: Dict[str, Any], *, role: str = "run", calc_id: Optional[str] = None,
                  material_id: Optional[str] = None, output_file: Optional[Path] = None,
                  weight: Optional[float] = None, via: str = "", text: Optional[str] = None,
-                 dim: Optional[int] = None, calc_type: Optional[str] = None):
+                 dim: Optional[int] = None, calc_type: Optional[str] = None, code: Optional[str] = None):
         self.label, self.props, self.role = label, props or {}, role
+        self._code = code
         self.calc_id, self.material_id, self.output_file = calc_id, material_id, output_file
         self.weight, self.via, self._text, self._dim = weight, via, text, dim
         self.calc_type = calc_type or self.props.get("calculation_type")
@@ -207,9 +208,12 @@ class Part:
 
     @classmethod
     def of_run(cls, ctx) -> "Part":
+        code = ctx.code
+        if code is None and ctx.calc_id and ctx.db is not None:
+            code = calc_code(ctx.db, ctx.calc_id)
         return cls(Path(ctx.output_file).name, ctx.properties, role="run", calc_id=ctx.calc_id,
                    material_id=ctx.material_id, output_file=Path(ctx.output_file), via="the run",
-                   text=ctx.content, dim=ctx.dimensionality, calc_type=ctx.calc_type)
+                   text=ctx.content, dim=ctx.dimensionality, calc_type=ctx.calc_type, code=code)
 
     @classmethod
     def of_ref(cls, ref, role: str, conn=None) -> "Part":
@@ -220,9 +224,10 @@ class Part:
                 mid = mid or row[0]
                 out = out or (Path(row[1]) if row[1] else None)
                 ct = ct or row[2]
+        code = calc_code(conn, ref.calc_id) if ref.calc_id and conn is not None else None
         label = Path(out).name if out else ref.describe()
         return cls(label, ref.properties, role=role, calc_id=ref.calc_id, material_id=mid,
-                   output_file=Path(out) if out else None, weight=ref.weight, via=ref.via, calc_type=ct)
+                   output_file=Path(out) if out else None, weight=ref.weight, via=ref.via, calc_type=ct, code=code)
 
     def as_ref(self):
         from mace.properties.registry import RunRef
@@ -230,6 +235,15 @@ class Part:
                       calc_type=self.calc_type, properties=self.props, via="database")
 
     # ---------------------------------------------------------------- what it is
+    @property
+    def code(self) -> Optional[str]:
+        """The run's code (``crystal``, ``qe``, ``lammps``): the database's ``calculations.code``, else the code
+        that claims its output file (``mace.codes.for_output``); None when neither is known."""
+        if self._code is None and self.output_file and Path(self.output_file).is_file():
+            from mace import codes
+            self._code = getattr(codes.for_output(Path(self.output_file)), "name", None)
+        return self._code
+
     def text(self) -> str:
         if self._text is None:
             self._text = ""
@@ -343,6 +357,29 @@ def calc_row(conn, calc_id: str) -> Optional[Tuple[str, Optional[str], Optional[
         return None
 
 
+def calc_code(conn, calc_id: str) -> Optional[str]:
+    """The code of a calculation (``calculations.code``; a row written before the column: the default code), or
+    None when the calculation is not in the database."""
+    from mace.core.run import code_of
+    try:
+        conn.row_factory, old = sqlite3.Row, conn.row_factory
+        try:
+            row = conn.execute("SELECT * FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone()
+        finally:
+            conn.row_factory = old
+    except sqlite3.Error:
+        return None
+    return code_of(row) if row is not None else None
+
+
+def _code_label(code: str) -> str:
+    from mace import codes
+    try:
+        return codes.entry(code).label
+    except Exception:            # boundary: a code this MACE does not know, as stored
+        return code
+
+
 def tracked_calc(conn, path: Path) -> Optional[str]:
     """The calc_id recorded for exactly this output (its path in any
     spelling, or its deck's name in its folder); never a guess."""
@@ -380,7 +417,8 @@ def _major(v: str) -> Optional[str]:
 def check(a: Part, b: Part) -> Tuple[List[str], List[str]]:
     """(refusals, warnings) of combining ``a`` and ``b``.
 
-    Refused: different functionals (both named the same way), different
+    Refused: runs of two codes (CRYSTAL and Quantum ESPRESSO: their total
+    energies are not comparable), different functionals (both named the same way), different
     named basis sets, different CRYSTAL versions (CRYSTAL17 and CRYSTAL23),
     D3 or gCP in one run only (both printing their energy terms), and a run
     with no energy. Warned: a setting one run does not say (no deck beside
@@ -394,6 +432,11 @@ def check(a: Part, b: Part) -> Tuple[List[str], List[str]]:
     sa, sb = a.settings, b.settings
     if b.energy is None:
         refuse.append(f"{b.label} has no energy (not in the database, or not a finished SCF run)")
+        return refuse, warn
+    ca, cb = a.code, b.code
+    if ca and cb and ca != cb:
+        refuse.append(f"the code differs: {a.label} {_code_label(ca)}, {b.label} {_code_label(cb)} (total "
+                      "energies of two codes are not comparable)")
         return refuse, warn
     fa, fb = sa["functional"], sb["functional"]
     if fa and fb:
@@ -479,45 +522,52 @@ def light_values(conn, calc_ids: Sequence[str], names: Sequence[str] = LIGHT) ->
 
 def candidates(conn, *, calc_types: Sequence[str] = REF_TYPES, dims: Optional[Sequence[str]] = None,
                formula_ok: Optional[Callable[[Optional[Counter]], bool]] = None, exclude: Iterable[str] = (),
-               role: str = "", limit: int = 2000, material_id: Optional[str] = None) -> List[Part]:
+               role: str = "", limit: int = 2000, material_id: Optional[str] = None,
+               code: Optional[str] = None) -> List[Part]:
     """Finished runs of the database (``calc_types``), the newest first, as
     Parts with their stored rows (:data:`LIGHT`): of materials whose
     ``dimensionality`` is one of ``dims`` (CRYSTAL, SLAB, POLYMER, MOLECULE)
     and whose formula passes ``formula_ok`` (a material with no formula
-    passes both), or of one material. ``exclude``: calc_ids left out."""
+    passes both), or of one material. ``exclude``: calc_ids left out; ``code``: runs of that code only
+    (a run's references are of its own code: ``check``)."""
     if conn is None:
         return []
+    from mace.core.screen_rows import runs_sql     # runs, not machine-learned pre-screens (before the LIMIT)
     skip = set(exclude)
     mat = " AND c.material_id = ?" if material_id else ""
+    from mace.core.run import DEFAULT_CODE
+    has_code = any(r[1] == "code" for r in conn.execute("PRAGMA table_info(calculations)"))
     rows = conn.execute(
-        "SELECT c.calc_id, c.material_id, c.calc_type, c.output_file, m.formula, m.dimensionality "
+        f"SELECT c.calc_id, c.material_id, c.calc_type, c.output_file, m.formula, m.dimensionality, "
+        f"{'c.code' if has_code else 'NULL'} "
         "FROM calculations c LEFT JOIN materials m ON m.material_id = c.material_id "
-        f"WHERE c.status = 'completed' AND c.calc_type IN ({','.join('?' * len(calc_types))}){mat} "
+        f"WHERE c.status = 'completed' AND {runs_sql(conn, 'c.')} AND c.calc_type IN({','.join('?' * len(calc_types))}){mat} "
         "ORDER BY COALESCE(c.completed_at, c.created_at) DESC LIMIT ?",
         (*calc_types, *([material_id] if material_id else []), int(limit))).fetchall()
     keep = []
-    for cid, mid, ct, out, f, dim in rows:
-        if cid in skip:
+    for cid, mid, ct, out, f, dim, run_code in rows:
+        run_code = run_code if isinstance(run_code, str) and run_code.strip() else DEFAULT_CODE
+        if cid in skip or (code and run_code != code):
             continue
         if dims and dim and dim not in dims:
             continue
         comp = parse_formula(f)
         if formula_ok and comp is not None and not formula_ok(comp):
             continue
-        keep.append((cid, mid, ct, out))
+        keep.append((cid, mid, ct, out, run_code))
     # the Mulliken table (a large row) only for runs whose positions do not give the composition
     vals = light_values(conn, [k[0] for k in keep], [n for n in LIGHT if n not in _FALLBACK])
     again = [c for c, v in vals.items() if composition(v) is None]
     for c, v in light_values(conn, again, _FALLBACK).items():
         vals[c].update(v)
     parts = []
-    for cid, mid, ct, out in keep:
+    for cid, mid, ct, out, run_code in keep:
         v = vals.get(cid) or {}
         if not any(v.get(k) is not None for k in ENERGY_KEYS):
             continue
         p = Path(out) if out else None
         parts.append(Part(p.name if p else cid, v, role=role, calc_id=cid, material_id=mid, output_file=p,
-                          via="database", calc_type=ct))
+                          via="database", calc_type=ct, code=run_code))
     return parts
 
 
@@ -640,7 +690,7 @@ def thermo(part: Part, conn) -> Tuple[Optional[Dict[str, Any]], str]:
         if part.energy is None:
             return None, why
         for f in candidates(conn, calc_types=("FREQ",), exclude=[part.calc_id] if part.calc_id else (),
-                            material_id=part.material_id):
+                            material_id=part.material_id, code=part.code):
             th = _thermo_of(f.props)
             if not th or check(part, f)[0]:
                 continue

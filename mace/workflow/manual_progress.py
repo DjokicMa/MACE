@@ -218,6 +218,17 @@ def build_progress_plan(work_dir: Path, db_path: str, input_files: List[Path],
         if isinstance(script, dict) and script.get("step_specific_name")])
     if job_arrays:
         plan["job_arrays"] = job_arrays
+    # input_names: {resolved path of a deck: its run name}, only when two decks share a name (mace.core.names), as a
+    # workflow file's plan keeps them; a launch of the plan (first_steps) reads them. input_steps: {run name: {step:
+    # deck}}, only when two decks are the steps of one material (round 252 B): the first step runs the first deck,
+    # the engine makes a later step with its deck as the settings source
+    inputs = deck_inputs(input_files, sequence)
+    run_names = inputs.plan
+    if run_names.acted:
+        plan["input_names"] = {str(Path(f).resolve()): run_names.by_path[str(Path(f).resolve())].run_name
+                               for f in input_files}
+    if inputs.steps:
+        plan["input_steps"] = inputs.input_steps(sequence)
     plan_file = planner.save_workflow_plan(plan)
     return plan_file, workflow_id, sequence
 
@@ -271,6 +282,21 @@ def describe_plan(plan_file: Path, workflow_id: str, sequence: List[str]) -> Non
     ui.info(f"  Workflow ID: {workflow_id}")
     ui.info(f"  Sequence:    {' → '.join(sequence)}")
     ui.info("  Completed steps will progress according to this plan.")
+    # the decks' run names (T-N1), when two of them share a name
+    import json
+    try:
+        plan = json.loads(Path(plan_file).read_text())
+    except (OSError, ValueError):
+        return
+    decks = ((plan.get("input_files") or {}).get("d12") or []) if plan.get("input_names") else []
+    if decks:
+        try:
+            inputs = deck_inputs(decks, list(plan.get("workflow_sequence") or sequence))
+        except ValueError:
+            return
+        lines = names_lines(inputs.plan, Path(decks[0]).parent, inputs.steps)
+        if lines:
+            print("\n".join(lines))
 
 
 def read_launch_plan(plan_file) -> Dict[str, Any]:
@@ -403,13 +429,16 @@ def step_folder(base_dir: Path, workflow_id: str, step: int, calc_type: str,
 
 def stage_deck(deck: Path, folder: Path, stem: str) -> Path:
     """A copy of ``deck`` as ``folder/<stem><suffix>``, with the files its
-    job script reads beside it, renamed alike. The deck and its files are
-    only read."""
+    job script reads beside it, renamed alike, and its parent record
+    (``<stem>.handoff/``, naming the same parent from the new folder). The
+    deck and its files are only read."""
     import shutil
+    from mace.codes import parent_run
     deck = Path(deck)
     folder.mkdir(parents=True, exist_ok=True)
     staged = folder / f"{stem}{deck.suffix}"
     shutil.copy2(deck, staged)
+    parent_run.copy_record(deck, staged)
     exts = list(_COMPANIONS)
     if deck.suffix.lower() == ".d3" or _GUESSP.search(deck.read_text(errors="replace")):
         exts.append(".f9")
@@ -448,20 +477,263 @@ def _warn_restart_starts_over(deck: Path) -> None:
                 f"and start the workflow from its finished output.")
 
 
+# T-N13: two decks of one name whose calculation types differ (round 252 B), not shown to be one material; shown,
+# but the workflow has no step for one of them; and shown where nothing runs two steps from decks (the interactive
+# planner and the quick start: deck_names).
+STEPS_NOT_SHOWN = ('{a} ({type_a}) and {b} ({type_b}) are two steps of the material {name}, but MACE cannot show they '
+                   'hold one structure: neither is started. List one of them (in the workflow file, or to mace '
+                   'submit --progress).')
+# ... and the reason when it is that ase, which reads the two structures, is not installed
+STEPS_NEED_ASE = "Comparing their structures needs ase: pip install ase (or conda install -c conda-forge ase)."
+# ... or that the comparison stopped at a count (names_join.not_compared_reason)
+STEPS_NOT_COMPARED = "The structures were not compared: {reason}."
+STEPS_NO_STEP = ('{a} ({type_a}) and {b} ({type_b}) are two steps of the material {name}, but the workflow '
+                 '({sequence}) has no {missing} step: neither is started. Add {a_missing} step to the sequence, or '
+                 'list one of them.')
+STEPS_NOT_MADE = ('{a} ({type_a}) and {b} ({type_b}) are two steps of the material {name}, but a workflow makes '
+                  'its {type_b} step without a deck: neither is started. List {a} alone, and submit {b} by itself '
+                  'with mace submit.')
+STEPS_OF_ONE = ("{a} ({type_a}) and {b} ({type_b}) are two steps of the material {name}: this way of starting a "
+                "workflow starts a material once. List {a}, or give both in a workflow file (mace workflow --spec) "
+                "or to mace submit --progress, which run {b} as the {type_b} step.")
+STEPS_LATER_ALONE = ("{b} is the {type_b} step of the material {name} in this plan: it runs after {a}. Launch the "
+                     "plan with {a} (mace submit --progress-plan PLAN {a} {b}).")
+# the order of two steps of one material: an optimization first, then the single point, then the rest by name
+_STEP_RANK = {"OPT": 0, "SP": 1}
+# the later steps the engine makes from a deck it is given as the settings source (CRYSTALOptToD12 --d12-file)
+_DECK_MADE_STEPS = ("OPT", "SP", "FREQ")
+
+
+def _no_ase() -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec("ase") is None
+    except (ImportError, ValueError):
+        return True
+
+
+def _step_order(item):
+    calc_type, deck = item
+    return (_STEP_RANK.get(calc_type, 2), calc_type, deck.name)
+
+
+def _deck_steps(decks: List[Path]):
+    """``deck_steps`` with each material's proof: ``(names plan, {name: {calc type: deck}}, {name: proof how})``.
+    The proof of a material of three decks is the first pair's."""
+    from mace.core import names
+    from mace.submission.site import deck_calc_type
+    decks = [Path(d).resolve() for d in decks]
+    groups: Dict[str, List[Path]] = {}
+    for deck in decks:
+        groups.setdefault(names.fold(names.name(deck)), []).append(deck)
+    steps: Dict[str, Dict[str, Path]] = {}
+    proofs: Dict[str, Optional[str]] = {}
+    for _key, group in sorted(groups.items()):
+        if len(group) < 2:
+            continue
+        typed = sorted(((deck_calc_type(d) or "SP", d) for d in group), key=_step_order)
+        if len({t for t, _ in typed}) != len(typed):
+            continue                       # a type held twice: two runs of one type, named apart
+        from mace.database.names_join import WHY_DIFFERS, not_compared_of, same_material
+        label = names.name(typed[0][1])
+        for i, (type_a, a) in enumerate(typed):
+            for type_b, b in typed[i + 1:]:
+                proof = same_material(a, b)
+                if not proof.same:
+                    why = STEPS_NOT_SHOWN.format(a=a.name, type_a=type_a, b=b.name, type_b=type_b, name=label)
+                    if not_compared_of(proof):                         # stopped at a count: which one
+                        why = f"{why} {STEPS_NOT_COMPARED.format(reason=not_compared_of(proof))}"
+                    elif proof.why_not != WHY_DIFFERS and _no_ase():   # a structure not read: no reader
+                        why = f"{why} {STEPS_NEED_ASE}"
+                    raise ValueError(why)
+                proofs.setdefault(label, proof.how)
+        steps[label] = dict(typed)
+    stepped = {d for by_type in steps.values() for d in by_type.values()}
+    return names.plan([d for d in decks if d not in stepped]), steps, proofs
+
+
+def deck_steps(decks: List[Path]):
+    """The names of the decks a workflow starts from (``mace.core.names``, the key the material name), and the
+    decks that are steps of one material: ``(names plan, {name: {calc type: deck}})``.
+
+    Decks of one name are grouped; each deck's calculation type is the one its records give
+    (``site.deck_calc_type``), never a word of its name. A group whose decks all have different types is one
+    material's steps when ``names_join.same_material`` shows it for every pair (the same starting structure, a
+    lineage record, or one deck's finished output ending in the other's structure); a pair it cannot show raises
+    ValueError (T-N13's first sentence), nothing guessed. Every other group (one type, or a type held twice) is
+    named apart by the rule, as two structure files of one name are. The plan holds the decks that are not steps."""
+    plan, steps, _proofs = _deck_steps(decks)
+    return plan, steps
+
+
+def deck_names(decks: List[Path]):
+    """The names plan of the decks the interactive planner or the quick start starts from (``deck_steps``). Raises
+    ValueError for two decks of one material (T-N13): these start a material once."""
+    plan, steps = deck_steps(decks)
+    for label, by_type in sorted(steps.items()):
+        (type_a, a), (type_b, b) = sorted(by_type.items(), key=_step_order)[:2]
+        raise ValueError(STEPS_OF_ONE.format(a=a.name, type_a=type_a, b=b.name, type_b=type_b, name=label))
+    return plan
+
+
+def _in_step_order(by_type: Dict[str, Path], sequence: Optional[List[str]]) -> List[Tuple[str, Path]]:
+    """A material's decks, first step first: by their place in ``sequence`` (a type it does not hold last), else
+    an optimization, then the single point, then the rest."""
+    items = sorted(by_type.items(), key=_step_order)
+    if sequence:
+        items.sort(key=lambda item: (position_in_sequence(item[0], sequence) or len(sequence) + 1))
+    return items
+
+
+class DeckInputs:
+    """The decks a workflow file or ``mace submit --progress`` starts from (``deck_inputs``): ``plan`` the names
+    plan of every deck (the decks that are steps of one material run under its name, their Why T-N14's form);
+    ``steps`` {name: [(calc type, deck), ...]} first step first; ``continues`` the names whose first deck has a
+    finished output the other deck continues (its later deck runs as it is)."""
+
+    def __init__(self, plan, steps: Dict[str, List[Tuple[str, Path]]], continues: set):
+        self.plan, self.steps, self.continues = plan, steps, continues
+
+    def first(self, name: str) -> Path:
+        return self.steps[name][0][1]
+
+    def later(self) -> Dict[str, Tuple[str, str]]:
+        """{resolved path of a deck that is a later step: (material name, its type)}."""
+        return {str(deck): (name, calc_type) for name, items in self.steps.items() for calc_type, deck in items[1:]}
+
+    def input_steps(self, sequence: List[str]) -> Dict[str, Dict[str, str]]:
+        """The plan key ``input_steps``: {run name: {sequence step: resolved deck path}}, first step first."""
+        return {name: {(sequence[position_in_sequence(t, sequence) - 1] if position_in_sequence(t, sequence)
+                        else t): str(deck) for t, deck in items}
+                for name, items in self.steps.items()}
+
+
+def deck_inputs(decks: List[Path], sequence: Optional[List[str]] = None) -> DeckInputs:
+    """The decks a workflow file or ``mace submit --progress`` starts from: named as ``deck_steps`` names them, and
+    two decks of one material run as its steps (round 252 B): the first in ``sequence`` is the material's first
+    step; a later one is the settings of its step, made from the first step's result, or, when the first deck has
+    a finished output that the later deck continues, it runs as it is (T-N14). Raises ValueError (T-N13) for a
+    pair not shown to be one material, for a type ``sequence`` has no step for, and for a later step a workflow
+    makes without a deck."""
+    from mace.core import names
+    from mace.workflow.spec import _a
+    plan, steps, proofs = _deck_steps(decks)
+    ordered: Dict[str, List[Tuple[str, Path]]] = {}
+    continues = set()
+    for label, by_type in sorted(steps.items()):
+        items = _in_step_order(by_type, sequence)
+        (type_a, a) = items[0]
+        for type_b, b in items[1:]:
+            if sequence is not None and position_in_sequence(type_b, sequence) is None:
+                raise ValueError(STEPS_NO_STEP.format(a=a.name, type_a=type_a, b=b.name, type_b=type_b, name=label,
+                                                      sequence=", ".join(sequence), missing=type_b,
+                                                      a_missing=_a(type_b)))
+            if (type_b.rstrip("0123456789") or type_b) not in _DECK_MADE_STEPS:
+                raise ValueError(STEPS_NOT_MADE.format(a=a.name, type_a=type_a, b=b.name, type_b=type_b,
+                                                       name=label))
+        if sequence is not None and position_in_sequence(type_a, sequence) is None:
+            b, type_b = items[1][1], items[1][0]
+            raise ValueError(STEPS_NO_STEP.format(a=a.name, type_a=type_a, b=b.name, type_b=type_b, name=label,
+                                                  sequence=", ".join(sequence), missing=type_a,
+                                                  a_missing=_a(type_a)))
+        ordered[label] = items
+        if proofs.get(label) in ("continues", "lineage") and finished_output(a, type_a) is not None:
+            continues.add(label)
+        for rank, (calc_type, deck) in enumerate(items):
+            if rank == 0:
+                why = names.WHY_FIRST_STEP.format(TYPE=calc_type)
+            elif label in continues:
+                why = names.WHY_CONTINUES.format(TYPE=calc_type, a=a.name)
+            else:
+                why = names.WHY_SETTINGS.format(TYPE=calc_type)
+            row = names.NameRow(str(deck), names.name(deck), names.fold(names.name(deck)), label, why)
+            plan.rows.append(row)
+            plan.by_path[str(deck)] = row
+        plan.acted = True
+    if ordered:
+        rank_of = {str(deck): i for items in ordered.values() for i, (_t, deck) in enumerate(items)}
+        plan.rows.sort(key=lambda r: (names.fold(r.run_name), r.run_name, rank_of.get(str(r.path), 0), r.path))
+    return DeckInputs(plan, ordered, continues)
+
+
 def material_names(decks: List[Path]) -> Dict[str, Path]:
-    """{material_id: deck} of the decks a workflow starts from. Raises
-    ValueError when two decks give the same material name (they would share
-    a folder and a name in every later step)."""
-    from mace.database.materials import create_material_id_from_file
-    seen: Dict[str, Path] = {}
+    """{run name: deck} of the decks a workflow starts from, in their order: a deck's material name, or, for two
+    decks of one name, the run name ``deck_inputs`` gives it (``NiO_PBE.d12``, ``NiO_HSE06.d12``: ``NiO-PBE``,
+    ``NiO-HSE06``); two decks of one material are its first deck under its name. Raises ValueError for two decks
+    not shown to be one material (``deck_inputs``)."""
+    inputs = deck_inputs(decks)
+    later = inputs.later()
+    out: Dict[str, Path] = {}
     for deck in decks:
         deck = Path(deck).resolve()
-        mid = create_material_id_from_file(str(deck))
-        if mid in seen:
-            raise ValueError(f"{seen[mid].name} and {deck.name} give the same material name {mid}; "
-                             f"rename one (each material runs in its own folder of the workflow)")
-        seen[mid] = deck
-    return seen
+        if str(deck) not in later:
+            out[inputs.plan.by_path[str(deck)].run_name] = deck
+    return out
+
+
+def inputs_table(plan, steps=None, relative_to=None) -> List[str]:
+    """T-N1 (``names.table``): ``Inputs: <n> files.``, with ``, <m> material(s) to run`` when two decks run as the
+    steps of one material (``steps``, ``DeckInputs.steps``), then the table File, Runs as, Why."""
+    from mace.core import names
+    lines = names.table(plan, relative_to=relative_to)
+    if steps:
+        m = len({names.fold(r.run_name) for r in plan.rows})
+        lines[0] = "%s, %d %s to run." % (lines[0][:-1], m, "material" if m == 1 else "materials")
+    return lines
+
+
+def names_lines(plan, folder: Path, steps=None) -> List[str]:
+    """T-N1 (``inputs_table``) for a plan of decks whose names the rule changed, the paths relative to ``folder``;
+    nothing when it changed none."""
+    return inputs_table(plan, steps, relative_to=folder) if plan.acted else []
+
+
+def later_step_decks(plan: Dict[str, Any]) -> Dict[str, Tuple[str, str]]:
+    """{resolved path of a deck: (material, step)} for the plan's decks that are a later step of their material
+    (``input_steps``): they are not started with the first step."""
+    out: Dict[str, Tuple[str, str]] = {}
+    for name, by_step in ((plan or {}).get("input_steps") or {}).items():
+        if isinstance(by_step, dict):
+            for step, deck in list(by_step.items())[1:]:
+                out[str(Path(deck).resolve())] = (name, step)
+    return out
+
+
+def input_step_deck(plan: Dict[str, Any], material_id: str, step: str) -> Optional[Path]:
+    """The deck the plan gives as the settings of ``material_id``'s step ``step`` (a later step of
+    ``input_steps``), else None."""
+    by_step = ((plan or {}).get("input_steps") or {}).get(material_id)
+    if not isinstance(by_step, dict) or step not in by_step or next(iter(by_step)) == step:
+        return None
+    return Path(by_step[step])
+
+
+def continued_deck(base_dir: Path, workflow_id: str, sequence: List[str], material_id: str, step: str) -> Path:
+    """Where the launch stages a later deck that continues its material's finished first step (``first_steps``):
+    the engine makes no deck for that step while it is there."""
+    pos = position_in_sequence(step, sequence) or 1
+    return step_folder(base_dir, workflow_id, pos, step, material_id) / f"{material_id}_{step.lower()}.d12"
+
+
+def _launched_plan(base_dir: Path, workflow_id: str) -> Dict[str, Any]:
+    """The launched plan (its file in ``workflow_configs``, as ``check_launch_plan`` names it), else {}."""
+    import json
+    plan_file = (Path(base_dir).resolve() / "workflow_configs"
+                 / f"workflow_plan_{(workflow_id or '')[len('workflow_'):]}.json")
+    try:
+        plan = json.loads(plan_file.read_text())
+    except (OSError, ValueError):
+        return {}
+    return plan if isinstance(plan, dict) else {}
+
+
+def _continues(first: Path, calc_type: str, later: Path) -> bool:
+    """Whether ``later`` continues ``first``'s finished run (``names_join.same_material``: a lineage record, or the
+    run's final geometry is ``later``'s structure), rather than holding ``first``'s starting structure."""
+    if finished_output(first, calc_type) is None:
+        return False
+    from mace.database.names_join import same_material
+    return same_material(first, later).how in ("continues", "lineage")
 
 
 def first_steps(decks: List[Path], base_dir: Path, workflow_id: str, sequence: List[str],
@@ -476,12 +748,39 @@ def first_steps(decks: List[Path], base_dir: Path, workflow_id: str, sequence: L
       is read where it is and starts the next steps. With
       ``rerun_finished`` every deck is run.
 
-    Raises ValueError when two decks give the same material name
-    (``material_names``), or when a staged EXTERNAL deck has no geometry
-    file (``missing_fort34_message``)."""
+    Each deck's material is its run name in the launched plan (the plan's
+    ``input_names``, so one deck of the plan launched alone keeps the name
+    the plan gave it), else ``material_names``'.
+
+    Two decks that are the steps of one material (the plan's
+    ``input_steps``): the first runs as the material's first step and the
+    later one is the settings of its step, which the engine makes from the
+    first step's result; when the first deck finished and the later deck
+    continues it (``deck_inputs``), the later deck itself runs as its step,
+    staged in that step's folder (``continued_deck``).
+
+    Raises ValueError for two decks not shown to be one material
+    (``material_names``), for a later step given without its first deck,
+    or when a staged EXTERNAL deck has no geometry file
+    (``missing_fort34_message``)."""
     from mace.submission.external_geometry import missing_fort34_message
+    plan = _launched_plan(base_dir, workflow_id)
+    planned = plan.get("input_names") if isinstance(plan.get("input_names"), dict) else {}
+    later = later_step_decks(plan)
+    if planned:
+        from mace.core import names
+        by_name = {names.run_name(planned, d): Path(d).resolve() for d in decks
+                   if str(Path(d).resolve()) not in later}
+    else:
+        by_name = material_names(decks)
+    given = {str(Path(d).resolve()) for d in decks}
+    for path, (mid, step) in sorted(later.items()):
+        if path in given and mid not in by_name:
+            first = next(iter(plan["input_steps"][mid].values()))
+            raise ValueError(STEPS_LATER_ALONE.format(b=Path(path).name, type_b=step, name=mid,
+                                                      a=Path(first).name))
     run, done = [], []
-    for mid, deck in material_names(decks).items():
+    for mid, deck in by_name.items():
         calc_type = calc_type_of(deck)
         out = None if rerun_finished else finished_output(deck, calc_type)
         if out is None and not rerun_finished and edited_after_output(deck):
@@ -489,6 +788,14 @@ def first_steps(decks: List[Path], base_dir: Path, workflow_id: str, sequence: L
                     f"it runs again")
         if out is not None:
             done.append((deck, mid, calc_type, out))
+            # a later deck that continues this finished run runs as it is, as the step after it
+            for step, other in list(((plan.get("input_steps") or {}).get(mid) or {}).items())[1:]:
+                other = Path(other)
+                if str(other) in given and _continues(deck, calc_type, other):
+                    staged = continued_deck(base_dir, workflow_id, sequence, mid, step)
+                    run.append((stage_deck(other, staged.parent, staged.stem), mid, step, staged.parent))
+                    _warn_restart_starts_over(other)
+                break
             continue
         folder = step_folder(base_dir, workflow_id, position_in_sequence(calc_type, sequence) or 1,
                              calc_type, mid)
@@ -513,6 +820,8 @@ def record_finished(manager, deck: Path, material_id: str, calc_type: str, out: 
                                    source_file=str(deck), metadata=metadata)
     calc_id = manager.db.create_calculation(material_id=material_id, calc_type=calc_type,
                                             input_file=str(deck), work_dir=str(Path(deck).parent))
+    from mace.codes.next import store_deck_lineage      # the parent its deck's record names
+    store_deck_lineage(manager.db, calc_id, deck)
     if stamp:
         stamp(calc_id, calc_type)
     manager.db.update_calculation_status(calc_id, "completed", output_file=str(out))

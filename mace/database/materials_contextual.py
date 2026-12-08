@@ -73,8 +73,6 @@ class ContextualMaterialDatabase(MaterialDatabase):
         if workflow_context and db_path is None:
             # Use context's database path
             db_path = str(workflow_context.get_database_path())
-            if workflow_context.isolation_mode != 'shared':
-                print(f"Using context database: {db_path}")
         elif db_path is None:
             # Default to standard path
             db_path = "materials.db"

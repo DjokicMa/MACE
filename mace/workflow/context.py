@@ -597,6 +597,27 @@ def auto_activate_context(base_dir: Optional[str] = None,
     return None
 
 
+#: a database named on the command line in a folder whose one workflow has a database of its own: the named one is
+#: the one read, and this line says so where the command names the database it reads
+NAMED_DATABASE = "Using {given} (this folder's workflow database is {workflow_db}: leave out --db to use it)"
+
+
+def named_database_note(given: Union[str, Path], base_dir: Optional[Union[str, Path]] = None) -> Optional[str]:
+    """``NAMED_DATABASE`` for the database ``given`` on the command line when ``base_dir`` (default: cwd) holds one
+    workflow context (``.mace_context_*``) whose database is another file; None otherwise. Nothing is activated."""
+    base = Path(base_dir) if base_dir else Path.cwd()
+    try:
+        dirs = sorted(d for d in base.glob(".mace_context_*") if d.is_dir())
+        if len(dirs) != 1:
+            return None
+        ctx_db = WorkflowContext(dirs[0].name[len(".mace_context_"):], base_dir=base).db_path
+        if os.path.realpath(str(ctx_db)) == os.path.realpath(os.path.expanduser(str(given))):
+            return None
+        return NAMED_DATABASE.format(given=given, workflow_db=os.path.relpath(ctx_db, base))
+    except Exception:  # boundary: a line that names the database never stops the command
+        return None
+
+
 def require_context(isolation_mode: Optional[str] = None) -> WorkflowContext:
     """
     Get current context or create a default one.

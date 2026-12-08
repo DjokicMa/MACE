@@ -16,6 +16,7 @@ Features:
 Author: Enhanced workflow planning system
 """
 
+import copy
 import os
 import sys
 import json
@@ -24,7 +25,7 @@ import subprocess
 import shutil
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Any
 from datetime import datetime
 import yaml
 
@@ -53,10 +54,42 @@ except Exception:
 
 from mace.workflow.plan_functionals import normalize_plan_functionals
 from mace.workflow.context import new_workflow_id
-from mace.workflow.common.constants import opt2d3_default_band_config, opt2d3_default_doss_config, opt2d3_default_transport_config
+from mace.workflow.common.constants import (opt2d3_default_band_config, opt2d3_default_coop_config, opt2d3_default_xfac_config,
+                                          opt2d3_default_spolbp_config,
+                                          opt2d3_default_doss_config, opt2d3_default_transport_config)
 from mace.workflow.common.constants import PROPERTIES_MEMORY, PROPERTIES_NTASKS
 from mace.workflow.common.constants import MODULE_STEP_TYPES
-from mace.utils.piped_answers import read_answer, stop_if_out_of_step
+from mace.utils.piped_answers import read_answer, stop_if_answers_refused, stop_if_out_of_step, stop_if_step_stopped
+# The SLURM script and resource questions live in planner_resources.py (P4-F, 1.1.7); the old names stay importable here.
+from mace.workflow.planner_resources import (PlannerResourcesMixin, _account_label, _fallback_account,
+                                             _folder_walltime, _site_account, _site_overlay,
+                                             _site_plan_resources, yes_no_prompt)
+
+
+class _BlankLinesFirst:
+    """ui, with the newlines a message starts with printed before its mark: a blank line before a block, and no
+    mark alone on a line."""
+
+    def __init__(self, base):
+        self._base = base
+
+    def __getattr__(self, name):
+        say = getattr(self._base, name)
+        if name not in ("info", "ok", "warn", "err"):
+            return say
+
+        def first_blank_lines(text="", *args, **kwargs):
+            if isinstance(text, str) and text.startswith("\n"):
+                rest = text.lstrip("\n")
+                print("\n" * (len(text) - len(rest) - 1), file=sys.stderr if name in ("warn", "err") else sys.stdout)
+                if not rest:
+                    return None
+                text = rest
+            return say(text, *args, **kwargs)
+        return first_blank_lines
+
+
+ui = _BlankLinesFirst(ui)
 
 # The job-script generators (submitcrystal23.sh, submit_prop.sh): one copy, in
 # mace/submission. (mace/workflow had symbolic links to them, which a Windows
@@ -79,18 +112,23 @@ except ImportError:
     NodeExclusionManager = None
 
 try:
-    # Add the Crystal_d12 directory to path for importing
-    parent_dir = Path(__file__).parent.parent.parent  # Go up to reorganization/
-    sys.path.insert(0, str(parent_dir / "Crystal_d12"))
+
+
+
     # Import from the new modular structure
-    from d12_constants import FREQ_TEMPLATES, ATOMIC_NUMBER_TO_SYMBOL, SPACEGROUP_SYMBOLS, D3_FUNCTIONALS
+    from mace.codes.crystal.d12.d12_constants import FREQ_TEMPLATES, ATOMIC_NUMBER_TO_SYMBOL, SPACEGROUP_SYMBOLS, D3_FUNCTIONALS
     # The convergence presets (opt2d12's levels): every planner default below
     # comes from this one table.
-    from d12_constants import (OPT_CONVERGENCE_PRESETS, SCF_TOLERANCE_PRESETS, FREQ_SCF_LEVEL,
+    from mace.codes.crystal.d12.d12_constants import (OPT_CONVERGENCE_PRESETS, SCF_TOLERANCE_PRESETS, FREQ_SCF_LEVEL,
                                opt_convergence, scf_tolerances,
-                               describe_opt_preset, describe_scf_preset)
+                               describe_opt_preset, describe_scf_preset,
+                               default_grid_for, describe_opt_type)
     # Import succeeded, we should have access to these constants
     D12_CONSTANTS_AVAILABLE = True
+    # The planner's convergence menus: 0 keeps the previous step's values (never
+    # a table key here), 1-3 are opt2d12's levels and 4 is Loose, opt2d12's
+    # level 0. Planner answer -> d12_constants preset key.
+    PLANNER_LEVELS = {"1": "1", "2": "2", "3": "3", "4": "0"}
     
     # Now try to import DummyFileCreator using relative import
     try:
@@ -134,8 +172,10 @@ except ImportError as e:
 # Steps that cannot start from a two-component (SOC) run. CRYSTAL23 has no
 # geometry optimization or frequency calculation in 2c (manual p. 166), and
 # properties from a 2c wavefunction are only those of manual sec. 6.4
-# (p. 183), which has no BOLTZTRA (TRANSPORT) and no POT3/POTC (POTENTIAL).
-_NOT_FROM_A_SOC_RUN = ("OPT", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS",
+# (p. 183), which has no BOLTZTRA (TRANSPORT), no POT3/POTC (POTENTIAL) and no
+# COOP/COHP.
+_NOT_FROM_A_SOC_RUN = ("OPT", "FREQ", "TRANSPORT", "POTENTIAL", "CHARGE+POTENTIAL", "ORBITALS", "COOP", "XFAC",
+                       "SPOLBP",
                        # opt2d12's modules optimize strained cells or run CPHF (manual p. 166)
                        "ELASTIC", "EOS", "QHA", "CPHF")
 # opt2d12's modules as workflow steps (the planner's menus)
@@ -204,6 +244,367 @@ def soc_plan_problems(sequence: List[str],
     return errors, warnings
 
 
+# The later SCF steps whose plan can set PPAN (scf_modifications PPAN), as the GUI builder's later-step forms
+PPAN_STEP_TYPES = ("OPT", "SP", "FREQ")
+
+
+def propagate_step_ppan(sequence: List[str], step_configs: Dict[str, Any],
+                        cif_config: Optional[Dict[str, Any]] = None) -> None:
+    """The follow-up rule for PPAN, through the plan: a later OPT, SP or FREQ step whose plan sets no
+    scf_modifications PPAN gets its structure parent step's false (the engine's follow-up deck writes PPAN
+    unless the plan says false; the parent's deck is not read for it, D58-ppan). A CIF start's first step is
+    its conversion's "Enable PPAN?" answer (scf_settings.ppan, yes by default); a deck start's first step
+    keeps yes. A plan without the key is left as it is."""
+    from mace.workflow.status import parent_index
+    seq = list(sequence or [])
+    first = bool(((cif_config or {}).get("scf_settings") or {}).get("ppan", True)) if cif_config else True
+    ppan: Dict[int, bool] = {}
+    for i, calc in enumerate(seq):
+        if i == 0:
+            ppan[0] = first
+            continue
+        j = parent_index(seq, i)
+        inherited = ppan.get(j, True) if j is not None else True
+        cfg = step_configs.get(f"{calc}_{i + 1}")
+        if (calc.rstrip("0123456789") or calc) not in PPAN_STEP_TYPES or not isinstance(cfg, dict):
+            ppan[i] = inherited
+            continue
+        mods = cfg.get("scf_modifications")
+        if isinstance(mods, dict) and isinstance(mods.get("PPAN"), bool):
+            ppan[i] = mods["PPAN"]
+            continue
+        ppan[i] = inherited
+        if not inherited:
+            if not isinstance(mods, dict):
+                mods = cfg["scf_modifications"] = {}
+            mods["PPAN"] = False
+
+
+# --- a step of another code (plan schema version 2; the mixed-code contract §4, MX-C15) -------------------------------
+CODE_QUESTION = "Code for this step"
+FRAME_QUESTION = "Which MD frame does {kind} (step {n}) start from?"
+#: an MD supercell into a step of another kind (the hand-off's md_supercell ask, its default "stop"), as a yes/no;
+#: ``size``: " (216 atoms)" when the plan knows it (_md_supercell_size), else ""
+MD_SUPERCELL_RUN = "Run {child} on the MD supercell{size}?"
+DISPERSION_DROP_QUESTION = ("If {child} has no D3 parameters for the functional: drop the correction or refuse the "
+                            "step")
+FRAME_DEFAULT = "representative"
+
+
+def configured_codes(site: Any, folder_cfg: Any = None) -> Tuple[str, ...]:
+    """The calculation codes other than CRYSTAL a plan may use here, in registration order: registered, not hidden,
+    not a development fake, and configured: the loaded site settings hold a non-empty table of the code (what
+    ``mace site set <code>.*`` writes; ``site.safe_load()``: a broken site file counts as none) or the folder's
+    settings name it as ``code``. PATH, a module or a code's runtime defaults never count."""
+    from mace import codes
+    from mace.core.run import DEFAULT_CODE
+    tables = getattr(site, "code_values", None)
+    if tables is None and isinstance(site, dict):
+        tables = site
+    tables = tables or {}
+    named = folder_cfg.get("code") if folder_cfg is not None and hasattr(folder_cfg, "get") else None
+    out = []
+    for name in codes.names(include_dev=False):
+        entry = codes.entry(name)
+        if name == DEFAULT_CODE or entry.hidden or entry.dev:
+            continue
+        if tables.get(name) or named == name:
+            out.append(name)
+    return tuple(out)
+
+
+def _codes_here(work_dir: Any) -> Tuple[str, ...]:
+    """configured_codes for the planner's folder (its site and folder settings)."""
+    from mace.submission import site as site_mod
+    from mace.utils import folder_settings
+    return configured_codes(site_mod.safe_load(), folder_settings.load(work_dir))
+
+
+def _code_kinds(code: str) -> List[str]:
+    """The calculation kinds ``code`` runs (its capability record, as mace convert --code lists them)."""
+    from mace import codes
+    from mace.codes import cli
+    return cli._calc_types(codes.get(code))
+
+
+#: the parts of mace workflow --interactive in the order it shows them: its intro lists them, its headings number them
+PLANNER_STEPS = (("Input", "the CIF or D12 files"),
+                 ("Workflow sequence", "a template or your own steps"),
+                 ("CIF conversion", "CRYSTAL's first step from the CIF files"),
+                 ("Steps", "each step's settings"),
+                 ("Advanced options", "isolation, clean-up and queue"),
+                 ("Scripts and files", "the job scripts and the plan"),
+                 ("Execute", "submit the first step now, or later"))
+
+#: the Expert level's CRYSTALOptToD12 session wrote no settings (it failed, was canceled or its answers ran out)
+EXPERT_NOTHING = ("Error: the Expert setup of {calc_type} (step {step}) wrote no settings (CRYSTALOptToD12 failed or "
+                  "was canceled), so the plan stops here. Choose another level for this step, or answer the Expert "
+                  "questions at a terminal.")
+
+#: the planner's "Continue with:" question for a rule that gives several orderings (MAG-SPEC §12.2), once the choice
+#: among them is built in (``mace.magnetic.workflow.choice_available``); each answer is the first step's
+#: ``magnetic_choice``
+CONTINUE_WITH = ("Continue with:", "  1: The lowest ordering",
+                 "  2: Every ordering within 5 meV per formula unit of the lowest", "  3: Every ordering")
+CONTINUE_PROMPT = "Select what continues (1-3) [1]: "
+CONTINUE_CHOICES = {"1": {"rule": "lowest"}, "2": {"rule": "lowest", "within_mev": 5}, "3": {"rule": "all"}}
+
+
+def _jobs_line(structures: int, steps: int) -> str:
+    """The summary's count of jobs before submission: one per structure and step."""
+    return "Jobs: %d (%d structure%s × %d step%s)" % (structures * steps, structures, "s" * (structures != 1),
+                                                     steps, "s" * (steps != 1))
+
+
+def _plan_orderings(request: Any, plan: Dict[str, Any], ask: Callable[[str], str] = input,
+                    say: Callable[[str], Any] = print) -> None:
+    """The plan of a Magnetic order answer (MAG-SPEC §12.2, the keys a workflow file's plan has): every CIF of
+    the plan planned by the batch rule (``mace.magnetic.workflow.structures``) under its run name (``input_names``),
+    ``plan["magnetic"]`` written and, for a rule that gives some structure several orderings, the first step's
+    ``magnetic_choice``: ``{"rule": "all"}`` with ``EVERY_ORDERING`` said while the choice among them is not built
+    in, else the answer to ``CONTINUE_WITH``. ``plan_version`` is written whatever the steps' codes. Raises
+    ``mace.magnetic.workflow.Refused``."""
+    from mace.core import names
+    from mace.core.run import DEFAULT_CODE
+    from mace.magnetic import workflow as mag_wf
+    from mace.workflow import spec as plan_spec
+    saved, left = request.saved("_")
+    if left:
+        raise mag_wf.Refused("; ".join(left))
+    rule = {k[len("magnetic_"):]: v for k, v in saved.items()}
+    if not request.with_nm:
+        rule.pop("with_nm", None)       # absent: the default of the rule (MAG-SPEC §12.2, the Nonmagnetic calculation)
+    seq = plan["workflow_sequence"]
+    first = f"{seq[0]}_1"
+    cfg = plan["step_configurations"].setdefault(first, {})
+    input_names = plan.get("input_names") or {}
+
+    def run_name(path):
+        return names.run_name(input_names, path) if input_names else names.name(path)
+
+    def planned(choice):
+        return mag_wf.structures(rule=rule, studies=[], files=[Path(f) for f in plan["input_files"]["cif"]],
+                                 listed=[], run_name=run_name, code=cfg.get("code") or DEFAULT_CODE,
+                                 first_type=seq[0], choice=choice, base_dir=Path(plan["input_directory"]))
+    out = planned(None)
+    if out.branched():
+        if mag_wf.choice_available():
+            for line in CONTINUE_WITH:
+                say(line)
+            answer = ""
+            while answer not in CONTINUE_CHOICES:
+                answer = (ask(CONTINUE_PROMPT).strip() or "1")
+            choice = mag_wf.check_choice(first, CONTINUE_CHOICES[answer], first=True)
+        else:
+            say(mag_wf.EVERY_ORDERING)
+            choice = mag_wf.check_choice(first, {"rule": mag_wf.RULE_ALL}, first=True)
+        out = planned(choice)
+        cfg["magnetic_choice"] = choice
+    no_nm = mag_wf.NO_NM.split("{name}", 1)[1]
+    for line in out.lines:              # the question showed the table; a structure left without its NM run is said
+        if line.endswith(no_nm):
+            say(line)
+    plan["magnetic"] = out.to_plan()
+    plan["plan_version"] = plan_spec.PLAN_VERSION
+
+
+def _expert_or_stop(config: Optional[Dict[str, Any]], calc_type: str, step: int) -> Dict[str, Any]:
+    """An Expert step's settings, or a stop with EXPERT_NOTHING when the session gave none (F456-210: the plan
+    went on with None and ended in a TypeError)."""
+    if config is None:
+        raise SystemExit(EXPERT_NOTHING.format(calc_type=calc_type, step=step))
+    return config
+
+
+def _other_code_step(code: str, kind: str) -> Dict[str, Any]:
+    """A plan step of another code: its options asked as mace convert --code asks them (the code's option specs
+    and prompt layout, codes.schema.ask); only what the user typed is recorded."""
+    from mace import codes
+    from mace.codes import cli, schema
+    backend = codes.get(code)
+    sel = cli._selection(code, kind, None, cli._method_class(backend), None)
+    specs = tuple(s for s in schema.specs_for(sel) if s.key != "calc_type")
+    make = getattr(backend, "prompt_layout", None)
+    kw = {"layout": make(sel)} if make is not None else {}
+    typed = schema.ask(specs, sel, label=codes.entry(code).label, **kw)
+    config: Dict[str, Any] = {"code": code, "calculation_type": kind}
+    if typed:
+        config["options"] = json.loads(json.dumps(schema._thaw(typed)))
+    return config
+
+
+def _ask_choice(question: str, choices: Sequence[str], default: str) -> str:
+    """One of ``choices`` through a numbered menu, ``default`` preselected."""
+    options = {str(i): c for i, c in enumerate(choices, 1)}
+    picked = get_user_input(question, options, next(k for k, c in options.items() if c == default))
+    return options[picked]
+
+
+def _ask_level(levels: range, default: int, lead: str) -> int:
+    """A step's customization level from its menu ``levels``: Enter takes the level marked default; the prompt, the
+    refusal and a piped run's stop line all show this menu's own range (one prompt string)."""
+    prompt = f"{lead}Select customization level ({levels[0]}-{levels[-1]}) [{default}]: "
+    invalid = 0
+    while True:
+        text = input(prompt).strip()         # the end of the input: the top level's one line, as before
+        if not text:
+            return default
+        if text.isdigit() and int(text) in levels:
+            return int(text)
+        invalid += 1
+        stop_if_out_of_step(invalid, prompt, f"a number from {levels[0]} to {levels[-1]}")
+        ui.err(f"{lead.lstrip(chr(10))}Enter a number from {levels[0]} to {levels[-1]}.")
+
+
+def _ask_frame(step: str) -> Optional[str]:
+    """The frame rule of an edge from an MD step (Enter: the representative frame, recorded as nothing)."""
+    from mace.core.trajectory import parse_frame_rule
+    kind, n = step.rsplit("_", 1)
+    question = FRAME_QUESTION.format(kind=kind, n=n)
+    invalid = 0
+    while True:
+        text = read_answer(f"\n  {question} [{FRAME_DEFAULT}]: ").strip()
+        if not text or text == FRAME_DEFAULT:
+            return None
+        try:
+            parse_frame_rule(text)
+            return text
+        except ValueError as e:
+            invalid += 1
+            stop_if_out_of_step(invalid, question, "a frame rule")
+            ui.err(str(e))
+
+
+def plan_edge_answers(planner: Any, sequence: List[str], step_configs: Dict[str, Any], input_type: str,
+                      files: Sequence[Any], cif_config: Optional[Dict[str, Any]] = None
+                      ) -> Optional[Tuple[List[str], Dict[str, Any]]]:
+    """The interactive planner's edge questions for a plan with another code's step (spec.edge_verdicts, the check
+    every surface uses): each ask with its own text and choices, its default preselected (md_supercell is always
+    asked), the frame of an MD step's child and dispersion_drop on an edge that carries a dispersion; a FREQ set to
+    reoptimize gets an OPT of its own code before it. Returns the sequence and step configurations, or None after
+    printing a refused edge's text (as soc_plan_problems' errors return)."""
+    from mace.workflow import spec as S
+    seq, cfgs = list(sequence), step_configs
+    asked = getattr(planner, "edges_asked", None) or set()
+    for _ in range(len(sequence) + 1):
+        spec = _edge_spec(seq, cfgs, input_type, files, cif_config)
+        edges = S.edge_verdicts(spec)
+        for key, e in edges.items():
+            v = e["verdict"]
+            if v.status == "refused":
+                r = v.refusals[0]
+                ui.err(S.edge_refusal(key, r))
+                return None
+            if id(cfgs[key]) not in asked:      # not asked when its step was configured
+                _ask_edge(key, e, cfgs, spec)
+        # a FREQ set to reoptimize (or left at it) gets its OPT, and the questions run again for the new edge
+        raw = {k: {x: copy.deepcopy(c[x]) for x in ("code", "handoff") if c.get(x)} for k, c in cfgs.items()}
+        new_seq, _, inserted = S._insert_freq_opt_steps(seq, raw)
+        if not inserted:
+            return seq, cfgs
+        cfgs = _with_inserted(planner, seq, new_seq, cfgs, inserted)
+        seq = new_seq
+    return seq, cfgs
+
+
+def _edge_spec(seq: List[str], cfgs: Dict[str, Any], input_type: str, files: Sequence[Any],
+               cif_config: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The version 2 spec of the steps planned so far, as spec.edge_verdicts checks it."""
+    steps: Dict[str, Any] = {}
+    for i, t in enumerate(seq):
+        key = f"{t}_{i + 1}"
+        cfg = cfgs.get(key) or {}
+        entry = {k: copy.deepcopy(cfg[k]) for k in ("code", "options", "handoff") if cfg.get(k)}
+        if i == 0 and cif_config and not cfg.get("code"):
+            entry["overrides"] = dict(cif_config)
+        steps[key] = entry
+    return {"version": 2, "inputs": {"type": input_type, "files": [str(f) for f in files]},
+            "sequence": list(seq), "steps": steps}
+
+
+def _md_supercell_size(spec: Optional[Dict[str, Any]], e: Dict[str, Any]) -> str:
+    """" (216 atoms)", or " (96 to 216 atoms)" over several input structures: the supercell the edge's parent MD step
+    writes (mace.codes.handoff.md_supercell_atoms) when that step starts from the plan's input structures (the first
+    step); "" when it does not, or when no count is known."""
+    if spec is None or not e["parent"].endswith("_1"):
+        return ""
+    from mace.codes.handoff import md_supercell_atoms
+    from mace.workflow import spec as S
+    options = (spec["steps"].get(e["parent"]) or {}).get("options") or {}
+    calc = S._child_spec(spec, 0)
+    counts = sorted({n for n in (md_supercell_atoms(e["parent_code"], calc, s, options)
+                                 for s in S.input_structures(spec)) if n})
+    if not counts:
+        return ""
+    return " (%d atoms)" % counts[0] if len(counts) == 1 else " (%d to %d atoms)" % (counts[0], counts[-1])
+
+
+def _ask_edge(key: str, e: Dict[str, Any], cfgs: Dict[str, Any], spec: Optional[Dict[str, Any]] = None) -> None:
+    """The questions of one checked edge (``e``, spec.edge_verdicts' on ``spec``), answered into its step's handoff:
+    each ask with its own choices and its default preselected (the MD supercell as a yes/no with its atom count, its
+    default "stop"), the frame of an MD step's child, and dispersion_drop on an edge that carries a dispersion."""
+    from mace.workflow import spec as S
+    handoff = cfgs[key].setdefault("handoff", {})
+    child = S.code_name(e["child"].code)
+    for a in e["verdict"].asks:
+        if a.id in handoff:
+            continue
+        if a.id == "md_supercell":
+            use = yes_no_prompt("\n  " + MD_SUPERCELL_RUN.format(child=child, size=_md_supercell_size(spec, e)),
+                                "yes" if (a.answered or a.default) == "use" else "no")
+            handoff[a.id] = "use" if use else "stop"
+        elif a.answered is None or a.id == "lammps_supercell":
+            handoff[a.id] = _ask_choice(f"  {key}: {a.question}", a.choices, a.answered or a.default)
+    if S._base(e["parent"].rsplit("_", 1)[0]) == "MD" and "frame" not in handoff:
+        frame = _ask_frame(key)
+        if frame:
+            handoff["frame"] = frame
+    carried = e["parent_intent"].method is not None and e["parent_intent"].method.dispersion
+    if e["parent_code"] != e["child"].code and carried and "dispersion_drop" not in handoff:
+        answer = _ask_choice(f"  {key}: " + DISPERSION_DROP_QUESTION.format(child=child), ("drop", "refuse"), "drop")
+        if answer != "drop":
+            handoff["dispersion_drop"] = answer
+    if not handoff:
+        cfgs[key].pop("handoff")
+
+
+def _with_inserted(planner: Any, old: List[str], new: List[str], cfgs: Dict[str, Any],
+                   inserted: Dict[str, str]) -> Dict[str, Any]:
+    """The step configurations under ``new``'s keys: each OPT put before a FREQ is its code's OPT (CRYSTAL's with
+    the parent's settings and the FREQ's job: it runs the FREQ's method on the FREQ's structure), and the FREQ
+    records it."""
+    from mace.run_mace import _get_quick_slurm_config
+    from mace.workflow import spec as S
+    opt_keys = set(inserted.values())
+    olds = iter(f"{t}_{i + 1}" for i, t in enumerate(old))
+    out: Dict[str, Any] = {}
+    for i, t in enumerate(new):
+        key = f"{t}_{i + 1}"
+        if key in opt_keys:
+            freq = next(k for k, v in inserted.items() if v == key)
+            fcfg = cfgs.get(next(k for k in cfgs if k.rsplit("_", 1)[0] == freq.rsplit("_", 1)[0])) or {}
+            code = fcfg.get("code")
+            if code:
+                out[key] = {"code": code, "calculation_type": "OPT"}
+            else:
+                out[key] = {"calculation_type": "OPT", "source": "CRYSTALOptToD12.py", "inherit_settings": True,
+                            "slurm_config": _get_quick_slurm_config(t, i + 1)}
+                # the FREQ's job size and placement, as the spec route gives them (spec._set_resources, F-PXH-2)
+                job = next(iter(((fcfg.get("slurm_config") or {}).get("scripts") or {}).values()), None)
+                if isinstance(job, dict) and isinstance(job.get("resources"), dict):
+                    res = {k: copy.deepcopy(v) for k, v in job["resources"].items() if k in S.RESOURCE_KEYS}
+                    if job.get("node_exclusion"):
+                        res["exclude"] = job["node_exclusion"]
+                    S._set_resources(out[key], res)
+            continue
+        cfg = cfgs[next(olds)]
+        if key in inserted:
+            cfg = dict(cfg, handoff={k: v for k, v in (cfg.get("handoff") or {}).items() if k != "freq_geometry"})
+            cfg["handoff"].update(freq_geometry="reoptimize", inserted=inserted[key])
+        out[key] = cfg
+    return out
+
+
 def plan_soc_problems(plan: Dict[str, Any]) -> Tuple[List[str], List[str]]:
     """soc_plan_problems of a saved plan: its step configurations, and a CIF
     start's first step, whose SOC is in the conversion settings."""
@@ -225,41 +626,6 @@ def _report_plan_functionals(plan: Dict[str, Any]) -> None:
     for err in errors:
         ui.err(f"Plan step {err}")
 
-
-
-def _site_plan_resources(calc_type=None):
-    """account / module (/ partition / python_modules) for a new plan (mace/submission/site.py)."""
-    from mace.submission import site
-    try:
-        return site.plan_resources(calc_type=calc_type)
-    except site.SiteConfigError as exc:
-        ui.err(f"Error: {exc}")
-        raise SystemExit(2)
-
-
-def _site_account():
-    from mace.submission import site
-    return site.account()
-
-
-def _site_overlay(resources, kind, calc_type=None, auto=None):
-    """``resources`` with the site's [resources] job size and walltime, and
-    [resources.<TYPE>] for ``calc_type`` (site.overlay_resources); below
-    them the size-aware suggestion ``auto``."""
-    from mace.submission import site
-    try:
-        return site.overlay_resources(resources, site.load_resolved(), kind, calc_type, auto)
-    except site.SiteConfigError:
-        return resources
-
-
-def _folder_walltime(kind):
-    """The walltime a project folder's mace-folder.toml sets for ``kind``, or None."""
-    from mace.submission import site
-    try:
-        return site.folder_walltime(site.load_resolved(), kind)
-    except site.SiteConfigError:
-        return None
 
 
 def queue_defaults(max_jobs, reserve):
@@ -297,19 +663,6 @@ def _site_memory_line(line, resources):
     return site.memory_line(line, resources)
 
 
-def _fallback_account(name):
-    from mace.submission import site
-    return name if site.account_usable(name) else None
-
-
-def _account_label(resources):
-    """The account a step's job script gets, as shown in the planner: the
-    plan's own (None: the SLURM default account), else the site's."""
-    from mace.submission import site
-    if "account" in resources:
-        return site.account_label(resources["account"])
-    return site.account_label(_site_account())
-
 def _stand_in_fermi(out_file) -> None:
     """A sample output's stand-in Fermi level, so opt2d3 keeps TRANSPORT's ranges relative to E_F (each
     material's deck places them around its own)."""
@@ -320,7 +673,7 @@ def _stand_in_fermi(out_file) -> None:
         pass
 
 
-class WorkflowPlanner:
+class WorkflowPlanner(PlannerResourcesMixin):
     """
     Comprehensive workflow planning system for CRYSTAL calculations.
 
@@ -389,6 +742,17 @@ class WorkflowPlanner:
                 "generates": ["conductivity", "seebeck_coefficient"],
                 # Note: Runs sequentially after BAND/DOSS, not in parallel
             },
+            # CHARGE and POTENTIAL alone, as mace opt2d3 runs them (ECH3/ECHG, POT3/POTC)
+            "CHARGE": {
+                "name": "Charge Density",
+                "depends_on": ["SP", "OPT"],  # Requires wavefunction from SP or OPT
+                "generates": ["charge_density"],
+            },
+            "POTENTIAL": {
+                "name": "Electrostatic Potential",
+                "depends_on": ["SP", "OPT"],  # Requires wavefunction from SP or OPT
+                "generates": ["electrostatic_potential"],
+            },
             "CHARGE+POTENTIAL": {
                 "name": "Charge Density & Potential",
                 "depends_on": ["SP", "OPT"],  # Requires wavefunction from SP or OPT
@@ -399,6 +763,21 @@ class WorkflowPlanner:
                 "name": "Orbitals (Molden files)",
                 "depends_on": ["SP", "OPT"],  # Requires wavefunction from SP or OPT
                 "generates": ["orbitals"],
+            },
+            "COOP": {
+                "name": "Bonding Populations (COOP/COHP)",
+                "depends_on": ["SP", "OPT"],  # Requires wavefunction from SP or OPT
+                "generates": ["bonding_populations"],
+            },
+            "XFAC": {
+                "name": "X-ray Structure Factors (XFAC)",
+                "depends_on": ["SP", "OPT"],  # Requires wavefunction from SP or OPT
+                "generates": ["structure_factors"],
+            },
+            "SPOLBP": {
+                "name": "Spontaneous Polarization (Berry phase)",
+                "depends_on": ["SP", "OPT"],  # the structure's wavefunction; the reference is an SCF output given
+                "generates": ["spontaneous_polarization"],
             },
             # the relaxation time of a TRANSPORT step after it (tau_step.py)
             "TAU": {
@@ -431,17 +810,9 @@ class WorkflowPlanner:
         # The startup banner is shown by mace_cli (ui.banner); here we show only the
         # planner title — themed through the ui facade so it matches the banner's
         # palette (no jarring plain ASCII box after a colored animation).
-        lines = [
-            "Comprehensive workflow planning for CRYSTAL calculations",
-            "",
-            "This planner will help you:",
-            "  1. Set up input files (from CIFs or existing D12s)",
-            "  2. Plan your complete calculation workflow",
-            "  3. Configure all calculation settings",
-            "  4. Save configurations for reproducibility",
-            "  5. Execute the planned workflow",
-            "",
-        ]
+        lines = ["Workflow planning for CRYSTAL, Quantum ESPRESSO and LAMMPS calculations", "",
+                 "The planner's steps:"]
+        lines += [f"  {n}. {title}: {what}" for n, (title, what) in enumerate(PLANNER_STEPS, 1)]
         try:
             from mace.utils import ui
             ui.rule("MACE Workflow Planner")
@@ -459,10 +830,19 @@ class WorkflowPlanner:
         """Wrapper for the imported create_material_id_from_file function"""
         return create_material_id_from_file(str(filepath))
 
+    #: True in mace workflow --interactive, whose headings number its steps (PLANNER_STEPS); a command that asks some
+    #: of the same questions (mace submit --progress interactive) shows their titles alone
+    numbered_steps = False
+
+    def _heading(self, title: str) -> None:
+        """A step's heading: "Step <n>: <title>" when the planner numbers its steps, else the title."""
+        number = [t for t, _ in PLANNER_STEPS].index(title) + 1
+        ui.info(f"\nStep {number}: {title}" if self.numbered_steps else f"\n{title}")
+        ui.rule()
+
     def get_input_type(self) -> str:
         """Determine input type and location"""
-        ui.info("Step 1: Input Configuration")
-        ui.rule()
+        self._heading("Input")
 
         input_options = {
             "1": "CIF files (will convert to D12s)",
@@ -506,14 +886,16 @@ class WorkflowPlanner:
         files = {"cif": [], "d12": []}
 
         if input_type in ["cif", "mixed"]:
-            files["cif"] = list(input_dir.glob("*.cif"))
+            # CIF and magnetic CIF files, as mace convert --cif-dir and a workflow file's directory read them
+            files["cif"] = sorted([*input_dir.glob("*.cif"), *input_dir.glob("*.mcif")])
 
         if input_type in ["d12", "mixed"]:
-            files["d12"] = list(input_dir.glob("*.d12"))
+            files["d12"] = sorted(input_dir.glob("*.d12"))
 
         total_files = len(files["cif"]) + len(files["d12"])
-        ui.info(f"Found {len(files['cif'])} CIF files and {len(files['d12'])} D12 files")
-        ui.info(f"Total: {total_files} input files")
+        n_cif, n_d12 = len(files["cif"]), len(files["d12"])
+        ui.info(f"Found {n_cif} CIF file{'s' * (n_cif != 1)} and {n_d12} D12 file{'s' * (n_d12 != 1)}")
+        ui.info(f"Total: {total_files} input file{'s' * (total_files != 1)}")
 
         if total_files == 0:
             ui.info("No input files found!")
@@ -540,39 +922,23 @@ class WorkflowPlanner:
         self, cif_files: List[Path], first_calc_type: str = "OPT"
     ) -> Dict[str, Any]:
         """Set up CIF to D12 conversion using NewCifToD12.py"""
-        ui.info("\nStep 3: CIF Conversion Setup")
-        ui.rule()
+        self._heading("CIF conversion")
         ui.info(f"Configuring CIF to D12 conversion for {first_calc_type} calculation")
+        self.cif_files = list(cif_files)        # the rows a kind decides read their detected kinds (_plan_kinds)
 
         # Ask if user wants to use default settings or customize
         use_defaults = yes_no_prompt("Use default CIF conversion settings?", "yes")
 
         if use_defaults:
             # Use sensible defaults
-            cif_config = {
-                "symmetry_handling": "CIF",
-                "write_only_unique": True,
-                "dimensionality": "CRYSTAL",
-                "calculation_type": "SP" if first_calc_type == "SP" else "OPT",
-                "optimization_type": "FULLOPTG" if first_calc_type != "SP" else None,
-                "method": "DFT",
-                "dft_functional": "HSE06",
-                "use_dispersion": True,
-                "basis_set_type": "INTERNAL",
-                "basis_set": "POB-TZVP-REV2",
-                "dft_grid": "XLGRID",
-                "is_spin_polarized": True,
-                "use_smearing": False,
-                "tolerances": scf_tolerances("1"),
-                "scf_method": "DIIS",
-                "scf_maxcycle": 800,
-                "fmixing": 30,
-            }
+            cif_config = self.enter_cif_config(first_calc_type)
             ui.info("Using default settings for CIF conversion:")
             ui.info(f"  Method: DFT/HSE06-D3")
             ui.info(f"  Basis set: POB-TZVP-REV2 (internal)")
             ui.info(f"  Calculation: {first_calc_type} ({'Geometry optimization' if first_calc_type != 'SP' else 'Single point energy'})")
+            ui.info(f"  Dimensionality: {_kinds_line(_plan_kinds(cif_files, cif_config), cif_config)}")
             ui.info(f"  Symmetry: Use CIF symmetry information")
+            self.ask_magnetic_order()
         else:
             ui.info("Custom CIF conversion setup:")
             ui.info("Choose customization level:")
@@ -604,30 +970,118 @@ class WorkflowPlanner:
                 ui.err("Invalid choice. Using basic customization.")
                 cif_config = self.get_basic_customization(first_calc_type)
 
-        # Save CIF configuration
-        cif_config_file = self.configs_dir / "cif_conversion_config.json"
-        with open(cif_config_file, "w") as f:
-            json.dump(cif_config, f, indent=2)
-
+        saved = self._saved_magnetic(cif_config)            # an Expert session's saved answer
+        if saved is not None:
+            # the rule moves out of the conversion's settings into the plan (plan["magnetic"]): each ordering is
+            # converted from its own magnetic CIF
+            self.magnetic_request = saved
+            cif_config = {k: v for k, v in cif_config.items() if not str(k).startswith("magnetic")}
+        cif_config_file = self.save_cif_config(cif_config)
         ui.ok(f"CIF conversion config saved to: {cif_config_file}")
 
         return cif_config
 
-    def get_default_cif_config(self, calc_type: str = "OPT") -> Dict[str, Any]:
-        """Return sensible default CIF configuration"""
+    def ask_magnetic_order(self) -> None:
+        """Magnetic order (MAG-SPEC §6.2), asked once in CRYSTAL's grammar over the plan's CIF files (the folder
+        form: one rule for every structure) when one of them holds an element that can carry a magnetic moment and
+        no moments of its own. "Not set" (Enter) stores nothing: the plan is the one written without the question.
+        Any other answer is kept as the plan's rule (``magnetic_request``): each structure's orderings run through
+        the workflow (MAG-SPEC §12.2, ``_plan_orderings``)."""
+        files = [Path(f) for f in getattr(self, "cif_files", None) or ()]
+        if not files or getattr(self, "magnetic_asked", False):
+            return
+        self.magnetic_asked = True
+        from mace.core.structure import MOMENT_KNOWN_MUB
+        from mace.magnetic import cli as magnetic_cli, crystal as magnetic_crystal, sites, texts
+
+        def asked(path):
+            try:
+                st = magnetic_cli.read_structure(path)
+            except Exception:  # boundary: a file that cannot be read is the conversion's to report, not the question's
+                return False
+            own = any(abs(m) >= MOMENT_KNOWN_MUB for m in (getattr(st, "magmoms", None) or ()))
+            return not own and bool(sites.asks(st, magnetic_cli._oxidation(path)))
+        if not any(asked(f) for f in files):
+            return
+        wrong = {v for v in texts.WRONG.values() if isinstance(v, str)}
+        seen = {"prompt": "", "invalid": 0}
+
+        def read(prompt):
+            if prompt != seen["prompt"]:
+                seen["prompt"], seen["invalid"] = prompt, 0
+            return input(prompt)
+
+        def write(line):
+            print(line)
+            if line in wrong:           # a refused piped answer: the answers after it are out of step (Rule B)
+                seen["invalid"] += 1
+                expected = line[len("Enter "):].rstrip(".") if line.startswith("Enter ") else line
+                stop_if_out_of_step(seen["invalid"], seen["prompt"], expected)
+        req = magnetic_cli.ask([str(f) for f in files], magnetic_crystal.CODE, grammar=magnetic_crystal.CODE,
+                               read=read, write=write, width=magnetic_crystal.width())
+        if req is not None:
+            self.magnetic_request = req
+
+    @staticmethod
+    def _saved_magnetic(cif_config: Optional[Dict[str, Any]]) -> Any:
+        """The Magnetic order request a CIF conversion's settings hold (its ``magnetic_*`` keys), or None."""
+        if not cif_config or not any(str(k).startswith("magnetic") for k in cif_config):
+            return None
+        from mace.magnetic import study
+        try:
+            return study.Request.from_mapping(cif_config)
+        except study.Refused as exc:
+            ui.err(f"mace workflow: {exc}")
+            raise SystemExit(2)
+
+    @staticmethod
+    def enter_cif_config(first_calc_type: str) -> Dict[str, Any]:
+        """The CIF conversion settings Enter takes at "Use default CIF conversion settings?". No dimensionality:
+        the launch's one mace convert --batch run detects each CIF's own, as mace convert does."""
         return {
             "symmetry_handling": "CIF",
             "write_only_unique": True,
-            "dimensionality": "CRYSTAL",
-            "calculation_type": "SP" if calc_type == "SP" else "OPT",
-            "optimization_type": "FULLOPTG" if calc_type != "SP" else None,
-            "optimization_settings": opt_convergence("1", upper=True),
+            "calculation_type": "SP" if first_calc_type == "SP" else "OPT",
+            "optimization_type": "FULLOPTG" if first_calc_type != "SP" else None,
             "method": "DFT",
             "dft_functional": "HSE06",
             "use_dispersion": True,
             "basis_set_type": "INTERNAL",
             "basis_set": "POB-TZVP-REV2",
-            "dft_grid": "XLGRID",
+            "dft_grid": default_grid_for("HSE06"),
+            "is_spin_polarized": True,
+            "use_smearing": False,
+            "tolerances": scf_tolerances("1"),
+            "scf_method": "DIIS",
+            "scf_maxcycle": 800,
+            "fmixing": 30,
+        }
+
+    def save_cif_config(self, cif_config: Dict[str, Any]) -> Path:
+        """Save the plan's CIF conversion settings (cif_conversion_config.json)."""
+        cif_config_file = self.configs_dir / "cif_conversion_config.json"
+        stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
+        with open(cif_config_file, "w") as f:
+            json.dump(cif_config, f, indent=2)
+        return cif_config_file
+
+    def get_default_cif_config(self, calc_type: str = "OPT") -> Dict[str, Any]:
+        """Return sensible default CIF configuration (no dimensionality: each CIF's own, as mace convert detects it)"""
+        return {
+            "symmetry_handling": "CIF",
+            "write_only_unique": True,
+            "calculation_type": "SP" if calc_type == "SP" else "OPT",
+            "optimization_type": "FULLOPTG" if calc_type != "SP" else None,
+            # mace convert's options-file spelling (d12_constants.DEFAULT_OPT_SETTINGS: its type, Standard
+            # convergence and lower-case keys); a plan saved with the upper-case keywords writes the same deck
+            "optimization_settings": (dict(_d12_defaults().DEFAULT_OPT_SETTINGS) if calc_type != "SP"
+                                      else opt_convergence("1", upper=True)),
+            "method": "DFT",
+            "dft_functional": "HSE06",
+            "use_dispersion": True,
+            "basis_set_type": "INTERNAL",
+            "basis_set": "POB-TZVP-REV2",
+            "dft_grid": default_grid_for("HSE06"),
             "is_spin_polarized": True,
             "use_smearing": False,
             "tolerances": scf_tolerances("1"),
@@ -647,7 +1101,11 @@ class WorkflowPlanner:
         ui.info("  3: B3LYP (hybrid)")
         ui.info("  4: PBE (GGA)")
         ui.info("  5: PBESOL (GGA for solids)")
-        ui.info("  6: HF3C (low-cost with corrections)")
+        # HF-3c is a Hartree-Fock method (manual sec. 5.3.1 p. 158): a DFT
+        # block naming it is refused (KEYWORD HF3C NOT RECOGNIZED)
+        ui.info("Hartree-Fock:")
+        ui.info("  6: HF3C (low-cost HF with corrections, MINIX basis)")
+        ui.info("Other:")
         ui.info("  7: Custom (type any functional name)")
 
         func_choice = input("Select functional [1]: ").strip() or "1"
@@ -692,6 +1150,17 @@ class WorkflowPlanner:
             )
 
         cif_config = self.get_default_cif_config(first_calc_type)
+        if functional_choice in ("HF3C", "HFSOL3C"):
+            # HF-3c and HFsol-3c: an HF run with its own corrections, no DFT block
+            cif_config.pop("dft_functional", None)
+            cif_config.update(method="HF", hf_method=functional_choice, basis_set=basis_choice,
+                              basis_set_type="INTERNAL", use_dispersion=False)
+            ui.info(f"\nUsing customized settings:")
+            ui.info(f"  Method: HF ({functional_choice})")
+            ui.info(f"  Basis set: {basis_choice}")
+            ui.info(f"  Dispersion: No")
+            ui.info(f"  Other settings: Using defaults")
+            return cif_config
         cif_config["dft_functional"] = crystal_functional
         cif_config["basis_set"] = basis_choice
 
@@ -729,100 +1198,14 @@ class WorkflowPlanner:
         """Get advanced CIF customization options"""
         ui.info("\nAdvanced customization options:")
 
-        # Method choice
-        ui.info("Method:")
-        ui.info("  1: DFT")
-        ui.info("  2: HF")
-        method_choice = input("Method [1]: ").strip() or "1"
-        method = "DFT" if method_choice == "1" else "HF"
-
-        # DFT functional (if DFT)
-        functional = "HSE06"
-        if method == "DFT":
-            ui.info("\nDFT Functional Categories:")
-            ui.info("  1: Hybrid (HSE06, PBE0, B3LYP, etc.)")
-            ui.info("  2: GGA (PBE, PBESOL, BLYP, etc.)")
-            ui.info("  3: LDA (SVWN, PZ, PWLDA)")
-            ui.info("  4: meta-GGA (SCAN, M06, M06-L)")
-            ui.info("  5: 3c methods (HF-3c, B97-3c, PBE0-3c)")
-
-            cat_choice = input("Category [1]: ").strip() or "1"
-
-            if cat_choice == "1":  # Hybrid
-                ui.info("\nHybrid Functionals:")
-                ui.info("  1: HSE06 (recommended for band gaps)")
-                ui.info("  2: PBE0")
-                ui.info("  3: B3LYP")
-                ui.info("  4: PBESOL0")
-                ui.info("  5: HSEsol")
-                ui.info("  6: PBE0-13")
-                func_choice = input("Select [1]: ").strip() or "1"
-                functionals = {
-                    "1": "HSE06",
-                    "2": "PBE0",
-                    "3": "B3LYP",
-                    "4": "PBESOL0",
-                    "5": "HSEsol",
-                    "6": "PBE0-13",
-                }
-                functional = functionals.get(func_choice, "HSE06")
-
-            elif cat_choice == "2":  # GGA
-                ui.info("\nGGA Functionals:")
-                ui.info("  1: PBE")
-                ui.info("  2: PBESOL (for solids)")
-                ui.info("  3: BLYP")
-                ui.info("  4: SOGGA")
-                ui.info("  5: WCGGA")
-                func_choice = input("Select [1]: ").strip() or "1"
-                functionals = {
-                    "1": "PBE",
-                    "2": "PBESOL",
-                    "3": "BLYP",
-                    "4": "SOGGA",
-                    "5": "WCGGA",
-                }
-                functional = functionals.get(func_choice, "PBE")
-
-            elif cat_choice == "3":  # LDA
-                ui.info("\nLDA Functionals:")
-                ui.info("  1: SVWN")
-                ui.info("  2: PZ")
-                ui.info("  3: PWLDA")
-                func_choice = input("Select [1]: ").strip() or "1"
-                functionals = {"1": "SVWN", "2": "PZ", "3": "PWLDA"}
-                functional = functionals.get(func_choice, "SVWN")
-
-            elif cat_choice == "4":  # meta-GGA
-                ui.info("\nmeta-GGA Functionals:")
-                ui.info("  1: SCAN")
-                ui.info("  2: M06")
-                ui.info("  3: M06L")
-                ui.info("  4: M062X")
-                func_choice = input("Select [1]: ").strip() or "1"
-                functionals = {"1": "SCAN", "2": "M06", "3": "M06L", "4": "M062X"}
-                functional = functionals.get(func_choice, "SCAN")
-
-            elif cat_choice == "5":  # 3c methods
-                ui.info("\n3c Methods (include dispersion and BSSE corrections):")
-                ui.info("  1: HF3C (uses MINIX basis)")
-                ui.info("  2: B973C (uses mTZVP basis)")
-                ui.info("  3: PBEH3C / PBE03C (uses def2-mSVP basis)")
-                ui.info("  4: HSE3C (uses def2-mSVP basis)")
-                ui.info("  5: HFSOL3C (for solids, uses SOLMINIX basis)")
-                ui.info("  6: PBESOL03C (for solids, uses SOLDEF2MSVP basis)")
-                ui.info("  7: HSESOL3C (for solids, uses SOLDEF2MSVP basis)")
-                func_choice = input("Select [1]: ").strip() or "1"
-                functionals = {
-                    "1": "HF3C",
-                    "2": "B973C",
-                    "3": "PBEH3C",
-                    "4": "HSE3C",
-                    "5": "HFSOL3C",
-                    "6": "PBESOL03C",
-                    "7": "HSESOL3C",
-                }
-                functional = functionals.get(func_choice, "HF3C")
+        # The method as mace convert asks it (rounds 53, 58, 59; round 67's route parity): the method
+        # type, then the DFT functional's group and the functional with its D3 question, or the
+        # Hartree-Fock group and method (Enter: UHF, the spin-polarized default)
+        chosen = _method_menus()
+        method = chosen["method"]
+        hf_method = chosen["hf_method"] if method == "HF" else None
+        functional = hf_method or chosen["dft_functional"]
+        dispersion = bool(chosen.get("use_dispersion")) if method == "DFT" else False
 
         # Basis set
         # Check if 3c method selected - they use specific basis sets
@@ -858,37 +1241,21 @@ class WorkflowPlanner:
             }
             basis_set = basis_options.get(basis_choice, "POB-TZVP-REV2")
             basis_type = "EXTERNAL" if basis_choice == "4" else "INTERNAL"
+            # D3 was asked with the functional (configure_method, for D3_FUNCTIONALS)
 
-            # Dispersion correction - check if functional supports D3
-            d3_supported = functional in [
-                "BLYP",
-                "PBE",
-                "B97",
-                "B3LYP",
-                "PBE0",
-                "mPW1PW91",
-                "M06",
-                "HSE06",
-                "HSEsol",
-                "LC-wPBE",
-            ]
-
-            if d3_supported:
-                dispersion = yes_no_prompt(
-                    f"\nUse D3 dispersion correction? ({functional} supports D3)", "yes"
-                )
-            else:
-                ui.info(f"\nNote: {functional} does not support D3 dispersion correction")
-                dispersion = False
-
-        # Spin polarization
-        spin_polarized = yes_no_prompt("Use spin polarization?", "yes")
+        # Spin polarization; plain RHF/UHF answer it (UHF is the spin-polarized Hartree-Fock, manual p. 131)
+        if hf_method in ("RHF", "UHF"):
+            spin_polarized = hf_method == "UHF"
+        else:
+            spin_polarized = yes_no_prompt("Use spin polarization?", "yes")
+            if spin_polarized:
+                self.ask_magnetic_order()
 
         # Optimization type
         ui.info("Optimization type:")
-        ui.info("  1: FULLOPTG (full optimization)")
-        ui.info("  2: CELLONLY (cell only)")
-        ui.info("  3: ATOMONLY (atomic positions only)")
+        ui.info("  1: FULLOPTG - cell and atoms")
+        ui.info("  2: CELLONLY - cell only (fixed atoms)")
+        ui.info("  3: ATOMONLY - atoms only (fixed cell)")
         opt_choice = input("Optimization [1]: ").strip() or "1"
         opt_types = {"1": "FULLOPTG", "2": "CELLONLY", "3": "ATOMONLY"}
         opt_type = opt_types.get(opt_choice, "FULLOPTG")
@@ -913,15 +1280,52 @@ class WorkflowPlanner:
                 "use_dispersion": dispersion,
                 "is_spin_polarized": spin_polarized,
                 "optimization_type": opt_type,
+                # no grid keyword for a meta-GGA (CRYSTAL's own grid), else XLGRID
+                "dft_grid": default_grid_for(crystal_functional),
             }
         )
+        if hf_method:
+            # a Hartree-Fock run: its method, no DFT block
+            cif_config.pop("dft_functional")
+            cif_config["hf_method"] = hf_method
+        if first_calc_type != "SP":
+            cif_config["optimization_settings"]["type"] = opt_type
+        kinds = _plan_kinds(getattr(self, "cif_files", None) or (), cif_config)
+        dim = _rows_kind(kinds)
+        _ask_first_step_rows(cif_config, first_calc_type, method, crystal_functional, dispersion, basis_set,
+                             basis_type, dim, mesh=_mesh_asked(kinds))
 
         ui.info(f"\nAdvanced configuration:")
-        ui.info(f"  Method: {method}/{functional if method == 'DFT' else 'HF'}")
+        if hf_method:
+            ui.info(f"  Method: HF ({hf_method})")
+        else:
+            ui.info(f"  Method: {method}/{functional}")
         ui.info(f"  Basis set: {basis_set} ({basis_type})")
         ui.info(f"  Dispersion: {'Yes' if dispersion else 'No'}")
         ui.info(f"  Spin polarized: {'Yes' if spin_polarized else 'No'}")
-        ui.info(f"  Optimization: {opt_type}")
+        ui.info(f"  Optimization: {describe_opt_type(opt_type)}")
+        if kinds:
+            ui.info(f"  Dimensionality: {_kinds_line(kinds, cif_config)}")
+        # the first step's own rows (_ask_first_step_rows) that were asked, their defaults when Enter was given
+        from mace.codes.crystal.d12.d12_constants import (DISPERSION_FORMS, EXTPRESS_OPT_TYPES, GCP_OPTIONS,
+                                                          fixed_atoms_refusal, gcp_asked)
+        if _mesh_asked(kinds):
+            ui.info(f"  K-point mesh: {cif_config.get('k_points_for_all_files') or 'auto (from the structure)'}")
+        if first_calc_type != "SP":
+            opt = cif_config.get("optimization_settings") or {}
+            if opt.get("type") in EXTPRESS_OPT_TYPES and dim in (None, "CRYSTAL"):
+                pressure = (opt.get("external_pressure") or {}).get("pressure")
+                ui.info(f"  Target pressure: {f'{pressure:g} GPa' if pressure else 'none'}")
+            if fixed_atoms_refusal(opt.get("type"), dim) is None:
+                fixed = opt.get("fixed_atoms")
+                fixed = " ".join(str(a) for a in fixed) if isinstance(fixed, (list, tuple)) else fixed
+                ui.info(f"  Fixed atoms: {fixed or 'none (every atom moves)'}")
+        if dispersion:
+            form = cif_config.get("dispersion_form") or "D3BJ"
+            ui.info(f"  D3 form: {DISPERSION_FORMS.get(form, (form,))[0]}")
+        if gcp_asked(_method_options(method, crystal_functional, dispersion, basis_set, basis_type)):
+            gcp = cif_config.get("gcp") or "NONE"
+            ui.info(f"  gCP: {GCP_OPTIONS.get(gcp, gcp)}")
 
         return cif_config
 
@@ -961,6 +1365,7 @@ class WorkflowPlanner:
         try:
             # Run interactively (not captured)
             result = subprocess.run(cmd, cwd=str(sample_cif.parent))
+            stop_if_step_stopped(result.returncode, "mace convert")   # stopped on the piped answers: no defaults
 
             if result.returncode == 0 and temp_options.exists():
                 # Load the saved configuration
@@ -980,22 +1385,22 @@ class WorkflowPlanner:
 
     def plan_workflow_sequence(self) -> List[str]:
         """Plan the complete workflow sequence"""
-        ui.info("\nStep 3: Workflow Sequence Planning")
-        ui.rule()
+        self._heading("Workflow sequence")
 
         ui.info("Available workflow templates:")
+        # the steps of each template, by the number it always had (piped answers and the GUI's builder use it)
         for i, (key, sequence) in enumerate(self.workflow_templates.items(), 1):
             if key == "custom":
-                ui.info(f"{i}: Custom workflow (define your own sequence)")
+                ui.info(f"{i}: Custom (your own sequence)")
             else:
-                ui.info(f"{i}: {key.replace('_', ' ').title()} - {' → '.join(sequence)}")
+                ui.info(f"{i}: {', '.join(sequence)}")
 
         template_options = {
             str(i): key for i, key in enumerate(self.workflow_templates.keys(), 1)
         }
 
         template_choice = get_user_input(
-            "Select workflow template", template_options, "3"
+            "Select workflow template", template_options, "3", listed=True
         )
         selected_template = template_options[template_choice]
         ui.info(f"Selected template: {selected_template}")
@@ -1025,6 +1430,10 @@ class WorkflowPlanner:
                 else ""
             )
             ui.info(f"  {calc_type}: {info['name']}{deps}")
+        # the kinds only another configured code runs (MD), each with its code's label
+        other = self._other_kinds()
+        for calc_type, info in other.items():
+            ui.info(f"  {calc_type}: {info['name']}")
 
         ui.info("\nNOTE: Numbered calculations (OPT2, SP2, BAND2, etc.) will be automatically assigned")
         ui.info("when you add multiple calculations of the same type.\n")
@@ -1046,7 +1455,7 @@ class WorkflowPlanner:
             user_input = read_answer(prompt).strip().upper()
             # A blank answer or an unknown type, three in a row, stops a
             # piped run (a blank lists the types again at a terminal)
-            if user_input == "" or (user_input not in self.calc_types
+            if user_input == "" or (user_input not in self.calc_types and user_input not in other
                                     and user_input not in ("DONE", "HELP", "LIST")):
                 invalid += 1
             else:
@@ -1066,19 +1475,26 @@ class WorkflowPlanner:
                         else ""
                     )
                     ui.info(f"  {calc_type}: {info['name']}{deps}")
+                for calc_type, info in other.items():
+                    ui.info(f"  {calc_type}: {info['name']}")
                 ui.info("\nType 'help' for workflow examples")
+            elif user_input in other:
+                # a kind of another code: it starts from the structure the step before gives it
+                numbered_calc = self._get_next_numbered_calc(sequence, user_input)
+                sequence.append(numbered_calc)
+                ui.ok(f"Added {numbered_calc}")
             elif user_input in self.calc_types:
                 # Get properly numbered version
                 numbered_calc = self._get_next_numbered_calc(sequence, user_input)
                 if self._validate_numbered_calc_addition(sequence, numbered_calc):
                     sequence.append(numbered_calc)
-                    ui.ok(f"✅ Added {numbered_calc}")
+                    ui.ok(f"Added {numbered_calc}")
                 else:
                     deps = ", ".join(self.calc_types[user_input]["depends_on"])
-                    ui.err(f"❌ Cannot add {user_input}. Missing dependencies: {deps}")
+                    ui.err(f"Cannot add {user_input}. Missing dependencies: {deps}")
             else:
                 ui.info(f"Unknown calculation type: {user_input}")
-                print("Available types:", ", ".join(self.calc_types.keys()))
+                print("Available types:", ", ".join(list(self.calc_types) + list(other)))
                 ui.info("Type 'list' to see full descriptions")
             stop_if_out_of_step(invalid, prompt, "a calculation type, 'done', 'help' or 'list'")
 
@@ -1087,6 +1503,23 @@ class WorkflowPlanner:
             sequence = ["OPT"]
 
         return sequence
+
+    def _other_kinds(self) -> Dict[str, Dict[str, Any]]:
+        """The calculation kinds the configured other codes run and CRYSTAL's list lacks (MD), each named with its
+        codes' labels; none without a configured code (configured_codes)."""
+        from mace import codes
+        from mace.core.calc_types import get_kind
+        out: Dict[str, Dict[str, Any]] = {}
+        for code in _codes_here(self.work_dir):
+            for kind in _code_kinds(code):
+                if kind in self.calc_types:
+                    continue
+                entry = out.setdefault(kind, {"title": get_kind(kind).title, "labels": [], "depends_on": [],
+                                              "generates": []})
+                entry["labels"].append(codes.entry(code).label)
+        for entry in out.values():
+            entry["name"] = f"{entry['title']} ({', '.join(entry['labels'])})"
+        return out
 
     def modify_workflow_sequence(self, sequence: List[str]) -> List[str]:
         """Modify an existing workflow sequence"""
@@ -1118,6 +1551,9 @@ class WorkflowPlanner:
                         "TRANSPORT": "Transport Properties",
                         "CHARGE+POTENTIAL": "Charge Density & Electrostatic Potential",
                         "ORBITALS": "Orbitals as Molden files",
+                        "COOP": "Bonding Populations (COOP/COHP)",
+                        "XFAC": "X-ray Structure Factors (XFAC)",
+                        "SPOLBP": "Spontaneous Polarization (Berry phase)",
                         "TAU": "Relaxation time from deformation potentials (for TRANSPORT)",
                         **MODULE_STEP_DESCRIPTIONS,
                     }.get(base, base)
@@ -1145,7 +1581,7 @@ class WorkflowPlanner:
                     else:
                         ui.err(f"Cannot add {calc} - check dependencies")
                 # Handle base calculations (OPT, SP, etc.) - auto-number them
-                elif calc in ["OPT", "SP", "BAND", "DOSS", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "TAU",
+                elif calc in ["OPT", "SP", "BAND", "DOSS", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "COOP", "XFAC", "SPOLBP", "TAU",
                               *MODULE_STEP_TYPES]:
                     numbered_calc = self._get_next_numbered_calc(sequence, calc)
                     if self._validate_numbered_calc_addition(sequence, numbered_calc):
@@ -1176,7 +1612,7 @@ class WorkflowPlanner:
                 calc = input("\nInsert calculation type: ").strip().upper()
 
                 # Handle numbered calculations
-                if calc in ["OPT", "SP", "BAND", "DOSS", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "TAU",
+                if calc in ["OPT", "SP", "BAND", "DOSS", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "COOP", "XFAC", "SPOLBP", "TAU",
                             *MODULE_STEP_TYPES]:
                     numbered_calc = self._get_next_numbered_calc(sequence, calc)
 
@@ -1223,7 +1659,7 @@ class WorkflowPlanner:
     def _get_available_calc_types(self, current_sequence: List[str]) -> List[str]:
         """Get list of available calculation types with proper numbering"""
         available = []
-        base_types = ["OPT", "SP", "BAND", "DOSS", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "TAU",
+        base_types = ["OPT", "SP", "BAND", "DOSS", "FREQ", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "COOP", "XFAC", "SPOLBP", "TAU",
                       *MODULE_STEP_TYPES]
 
         for base_type in base_types:
@@ -1265,6 +1701,12 @@ class WorkflowPlanner:
             ui.info("  (Empty workflow)")
             return
 
+        # a kind the table below does not name: the name the step menu gives it (the planner's calculation types,
+        # and the kinds another configured code runs: MD as "Molecular dynamics (LAMMPS)"), else the core table's
+        from mace.core.calc_types import get_kind
+        menu = {t: info["name"] for t, info in self.calc_types.items()}
+        menu.update({k: v["name"] for k, v in self._other_kinds().items()})
+
         # Create visual representation
         for i, calc in enumerate(sequence):
             # Parse calculation type
@@ -1279,7 +1721,12 @@ class WorkflowPlanner:
                 "DOSS": "Density of States",
                 "FREQ": "Vibrational Frequencies",
                 **MODULE_STEP_DESCRIPTIONS,
-            }.get(base, base)
+            }.get(base) or menu.get(base)
+            if desc is None:
+                try:
+                    desc = get_kind(base).title
+                except (KeyError, ValueError):
+                    desc = base
 
             # Determine source
             if i == 0:
@@ -1343,8 +1790,9 @@ class WorkflowPlanner:
         if base_type == "SP":
             # SP can be added at any time (no dependencies)
             return True
-        elif base_type in ["BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS"]:
-            # BAND/DOSS/TRANSPORT/CHARGE+POTENTIAL/ORBITALS need at least one SP or OPT
+        elif base_type in [
+                "BAND", "DOSS", "TRANSPORT", "CHARGE", "POTENTIAL", "CHARGE+POTENTIAL", "ORBITALS", "COOP", "XFAC", "SPOLBP"]:
+            # BAND/DOSS/TRANSPORT/CHARGE/POTENTIAL/CHARGE+POTENTIAL/ORBITALS/COOP need at least one SP or OPT
             return any(
                 calc.startswith("SP") or calc.startswith("OPT") for calc in sequence
             )
@@ -1387,6 +1835,9 @@ class WorkflowPlanner:
         ui.info("  Transport: OPT SP TRANSPORT")
         ui.info("  Charge analysis: OPT SP CHARGE+POTENTIAL")
         ui.info("  Orbitals: OPT SP ORBITALS")
+        ui.info("  Bonding: OPT SP COOP")
+        ui.info("  Diffraction: OPT SP XFAC")
+        ui.info("  Polarization: OPT SP SPOLBP (with a reference structure's SCF output)")
         ui.info("  Double opt: OPT OPT2 SP")
         ui.info("\nAdvanced patterns:")
         ui.info("  SP-first: SP BAND DOSS")
@@ -1405,10 +1856,14 @@ class WorkflowPlanner:
         self, sequence: List[str], has_cifs: bool
     ) -> Dict[str, Dict[str, Any]]:
         """Configure settings for each workflow step"""
-        ui.info(f"\nStep 4: Configure Workflow Steps")
-        ui.rule()
+        self._heading("Steps")
+        # one question for every step's job resources (S-36); "yes" asks each step's questions as before
+        self.resource_questions = yes_no_prompt("Change resources or SLURM options for any step?", "no")
 
         step_configs = {}
+        # the other codes configured here (configured_codes): none, and every question is CRYSTAL's
+        others = _codes_here(self.work_dir)
+        kinds_of = {code: _code_kinds(code) for code in others}
 
         for i, calc_type in enumerate(sequence):
             # Parse calc_type to get base type for looking up info
@@ -1418,6 +1873,25 @@ class WorkflowPlanner:
             else:
                 calc_name = calc_type
             ui.info(f"\nConfiguring {calc_type} ({calc_name}):")
+
+            if others and (i > 0 or base_type not in self.calc_types):
+                # "Code for this step": CRYSTAL first (when it runs the kind) and default, then each configured
+                # code that runs it; a kind one code runs alone is that code's, also as the first step (MD from
+                # the CIFs: F456-209)
+                from mace import codes
+                from mace.core.run import DEFAULT_CODE
+                choices = ([DEFAULT_CODE] if base_type in self.calc_types else []) + \
+                    [c for c in others if base_type in kinds_of[c]]
+                code = choices[0] if len(choices) == 1 else None
+                if len(choices) > 1:
+                    from mace.workflow.spec import code_name
+                    menu = {str(n): code_name(c) for n, c in enumerate(choices, 1)}
+                    code = choices[int(get_user_input(f"  {CODE_QUESTION}", menu, "1")) - 1]
+                if code is not None and code != DEFAULT_CODE:
+                    ui.info(f"  {codes.entry(code).label} step: its settings, as mace convert --code {code} asks them")
+                    step_configs[f"{calc_type}_{i + 1}"] = _other_code_step(code, base_type)
+                    self._ask_step_edge(sequence[:i + 1], step_configs)
+                    continue
 
             if (calc_type == "OPT" or calc_type == "SP") and i == 0 and has_cifs:
                 ui.info(f"  Using CIF conversion configuration for first {calc_type} step")
@@ -1435,8 +1909,10 @@ class WorkflowPlanner:
                 step_configs[f"{calc_type}_{i + 1}"] = config
 
             elif calc_type == "OPT" and i > 0:
-                # This shouldn't happen - subsequent OPTs should be OPT2, OPT3, etc.
-                ui.warn(f"  Warning: Found duplicate OPT at position {i + 1}. This should be OPT2.")
+                # a later OPT is OPT2, OPT3, ...; a plain OPT here is CRYSTAL's first OPT after another code's step
+                # (MD from the CIFs: F456-209), not a duplicate
+                if "OPT" in sequence[:i]:
+                    ui.warn(f"  Warning: Found duplicate OPT at position {i + 1}. This should be OPT2.")
                 config = self.configure_optimization_step(calc_type, i + 1)
                 step_configs[f"{calc_type}_{i + 1}"] = config
 
@@ -1490,6 +1966,15 @@ class WorkflowPlanner:
                 config = self.configure_module_step(calc_type, i + 1)
                 step_configs[f"{calc_type}_{i + 1}"] = config
 
+            elif base_type in ("CHARGE", "POTENTIAL"):
+                # CHARGE or POTENTIAL alone: opt2d3's own defaults where the level asks nothing more
+                from mace.run_mace import _get_basic_d3_config_for_quick_start
+                config = self.configure_analysis_step(base_type, i + 1)
+                if config.get("d3_config_mode") in ("basic", "advanced"):
+                    config["d3_config"] = {**_get_basic_d3_config_for_quick_start(base_type),
+                                           **(config.get("d3_config") or {})}
+                step_configs[f"{calc_type}_{i + 1}"] = config
+
             elif calc_type.startswith("CHARGE+POTENTIAL"):
                 # Charge+Potential calculations
                 config = self.configure_analysis_step("CHARGE+POTENTIAL", i + 1)
@@ -1500,11 +1985,51 @@ class WorkflowPlanner:
                 config = self.configure_analysis_step("ORBITALS", i + 1)
                 step_configs[f"{calc_type}_{i + 1}"] = config
 
+            elif calc_type.startswith("COOP"):
+                # Bonding populations (COOP, COOP2, etc.)
+                config = self.configure_analysis_step("COOP", i + 1)
+                step_configs[f"{calc_type}_{i + 1}"] = config
+
+            elif calc_type.startswith("XFAC"):
+                # X-ray structure factors (XFAC, XFAC2, etc.)
+                config = self.configure_analysis_step("XFAC", i + 1)
+                step_configs[f"{calc_type}_{i + 1}"] = config
+
+            elif calc_type.startswith("SPOLBP"):
+                # spontaneous polarization (SPOLBP, SPOLBP2, etc.): its reference is asked at every level
+                config = self.configure_analysis_step("SPOLBP", i + 1)
+                step_configs[f"{calc_type}_{i + 1}"] = config
+
+            if base_type == "OPT" and i > 0 and \
+                    step_configs[f"{calc_type}_{i + 1}"].get("customization_level") in (1, 2):
+                cif_config = getattr(self, "auto_cif_config", None)
+                _ask_later_opt_rows(step_configs[f"{calc_type}_{i + 1}"],
+                                    _planned_opt(sequence, step_configs, cif_config, i),
+                                    _rows_kind(_plan_kinds(getattr(self, "cif_files", None) or (), cif_config))
+                                    if cif_config else None)
+
             # Configure SLURM scripts for this step
             slurm_config = self.configure_slurm_scripts(calc_type, i + 1)
             step_configs[f"{calc_type}_{i + 1}"]["slurm_config"] = slurm_config
+            self._ask_step_edge(sequence[:i + 1], step_configs)
 
         return step_configs
+
+    def _ask_step_edge(self, seq: List[str], cfgs: Dict[str, Any]) -> None:
+        """mace workflow --interactive: the edge into the step just configured, checked (spec.edge_verdicts on the
+        steps so far) and its questions asked now, after the step's own; plan_edge_answers checks the whole chain
+        after the last step and asks only what is new there (the OPT put before a FREQ), and says a refused edge."""
+        inputs = getattr(self, "edge_inputs", None)
+        if inputs is None or len(seq) < 2 or not any(isinstance(c, dict) and c.get("code") for c in cfgs.values()):
+            return
+        from mace.workflow import spec as S
+        key = f"{seq[-1]}_{len(seq)}"
+        spec = _edge_spec(seq, cfgs, *inputs, getattr(self, "auto_cif_config", None))
+        e = S.edge_verdicts(spec).get(key)
+        if e is None or e["verdict"].status == "refused":
+            return
+        _ask_edge(key, e, cfgs, spec)
+        self.edges_asked.add(id(cfgs[key]))
 
     def configure_module_step(self, calc_type: str, step_num: int) -> Dict[str, Any]:
         """An ELASTIC, EOS, QHA or CPHF step: opt2d12's module deck
@@ -1512,7 +2037,7 @@ class WorkflowPlanner:
         and method of the OPT before it (the SP's without one). The questions
         are opt2d12's own (d12_calc_elastic.configure_elastic); blank answers
         keep CRYSTAL's defaults."""
-        import d12_calc_elastic as E
+        from mace.codes.crystal.d12 import d12_calc_elastic as E
         base = calc_type.rstrip("0123456789") or calc_type
         ui.info(f"  {MODULE_STEP_DESCRIPTIONS.get(base, base)} ({base}): one deck per structure, written by")
         ui.info("  mace opt2d12 from the OPT before it (the SP's without one): its geometry, functional, basis set")
@@ -1565,31 +2090,22 @@ class WorkflowPlanner:
         ui.info(f"  Configuring {calc_type} step {step_num}")
 
         ui.info(f"    Choose {calc_type} customization level:")
-        ui.info(f"      0: Inherit everything from the previous step")
+        ui.info(f"      0: Inherit everything from the previous step (default)")
         ui.info(f"         - Optimization type and OPTGEOM convergence of the previous OPT")
         ui.info(f"           (Standard, {describe_opt_preset('1')}, when it has none)")
         ui.info(f"         - Method/basis/SCF settings: inherited from previous step")
         ui.info(f"      1: Basic (optimization type + tolerances)")
-        ui.info(f"         - Configure: FULLOPTG vs ATOMONLY, convergence level")
+        ui.info(f"         - Configure: what is optimized (FULLOPTG cell and atoms, ATOMONLY atoms only, "
+                f"CELLONLY cell only), convergence level")
         ui.info(f"         - Time impact: Can reduce optimization time by 30-50%")
         ui.info(f"      2: Advanced (method + basis set modifications)")
         ui.info(f"         - Configure: Change functional/basis from initial calculation")
         ui.info(f"         - Use case: Re-optimize with better method")
-        ui.info(f"      3: Expert (full CRYSTALOptToD12.py integration)")
+        ui.info(f"      3: Expert (every opt2d12 question)")
         ui.info(f"         - Configure: All CRYSTAL keywords interactively")
         ui.info(f"         - Use case: Complex optimizations, constraints, special settings")
 
-        invalid = 0
-        while True:
-            try:
-                level = int(input("    Enter level (0-3): ").strip())
-                if level in [0, 1, 2, 3]:
-                    break
-                ui.info("    Please enter 0, 1, 2, or 3")
-            except ValueError:
-                ui.info("    Please enter a valid number")
-            invalid += 1
-            stop_if_out_of_step(invalid, "Enter level (0-3)", "0, 1, 2 or 3")
+        level = _ask_level(range(0, 4), 0, "    ")
 
         if level == 0:
             # Inherit the previous step's settings, OPTGEOM included: no
@@ -1617,12 +2133,13 @@ class WorkflowPlanner:
                 config.update(self._get_advanced_opt_config())
             elif level == 3:
                 # Expert configuration: full interactive setup
-                config.update(self._get_expert_opt_config(calc_type, step_num))
+                config.update(_expert_or_stop(self._get_expert_opt_config(calc_type, step_num), calc_type, step_num))
 
             # Show summary of selected configuration
             if config.get("customization_level") == 1:
                 ui.info(f"\n    {calc_type} configuration summary:")
-                ui.info(f"      - Type: {config.get('optimization_type', 'inherited from the previous OPT')}")
+                opt_type = config.get("optimization_type")
+                ui.info(f"      - Type: {describe_opt_type(opt_type) if opt_type else 'inherited from the previous OPT'}")
                 opt_settings = config.get("optimization_settings")
                 if opt_settings:
                     ui.info(f"      - TOLDEG: {opt_settings['TOLDEG']:.1E}")
@@ -1647,29 +2164,19 @@ class WorkflowPlanner:
         ui.info(f"  Configuring {calc_type} calculation")
 
         ui.info("    Choose SP customization level:")
-        ui.info("      0: Default (inherit all settings from previous OPT)")
+        ui.info("      0: Inherit all settings from the previous OPT (default)")
         ui.info("         - Best for: Energy comparison at same level of theory")
         ui.info("      1: Basic (modify method/basis set)")
         ui.info("         - Best for: Testing different functionals/basis sets")
         ui.info("         - Example: OPT with PBE → SP with B3LYP for better energies")
         ui.info("      2: Advanced (detailed SCF/convergence settings)")
         ui.info("         - Best for: Difficult convergence, custom requirements")
-        ui.info("      3: Expert (full CRYSTALOptToD12.py integration)")
+        ui.info("      3: Expert (every opt2d12 question)")
         ui.info("         - Best for: Complete control over all parameters")
         ui.info("      4: Spin-orbit coupling (two-component SOC single point)")
         ui.info("         - Inherits all settings, adds SOC (needs an ECP basis set)")
 
-        invalid = 0
-        while True:
-            try:
-                level = int(input("    Enter level (0-4): ").strip())
-                if level in [0, 1, 2, 3, 4]:
-                    break
-                ui.info("    Please enter 0, 1, 2, 3 or 4")
-            except ValueError:
-                ui.info("    Please enter a valid number")
-            invalid += 1
-            stop_if_out_of_step(invalid, "Enter level (0-3)", "0, 1, 2 or 3")
+        level = _ask_level(range(0, 5), 0, "    ")
 
         config = {
             "calculation_type": "SP",
@@ -1698,7 +2205,7 @@ class WorkflowPlanner:
             config.update(self._get_advanced_sp_config())
         elif level == 3:
             # Expert: full customization
-            config.update(self._get_expert_sp_config(calc_type, step_num))
+            config.update(_expert_or_stop(self._get_expert_sp_config(calc_type, step_num), calc_type, step_num))
 
         return config
 
@@ -1719,24 +2226,26 @@ class WorkflowPlanner:
         ui.info("\n    Convergence settings for single point energy:")
         ui.info("      Standard: Good for energy differences (~0.001 Ha accuracy)")
         ui.info("      Tight: Required for accurate absolute energies (~0.00001 Ha)")
-        ui.info("      📊 Resource impact of tight convergence:")
+        ui.info("      Resource impact of tight convergence:")
         ui.info("        - Time: +20-50% more SCF iterations")
         ui.info("        - Memory: No significant change")
         ui.info("        - Use for: Benchmark calculations, basis set comparisons")
 
         ui.info("      SCF convergence level:")
         ui.info("        0: Keep the previous step's tolerances (default)")
-        for level, preset in SCF_TOLERANCE_PRESETS.items():
-            ui.info(f"        {level}: {preset['name']} - {describe_scf_preset(level)}")
+        for key, level in PLANNER_LEVELS.items():
+            ui.info(f"        {key}: {self._level_name(SCF_TOLERANCE_PRESETS, level)} - "
+                    f"{describe_scf_preset(level, 'SP')}")
         choice = self._ask_convergence_level(
-            "      Choose convergence level (0-3) [0]: ", SCF_TOLERANCE_PRESETS,
+            "      Choose convergence level (0-4) [0]: ", PLANNER_LEVELS,
             "'Use tight convergence?'", "3",
             f"{SCF_TOLERANCE_PRESETS['3']['name']} ({describe_scf_preset('3')})",
             "0", "0 (keep the previous step's tolerances)")
-        if choice in SCF_TOLERANCE_PRESETS:
-            ui.info(f"      Using {SCF_TOLERANCE_PRESETS[choice]['name']} convergence: "
-                    f"{describe_scf_preset(choice)}")
-            config["tolerance_modifications"] = {"custom_tolerances": scf_tolerances(choice)}
+        if choice in PLANNER_LEVELS:
+            level = PLANNER_LEVELS[choice]
+            ui.info(f"      Using {SCF_TOLERANCE_PRESETS[level]['name']} convergence: "
+                    f"{describe_scf_preset(level, 'SP')}")
+            config["tolerance_modifications"] = {"custom_tolerances": scf_tolerances(level, "SP")}
 
         return config
 
@@ -1754,9 +2263,12 @@ class WorkflowPlanner:
         # Grid modifications
         modify_grid = yes_no_prompt("    Modify DFT integration grid?", "no")
         if modify_grid:
-            config["grid_modifications"] = self._get_grid_modifications()
+            method = config.get("method_modifications") or {}
+            config["grid_modifications"] = self._get_grid_modifications(
+                method.get("new_functional") or method.get("custom_functional"))
 
         self._ask_step_spin(config)
+        self._ask_step_ppan(config)
         self._ask_step_kpoints(config)
         return config
 
@@ -1812,10 +2324,10 @@ class WorkflowPlanner:
         expert_config = self._run_interactive_crystal_opt_config("SP", real_d12)
 
         if expert_config:
-            ui.ok(f"    ✅ Expert SP configuration completed successfully")
+            ui.ok(f"    Expert SP configuration completed successfully")
             return expert_config
         else:
-            ui.err(f"    ❌ Expert SP configuration failed, falling back to advanced mode")
+            ui.err(f"    Expert SP configuration failed, falling back to advanced mode")
             return self._get_advanced_sp_config()
 
     def _get_basis_modifications(self) -> Dict[str, Any]:
@@ -1941,6 +2453,27 @@ class WorkflowPlanner:
             if not mods["SPIN"]:
                 mods.pop("SPINLOCK", None)
 
+    def _ask_step_ppan(self, config: Dict[str, Any], indent: str = "    ") -> None:
+        """The step's PPAN (scf_modifications PPAN): blank keeps the parent step's (yes unless the step it is
+        built from turned it off: propagate_step_ppan); no leaves the Mulliken population analysis out of
+        this step's deck and of the steps built from it."""
+        ui.info(f"\n{indent}Mulliken population analysis (PPAN) for this step:")
+        ui.info(f"{indent}  Blank keeps the parent step's (MACE's default writes PPAN)")
+        invalid = 0
+        while True:
+            answer = input(f"{indent}Enable PPAN (Mulliken population analysis)? (y/n) "
+                           f"[keep current]: ").strip().lower()
+            if answer in ("", "y", "yes", "n", "no"):
+                break
+            invalid += 1
+            stop_if_out_of_step(invalid, "Enable PPAN (Mulliken population analysis)? (y/n)", "y, n or blank")
+            ui.info(f"{indent}Please enter y, n or leave it blank")
+        if answer:
+            mods = config.get("scf_modifications")
+            if not isinstance(mods, dict):
+                mods = config["scf_modifications"] = {}
+            mods["PPAN"] = answer.startswith("y")
+
     def _ask_step_kpoints(self, config: Dict[str, Any], indent: str = "    ") -> None:
         """The step's k-point mesh (kpoint_modifications): blank keeps the parent step's SHRINK for each
         structure; a mesh is CRYSTAL's SHRINK record, "auto" MACE's density rule from each structure's cell.
@@ -1963,17 +2496,20 @@ class WorkflowPlanner:
         if mesh:
             config["kpoint_modifications"] = {"new_k_points": mesh}
 
-    def _get_grid_modifications(self) -> Dict[str, Any]:
-        """Get DFT grid modification settings"""
+    def _get_grid_modifications(self, functional: Optional[str] = None) -> Dict[str, Any]:
+        """Get DFT grid modification settings. ``functional`` is the step's own new functional, if any: a
+        grid coarser than XLGRID for HSEsol-3c gets d12_constants.grid_warning's warning here, at plan
+        time, as well as when opt2d12 writes the deck."""
         modifications = {}
 
         ui.info("\n      DFT integration grid (accuracy vs speed):")
-        ui.info("        Current/default: XLGRID (CRYSTAL23 default for most functionals)")
-        ui.info("        1: Keep current grid")
-        print("        2: XLGRID - Extra large grid (75,974 points/atom) [default]")
+        ui.info("        Current: the previous step's grid; DEFAULT = CRYSTAL's own grid for the functional")
+        ui.info("        1: Keep the previous step's grid [default]")
+        print("        2: XLGRID - Extra large grid (75,974 points/atom)")
         ui.info("        3: XXLGRID - Extra extra large (99,1454 points/atom)")
         ui.info("        4: LGRID - Large grid (75,434 points/atom)")
-        ui.info("        5: DEFAULT - Standard CRYSTAL grid")
+        ui.info("        5: DEFAULT - CRYSTAL's own grid for the functional (no grid keyword; "
+                "XXXLGRID for meta-GGAs, HUGEGRID for SCAN-based)")
         ui.info("        6: OLDGRID - Legacy grid from CRYSTAL09 (55,434 points/atom)")
         ui.info("        7: XXXLGRID - Ultra large (150,1454 points/atom) for high accuracy")
         ui.info("        8: HUGEGRID - Huge grid (300,1454 points/atom) for SCAN functional")
@@ -1998,6 +2534,11 @@ class WorkflowPlanner:
                 "8": "HUGEGRID",
             }
             modifications["new_grid"] = grid_map[grid_choice]
+            if functional:
+                from mace.workflow.spec import _d12_constants
+                warning = _d12_constants().grid_warning(functional, modifications["new_grid"])
+                if warning:
+                    ui.warn(f"      Warning: {warning}")
 
         return modifications
 
@@ -2015,22 +2556,12 @@ class WorkflowPlanner:
         
         # Ask for customization level
         ui.info(f"\n  {calc_type} Calculation Customization Level:")
-        ui.info("    1. Basic (use sensible defaults)")
+        ui.info("    1. Basic (default)")
         ui.info("    2. Advanced (customize key parameters)")
-        ui.info("    3. Expert (full CRYSTALOptToD3.py integration)")
-        
-        invalid = 0
-        while True:
-            try:
-                level = int(input("\n  Select customization level (1-3): "))
-                if 1 <= level <= 3:
-                    break
-                ui.err("  Invalid choice. Please enter 1, 2, or 3.")
-            except ValueError:
-                ui.err("  Invalid input. Please enter a number.")
-            invalid += 1
-            stop_if_out_of_step(invalid, "Select customization level (1-3)", "1, 2 or 3")
-        
+        ui.info("    3. Expert (every opt2d3 question)")
+
+        level = _ask_level(range(1, 4), 1, "\n  ")
+
         if level == 1:
             # Basic - use default configurations
             config["d3_config_mode"] = "basic"
@@ -2040,7 +2571,7 @@ class WorkflowPlanner:
             # Advanced - customize key parameters
             config["d3_config_mode"] = "advanced"
             config["d3_config"] = self._get_advanced_d3_config(calc_type)
-            
+
         else:
             # Expert - full interactive configuration
             config["d3_config_mode"] = "expert"
@@ -2072,10 +2603,10 @@ class WorkflowPlanner:
                 # Create per-material expert configurations immediately
                 per_material_config = self._get_per_material_expert_d3_config(calc_type, step_num)
                 if per_material_config:
-                    ui.ok(f"  ✅ Per-material {calc_type} configurations created successfully")
+                    ui.ok(f"  Per-material {calc_type} configurations created successfully")
                     config.update(per_material_config)
                 else:
-                    ui.err(f"  ❌ Per-material {calc_type} configuration failed, falling back to basic mode")
+                    ui.err(f"  Per-material {calc_type} configuration failed, falling back to basic mode")
                     config["d3_config_mode"] = "basic"
                     config["d3_config"] = self._get_basic_d3_config(calc_type)
             else:
@@ -2087,13 +2618,17 @@ class WorkflowPlanner:
                 # Run CRYSTALOptToD3.py interactively NOW during planning
                 expert_config = self._run_interactive_d3_config(calc_type, step_num)
                 if expert_config:
-                    ui.ok(f"  ✅ Expert {calc_type} configuration completed successfully")
+                    ui.ok(f"  Expert {calc_type} configuration completed successfully")
                     config.update(expert_config)
                 else:
-                    ui.err(f"  ❌ Expert {calc_type} configuration failed, falling back to basic mode")
+                    ui.err(f"  Expert {calc_type} configuration failed, falling back to basic mode")
                     config["d3_config_mode"] = "basic"
                     config["d3_config"] = self._get_basic_d3_config(calc_type)
-        
+
+        if level in (1, 2) and calc_type == "SPOLBP":
+            # Basic and Advanced ask SPOLBP's reference here; Expert's opt2d3 session asks it itself
+            config["d3_config"]["reference"] = self._ask_spolbp_reference()
+
         return config
     
     def _get_basic_d3_config(self, calc_type: str) -> Dict[str, Any]:
@@ -2122,7 +2657,11 @@ class WorkflowPlanner:
             "ORBITALS": {
                 "calculation_type": "ORBITALS",
                 "kmesh": "band_edges"
-            }
+            },
+            # opt2d3's answers when Enter is pressed: both quantities of the bonded pairs
+            "COOP": opt2d3_default_coop_config(),
+            "XFAC": opt2d3_default_xfac_config(),
+            "SPOLBP": opt2d3_default_spolbp_config()
         }
         
         config = configs.get(calc_type, {})
@@ -2151,9 +2690,37 @@ class WorkflowPlanner:
             ui.info("    - Every orbital, as Molden files")
             ui.info("    - k points: Γ and the real k points of the band edges")
             ui.info("      (NEWK IS 1, or IS 2 when an edge is off Γ; a molecule has none)")
+
+        elif calc_type == "COOP":
+            ui.info("    - COOP and COHP of the symmetry-distinct bonded pairs (at most 12)")
+            ui.info("    - The valence bands and the conduction bands above them, by band index")
+            ui.info("    - One energy point per 0.02 eV, NPOL 14 (opt2d3's defaults)")
+
+        elif calc_type == "XFAC":
+            ui.info("    - The structure factors of every reflection of the pattern's range (5-90° at Cu Kα)")
+            ui.info("    - Miller indices of the conventional cell, the SCF density; no XRDSPEC")
+
+        elif calc_type == "SPOLBP":
+            ui.info("    - NEWK + POLARI on the reference and on the structure, the parents' mesh (IS at least 4)")
+            ui.info("    - then SPOLBP: the polarization and its quantum (CRYSTAL23 manual pp. 361-362)")
             
         return config
     
+    def _ask_spolbp_reference(self) -> Optional[str]:
+        """SPOLBP's reference structure: an SCF output with its .f9 beside it, stored as an absolute path (MACE never
+        invents one; without one the step is refused when it is written)."""
+        from mace.codes.crystal.d3.d3_interactive import SPOLBP_REFERENCE_QUESTION
+        raw = read_answer(f"  {SPOLBP_REFERENCE_QUESTION}: ").strip()
+        if not raw:
+            ui.warn("  No reference given: the SPOLBP step is refused when it is written; set the step's reference "
+                    "in the plan file.")
+            return None
+        path = Path(raw).expanduser()
+        if not path.is_file():
+            ui.warn(f"  {raw} is not a file here: it is kept as given (absolute, or relative to the plan file).")
+            return raw
+        return str(path.resolve())
+
     def _get_advanced_d3_config(self, calc_type: str) -> Dict[str, Any]:
         """Get advanced D3 configuration with user customization"""
         config = {"calculation_type": calc_type}
@@ -2249,7 +2816,7 @@ class WorkflowPlanner:
                 auto_proj = input("  Auto-generate projections from basis set? [Y/n]: ").strip().lower()
                 if auto_proj != 'n':
                     config["project_orbital_types"] = True
-                    ui.ok("  ✓ Projections will be generated automatically")
+                    ui.ok("  Projections will be generated automatically")
                 else:
                     ui.info("  Manual projection configuration selected")
                     config["manual_projections"] = True
@@ -2361,7 +2928,91 @@ class WorkflowPlanner:
                 if config["is"] > 2:
                     ui.warn("  IS above 2 writes complex k points: a 2D or 3D material's deck "
                             "is refused at generation (its complex-k files fail validation)")
-        
+
+        elif calc_type == "COOP":
+            from mace.codes.crystal.d3.d3_config import COOP_DEFAULTS, DOSS_DEFAULT_WINDOW_EV, DOSS_MAX_NPTS
+            from mace.constants import EV_TO_HARTREE
+            config.update(COOP_DEFAULTS)
+            ui.info(f"\n  Advanced {calc_type} configuration:")
+            ui.info("\n  Quantity:")
+            ui.info("    1. COOP and COHP (both in one run) (default)")
+            ui.info("    2. COOP - crystal orbital overlap population (bond order)")
+            ui.info("    3. COHP - crystal orbital Hamiltonian population (bond strength)")
+            q_choice = self._ask_menu_choice("  Select quantity [1]: ", ["1", "2", "3"], "1")
+            config["quantity"] = {"1": "both", "2": "coop", "3": "cohp"}[q_choice]
+            ui.info("\n  Interactions (atoms numbered in each output's basis-set order):")
+            ui.info("    1. The symmetry-distinct bonded pairs, at most 12 (default)")
+            ui.info("    2. Every bonded pair")
+            ui.info("    3. Your own list: atoms (1-2), elements (C-H) or orbitals (1 s / 2 p)")
+            i_choice = self._ask_menu_choice("  Select interactions [1]: ", ["1", "2", "3"], "1")
+            if i_choice == "2":
+                config["interactions"] = "all_bonds"
+            elif i_choice == "3":
+                text = read_answer("  Interactions, separated by commas (e.g. 1-2, C-H, 1 s / 2 p): ").strip()
+                listed = [s.strip() for s in text.split(",") if s.strip()]
+                if listed:
+                    config["interactions"] = listed
+                    ui.info("  (Each material's deck checks the list against its own atoms when it is written.)")
+                else:
+                    ui.info("  No interaction given: the symmetry-distinct bonded pairs are used.")
+            ui.info("\n  Energy range:")
+            ui.info("    1. Bands by index: the valence bands and the conduction bands above them (default)")
+            ui.info("    2. An energy window around E_F (eV; CRYSTAL needs its bounds in band gaps, manual p. 322)")
+            if self._ask_menu_choice("  Select energy range [1]: ", ["1", "2"], "1") == "2":
+                lo, hi = DOSS_DEFAULT_WINDOW_EV
+                lo = self.get_safe_float_input(f"  Lower energy limit (eV below Fermi) [{lo:g}]: ", lo)
+                hi = self.get_safe_float_input(f"  Upper energy limit (eV above Fermi) [{hi:g}]: ", hi)
+                config["energy_range"] = "window"
+                config["energy_window"] = [-abs(lo) * EV_TO_HARTREE, abs(hi) * EV_TO_HARTREE]
+            points = read_answer("  Number of energy points (auto: one per 0.02 eV, as DOSS) [auto]: ").strip().lower()
+            if points.isdigit() and 2 <= int(points) <= DOSS_MAX_NPTS:
+                config["n_points"] = int(points)
+            elif points not in ("", "auto"):
+                ui.info(f"  Not auto or a number from 2 to {DOSS_MAX_NPTS}: auto is used.")
+            npol = self.get_safe_integer_input("  Number of Legendre polynomials (NPOL, 1-25) [14]: ", 14)
+            config["npol"] = npol if 1 <= npol <= 25 else 14
+            if not 1 <= npol <= 25:
+                ui.info("  NPOL is 1 to 25 (CRYSTAL23 manual, p. 322): 14 is used.")
+
+        elif calc_type == "XFAC":
+            from mace.codes.crystal.d3.d3_config import XFAC_DEFAULTS, xfac_wavelength
+            config.update(XFAC_DEFAULTS)
+            ui.info(f"\n  Advanced {calc_type} configuration:")
+            raw = read_answer("  Wavelength (CuKa, MoKa, CoKa, CrKa, FeKa, AgKa, or Angstrom) [CuKa]: ").strip() or "CuKa"
+            try:
+                xfac_wavelength(raw)
+                config["wavelength"] = raw
+            except (ValueError, KeyError):
+                ui.info(f"  '{raw}' is neither a source nor a wavelength: Cu Kα is used.")
+            ui.info("\n  Miller indices refer to:")
+            ui.info("    1. The conventional cell (as the PXRD tab indexes) (default)")
+            ui.info("    2. The primitive cell")
+            if self._ask_menu_choice("  Select cell [1]: ", ["1", "2"], "1") == "2":
+                config["cell"] = "primitive"
+            ui.info("\n  Density:")
+            ui.info("    1. The SCF density (default)")
+            ui.info("    2. The superposition of atomic densities (PATO)")
+            if self._ask_menu_choice("  Select density [1]: ", ["1", "2"], "1") == "2":
+                config["density"] = "pato"
+            ans = read_answer("  Also write CRYSTAL's own XRD table (XRDSPEC; its intensities are 0 for a "
+                              "spin-polarized parent)? [y/N]: ").strip().lower()
+            config["xrdspec"] = ans in ("y", "yes")
+
+        elif calc_type == "SPOLBP":
+            from mace.codes.crystal.d3.d3_config import SPOLBP_DEFAULTS
+            config.update(SPOLBP_DEFAULTS)
+            ui.info(f"\n  Advanced {calc_type} configuration:")
+            raw = read_answer("  NEWK IS ISP of both POLARI runs (IS at least 4; Enter: the parents' mesh): ").strip()
+            try:
+                is_, isp = (int(x) for x in raw.split())
+                if is_ >= 4 and isp >= is_:
+                    config["newk"] = [is_, isp]
+                else:
+                    ui.info("  IS is at least 4 and ISP at least IS (CRYSTAL23 manual p. 361): the parents' mesh is used.")
+            except ValueError:
+                if raw:
+                    ui.info(f"  '{raw}' is not IS ISP: the parents' mesh is used.")
+
         return config
 
     def configure_frequency_step(
@@ -2369,26 +3020,16 @@ class WorkflowPlanner:
     ) -> Dict[str, Any]:
         """Configure frequency calculation with customization levels"""
         ui.info(f"  Configuring {calc_type} calculation")
-        ui.warn("\n  ⚠️  Note: To calculate IR or Raman spectra, use Advanced or Expert mode")
+        ui.warn("\n  Note: To calculate IR or Raman spectra, use Advanced or Expert mode")
         ui.info("  Basic mode provides frequencies for thermodynamics only")
 
         # Ask for customization level
         ui.info("\n  Frequency Calculation Customization Level:")
-        ui.info("    1. Basic (use sensible defaults)")
+        ui.info("    1. Basic (default)")
         ui.info("    2. Advanced (customize key parameters)")
         ui.info("    3. Expert (full control)")
 
-        invalid = 0
-        while True:
-            try:
-                level = int(input("\n  Select customization level (1-3): "))
-                if 1 <= level <= 3:
-                    break
-                ui.err("  Invalid choice. Please enter 1, 2, or 3.")
-            except ValueError:
-                ui.err("  Invalid input. Please enter a number.")
-            invalid += 1
-            stop_if_out_of_step(invalid, "Select customization level (1-3)", "1, 2 or 3")
+        level = _ask_level(range(1, 4), 1, "\n  ")
 
         if level == 1:
             # Basic - use defaults
@@ -2400,11 +3041,12 @@ class WorkflowPlanner:
             ui.info("      the parent's value wherever it is tighter), or the parent's own when it is")
             ui.info("      a FREQ calculation")
             ui.info("    - SCF MAXCYCLE: the parent's, at least 200 (800 when it has none)")
-            ui.info("\n  📊 Resource estimate:")
+            ui.info("\n  Resource estimate:")
             ui.info("    - Time: ~1-3x optimization time")
             ui.info("    - Memory: Similar to optimization")
             ui.info("    - Quality: Good for thermodynamics, no spectroscopy")
-            ui.info("    - Numerical derivatives: CRYSTAL's default (no NUMDERIV keyword)")
+            ui.info("    - Numerical derivatives: CRYSTAL's default (no NUMDERIV keyword); "
+                    "2 for a molecule written in its point group")
             ui.info("    - Method/basis: inherited from optimized geometry")
 
             config = {
@@ -2446,7 +3088,7 @@ class WorkflowPlanner:
             mode_choice = input("  Select mode [1]: ").strip() or "1"
             if mode_choice == "1":
                 config["frequency_settings"]["mode"] = "GAMMA"
-                ui.ok("\n  ✓ Gamma point mode selected - IR/Raman intensities available")
+                ui.ok("\nGamma point mode selected - IR/Raman intensities available")
             elif mode_choice == "2":
                 # Phonon calculations - ask for sub-option
                 ui.info("\n  Phonon calculation type:")
@@ -2468,8 +3110,8 @@ class WorkflowPlanner:
                 if phonon_type == "1":
                     config["frequency_settings"]["mode"] = "DISPERSION"
                     config["frequency_settings"]["dispersion"] = True
-                    ui.ok("\n  ✓ Full phonon dispersion mode selected")
-                    ui.warn("  ⚠️  Note: IR/Raman intensities NOT available in this mode")
+                    ui.ok("\nFull phonon dispersion mode selected")
+                    ui.warn("  Note: IR/Raman intensities NOT available in this mode")
                     ui.info("  For molecular spectra, use gamma point mode instead")
 
                     # Ask for output type
@@ -2494,16 +3136,16 @@ class WorkflowPlanner:
                     if output_type == "1":
                         config["frequency_settings"]["calculation_type"] = "bands"
                         config["frequency_settings"]["bands"] = opt2d12_bands
-                        ui.ok("  ✓ Phonon band structure selected")
+                        ui.ok("  Phonon band structure selected")
                     elif output_type == "2":
                         config["frequency_settings"]["calculation_type"] = "dos"
                         config["frequency_settings"]["pdos"] = opt2d12_pdos
-                        ui.ok("  ✓ Phonon density of states selected")
+                        ui.ok("  Phonon density of states selected")
                     elif output_type == "3":
                         config["frequency_settings"]["calculation_type"] = "both"
                         config["frequency_settings"]["bands"] = opt2d12_bands
                         config["frequency_settings"]["pdos"] = opt2d12_pdos
-                        ui.ok("  ✓ Both phonon bands and DOS selected")
+                        ui.ok("  Both phonon bands and DOS selected")
                     else:
                         config["frequency_settings"]["calculation_type"] = "bands"
                         config["frequency_settings"]["bands"] = opt2d12_bands
@@ -2547,7 +3189,7 @@ class WorkflowPlanner:
                     # Custom k-points
                     config["frequency_settings"]["mode"] = "CUSTOM"
                     config["frequency_settings"]["custom_kpoints"] = True
-                    ui.ok("\n  ✓ Custom k-point mode selected")
+                    ui.ok("\nCustom k-point mode selected")
                     ui.info("  You'll specify k-points manually in the configuration")
                     ui.info("  Example: Calculate at specific q-points for testing")
 
@@ -2557,14 +3199,29 @@ class WorkflowPlanner:
                     )
 
                 elif phonon_type == "3":
-                    # High-symmetry points only
+                    # High-symmetry points only: opt2d12's "8: Custom settings"
+                    # phonon dispersion with "2: High-symmetry points only" (no
+                    # INTERPHESS, no DOS): SCELPHONO (asked below), DISPERSION and BANDS at
+                    # the path's points. Without "dispersion" and "bands" the
+                    # deck was a Gamma-point FREQCALC.
                     config["frequency_settings"]["mode"] = "DISPERSION"
+                    config["frequency_settings"]["dispersion"] = True
                     config["frequency_settings"]["high_symmetry_only"] = True
                     config["frequency_settings"]["scelphono"] = [1, 1, 1]
-                    ui.ok("\n  ✓ High-symmetry points mode selected")
-                    ui.info("  Will calculate phonons at critical points only")
-                    ui.info("  Typical points: Gamma, X, M, K, etc.")
-                    ui.warn("  ⚠️  Note: IR/Raman intensities NOT available in this mode")
+                    config["frequency_settings"]["bands"] = {
+                        "shrink": 1, "npoints": 1, "path": "AUTO",
+                    }
+                    ui.ok("\nHigh-symmetry points mode selected")
+                    # The supercell, as opt2d12 asks it (rounds 27, 28): auto (the
+                    # smallest that makes the path's points exact, worked out from
+                    # each structure's path when its deck is written), 1 1 1 or any.
+                    from mace.codes.crystal.d12.d12_calc_freq import (
+                        ask_high_symmetry_supercell, describe_supercell_choice)
+                    config["frequency_settings"]["scelphono"] = ask_high_symmetry_supercell(
+                        config["frequency_settings"], None, read=lambda p: input(f"  {p}"),
+                        say=lambda t: ui.info("\n  " + t[1:] if t.startswith("\n") else "  " + t))
+                    ui.info("  " + describe_supercell_choice(config["frequency_settings"]["scelphono"]))
+                    ui.warn("  Note: IR/Raman intensities NOT available in this mode")
 
             else:
                 # Invalid choice - default to gamma
@@ -2587,6 +3244,7 @@ class WorkflowPlanner:
             # NUMDERIV is written only when asked for. Blank keeps a FREQ
             # parent's NUMDERIV (none otherwise), as opt2d12 does; 0 is an
             # explicit "no keyword".
+            ui.info("    Enter: the parent's, else 0, or 2 for a molecule written in its point group")
             numderiv = input("  Select method (0-2) [parent's, else 0]: ").strip()
             if numderiv in ("1", "2"):
                 config["frequency_settings"]["numderiv"] = int(numderiv)
@@ -2620,19 +3278,19 @@ class WorkflowPlanner:
                 gamma_type = input("\n  Select calculation type [parent's, else 1]: ").strip()
                 
                 if not gamma_type:
-                    ui.ok("\n  ✓ Intensities: the parent's when it is a FREQ calculation, else none")
+                    ui.ok("\nIntensities: the parent's when it is a FREQ calculation, else none")
                 elif gamma_type == "1":
                     # Pure frequencies - no intensities
                     config["frequency_settings"]["intensities"] = False
                     config["frequency_settings"]["raman"] = False
-                    ui.ok("\n  ✓ Pure frequency calculation selected")
+                    ui.ok("\nPure frequency calculation selected")
                     ui.info("  No IR or Raman intensities will be calculated")
                     
                 elif gamma_type == "2":
                     # IR only
                     config["frequency_settings"]["intensities"] = True
                     config["frequency_settings"]["raman"] = False
-                    ui.ok("\n  ✓ IR spectroscopy selected")
+                    ui.ok("\nIR spectroscopy selected")
                     ui.info("  Note: IR intensities are ALWAYS calculated when IR is selected")
                     ui.info("        Spectrum plot generation is optional (asked later)")
                     
@@ -2688,7 +3346,7 @@ class WorkflowPlanner:
                     config["frequency_settings"]["intensities"] = True  # Needed for CPHF
                     config["frequency_settings"]["raman"] = True
                     config["frequency_settings"]["ir_method"] = "CPHF"  # Required for Raman
-                    ui.ok("\n  ✓ Raman spectroscopy selected")
+                    ui.ok("\nRaman spectroscopy selected")
                     ui.info("  Note: Raman activities are ALWAYS calculated when Raman is selected")
                     ui.info("        Spectrum plot generation is optional (asked later)")
                     ui.info("        CPHF will be used (required for Raman)")
@@ -2718,7 +3376,7 @@ class WorkflowPlanner:
                     config["frequency_settings"]["intensities"] = True
                     config["frequency_settings"]["raman"] = True
                     config["frequency_settings"]["ir_method"] = "CPHF"  # Required for Raman
-                    ui.ok("\n  ✓ Both IR and Raman spectroscopy selected")
+                    ui.ok("\nBoth IR and Raman spectroscopy selected")
                     ui.info("  Note: IR intensities AND Raman activities are ALWAYS calculated")
                     ui.info("        Spectrum plot generation is optional (asked later)")
                     ui.info("        CPHF will be used (required for Raman)")
@@ -2787,7 +3445,7 @@ class WorkflowPlanner:
                                 if diel_type == "1":
                                     config["frequency_settings"]["dielectric_constant"] = self.get_safe_float_input(
                                         "  Dielectric constant [2.5]: ", 2.5)
-                                    ui.ok(f"  ✓ Using dielectric constant: {config['frequency_settings']['dielectric_constant']}")
+                                    ui.ok(f"  Using dielectric constant: {config['frequency_settings']['dielectric_constant']}")
                                 else:
                                     ui.info("  Enter 3x3 dielectric tensor (9 values, row-wise):")
                                     ui.info("  Example: 2.5 0.0 0.0 0.0 2.5 0.0 0.0 0.0 2.5")
@@ -2797,7 +3455,7 @@ class WorkflowPlanner:
                                             tensor_values = [float(x) for x in tensor_input.split()]
                                             if len(tensor_values) == 9:
                                                 config["frequency_settings"]["dielectric_tensor"] = tensor_values
-                                                ui.ok("  ✓ Using dielectric tensor")
+                                                ui.ok("  Using dielectric tensor")
                                             else:
                                                 ui.err("  Invalid tensor (using default constant 2.5)")
                                                 config["frequency_settings"]["dielectric_constant"] = 2.5
@@ -2835,9 +3493,9 @@ class WorkflowPlanner:
 
                 if mode_choice != "1":
                     mode_name = mode_map[mode_choice]
-                    ui.ok(f"  ✓ Mode selection: {mode_name}")
+                    ui.ok(f"  Mode selection: {mode_name}")
                 else:
-                    ui.ok("  ✓ Using default mode (IRRAMAN)")
+                    ui.ok("  Using default mode (IRRAMAN)")
 
             # Anharmonic calculations
             calc_anharm = (
@@ -2878,6 +3536,7 @@ class WorkflowPlanner:
             ui.info("  FREQ calculation")
             ui.info("  SCF MAXCYCLE: the parent's, at least 200 (800 when it has none)")
             self._ask_step_spin(config, indent="  ")
+            self._ask_step_ppan(config, indent="  ")
             self._ask_step_kpoints(config, indent="  ")
 
         else:
@@ -2931,10 +3590,10 @@ class WorkflowPlanner:
             expert_config = self._run_interactive_crystal_opt_config("FREQ", real_d12)
 
             if expert_config:
-                ui.ok("  ✅ Expert FREQ configuration completed successfully")
+                ui.ok("  Expert FREQ configuration completed successfully")
                 return expert_config
             else:
-                ui.err("  ❌ Expert FREQ configuration failed, using opt2d12's FREQ defaults:")
+                ui.err("  Expert FREQ configuration failed, using opt2d12's FREQ defaults:")
                 ui.err("     Gamma-point frequencies, no IR/Raman intensities (or the parent's")
                 ui.err("     own when it is a FREQ calculation)")
                 # Fall back to what opt2d12's interactive FREQ route gives on
@@ -2964,9 +3623,9 @@ class WorkflowPlanner:
         # previous OPT's type.
         ui.info("    Optimization type:")
         ui.info("      0: Keep the previous OPT's type (default)")
-        ui.info("      1: FULLOPTG (optimize atoms and cell)")
-        ui.info("      2: ATOMONLY (optimize atoms only)")
-        ui.info("      3: CELLONLY (optimize cell only)")
+        ui.info("      1: FULLOPTG - cell and atoms")
+        ui.info("      2: ATOMONLY - atoms only (fixed cell)")
+        ui.info("      3: CELLONLY - cell only (fixed atoms)")
 
         opt_choice = self._ask_menu_choice(
             "    Choose optimization type (0-3, default 0): ", ["0", "1", "2", "3"], "0")
@@ -2975,10 +3634,11 @@ class WorkflowPlanner:
         # Convergence: opt2d12's three levels, or the previous OPT's values
         ui.info("\n    Convergence level:")
         ui.info("      0: Keep the previous OPT's convergence (default)")
-        for level, preset in OPT_CONVERGENCE_PRESETS.items():
-            ui.info(f"      {level}: {preset['name']} - {describe_opt_preset(level)}")
+        for key, level in PLANNER_LEVELS.items():
+            ui.info(f"      {key}: {self._level_name(OPT_CONVERGENCE_PRESETS, level)} - "
+                    f"{describe_opt_preset(level)}")
         conv_choice = self._ask_convergence_level(
-            "    Choose convergence level (0-3, default 0): ", OPT_CONVERGENCE_PRESETS,
+            "    Choose convergence level (0-4, default 0): ", PLANNER_LEVELS,
             "'Use tighter convergence?'", "tight",
             "the 1.1.1 tighter values (TOLDEG=0.000015, TOLDEX=0.00006, "
             "TOLDEE=8, MAXCYCLE=1000)",
@@ -2988,8 +3648,8 @@ class WorkflowPlanner:
         config = {"inherit_base_settings": True}
         if opt_choice in opt_types:
             config["optimization_type"] = opt_types[opt_choice]
-        if conv_choice in OPT_CONVERGENCE_PRESETS:
-            config["optimization_settings"] = opt_convergence(conv_choice, upper=True)
+        if conv_choice in PLANNER_LEVELS:
+            config["optimization_settings"] = opt_convergence(PLANNER_LEVELS[conv_choice], upper=True)
         elif conv_choice == "tight":
             # What "yes" to "Use tighter convergence?" wrote up to 1.1.1
             config["optimization_settings"] = {
@@ -3001,25 +3661,34 @@ class WorkflowPlanner:
         return config
 
     @staticmethod
+    def _level_name(presets: Dict[str, Any], level: str) -> str:
+        """A preset's menu name; Loose says which opt2d12 level it is."""
+        name = presets[level]["name"]
+        return f"{name} (opt2d12's level 0)" if level == "0" else name
+
+    @staticmethod
     def _ask_convergence_level(prompt: str, presets: Dict[str, Any], old_question: str,
                                yes_choice: str, yes_meaning: str,
                                no_choice: str, no_meaning: str) -> str:
-        """Ask a 0-3 convergence menu that was a yes/no question up to 1.1.1.
+        """Ask a 0-4 convergence menu that was a yes/no question up to 1.1.1.
 
-        Returns "0" (keep the previous step's values), a preset level, or
-        yes_choice for y/yes and no_choice for n/no, which keep the old
-        question's meaning. Any other answer is asked again rather than
-        being taken as 0.
+        Returns "0" (keep the previous step's values), a key of ``presets``
+        (PLANNER_LEVELS; "loose" is taken as Loose's key), or yes_choice for
+        y/yes and no_choice for n/no, which keep the old question's meaning.
+        Any other answer is asked again rather than being taken as 0.
         """
         valid = ", ".join(["0", *presets])
+        loose = next((k for k, v in presets.items() if v == "0"), None)
         invalid = 0
         while True:
             answer = read_answer(prompt).strip().lower() or "0"
+            if answer == "loose" and loose:
+                answer = loose
             if answer == "0" or answer in presets:
                 return answer
             if answer in ("y", "yes", "n", "no"):
                 yes = answer.startswith("y")
-                ui.info(f"      Note: {old_question} is now a 0-3 menu. Taking "
+                ui.info(f"      Note: {old_question} is now a 0-3 menu (plus 4: Loose). Taking "
                         f"'{answer}' as {yes_meaning if yes else no_meaning}.")
                 return yes_choice if yes else no_choice
             invalid += 1
@@ -3091,6 +3760,7 @@ class WorkflowPlanner:
         config["custom_tolerances"] = self._get_custom_tolerances()
 
         self._ask_step_spin(config)
+        self._ask_step_ppan(config)
         self._ask_step_kpoints(config)
         return config
 
@@ -3154,10 +3824,10 @@ class WorkflowPlanner:
             expert_config["workflow_calc_type"] = (
                 calc_type  # Keep original OPT2, OPT3 etc.
             )
-            ui.ok(f"    ✅ Expert {calc_type} configuration completed successfully")
+            ui.ok(f"    Expert {calc_type} configuration completed successfully")
             return expert_config
         else:
-            ui.err(f"    ❌ Expert {calc_type} configuration failed, falling back to advanced mode")
+            ui.err(f"    Expert {calc_type} configuration failed, falling back to advanced mode")
             return self._get_advanced_opt_config()
 
     def _get_method_modifications(self) -> Dict[str, Any]:
@@ -3186,18 +3856,9 @@ class WorkflowPlanner:
         if func_choice == "1":
             modifications["inherit_functional"] = True
         elif func_choice == "7":
-            # Custom functional - show full selection
-            selected_functional = self._select_custom_functional()
-            modifications["custom_functional"] = selected_functional
-
-            # Ask about dispersion only for functionals CRYSTAL has D3-parametrized;
-            # the -D3 suffix is rejected for anything outside that list
-            if selected_functional and selected_functional in D3_FUNCTIONALS:
-                ui.info(f"\n      Add dispersion correction to {selected_functional}?")
-                ui.info("        Dispersion correction (D3) improves description of van der Waals interactions")
-                use_d3 = yes_no_prompt("      Use D3 dispersion correction?", "yes")
-                if use_d3:
-                    modifications["custom_functional"] = f"{selected_functional}-D3"
+            # Custom functional: mace convert's method menus, with their D3 question (asked only for
+            # the functionals CRYSTAL has D3 parameters for)
+            modifications["custom_functional"] = self._select_custom_functional()
         else:
             # Map choices to functionals
             functional_map = {
@@ -3215,102 +3876,17 @@ class WorkflowPlanner:
         return modifications
 
     def _select_custom_functional(self) -> str:
-        """Show full functional selection menu"""
-        ui.info("\n      Select functional category:")
-        ui.info("        1: Hartree-Fock methods")
-        ui.info("        2: LDA (Local Density Approximation)")
-        ui.info("        3: GGA (Generalized Gradient Approximation)")
-        ui.info("        4: Hybrid (mix of HF and DFT)")
-        ui.info("        5: Meta-GGA (includes kinetic energy density)")
-        ui.info("        6: 3C Composite methods")
+        """The step's functional through mace convert's method menus (_method_menus): the
+        Hartree-Fock method, or the DFT functional with -D3 when its D3 was chosen."""
+        chosen = _method_menus("      ")
+        return chosen["hf_method"] if chosen["method"] == "HF" else chosen["functional"]
 
-        category_map = {
-            "1": "HF",
-            "2": "LDA",
-            "3": "GGA",
-            "4": "HYBRID",
-            "5": "MGGA",
-            "6": "3C",
-        }
-
-        invalid = 0
-        while True:
-            cat_choice = input("      Choose category (1-6): ").strip()
-            if cat_choice in category_map:
-                break
-            invalid += 1
-            stop_if_out_of_step(invalid, "Choose category (1-6)", "a number from 1 to 6")
-            ui.info("      Please enter a number from 1 to 6")
-
-        category = category_map[cat_choice]
-
-        # Define functionals by category (matching d12creation.py)
-        functionals = {
-            "HF": ["RHF", "UHF"],
-            "LDA": ["SVWN", "VBH"],
-            "GGA": ["PBE", "BLYP", "PBESOL", "PWGGA", "SOGGA", "WCGGA", "B97"],
-            "HYBRID": [
-                "B3LYP",
-                "PBE0",
-                "HSE06",
-                "B3PW",
-                "CAM-B3LYP",
-                "LC-wPBE",
-                "wB97X",
-            ],
-            "MGGA": [
-                "M06",
-                "M062X",
-                "M06L",
-                "M06HF",
-                "SCAN",
-                "r2SCAN",
-                "MN15",
-                "MN15L",
-            ],
-            "3C": ["HF3C", "PBEH3C", "HSE3C", "B973C", "PBESOL03C", "HSESOL3C"],
-        }
-
-        func_list = functionals.get(category, [])
-
-        ui.info(f"\n      Available {category} functionals:")
-        for i, func in enumerate(func_list, 1):
-            # Add descriptions for common functionals
-            desc = ""
-            if func == "PBE":
-                desc = " - popular GGA, good general purpose"
-            elif func == "B3LYP":
-                desc = " - popular hybrid, good for organics"
-            elif func == "HSE06":
-                desc = " - screened hybrid, accurate band gaps"
-            elif func == "PBE0":
-                desc = " - 25% HF exchange, robust"
-            elif func == "M062X":
-                desc = " - 54% HF, good for kinetics"
-            elif func == "PBESOL":
-                desc = " - PBE revised for solids"
-            elif func == "WCGGA":
-                desc = " - Wu-Cohen GGA"
-            elif func == "SCAN":
-                desc = " - strongly constrained meta-GGA"
-            elif func == "SVWN":
-                desc = " - Slater exchange + VWN5 correlation"
-            ui.info(f"        {i}: {func}{desc}")
-
-        invalid = 0
-        while True:
-            try:
-                func_idx = int(
-                    input(f"      Choose functional (1-{len(func_list)}): ").strip()
-                )
-                if 1 <= func_idx <= len(func_list):
-                    return func_list[func_idx - 1]
-                ui.info(f"      Please enter a number from 1 to {len(func_list)}")
-            except ValueError:
-                ui.info("      Please enter a valid number")
-            invalid += 1
-            stop_if_out_of_step(invalid, f"Choose functional (1-{len(func_list)})",
-                                f"a number from 1 to {len(func_list)}")
+    @staticmethod
+    def _toldee_hint(level: str) -> str:
+        """'Standard 7', or 'Loose 6 (SP) / 7 (OPT)' when the TOLDEE depends on the step's type."""
+        sp, opt = scf_tolerances(level, "SP")["TOLDEE"], scf_tolerances(level, "OPT")["TOLDEE"]
+        name = SCF_TOLERANCE_PRESETS[level]["name"]
+        return f"{name} {sp}" if sp == opt else f"{name} {sp} (SP) / {opt} (OPT)"
 
     def _get_custom_tolerances(self) -> Dict[str, Any]:
         """Get custom tolerance settings"""
@@ -3319,8 +3895,8 @@ class WorkflowPlanner:
         # TOLINTEG
         ui.info("      TOLINTEG (Coulomb/exchange integral tolerances):")
         ui.info("        Blank keeps the previous step's value. Presets:")
-        for level, preset in SCF_TOLERANCE_PRESETS.items():
-            ui.info(f"        {preset['name']}: {preset['TOLINTEG']}")
+        for level in PLANNER_LEVELS.values():
+            ui.info(f"        {SCF_TOLERANCE_PRESETS[level]['name']}: {SCF_TOLERANCE_PRESETS[level]['TOLINTEG']}")
         custom_tolinteg = input("      New TOLINTEG [keep current]: ").strip()
         if custom_tolinteg:
             tolerances["TOLINTEG"] = custom_tolinteg
@@ -3328,7 +3904,7 @@ class WorkflowPlanner:
         # TOLDEE
         ui.info("\n      TOLDEE (SCF energy convergence):")
         ui.info("        Blank keeps the previous step's value. Presets: "
-                + ", ".join(f"{p['name']} {p['TOLDEE']}" for p in SCF_TOLERANCE_PRESETS.values()))
+                + ", ".join(self._toldee_hint(level) for level in PLANNER_LEVELS.values()))
         custom_toldee = input("      New TOLDEE [keep current]: ").strip()
         if custom_toldee:
             try:
@@ -3382,6 +3958,7 @@ class WorkflowPlanner:
         config_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Save template
+        stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
         with open(config_path, "w") as f:
             json.dump(template, f, indent=2)
 
@@ -3449,8 +4026,9 @@ class WorkflowPlanner:
         ui.info(f"\n    Creating per-material {calc_type} configurations...")
         ui.info(f"    Note: You will configure each material interactively")
         
+        run_of = _run_names(out_files)        # the run names the engine looks the settings up by
         for i, out_file in enumerate(out_files):
-            material_name = self.create_material_id_from_file(out_file)
+            material_name = run_of[str(Path(out_file).resolve())]
             
             ui.info(f"\n    Material {i+1}/{len(out_files)}: {material_name}")
             ui.info(f"    Source file: {out_file.name}")
@@ -3481,18 +4059,19 @@ class WorkflowPlanner:
             try:
                 ui.info(f"    Launching interactive configuration for {material_name}...")
                 result = subprocess.run(cmd, cwd=str(self.work_dir))
+                stop_if_step_stopped(result.returncode, "mace opt2d3")   # stopped on the piped answers: no defaults
                 
                 if result.returncode == 0 and config_file.exists():
                     material_configs[material_name] = {
                         "config_file": str(config_file),
                         "source_out": str(out_file),
                     }
-                    ui.ok(f"      ✅ {material_name}: {calc_type} configuration saved")
+                    ui.ok(f"      {material_name}: {calc_type} configuration saved")
                 else:
-                    ui.err(f"      ❌ {material_name}: Configuration failed or canceled")
+                    ui.err(f"      {material_name}: Configuration failed or canceled")
                     
             except Exception as e:
-                ui.err(f"      ❌ Error configuring {material_name}: {e}")
+                ui.err(f"      Error configuring {material_name}: {e}")
             
         if not material_configs:
             ui.err("    No configurations created successfully")
@@ -3584,6 +4163,7 @@ class WorkflowPlanner:
         
         try:
             result = subprocess.run(cmd, cwd=str(self.work_dir))
+            stop_if_step_stopped(result.returncode, "mace opt2d3")   # stopped on the piped answers: no defaults
             
             if result.returncode == 0 and base_config_file.exists():
                 with open(base_config_file, "r") as f:
@@ -3738,6 +4318,7 @@ class WorkflowPlanner:
         try:
             # Run interactively (no capture_output so user can interact)
             result = subprocess.run(cmd, cwd=str(self.work_dir))
+            stop_if_step_stopped(result.returncode, "mace opt2d3")   # stopped on the piped answers: no defaults
 
             if result.returncode == 0:
                 # Look for the saved configuration file
@@ -3786,7 +4367,7 @@ class WorkflowPlanner:
                         "source": "CRYSTALOptToD3.py",
                     }
 
-                    ui.ok(f"      ✓ Configuration saved: {config_file.name}")
+                    ui.ok(f"      Configuration saved: {config_file.name}")
                     return workflow_config
                 else:
                     ui.warn(f"      Warning: No configuration file found after running CRYSTALOptToD3.py")
@@ -3875,6 +4456,7 @@ class WorkflowPlanner:
 
         try:
             result = subprocess.run(cmd, cwd=str(self.work_dir))
+            stop_if_step_stopped(result.returncode, "mace opt2d12")   # stopped on the piped answers: no defaults
 
             if result.returncode == 0 and base_config_file.exists():
                 with open(base_config_file, "r") as f:
@@ -3944,14 +4526,15 @@ class WorkflowPlanner:
             ui.err("    Failed to create base configuration")
             return self._get_advanced_opt_config()
 
-        ui.ok("    ✅ Base configuration created")
+        ui.ok("    Base configuration created")
 
         # Now create per-material configs by modifying only symmetry fields
         material_configs = {}
 
         ui.info(f"\n    Creating per-material symmetry configurations...")
+        run_of = _run_names(d12_files)        # the run names the engine looks the settings up by
         for i, d12_file in enumerate(d12_files):
-            material_name = self.create_material_id_from_file(d12_file)
+            material_name = run_of[str(Path(d12_file).resolve())]
 
             # Extract symmetry settings from this D12
             if DummyFileCreator:
@@ -3993,6 +4576,7 @@ class WorkflowPlanner:
             config_file = (
                 config_dir / f"{material_name}_{calc_type.lower()}_expert_config.json"
             )
+            stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
             with open(config_file, "w") as f:
                 json.dump(material_config, f, indent=2)
 
@@ -4002,7 +4586,7 @@ class WorkflowPlanner:
             }
 
             kpoints_str = material_config.get('k_points', 'not calculated')
-            ui.ok(f"      ✅ {material_name}: spacegroup={material_config['spacegroup']}, "
+            ui.ok(f"      {material_name}: spacegroup={material_config['spacegroup']}, "
                 + f"origin={material_config['origin_setting']}, k-points={kpoints_str}")
 
         if not material_configs:
@@ -4035,7 +4619,9 @@ class WorkflowPlanner:
             ui.err(f"      Error: CRYSTALOptToD12.py not found")
             return None
 
-        # Create a temporary output and D12 file for configuration
+        # Create a temporary output and D12 file for configuration (none after a refused piped answer: Rule B; the
+        # sample below is converted in this process, where the refusal would stop it unsaid)
+        stop_if_answers_refused()
         temp_dir = self.temp_dir / f"expert_config_{calc_type.lower()}"
         temp_dir.mkdir(exist_ok=True)
 
@@ -4082,6 +4668,21 @@ class WorkflowPlanner:
                 ui.warn(f"      Warning: Could not process D12 file: {e}")
                 real_d12_found = False
 
+        structures = sorted([*self.work_dir.glob("*.cif"), *self.work_dir.glob("*.mcif")])
+        if not real_d12_found and structures:
+            # no CRYSTAL deck yet (a step after a QE or LAMMPS step): the deck the hand-off writes from the plan's
+            # input structure (F456-210), at the method the plan converts the CIFs with (F456-V2F-2)
+            from mace.codes.crystal import handoff_in
+            from mace.core.refusal import RefusedError
+            try:
+                deck, said = handoff_in.plan_sample(structures[0],
+                                                    re.sub(r'\d+$', '', calc_type), temp_dir / "sample_from_cif",
+                                                    conversion=getattr(self, "auto_cif_config", None))
+                sample_d12.write_bytes(deck.read_bytes())
+                real_d12_found = True
+                ui.info(f"      {said}")
+            except (RefusedError, ValueError, OSError) as exc:
+                ui.warn(f"      Warning: no deck from the input structure: {exc}")
         if not real_d12_found:
             ui.info("      No real D12 found, using minimal template")
             # Fall back to minimal template
@@ -4174,6 +4775,7 @@ class WorkflowPlanner:
         try:
             # Run interactively (no capture_output so user can interact)
             result = subprocess.run(cmd, cwd=str(self.work_dir))
+            stop_if_step_stopped(result.returncode, "mace opt2d12")   # stopped on the piped answers: no defaults
 
             if result.returncode == 0 and config_file.exists():
                 # Load the saved configuration
@@ -4189,6 +4791,7 @@ class WorkflowPlanner:
                     saved_config["calculation_type"] = calc_type
 
                 # Save the corrected config back to file
+                stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
                 with open(config_file, "w") as f:
                     json.dump(saved_config, f, indent=2)
 
@@ -4216,302 +4819,6 @@ class WorkflowPlanner:
         """Get custom single point settings"""
         return {"modify_functional": False, "modify_basis": False, "modify_grid": False}
 
-    def configure_slurm_scripts(self, calc_type: str, step_num: int) -> Dict[str, Any]:
-        """Configure and copy SLURM submission scripts for this calculation step"""
-        ui.info(f"    Configuring SLURM scripts for {calc_type} step {step_num}")
-
-        # Determine which scripts are needed
-        scripts_needed = self.get_required_scripts(calc_type)
-
-        slurm_config = {"scripts": {}, "resources": {}, "modules": {}}
-
-        for script_name in scripts_needed:
-            ui.info(f"      Setting up {script_name}...")
-            script_config = self.setup_slurm_script(script_name, calc_type, step_num)
-            slurm_config["scripts"][script_name] = script_config
-
-        return slurm_config
-
-    def get_required_scripts(self, calc_type: str) -> List[str]:
-        """Determine which SLURM scripts are needed for a calculation type"""
-        # Extract base calculation type (remove numbers)
-        base_type = calc_type.rstrip("0123456789")
-
-        if base_type in ["OPT", "SP", "FREQ"]:
-            return ["submitcrystal23.sh"]
-        elif base_type in ["BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS"]:
-            return ["submit_prop.sh"]
-        else:
-            return ["submitcrystal23.sh"]  # Default
-
-    def setup_slurm_script(
-        self, script_name: str, calc_type: str, step_num: int
-    ) -> Dict[str, Any]:
-        """Setup and customize a SLURM script for specific calculation"""
-
-        # Get default resource settings based on script and calc type
-        default_resources = self.get_default_resources(script_name, calc_type)
-
-        ui.info(f"        Default resources for {calc_type}:")
-        if getattr(self, "last_auto", None):
-            ui.info(f"          Suggested from the inputs' size ([resources] auto): {self.last_auto['reason']}")
-        ui.info(f"          Cores: {default_resources['ntasks']}")
-
-        # Add calculation-specific resource explanations
-        if calc_type.startswith("FREQ"):
-            ui.info(f"          📊 FREQ resource notes:")
-            ui.info(f"            - Time scales with number of atoms (N_atoms × 2 displacements)")
-            ui.info(f"            - Memory increases for CPHF/Raman calculations (~2-3x)")
-            ui.info(f"            - Phonon dispersion needs more time (supercell calculations)")
-        elif calc_type.startswith("SP"):
-            ui.info(f"          📊 SP resource notes:")
-            ui.info(f"            - Single SCF calculation, typically faster than OPT")
-            ui.info(f"            - Tight convergence may require +20-50% more iterations")
-
-        # Display memory with clear indication of per-cpu vs total
-        # This addresses user confusion about memory specifications in SLURM
-        # submitcrystal23.sh uses --mem-per-cpu while submit_prop.sh uses --mem (total)
-        if "memory_per_cpu" in default_resources:
-            ui.info(f"          Memory per CPU: {default_resources['memory_per_cpu']}")
-            # Try to calculate total memory
-            mem_str = default_resources["memory_per_cpu"].upper()
-            if mem_str.endswith("G") or mem_str.endswith("GB"):
-                mem_val = int(mem_str.rstrip("GB"))
-                total_mem_gb = mem_val * default_resources["ntasks"]
-                ui.info(f"          Total Memory: {total_mem_gb}G ({default_resources['ntasks']} cores × {default_resources['memory_per_cpu']})")
-            elif mem_str.endswith("M") or mem_str.endswith("MB"):
-                mem_val = int(mem_str.rstrip("MB"))
-                total_mem_mb = mem_val * default_resources["ntasks"]
-                total_mem_gb = total_mem_mb // 1000
-                ui.info(f"          Total Memory: ~{total_mem_gb}G ({default_resources['ntasks']} cores × {default_resources['memory_per_cpu']})")
-        elif "memory" in default_resources:
-            ui.info(f"          Total Memory: {default_resources['memory']}")
-            # Try to calculate per-cpu memory
-            mem_str = default_resources["memory"].upper()
-            if mem_str.endswith("G") or mem_str.endswith("GB"):
-                mem_val = int(mem_str.rstrip("GB"))
-                per_cpu_gb = mem_val // default_resources["ntasks"]
-                ui.info(f"          Memory per CPU: ~{per_cpu_gb}G ({default_resources['memory']} ÷ {default_resources['ntasks']} cores)")
-            elif mem_str.endswith("M") or mem_str.endswith("MB"):
-                mem_val = int(mem_str.rstrip("MB"))
-                per_cpu_mb = mem_val // default_resources["ntasks"]
-                per_cpu_gb = per_cpu_mb // 1000
-                if per_cpu_gb > 0:
-                    ui.info(f"          Memory per CPU: ~{per_cpu_gb}G ({default_resources['memory']} ÷ {default_resources['ntasks']} cores)")
-                else:
-                    ui.info(f"          Memory per CPU: ~{per_cpu_mb}M ({default_resources['memory']} ÷ {default_resources['ntasks']} cores)")
-        else:
-            ui.info(f"          Memory: N/A")
-
-        ui.info(f"          Walltime: {default_resources['walltime']}")
-        ui.info(f"          Account: {_account_label(default_resources)}")
-
-        # Ask user if they want to customize
-        customize = yes_no_prompt(
-            f"        Customize resources for {calc_type} step {step_num}?", "no"
-        )
-
-        if customize:
-            resources = self.get_custom_resources(default_resources, calc_type)
-        else:
-            resources = default_resources
-
-        # Create script configuration
-        script_config = {
-            "source_script": script_name,
-            "step_specific_name": f"{script_name.replace('.sh', '')}_{calc_type.lower()}_{step_num}.sh",
-            "resources": resources,
-            "customizations": [],
-            "node_exclusion": None,
-            "copy_to_workdir": True,
-        }
-
-        # Ask about node exclusion
-        if self.node_manager:
-            exclude_nodes = yes_no_prompt(
-                f"        Exclude specific nodes for {calc_type} jobs?", "no"
-            )
-            if exclude_nodes:
-                exclude_str = self.prompt_node_exclusion()
-                if exclude_str:
-                    script_config["node_exclusion"] = exclude_str
-                    ui.info(f"        Node exclusion configured: {exclude_str}")
-
-        # Ask about additional customizations
-        additional_custom = yes_no_prompt(
-            f"        Add custom SLURM directives for {calc_type}?", "no"
-        )
-        if additional_custom:
-            customizations = self.get_additional_customizations(calc_type)
-            script_config["customizations"] = customizations
-
-        return script_config
-
-    def get_default_resources(self, script_name: str, calc_type: str) -> Dict[str, Any]:
-        """Get default resource settings for script and calculation type"""
-
-        if script_name == "submitcrystal23.sh":
-            # From the script analysis: 32 cores, 7 hours, 5G per core
-            base_resources = {
-                "ntasks": 32,
-                "nodes": 1,
-                "walltime": "7-00:00:00",
-                "memory_per_cpu": "5G",
-                "scratch_dir": "$SCRATCH/crys23",
-                # account, CRYSTAL module (resolved once, now) and the site's
-                # partition / Python modules: mace/submission/site.py
-                **_site_plan_resources(calc_type),
-            }
-        elif script_name == "submit_prop.sh":
-            # The properties built-ins (PROPERTIES_NTASKS cores, PROPERTIES_MEMORY
-            # total), 2 hours
-            base_resources = {
-                "ntasks": PROPERTIES_NTASKS,
-                "nodes": 1,
-                "walltime": "2:00:00",
-                "memory": PROPERTIES_MEMORY,
-                "scratch_dir": "$SCRATCH/crys23/prop",
-                # account, CRYSTAL module (resolved once, now) and the site's
-                # partition / Python modules: mace/submission/site.py
-                **_site_plan_resources(calc_type),
-            }
-        else:
-            # Default fallback
-            base_resources = {
-                "ntasks": 16,
-                "nodes": 1,
-                "walltime": "4:00:00",
-                "memory_per_cpu": "4G",
-                # MSU HPCC's open account, only where the user has it (or it
-                # cannot be checked on MSU HPCC or without SLURM:
-                # site.keeps_builtin_account); else no -A, the SLURM default
-                "account": _fallback_account("general"),
-            }
-
-        # Apply calculation-specific scaling from workflows.yaml
-        scaled_resources = self.apply_calc_type_scaling(base_resources, calc_type)
-        # a project folder's walltime (mace-folder.toml [submit]) is a chosen value, never scaled
-        if script_name in ("submitcrystal23.sh", "submit_prop.sh"):
-            wt = _folder_walltime("scf" if script_name == "submitcrystal23.sh" else "prop")
-            if wt:
-                scaled_resources["walltime"] = wt
-
-        # the site's [resources] job size and walltime ([resources.<TYPE>]
-        # for this step's type), when set: the values as set, never scaled
-        # (mace/submission/site.py)
-        # Below them, when the site turned size-aware suggestions on for this
-        # type ([resources] auto), the job size the plan's inputs suggest.
-        self.last_auto = None
-        if script_name in ("submitcrystal23.sh", "submit_prop.sh"):
-            kind = "scf" if script_name == "submitcrystal23.sh" else "prop"
-            self.last_auto = self._auto_suggestion(kind, calc_type)
-            scaled_resources = _site_overlay(scaled_resources, kind, calc_type, self.last_auto)
-
-        return scaled_resources
-
-    def _auto_suggestion(self, kind: str, calc_type: str):
-        """The size-aware suggestion for a ``calc_type`` step from the plan's
-        inputs (``auto_inputs``: decks or CIFs), when the site turned them on;
-        cached per type."""
-        inputs = getattr(self, "auto_inputs", None)
-        if not inputs:
-            return None
-        cache = self.__dict__.setdefault("_auto_cache", {})
-        key = (kind, calc_type.rstrip("0123456789"))
-        if key not in cache:
-            from mace.submission import site
-            basis = (getattr(self, "auto_cif_config", None) or {}).get("basis_set")
-            cache[key] = site.auto_for_inputs(inputs, kind, key[1], basis=basis if isinstance(basis, str) else None)
-        return cache[key]
-
-    def apply_calc_type_scaling(
-        self, resources: Dict[str, Any], calc_type: str
-    ) -> Dict[str, Any]:
-        """Apply calculation-type specific resource scaling"""
-
-        # Extract base calculation type for scaling (handle numbered variants)
-        base_type = calc_type.rstrip("0123456789")
-
-        # Resource scaling based on workflows.yaml analysis
-        scaling_rules = {
-            "OPT": {"walltime_factor": 1.0, "memory_factor": 1.0},  # Standard - 7 days
-            "SP": {
-                "walltime_factor": 0.43,
-                "memory_factor": 0.8,
-            },  # 3 days (3/7 ≈ 0.43)
-            "FREQ": {
-                "walltime_factor": 1.0,
-                "memory_factor": 1.5,
-            },  # 7 days (N_atoms × 2 × OPT time)
-            # properties: the built-in (or the site's) total memory as it is,
-            # the one --mem every properties path writes
-            "BAND": {
-                "walltime_factor": 1.0,
-                "memory_factor": 1.0,
-            },
-            "DOSS": {
-                "walltime_factor": 1.0,
-                "memory_factor": 1.0,
-            },
-            # the strained single points: the SP's job, 1.5x its walltime
-            "TAU": {
-                "walltime_factor": 0.645,
-                "memory_factor": 0.8,
-            },
-            # opt2d12's modules: the OPT's week (each is many SCFs); strained
-            # (ELASTIC) and displaced (QHA) cells lose the symmetry: FREQ's memory
-            "ELASTIC": {"walltime_factor": 1.0, "memory_factor": 1.5},
-            "EOS": {"walltime_factor": 1.0, "memory_factor": 1.0},
-            "QHA": {"walltime_factor": 1.0, "memory_factor": 1.5},
-            "CPHF": {"walltime_factor": 1.0, "memory_factor": 1.0},
-        }
-
-        # Use base type for lookup (so BAND2, BAND3 etc use BAND scaling)
-        if base_type in scaling_rules:
-            scaling = scaling_rules[base_type]
-        elif (
-            calc_type in scaling_rules
-        ):  # Fallback for exact match (like OPT2 if explicitly defined)
-            scaling = scaling_rules[calc_type]
-        else:
-            # No scaling if type not found
-            return resources
-
-        # Apply walltime scaling
-        if "walltime" in resources:
-            current_walltime = resources["walltime"]
-            if "-" in current_walltime:
-                # Format: D-HH:MM:SS
-                days, time_part = current_walltime.split("-")
-                hours = int(time_part.split(":")[0])
-                total_hours = int(days) * 24 + hours
-                new_total_hours = max(1, int(total_hours * scaling["walltime_factor"]))
-                new_days = new_total_hours // 24
-                new_hours = new_total_hours % 24
-                resources["walltime"] = f"{new_days}-{new_hours:02d}:00:00"
-            else:
-                # Format: H:MM:SS (legacy)
-                hours = int(current_walltime.split(":")[0])
-                new_hours = max(1, int(hours * scaling["walltime_factor"]))
-                resources["walltime"] = f"{new_hours}:00:00"
-
-        # Apply memory scaling
-        memory_factor = scaling["memory_factor"]
-        if "memory_per_cpu" in resources:
-            current_mem = resources["memory_per_cpu"]
-            if current_mem.endswith("G"):
-                mem_val = int(current_mem[:-1])
-                new_mem = max(1, int(mem_val * memory_factor))
-                resources["memory_per_cpu"] = f"{new_mem}G"
-        elif "memory" in resources:
-            current_mem = resources["memory"]
-            if current_mem.endswith("G"):
-                mem_val = int(current_mem[:-1])
-                new_mem = max(1, int(mem_val * memory_factor))
-                resources["memory"] = f"{new_mem}G"
-
-        return resources
-
     def get_safe_choice_input(
         self, prompt: str, valid_choices: list, default: str = None
     ) -> str:
@@ -4528,16 +4835,16 @@ class WorkflowPlanner:
             else:
                 invalid += 1
                 stop_if_out_of_step(invalid, prompt, f"one of {', '.join(valid_choices)}")
-                ui.warn(f"⚠️  Invalid choice '{user_input}'. Valid options: {', '.join(valid_choices)}")
+                ui.warn(f"Invalid choice '{user_input}'. Valid options: {', '.join(valid_choices)}")
                 continue
 
     def _ask_transport_k(self) -> Dict[str, Any]:
         """A TRANSPORT step's k mesh, as opt2d3 asks it (Crystal_d3/d3_config.transport_mesh): a preset
         spacing (Standard by default), the parent's mesh, another spacing, or an IS as given."""
-        d3_dir = str(Path(__file__).parent.parent.parent / "Crystal_d3")
-        if d3_dir not in sys.path:
-            sys.path.insert(0, d3_dir)
-        import d3_config as C
+
+
+
+        from mace.codes.crystal.d3 import d3_config as C
         ui.info("\n  k-point mesh for the transport distribution (each structure's IS follows from the spacing;")
         ui.info("  never coarser than its SCF's):")
         ui.info("    1. Screening - the parent SCF's mesh")
@@ -4558,10 +4865,10 @@ class WorkflowPlanner:
     def _ask_doss_resolution(self) -> Dict[str, Any]:
         """A DOSS step's energy resolution, as opt2d3 asks it (Crystal_d3/d3_config): a preset step
         (Standard by default), another step, or a number of points written as given."""
-        d3_dir = str(Path(__file__).parent.parent.parent / "Crystal_d3")
-        if d3_dir not in sys.path:
-            sys.path.insert(0, d3_dir)
-        import d3_config as C
+
+
+
+        from mace.codes.crystal.d3 import d3_config as C
         ui.info("\n  Energy resolution (the energy step of the DOS grid; each structure's points follow from it):")
         ui.info(f"    1. Screening - {C.DOSS_STEP_PRESETS['screening']} eV step")
         ui.info(f"    2. Standard - {C.DOSS_STEP_PRESETS['standard']} eV step")
@@ -4626,7 +4933,7 @@ class WorkflowPlanner:
                 message = f"Invalid input '{user_input}'. Please enter a number."
             invalid += 1
             stop_if_out_of_step(invalid, prompt, "a whole number in range")
-            ui.warn(f"          ⚠️  {message}")
+            ui.warn(f"          {message}")
 
     def get_safe_float_input(self, prompt: str, default=None, min_val=None, max_val=None):
         """Read a number, asking again on anything else.
@@ -4653,7 +4960,7 @@ class WorkflowPlanner:
                     return value
             invalid += 1
             stop_if_out_of_step(invalid, prompt, "a number in range")
-            ui.warn(f"          ⚠️  {message}")
+            ui.warn(f"          {message}")
 
     def get_safe_float_list_input(self, prompt: str, default: list) -> list:
         """Read space-separated numbers, asking again if any is not a number.
@@ -4668,7 +4975,7 @@ class WorkflowPlanner:
             except ValueError:
                 invalid += 1
                 stop_if_out_of_step(invalid, prompt, "numbers separated by spaces")
-                ui.warn(f"          ⚠️  Invalid input '{user_input}'. Please enter numbers separated by spaces.")
+                ui.warn(f"          Invalid input '{user_input}'. Please enter numbers separated by spaces.")
 
     def get_safe_memory_input(self, prompt: str, default: str) -> str:
         """Get memory input with validation"""
@@ -4689,7 +4996,7 @@ class WorkflowPlanner:
             else:
                 invalid += 1
                 stop_if_out_of_step(invalid, prompt, "a memory size such as 5G or 4000M")
-                ui.warn(f"          ⚠️  Invalid memory format '{user_input}'.")
+                ui.warn(f"          Invalid memory format '{user_input}'.")
                 ui.info(f"          Valid formats: 4G, 4GB, 4000M, 4000MB")
                 ui.info(f"          Examples: 5G, 48G, 4000M")
                 continue
@@ -4716,136 +5023,10 @@ class WorkflowPlanner:
             else:
                 invalid += 1
                 stop_if_out_of_step(invalid, prompt, "a walltime such as 24:00:00 or 3-00:00:00")
-                ui.warn(f"          ⚠️  Invalid walltime format '{user_input}'.")
+                ui.warn(f"          Invalid walltime format '{user_input}'.")
                 ui.info(f"          Valid formats: HH:MM:SS, D-HH:MM:SS, or DD-HH:MM:SS")
                 ui.info(f"          Examples: 24:00:00, 3-00:00:00, 7-00:00:00")
                 continue
-
-    def get_custom_resources(
-        self, default_resources: Dict[str, Any], calc_type: str
-    ) -> Dict[str, Any]:
-        """Get custom resource settings from user"""
-        resources = default_resources.copy()
-
-        ui.info(f"        Customize resources for {calc_type}:")
-
-        # Cores
-        resources["ntasks"] = self.get_safe_integer_input(
-            f"          Cores [{resources['ntasks']}]: ",
-            default=resources["ntasks"],
-            min_val=1,
-            max_val=128,  # Adjust based on your cluster
-        )
-
-        # Memory
-        if "memory_per_cpu" in resources:
-            resources["memory_per_cpu"] = self.get_safe_memory_input(
-                f"          Memory per CPU [{resources['memory_per_cpu']}]: ",
-                default=resources["memory_per_cpu"],
-            )
-        elif "memory" in resources:
-            resources["memory"] = self.get_safe_memory_input(
-                f"          Total memory [{resources['memory']}]: ",
-                default=resources["memory"],
-            )
-
-        # Walltime
-        resources["walltime"] = self.get_safe_walltime_input(
-            f"          Walltime [{resources['walltime']}]: ",
-            default=resources["walltime"],
-        )
-
-        # Account
-        new_account = input(
-            f"          Account [{_account_label(resources)}]: "
-        ).strip()
-        if new_account:
-            resources["account"] = new_account
-
-        return resources
-
-    def get_additional_customizations(self, calc_type: str) -> List[Dict[str, str]]:
-        """Get additional SLURM customizations from user"""
-        customizations = []
-
-        ui.info(f"        Additional SLURM directives for {calc_type}:")
-        ui.info("        Enter SLURM directives (without #SBATCH). Press Enter when done.")
-
-        # (5 was "--array=1-10": a 10-task array of copies of ONE material in
-        # one scratch directory. Job arrays of many materials are `--array`
-        # of mace submit / mace workflow; the other keys keep their numbers.)
-        common_options = {
-            "1": "--constraint=intel18",
-            "2": "--exclude=node1,node2",
-            "3": "--partition=gpu",
-            "4": "--gres=gpu:1",
-            "6": "Custom directive",
-        }
-        from mace.submission.job_array import ARRAY_DIRECTIVE_MESSAGE, is_array_directive
-        from mace.utils.node_exclusion import msu_menus
-        # intel18 is an MSU HPCC node feature: offered (and the example) only
-        # there; the other numbers keep their meaning everywhere
-        example = "--constraint=amd20"
-        if not msu_menus():
-            del common_options["1"]
-            example = "--constraint=<feature>"
-
-        ui.info("        Common options:")
-        for key, option in common_options.items():
-            ui.info(f"          {key}: {option}")
-        ui.info("          Enter: Finish")
-
-        # A directive is an sbatch option ("--constraint=amd20", "-C amd20");
-        # anything else (an answer meant for another question) is asked again
-        invalid = 0
-        while True:
-            prompt = "        Select option or enter custom directive: "
-            choice = read_answer(prompt).strip()
-
-            if not choice:
-                break
-            elif choice == "5" or is_array_directive(choice):
-                # the old --array=1-10 preset, or a directive making one
-                invalid += 1
-                stop_if_out_of_step(invalid, prompt, "1-4, 6 or an sbatch option starting with -")
-                ui.warn(f"        {ARRAY_DIRECTIVE_MESSAGE}")
-            elif choice in common_options:
-                if choice == "6":
-                    while True:
-                        prompt = "        Enter custom directive: "
-                        custom = read_answer(prompt).strip()
-                        if is_array_directive(custom):
-                            invalid += 1
-                            stop_if_out_of_step(invalid, prompt,
-                                                "an sbatch option other than --array")
-                            ui.warn(f"        {ARRAY_DIRECTIVE_MESSAGE}")
-                            continue
-                        if not custom or custom.startswith("-"):
-                            break
-                        invalid += 1
-                        stop_if_out_of_step(invalid, prompt, "an sbatch option starting with -")
-                        ui.warn(f"        A directive is an sbatch option, e.g. {example}")
-                    if custom:
-                        customizations.append(
-                            {"directive": custom, "description": "Custom"}
-                        )
-                    invalid = 0
-                else:
-                    directive = common_options[choice]
-                    customizations.append(
-                        {"directive": directive, "description": f"Common: {directive}"}
-                    )
-            elif choice.startswith("-"):
-                # Treat as custom directive
-                customizations.append({"directive": choice, "description": "Custom"})
-                invalid = 0
-            else:
-                invalid += 1
-                stop_if_out_of_step(invalid, prompt, "1-6 or an sbatch option starting with -")
-                ui.warn(f"        Enter 1-6, an sbatch option (e.g. {example}), "
-                        "or press Enter to finish")
-
-        return customizations
 
     def prompt_node_exclusion(self) -> Optional[str]:
         """Prompt user for node exclusion configuration"""
@@ -4980,8 +5161,7 @@ class WorkflowPlanner:
         self, step_configs: Dict[str, Dict[str, Any]], workflow_id: str, queue_config: Dict[str, Any]
     ):
         """Copy and customize all SLURM scripts for the workflow"""
-        ui.info("\nStep 4.5: Setting up SLURM scripts and configuration files")
-        ui.rule()
+        self._heading("Scripts and files")
 
         scripts_dir = self.work_dir / "workflow_scripts"
         scripts_dir.mkdir(exist_ok=True)
@@ -5033,6 +5213,7 @@ class WorkflowPlanner:
         modified_content = self.apply_script_customizations(content, script_config, queue_config)
 
         # Write customized script
+        stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
         with open(target_script, "w") as f:
             f.write(modified_content)
 
@@ -5050,6 +5231,7 @@ class WorkflowPlanner:
 
         resources = script_config["resources"]
         # A plan from before 1.1.5 may hold the old "--array=1-10" preset
+        from mace.submission import site
         from mace.submission.job_array import drop_array_directives
         customizations = drop_array_directives(script_config.get("customizations", []),
                                                script_config.get("step_specific_name") or "")
@@ -5082,12 +5264,14 @@ class WorkflowPlanner:
                 modified_lines.append(
                     f"echo '#SBATCH --mem={resources['memory']}' >> $1.sh"
                 )
-            elif line.startswith("echo '#SBATCH -A ") and "account" in resources:
-                # None: no -A line, SLURM charges the default account (site.py)
-                if resources["account"]:
-                    modified_lines.append(
-                        f"echo '#SBATCH -A {resources['account']}' >> $1.sh"
-                    )
+            elif line.startswith("echo '#SBATCH -A ") or line.rstrip() == site.ACCOUNT_MARKER:
+                # the plan's account (site.plan_account; None: no -A line, SLURM charges the default account),
+                # after the marker, which stays (the partition's place); a 1.1.4-1.1.6 copy's line is replaced
+                if line.rstrip() == site.ACCOUNT_MARKER:
+                    modified_lines.append(line)
+                account = site.plan_account(resources)
+                if account:
+                    modified_lines.append(f"echo '#SBATCH -A {account}' >> $1.sh")
             elif (
                 line.startswith("echo '#SBATCH --constraint=")
                 and "constraint" in resources
@@ -5186,9 +5370,8 @@ class WorkflowPlanner:
         for dir_path in essential_dirs:
             dir_path.mkdir(parents=True, exist_ok=True)
             
-        ui.ok(f"    ✓ Created essential workflow directories")
-        ui.info(f"    Note: Using centralized MACE installation from $MACE_HOME")
-        
+        ui.ok(f"    Created essential workflow directories")
+
         # With centralized installation, scripts are accessed via:
         # - Direct execution: enhanced_queue_manager.py (via PATH)
         # - Module imports: from mace.database.materials import MaterialDatabase
@@ -5210,9 +5393,9 @@ class WorkflowPlanner:
     def save_workflow_plan(self, workflow_plan: Dict[str, Any]) -> Path:
         """Save complete workflow plan to JSON"""
         # Use the workflow_id timestamp to ensure the plan file matches
-        workflow_id = workflow_plan.get(
-            "workflow_id", new_workflow_id(self.work_dir)
-        )
+        # `or`, not a default argument: the default was evaluated (and an id
+        # reserved in .workflow_ids/) on every save, even when the plan had one
+        workflow_id = workflow_plan.get("workflow_id") or new_workflow_id(self.work_dir)
         timestamp = workflow_id.replace("workflow_", "")
         plan_file = self.configs_dir / f"workflow_plan_{timestamp}.json"
         # `mace workflow --interactive --array`: the first step goes in as
@@ -5221,11 +5404,12 @@ class WorkflowPlanner:
             workflow_plan["job_arrays"] = self.job_arrays
 
         _report_plan_functionals(workflow_plan)
+        stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
         with open(plan_file, "w") as f:
             json.dump(workflow_plan, f, indent=2, default=str)
 
-        ui.ok(f"\n✅ Workflow plan saved to: {plan_file}")
-        ui.info(f"\n📁 Configuration locations:")
+        ui.ok(f"\nWorkflow plan saved to: {plan_file}")
+        ui.info(f"\nConfiguration locations:")
         ui.info(f"   Main plan: {plan_file}")
         ui.info(f"   CIF config: {self.configs_dir}/cif_conversion_config.json")
         ui.info(f"   Step configs: {self.configs_dir}/step_configs/workflow_*_step_*.json")
@@ -5234,8 +5418,7 @@ class WorkflowPlanner:
 
     def execute_workflow_plan(self, plan_file: Path):
         """Execute the planned workflow using WorkflowExecutor for proper isolation support"""
-        ui.info(f"\nStep 5: Execute Workflow")
-        ui.rule()
+        self._heading("Execute")
 
         with open(plan_file, "r") as f:
             plan = json.load(f)
@@ -5254,6 +5437,12 @@ class WorkflowPlanner:
         ui.info(f"  Input files: {len(plan['input_files']['cif'])} CIFs, {len(plan['input_files']['d12'])} D12s")
         ui.info(f"  Workflow sequence: {' → '.join(plan['workflow_sequence'])}")
         ui.info(f"  Total materials: {len(plan['input_files']['cif']) + len(plan['input_files']['d12'])}")
+        if plan.get('magnetic'):
+            from mace.magnetic import workflow as mag_wf
+            ui.info("  " + mag_wf.count(plan))
+        else:
+            ui.info("  " + _jobs_line(len(plan['input_files']['cif']) + len(plan['input_files']['d12']),
+                                      len(plan['workflow_sequence'])))
         
         # Show isolation mode if set
         isolation_mode = plan.get('isolation_mode', 'shared')
@@ -5348,7 +5537,7 @@ class WorkflowPlanner:
         # Check if D12 files already exist (skip if already done)
         input_dir = Path(plan["input_directory"])
         existing_d12s = list(input_dir.glob("*.d12"))
-        cif_files = list(input_dir.glob("*.cif"))
+        cif_files = [*input_dir.glob("*.cif"), *input_dir.glob("*.mcif")]     # as scan_input_files reads them
 
         if len(existing_d12s) >= len(cif_files):
             ui.info(f"Found {len(existing_d12s)} D12 files already exist for {len(cif_files)} CIF files.")
@@ -5394,20 +5583,74 @@ class WorkflowPlanner:
 
         # Submit the initial OPT calculations using the enhanced queue manager
         try:
-            # Copy D12 files to working directory for submission with clean names
-            for d12_file in d12_files:
-                clean_material_id = self.create_clean_material_id(d12_file)
+            # Copy D12 files to working directory for submission with clean names,
+            # in name order: of two decks of this plan with one copy name the later
+            # keeps its own name, or the first free <name>_<n>.d12 when this run
+            # already wrote that one too; an earlier copy with the same content is
+            # reused, one with other content is neither overwritten nor submitted
+            import filecmp
+            from mace.database.materials import create_material_id_from_file as stored_id
+            work_dir = Path.cwd()
+            prepared, reused, conflicts = [], 0, []
+            written_from = {}
+            for d12_file in sorted(d12_files, key=lambda p: p.name):
+                # a name in MACE's naming grammar (<material>_dft_crys_...) gives its material, as
+                # materials.db's id does (create_material_id_from_file), so the copy stays one material
+                # with it; any other name keeps the 1.1.6 rule
+                from mace.core.naming import parse_name
+                grammar = parse_name(d12_file.stem)
+                # a deck the plan named (input_names: two of one name) is copied under its run name
+                planned = (plan.get("input_names") or {}).get(str(Path(d12_file).resolve()))
+                clean_material_id = planned or (grammar.material if grammar is not None
+                                                else self.create_clean_material_id(d12_file))
                 clean_filename = f"{clean_material_id}_opt.d12"
-                dest_file = Path.cwd() / clean_filename
-                if not dest_file.exists():
+                clash = None
+                if clean_filename in prepared:
+                    clash = clean_filename
+                    clean_filename = d12_file.name
+                    n = 2
+                    while clean_filename in prepared:
+                        clean_filename = f"{Path(d12_file.name).stem}_{n}.d12"
+                        n += 1
+                if clash:
+                    kept = ("keeps its own name" if clean_filename == d12_file.name
+                            else f"is copied as {clean_filename}")
+                    ui.info(f"  {clash} is the copy of {written_from[clash]} in this run, "
+                            f"so {d12_file.name} {kept}")
+                dest_file = work_dir / clean_filename
+                if dest_file.exists():
+                    if os.path.samefile(dest_file, d12_file) or filecmp.cmp(d12_file, dest_file, shallow=False):
+                        reused += 1
+                        ui.info(f"  Reused: {clean_filename} (the same deck as {d12_file.name})")
+                    else:
+                        conflicts.append(d12_file)
+                        ui.warn(f"  Not prepared: {d12_file} -> {dest_file} already exists with other "
+                                f"content (not overwritten); remove or rename {dest_file}, then launch again")
+                        continue
+                else:
                     shutil.copy2(d12_file, dest_file)
                     ui.info(f"  Prepared: {d12_file.name} → {clean_filename}")
+                prepared.append(clean_filename)
+                written_from[clean_filename] = d12_file.name
 
-            # Submit jobs using the queue manager
-            ui.info(f"\nSubmitting {len(d12_files)} OPT jobs...")
-            queue_manager.process_new_d12_files()
-
-            ui.ok("Job submission completed!")
+            message = (f"\nPrepared {len(prepared)} OPT deck{'' if len(prepared) == 1 else 's'} "
+                       f"in {work_dir} ({reused} reused)")
+            if conflicts:
+                message += f"; not prepared: {len(conflicts)} (listed above)"
+            ui.info(message)
+            by_material = {}
+            for name in prepared:
+                by_material.setdefault(stored_id(name), []).append(name)
+            for material_id, names in sorted(by_material.items()):
+                if len(names) > 1:
+                    ui.info(f"  {', '.join(names)}: one material ({material_id}); "
+                            f"the queue runs one job per material")
+            if conflicts:
+                ui.warn("Nothing submitted in this run: resolve the files listed above, then launch again.")
+            else:
+                # Submit jobs using the queue manager
+                queue_manager.process_new_d12_files()
+                ui.ok("Job submission completed!")
             ui.info("Monitor progress with:")
             ui.info(f"  mace monitor --status")
             ui.info(f"  Database: {self.db_path}")
@@ -5420,23 +5663,11 @@ class WorkflowPlanner:
 
     def configure_queue_management(self) -> Dict[str, Any]:
         """Configure SLURM queue management settings with streamlined interface"""
-        ui.info("\nStep 4.8: Queue Management Configuration")
-        ui.rule()
-        
-        # Default settings optimized for 1000-job SLURM limit
-        default_config = {
-            "max_jobs": 950,           # Buffer below 1000 limit
-            "reserve_slots": 50,       # Safety buffer
-            "max_submit_batch": 10,    # Jobs to submit per callback
-            "max_recovery_attempts": 3 # Error recovery attempts
-        }
-        
-        # the site's queue budget, never more than this user's MaxSubmitJobs
-        # allows (site.resolve_queue, site.clamp_queue)
-        default_config["max_jobs"], default_config["reserve_slots"] = queue_defaults(
-            default_config["max_jobs"], default_config["reserve_slots"])
-        default_config["max_jobs"], default_config["reserve_slots"] = self._clamp_queue(
-            default_config["max_jobs"], default_config["reserve_slots"])
+        # a block of the planner's Advanced options (no step number of its own); mace submit --progress
+        # interactive asks it alone
+        ui.info("\nQueue management")
+
+        default_config = self.queue_management_defaults()
         ui.info("Default queue management settings:")
         ui.info(f"  • Maximum total jobs: {default_config['max_jobs']}")
         ui.info(f"  • Reserve slots: {default_config['reserve_slots']}")
@@ -5490,6 +5721,24 @@ class WorkflowPlanner:
             
         return config
 
+    def queue_management_defaults(self) -> Dict[str, Any]:
+        """The queue settings Enter keeps at "Modify queue management settings?"."""
+        # Default settings optimized for 1000-job SLURM limit
+        default_config = {
+            "max_jobs": 950,           # Buffer below 1000 limit
+            "reserve_slots": 50,       # Safety buffer
+            "max_submit_batch": 10,    # Jobs to submit per callback
+            "max_recovery_attempts": 3 # Error recovery attempts
+        }
+        
+        # the site's queue budget, never more than this user's MaxSubmitJobs
+        # allows (site.resolve_queue, site.clamp_queue)
+        default_config["max_jobs"], default_config["reserve_slots"] = queue_defaults(
+            default_config["max_jobs"], default_config["reserve_slots"])
+        default_config["max_jobs"], default_config["reserve_slots"] = self._clamp_queue(
+            default_config["max_jobs"], default_config["reserve_slots"])
+        return default_config
+
     @staticmethod
     def _clamp_queue(max_jobs: int, reserve: int):
         """(max_jobs, reserve) lowered to this user's SLURM MaxSubmitJobs
@@ -5498,6 +5747,11 @@ class WorkflowPlanner:
 
     def main_interactive_workflow(self):
         """Main interactive workflow planning interface"""
+        # a run of piped answers: every answer counted and each refused one kept (mace convert's questions
+        # asked here too), so a plan with a refused answer is not written (Rule B, round 259)
+        from mace.codes.crystal.d12 import menu_nav
+        menu_nav.set_command("mace workflow")
+        self.numbered_steps = True
         self.display_welcome()
 
         # Step 1: Determine input type and location
@@ -5508,24 +5762,45 @@ class WorkflowPlanner:
         if not input_files["cif"] and not input_files["d12"]:
             ui.info("No input files found. Exiting.")
             return
+        # every structure file and deck runs under a name of its own, settled before anything is written
+        # (mace.core.names): files of one name are named apart, shown here, and the plan keeps the names
+        try:
+            self.input_names, lines = plan_input_names(input_files)
+        except ValueError as e:
+            ui.err(f"Error: {e}")
+            raise SystemExit(1)
+        if lines:
+            for line in lines:
+                print(line)
 
         # Step 2: Plan workflow sequence first to know what type of calculation we're starting with
         workflow_sequence = self.plan_workflow_sequence()
 
         # Step 3: CIF conversion setup if needed (now we know the first calculation type)
         cif_config = None
+        self.cif_files = list(input_files["cif"])
         if input_files["cif"]:
             # Pass the first calculation type to setup_cif_conversion
             first_calc_type = workflow_sequence[0] if workflow_sequence else "OPT"
-            cif_config = self.setup_cif_conversion(input_files["cif"], first_calc_type)
+            if first_calc_type in self.calc_types:
+                cif_config = self.setup_cif_conversion(input_files["cif"], first_calc_type)
+            else:
+                # a first step CRYSTAL does not run (MD): its own code converts the CIF files, and its settings are
+                # asked in Step 4; the plan keeps the settings Enter gave here (later steps and the checks read them)
+                cif_config = self.enter_cif_config(first_calc_type)
+                self.save_cif_config(cif_config)
 
         # Step 4: Configure workflow steps (the inputs size the job offers
         # when the site turned size-aware suggestions on: [resources] auto)
         self.auto_inputs = list(input_files["d12"]) + list(input_files["cif"])
         self.auto_cif_config = cif_config
+        # each edge between two codes is checked and asked when its step is configured (_ask_step_edge)
+        self.edge_inputs = ("cif" if input_files["cif"] else "d12", list(input_files["cif"]) or list(input_files["d12"]))
+        self.edges_asked = set()
         step_configs = self.configure_workflow_steps(
             workflow_sequence, bool(input_files["cif"])
         )
+        propagate_step_ppan(workflow_sequence, step_configs, cif_config)
         soc_errors, soc_warnings = soc_plan_problems(workflow_sequence, step_configs)
         for message in soc_warnings:
             ui.warn(f"Warning: {message}")
@@ -5533,41 +5808,54 @@ class WorkflowPlanner:
             for message in soc_errors:
                 ui.err(message)
             return
+        # a step of another code: every edge between two codes is checked and its questions asked (a plan
+        # schema version 2 plan); a refused edge stops here as the SOC errors do
+        other_code = any(isinstance(c, dict) and c.get("code") for c in step_configs.values())
+        if other_code:
+            files = list(input_files["cif"]) or list(input_files["d12"])
+            planned = plan_edge_answers(self, workflow_sequence, step_configs,
+                                        "cif" if input_files["cif"] else "d12", files, cif_config)
+            if planned is None:
+                return
+            workflow_sequence, step_configs = planned
         
-        # Step 4.5: Choose workflow isolation mode
-        ui.info("\nStep 4.5: Workflow Isolation Settings")
-        ui.rule()
-        ui.info("Choose how this workflow should handle its data:")
-        ui.info("  1. Isolated (recommended) - Separate database per workflow")
-        ui.info("     • No conflicts with other workflows")
-        ui.info("     • Clean separation of data")
-        ui.info("     • Easy to archive/delete")
-        ui.info("  2. Shared - Use shared database (legacy behavior)")
-        ui.info("     • All workflows share same database")
-        ui.info("     • Traditional MACE behavior")
-        ui.info("     • Risk of conflicts with concurrent workflows")
-        ui.info("  3. Hybrid - Shared schema, isolated data")
-        ui.info("     • Uses shared database structure")
-        ui.info("     • But keeps data separate")
+        # Step 5: the advanced options (isolation, clean-up, queue)
+        self._heading("Advanced options")
+        if yes_no_prompt("Advanced workflow options (isolation, clean-up, queue)?", "no"):
+            ui.info("Choose how this workflow should handle its data:")
+            ui.info("  1. Isolated (recommended) - Separate database per workflow")
+            ui.info("     • No conflicts with other workflows")
+            ui.info("     • Clean separation of data")
+            ui.info("     • Easy to archive/delete")
+            ui.info("  2. Shared - Use shared database (legacy behavior)")
+            ui.info("     • All workflows share same database")
+            ui.info("     • Traditional MACE behavior")
+            ui.info("     • Risk of conflicts with concurrent workflows")
+            ui.info("  3. Hybrid - Shared schema, isolated data")
+            ui.info("     • Uses shared database structure")
+            ui.info("     • But keeps data separate")
         
-        isolation_choice = input("\nSelect isolation mode [1]: ").strip() or "1"
-        isolation_map = {"1": "isolated", "2": "shared", "3": "hybrid"}
-        isolation_mode = isolation_map.get(isolation_choice, "isolated")
+            isolation_choice = input("\nSelect isolation mode [1]: ").strip() or "1"
+            isolation_map = {"1": "isolated", "2": "shared", "3": "hybrid"}
+            isolation_mode = isolation_map.get(isolation_choice, "isolated")
         
-        # Ask about post-completion actions if using isolation
-        post_completion_action = "keep"
-        if isolation_mode != "shared":
-            ui.info("\nPost-completion actions:")
-            ui.info("  1. Keep workflow context active (default)")
-            ui.info("  2. Archive workflow context when the last step finishes")
-            ui.info("  3. Export results and delete context when the last step finishes")
+            # Ask about post-completion actions if using isolation
+            post_completion_action = "keep"
+            if isolation_mode != "shared":
+                ui.info("\nPost-completion actions:")
+                ui.info("  1. Keep workflow context active (default)")
+                ui.info("  2. Archive workflow context when the last step finishes")
+                ui.info("  3. Export results and delete context when the last step finishes")
             
-            action_choice = input("\nSelect action [1]: ").strip() or "1"
-            action_map = {"1": "keep", "2": "archive", "3": "export_and_delete"}
-            post_completion_action = action_map.get(action_choice, "keep")
+                action_choice = input("\nSelect action [1]: ").strip() or "1"
+                action_map = {"1": "keep", "2": "archive", "3": "export_and_delete"}
+                post_completion_action = action_map.get(action_choice, "keep")
 
-        # Step 4.8: Configure queue management settings
-        queue_config = self.configure_queue_management()
+            queue_config = self.configure_queue_management()
+        else:
+            # what Enter takes in each block: an isolated workflow, its context kept, the queue's defaults
+            isolation_mode, post_completion_action = "isolated", "keep"
+            queue_config = self.queue_management_defaults()
 
         # Step 5: Create comprehensive workflow plan
         workflow_plan = {
@@ -5589,6 +5877,29 @@ class WorkflowPlanner:
             },
         }
 
+        if self.input_names:
+            # {resolved path of an input file: its run name}, only when two inputs share a name (as a workflow
+            # file's plan keeps them): the key a structure has in every later section of the plan and its folders
+            workflow_plan["input_names"] = dict(self.input_names)
+
+        if other_code:
+            # the version 2 plan's own keys (mace.workflow.spec, the same as a spec's plan)
+            from mace.workflow import spec as plan_spec
+            workflow_plan["plan_version"] = plan_spec.PLAN_VERSION
+            marked = {"sequence": workflow_sequence,
+                      "steps": {k: {"handoff": c.get("handoff")} for k, c in step_configs.items()}}
+            for key in plan_spec.frame_branches(marked):
+                step_configs[key]["frame_branches"] = True
+
+        if getattr(self, "magnetic_request", None) is not None and input_files["cif"]:
+            # the Magnetic order answer: each structure's orderings run through the workflow (plan["magnetic"])
+            from mace.magnetic import workflow as mag_wf
+            try:
+                _plan_orderings(self.magnetic_request, workflow_plan)
+            except mag_wf.Refused as e:
+                ui.err(f"mace workflow: {e}")
+                raise SystemExit(2)
+
         # Step 5: Copy and customize SLURM scripts
         workflow_id = new_workflow_id(self.work_dir)
         self.copy_and_customize_scripts(step_configs, workflow_id, queue_config)
@@ -5600,12 +5911,18 @@ class WorkflowPlanner:
         # Step 6: Save and execute
         plan_file = self.save_workflow_plan(workflow_plan)
 
+        if workflow_plan.get("magnetic"):
+            from mace.magnetic import workflow as mag_wf
+            print(mag_wf.count(workflow_plan))      # the jobs before anything is submitted
         execute_now = yes_no_prompt("Execute workflow now?", "yes")
         if execute_now:
             self.execute_workflow_plan(plan_file)
         else:
-            ui.ok(f"\nWorkflow plan saved. Execute later with:")
-            ui.info(f"  python workflow_planner.py --execute {plan_file}")
+            try:
+                shown = Path(plan_file).resolve().relative_to(Path.cwd().resolve())
+            except ValueError:
+                shown = plan_file
+            ui.ok(f"\nWorkflow plan saved. Run it later: mace workflow --execute {shown}")
 
     def create_clean_material_id(self, file_path: Path) -> str:
         """Create a clean material ID from file path using smart suffix removal"""
@@ -5704,11 +6021,291 @@ def main():
         planner.main_interactive_workflow()
 
 
-def get_user_input(prompt: str, options: Dict[str, str], default: str = "") -> str:
-    """Get user input with options"""
+def _method_menus(indent: str = "") -> Dict[str, Any]:
+    """mace convert's method menus (d12_interactive.configure_method, one code path; rounds 53, 58, 59
+    and round 67's route parity) for a plan's step: the method type, then the DFT functional's group and
+    the functional with its D3 question, or the Hartree-Fock group and method. Enter gives HSE06 with D3,
+    and UHF for Hartree-Fock (the planner's spin default; RHF and UHF answer its spin question).
+    ``indent``: the step's indent, put before each line they print (mace convert's text otherwise).
+    Imported here, so `mace workflow`'s import set does not grow."""
+    from mace.codes.crystal.d12.d12_interactive import configure_method
+    if not indent:
+        return configure_method({}, from_parent=False, hf_default="UHF")
+    import contextlib
+    with contextlib.redirect_stdout(_Indented(sys.stdout, indent)):
+        return configure_method({}, from_parent=False, hf_default="UHF")
+
+
+class _Indented:
+    """A text stream that puts ``indent`` before every line written to ``out`` (blank lines stay blank); inside
+    ``prompts()`` the input prompts get it too."""
+
+    def __init__(self, out: Any, indent: str):
+        self.out, self.indent, self.at_start, self.raw = out, indent, True, False
+
+    def write(self, text: str) -> int:
+        if self.raw:                    # a prompt indented by prompts(), written by input() or its stand-in
+            self.out.write(str(text))
+            return len(text)
+        for piece in str(text).splitlines(keepends=True):
+            if self.at_start and piece.strip():
+                self.out.write(self.indent)
+            self.out.write(piece)
+            self.at_start = piece.endswith("\n")
+        return len(text)
+
+    def indented(self, text: Any) -> str:
+        """``text`` with the indent before each of its lines that is not blank, as write() would put it."""
+        out, start = [], self.at_start
+        for piece in str(text).splitlines(keepends=True):
+            out.append((self.indent if start and piece.strip() else "") + piece)
+            start = piece.endswith("\n")
+        return "".join(out)
+
+    def prompts(self):
+        """A context in which input() and the menu reader (menu_nav) show their prompts at the indent: a terminal's
+        input() writes the prompt itself, past sys.stdout, so the prompt is indented before it is asked."""
+        import builtins
+        import contextlib
+        from mace.codes.crystal.d12 import menu_nav
+
+        def asking(read):
+            def ask(prompt: Any = "") -> str:
+                shown, self.raw = self.indented(prompt), True
+                try:
+                    return read(shown)
+                finally:
+                    self.raw, self.at_start = False, True        # the answer's Enter ends the line
+            return ask
+
+        @contextlib.contextmanager
+        def scope():
+            real, real_nav = builtins.input, menu_nav._REAL_INPUT
+            builtins.input, menu_nav._REAL_INPUT = asking(real), asking(real_nav)
+            try:
+                yield self
+            finally:
+                builtins.input, menu_nav._REAL_INPUT = real, real_nav
+        return scope()
+
+    def flush(self) -> None:
+        self.out.flush()
+
+    def isatty(self) -> bool:
+        return bool(getattr(self.out, "isatty", lambda: False)())
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.out, name)
+
+
+# --- mace convert's and opt2d12's optimization and method rows on the planner's steps (round 67's route parity) -------
+
+def _d12_defaults():
+    """``mace.codes.crystal.d12.d12_constants``, the deck writer's own tables."""
+    from mace.codes.crystal.d12 import d12_constants
+    return d12_constants
+
+
+def _method_options(method: str, functional: Optional[str], dispersion: bool, basis_set: Optional[str] = None,
+                    basis_type: Optional[str] = None, **extra: Any) -> Dict[str, Any]:
+    """A step's method as the D3 form and gCP questions read it (mace convert's option names)."""
+    out = {"method_type": method, "functional": functional or "", "dispersion": bool(dispersion),
+           "basis_set": basis_set or "", "basis_set_type": basis_type or "INTERNAL"}
+    out.update({k: v for k, v in extra.items() if v is not None})
+    return out
+
+
+#: the summary's word for each kind of a folder of several (mace convert's order)
+_KIND_WORDS = {"CRYSTAL": "crystal", "SLAB": "slab", "POLYMER": "chain", "MOLECULE": "molecule"}
+
+
+def _plan_kinds(cif_files: Sequence[Any], cif_config: Optional[Dict[str, Any]] = None) -> List[str]:
+    """The kind of each CIF of a CIF start: the plan's typed dimensionality when its CIF conversion names one (a
+    saved options file's), else each file's as the launch's mace convert --batch detects it (NewCifToD12.detected_kind,
+    the one rule of the three codes); empty when no CIF is known, or with no ASE to read them (the plan is still
+    written; its launch converts with ASE)."""
+    typed = (cif_config or {}).get("dimensionality")
+    if typed:
+        return [typed]
+    from mace.codes.crystal.d12.NewCifToD12 import detected_kind
+    try:
+        return [detected_kind(str(f))[0] for f in cif_files]
+    except ImportError:
+        return []
+
+
+def _rows_kind(kinds: Sequence[str]) -> Optional[str]:
+    """The kind mace convert's questions are asked for, for CIFs of ``kinds`` (its rule for a folder of several,
+    d12_interactive.get_calculation_options_new): the one kind; with several the first low-dimensional one, so the
+    target pressure (3D only) is asked only when every file is 3D; None when no file is known (asked as for a deck
+    start). The k-point mesh is not asked by this kind: _mesh_asked."""
+    found = set(kinds)
+    if len(found) < 2:
+        return next(iter(found), None)
+    from mace.codes.crystal.d12.d12_interactive import DIMENSIONALITY_KINDS
+    return next(k for k in DIMENSIONALITY_KINDS[1:] if k in found)
+
+
+def _run_names(files) -> Dict[str, str]:
+    """{resolved path: run name} of ``files`` (``mace.core.names.plan``, the key the material name): a file's
+    material name, or, for two files of one name, the run name the rule gives each (the engine's material id)."""
+    from mace.core import names
+    return {path: row.run_name for path, row in names.plan(files).by_path.items()}
+
+
+def plan_input_names(input_files: Dict[str, Sequence], relative_to=None) -> Tuple[Dict[str, str], List[str]]:
+    """The run names of a plan's input files (``{"cif": [...], "d12": [...]}``), as a workflow file's plan settles
+    them: (``input_names`` {resolved path: run name}, only when the rule acted; T-N1's lines, the paths relative to
+    ``relative_to``, the working folder by default). Structure files by ``mace.core.names.plan``, decks by
+    ``manual_progress.deck_names`` (ValueError for two decks of one material)."""
+    from mace.core import names
+    from mace.workflow.manual_progress import deck_names
+    where = Path.cwd() if relative_to is None else relative_to
+    out: Dict[str, str] = {}
+    lines: List[str] = []
+    for kind, plan_of in (("cif", names.plan), ("d12", deck_names)):
+        files = [str(f) for f in input_files.get(kind) or []]
+        if not files:
+            continue
+        run_names = plan_of(files)
+        if run_names.acted:
+            out.update({path: row.run_name for path, row in run_names.by_path.items()})
+            lines += names.table(run_names, relative_to=where)
+    return out, lines
+
+
+def _mesh_asked(kinds: Sequence[str]) -> bool:
+    """Whether the first step's k-point mesh is asked for CIFs of ``kinds``: unless every file is a molecule (mace
+    convert's rule, d12_interactive.get_calculation_options_new); a molecule's deck takes no mesh."""
+    return set(kinds) != {"MOLECULE"}
+
+
+def _kinds_line(kinds: Sequence[str], cif_config: Optional[Dict[str, Any]] = None) -> str:
+    """The summary's dimensionality: a typed one as mace convert names it, one detected kind marked detected, several
+    as "detected per file (1 crystal, 1 slab, 1 chain, 1 molecule)"."""
+    from mace.codes.crystal.d12.d12_interactive import DIMENSIONALITY_KINDS, dimensionality_line
+    typed = (cif_config or {}).get("dimensionality")
+    if typed or len(set(kinds)) < 2:
+        return dimensionality_line(list(kinds), given=typed)
+    counts = [(kinds.count(k), _KIND_WORDS[k]) for k in DIMENSIONALITY_KINDS if k in kinds]
+    return "detected per file (%s)" % ", ".join("%d %s%s" % (n, word, "s" if n > 1 else "") for n, word in counts)
+
+
+def _ask_first_step_rows(cif_config: Dict[str, Any], calc_type: str, method: str, functional: Optional[str],
+                         dispersion: bool, basis_set: str, basis_type: str, dim: Optional[str] = None,
+                         mesh: Optional[bool] = None) -> None:
+    """The first step's target pressure, fixed atoms, k-point mesh, D3 form and gCP: mace convert's own
+    questions (d12_calc_basic, d12_constants, d12_interactive), recorded under mace convert's keys; Enter
+    records nothing, as in mace convert's options file. ``dim``: the kind the CIFs' rows are asked for
+    (_rows_kind); ``mesh``: whether the k-point mesh is asked (_mesh_asked; by ``dim`` when not given)."""
+    from mace.codes.crystal.d12 import d12_calc_basic, d12_interactive
+    C = _d12_defaults()
+    if calc_type != "SP":
+        opt = cif_config["optimization_settings"]
+        d12_calc_basic.ask_target_pressure(opt, dim)
+        d12_calc_basic.ask_fixed_atoms(opt, dim)
+    if (dim != "MOLECULE") if mesh is None else mesh:
+        typed = C.ask_k_mesh()
+        if typed != C.AUTO_K_POINTS:
+            cif_config["k_points_for_all_files"] = typed
+    options = _method_options(method, functional, dispersion, basis_set, basis_type)
+    form = d12_interactive.ask_dispersion_form(options)
+    if form is not None:
+        cif_config["dispersion_form"] = form
+    gcp = d12_interactive.ask_gcp(options)
+    if gcp is not None:
+        cif_config["gcp"] = gcp
+
+
+def _planned_opt(sequence: List[str], step_configs: Dict[str, Any], cif_config: Optional[Dict[str, Any]],
+                 i: int) -> Dict[str, Any]:
+    """What the plan gives step ``i``'s parent for opt2d12's optimization and method rows: its optimization type,
+    target pressure and fixed atoms (as opt2d12 reads a parent: FRAGMENT records with their type), D3 form and gCP;
+    the first step's from the CIF conversion settings (a deck start's are its decks', unknown here); and its basis set
+    (``basis_set``, ``basis_set_type``), which a later step keeps unless it names a new one."""
+    from mace.workflow.status import parent_index
+    j = parent_index(list(sequence), i)
+    if j is None:
+        return {}
+    if j == 0:
+        cfg = cif_config or {}
+        opt = dict(cfg.get("optimization_settings") or {}) if cfg else {}
+        planned = {"type": opt.get("type") or cfg.get("optimization_type"),
+                   "external_pressure": opt.get("external_pressure"), "fixed_atoms": opt.get("fixed_atoms"),
+                   "dispersion_form": cfg.get("dispersion_form"), "gcp": cfg.get("gcp"),
+                   "basis_set": cfg.get("basis_set"), "basis_set_type": cfg.get("basis_set_type")}
+    else:
+        planned = _planned_opt(sequence, step_configs, cif_config, j)
+        cfg = step_configs.get(f"{sequence[j]}_{j + 1}") or {}
+        if (sequence[j].rstrip("0123456789") or sequence[j]) != "OPT":
+            planned = {k: planned.get(k) for k in ("dispersion_form", "gcp", "basis_set", "basis_set_type")}
+        basis = cfg.get("basis_settings") or {}
+        if basis.get("new_basis"):
+            planned["basis_set"], planned["basis_set_type"] = basis["new_basis"], basis.get("basis_set_type")
+        opt = cfg.get("optimization_settings") or {}
+        if cfg.get("optimization_type"):
+            planned["type"] = cfg["optimization_type"]
+        for key in ("external_pressure", "fixed_atoms"):
+            if key in opt:
+                planned[key] = opt[key]
+        for key in ("dispersion_form", "gcp"):
+            if cfg.get(key):
+                planned[key] = cfg[key]
+    return planned
+
+
+def _ask_later_opt_rows(config: Dict[str, Any], parent: Dict[str, Any], dimensionality: Optional[str] = None) -> None:
+    """A later OPT step's target pressure and fixed atoms, with the parent step's values as defaults (Enter keeps
+    them and records nothing), and, when the step changes the method, its D3 form and gCP with the parent's as
+    defaults: opt2d12's own questions, recorded under the names opt2d12 reads. ``dimensionality``: the plan's
+    (its CIF conversion's; None for a deck start, which the questions read as unknown)."""
+    import contextlib
+    with contextlib.redirect_stdout(_Indented(sys.stdout, "    ")) as out, out.prompts():      # the step's indent
+        _later_opt_rows(config, parent, dimensionality)
+
+
+def _later_opt_rows(config: Dict[str, Any], parent: Dict[str, Any], dimensionality: Optional[str] = None) -> None:
+    from mace.codes.crystal.d12 import d12_calc_basic, d12_interactive
+    ptype = parent.get("type") or "FULLOPTG"
+    opt = {"type": config.get("optimization_type") or ptype}
+    fixed = parent.get("fixed_atoms")
+    as_parent = {"type": ptype, "external_pressure": parent.get("external_pressure"),
+                 "kept_records": ["FRAGMENT"] if fixed else [], "kept_records_type": ptype}
+    d12_calc_basic.ask_target_pressure(opt, dimensionality, as_parent)
+    d12_calc_basic.ask_fixed_atoms(opt, dimensionality, as_parent)
+    settings = config.get("optimization_settings")
+    for key in ("external_pressure", "fixed_atoms"):
+        if key in opt and not (key == "external_pressure" and opt[key] == parent.get("external_pressure")):
+            if not isinstance(settings, dict):
+                settings = config["optimization_settings"] = {}
+            settings[key] = opt[key]
+    mm = config.get("method_settings") or {}
+    name = mm.get("custom_functional") or mm.get("new_functional")
+    if not name:
+        return
+    hf = name.upper() in ("RHF", "UHF", "HF3C", "HFSOL3C")
+    d3 = bool(mm.get("use_dispersion")) or name.upper().endswith("-D3")
+    # the step's basis set: a new one, else the one it keeps (the plan's, as opt2d12 reads the parent's)
+    new = (config.get("basis_settings") or {}).get("new_basis")
+    basis, basis_type = (new, (config.get("basis_settings") or {}).get("basis_set_type")) if new else \
+        (parent.get("basis_set"), parent.get("basis_set_type"))
+    options = _method_options("HF" if hf else "DFT", name, d3, basis, basis_type,
+                              dispersion_form=parent.get("dispersion_form"), gcp=parent.get("gcp"))
+    form = d12_interactive.ask_dispersion_form(options)
+    if form is not None and form != parent.get("dispersion_form"):
+        config["dispersion_form"] = form
+    gcp = d12_interactive.ask_gcp(options)
+    if gcp is not None and gcp != parent.get("gcp"):
+        config["gcp"] = gcp
+
+
+def get_user_input(prompt: str, options: Dict[str, str], default: str = "", *, listed: bool = False) -> str:
+    """Get user input with options. listed: the caller has printed the options (described), so only
+    the prompt line is printed (round 70, 10a: a menu prints its options once)."""
     ui.info(f"\n{prompt}:")
-    for key, desc in options.items():
-        ui.info(f"  {key}: {desc}")
+    if not listed:
+        for key, desc in options.items():
+            ui.info(f"  {key}: {desc}")
 
     invalid = 0
     while True:
@@ -5721,28 +6318,6 @@ def get_user_input(prompt: str, options: Dict[str, str], default: str = "") -> s
             invalid += 1
             stop_if_out_of_step(invalid, prompt, f"one of {', '.join(options.keys())}")
             ui.err(f"Invalid choice. Please select from: {', '.join(options.keys())}")
-
-
-def yes_no_prompt(prompt: str, default: str = "yes") -> bool:
-    """Get yes/no response from user with validation"""
-    default_char = "Y/n" if default.lower() == "yes" else "y/N"
-
-    invalid = 0
-    while True:
-        response = read_answer(f"{prompt} [{default_char}]: ").strip().lower()
-
-        if not response:
-            return default.lower() == "yes"
-
-        if response in ["y", "yes", "true", "1"]:
-            return True
-        elif response in ["n", "no", "false", "0"]:
-            return False
-        else:
-            invalid += 1
-            stop_if_out_of_step(invalid, prompt, "yes or no")
-            ui.warn(f"⚠️  Invalid response '{response}'. Please enter yes/no (y/n).")
-            continue
 
 
 if __name__ == "__main__":

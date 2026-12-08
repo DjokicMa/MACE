@@ -18,12 +18,14 @@ calculation writes one row of the existing ``files`` table with
 * ``not tracked (always re-extracted)``: no calculation row and no
   ``--register``;
 * ``unreadable``: an OS error, or not a CRYSTAL output;
-* ``incomplete``: ``categorize_output_file`` says it is still running or
-  failed, and a calculation record has it (listed, and extracted as before);
-* ``skipped``: not extracted by a build: with ``--register``, a failed or
-  unfinished run that no calculation record has (registering records none, so
-  its rows would sit under a material with no materials row), or MACE's ``X_temp.out`` copy of the run whose ``X.out``
-  is beside it.
+* ``incomplete``: ``categorize_output_file`` (another code: its own
+  classifier) says it is still running or failed: a calculation record has it
+  (listed, and extracted as before), or, with ``--register``, the build
+  records it as one failed row with its class and message and no values
+  (``populate_completed_jobs.record_unfinished_run``);
+* ``skipped``: not extracted by a build: MACE's ``X_temp.out`` copy of the run
+  whose ``X.out`` is beside it, or a run a build cannot store (the reason says
+  why).
 
 A build that stops before its end (a CPU-time limit, a kill, a cancel, a
 lost session) loses nothing it committed: each output's rows and its
@@ -95,6 +97,22 @@ def parse_checksum(text: Optional[str]) -> Dict[str, str]:
             k, v = part.split("=", 1)
             out[k.strip()] = v.strip()
     return out
+
+
+def companion_mark(output_file: Path) -> str:
+    """The state of the file another code's store reads beside its output, for change detection (D11, WO-8):
+    a QE run's ``<name>.xml`` (``mace/codes/qe/read.py``, the copied-back XML its band gaps come from), as
+    ``<size>:<head/tail sha1>``; "" when there is none. A build that read the run before its XML was copied
+    back reads it again once the XML is there."""
+    p = Path(output_file)
+    if p.suffix != ".pwo":
+        return ""
+    x = p.with_suffix(".xml")
+    try:
+        size, _mtime, sha = fingerprint(x)
+    except OSError:
+        return ""
+    return f"{size}:{sha}"
 
 
 def material_id_from_filename(output_file: Path) -> str:
@@ -175,11 +193,14 @@ def _relative_spellings(path: Path, base: Optional[Path]) -> List[str]:
     return sorted({rel, Path(rel).as_posix(), os.path.join(".", rel)})
 
 
-def calc_for_output(conn, output_file: Path, base: Optional[Path] = None) -> Optional[str]:
+def calc_for_output(conn, output_file: Path, base: Optional[Path] = None, *, named_only: bool = False
+                    ) -> Optional[str]:
     """The calc_id recorded for this output: by its path (every spelling),
     else in its directory by the input deck's name, else the directory's only
-    calculation. ``conn`` is any sqlite3 connection to the database; ``base``:
-    its folder, for paths recorded relative to it (examples/gui/materials.db)."""
+    calculation (not with ``named_only``: a parent record's lookup, where that
+    one may be the child itself). ``conn`` is any sqlite3 connection to the
+    database; ``base``: its folder, for paths recorded relative to it
+    (examples/gui/materials.db)."""
     output_file = Path(output_file)
     outs = spellings(output_file) + _relative_spellings(output_file, base)
     dirs = spellings(output_file.parent) + _relative_spellings(output_file.parent, base)
@@ -194,15 +215,46 @@ def calc_for_output(conn, output_file: Path, base: Optional[Path] = None) -> Opt
     if row:
         return row[0]
     marks = ",".join("?" * len(dirs))
+    # a machine-learned pre-screen's folder holds no run of its own
+    from mace.core.screen_rows import runs_sql
     rows = conn.execute(
-        f"SELECT calc_id, input_file FROM calculations WHERE work_dir IN ({marks}) "
+        f"SELECT calc_id, input_file, output_file FROM calculations WHERE work_dir IN ({marks}) AND {runs_sql(conn)} "
         "ORDER BY created_at DESC", dirs).fetchall()
     named = [r[0] for r in rows if r[1] and Path(r[1]).stem == output_file.stem]
     if not named and temp.is_file():
         named = [r[0] for r in rows if r[1] and Path(r[1]).stem == temp.stem]
-    if named:
-        return named[0]
-    return rows[0][0] if len(rows) == 1 else None
+    if named or named_only:
+        return named[0] if named else None
+    # the directory's only calculation, unless it records another run's output (as record_unfinished_run
+    # narrows it): its output's stem is this one's, or MACE's _temp form of it (a second, different output of
+    # the folder extracted without Register was filed on the tracked run's row)
+    if len(rows) == 1 and (not rows[0][2] or _stems_agree(Path(rows[0][2]).stem, output_file.stem)):
+        return rows[0][0]
+    return None
+
+
+def _stems_agree(a: str, b: str) -> bool:
+    return a == b or a == b + "_temp" or b == a + "_temp"
+
+
+def source_material(conn, output_file: Path, base: Optional[Path] = None) -> Optional[str]:
+    """The material whose source file is ``output_file`` (every spelling): where an output no calculation
+    records keeps its identity, the material row its extraction made (``extractor._ensure_material``), so a
+    second extraction of the same file files its rows there again. None when there is none."""
+    forms = spellings(Path(output_file)) + _relative_spellings(Path(output_file), base)
+    row = conn.execute(f"SELECT material_id FROM materials WHERE source_file IN ({','.join('?' * len(forms))}) "
+                       "ORDER BY created_at, material_id LIMIT 1", forms).fetchone()
+    return row[0] if row else None
+
+
+def untracked_material_id(conn, output_file: Path, base: Optional[Path] = None) -> str:
+    """The material an output no calculation records is filed under: the one whose source file it is
+    (``source_material``), else the id of its file name (``material_id_from_filename``)."""
+    try:
+        got = source_material(conn, output_file, base)
+    except sqlite3.Error:
+        got = None
+    return got or material_id_from_filename(output_file)
 
 
 def open_ro(db_path) -> Optional[sqlite3.Connection]:
@@ -253,8 +305,119 @@ def _quiet():
     return contextlib.redirect_stdout(io.StringIO())
 
 
+def other_code(path: Path):
+    """The registered code other than the default one whose ``claims_output`` takes ``path`` (a QE ``.pwo``, a
+    LAMMPS log), else None: the default code's outputs (CRYSTAL's banner) are never asked about."""
+    from mace import codes
+    try:
+        if is_crystal_output(path):
+            return None
+    except OSError:
+        return None
+    try:
+        backend = codes.for_output(Path(path))
+    except codes.CodeUnavailable:       # the default code cannot load (a missing optional package): no other code
+        return None
+    return None if backend.name == codes.code_or_default(None) else backend
+
+
+def code_input_of(backend, out: Path) -> Optional[Path]:
+    """The input beside ``out`` whose output ``out`` is (``backend.output_for``), or None."""
+    out = Path(out)
+    try:
+        suffixes = list(dict.fromkeys(backend.capabilities.input_suffixes.values()))
+    except AttributeError:
+        return None
+    for suffix in suffixes:
+        inp = out.with_name(out.stem + suffix)
+        if inp.is_file() and Path(backend.output_for(inp)).name == out.name:
+            return inp
+    return None
+
+
+def _sidecar_material(inp: Optional[Path]) -> Optional[str]:
+    import json
+    if inp is None:
+        return None
+    try:
+        data = json.loads(Path(inp).with_suffix(".mace.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    mid = data.get("material_id") if isinstance(data, dict) else None
+    return mid if isinstance(mid, str) and mid else None
+
+
+def _classify_code_run(p: Path, backend, conn, registering: bool) -> Dict[str, Any]:
+    """``classify``'s row of another code's output: its code, the run's kind and material (the run record's),
+    new/changed/unchanged by its calculation's extraction record, else new when the build registers it; a run
+    that did not complete, or one without registration, is skipped with the reason."""
+    from mace import codes
+    row: Dict[str, Any] = {"file": str(p), "class": None, "material_id": None, "calc_type": None, "calc_id": None,
+                           "size": None, "code": backend.name}
+    label = codes.entry(backend.name).label
+    try:
+        fp = fingerprint(p)
+        outcome = backend.classify(p)[0]
+    except OSError as e:
+        row.update({"class": "unreadable", "reason": e.strerror or str(e)})
+        return row
+    row["size"] = fp[0]
+    inp = code_input_of(backend, p)
+    try:
+        text = Path(inp).read_text(errors="replace") if inp else ""
+        row["calc_type"] = (backend.calc_kind_of_input(inp, text) if inp else None) or \
+            backend.calc_kind_of_output(p, p.read_text(errors="replace"))
+    except OSError:
+        pass
+    calc_id = calc_for_output(conn, p) if conn is not None else None
+    if calc_id is not None:
+        mat = conn.execute("SELECT material_id, calc_type FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone()
+        row.update(calc_id=calc_id, material_id=mat[0] if mat else None)
+        row["calc_type"] = row["calc_type"] or (mat[1] if mat else None)
+        ex = extracted_row(conn, calc_id)
+        if ex is None:
+            row["class"] = "new"
+        else:
+            stored = parse_checksum(ex[2])
+            row["class"] = "changed" if (ex[1] != fp[0] or stored.get("head_tail_sha1") != fp[2]
+                                         or stored.get("with", "") != companion_mark(p)) else "unchanged"
+        return row
+    row["material_id"] = _sidecar_material(inp)
+    from mace.database.populate_completed_jobs import MAY_BE_RUNNING, may_be_running
+    if outcome != "completed" and registering and may_be_running(p, outcome):
+        row.update({"class": SKIPPED, "reason": MAY_BE_RUNNING})
+    elif outcome != "completed" and registering and inp is not None:
+        # a registering build records it: one failed row, with its class and message (WO-4)
+        row.update({"class": "incomplete", "reason": f"a {label} run that did not complete ({outcome}): "
+                                                      "recorded as failed"})
+    elif outcome != "completed" and registering:
+        row.update({"class": SKIPPED, "reason": f"no {label} input beside it names the run"})
+    elif outcome != "completed":
+        row.update({"class": SKIPPED, "reason": f"a {label} run that did not complete ({outcome}), with no "
+                                                 "calculation record"})
+    elif not registering:
+        row.update({"class": SKIPPED, "reason": f"a {label} run is stored on its calculation record: build with "
+                                                 "--register"})
+    elif inp is None:
+        row.update({"class": SKIPPED, "reason": f"no {label} input beside it names the run"})
+    else:
+        row["class"] = "new"
+    return row
+
+
+def _recorded_run(conn, calc_id: str) -> bool:
+    """True for a row the folder build recorded for a run that did not complete (``run_mode`` "recorded")."""
+    import json
+    r = conn.execute("SELECT settings_json FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone()
+    try:
+        settings = json.loads(r[0] or "{}") if r else {}
+    except (TypeError, ValueError):
+        return False
+    return isinstance(settings, dict) and settings.get("run_mode") == "recorded"
+
+
 def classify(outputs: Iterable[Path], db_path, register: bool = False,
-             scan_dir: Optional[Path] = None, registering: Optional[bool] = None) -> List[Dict[str, Any]]:
+             scan_dir: Optional[Path] = None, registering: Optional[bool] = None, include_hidden: bool = False) -> List[Dict[str, Any]]:
     """One row per output: {file, class, material_id, calc_type, calc_id,
     size}. With ``register`` the outputs the populate scan would register
     count as tracked (their calculation would be created first).
@@ -268,7 +431,7 @@ def classify(outputs: Iterable[Path], db_path, register: bool = False,
     if register and scan_dir is not None:
         from mace.database.populate_completed_jobs import scan_for_completed_calculations
         with _quiet():
-            for info in scan_for_completed_calculations(Path(scan_dir)):
+            for info in scan_for_completed_calculations(Path(scan_dir), include_hidden=include_hidden):
                 for sp in spellings(Path(info["output_file"])):
                     would[sp] = info
     conn = open_ro(db_path)
@@ -278,10 +441,26 @@ def classify(outputs: Iterable[Path], db_path, register: bool = False,
         for p in outputs:
             row: Dict[str, Any] = {"file": str(p), "class": None, "material_id": None, "calc_type": None,
                                    "calc_id": None, "size": None}
+            backend = other_code(p)
+            if backend is not None:
+                # another code's run (a QE .pwo, a LAMMPS log): its own reader decides
+                rows.append(_classify_code_run(p, backend, conn, register or registering))
+                continue
             try:
                 if not is_crystal_output(p):
                     row["class"] = "unreadable"
                     row["reason"] = "not a CRYSTAL output"
+                    cid = calc_for_output(conn, p) if (registering and conn is not None) else None
+                    if registering and (cid is None or _recorded_run(conn, cid)):
+                        # D9 (WO-8): a registering build extracted it into rows with no calculation. A run
+                        # that stopped before CRYSTAL's banner with its deck beside it is recorded as failed
+                        # (again on a later build: the same row); any other such file is skipped
+                        if p.with_suffix(".d12").is_file() and p.stat().st_size:
+                            row.update({"class": "incomplete", "material_id": material_id_from_filename(p),
+                                        "calc_id": cid,
+                                        "reason": "a run that stopped before CRYSTAL's banner: recorded as failed"})
+                        else:
+                            row["class"] = SKIPPED
                     rows.append(row)
                     continue
                 fp = fingerprint(p)
@@ -326,11 +505,16 @@ def classify(outputs: Iterable[Path], db_path, register: bool = False,
                 cls = SKIPPED
                 row["reason"] = f"a copy of {copy_of.name}"
             elif cls == "incomplete" and row["calc_id"] is None and registering:
-                # registering records no calculation for it: its rows would sit
-                # under a material with no materials row. Register off, it is
-                # extracted as a plain run extracts it (with a materials row).
-                cls = SKIPPED
-                row["reason"] = "a failed or unfinished run with no calculation record"
+                # registering records it as one failed row, with its class and
+                # message and no values (WO-4; never rows without a
+                # calculation). Register off, it is extracted as a plain run
+                # extracts it (with a materials row).
+                from mace.database.populate_completed_jobs import MAY_BE_RUNNING, may_be_running
+                if may_be_running(p, category):
+                    cls = SKIPPED
+                    row["reason"] = MAY_BE_RUNNING
+                else:
+                    row["reason"] = "a failed or unfinished run: recorded as failed"
             elif row["calc_id"] is None and complete:
                 twin = _recorded_copy(conn, p, first_of_job, cls == "new")
                 if twin is not None:
@@ -383,10 +567,12 @@ def summarize(files: List[Dict[str, Any]]) -> Dict[str, Any]:
     """The per-file progress records of a build (``--progress-json`` lines)
     counted for its summary: extracted outputs by class (``new`` counts the
     untracked and incomplete ones too), the outputs nothing was extracted
-    from, and the skipped ones. The CLI and the GUI both count with this."""
+    from, and the skipped ones. A failed or unfinished run the build recorded
+    (status ``recorded``: a new row, no values) counts as new. The CLI and the
+    GUI both count with this."""
     by_class: Dict[str, int] = {}
     for x in files:
-        if x.get("status") == "extracted":
+        if x.get("status") in ("extracted", "recorded"):
             k = x.get("class") or "extracted"
             by_class[k] = by_class.get(k, 0) + 1
     return {"new": sum(v for k, v in by_class.items() if k in ("new", NOT_TRACKED, "incomplete", "extracted")),
@@ -399,17 +585,41 @@ def summarize(files: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 def summary_message(done: Dict[str, Any]) -> str:
     """The one-line summary of a build, from its ``done`` record (the CLI
-    prints it, the GUI shows it in its notification)."""
+    prints it, the GUI shows it in its notification). "could not be read"
+    counts the outputs nothing was extracted from; a failed run the build
+    recorded (a new or changed row, no values) is said after the new count."""
     n_failed = done.get("failed_outputs", 0)
     reext = f", {done['reextracted']} re-extracted" if done.get("reextracted") else ""
-    msg = (f"Database updated: {done.get('new', 0)} new, {done.get('changed', 0)} changed{reext}, "
-           f"{n_failed} failed outputs; {done.get('materials', 0)} materials ({done.get('materials_new', 0)} new)")
+    runs = done.get("failed_runs", 0)
+    recorded = (f" ({runs} failed run{'' if runs == 1 else 's'}: recorded, no values to extract)" if runs else "")
+    n_mat = done.get('materials', 0)
+    msg = (f"Database updated: {done.get('new', 0)} new{recorded}, {done.get('changed', 0)} changed{reext}, "
+           f"{n_failed} could not be read; {n_mat} material{'' if n_mat == 1 else 's'} "
+           f"({done.get('materials_new', 0)} new)")
     if done.get("skipped_outputs"):
         msg += f"; {done['skipped_outputs']} skipped"
+    n_xz = done.get("compressed_outputs", 0)
+    if n_xz:
+        msg += (f". Skipped {n_xz} compressed output{'' if n_xz == 1 else 's'} (.xz). mace examples hydrate "
+                "unpacks the example suite; elsewhere unpack them first.")
     r = done.get("resumed")
     if isinstance(r, dict):
         msg = f"{resumed_message(r.get('already', 0), r.get('total', 0))}. {msg}"
     return msg
+
+
+def compressed_outputs(folder) -> int:
+    """The outputs under ``folder`` a build cannot read because they are
+    compressed and not unpacked beside: a ``.out.xz`` or ``.pwo.xz``, and a
+    LAMMPS log whose folder holds a ``.data.xz`` with no unpacked copy."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return 0
+    from mace.codes.outputs import walk_visible
+    n = sum(1 for p in walk_visible(folder, ("*.out.xz", "*.pwo.xz")) if not p.with_suffix("").exists())
+    packed = {p.parent for p in walk_visible(folder, "*.data.xz") if not p.with_suffix("").exists()}
+    from mace.codes import outputs as code_outputs
+    return n + sum(1 for d in packed for r in code_outputs.scan(d, recursive=False) if r.path.suffix == ".log")
 
 
 def build_marker(db_path) -> Path:
@@ -461,15 +671,17 @@ def record_extracted(db, calc_id: str, output_file: Path) -> None:
     p = Path(output_file)
     fp = fingerprint(p)
     path = str(p.resolve())
+    mark = companion_mark(p)
+    text = checksum_text(fp) + (f";with={mark}" if mark else "")
     with db._get_connection() as conn:
         ex = extracted_row(conn, calc_id)
         if ex is None:
             conn.execute("INSERT INTO files (calc_id, file_type, file_name, file_path, file_size, created_at, checksum) "
                          "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (calc_id, EXTRACTED, p.name, path, fp[0], datetime.now().isoformat(), checksum_text(fp)))
+                         (calc_id, EXTRACTED, p.name, path, fp[0], datetime.now().isoformat(), text))
         else:
             conn.execute("UPDATE files SET file_name = ?, file_path = ?, file_size = ?, checksum = ? WHERE file_id = ?",
-                         (p.name, path, fp[0], checksum_text(fp), ex[0]))
+                         (p.name, path, fp[0], text, ex[0]))
 
 
 def table(rows: List[Dict[str, Any]]) -> str:
@@ -482,5 +694,7 @@ def table(rows: List[Dict[str, Any]]) -> str:
         out.append(f"{c} ({len(sel)}):")
         for r in sel:
             extra = f"  [{r.get('reason')}]" if r.get("reason") else ""
-            out.append(f"  {Path(r['file']).name}  material {r['material_id'] or '-'}  type {r['calc_type'] or '-'}{extra}")
+            code = f"  code {r['code']}" if r.get("code") else ""
+            out.append(f"  {Path(r['file']).name}  material {r['material_id'] or '-'}  type {r['calc_type'] or '-'}"
+                       f"{code}{extra}")
     return "\n".join(out)

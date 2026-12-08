@@ -109,11 +109,23 @@ QHA_LATTICE_COLUMNS = ("temperature_k", "a_ang", "alpha_a_per_k", "b_ang", "alph
 
 # The size and modulus units of a QHA (and its EOS fit) by dimensionality: CRYSTAL23 prints the
 # length "L (Ang)" and "B (GPa x Ang^2)" for a polymer, the surface "S (Ang^2)" and "Bt (GPa x Ang)" for
-# a slab (measured: trans-polyacetylene and h-BN of the 1.1.6 example suite); the keys stay
-# volume_ang3 / bulk_modulus_*_gpa
+# a slab (measured: trans-polyacetylene and h-BN of the 1.1.6 example suite); the QHA table's keys stay
+# volume_ang3 / bulk_modulus_*_gpa, an EOS fit's are FIT_KEYS
 SIZE_UNITS = {3: {"size": "V", "size_unit": "A^3", "modulus_unit": "GPa"},
               2: {"size": "S", "size_unit": "A^2", "modulus_unit": "GPa x A"},
               1: {"size": "L", "size_unit": "A", "modulus_unit": "GPa x A^2"}}
+#: an EOS fit's size and modulus keys by dimensionality, in the units above
+FIT_KEYS = {3: ("volume_ang3", "bulk_modulus_gpa"), 2: ("area_ang2", "bulk_modulus_gpa_ang"),
+            1: ("length_ang", "bulk_modulus_gpa_ang2")}
+
+
+def eos_size(f: Dict[str, float]) -> Tuple[float, float]:
+    """(V0, B0) of one EOS fit in its own units: a volume and GPa, an area and GPa x A, or a length and
+    GPa x A^2 (FIT_KEYS). The fit formulas are the same in each: E in hartree, B0 x V0 in GPa x A^3."""
+    for size, modulus in FIT_KEYS.values():
+        if size in f:
+            return f[size], f[modulus]
+    raise KeyError("volume_ang3")
 
 EOS_NAMES = {"MURNAGHAN 1944": "murnaghan", "BIRCH-MURNAGHAN 1947": "birch_murnaghan",
              "POIRIER-TARANTOLA 1998": "poirier_tarantola", "VINET 1987": "vinet"}
@@ -237,11 +249,9 @@ def _first_cell(text: str) -> Optional[Tuple[float, ...]]:
 
 
 def dimensionality(text: str) -> Optional[int]:
-    for marker, dim in ((" CRYSTAL CALCULATION", 3), (" SLAB CALCULATION", 2),
-                        (" POLYMER CALCULATION", 1), (" MOLECULAR CALCULATION", 0)):
-        if re.search(r"^" + marker + r"\s*$", text, re.M):
-            return dim
-    return None
+    """0-3 as the one reader reads the output (mace/codes/crystal/dimensionality.py), None when it shows none."""
+    from mace.codes.crystal.dimensionality import from_text
+    return from_text(text)[0]
 
 
 def parse(text: str) -> Dict[str, Any]:
@@ -252,7 +262,7 @@ def parse(text: str) -> Dict[str, Any]:
     vp, vs1, vs2}], ``piezo_e`` {matrix, unit, system}, ``piezo_d`` {matrix,
     unit}, ``pockels`` {matrix}, ``piezo_optic`` {matrix, unit}, ``eos``
     {points: [[V, E]], fits: {name: {volume_ang3, energy_au, bulk_modulus_gpa,
-    bulk_modulus_prime}}}, ``qha`` {temperature_k, volume_ang3, bulk_modulus_t_gpa,
+    bulk_modulus_prime}}} (a slab's or chain's size and modulus under FIT_KEYS), ``qha`` {temperature_k, volume_ang3, bulk_modulus_t_gpa,
     alpha_v_per_k, ..., lattice}, plus ``dimensionality``, ``volume_ang3``,
     ``density_g_cm3``, ``n_atoms``, ``cell`` of the input geometry.
     """
@@ -444,6 +454,10 @@ def parse(text: str) -> Dict[str, Any]:
     for key in ("qha", "eos"):
         if key in out and out["dimensionality"] in SIZE_UNITS:
             out[key]["units"] = dict(SIZE_UNITS[out["dimensionality"]])
+    if (out.get("eos") or {}).get("fits") and out["dimensionality"] in (1, 2):
+        size, modulus = FIT_KEYS[out["dimensionality"]]
+        out["eos"]["fits"] = {k: {size: f["volume_ang3"], "energy_au": f["energy_au"], modulus: f["bulk_modulus_gpa"],
+                                  "bulk_modulus_prime": f["bulk_modulus_prime"]} for k, f in out["eos"]["fits"].items()}
     m = _VOLUME_DENSITY.search(text)          # the first: the input (equilibrium) cell
     if m:
         out["volume_ang3"] = _f(m.group(1))
@@ -810,6 +824,9 @@ def report(data: Dict[str, Any], name: str = "") -> str:
         lines.append("  E (eV)  comp   alpha (bohr^3)   epsilon    chi(1)")
         for r in de["components"]:
             lines.append(f"  {r['frequency_ev']:6.3f}  {r['component']:4s} {r['alpha']:14.4f} {r['epsilon']:10.4f} {r['chi1']:9.4f}")
+        eq = (data.get("optics") or {}).get("equal_by_symmetry")
+        if eq:
+            lines.append("  not printed by CRYSTAL, equal by symmetry: " + ", ".join(f"{k} = {v}" for k, v in eq.items()))
         if de.get("principal_epsilon"):
             lines.append("  principal epsilon " + " ".join(f"{x:.4f}" for x in de["principal_epsilon"])
                          + ("; refractive indices " + " ".join(f"{x:.4f}" for x in de["refractive_indices"])
@@ -842,6 +859,10 @@ def report(data: Dict[str, Any], name: str = "") -> str:
         lines.append("  E (eV)  comp   alpha (bohr^3)")
         for r in po["components"]:
             lines.append(f"  {r['frequency_ev']:6.3f}  {r['component']:4s} {r['alpha']:14.4f}")
+        from mace.elastic.tensor import cphf_fill
+        eq = cphf_fill([r for r in po["components"] if r["frequency_ev"] == 0])
+        if eq:
+            lines.append("  not printed by CRYSTAL, equal by symmetry: " + ", ".join(f"{k} = {v}" for k, v in eq.items()))
     for name, title in (("beta", "First hyperpolarizability beta"), ("gamma", "Second hyperpolarizability gamma")):
         h = data.get(name)
         if h:
@@ -898,7 +919,8 @@ def report(data: Dict[str, Any], name: str = "") -> str:
             u = eos.get("units") or SIZE_UNITS[3]
             lines.append(f"Equation of state        {u['size']}0 ({u['size_unit']})        E0 (Ha)   B0 ({u['modulus_unit']})    B0'")
             for k, f in eos["fits"].items():
-                lines.append(f"  {k:20s} {f['volume_ang3']:10.4f} {f['energy_au']:16.8f} {f['bulk_modulus_gpa']:9.2f} "
+                v0, b0 = eos_size(f)
+                lines.append(f"  {k:20s} {v0:10.4f} {f['energy_au']:16.8f} {b0:9.2f} "
                              f"{f['bulk_modulus_prime']:6.2f}")
         if eos.get("points"):
             lines.append(f"  {len(eos['points'])} E(V) points")

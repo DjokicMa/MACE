@@ -11,15 +11,18 @@ MAX_LIST = 2000
 
 def register(reg) -> None:
     reg.tool("files_list", (
-        "List files in a folder of the served folder with MACE's kind for each (cif, d12, d3, out, band, dos, "
-        "cube, db, ...). Hidden files and folders are skipped. Use it to find structures, decks and outputs."),
+        "List the files of a folder inside the served folder, each with the kind MACE reads it as (cif, d12, d3, out, "
+        "band, dos, cube, db and more). Use it first to find structures, inputs and outputs. Hidden files and folders "
+        "are left out, and no file is opened."),
         {"properties": {
-            "directory": {"type": "string", "default": ".", "description": "folder, relative to the served folder"},
+            "directory": {"type": "string", "default": ".",
+                          "description": "Path of the folder, relative to the served folder"},
             "pattern": {"type": "string", "default": "*", "description": "file-name pattern, e.g. *.out"},
-            "recursive": {"type": "boolean", "default": False},
+            "recursive": {"type": "boolean", "default": False, "description": "also list the files of every subfolder"},
             "kinds_only": {"type": "boolean", "default": False,
                            "description": "only files MACE knows (structures, decks, outputs, data, databases)"},
-            "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIST, "default": 300}}},
+            "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIST, "default": 300,
+                      "description": "the largest number of files listed"}}},
         title="List files", group="files")(files_list)
 
 

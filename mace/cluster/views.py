@@ -162,7 +162,8 @@ def limits_view(check_submit: Optional[int] = None, cpus: Optional[int] = None, 
     a = reader.assoc_limits(refresh=refresh, background=background, tag=tag)
     assoc = a["assoc"].value or []
     qos = a["qos"].value or {}
-    rows_r = reader.squeue_own(refresh=refresh, background=background, tag=tag)
+    # every partition, hidden ones included: the count SLURM's submit limit and mace queue status use
+    rows_r = reader.squeue_all(refresh=refresh, background=background, tag=tag)
     usage = limits_mod.own_usage(rows_r.value or [])
     fs = reader.fairshare(refresh=refresh, background=background, tag=tag)
     from mace.submission.job_array import parse_submit_slots

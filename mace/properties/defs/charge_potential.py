@@ -395,3 +395,190 @@ def _bader_charges(ctx):
         detail["warning"] = (f"the grid holds {r['electrons_grid']:.2f} of the run's {ne:g} electrons: a coarse grid "
                              "misses part of each nuclear cusp, so the charges are approximate")
     return vals
+
+
+def pato_scf_density(out: Path) -> Optional[Path]:
+    """find(output_file): the SCF density's cube of the pair whose other cube is this run's own DENS cube (a
+    PATO run: mace.gui.related.pato_pair, the rule the Volume document and mace plotting --cube use)."""
+    from mace.gui.related import pato_pair
+    own = cube_finder("DENS")(out)
+    pair = pato_pair(own) if own is not None else None
+    return pair[0] if pair and Path(pair[1]) == Path(own) else None
+
+
+@derived("difference_density", calc_types=("CHARGE+POTENTIAL",), category="charge_potential",
+         group="Difference density", requires=("chargepot_density_matrix",), version="1",
+         source="the run's <stem>_DENS.CUBE (PATO) and the SCF density's cube beside it "
+                "(mace.gui.related.pato_pair), on one grid (difference_density)",
+         siblings=(Sibling("DENS", find=cube_finder("DENS"),
+                           description="the run's <stem>_DENS.CUBE: the superposition of atomic densities (PATO)"),
+                   Sibling("SCF_DENS", find=pato_scf_density,
+                           description="the SCF density on the same grid, beside the run: <base>_charge_DENS.CUBE or "
+                                       "<base>_charge+potential_DENS.CUBE (the first deck of opt2d3's Density 2)")),
+         outputs=(
+             Output("deformation_density_min", "e/Bohr³", label="Δρ min", precision=4,
+                    description="minimum of the difference density Δρ = ρ(SCF) − ρ(atomic superposition): where "
+                                "bonding takes the most density away"),
+             Output("deformation_density_max", "e/Bohr³", label="Δρ max", precision=4,
+                    description="maximum of the difference density: where bonding adds the most density"),
+             Output("deformation_electrons_moved", "electrons", label="Electrons moved", precision=4, extensive=True,
+                    description="½ ∫|Δρ| dV over the grid: the electrons bonding moves from the atomic "
+                                "superposition's density to the SCF's"),
+             Output("deformation_density_integral", "electrons", label="∫Δρ dV", precision=4,
+                    description="the difference density summed over the grid: zero up to the grid's integration "
+                                "error, since both densities hold the cell's electrons")))
+def pair_difference_density(ctx) -> Dict[str, Any]:
+    """The difference density of a PATO run and the SCF density beside it (difference_density's numbers), stored
+    with the PATO run."""
+    try:
+        return difference_density(ctx.sibling("SCF_DENS"), ctx.sibling("DENS"))
+    except ValueError as e:
+        raise Skip(str(e))
+
+
+def difference_density(scf_cube: Path, pato_cube: Path) -> Dict[str, Any]:
+    """The difference density Δρ = ρ(SCF) − ρ(atomic superposition, PATO) of two cubes on the same grid
+    (opt2d3's Density 2: the same ECH3 block run twice, mace.gui.related.pato_pair finds the pair): its
+    minimum and maximum (e/bohr³), the electrons it moves, ½ Σ|Δρ| ΔV, and Σ Δρ ΔV, which is zero up to the
+    grid's integration error (both densities hold the cell's electrons)."""
+    import numpy as np
+    from mace.properties import volumetric as V
+    a, b = V.load(scf_cube), V.load(pato_cube)
+    if a.shape != b.shape or not np.allclose(a.voxel, b.voxel) or not np.allclose(a.origin, b.origin):
+        raise ValueError(f"{Path(scf_cube).name} and {Path(pato_cube).name} are not on the same grid")
+    d = np.asarray(a.data, float) - np.asarray(b.data, float)
+    return {"deformation_density_min": float(d.min()), "deformation_density_max": float(d.max()),
+            "deformation_electrons_moved": float(0.5 * np.abs(d).sum() * a.dv),
+            "deformation_density_integral": float(d.sum() * a.dv)}
+
+
+def map_file(out: Path) -> Optional[Path]:
+    """find(output_file): the run's fort.25 copied back as <stem>.f25 when it holds 2D maps (MAPN blocks: ECHG,
+    POTM; manual p. 344), else None."""
+    from mace.plotting import f25 as F
+    for p in (out.with_name(out.stem + ".f25"), out.with_name(out.stem + ".fort.25")):
+        if p.is_file() and "MAPN" in F.file_kinds(p):
+            return p
+    return None
+
+
+def _map_point(m: Dict[str, Any], i: int, j: int) -> List[float]:
+    """The Cartesian point (Å) of value i of row j of a MAPN block: from A along AB (nrow points, A and B
+    included) and along BC (ncol points), MAPNET's net (manual p. 344)."""
+    a, b, c = m["A"], m["B"], m["C"]
+    fi = i / max(1, m["nrow"] - 1)
+    fj = j / max(1, m["ncol"] - 1)
+    return [round(a[k] + fi * (b[k] - a[k]) + fj * (c[k] - b[k]), 4) for k in range(3)]
+
+
+def _atoms_of(output: Optional[Path]):
+    """The cell (rows, Å), the atoms ({"symbol", "cart"}) and the number of periodic directions of the run's output
+    (the properties .out prints the cell and the atoms as the XFAC reader reads them), or None."""
+    if output is None:
+        return None
+    from mace.codes.crystal.dimensionality import from_lengths
+    from mace.codes.crystal.properties.xfac import _cell_and_atoms
+    try:
+        data = _cell_and_atoms(Path(output).read_text(errors="replace").splitlines())
+    except OSError:
+        return None
+    if not data["cell"] or not data["atoms"]:
+        return None
+    dim = from_lengths([sum(x * x for x in row) ** 0.5 for row in data["cell"]])
+    return data["cell"], data["atoms"], 3 if dim is None else dim
+
+
+def _nearest_atom(point: List[float], structure) -> Dict[str, Any]:
+    """The atom nearest to a map point (its periodic images along the periodic directions included): its symbol
+    and number in the output's atom list (B1) and the distance (Å, to the 0.001 Å the output prints)."""
+    import itertools
+    cell, atoms, dim = structure
+    shifts = list(itertools.product(*[(-1, 0, 1) if k < dim else (0,) for k in range(3)]))
+    best = None
+    for n, a in enumerate(atoms, 1):
+        for s in shifts:
+            q = [a["cart"][k] + sum(s[r] * cell[r][k] for r in range(3)) for k in range(3)]
+            d = sum((point[k] - q[k]) ** 2 for k in range(3)) ** 0.5
+            if best is None or d < best[0]:
+                best = (d, f"{a['symbol']}{n}")
+    return {"atom": best[1], "distance_A": round(best[0], 3)}
+
+
+#: how close (Å) the grid's maximum must be to an atom for map_potential_max_note to say it lies on a nucleus: the
+#: threshold of a remark on where the grid's own maximum sits, not a convention for a value (the stored extremes
+#: stay the grid's, R456-B-2)
+NUCLEUS_A = 0.1
+
+
+def on_nucleus_note(row: Dict[str, Any]) -> Optional[str]:
+    """map_potential_max_note of a map row: that the grid's maximum lies on a nucleus, with the atom and the distance,
+    when its nearest atom is within NUCLEUS_A; None otherwise, or when the run's atoms are not read."""
+    near = row.get("max_nearest")
+    if not near or near.get("distance_A") is None or near["distance_A"] > NUCLEUS_A:
+        return None
+    return f"the grid's maximum lies on a nucleus ({near['atom']}, {near['distance_A']:.3f} Å away)"
+
+
+def map_extrema_of(path: Path, db=None, output: Optional[Path] = None) -> Dict[str, Any]:
+    """Each map's minimum and maximum with the point where it is (Å), from the GUI's reader
+    (mace.gui.maps.map_payload): the potential in V (CRYSTAL writes hartree per electron, a.u.), a density in
+    e/Bohr³; the first potential map and the first charge-density map also as their own rows. The extremes are the
+    grid's (the complete record); with the run's ``output``, each also names the atom nearest to its point and the
+    distance (``min_nearest``, ``max_nearest``): a plane through nuclei puts its extremes at a nucleus."""
+    from mace.constants import HARTREE_TO_EV
+    from mace.gui import maps as M
+    data = M.map_payload(path, db=db)
+    structure = _atoms_of(output)
+    out: Dict[str, Any] = {}
+    details = []
+    for m in data["maps"]:
+        flat = [(v, i, j) for j, col in enumerate(m["values"]) for i, v in enumerate(col)]
+        lo, hi = min(flat), max(flat)
+        scale = HARTREE_TO_EV if m["label"] == "Electrostatic potential" else 1.0
+        row = {"map": m["label"], "unit": "V" if scale != 1.0 else m["unit"],
+               "min": lo[0] * scale, "min_at": _map_point(m, lo[1], lo[2]),
+               "max": hi[0] * scale, "max_at": _map_point(m, hi[1], hi[2])}
+        if structure is not None:
+            row.update(min_nearest=_nearest_atom(row["min_at"], structure),
+                       max_nearest=_nearest_atom(row["max_at"], structure))
+        details.append(row)
+        if m["label"] == "Electrostatic potential" and "map_potential_min" not in out:
+            out.update(map_potential_min=row["min"], map_potential_max=row["max"])
+            if on_nucleus_note(row):
+                out["map_potential_max_note"] = on_nucleus_note(row)
+        elif m["label"] == "Charge density" and "map_density_min" not in out:
+            out.update(map_density_min=row["min"], map_density_max=row["max"])
+    out["map_extrema"] = {"file": data["name"], "maps": details}
+    return out
+
+
+@derived("map_extrema", calc_types=("CHARGE+POTENTIAL",), category="charge_potential", group="2D maps",
+         description="the extremes of each 2D map of the run (ECHG density, POTM potential) and where they are",
+         version="2", source="the run's <stem>.f25 MAPN blocks (ECHG, POTM) through mace.gui.maps.map_payload, the "
+                             "reader of the GUI's map plot and mace plotting --map; the atoms the run's .out prints",
+         siblings=(Sibling("F25", find=map_file, description="the run's <stem>.f25 with 2D maps (ECHG, POTM)"),),
+         outputs=(
+             Output("map_potential_min", "V", label="Potential map min", precision=5,
+                    description="the lowest electrostatic potential on the POTM map's grid (V; the map's figure "
+                                "is in CRYSTAL's Ha e⁻¹, 1 Ha e⁻¹ = 27.211386 V); a plane through nuclei puts its "
+                                "extremes at a nucleus: map_extrema names the nearest atom and the distance"),
+             Output("map_potential_max", "V", label="Potential map max", precision=5,
+                    description="the highest electrostatic potential on the POTM map's grid (V): at a nucleus "
+                                "of its plane, very large (map_extrema names the nearest atom and the distance; "
+                                "the map's figure is in CRYSTAL's Ha e⁻¹, 1 Ha e⁻¹ = 27.211386 V)"),
+             Output("map_potential_max_note", "category", "text", label="Note on the potential map max",
+                    description="that the potential map's maximum lies on a nucleus, with the atom and the "
+                                "distance (a grid point within 0.1 Å of an atom: a threshold for this remark only; "
+                                "the stored maximum stays the grid's)"),
+             Output("map_density_min", "e/Bohr³", label="Density map min", precision=5,
+                    description="the lowest charge density of the ECHG map"),
+             Output("map_density_max", "e/Bohr³", label="Density map max", precision=5,
+                    description="the highest charge density of the ECHG map"),
+             Output("map_extrema", "JSON", "json", blob=True, label="2D maps (details)",
+                    description="each map of the file: its minimum and maximum, the Cartesian point (Å) of "
+                                "each and the atom nearest to it with the distance (Å)")))
+def _map_extrema(ctx):
+    try:
+        return map_extrema_of(ctx.sibling("F25"), output=ctx.output_file)
+    except (ValueError, OSError) as e:
+        raise Skip(str(e))

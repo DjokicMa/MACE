@@ -43,6 +43,26 @@ RAMAN_MIN_COLS = {'total': 2, 'par_perp': 4, 'all': 10}
 # Reading / grouping (shared, identical across all 5 source scripts)
 # --------------------------------------------------------------------------- #
 
+#: a curve of an IRSPEC.DAT or RAMSPEC.DAT whose every intensity is zero (diamond's IR absorbance: no IR-active mode):
+#: the sentence its plot carries, in the GUI and under the CLI's figure, as the FREQ viewer's Modes tab says it
+ZERO_NOTE = "Every {what} intensity in this spectrum is zero"
+
+
+def zero_columns(data: np.ndarray) -> List[int]:
+    """The columns of a spectrum (from the second on) whose every value is zero."""
+    if data.size == 0 or data.ndim != 2 or len(data) == 0:
+        return []
+    return [j for j in range(1, data.shape[1]) if not np.any(np.nan_to_num(data[:, j]))]
+
+
+def zero_note(data: np.ndarray, kind: str, columns: List[int]) -> Optional[str]:
+    """ZERO_NOTE when every one of ``columns`` (the curves drawn) is zero, else None."""
+    zero = set(zero_columns(data))
+    if not columns or not all(j in zero for j in columns):
+        return None
+    return ZERO_NOTE.format(what="IR" if kind == "ir" else "Raman")
+
+
 def read_spectrum(file_path: str) -> np.ndarray:
     """Read an IRSPEC/RAMSPEC .DAT file into a 2D float array.
 
@@ -159,22 +179,30 @@ def _line(ax, x, y, k, color, label):
                    marker=mark, markevery=max(1, len(x) // 12) if mark else None, markersize=4)
 
 
-def _save(plt, fig, out_prefix: str, suffix: str, formats) -> List[str]:
+def _save(plt, fig, out_prefix: str, suffix: str, formats, note: Optional[str] = None) -> List[str]:
+    """Each format saved; ``note`` (a nonstationary FREQ's, mace.workflow.status.plot_note) under the axes, in the
+    file. Without one the figure is saved as it always was."""
+    extra = {}
+    if note:
+        import textwrap
+        fig.text(0.01, -0.01, "\n".join(textwrap.wrap("Note: " + note, 110)), ha="left", va="top", fontsize=8)
+        extra = {"bbox_inches": "tight"}
     paths = []
     for fmt in formats:
         path = f"{out_prefix}{suffix}.{fmt}"
-        fig.savefig(path, dpi=300)
+        fig.savefig(path, dpi=300, **extra)
         paths.append(path)
     plt.close(fig)
     return paths
 
 
 def _decorate(ax, title, ylabel='Intensity', invert=False):
-    """Axis labels, title and grid. ``invert``: high wavenumbers on the left, as IR is
+    """Axis labels, title (none for a None ``title``) and grid. ``invert``: high wavenumbers on the left, as IR is
     customarily drawn; Raman spectra read left to right, low to high (as the GUI draws both)."""
     ax.set_xlabel(L.mathtext(L.with_unit('Wavenumber', 'cm-1')))     # plot_labels, as the GUI's spectra
     ax.set_ylabel(ylabel)
-    ax.set_title(title)
+    if title:
+        ax.set_title(title)
     if invert:
         ax.invert_xaxis()
     from .. import presets
@@ -196,7 +224,7 @@ def _legends_outside(fig, axes):
 
 @_styled
 def render_ir(data: np.ndarray, out_prefix: str, formats=('png',),
-              ir_column: int = 2, title_suffix: str = '') -> List[str]:
+              ir_column: int = 2, title_suffix: str = '', note: Optional[str] = None) -> List[str]:
     """Plot IR absorbance vs wavenumber. ``ir_column`` selects the intensity
     column (default 2 = absorbance). Returns the saved file paths."""
     if data.size == 0 or data.ndim != 2 or data.shape[1] <= ir_column:
@@ -211,12 +239,29 @@ def render_ir(data: np.ndarray, out_prefix: str, formats=('png',),
     x_max = np.ceil(wavenumber.max() / 1000) * 1000
     ax.set_xticks(np.arange(x_min, x_max + 1000, 1000))
     _legends_outside(fig, [ax])
-    return _save(plt, fig, out_prefix, '_absorbance', formats)
+    return _save(plt, fig, out_prefix, '_absorbance', formats, note)
+
+
+RAMAN_Y = 'Intensity (arb. units)'
+
+
+def peak_range(wn: np.ndarray, cols: np.ndarray, margin: float = 0.10, floor: float = 0.01) -> Tuple[float, float]:
+    """The wavenumbers where any of ``cols`` is above ``floor`` of its largest value, widened by ``margin`` of
+    their span on each side (at least 50 cm⁻¹ of span) and kept inside the data (U-144)."""
+    cols = np.atleast_2d(np.asarray(cols, float))
+    top = np.nanmax(np.abs(cols)) if cols.size else 0.0
+    if not np.isfinite(top) or top <= 0:
+        return float(np.nanmin(wn)), float(np.nanmax(wn))
+    on = np.any(np.abs(cols) > floor * top, axis=0)
+    lo, hi = float(wn[on].min()), float(wn[on].max())
+    pad = margin * max(hi - lo, 50.0)
+    return max(float(np.nanmin(wn)), lo - pad), min(float(np.nanmax(wn)), hi + pad)
 
 
 @_styled
 def render_raman(data: np.ndarray, out_prefix: str, mode: str = 'all',
-                 formats=('png',), title_suffix: str = '') -> List[str]:
+                 formats=('png',), title_suffix: str = '', note: Optional[str] = None,
+                 title: Optional[str] = None) -> List[str]:
     """Plot a Raman spectrum.
 
     ``mode`` is one of:
@@ -231,31 +276,42 @@ def render_raman(data: np.ndarray, out_prefix: str, mode: str = 'all',
         return []
     plt = _plt()
     wn = data[:, 0]
+    # no title by default (U-144; the legends name the curves); --title TEXT over the figure
+    # (title_suffix, an average's "material (avg n)", is said in the note under the plot)
+    if title_suffix:
+        note = "; ".join(x for x in (note, title_suffix.strip(" -")) if x)
+    cols = {'total': [1], 'par_perp': [1, 2, 3]}.get(mode, list(range(1, 10)))
+    xr = peak_range(wn, data[:, cols].T)
+
+    def _done(fig, axes, suffix):
+        for ax in axes:
+            ax.set_xlim(*xr)
+        if title:
+            fig.suptitle(title)
+        _legends_outside(fig, axes)
+        return _save(plt, fig, out_prefix, suffix, formats, note)
 
     if mode == 'total':
         fig, ax = plt.subplots(1, 1, figsize=(8, 5))
         _line(ax, wn, data[:, 1], 0, 'steelblue', 'Total')
-        _decorate(ax, 'Raman Spectrum - Total' + title_suffix)
-        _legends_outside(fig, [ax])
-        return _save(plt, fig, out_prefix, '_total', formats)
+        _decorate(ax, None, ylabel=RAMAN_Y)
+        return _done(fig, [ax], '_total')
 
     if mode == 'par_perp':
         fig, ax = plt.subplots(1, 1, figsize=(8, 5))
         _line(ax, wn, data[:, 1], 0, 'steelblue', 'Total')
         _line(ax, wn, data[:, 2], 1, 'darkorange', 'Parallel')
         _line(ax, wn, data[:, 3], 2, 'seagreen', 'Perpendicular')
-        _decorate(ax, 'Raman Spectrum - Total, Parallel, Perpendicular' + title_suffix)
-        _legends_outside(fig, [ax])
-        return _save(plt, fig, out_prefix, '_par_perp', formats)
+        _decorate(ax, None, ylabel=RAMAN_Y)
+        return _done(fig, [ax], '_par_perp')
 
     # mode == 'all'
     fig, axes = plt.subplots(2, 1, figsize=(8, 10))
     _line(axes[0], wn, data[:, 1], 0, 'steelblue', 'Total')
     _line(axes[0], wn, data[:, 2], 1, 'darkorange', 'Parallel')
     _line(axes[0], wn, data[:, 3], 2, 'seagreen', 'Perpendicular')
-    _decorate(axes[0], 'Raman Spectrum - Total, Parallel, Perpendicular' + title_suffix)
+    _decorate(axes[0], None, ylabel=RAMAN_Y)
     for i in range(6):
         _line(axes[1], wn, data[:, 4 + i], i, SINGLE_CRYSTAL_COLORS[i], SINGLE_CRYSTAL_LABELS[i])
-    _decorate(axes[1], 'Raman Spectrum - Single Crystal Directions' + title_suffix)
-    _legends_outside(fig, axes)
-    return _save(plt, fig, out_prefix, '_all', formats)
+    _decorate(axes[1], None, ylabel=RAMAN_Y)
+    return _done(fig, list(axes), '_all')

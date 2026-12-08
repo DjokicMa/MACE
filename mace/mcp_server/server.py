@@ -20,12 +20,17 @@ from .registry import ArgumentError, Registry, check
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR = -32700, -32600, -32601, -32602, -32603
 STRUCTURED_SINCE = "2025-06-18"     # structuredContent in tool results
 
-INSTRUCTIONS = """MACE prepares, runs and reads CRYSTAL calculations.
+INSTRUCTIONS = """MACE prepares, runs and reads CRYSTAL, Quantum ESPRESSO and LAMMPS calculations.
 Paths are relative to the served folder ({root}); tools never reach outside it.
-Typical flow: files_list -> structure_inspect -> (structure_supercell / structure_slab /
-structure_clean) -> setup_templates -> setup_d12 (preview, then output_dir to write) ->
-deck_preflight -> job_submit -> job_status -> outputs_scan / output_summary /
-output_properties -> db_search / db_material.
+A typical session: files_list -> structure_inspect -> (structure_clean / structure_supercell) ->
+setup_templates -> setup_d12_preview -> setup_d12_write -> deck_preflight -> job_submit ->
+job_status -> output_summary -> setup_d3_write -> ... -> db_search.
+Quantum ESPRESSO and LAMMPS inputs: setup_code_options -> setup_code_preview -> setup_code_write;
+setup_next_options lists what each code can run after a finished run.
+The Builder makes structures: builder_list, then builder_describe, then builder_run (builder_report for a
+kind that only reports).
+analysis_porosity, analysis_pxrd and analysis_topology analyze a structure; calc_run runs a quick
+calculation with a force field, xTB or an ML potential (calc_backends lists them).
 Tools that submit or cancel jobs, or replace files, do nothing until called again with
 "confirm": true; ask the user first. Without confirm they describe what they would do.
 A preopt/Clean geometry is a starting point, not a result: run a CRYSTAL OPT from it."""
@@ -47,14 +52,16 @@ def build_registry(config: ServerConfig, log=None) -> Registry:
     reg = Registry()
     register_all(reg)
     specs = list(plugins.PLUGINS)
+    site = []
     for entry in os.environ.get("MACE_MCP_PLUGINS", "").split(","):
         entry = entry.strip()
         if not entry:
             continue
         name, _, target = entry.rpartition("=")
         name = name.strip() or target.rpartition(":")[2].strip().lower()
-        specs.append(plugin(name, target.strip(), group="site plugins"))
-    load_plugins(reg, specs, log=log)
+        site.append(plugin(name, target.strip(), group="site plugins"))
+    load_plugins(reg, specs + site, log=log)
+    reg.site = [s.name for s in site if getattr(reg.get(s.name), "origin", "") == f"plugin:{s.target}"]
     return reg
 
 

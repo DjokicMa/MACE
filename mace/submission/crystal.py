@@ -9,6 +9,7 @@ import linecache
 import shutil
 import itertools
 from pathlib import Path
+from types import SimpleNamespace
 
 try:
     from mace.submission.preflight import misplaced_2c_guess_problem, restart_file_problem
@@ -28,8 +29,18 @@ def _budget():
 class _NoBudget:
     """offer_reserve() without the mace package (a bare script run)."""
     @staticmethod
-    def offer_reserve():
+    def offer_reserve(named=False):
         return [], []
+
+
+def _record(deck, job_id, code=None):
+    """The default route's row of a job it submitted (mace.database.run_record.submitted: only when the
+    command asked for it); nothing in a bare script run without the mace package."""
+    try:
+        from mace.database import run_record
+    except ImportError:          # pragma: no cover - run without the mace package
+        return
+    run_record.submitted(deck, job_id, code=code)
 
 
 def _budget_sbatch(argv):
@@ -44,10 +55,14 @@ def _budget_sbatch(argv):
             _note_submission()
         return SimpleNamespace(held=False, submitted=r.returncode == 0, job_id=m.group(1) if m else None,
                                message=(r.stderr or "").strip())
-    out = b.sbatch(argv, os.getcwd(), quiet=True)
-    if out.held:
-        b.note_unsubmitted(argv[-1], os.getcwd(), argv)
-    return out
+    # the site's [scheduler] backend (mace.submission.scheduler; the slurm one is budget.sbatch); one that
+    # cannot submit here is a failed submit with its reason, and nothing is run
+    from mace.submission import scheduler
+    try:
+        backend = scheduler.for_site()
+    except scheduler.SchedulerUnavailable as exc:
+        return b.Outcome("failed", message=str(exc))
+    return backend.submit(argv, os.getcwd(), quiet=True)
 
 
 def _note_submission():
@@ -131,6 +146,7 @@ def _site_generator(script_to_use, custom_script, data_folder, calc_type=None, a
     has a [resources.<TYPE>] table of its own; ``auto``: their size-aware
     suggestion ([resources] auto)."""
     site = _site()
+    site.update_account_record(site.safe_load())      # a submit route: a missing or day-old account entry is read
     try:
         if custom_script:
             site.customize_file_in_place(custom_script, "scf", calc_type=calc_type, auto=auto)
@@ -190,7 +206,7 @@ def get_default_d12_resources(calc_type=None, auto=None):
         'memory_per_cpu': '5G',
         'walltime': _site().default_walltime("scf", '7-00:00:00'),   # the partition's MaxTime when shorter
         'account': _site_account(),
-        'node_exclusion': get_default_amd20_exclusion()  # Default: exclude AMD20 nodes
+        'node_exclusion': None  # no node exclusion by default (--exclude-*, [crystal] node_features)
     }, "scf", calc_type, auto)
 
 def get_safe_integer_input(prompt, default, min_val=1, max_val=128):
@@ -241,6 +257,7 @@ def configure_interactive_resources(calc_type=None, decks=(), auto=None):
     print("="*60)
 
     default_resources = get_default_d12_resources(calc_type, auto)
+    conf = _site().safe_load()          # the account's words: the PBS line on a PBS site
 
     if auto:
         names = ", ".join(decks[:3]) + (", ..." if len(decks) > 3 else "")
@@ -255,13 +272,16 @@ def configure_interactive_resources(calc_type=None, decks=(), auto=None):
     mem_label, mem_key = _memory_label(default_resources)
     print(f"  • {mem_label}: {default_resources[mem_key]}")
     print(f"  • Walltime: {default_resources['walltime']}")
-    print(f"  • Account: {_site().account_label(default_resources['account'])}")
+    print(f"  • Account: {_site().account_shown(default_resources['account'], conf)}")
 
     # Show node exclusion default
     if default_resources.get('node_exclusion'):
-        print(f"  • Node Exclusion: AMD20 nodes (amr + nvf) [ENABLED by default]")
+        print(f"  • Node Exclusion: {default_resources['node_exclusion']}")
     else:
         print(f"  • Node Exclusion: None")
+    node_features = _site().load().node_features
+    if node_features:
+        print(f"  • Node types: {node_features} ([crystal] node_features)")
 
     # Calculate total memory for display
     mem_str = default_resources.get('memory_per_cpu', '').upper()
@@ -275,8 +295,6 @@ def configure_interactive_resources(calc_type=None, decks=(), auto=None):
     print("  • SP calculations: Usually faster than OPT, tight convergence may need +20-50% time")
     print("  • Memory: Increases significantly for large systems (>100 atoms)")
     print("  • Cores: CRYSTAL scales well up to 32-64 cores for most systems")
-    if default_resources.get('node_exclusion') or _site().msu_choices():
-        print("\n⚠️  AMD20 node exclusion is ENABLED by default (recommended for CRYSTAL23)")
 
     modify = input("\nCustomize resources? (y/n) [n]: ").strip().lower()
     if modify not in ['y', 'yes']:
@@ -305,19 +323,23 @@ def configure_interactive_resources(calc_type=None, decks=(), auto=None):
         default_resources['walltime']
     )
 
-    # Account
-    new_account = input(f"  Account [{_site().account_label(default_resources['account'])}]: ").strip()
-    resources['account'] = new_account if new_account else default_resources['account']
+    # Account (several SLURM accounts and none chosen, in a terminal: listed, and remembered when confirmed)
+    choice = _site().account_question(conf)
+    if choice:
+        resources['account'] = _site().tui_account_answer(choice, default_resources['account'], "  ")
+    else:
+        new_account = input(f"  Account [{_site().account_label(default_resources['account'], conf)}] (none: no account line): ").strip()
+        resources['account'] = (None if new_account.lower() == 'none' else new_account) if new_account else default_resources['account']
+    _site().chosen_account(resources['account'])     # MACE's own for these scripts (say_script_account)
 
-    # Node exclusion - default is AMD20, allow customization
+    # Node exclusion - none by default, allow customization
     if NODE_EXCLUSION_AVAILABLE:
-        print("\n⚠️  Node Exclusion (AMD20 nodes excluded by default)" if _site().msu_choices()
-              else "\nNode Exclusion (none by default)")
+        print("\nNode Exclusion (none by default)")
         exclude_choice = input("Change node exclusion? (y/n) [n]: ").strip().lower()
         if exclude_choice in ['y', 'yes']:
             resources['node_exclusion'] = prompt_node_exclusion()
         else:
-            # Keep the default AMD20 exclusion
+            # Keep the default (no exclusion)
             resources['node_exclusion'] = default_resources.get('node_exclusion')
     else:
         resources['node_exclusion'] = None
@@ -326,7 +348,7 @@ def configure_interactive_resources(calc_type=None, decks=(), auto=None):
     print(f"  • Cores: {resources['ntasks']}")
     print(f"  • {mem_label}: {resources[mem_key]}")
     print(f"  • Walltime: {resources['walltime']}")
-    print(f"  • Account: {_site().account_label(resources['account'])}")
+    print(f"  • Account: {_site().account_shown(resources['account'], conf)}")
     if resources.get('node_exclusion'):
         print(f"  • Node Exclusion: {resources['node_exclusion']}")
 
@@ -373,8 +395,9 @@ def create_custom_slurm_script(script_path, resources, tag=""):
             else:
                 modified_lines.append(line)
             last_sbatch_line = len(modified_lines) - 1
-        elif line.startswith("echo '#SBATCH -A "):
-            # None: no -A line, SLURM charges the default account (site.py)
+        elif line.startswith("echo '#SBATCH -A ") or line.rstrip() == _site().ACCOUNT_MARKER:
+            # the template's account place (the marker) or a copy's line: the answer's -A line; None: no line and
+            # no marker, so the site's account is not added later (customize_file_in_place)
             if resources.get('account'):
                 modified_lines.append(f"echo '#SBATCH -A {resources['account']}' >> $1.sh")
             last_sbatch_line = len(modified_lines) - 1
@@ -458,6 +481,83 @@ def check_existing_sh_file(data_folder, submit_name):
     """Check if corresponding .sh file already exists"""
     return Path(data_folder) / f"{submit_name}.sh"
 
+
+# ------------------------------------------- inputs of one name (S-65)
+#
+# Every job script MACE writes copies its input by one line, cp "$DIR/$JOB.d12"
+# (.d3, .pwi, .lmp: submitcrystal23.sh, submit_prop.sh, submitqe.sh,
+# submitlammps.sh); `export JOB=` holds the stem alone, the same for NiO.d12,
+# NiO.d3 and NiO.pwi. So the copy line tells whose script <name>.sh is.
+INPUT_SUFFIXES = (".d12", ".d3", ".pwi", ".lmp")
+_COPY_LINE = re.compile(r"""\bcp\s+(?:-\S+\s+)*["']?(?:\$\{?DIR\}?/)?\$\{?JOB\}?(\.[A-Za-z0-9]+)\b""")
+
+PAIR_REFUSED = ("{a} and {b} would both write {out} in {folder}: neither is submitted. "
+                "Submit {b} after {a} has finished, or rename it.")
+OTHER_SCRIPT = ("{sh} is the job script of {other}, not of {inp}: {inp} is not submitted. Give --overwrite-sh "
+                "to write it for {inp}, or rename one of them.")
+OTHER_WRITTEN_AGAIN = "Writing {sh} again for {inp}: it was written for {other} (MACE wrote it; unchanged since)"
+
+
+def _fold(name):
+    try:
+        from mace.core.names import fold
+    except ImportError:  # run as a script from mace/submission/
+        return name.casefold()
+    return fold(name)
+
+
+def same_name_inputs(inputs):
+    """The groups of ``inputs`` (paths) that share a folder and a stem (compared without case, as every
+    same-name rule): each would write <stem>.out and <stem>.sh there. Each group sorted .d12 first."""
+    groups = {}
+    for p in map(Path, inputs):
+        groups.setdefault((os.path.abspath(p.parent), _fold(p.stem)), []).append(p)
+    order = {s: i for i, s in enumerate(INPUT_SUFFIXES)}
+    return [sorted(g, key=lambda q: (order.get(q.suffix.lower(), len(order)), q.name))
+            for g in groups.values() if len(g) > 1]
+
+
+def pair_refusal(group, folder):
+    """T-N8 for a group of same_name_inputs, ``folder`` as the user gave it."""
+    names = [p.name for p in group]
+    return PAIR_REFUSED.format(a=", ".join(names[:-1]), b=names[-1], out=f"{group[0].stem}.out", folder=folder)
+
+
+def script_input(sh, inp):
+    """The input whose job script ``sh`` (<name>.sh) is, when it is not ``inp``'s: its copy line names
+    another input of the name, or, with no copy line, another input of the name lies beside it. None
+    when the script is ``inp``'s (or nobody else's)."""
+    inp, sh = Path(inp), Path(sh)
+    try:
+        text = sh.read_text(errors="ignore")
+    except OSError:
+        return None
+    copied = [s for s in _COPY_LINE.findall(text) if s.lower() in INPUT_SUFFIXES]
+    if inp.suffix.lower() in (s.lower() for s in copied):
+        return None
+    if copied:
+        return f"{inp.stem}{copied[0]}"
+    beside = [s for s in INPUT_SUFFIXES if s != inp.suffix.lower() and (inp.parent / f"{inp.stem}{s}").exists()]
+    return f"{inp.stem}{beside[0]}" if beside else None
+
+
+def other_input_script(sh, inp):
+    """What to do with an existing ``sh`` that may be another input's job script: (write it again, refusal).
+    (False, None): it is ``inp``'s, as before. (True, None): MACE wrote it for another input and nobody
+    changed it; it is written again (said here). (False, text): edited, refused with both names."""
+    other = script_input(sh, inp)
+    if other is None:
+        return False, None
+    try:
+        from mace.submission.job_script_age import generated_unmodified
+    except ImportError:  # run as a script from mace/submission/
+        from job_script_age import generated_unmodified
+    names = dict(sh=Path(sh).name, inp=Path(inp).name, other=other)
+    if generated_unmodified(sh):
+        print(f"  {OTHER_WRITTEN_AGAIN.format(**names)}")
+        return True, None
+    return False, OTHER_SCRIPT.format(**names)
+
 def _warn_if_pre_guard(script_path):
     """Say so when the reused script was written by a MACE older than 1.1.3
     (no scratch guard, no GUESSP staging); it is left as it is."""
@@ -486,25 +586,92 @@ def warn_missing_external_geometry(decks):
             print(f"Warning: {msg}")
 
 
+def _local_run():
+    try:
+        from mace.submission import local_run
+    except ImportError:  # run as a script from mace/submission/
+        import local_run
+    return local_run
+
+
+def _scratch_choice(value):
+    """mace submit --scratch DIR resolved as mace run resolves it; exits 2 on a
+    value the job script cannot use, before anything is written."""
+    lr = _local_run()
+    try:
+        return lr.scratch_choice(value, Path(os.getcwd()))
+    except lr.Refusal as exc:
+        print(f"Error: {exc}")
+        sys.exit(2)
+
+
+def _scratch_refusal(script_path, scratch, generator=None):
+    """The one-line refusal when the job script ``script_path`` does not put
+    ``scratch`` first, else None: written by a generator that predates
+    --scratch, or (``generator`` None) an existing script MACE kept."""
+    try:
+        text = Path(script_path).read_text(errors="ignore")
+    except OSError:
+        text = ""
+    if _local_run().carries_scratch(text, scratch):
+        return None
+    name = Path(script_path).name
+    if generator is None:
+        return (f"Error: {name} was not written again, so --scratch would not reach it (add --overwrite-sh "
+                f"to write it again); nothing was submitted")
+    return f"Error: {name} was written by a generator that predates --scratch ({generator}); nothing was submitted"
+
+
+def _refuse_without_scratch(script_path, scratch, generator=None):
+    """Stop the submission (exit 2) when ``script_path`` lacks the --scratch choice."""
+    refusal = _scratch_refusal(script_path, scratch, generator)
+    if refusal:
+        print(refusal)
+        sys.exit(2)
+
+
+def _add_scratch(script_path, scratch, generator):
+    """Write the --scratch blocks into the job script ``generator`` has just
+    written (the generators themselves are never changed for the flag); stop
+    the submission (exit 2) when the script lacks their anchor lines."""
+    try:
+        _local_run().add_scratch(script_path, scratch)
+    except ValueError:
+        pass
+    _refuse_without_scratch(script_path, scratch, generator)
+
+
 def generate_or_use_script(script_to_use, submit_name, data_folder, overwrite_sh,
-                           env=None, outcome=None, regenerate=False):
+                           env=None, outcome=None, regenerate=False, scratch=None):
     """Generate .sh file or use existing one based on flags.
 
     env: the generator's environment (job arrays run it with an sbatch that
     refuses to submit); outcome: a dict that receives the generator's result;
     regenerate: write an existing <name>.sh again (MACE wrote it and nobody
-    changed it, and resource options were given).
+    changed it, and resource options were given); scratch: the --scratch
+    choice, written into the generated script (a script that cannot carry
+    it stops the submission).
     """
     existing_sh = check_existing_sh_file(data_folder, submit_name)
-
+    other = False
     if existing_sh.exists() and not overwrite_sh and not regenerate:
+        # another input's script (NiO.sh written for NiO.d3) is never used for this deck
+        other, refusal = other_input_script(existing_sh, Path(data_folder) / f"{submit_name}.d12")
+        if refusal:
+            print(f"  Error: {refusal}")
+            return None, False
+
+    if existing_sh.exists() and not overwrite_sh and not regenerate and not other:
         print(f"  Using existing script: {existing_sh.name}")
         _warn_if_pre_guard(existing_sh)
+        if scratch:
+            _refuse_without_scratch(existing_sh, scratch)
+        _site().say_script_account(existing_sh)     # its own account line, or the pending note
         return existing_sh, False  # (script_path, was_generated)
     else:
         if existing_sh.exists() and overwrite_sh:
             print(f"  Overwriting existing script: {existing_sh.name}")
-        elif existing_sh.exists():
+        elif existing_sh.exists() and not other:
             print(f"  Writing {existing_sh.name} again with the requested resources (MACE wrote it; unchanged since)")
 
         # Generate new script by running the submission script generator.
@@ -518,14 +685,359 @@ def generate_or_use_script(script_to_use, submit_name, data_folder, overwrite_sh
             outcome['result'] = result
 
         if result.returncode == 0 and existing_sh.exists():
+            if scratch:
+                _add_scratch(existing_sh, scratch, script_to_use)
+            _site().say_script_account(existing_sh)
             return existing_sh, True  # (script_path, was_generated)
         else:
             if result.returncode != 0 and result.stderr:
                 print(f"  Script generator error: {result.stderr.strip()}")
             return None, False
 
+
+def submit_code_inputs(inputs, opts, backends=None):
+    """mace submit of inputs another registered code reads (a .pwi; contracts/QE.md Q18, QC13; LAMMPS.md LK6),
+    with or without --track; returns the exit status (2: refused before anything was submitted).
+
+    Per input: the code's submission refusal (CODES G6), then its run-time ``foreign_inputs`` (a hand-written
+    QE input gets its sidecars, QC13), then the job script: an existing <name>.sh is used as written unless
+    ``opts.overwrite_sh`` (with ``opts.walltime`` one MACE wrote and nobody changed is written again, an
+    edited one stops the submission, as for decks), else generated as mace run generates it (the prelude, the
+    site's values for the code, the runtime's ``submit_generation_env`` for ``site.code_job_size``), with the
+    node exclusion (``opts.exclude``) and the --scratch choice written into it.
+    ``opts.nosubmit`` stops there; else sbatch through the queue budget, and with ``opts.track`` the row of
+    ``manager.register_run`` (a failed sbatch records none). ``opts``: nosubmit, overwrite_sh, walltime,
+    scratch, no_scratch (optional), exclude, track, db_path, parent_calc_id (optional: the run a workflow step's
+    input was made from, whose material its row joins). ``backends``: the code of each input when the caller has read it
+    (mace_cli's claimed_input, which never loads CRYSTAL), else codes.for_input's."""
+    import json
+    import socket
+    from mace import codes
+    from mace.core.refusal import RefusedError
+    from mace.submission import job_script_age as age
+    from mace.submission.generator_run import run_script_generator
+    lr = _local_run()
+    site = _site()
+
+    def refuse(text):
+        print(f"Error: {text}", file=sys.stderr)
+        return 2
+
+    items, edited = [], {}
+    for n, path in enumerate(inputs):
+        inp = Path(path).absolute()
+        backend = backends[n] if backends else codes.for_input(inp)
+        if backend is None:
+            return refuse(f"{inp.name} is not an input of a registered code")
+        refusal = codes.submission_refusal(backend.name)
+        if refusal is not None:
+            return refuse(refusal.reason)
+        rt = lr._code_rt(backend)
+        foreign = getattr(rt, "foreign_inputs", None)
+        if foreign is not None:
+            try:
+                edited[inp] = foreign(inp)      # the "hand-edited" line of an input changed after MACE wrote it
+            except ValueError as exc:
+                return refuse(f"{inp.name}: {exc}")
+        items.append((inp, backend, rt))
+
+    scratch = None
+    if getattr(opts, "no_scratch", False):
+        if opts.scratch is not None:
+            return refuse(lr.NO_SCRATCH_WITH_DIR)
+        scratch = lr.NO_SCRATCH
+    elif opts.scratch is not None:
+        try:
+            scratch = lr.scratch_choice(opts.scratch, Path(os.getcwd()))
+        except lr.Refusal as exc:
+            return refuse(exc)
+    if scratch == lr.NO_SCRATCH:
+        # in place only where the code's job template (its prelude expanded) has that branch or the scratch
+        # guard that local_run.NO_SCRATCH_GUARD follows: the whole batch is refused at the first input whose
+        # code has neither, before anything is written
+        for inp, backend, _ in items:
+            try:
+                template = Path(backend.job_template("scf"))
+                text = site.expand_prelude(template.read_text(errors="ignore"), generator=template)
+            except NotImplementedError as exc:
+                return refuse(exc)
+            except (OSError, ValueError):
+                text = ""
+            if not lr.has_scratch_anchors(text, scratch):
+                return refuse(lr.no_scratch_refusal(codes.entry(backend.name).label))
+        print(f"Warning: {lr.NO_SCRATCH_WARNING}", file=sys.stderr)
+    env = dict(os.environ, **site.allowed_step_env(getattr(opts, "env", None)))   # a workflow step's size
+    if opts.walltime:
+        env["MACE_SLURM_WALLTIME"] = opts.walltime      # the site layer's override: every kind and type
+    try:
+        conf = site.load(env)
+        site.update_account_record(conf, env)         # a submit route: a missing or day-old account entry is read
+        site.resolve(conf, env, lambda t: print(f"  {t}"))
+    except site.SiteConfigError as exc:
+        return refuse(exc)
+
+    manager, host, known = None, socket.gethostname(), {}
+    if opts.track:
+        from mace.queue.manager import EnhancedCrystalQueueManager
+        manager = EnhancedCrystalQueueManager(
+            d12_dir=os.getcwd(), enable_tracking=True, organize_outputs=False,
+            walltime_override=opts.walltime, db_path=str(opts.db_path))
+        # the row of this input that is not final yet, read as register_run reads it (the newest one): a
+        # mace run on another host, or one still running here, or a SLURM job still in the queue, stops the
+        # submission; any other is taken over by this job (its status and settings below)
+        snapshot = False
+        for inp, _, _ in items:
+            with manager.db._get_connection() as conn:
+                hit = conn.execute(
+                    "SELECT calc_id FROM calculations WHERE input_file = ? AND status IN "
+                    "('pending', 'submitted', 'running') ORDER BY created_at DESC LIMIT 1", (str(inp),)).fetchone()
+            row = manager.db.get_calculation(hit[0]) if hit else None
+            if row is None:
+                continue
+            calc_id = row["calc_id"]
+            try:
+                settings = json.loads(row.get("settings_json") or "{}")
+            except ValueError:
+                settings = {}
+            if settings.get("run_mode") == "local":
+                pid, where = settings.get("pid"), settings.get("host")
+                alive = where != host            # another host's run, or one with no host recorded
+                if not alive and isinstance(pid, int) and os.name != "nt":
+                    try:
+                        os.kill(pid, 0)
+                        alive = True
+                    except ProcessLookupError:
+                        pass
+                    except PermissionError:
+                        alive = True
+                if alive:
+                    run = f"a mace run on {where}" if where else "a mace run on an unrecorded host"
+                    return refuse(f"{inp.name} is recorded as {run} (pid {pid}, {calc_id}): "
+                                  f"let it end, or mark that calculation ended, before submitting it")
+            elif row.get("slurm_job_id") and not site.slurm_in_use(env=env):
+                # PBS or MACE's local queue: their own list through the scheduler interface, never squeue
+                job_id = str(row["slurm_job_id"])
+                from mace.recovery.resubmit import queue_rows
+                if snapshot is False:
+                    snapshot = queue_rows(env)
+                if snapshot is None:
+                    return refuse(f"{inp.name} is recorded as job {job_id} ({calc_id}), and the scheduler's queue "
+                                  f"could not be read to see whether it is still queued: submit it again once it "
+                                  f"answers")
+                if job_id in {r["id"] for r in snapshot} | {r["id"].split("[")[0].split(".")[0] for r in snapshot}:
+                    return refuse(f"{inp.name} is recorded as job {job_id} ({calc_id}), still in the queue: "
+                                  f"let it end, or cancel it, before submitting it again")
+            elif row.get("slurm_job_id"):
+                job_id = str(row["slurm_job_id"])
+                if snapshot is False:
+                    snapshot = _budget().squeue_snapshot() if _budget() is not _NoBudget else None
+                if snapshot is None:
+                    return refuse(f"{inp.name} is recorded as SLURM job {job_id} ({calc_id}), and squeue could "
+                                  f"not be read to see whether it is still queued: submit it again once squeue "
+                                  f"answers")
+                if job_id in {r[0] for r in snapshot.live} | snapshot.bases():
+                    return refuse(f"{inp.name} is recorded as SLURM job {job_id} ({calc_id}), still in the queue: "
+                                  f"let it end, or scancel it, before submitting it again")
+            known[str(inp)] = row
+            print(f"  {inp.name}: taking over {calc_id} (recorded as {row.get('status')}, not running)")
+
+    failed, held_names, submitted_job_ids = 0, [], []
+    for inp, backend, rt in items:
+        name, folder = inp.stem, inp.parent
+        sh = folder / f"{name}.sh"
+        from mace.codes.input_kind import kind_or_refusal
+        calc_type, why = kind_or_refusal(backend, inp, inp.read_text(errors="replace"))
+        if why:
+            return refuse(f"{inp.name}: {why}")
+        print(f"\nProcessing: {inp.name} ({codes.entry(backend.name).label} {calc_type})")
+        if edited.get(inp):
+            print(f"  {edited[inp]}")
+        generate = opts.overwrite_sh or not sh.exists()
+        if not generate:
+            # NiO.sh written for NiO.d12 is not this input's script
+            generate, refusal = other_input_script(sh, inp)
+            if refusal:
+                return refuse(refusal)
+        given = " / ".join(o for o, on in (("--walltime", opts.walltime), ("node exclusion", opts.exclude)) if on)
+        if not generate and given:
+            if not age.generated_unmodified(sh):
+                print(age.conflict_message([name], given), file=sys.stderr)
+                return 1
+            generate = True
+        if not generate:
+            print(f"  Using existing script: {sh.name}")
+            _warn_if_pre_guard(sh)
+            if scratch and _scratch_refusal(sh, scratch):
+                return refuse(_scratch_refusal(sh, scratch)[len("Error: "):])
+        else:
+            try:
+                template = Path(backend.job_template("scf"))
+            except NotImplementedError as exc:
+                return refuse(exc)
+            gen = getattr(rt, "submit_generation_env", None)
+            if gen is None:
+                return refuse(f"MACE cannot write {codes.entry(backend.name).label} job scripts for mace "
+                              f"submit yet")
+            text = site.expand_prelude(template.read_text(), generator=template, env=env)
+            text, _, _ = site.customize_generator_text(text, "scf", conf, None, calc_type=calc_type,
+                                                       code=backend.name)
+            try:
+                gen_env = gen(inp, site=conf, resources=site.code_job_size(conf, backend, "scf", calc_type))
+            except ValueError as exc:
+                return refuse(f"{inp.name}: {exc}")
+            generator = folder / f".{template.stem}_site.{os.getpid()}.sh"
+            fd = os.open(str(generator), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o700)
+            with os.fdopen(fd, "w") as fh:
+                fh.write(text)
+            try:
+                result = run_script_generator(generator, name, folder, env={**env, **gen_env})
+            finally:
+                try:
+                    generator.unlink()
+                except OSError:
+                    pass
+            if result.returncode != 0 or not sh.is_file():
+                failed += 1
+                print(f"  Error: the job script generator failed: {(result.stderr or result.stdout).strip()}")
+                continue
+            if opts.exclude:
+                age.set_in_place(sh, exclude=opts.exclude)      # #SBATCH --exclude=, stamped again
+            if scratch:
+                try:
+                    lr.add_scratch(sh, scratch, out=Path(backend.output_for(inp)).suffix,
+                                   finished=rt.NORMAL_END)
+                except ValueError:
+                    return refuse(f"{sh.name} was written by a generator that predates --scratch ({template}); "
+                                  f"nothing was submitted")
+            print(f"  Wrote {sh.name}")
+        site.say_script_account(sh)       # its own account line, or the pending note
+        if opts.nosubmit:
+            continue
+        if manager is not None:
+            manager._export_db_path(sh)       # the completion callback records into this database
+        original_dir = os.getcwd()
+        os.chdir(folder)
+        try:
+            print(f"  Submitting: {sh.name}")
+            submit_result = _budget_sbatch(['sbatch', sh.name])   # _note_submission() inside
+        finally:
+            os.chdir(original_dir)
+        if submit_result.held and manager is None:
+            held_names.append(sh.name)
+            print(f"  Not submitted now: {sh.name} ({submit_result.message})")
+            continue
+        if submit_result.held:
+            # tracked: no row is written for a job MACE does not hold, and the reserve is for untracked jobs
+            failed += 1
+            print(f"  Not submitted: {sh.name}: the queue budget has no slot for it now ({submit_result.message}); "
+                  f"submit it again when slots free up, or without --track to use the reserve")
+            continue
+        if not submit_result.submitted:
+            failed += 1
+            print(f"  Warning: Failed to submit {sh.name}")
+            if submit_result.message:
+                print(f"    {submit_result.message}")
+            _site_hint(submit_result.message)
+            continue
+        job_id = submit_result.job_id
+        if job_id:
+            submitted_job_ids.append(job_id)
+            print(f"  ✓ Submitted successfully (job {job_id})")
+            try:                    # MACE's local queue took it: where it runs, at most how many cores
+                from mace.submission.scheduler.local import queued_line
+                if (note := queued_line(job_id)):
+                    print(f"  {note}")
+            except ImportError:     # a bare script run without the mace package
+                pass
+        else:
+            print(f"  ✓ Submitted successfully")
+        if manager is None:
+            if job_id:
+                _record(inp, job_id, code=backend.name)
+            continue
+        try:
+            calc_id = manager.register_run(inp, work_dir=folder, slurm_job_id=job_id, status="submitted",
+                                           parent=getattr(opts, "parent_calc_id", None))
+        except RefusedError as exc:
+            failed += 1
+            print(f"  Warning: {inp.name} was submitted but not recorded: {exc}")
+            continue
+        row = known.get(str(inp))
+        if row is not None and row["calc_id"] == calc_id:
+            # the row this job takes over: submitted now, by this job, never the old run's pid or host
+            try:
+                settings = json.loads(row.get("settings_json") or "{}")
+            except ValueError:
+                settings = {}
+            manager.db.update_calculation_settings(
+                calc_id, {k: v for k, v in settings.items()
+                          if k not in ("run_mode", "host", "pid", "ranks", "cpu_model")})
+            manager.db.update_calculation_status(calc_id, "submitted", slurm_job_id=job_id)
+            if job_id and row.get("slurm_job_id") and str(row["slurm_job_id"]) != str(job_id):
+                # an earlier tracked job of this row (it left the queue): the row is this job's now
+                # (update_calculation_status sets a job id only where none is recorded)
+                with manager.db._get_connection() as conn:
+                    conn.execute("UPDATE calculations SET slurm_job_id = ? WHERE calc_id = ?", (job_id, calc_id))
+        print(f"  Recorded {calc_id} in {opts.db_path}")
+
+    if held_names and not opts.nosubmit:
+        # untracked: no row to hold them in; the reserve only after a yes
+        more, left = _budget().offer_reserve(named=True)
+        submitted_job_ids.extend(j for _, _, j in more if j)
+        for name, cwd, j in more:
+            got = next(((p, b) for p, b, _ in items if p.parent == Path(cwd) and p.stem == Path(name).stem), None)
+            if j and got:
+                _record(got[0], j, code=got[1].name)
+        failed += len(left)
+    if submitted_job_ids and not opts.nosubmit:
+        print(f"\nSubmitted {len(submitted_job_ids)} job(s): {', '.join(submitted_job_ids)}")
+    return _finish(opts.nosubmit, failed, len(items))
+
+
 def main():
     """Main function to submit D12 files"""
+    return _submit_main(_D12)
+
+
+def _d12_array_kept(names, data_folder, nosubmit_mode):
+    """The array's decks without those a two-component restart with no
+    density matrix beside it would stop in CRYSTAL (said why). With
+    --nosubmit only a 2c guess outside TWOCOMPON is left out: no matrix
+    staged later fixes that."""
+    kept = []
+    for name in names:
+        path = os.path.join(data_folder, name + ".d12")
+        missing = (misplaced_2c_guess_problem(path) if nosubmit_mode
+                   else restart_file_problem(path))
+        if missing:
+            print(f"  Not {'writing a script for' if nosubmit_mode else 'submitting'} "
+                  f"{name}.d12: {missing}")
+        else:
+            kept.append(name)
+    return kept
+
+
+def _d12_refused(data_folder, file_name, submit_name, nosubmit_mode):
+    """True (said why) for a .d12 the one-job-per-deck loop skips."""
+    # A two-component restart (GUESSPSO/GUESSPNOSO) with no density
+    # matrix beside it would stop in CRYSTAL: not submitted.
+    missing = restart_file_problem(os.path.join(data_folder, file_name))
+    if missing and not nosubmit_mode:
+        print(f"  Not submitting {file_name}: {missing}")
+        return True
+    # A 2c guess outside TWOCOMPON stops CRYSTAL whatever is staged
+    # later, so --nosubmit writes no script for it either.
+    misplaced = misplaced_2c_guess_problem(os.path.join(data_folder, file_name))
+    if misplaced and nosubmit_mode:
+        print(f"  Not writing a script for {file_name}: {misplaced}")
+        return True
+    return False
+
+
+def _submit_main(delta):
+    """CRYSTAL's submit core: what main() here does for .d12 decks and
+    properties.main() for .d3 decks. ``delta`` holds what the two kinds
+    do differently (_D12 below, properties._D3)."""
     # Check for flags
     interactive_mode = '--interactive' in sys.argv
     if interactive_mode:
@@ -558,6 +1070,27 @@ def main():
             sys.argv.pop(idx)
             sys.argv.pop(idx)
 
+    # mace submit --scratch DIR (decision 29): a chosen directory (or the deck
+    # folder's .mace_scratch) goes first in the job scripts' scratch list.
+    # Resolved once, here, and refused (exit 2) before anything is written;
+    # written into each generated script, never into a generator or the
+    # environment.
+    scratch = None
+    if '--no-scratch' in sys.argv:
+        # --no-scratch (Marcus, round 207): the decks run in their own folder, written into each generated
+        # script (local_run.NO_SCRATCH_GUARD); the generators and the scripts without it are unchanged
+        sys.argv.remove('--no-scratch')
+        if '--scratch' in sys.argv:
+            print(f"Error: {_local_run().NO_SCRATCH_WITH_DIR}")
+            sys.exit(2)
+        scratch = _local_run().NO_SCRATCH
+        print(f"Warning: {_local_run().NO_SCRATCH_WARNING}")
+    if '--scratch' in sys.argv:
+        idx = sys.argv.index('--scratch')
+        value = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else ''
+        del sys.argv[idx:idx + 2]
+        scratch = _scratch_choice(value)
+
     # Job arrays (mace submit --array [--max-running N]): the decks' job
     # scripts are written as always, then submitted as SLURM job arrays.
     array_mode = '--array' in sys.argv
@@ -571,21 +1104,29 @@ def main():
             sys.argv.pop(idx)
             sys.argv.pop(idx)
 
+    # mace submit DIR leaves out the decks of a pair of one name (it said
+    # why before calling here: S-65); --leave <file name>, repeated
+    leave = set()
+    while '--leave' in sys.argv:
+        idx = sys.argv.index('--leave')
+        leave.update(sys.argv[idx + 1:idx + 2])
+        del sys.argv[idx:idx + 2]
+
     _site_check()
 
     # Get the directory where this script is located
     script_dir = Path(__file__).parent
-    submitcrystal_script = script_dir / "submitcrystal23.sh"
+    submitcrystal_script = script_dir / delta.template
 
-    # Check if submitcrystal23.sh exists
+    # Check if the template exists
     if not submitcrystal_script.exists():
-        print(f"Error: submitcrystal23.sh not found at {submitcrystal_script}")
+        print(f"Error: {delta.template} not found at {submitcrystal_script}")
         sys.exit(1)
 
     # Get target from command line or use current directory
     if len(sys.argv) > 1:
         target = sys.argv[1]
-        if os.path.isfile(target) and target.endswith('.d12'):
+        if os.path.isfile(target) and target.endswith(delta.suffix):
             # Single file submission
             # Absolute: the loop below changes into this directory and then
             # looks for <data_folder>/<job>.sh, which a relative path would
@@ -597,7 +1138,7 @@ def main():
             data_folder = os.path.abspath(target)
             data_files = os.listdir(data_folder)
         else:
-            print(f"Error: {target} is not a valid D12 file or directory")
+            print(f"Error: {target} is not a valid {delta.label} file or directory")
             sys.exit(1)
     else:
         # No argument provided, use current directory
@@ -609,19 +1150,20 @@ def main():
     _site().use_folder(data_folder)
     _site().say_warnings()
 
-    # Count D12 files
-    d12_files = [f for f in data_files if f.endswith(".d12")]
+    # Count the decks
+    d12_files = sorted(f for f in data_files if f.endswith(delta.suffix) and f not in leave)   # name order: array task numbers
     if not d12_files:
-        print(f"No D12 files found in {data_folder}")
+        print(f"No {delta.label} files found in {data_folder}")
         return
 
     # Resource options go into the job scripts MACE writes: an existing script
     # it wrote and nobody changed is written again with them, and one that was
     # edited is never replaced - reusing it would silently drop the options.
     given = [o for o, on in (("-i", interactive_mode), ("--walltime", walltime_override),
-                             ("node exclusion", exclude_string)) if on]
+                             ("node exclusion", exclude_string),
+                             ("--no-scratch" if scratch == _local_run().NO_SCRATCH else "--scratch", scratch)) if on]
     regenerate, conflicts = _reuse_conflicts(data_folder, [f.rsplit(".", 1)[0] for f in d12_files],
-                                             overwrite_sh, bool(given), kind="scf",
+                                             overwrite_sh, bool(given), kind=delta.kind,
                                              walltime=walltime_override, exclude=exclude_string,
                                              interactive=bool(interactive_mode))
     if conflicts:
@@ -632,39 +1174,39 @@ def main():
     # site settings have [resources.<TYPE>] tables (OPT, SP, FREQ), whose
     # decks then get a generator (and -i prompts) of their own, or size-aware
     # suggestions ([resources] auto): one group per suggested job size.
-    groups = _site().deck_groups(data_folder, d12_files, "scf")
+    groups = _site().deck_groups(data_folder, d12_files, delta.kind)
     refusal = _site().piped_groups_refusal(groups) if interactive_mode else None
     if refusal:
         print(f"Error: {refusal}")
         return 1
-    if walltime_override and not interactive_mode:
+    if delta.says_walltime and walltime_override and not interactive_mode:
         print(f"  Walltime override: {walltime_override}")
     custom_scripts = []
     generators = {}
     for number, (calc_type, auto, names) in enumerate(groups):
         # Configure resources if interactive mode
         custom_script = None
-        tag = f"_{calc_type.lower()}" if calc_type else ""
+        tag = delta.tag(calc_type) if calc_type else ""
         if auto:
             tag += f"_{number}"
             if not interactive_mode:
                 _site().say_suggestion(auto, names)
         if interactive_mode:
-            resources = configure_interactive_resources(calc_type, names, auto)
+            resources = delta.configure_interactive_resources(calc_type, names, auto)
             # If exclude_string was provided via command line, use it
             if exclude_string and not resources.get('node_exclusion'):
                 resources['node_exclusion'] = exclude_string
             if walltime_override:
                 resources['walltime'] = walltime_override
-            custom_script = create_custom_slurm_script(submitcrystal_script, resources, tag)
+            custom_script = delta.create_custom_slurm_script(submitcrystal_script, resources, tag)
         elif exclude_string or walltime_override:
             # Non-interactive mode but exclusion and/or walltime specified
-            resources = get_default_d12_resources(calc_type, auto)
+            resources = delta.default_resources(calc_type, auto)
             if exclude_string:
                 resources['node_exclusion'] = exclude_string
             if walltime_override:
                 resources['walltime'] = walltime_override
-            custom_script = create_custom_slurm_script(submitcrystal_script, resources, tag)
+            custom_script = delta.create_custom_slurm_script(submitcrystal_script, resources, tag)
         # a walltime given on the command line or typed at the prompt is
         # written as given; say so when the partition allows less
         if custom_script is not None:
@@ -675,47 +1217,58 @@ def main():
             custom_scripts.append(custom_script)
         # Use custom script if created, otherwise use original
         script_to_use = custom_script if custom_script else submitcrystal_script
-        script_to_use = _site_generator(script_to_use, custom_script, data_folder, calc_type, auto)
+        script_to_use = delta.site_generator(script_to_use, custom_script, data_folder, calc_type, auto)
         for name in names:
-            generators[name] = generators[name.split(".d12")[0]] = script_to_use
+            generators[name] = generators[name.split(delta.suffix)[0]] = script_to_use
+
+    if scratch:
+        # Nothing is submitted when a deck's script could not carry --scratch:
+        # a generator that predates it (a custom or older copy), or a script
+        # kept and only set in place (a customized generator's, --walltime /
+        # node exclusion). The scripts are checked again once written.
+        refusal = None
+        for name in d12_files:
+            stem = name.split(delta.suffix)[0]
+            sh = Path(data_folder) / f"{stem}.sh"
+            if sh.exists() and not overwrite_sh and stem not in regenerate:
+                refusal = _scratch_refusal(sh, scratch)
+            elif not _local_run().has_scratch_anchors(Path(generators[name]).read_text(errors="ignore")):
+                refusal = (f"Error: {stem}.sh would be written by a generator that predates --scratch "
+                           f"({generators[name]}); nothing was submitted")
+            if refusal:
+                break
+        if refusal:
+            _remove_custom_scripts(custom_scripts)
+            print(refusal)
+            sys.exit(2)
 
     if nosubmit_mode:
-        print(f"Found {len(d12_files)} D12 file(s) to generate scripts for")
+        print(f"Found {len(d12_files)} {delta.label} file(s) to generate scripts for")
     else:
-        print(f"Found {len(d12_files)} D12 file(s) to submit")
-    warn_missing_external_geometry(Path(data_folder) / f for f in d12_files)
+        print(f"Found {len(d12_files)} {delta.to_submit} file(s) to submit")
+    delta.before_submit(data_folder, d12_files)
 
     if array_mode:
         from mace.submission.job_array import submit_untracked_arrays
-        names = [f.split(".d12")[0] for f in d12_files if not _refuse_unusable_name(f)]
-        # A two-component restart with no density matrix beside it would
-        # stop in CRYSTAL: left out of the array, as in the loop below. With
-        # --nosubmit only a 2c guess outside TWOCOMPON is: no matrix staged
-        # later fixes that.
-        kept = []
-        for name in names:
-            path = os.path.join(data_folder, name + ".d12")
-            missing = (misplaced_2c_guess_problem(path) if nosubmit_mode
-                       else restart_file_problem(path))
-            if missing:
-                print(f"  Not {'writing a script for' if nosubmit_mode else 'submitting'} "
-                      f"{name}.d12: {missing}")
-            else:
-                kept.append(name)
-        names = kept
+        names = [f.split(delta.suffix)[0] for f in d12_files if not _refuse_unusable_name(f)]
+        # the decks this kind refuses are left out of the array, as in the loop below
+        names = delta.array_kept(names, data_folder, nosubmit_mode)
         refused = len(d12_files) - len(names)
         try:
             ids = submit_untracked_arrays(
                 names, data_folder,
-                lambda name, env=None, outcome=None: generate_or_use_script(
+                lambda name, env=None, outcome=None: delta.generate_or_use_script(
                     generators[name], name, data_folder, overwrite_sh, env=env, outcome=outcome,
-                    regenerate=name in regenerate),
-                nosubmit=nosubmit_mode, max_running=max_running, label="d12")
+                    regenerate=name in regenerate, **({'scratch': scratch} if scratch else {})),
+                nosubmit=nosubmit_mode, max_running=max_running, label=delta.suffix[1:])
         finally:
             _remove_custom_scripts(custom_scripts)
         if not nosubmit_mode:
-            more, _left = _budget().offer_reserve()
-            ids = list(ids or []) + [j for j in more if j]
+            more, _left = _budget().offer_reserve(named=True)
+            ids = list(ids or []) + [j for _, _, j in more if j]
+            for name, cwd, j in more:
+                if j:
+                    _record(Path(cwd) / (Path(name).stem + delta.suffix), j)
         if ids:
             print(f"\nSubmitted {len(ids)} job(s): {', '.join(ids)}")
         if nosubmit_mode:
@@ -728,9 +1281,9 @@ def main():
     held_names = []
     failed = 0
     try:
-        # Process each D12 file
+        # Process each deck
         for file_name in d12_files:
-            submit_name = file_name.split(".d12")[0]
+            submit_name = file_name.split(delta.suffix)[0]
 
             if nosubmit_mode:
                 print(f"Generating script for: {file_name}")
@@ -740,29 +1293,19 @@ def main():
                 failed += 1
                 continue
 
-            # A two-component restart (GUESSPSO/GUESSPNOSO) with no density
-            # matrix beside it would stop in CRYSTAL: not submitted.
-            missing = restart_file_problem(os.path.join(data_folder, file_name))
-            if missing and not nosubmit_mode:
-                print(f"  Not submitting {file_name}: {missing}")
-                failed += 1
-                continue
-            # A 2c guess outside TWOCOMPON stops CRYSTAL whatever is staged
-            # later, so --nosubmit writes no script for it either.
-            misplaced = misplaced_2c_guess_problem(os.path.join(data_folder, file_name))
-            if misplaced and nosubmit_mode:
-                print(f"  Not writing a script for {file_name}: {misplaced}")
+            # a deck of this kind known to fail (said why)
+            if delta.refused(data_folder, file_name, submit_name, nosubmit_mode):
                 failed += 1
                 continue
 
-            # Change to the directory containing the D12 file
+            # Change to the directory containing the deck
             original_dir = os.getcwd()
             os.chdir(data_folder)
 
             # Generate or use existing script
-            sh_script, was_generated = generate_or_use_script(
+            sh_script, was_generated = delta.generate_or_use_script(
                 generators[file_name], submit_name, data_folder, overwrite_sh,
-                regenerate=submit_name in regenerate
+                regenerate=submit_name in regenerate, **({'scratch': scratch} if scratch else {})
             )
 
             if sh_script:
@@ -791,6 +1334,13 @@ def main():
                             if job_id:
                                 submitted_job_ids.append(job_id)
                                 print(f"  ✓ Submitted successfully (job {job_id})")
+                                try:        # MACE's local queue took it: where it runs, at most how many cores
+                                    from mace.submission.scheduler.local import queued_line
+                                    if (note := queued_line(job_id)):
+                                        print(f"  {note}")
+                                except ImportError:     # a bare script run without the mace package
+                                    pass
+                                _record(os.path.join(data_folder, file_name), job_id)
                             else:
                                 print(f"  ✓ Submitted successfully")
                     else:
@@ -805,8 +1355,11 @@ def main():
 
         if held_names and not nosubmit_mode:
             # untracked: no row to hold them in; the reserve only after a yes
-            more, left = _budget().offer_reserve()
-            submitted_job_ids.extend(j for j in more if j)
+            more, left = _budget().offer_reserve(named=True)
+            submitted_job_ids.extend(j for _, _, j in more if j)
+            for name, cwd, j in more:
+                if j:
+                    _record(Path(cwd) / (Path(name).stem + delta.suffix), j)
             failed += len(left)
         if submitted_job_ids and not nosubmit_mode:
             print(f"\nSubmitted {len(submitted_job_ids)} job(s): "
@@ -829,7 +1382,12 @@ def _finish(nosubmit_mode, failed, total):
         print(f"\nScript generation complete. Scripts are ready for submission.")
         return 0
     if not failed:
-        print(f"\nSubmission complete. Use 'mace monitor' to track job status.")
+        try:                # MACE's local queue: mace status lists it (mace monitor reads SLURM's queue)
+            from mace.submission.scheduler.local import in_use
+            tracker = "mace status" if in_use() else "mace monitor"
+        except ImportError:  # a bare script run without the mace package
+            tracker = "mace monitor"
+        print(f"\nSubmission complete. Use '{tracker}' to track job status.")
         return 0
     if failed >= total:
         print(f"\nSubmission failed: none of the {total} job(s) was submitted (see above).")
@@ -837,6 +1395,25 @@ def _finish(nosubmit_mode, failed, total):
         print(f"\nSubmission incomplete: {failed} of {total} job(s) not submitted (see above). "
               f"Use 'mace monitor' to track the others.")
     return 1
+
+
+# What a .d12 submission does differently from a .d3 one (properties._D3).
+# The functions are looked up when called, so a patch of one of this
+# module's names reaches the core as it reached main().
+_D12 = SimpleNamespace(
+    suffix=".d12", label="D12", to_submit="D12", kind="scf", template="submitcrystal23.sh",
+    says_walltime=True,
+    tag=lambda calc_type: f"_{calc_type.lower()}",
+    default_resources=lambda *a: get_default_d12_resources(*a),
+    configure_interactive_resources=lambda *a: configure_interactive_resources(*a),
+    create_custom_slurm_script=lambda *a: create_custom_slurm_script(*a),
+    site_generator=lambda *a: _site_generator(*a),
+    generate_or_use_script=lambda *a, **k: generate_or_use_script(*a, **k),
+    before_submit=lambda data_folder, decks: warn_missing_external_geometry(
+        Path(data_folder) / f for f in decks),
+    array_kept=lambda *a: _d12_array_kept(*a),
+    refused=lambda *a: _d12_refused(*a),
+)
 
 if __name__ == "__main__":
     sys.exit(main())

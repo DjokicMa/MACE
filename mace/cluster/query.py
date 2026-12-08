@@ -455,10 +455,3 @@ def _revalidate(key, argv, env, timeout, parse, accept, input_text, cwd, floor) 
                 _revalidating.pop(key, None)
 
     threading.Thread(target=work, name=f"mace-cluster-{key}", daemon=True).start()
-
-
-def wait_revalidations(timeout: float = 10.0) -> None:
-    """Tests: wait until no background refresh runs."""
-    end = time.monotonic() + timeout
-    while _revalidating and time.monotonic() < end:
-        time.sleep(0.02)

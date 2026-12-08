@@ -1,10 +1,10 @@
 """``mace preopt``: pre-optimize a structure into a starting geometry.
 
-Input: a CIF, a .d12 deck (CRYSTAL, or a group-1 SLAB, POLYMER or MOLECULE
-deck: 1.1.6), extended XYZ (its pbc kept, e.g. pbc="T T F" for a slab), XYZ
-(a molecule), POSCAR/CONTCAR/.vasp or a CRYSTAL .out (its last geometry; the
-way to start from a SLAB, POLYMER or MOLECULE deck in a group other than 1,
-which MACE does not expand). A slab, polymer or molecule keeps its
+Input: a CIF, a .d12 deck (CRYSTAL; a SLAB deck in group 1; a POLYMER or
+MOLECULE deck, in group 1 or in a rod or point group, which MACE expands),
+extended XYZ (its pbc kept, e.g. pbc="T T F" for a slab), XYZ (a molecule),
+POSCAR/CONTCAR/.vasp or a CRYSTAL .out (its last geometry; the way to start
+from a SLAB deck in a layer group other than 1, which MACE does not expand). A slab, polymer or molecule keeps its
 periodicity: nothing wraps or sees an image along a non-periodic axis, only
 the periodic cell directions relax, and a molecule keeps its box. Its result
 is also written as ``<stem>_preopt.extxyz`` (the exact structure and pbc);
@@ -31,6 +31,8 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+from mace.utils import helpfmt
+
 FOLLOW_UP = ("This is a starting geometry, not a result. Run a CRYSTAL OPT from it before any SP, FREQ, BAND or "
              "DOSS: `mace convert` on {cif} with your options (calculation type OPT).")
 
@@ -42,21 +44,25 @@ class _Parser(argparse.ArgumentParser):
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = _Parser(prog="mace preopt", description="Pre-optimize a structure into a starting geometry for CRYSTAL.")
-    p.add_argument("input")
+    p = _Parser(prog="mace preopt", description="Pre-optimize a structure into a starting geometry for CRYSTAL.",
+                formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("input", metavar="INPUT")
     p.add_argument("--method", default="springs")
-    p.add_argument("-o", "--output-dir", dest="outdir")
+    p.add_argument("-o", "--output-dir", dest="outdir", metavar="DIR")
     p.add_argument("--force", action="store_true")
     p.add_argument("--relax-cell", action="store_true")
     p.add_argument("--no-symmetry", action="store_true")
     p.add_argument("--symprec", type=float, default=1e-3)
+    p.add_argument("--vacuum-threshold", type=float, default=None, metavar="LENGTH",
+                   help="Å of empty space between atom surfaces (gap minus covalent radii) that makes an axis "
+                        "non-periodic (default 5)")
     p.add_argument("--symmetrize", type=float, metavar="TOL")
     p.add_argument("--charge", type=int)
     p.add_argument("--uhf", type=int, default=0)
     p.add_argument("--bonds", choices=("shown", "lenient", "none"), default="shown")
     p.add_argument("--fmax", type=float)
     p.add_argument("--steps", type=int)
-    p.add_argument("--time-limit", type=float)
+    p.add_argument("--time-limit", type=float, metavar="LIMIT")
     p.add_argument("--threads", type=int)
     p.add_argument("--device", default="cpu")
     p.add_argument("--no-fallback", action="store_true")
@@ -138,6 +144,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     if (args.steps is not None and args.steps < 1) or (args.threads is not None and args.threads < 1):
         _err("mace preopt: error: --steps and --threads must be at least 1")
         return 2
+    from mace.core.dimensionality import DIM_VACUUM_A, detect
+    vacuum_A = DIM_VACUUM_A if args.vacuum_threshold is None else args.vacuum_threshold
+    try:
+        detect(((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), [], [], vacuum_A)    # detect's own check
+    except ValueError as exc:
+        _err(f"mace preopt: error: --vacuum-threshold: {exc}")
+        return 2
     try:
         import ase  # noqa: F401
         import spglib  # noqa: F401
@@ -193,7 +206,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                              symprec=args.symprec, symmetrize_tol=args.symmetrize, relax_cell=args.relax_cell,
                              fmax=args.fmax, steps=args.steps, time_limit=args.time_limit, threads=args.threads,
                              device=args.device, progress=progress, fallback=not args.no_fallback, route="cli",
-                             explicit_time_limit=args.time_limit is not None, bonds_held=args.bonds)
+                             explicit_time_limit=args.time_limit is not None, bonds_held=args.bonds,
+                             vacuum_A=vacuum_A)
     except C.NothingToClean as exc:
         _err(f"mace preopt: {exc}; nothing was written")
         return 1

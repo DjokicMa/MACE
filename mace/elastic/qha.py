@@ -39,6 +39,10 @@ from mace.constants import HARTREE_TO_KJ_MOL as HARTREE_KJ_MOL  # noqa: E402
 HARTREE_MEV = 27211.386245988
 
 _GRUN_HEAD = re.compile(r"^\s*THERMAL PROPERTIES FROM GRUNEISEN PARAMETERS\s*$", re.M)
+# CRYSTAL17's Grueneisen-table header: GRUNEISEN right after ALPHA (CRYSTAL23 prints the volume, a slab's area or a
+# polymer's length between them)
+_GRUN_NO_MEASURE = re.compile(r"^\s*T \(K\)\s+ALPHA \(1/K\)\s+GRUNEISEN\b", re.M)
+_GRUN_COLS = re.compile(r"^\s*T \(K\)\s+ALPHA \(1/K\).*$", re.M)
 _PVT_HEAD = re.compile(r"^\s*PRESSURE-VOLUME-TEMPERATURE RELATION\s*$", re.M)
 _HARM_HEAD = re.compile(r"^\s*HARMONIC VIBRATIONAL CONTRIBUTIONS TO THERMODYNAMIC FUNCTIONS", re.M)
 _ORDER = re.compile(r"ORDER OF POLYNOMIALS:\s*(\d+)")
@@ -53,14 +57,19 @@ def _row(name: str, block: str, col: int) -> Optional[float]:
 
 
 def gruneisen_table(text: str) -> Optional[Dict[str, List[float]]]:
-    """CRYSTAL's Grueneisen-model table: {temperature_k, alpha_per_k, volume_ang3, gamma, cp_minus_cv_j_mol_k}."""
+    """CRYSTAL's Grueneisen-model table: {temperature_k, alpha_per_k, volume_ang3, gamma, cp_minus_cv_j_mol_k}.
+    CRYSTAL17 prints it without the volume column ("T (K)    ALPHA (1/K)    GRUNEISEN   Cp-Cv (J/mol*K)"): its
+    table has no volume_ang3. (A slab's or polymer's table holds its area or length there, as before.)"""
     m = A._last(_GRUN_HEAD, text)
     if not m:
         return None
-    rows = A._number_table(text, m.end(), 5)
+    keys = ("temperature_k", "alpha_per_k", "volume_ang3", "gamma", "cp_minus_cv_j_mol_k")
+    head = _GRUN_COLS.search(text, m.end())
+    if head is not None and _GRUN_NO_MEASURE.match(head.group(0)):
+        keys = ("temperature_k", "alpha_per_k", "gamma", "cp_minus_cv_j_mol_k")
+    rows = A._number_table(text, m.end(), len(keys))
     if not rows:
         return None
-    keys = ("temperature_k", "alpha_per_k", "volume_ang3", "gamma", "cp_minus_cv_j_mol_k")
     return {k: [r[i] for r in rows] for i, k in enumerate(keys)}
 
 

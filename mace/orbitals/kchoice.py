@@ -47,6 +47,26 @@ except ImportError:  # pragma: no cover - loaded by path, without the mace packa
     _spec.loader.exec_module(_outputs)
     _band_edges, _TOP, _BOTTOM = _outputs.band_edges, _outputs._TOP, _outputs._BOTTOM
 
+
+def _crystal_module(name: str):
+    """``mace.codes.crystal.<name>`` (a standard-library-only module), loaded by file path when this module
+    runs without the mace package."""
+    import importlib
+    try:
+        return importlib.import_module("mace.codes.crystal." + name)
+    except ImportError:  # pragma: no cover - loaded by path, without the mace package
+        import importlib.util as ilu
+        import sys
+        from pathlib import Path
+        key = "_mace_crystal_" + name
+        if key not in sys.modules:
+            spec = ilu.spec_from_file_location(key, Path(__file__).resolve().parent.parent / "codes" / "crystal"
+                                               / (name + ".py"))
+            mod = ilu.module_from_spec(spec)
+            sys.modules[key] = mod
+            spec.loader.exec_module(mod)
+        return sys.modules[key]
+
 MODES = ("band_edges", "gamma", "all_real", "custom")
 MODE_LABELS = {
     "band_edges": "Γ and the real k points of the band edges (default)",
@@ -79,8 +99,9 @@ COMPLEX_K_REFUSAL = ("complex k points are not usable in {dim}D: CRYSTAL's 2D/3D
 
 _KLIST_HEAD = re.compile(r"K POINTS COORDINATES \(OBLIQUE COORDINATES IN UNITS OF IS =\s*(\d+)\)")
 _KENTRY = re.compile(r"(\d+)-([RC])\(\s*(-?\d+)\s+(-?\d+)\s+(-?\d+)\)")
-_MONKH = re.compile(r"SHRINK\.\s*FACT\.\(MONKH\.\)\s*(\d+)\s+(\d+)\s+(\d+)")
-_GILAT = re.compile(r"SHRINKING FACTOR\(GILAT NET\)\s*(\d+)")
+_crystal_shrink = _crystal_module("shrink")      # the one SHRINK parser and its output patterns
+_MONKH = _crystal_shrink.MONKH
+_GILAT = _crystal_shrink.GILAT
 _CHANNEL = re.compile(r"^\s*(ALPHA|BETA)\s+ELECTRONS\s*$")
 # printed in a cycle with no band gap: a metal, or a locked spin
 _NO_GAP = re.compile(r"CONDUCTING STATE|NO ENERGY GAP COMPUTED")
@@ -185,11 +206,11 @@ class FileEstimate:
 
 # ------------------------------------------------------------------ parsing
 def dimensionality_of(text: str) -> Optional[int]:
-    """0-3 from a CRYSTAL .out banner, else from a .d12's geometry keyword, else None."""
-    for word, dim in (("MOLECULAR CALCULATION", 0), ("POLYMER CALCULATION", 1),
-                      ("SLAB CALCULATION", 2), ("CRYSTAL CALCULATION", 3)):
-        if re.search(rf"^\s*{word}\s*$", text, re.MULTILINE):
-            return dim
+    """0-3 of a CRYSTAL .out as the one reader reads it (mace/codes/crystal/dimensionality.py), else from a
+    .d12's geometry keyword, else None."""
+    dim = _crystal_module("dimensionality").from_text(text)[0]
+    if dim is not None:
+        return dim
     for line in text.splitlines()[1:12]:
         word = line.strip().upper()
         if word in ("MOLECULE", "POLYMER", "SLAB", "CRYSTAL", "EXTERNAL"):
@@ -279,13 +300,7 @@ def parse_band_edges(text: str) -> List[BandEdge]:
     return [ch[e] for ch in channels.values() for e in ("VBM", "CBM") if e in ch]
 
 
-def _shrink_record(d12_text: str) -> Optional[List[List[str]]]:
-    """The one or two lines after a .d12's SHRINK record, split."""
-    lines = d12_text.splitlines()
-    for i, line in enumerate(lines[1:], 1):
-        if line.strip().upper() == "SHRINK" and i + 1 < len(lines):
-            return [lines[j].split() for j in range(i + 1, min(i + 3, len(lines)))]
-    return None
+_shrink_record = _crystal_shrink.shrink_record    # the one or two lines after a .d12's SHRINK record, split
 
 
 def parent_isp(scf_text: str = "", d12_text: Optional[str] = None) -> Optional[int]:

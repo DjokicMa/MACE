@@ -8,6 +8,7 @@ compact exclusion strings for SLURM submission scripts.
 Author: Marcus Djokic
 """
 
+import os
 import subprocess
 import re
 from typing import Callable, Dict, List, Tuple, Optional, Sequence, Set
@@ -15,10 +16,11 @@ import sys
 
 
 # Every choice an exclusion menu offers, by a stable key, with the one label
-# every menu shows for it. "{mendoza}" is filled from MENDOZA_NODES.
+# every menu shows for it. "{mendoza}" is filled from the group's node list
+# (group_nodes: [slurm] exclude_group, else MENDOZA_NODES on MSU HPCC).
 EXCLUSION_CHOICES = {
     'none': "No exclusions (use all available nodes)",
-    'amd20': "Exclude AMD20 only (amr + nvf) [RECOMMENDED for CRYSTAL23]",
+    'amd20': "Exclude AMD20 only (amr + nvf): memory issues with CRYSTAL23",
     'all_amd': "Exclude ALL AMD nodes (amd24 + amd22 + amd21 + amd20)",
     'all_intel': "Exclude ALL Intel nodes (intel21 + intel18)",
     'mendoza': "Exclude Mendoza group nodes ({mendoza}) (save CPU hours)",
@@ -36,8 +38,10 @@ PLANNER_MENU = ('none', 'amd20', 'mendoza', 'by_type', 'manual')
 GENERIC_MENU = ('none', 'by_type', 'manual')
 
 # The choice an empty answer selects, in every menu (when it offers it;
-# else 'none').
-DEFAULT_EXCLUSION_CHOICE = 'amd20'
+# else 'none'). No exclusion by default (1.1.7, Marcus: "not for everyone
+# or the default in the codebase"); site.toml [crystal] node_features keeps
+# CRYSTAL jobs to chosen node types for those who want it.
+DEFAULT_EXCLUSION_CHOICE = 'none'
 
 
 def _site():
@@ -64,21 +68,108 @@ SUBMIT_GROUPS = {
 
 
 def submit_groups(env=None) -> List[Dict[str, str]]:
-    """The named exclusions to offer on this cluster ([] where MSU HPCC's choices do not apply)."""
+    """The named exclusions to offer on this cluster ([] where MSU HPCC's choices do not apply; the group
+    choice only while its node list is not empty)."""
     if not msu_menus(env):
         return []
-    return [{"kind": k, "switch": sw, "label": label} for k, (sw, label) in SUBMIT_GROUPS.items()]
+    offered = group_offered(env)
+    return [{"kind": k, "switch": sw, "label": label} for k, (sw, label) in SUBMIT_GROUPS.items()
+            if not (k == "mendoza" and not offered)]
+
+
+def group_nodes(env=None) -> List[str]:
+    """The nodes the group-nodes exclusion choice avoids: [slurm] exclude_group when a settings file (or a
+    plan's site) sets it ([] = no such choice), else the built-in list (NodeExclusionManager.MENDOZA_NODES) where
+    MSU HPCC's choices apply, else none."""
+    site = _site()
+    if site is not None:
+        try:
+            nodes = site.load(env).exclude_group
+        except site.SiteConfigError:     # an invalid site.toml: its error is shown where the settings are read
+            nodes = None
+        if nodes is not None:
+            return list(nodes)
+    return list(NodeExclusionManager.MENDOZA_NODES) if msu_menus(env) else []
+
+
+def group_partition(env=None) -> Optional[str]:
+    """The partition the group's node list is checked against: [slurm] exclude_group_partition, else the account
+    a job resolves to here (a buy-in account's partition carries its name), else None (no check)."""
+    site = _site()
+    if site is None:
+        return None
+    try:
+        part = site.load(env).exclude_group_partition
+    except site.SiteConfigError:
+        part = ""
+    if part:
+        return part
+    return site.account(env)                # None when the settings are invalid: no check
+
+
+def group_partitions(nodes: Sequence[str], env=None) -> Optional[Set[str]]:
+    """The partitions holding any of ``nodes``: one ``sinfo -h -N -n <nodes> -o "%N %P"`` (one node and partition
+    per line; the default partition carries a trailing '*'), 10 s timeout, cached a day; None when SLURM does not
+    answer here."""
+    site = _site()
+    if site is None or not nodes:
+        return None
+    import json as _json
+    import shutil
+    e = dict(os.environ if env is None else env)
+    exe = shutil.which("sinfo", path=e.get("PATH"))
+    if not exe:
+        return None
+    key = _json.dumps(["SLURM-group-partitions", exe, sorted(nodes)])
+    if key in site._SLURM_MEMO:
+        return site._SLURM_MEMO[key]
+    hit = site._slurm_cached(key, e)
+    if hit and isinstance(hit.get("partitions"), list):
+        site._SLURM_MEMO[key] = set(hit["partitions"])
+        return site._SLURM_MEMO[key]
+    r = site._slurm_run([exe, "-h", "-N", "-n", ",".join(nodes), "-o", "%N %P"], e)
+    if r is None or r.returncode != 0:
+        site._SLURM_MEMO[key] = None
+        return None
+    parts = {f[1].rstrip("*") for f in (l.split() for l in r.stdout.splitlines()) if len(f) >= 2}
+    site.envmodules.cache_put(key, {"partitions": sorted(parts), "name": "SLURM"}, e)
+    site._SLURM_MEMO[key] = parts
+    return parts
+
+
+def group_offered(env=None) -> bool:
+    """The group-nodes choice is offered (brief PX-ACCT section 10, round 167 "2a"): its node list is not empty, and
+    the user set the list ([slurm] exclude_group in a settings file), or one of the user's SLURM accounts names a
+    partition that holds a listed node (at MSU HPCC a buy-in partition carries its account's name), or SLURM
+    cannot be asked here (no SLURM, accounting unreadable, detection off: the menus a workstation had). Names no
+    account."""
+    nodes = group_nodes(env)
+    if not nodes:
+        return False
+    site = _site()
+    if site is None:
+        return True
+    e = dict(os.environ if env is None else env)
+    conf = site.safe_load(e)
+    if conf.sources.get("exclude_group", "built-in") != "built-in":
+        return True
+    if not site.account_detection_applies(conf, e):
+        return True
+    assoc = site.slurm_associations(e)
+    parts = group_partitions(nodes, e) if assoc is not None else None
+    if assoc is None or parts is None:
+        return True
+    return bool(set(assoc["accounts"]) & parts)
 
 
 def site_menu(menu: Sequence[str], env=None) -> Tuple[Optional[str], ...]:
     """``menu`` as offered on this cluster. Off MSU HPCC: GENERIC_MENU. On
-    it, the Mendoza choice is offered only to a member of the group's
-    account (or where that cannot be checked: site.account_usable); a hidden choice keeps its
+    it, the group-nodes choice only where group_offered says so (its list not empty; the user's own list, a
+    partition of one of the user's accounts holding a listed node, or no SLURM to ask); a hidden choice keeps its
     number (None), so the other answers do not move."""
     if not msu_menus(env):
         return GENERIC_MENU
-    site = _site()
-    if site is not None and not site.account_usable(site.DEFAULTS["account"], env):
+    if not group_offered(env):
         return tuple(None if k == 'mendoza' else k for k in menu)
     return tuple(menu)
 
@@ -280,8 +371,9 @@ class NodeExclusionManager:
             print(f"Error querying nodes: {e}")
             return []
 
-    def query_partition_nodes(self, partition: str = "mendoza_q") -> List[str]:
-        """Every node SLURM currently lists in a partition.
+    def query_partition_nodes(self, partition: Optional[str] = None) -> List[str]:
+        """Every node SLURM currently lists in a partition (None: group_partition(),
+        the one the group's node list is checked against; [] when there is none).
 
         The buy-in partition is not static - nodes get added, retired or
         renamed - so the exclusion list has to be checkable against it rather
@@ -296,6 +388,10 @@ class NodeExclusionManager:
         an unresponsive slurmctld must cost the user a pause and not a stall; a
         partition listing that has not answered in ten seconds is not coming.
         """
+        if partition is None:
+            partition = group_partition()
+        if not partition:
+            return []
         try:
             result = subprocess.run(
                 ["sinfo", "-h", "-p", partition, "-N", "-o", "%N"],
@@ -307,9 +403,10 @@ class NodeExclusionManager:
         except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
             return []
 
-    def check_exclusion_drift(self, partition: str = "mendoza_q",
+    def check_exclusion_drift(self, partition: Optional[str] = None,
                               exclude: Optional[List[str]] = None) -> dict:
-        """Compare the hardcoded exclusion against what the partition holds now.
+        """Compare the group's node list against what the partition holds now
+        (partition None: group_partition(); exclude None: group_nodes()).
 
         Answers the question the hardcoded list cannot: are these nodes still
         there? A stale entry is harmless to SLURM but hides the fact that the
@@ -321,7 +418,7 @@ class NodeExclusionManager:
         when SLURM could not be reached, and the other lists are then empty -
         callers must not read "no drift" from that.
         """
-        excluded = sorted(exclude if exclude is not None else self.MENDOZA_NODES)
+        excluded = sorted(exclude if exclude is not None else group_nodes())
         present = self.query_partition_nodes(partition)
         if not present:
             return {"available": False, "partition": [], "excluded": excluded,
@@ -336,7 +433,7 @@ class NodeExclusionManager:
         }
 
     def stale_exclusion_notice(self, exclude: Optional[List[str]] = None,
-                               partition: str = "mendoza_q") -> Optional[str]:
+                               partition: Optional[str] = None) -> Optional[str]:
         """One line to show a user who has just chosen the hardcoded exclusion.
 
         That menu choice is the only moment anyone looks at this list, and it
@@ -350,6 +447,10 @@ class NodeExclusionManager:
         which would be a lie, nor into an interruption.
         """
         try:
+            if partition is None:
+                partition = group_partition()
+            if not partition:
+                return None
             drift = self.check_exclusion_drift(partition, exclude)
         except Exception:
             return None
@@ -360,7 +461,8 @@ class NodeExclusionManager:
         return (f"Note: {', '.join(drift['stale'])} no longer in {partition}. "
                 f"The remaining nodes are still excluded, but a node that was "
                 f"renamed rather than retired is no longer being avoided - "
-                f"check MENDOZA_NODES in mace/utils/node_exclusion.py.")
+                f"check [slurm] exclude_group (mace site shows it; "
+                f"mace site set slurm.exclude_group changes it).")
 
     def _extract_node_number(self, node_name: str) -> int:
         """
@@ -519,8 +621,8 @@ class NodeExclusionManager:
         return ','.join(exclude_parts)
 
     def mendoza_exclude_string(self) -> str:
-        """The --exclude value for the Mendoza group nodes."""
-        return self.create_exclude_string(self.MENDOZA_NODES)
+        """The --exclude value for the group's nodes (group_nodes: [slurm] exclude_group, else the built-in list)."""
+        return self.create_exclude_string(group_nodes())
 
     def menu_lines(self, menu: Sequence[str]) -> List[str]:
         """The numbered option lines of ``menu``, e.g. '1) No exclusions ...'
@@ -529,25 +631,64 @@ class NodeExclusionManager:
         return [f"{i}) {EXCLUSION_CHOICES[key].format(mendoza=mendoza)}"
                 for i, key in enumerate(menu, 1) if key]
 
+    def name_rule(self) -> str:
+        """The node names exclude_string_from_node_list recognizes, in words (a warning's)."""
+        if self.msu:
+            return "<letters>-<digits>, for example node-042, or the bracket form node-[042-050]"
+        return "letters, digits, '.', '_' and '-', at most 63 characters, or the bracket form node-[042-050]"
+
+    #: what no --exclude-nodes name may hold: a space, a quote or ';' (Marcus, round 209 item 13) and a control
+    #: character (a newline ends the job script's #SBATCH line); every other name is passed on (question 24 "b")
+    REFUSED_NAME = re.compile(r"[\s'\";\x00-\x1f\x7f]")
+
+    @staticmethod
+    def split_names(custom_input: str) -> List[str]:
+        """The names of a typed node list: split at the commas outside SLURM's brackets (css-[001,003] is one)."""
+        names, depth, cur = [], 0, ""
+        for ch in custom_input:
+            depth = depth + 1 if ch == "[" else max(0, depth - 1) if ch == "]" else depth
+            if ch == "," and depth == 0:
+                names.append(cur.strip())
+                cur = ""
+            else:
+                cur += ch
+        return names + [cur.strip()]
+
+    def refused_names(self, custom_input: str) -> List[str]:
+        """The names of ``custom_input`` mace submit --exclude-nodes refuses (``REFUSED_NAME``)."""
+        return [n for n in self.split_names(custom_input) if self.REFUSED_NAME.search(n)]
+
     def exclude_string_from_node_list(self, custom_input: str,
-                                      warn: Callable[[str], None] = print) -> str:
+                                      warn: Callable[[str], None] = print,
+                                      unknown: Optional[List[str]] = None) -> str:
         """Turn a typed node list into an --exclude value.
 
         A value already in SLURM bracket form is used as given; otherwise it
         is read as comma-separated node names, and ``warn`` is told about each
-        name that is not of the form 'abc-123' before it is skipped.
+        name that is not of the form 'abc-123' before it is skipped. With
+        ``unknown`` (a list), such a name is passed on as typed instead and
+        added to it, so the caller names it in one warning (mace submit
+        --exclude-nodes, F456-47 N5; Marcus, question 24 "b"), and the
+        bracket form is taken per name (``split_names``): a name in it is
+        kept as typed, the others are checked (RF456-R2-3).
         """
-        if '[' in custom_input and ']' in custom_input:
+        if unknown is None and '[' in custom_input and ']' in custom_input:
             return custom_input
 
         node_groups = {}
         others = []
-        for node in (n.strip() for n in custom_input.split(',')):
+        for node in self.split_names(custom_input):
             match = re.match(r'^([a-z]+)-(\d+)$', node)
             if match:
                 node_groups.setdefault(match.group(1), []).append(node)
+            elif '[' in node and ']' in node:
+                others.append(node)          # SLURM's bracket form, as typed
             elif not self.msu and re.match(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$', node):
                 others.append(node)          # another cluster's node names, as typed
+            elif unknown is not None:
+                if node:
+                    others.append(node)      # passed on as typed; the caller warns
+                    unknown.append(node)
             else:
                 warn(f"Warning: Invalid node format '{node}', skipping")
 

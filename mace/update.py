@@ -205,9 +205,41 @@ def writable(git: Git) -> bool:
         all(os.access(str(p), os.W_OK) for p in (gd / "FETCH_HEAD", gd / "HEAD") if p.exists())
 
 
+INSTALL_MARKER = ".mace-install.json"       # scripts/install-mace.sh --shared writes it into each version folder
+INSTALL_SCHEMA = "mace.install/1"
+
+
+def install_info(home: Path) -> Optional[dict]:
+    """The shared-install marker of home, or None (no marker, or one this version cannot read: one note line).
+
+    A shared folder is group-writable, so its permissions cannot tell a shared install from your own."""
+    path = home / INSTALL_MARKER
+    if not path.is_file():
+        return None
+    try:
+        info = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        info = None
+    if not isinstance(info, dict) or info.get("schema") != INSTALL_SCHEMA:
+        say(f"Note: {path} is not a marker this mace update understands; treating {home} as your own install.")
+        return None
+    if info.get("kind") != "shared":
+        say(f"Note: {path} is not a shared-install marker; treating {home} as your own install.")
+        return None
+    return info
+
+
+def shared_install(home: Path, info: dict) -> str:
+    version = info.get("version") or "?"
+    return (f"{home} is a shared MACE install (MACE {version}, kept by {info.get('maintainer') or '?'}; contact "
+            f"{info.get('contact') or '?'}): mace update never changes it, because running workflows use it. Ask the "
+            f"maintainer to install a newer version (scripts/install-mace.sh --shared), then module load mace/<version>; "
+            "or use a clone of your own (git clone https://github.com/DjokicMa/MACE.git ~/MACE).")
+
+
 def not_writable(home: Path) -> str:
     return (f"{home} is not writable by you (its .git folder is read-only or another user's), so mace update cannot "
-            "fetch or move it. Ask whoever installed it to update it, or use a clone of your own (git clone "
+            "fetch or move it. Ask the maintainer (whoever installed it) to update it, or use a clone of your own (git clone "
             f"$(git -C {shlex.quote(str(home))} remote get-url origin) ~/MACE).")
 
 
@@ -249,10 +281,25 @@ def changelog_between(git: Git, cur: str, target_ref: str, target_version: str,
 # ----------------------------------------------------------------- warnings
 
 def busy_counts(runner: Callable = subprocess.run, gui: bool = True) -> Dict[str, int]:
-    """{"jobs", "running", "waiting"}: your SLURM jobs; {"gui"}: mace gui processes here."""
+    """{"jobs", "running", "waiting"}: your jobs in the scheduler in use (SLURM: squeue; PBS and MACE's local
+    queue: their own list through the scheduler interface, with "scheduler" naming it, R456-C-4); {"gui"}: mace
+    gui processes here."""
     out = {"jobs": 0, "running": 0, "waiting": 0, "gui": 0}
     user = os.environ.get("USER") or os.environ.get("LOGNAME") or ""
-    if shutil.which("squeue") and user:
+    other = None
+    try:
+        from mace.submission import site as site_mod
+        if not site_mod.slurm_in_use():
+            conf = site_mod.safe_load()
+            other = site_mod.scheduler_words(conf, site_mod._backend_name(conf, dict(os.environ)))
+    except ImportError:
+        other = None
+    if other is not None:
+        from mace.recovery.resubmit import queue_rows
+        rows = queue_rows() or []
+        run = sum(1 for r in rows if r.get("state") == "RUNNING")
+        out.update(jobs=len(rows), running=run, waiting=len(rows) - run, scheduler=other)
+    elif shutil.which("squeue") and user:
         r = runner(["squeue", "-h", "-u", user, "-o", "%T"], stdin=subprocess.DEVNULL, **CAPTURE)
         states = [s.strip() for s in (r.stdout or "").splitlines() if s.strip()] if r.returncode == 0 else []
         run = sum(1 for s in states if s == "RUNNING")
@@ -267,7 +314,12 @@ def busy_warnings(home: Path, runner: Callable = subprocess.run, counts: Optiona
     """Jobs of yours in SLURM and mace gui servers: they run this checkout's code."""
     c = counts if counts is not None else busy_counts(runner)
     out: List[str] = []
-    if c["jobs"]:
+    if c["jobs"] and c.get("scheduler"):
+        out.append(f"Warning: {c['jobs']} job(s) of yours are in the queue ({c['running']} running, "
+                   f"{c['waiting']} waiting; scheduler: {c['scheduler']}). Their completion callbacks run the code "
+                   f"in {home}: "
+                   "update between batches when you can.")
+    elif c["jobs"]:
         out.append(f"Warning: {c['jobs']} SLURM job(s) of yours are in the queue ({c['running']} running, "
                    f"{c['waiting']} waiting). Their completion callbacks run the code in {home}: "
                    "update between batches when you can.")
@@ -307,6 +359,9 @@ def local_changes(git: Git) -> List[str]:
 
 def plan(git: Git, channel: str, do_fetch: bool = True) -> Dict[str, str]:
     """Fetch, then what moving to the channel would do; Refused when it must not."""
+    info = install_info(git.home)       # before writable(): a shared folder is writable by its whole group
+    if info:
+        raise Refused(shared_install(git.home, info))
     if not git.ok("remote", "get-url", "origin"):
         raise Refused(f"{git.home} has no origin remote to update from")
     if not writable(git):
@@ -536,10 +591,11 @@ def check(home: Path, runner: Callable = subprocess.run) -> int:
     """Current vs available for each channel; changes nothing but origin's refs."""
     git = Git(home, runner)
     remote = None
+    info = install_info(home)
     try:
         if not git.ok("remote", "get-url", "origin"):
             raise Refused(f"{home} has no origin remote")
-        if writable(git):
+        if writable(git) and not info:
             fetch(git)
         else:
             remote = remote_refs(git)   # ask origin, write nothing here
@@ -550,7 +606,10 @@ def check(home: Path, runner: Callable = subprocess.run) -> int:
     branch = git.run("symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
     say(f"MACE in {home}: {file_version(git, 'HEAD')} ({describe(git)}" + (f", on {branch}" if branch else
                                                                            ", detached") + ")")
-    if remote is not None:
+    if info:
+        say(f"Note: shared install: ask the maintainer ({info.get('contact') or info.get('maintainer') or '?'}) to "
+            "update it; compared with origin by git ls-remote (nothing fetched).")
+    elif remote is not None:
         say(f"Note: {home} is not writable by you: compared with origin by git ls-remote (nothing fetched); "
             "mace update cannot move this checkout.")
     for ch in CHANNELS:
@@ -595,7 +654,7 @@ def newer_message(p: Dict[str, str], channel: str) -> str:
 def remote_argv(profile: Dict, args_out: List[str], tty: bool, runner: Callable = subprocess.run) -> List[str]:
     """ssh to the profile's gateway (or its node, without a gateway) running
     the cluster's own ``mace update`` when its MACE has the command, else
-    this file (zlib and base64: about 15 KB, well inside Windows' 32,767
+    this file (zlib and base64: about 16 KB, well inside Windows' 32,767
     characters for a command line) with Python there. The login node shares
     your home (and so the MACE checkout) with the nodes, so the gateway is
     enough."""
@@ -672,14 +731,19 @@ def run_remote(name: Optional[str], args_out: List[str], runner: Callable = subp
 # ----------------------------------------------------------------- CLI
 
 def build_parser() -> argparse.ArgumentParser:
+    try:        # MACE's help form; the --remote payload runs this file alone, without mace
+        from mace.utils.helpfmt import MaceHelpFormatter as form
+    except ImportError:
+        form = argparse.HelpFormatter
     p = argparse.ArgumentParser(
-        prog="mace update",
+        prog="mace update", formatter_class=form,
         description="Update this MACE git checkout (and, with --remote, a cluster's) to the newest release, preview "
                     "or main, safely: no forced moves, no resets, refused with local changes or local commits.",
         epilog="Channels: release = newest vX.Y.Z tag; preview = newest vX.Y.Z-preview or vX.Y.Z tag; latest = "
-               "origin/main. See docs/update.md.")
+               "origin/main. See docs/update.md.\n\nExamples:\n  mace update --check")
     p.add_argument("--channel", choices=CHANNELS, default="release", help="what to update to (default: release)")
-    p.add_argument("--check", action="store_true", help="only report the current and the available versions")
+    p.add_argument("--check", action="store_true",
+                   help="Report the current and the available version (fetches from origin; changes no file)")
     p.add_argument("--json", action="store_true", help="with --check: one JSON object for --channel on stdout "
                                                         "(what MACE GUI's update notice reads)")
     p.add_argument("--dry-run", action="store_true", help="show what would change; change nothing")
@@ -698,7 +762,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "profile); add --local to update this computer too")
     p.add_argument("--remote-only", action="store_true", help="only the cluster (the default profile unless "
                                                               "--remote names one)")
-    p.add_argument("--home", help="the checkout to update (default: the one this mace runs from)")
+    p.add_argument("--home", metavar="DIR", help="the checkout to update (default: the one this mace runs from)")
     p.add_argument("--find-home", metavar="MACE_COMMAND", help=argparse.SUPPRESS)
     return p
 

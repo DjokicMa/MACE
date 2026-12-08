@@ -12,7 +12,6 @@ no user or host name). ``MACE_MLIP_NO_DOWNLOAD=1`` refuses.
 """
 from __future__ import annotations
 
-import datetime
 import hashlib
 import json
 import os
@@ -21,6 +20,8 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
+
+from mace.utils import license_ack as _license_ack  # the one acknowledgment helper (BUILDER §10.3)
 
 TIMEOUT = 60.0
 CHUNK = 1 << 20
@@ -95,45 +96,24 @@ def _license_text(model: Dict[str, Any], timeout: float) -> str:
     return f"{model['label']} ({model['id']})\n\n" + "\n" + ("\n" + "-" * 72 + "\n\n").join(parts)
 
 
-ACADEMIC_WORD = "ACADEMIC"
-ACADEMIC_STATEMENT = ("I will use this model for academic, non-commercial work only, under its license "
-                      "({license}); MACE tags every result made with it \"(academic license)\".")
-
-
-def _now() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+ACADEMIC_WORD = _license_ack.ACADEMIC_WORD
+ACADEMIC_STATEMENT = _license_ack.ACADEMIC_STATEMENT
+_now = _license_ack.now_utc
 
 
 def _academic_consent(model, *, accept_academic: bool, yes: bool, ask, tty: bool, out) -> Optional[str]:
     """How the user acknowledged academic use (``typed``, ``flag``, ``gui``), or None."""
-    lic = model["weights"]["license"]
-    out(f"\n{model['label']} is for ACADEMIC, NON-COMMERCIAL USE ONLY: its weights are under the {lic} "
-        f"({model['weights'].get('license_text_url', '')}). It is never a default, never chosen by auto, and "
-        "every result made with it is tagged \"(academic license)\".\n")
-    if not accept_academic:
-        out("Not fetched: pass --accept-academic-license to acknowledge academic, non-commercial use "
-            "(in the GUI: tick the acknowledgment under the license text).\n")
-        return None
-    if tty:
-        answer = (ask or input)(f"Type {ACADEMIC_WORD} to confirm: {ACADEMIC_STATEMENT.format(license=lic)}\n> ").strip()
-        if answer != ACADEMIC_WORD:
-            out("Not confirmed: nothing was downloaded.\n")
-            return None
-        return "typed"
-    if not yes:
-        out("stdin is not a terminal: pass --yes with --accept-academic-license.\n")
-        return None
-    return "flag"
+    return _license_ack.consent(label=model["label"], license=model["weights"]["license"],
+                                url=model["weights"].get("license_text_url", ""), accept=accept_academic,
+                                yes=yes, ask=ask, tty=tty, out=out)
 
 
 def record_academic(model, how: str, d: Optional[Path] = None) -> Path:
     from . import detect
     d = Path(d) if d is not None else detect.record_dir(model)
-    d.mkdir(parents=True, exist_ok=True)
-    rec = {"id": model["id"], "license": model["weights"]["license"], "how": how, "acknowledged_utc": _now(),
-           "statement": ACADEMIC_STATEMENT.format(license=model["weights"]["license"])}
-    (d / "ACADEMIC.json").write_text(json.dumps(rec, indent=2))
-    return d / "ACADEMIC.json"
+    lic = model["weights"]["license"]
+    return _license_ack.record(model["id"], how, license=lic, statement=ACADEMIC_STATEMENT.format(license=lic),
+                               directory=d)
 
 
 HF_SCRIPT = r"""

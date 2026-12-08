@@ -158,6 +158,9 @@ def _freq_config_from_args(args) -> Dict[str, Any]:
         cfg["mode"] = int(args.mode)
     cfg["amplitude"] = getattr(args, "amplitude", cfg["amplitude"])
     cfg["gif"] = bool(getattr(args, "gif", False))
+    # a still format asked of the vibration view: it writes its HTML viewer (or --gif), and says so once
+    if getattr(args, "format", None) in ("png", "svg", "pdf"):
+        cfg["format_asked"] = args.format
     cfg["gif_fps"] = getattr(args, "gif_fps", cfg["gif_fps"])
     cfg["static"] = bool(getattr(args, "static", False))
     cfg["normalize"] = bool(getattr(args, "normalize", False))
@@ -174,23 +177,40 @@ def _freq_config_from_args(args) -> Dict[str, Any]:
 # Rendering
 # =============================================================================
 
-def _run_engine(argv: List[str]) -> bool:
-    """False when the engine failed (it said why; the run then exits non-zero, outcome)."""
+def _run_engine(argv: List[str], quiet: bool = True) -> bool:
+    """False when the engine failed (the run then exits non-zero, outcome). ``quiet``: the engine's own
+    progress lines are kept off the screen (each figure gets one line; the mode table is printed)."""
+    import contextlib
     vib = _engine()
     argv_backup = sys.argv
-    try:
-        sys.argv = ["vibmode_viewer.py", *argv]
-        vib.main()
-    except (Exception, SystemExit) as e:  # engine sys.exit()s on --list/--all/error
-        # SystemExit(0) is the normal --list/--all exit; only note real errors.
-        if isinstance(e, SystemExit) and (e.code in (0, None)):
-            return True
-        print(f"    Error: {e}")
-        outcome.failed(Path(argv[0]).name, str(e))
+    why = None
+    with (outcome.quiet() if quiet else contextlib.nullcontext()) as kept:
+        try:
+            sys.argv = ["vibmode_viewer.py", *argv]
+            vib.main()
+        except (Exception, SystemExit) as e:  # engine sys.exit()s on --list/--all/error
+            # SystemExit(0) is the normal --list/--all exit; only note real errors.
+            if not (isinstance(e, SystemExit) and (e.code in (0, None))):
+                why = outcome.cause(kept, str(e)) if isinstance(e, SystemExit) and kept is not None else str(e)
+        finally:
+            sys.argv = argv_backup
+    if why is not None:
+        outcome.failed(Path(argv[0]).name, why)
         return False
-    finally:
-        sys.argv = argv_backup
     return True
+
+
+def _banner(page: Path, note: str) -> None:
+    """``note`` as the first thing on the saved page (a saved file travels without MACE: the note goes with it)."""
+    import html
+    import re
+    text = page.read_text(encoding="utf-8")
+    bar = ('<div role="note" style="margin:0;padding:8px 16px;border-bottom:1px solid #b45309;'
+           'box-shadow:inset 4px 0 0 #b45309;background:#fffbeb;color:#1f2937;font:14px/1.4 sans-serif">'
+           f'Note: {html.escape(note)}</div>')
+    m = re.search(r"<body[^>]*>", text, re.IGNORECASE)
+    text = text[:m.end()] + bar + text[m.end():] if m else bar + text
+    page.write_text(text, encoding="utf-8")
 
 
 def _collect_new(out_dir: Path, before: set) -> List[str]:
@@ -200,17 +220,47 @@ def _collect_new(out_dir: Path, before: set) -> List[str]:
 
 def plot_freq(files: List[str], config: Dict[str, Any], output_dir: str = ".") -> List[str]:
     """Render FREQ vibrational modes. ``list_modes`` short-circuits to the table."""
+    from mace.gui import results
+    from mace.workflow.status import plot_note
     output_files: List[str] = []
+    if config.get("format_asked") and not config.get("list_modes"):
+        print(f"  Note: --freq writes html (or --gif); --format {config['format_asked']} is for the other kinds.")
+    # each output's pages go in a folder of its name: two outputs of one name drawn into the folder -o names get
+    # their folder added (NiO_freq_A/, NiO_freq_B/; bandos_cli.figure_names, S-64)
+    from .. import bandos_cli as BC
+    named = BC.named_folder(config, output_dir)
+    renamed = {} if config.get("list_modes") else BC.figure_names(
+        "freq", [f for f in files if Path(f).is_file()], config, named, "", key=lambda p: Path(p).stem, tail="/",
+        where=output_dir)
 
     for out_file in files:
         name = Path(out_file).name
+        note = plot_note(out_file, results.ARRAY_DB)       # a nonstationary FREQ: said here and on each page
+        if note:
+            print(f"    Note: {name}: {note}")
+
+        if not Path(out_file).is_file():
+            # an output that is gone: the mode table materials.db stored (--db; the GUI's mace.gui.freq.stored)
+            from mace.gui import freq as gui_freq, results
+            got = gui_freq.stored(out_file, results.ARRAY_DB)
+            if got is None:
+                outcome.failed(name, "no such file, and no database stores its normal modes")
+            elif not config.get("list_modes"):
+                outcome.failed(name, "not here: the database stores its mode table (--list-modes), not the "
+                                     "structure the modes move")
+            else:
+                from types import SimpleNamespace
+                from ..engines.vibmode_viewer import Crystal23FreqParser
+                print(f"\n  Modes in {name} (from the database):")
+                Crystal23FreqParser.list_modes(SimpleNamespace(modes=got["modes"]))
+            continue
 
         if config.get("list_modes"):
             print(f"\n  Modes in {name}:")
-            _run_engine([out_file, "--list"])
+            _run_engine([out_file, "--list"], quiet=False)
             continue
 
-        file_out = Path(output_dir) / Path(out_file).stem
+        file_out = Path(output_dir) / (renamed.get(str(Path(out_file).resolve())) or Path(out_file).stem)
         file_out.mkdir(parents=True, exist_ok=True)
         before = {p for p in file_out.rglob("*") if p.suffix.lower() in _RENDER_EXTS}
 
@@ -225,15 +275,14 @@ def plot_freq(files: List[str], config: Dict[str, Any], output_dir: str = ".") -
             argv += ["--supercell", *[str(int(n)) for n in config["supercell"]]]
 
         if config.get("all_modes"):
-            print(f"\n  Rendering all modes: {name}")
+            what = "every mode"
             argv.append("--all")
         else:
             mode = config.get("mode") or _representative_mode(out_file)
             if mode is None:
-                print(f"    No vibrational modes found in {name}; skipping.")
-                outcome.failed(name, "no vibrational modes")
+                outcome.failed(name, "no vibrational modes found")
                 continue
-            print(f"\n  Rendering mode {mode}: {name}")
+            what = f"mode {mode}"
             argv += ["--mode", str(mode)]
             if config.get("gif"):
                 argv += ["--gif", "--gif-fps", str(config.get("gif_fps", 20))]
@@ -243,7 +292,11 @@ def plot_freq(files: List[str], config: Dict[str, Any], output_dir: str = ".") -
         _run_engine(argv)
         new = _collect_new(file_out, before)
         for p in new:
-            print(f"    Generated: {Path(p).name}")
+            if note and p.lower().endswith(".html"):
+                _banner(Path(p), note)
+            print(f"    {name}: {what} → {Path(p).name}")
+        if new:
+            BC.keep_record([str(file_out)], Path(out_file).resolve(), named)
         output_files += new
 
     return output_files

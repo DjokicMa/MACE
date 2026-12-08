@@ -396,29 +396,3 @@ class CallbackThrottler:
         
         with self.lock:
             self.last_callback_time[callback_type] = time.time()
-
-
-# Example usage in callback
-def safe_queue_callback(queue_manager, lock_manager: QueueLockManager, 
-                       throttler: CallbackThrottler):
-    """
-    Example of a safe callback with locking and throttling.
-    """
-    # Apply randomized throttling
-    throttler.throttle("queue_callback")
-    
-    # Acquire distributed lock
-    try:
-        def run_callback():
-            # Your actual callback logic here
-            queue_manager.process_completed_jobs()
-            queue_manager.submit_new_jobs()
-            
-        lock_manager.with_lock("queue_manager_main", run_callback, timeout=60)
-        
-    except TimeoutError:
-        print("Could not acquire queue lock - another instance may be running")
-        return
-    except Exception as e:
-        print(f"Error in queue callback: {e}")
-        raise

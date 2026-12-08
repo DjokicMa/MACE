@@ -38,6 +38,9 @@ class PlotKind(Enum):
     SPECTRA_RAMAN = "raman"
     ORBITALS = "orbitals"
     TRANSPORT = "transport"
+    THERMO = "thermo"
+    COOP = "coop"
+    MAP = "map"
     UNKNOWN = "unknown"
 
 
@@ -113,3 +116,19 @@ def get(kind: PlotKind) -> Optional[PlotterEntry]:
 def entries() -> List[PlotterEntry]:
     """All registered entries, in registration order."""
     return list(REGISTRY.values())
+
+
+# The result views chosen by property kind (mace.properties.registry.VIEWS, views_for) and the plot kind
+# that draws each one here: None while no plotter is registered for it (the GUI draws it alone).
+VIEW_PLOTS: "Dict[str, Optional[PlotKind]]" = {"series": None, "isotherm": None, "thermo": PlotKind.THERMO}
+
+
+def plot_kinds_for(views: Optional[List[str]]) -> List[PlotKind]:
+    """The plot kinds of ``views`` (``views_for``'s answer; None: none) that have a registered entry,
+    in the order of ``views``: the GUI and ``mace plotting`` choose through the same views."""
+    out: List[PlotKind] = []
+    for v in views or ():
+        kind = VIEW_PLOTS.get(v)
+        if kind is not None and kind in REGISTRY and kind not in out:
+            out.append(kind)
+    return out

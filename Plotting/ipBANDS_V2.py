@@ -65,6 +65,24 @@ def _labels():
     return plot_labels
 
 
+#: mace plotting's reader of a run's fermi_label (bandos_cli.fermi_label_of: path, kind -> "HOMO" for a
+#: molecule, else None), handed over when it draws with matplotlib; run as a script, the zero is E_F
+FERMI_LABEL_OF = None
+#: the fermi_label of a band file whose E_F cannot be known (CRYSTAL wrote -1.0 and no output is beside it):
+#: the axis says so and no dotted line is called E_F
+EF_UNKNOWN = "E_F not known"
+
+
+def _constants():
+    """mace/constants.py (CODATA 2018: the hartree in eV the rest of MACE converts with)."""
+    try:
+        from mace import constants
+    except ImportError:          # run as a script from Plotting/: the repository root
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from mace import constants
+    return constants
+
+
 def _fermi_level():
     """mace/utils/fermi_level.py (the Fermi level every reader of band energies takes)."""
     try:
@@ -480,16 +498,22 @@ def read_band_data(band_file, potc_dat=None, potc_out=None):
     level mace.utils.fermi_level gives (CRYSTAL's "no Fermi level" -1.0 replaced by the top of the
     occupied bands, which the vacuum scale then uses as well)."""
     maxV = 0
+    H = _constants().HARTREE_TO_EV
     fl = _fermi_level().band_fermi(band_file)
-    shift_ev = fl.shift_au * 27.2114
+    shift_ev = fl.shift_au * H
     if potc_dat and potc_out and os.path.exists(potc_dat) and os.path.exists(potc_out):
         z = []
         V = []
         EF = 0
-        with open(potc_out) as f5:
-            for line in f5:
-                if "FERMI ENERGY" in line:
-                    EF = float(line.split()[-1])
+        # the POTC run's E_F by the one Fermi reader (A8: the most precise value its output prints)
+        potc_fl = _fermi_level().output_fermi(potc_out)
+        if potc_fl.known:
+            EF = potc_fl.value_au
+        else:
+            with open(potc_out) as f5:
+                for line in f5:
+                    if "FERMI ENERGY" in line:
+                        EF = float(line.split()[-1])
         if _fermi_level().is_placeholder(EF) and fl.known:
             EF = fl.value_au
         with open(potc_dat) as f:
@@ -499,7 +523,7 @@ def read_band_data(band_file, potc_dat=None, potc_out=None):
                 else:
                     z.append(float(line.split()[0]))
                     V.append(float(line.split()[1]))
-        maxV = -(V[0] - EF) * 27.2114
+        maxV = -(V[0] - EF) * H
 
     x_labels = []
     kpoint_indices = []
@@ -520,6 +544,17 @@ def read_band_data(band_file, potc_dat=None, potc_out=None):
         i = 0
         ib = 0
         alpha_beta_counter = 0
+
+        def hartree(data):
+            """float() of the row's M band fields. A stitched row is a numpy str_
+            array: it is converted as str (faster), and only for a field float()
+            refuses again as the str_ itself, so the error names it as it always
+            did (np.str_('...') on numpy 2)."""
+            fields = data[1:M + 1]
+            try:
+                return list(map(float, fields if isinstance(fields, list) else fields.tolist()))
+            except ValueError:
+                return list(map(float, fields))
 
         l_labels = 999
         l_label = 999
@@ -557,8 +592,7 @@ def read_band_data(band_file, potc_dat=None, potc_out=None):
                 while len(data) < M + 1:
                     data = np.concatenate([data, _next_fields(fb, band_file, N, nspin)])
                 E[i] = float(data[0])
-                for j in range(0, M):
-                    BANDS[i, j] = (float(data[j + 1]) * 27.2114) + shift_ev + maxV
+                BANDS[i] = hartree(data)                    # eV below
                 i = i + 1
             if alpha_beta_counter == 1:
                 data = line.split()
@@ -568,8 +602,7 @@ def read_band_data(band_file, potc_dat=None, potc_out=None):
                 while len(data) < M + 1:
                     data = np.concatenate([data, _next_fields(fb, band_file, N, nspin)])
                 Ebeta[ib] = float(data[0])
-                for j in range(0, M):
-                    BANDSbeta[ib, j] = (float(data[j + 1]) * 27.2114) + shift_ev + maxV
+                BANDSbeta[ib] = hartree(data)               # eV below
                 ib = ib + 1
             if alpha_beta_counter == 2:
                 break
@@ -583,6 +616,13 @@ def read_band_data(band_file, potc_dat=None, potc_out=None):
         raise ValueError(
             f"{os.path.basename(band_file)} is truncated: {got} of {want} k points "
             f"(NKPT {N}, NSPIN {nspin or 1} in its header); copy the whole file again")
+
+    # Hartree to eV (CODATA 2018, mace.constants) in the order each value always took,
+    # ((E * H) + shift_ev) + maxV, silent on overflow as Python floats are; the rows
+    # never read stay 0.0 (the beta bands of a closed-shell run)
+    with np.errstate(all="ignore"):
+        BANDS[:i] = ((BANDS[:i] * H) + shift_ev) + maxV
+        BANDSbeta[:ib] = ((BANDSbeta[:ib] * H) + shift_ev) + maxV
 
     return (
         E,
@@ -626,34 +666,47 @@ def apply_fermi_shift(BANDS, BANDSbeta, shift):
     return BANDS - shift, (BANDSbeta - shift if np.any(BANDSbeta != 0) else BANDSbeta)
 
 
-def energy_axis_label(vacuum, shift=0.0):
+def energy_axis_label(vacuum, shift=0.0, label=None):
     """The energy axis title, as the plotly figures' and the GUI's (plot_labels.energy_title) in
-    mathtext: E − E_F (eV), the vacuum scale, or either with a Fermi shift, E − (E_F + 0.50 eV) (eV)."""
+    mathtext: E − E_F (eV), the vacuum scale, or either with a Fermi shift, E − (E_F + 0.50 eV) (eV);
+    ``label`` "HOMO" (a molecule's fermi_label): E − HOMO; EF_UNKNOWN: "Energy (eV), E_F not known"."""
     L = _labels()
-    return L.mathtext(L.with_unit(L.energy_title("vacuum" if vacuum else "fermi", shift), "eV"))
+    if label == EF_UNKNOWN:
+        return L.mathtext("Energy (eV), E<sub>F</sub> not known")
+    return L.mathtext(L.with_unit(L.energy_title("vacuum" if vacuum else "fermi", shift, label), "eV"))
 
 
-def fermi_legend_label(shift=0.0):
-    """The dotted Fermi line's legend entry: E_F, or E_F + 0.50 eV with the Fermi shift (plot_labels.fermi_key)."""
+def fermi_legend_label(shift=0.0, label=None):
+    """The dotted Fermi line's legend entry: E_F, or E_F + 0.50 eV with the Fermi shift (plot_labels.fermi_key);
+    a molecule's (``label`` "HOMO") HOMO."""
     L = _labels()
-    return L.mathtext(L.fermi_key(shift))
+    return L.mathtext(L.fermi_key(shift, label))
 
 
 def spin_state(BANDS, BANDSbeta, tol=SPIN_IDENTICAL_EV):
     """("closed" | "identical" | "polarized", largest |alpha - beta| in eV).
 
-    "closed": no beta block, or one equal to alpha (CRYSTAL writes both blocks
-    for a closed-shell run); "identical": a spin-polarized run whose beta bands
-    match alpha within ``tol`` (non-magnetic); "polarized": they differ.
+    "closed": no beta block read (a run without spin: CRYSTAL writes one block,
+    NSPIN 1); "identical": a spin-polarized run (two blocks) whose beta bands
+    match alpha within ``tol``, bit-equal included (non-magnetic); "polarized":
+    they differ.
     """
     a = np.asarray(BANDS, dtype=float)
     b = np.asarray(BANDSbeta, dtype=float)
     if b.size == 0 or not np.any(b != 0) or a.shape != b.shape:
         return "closed", 0.0
     diff = float(np.max(np.abs(a - b))) if a.size else 0.0
-    if diff == 0.0:
-        return "closed", 0.0
     return ("identical" if diff <= tol else "polarized"), diff
+
+
+def spin_line(state, diff):
+    """What mace plotting --band says of a spin-polarized run drawn as one set (spin_state's
+    "identical"), else None."""
+    if state != "identical":
+        return None
+    if diff == 0.0:
+        return "Spin up and down are identical (non-magnetic): one set drawn"
+    return f"Spin up and down agree within {diff * 1000:.1f} meV (non-magnetic): one set drawn"
 
 
 def _label_width_in(label, fontsize):
@@ -686,10 +739,7 @@ def stagger_tick_labels(positions, labels, x0, x1, axis_width_in, fontsize=12):
 
 
 def _band_path_module():
-    d3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Crystal_d3")
-    if d3 not in sys.path:
-        sys.path.insert(0, d3)
-    import d3_band_path
+    from mace.codes.crystal.d3 import d3_band_path
     return d3_band_path
 
 
@@ -960,12 +1010,14 @@ def plot_bands_with_gaps(
     spin_dash=None,
     band_color=None,
     band_style=None,
+    fermi_label=None,
 ):
     """Plot band structure with visual gaps at discontinuities and transparency support.
     ``fermi_shift``: the bands are already moved by it (apply_fermi_shift); it
     names the reference in the axis title and the legend. ``style``: the plot
     preset (presets.py: default, publication, presentation, grayscale,
-    colorblind); ``spin_dash``: spin down's line style (dash, dot, dashdot, solid)."""
+    colorblind); ``spin_dash``: spin down's line style (dash, dot, dashdot, solid). ``fermi_label``:
+    "HOMO" names a molecule's zero (the axis and the dotted line), else E_F."""
 
     P = _presets()
     preset = P.get(style, "band")
@@ -993,7 +1045,7 @@ def plot_bands_with_gaps(
     spin, spin_diff = spin_state(BANDS, BANDSbeta)
     overlay = False
     if spin == "identical":
-        print(f"  Spin up and down agree within {spin_diff * 1000:.1f} meV (non-magnetic): one set drawn")
+        print(f"  {spin_line(spin, spin_diff)}")
     if spin != "polarized":
         # not spin-polarized: one set of bands in the Band style's color, as the GUI draws it (plotly_bands.look_parts):
         # single the pair's first color (or --band-color), overlay the first color with the second dashed on top,
@@ -1215,13 +1267,14 @@ def plot_bands_with_gaps(
             label="spin down (β)",
         )
 
-    # Fermi level (always opaque): dotted, as in the DOS and the GUI (dashed reads as spin down)
-    fermi_line = ax.axhline(
+    # Fermi level (always opaque): dotted, as in the DOS and the GUI (dashed reads as spin down); none
+    # where E_F is not known (the zero is then the file's own, not E_F)
+    fermi_line = None if fermi_label == EF_UNKNOWN else ax.axhline(
         maxV,
         color=FERMI_COLOR,
         linestyle=P.mpl_dash("dot"),
         lw=1.4,
-        label=fermi_legend_label(fermi_shift),
+        label=fermi_legend_label(fermi_shift, fermi_label),
         zorder=100,
     )
 
@@ -1282,7 +1335,7 @@ def plot_bands_with_gaps(
         ax.grid(False, axis="y")
     ax.set_axisbelow(True)
 
-    ax.set_ylabel(energy_axis_label(has_potc, fermi_shift), fontsize=label_pt)
+    ax.set_ylabel(energy_axis_label(has_potc, fermi_shift, fermi_label), fontsize=label_pt)
 
     # no x-axis title (the GUI's): the k labels name the axis, with one or two rows of them
 
@@ -1296,18 +1349,21 @@ def plot_bands_with_gaps(
     if spin == "polarized":
         handles += [dummy_line_up[0], dummy_line_down[0]]
         names += ["spin up (α)", "spin down (β)"]
+    if fermi_line is not None:
+        handles, names = handles + [fermi_line], names + [fermi_legend_label(fermi_shift, fermi_label)]
     legend = legend_outside(
         fig,
         ax,
-        handles + [fermi_line],
-        names + [fermi_legend_label(fermi_shift)],
+        handles,
+        names,
         frameon=True,
         fontsize=max(8, tick_pt - 1),
         ncol=1,
-    )
-    legend.get_frame().set_facecolor("white")
-    legend.get_frame().set_edgecolor("black")
-    legend.get_frame().set_alpha(0.9)
+    ) if handles else None
+    if legend is not None:
+        legend.get_frame().set_facecolor("white")
+        legend.get_frame().set_edgecolor("black")
+        legend.get_frame().set_alpha(0.9)
 
     # Save
     suffix = ""
@@ -1350,6 +1406,8 @@ def ipBANDS(band_file, material, associated_files, args, output_dir):
     file4, file5, has_potc = energy_reference(getattr(args, "energy_reference", "auto"),
                                               associated_files.get("potc_dat"), associated_files.get("potc_out"))
     fermi_shift = float(getattr(args, "fermi_shift", 0.0) or 0.0)
+    # a molecule's zero is its HOMO: mace plotting hands its reader over (FERMI_LABEL_OF), as the plotly path's payload says
+    fermi_label = getattr(args, "fermi_label", None) or (FERMI_LABEL_OF(band_file, "band") if FERMI_LABEL_OF else None)
 
     all_labels, segments_labels, clean_labels = None, None, None
     if file3 and os.path.exists(file3):
@@ -1368,6 +1426,8 @@ def ipBANDS(band_file, material, associated_files, args, output_dir):
     _fl = _fermi_level().band_fermi(band_file)
     if _fl.note:
         print(f"  {os.path.basename(band_file)}: {_fl.note}")
+    if not _fl.known and not has_potc:      # no E_F: the figure does not call its zero E_F
+        fermi_label = EF_UNKNOWN
     BANDS, BANDSbeta = apply_fermi_shift(BANDS, BANDSbeta, fermi_shift)
 
     print(f"  Data shape: {E.shape[0]} k-points, {BANDS.shape[1]} bands")
@@ -1397,7 +1457,8 @@ def ipBANDS(band_file, material, associated_files, args, output_dir):
                              spin_up_color=args.spin_up_color, spin_down_color=args.spin_down_color,
                              band_color=getattr(args, "band_color", None), band_style=getattr(args, "band_style", None),
                              auto_width=args.auto_width, formats=args.formats, fermi_shift=fermi_shift,
-                             style=getattr(args, "style", "default"), spin_dash=getattr(args, "spin_style", None))
+                             style=getattr(args, "style", "default"), spin_dash=getattr(args, "spin_style", None),
+                             fermi_label=fermi_label)
         return
 
     selected_indices = None
@@ -1458,6 +1519,7 @@ def ipBANDS(band_file, material, associated_files, args, output_dir):
         fermi_shift=fermi_shift,
         style=getattr(args, "style", "default"),
         spin_dash=getattr(args, "spin_style", None),
+        fermi_label=fermi_label,
     )
 
 

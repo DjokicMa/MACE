@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from importlib import import_module
 
-AREAS = ("files", "structure", "setup", "jobs", "results")
+AREAS = ("files", "structure", "setup", "codes", "jobs", "results", "magnetic", "install")
 
 
 def register_all(reg) -> None:

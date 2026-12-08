@@ -24,6 +24,25 @@ import re
 from collections import Counter
 from typing import Dict, List, Optional, Sequence, Tuple
 
+# CRYSTAL's Fortran number tokens (mace/codes/crystal/numbers.py, standard
+# library only). Where the mace package cannot be imported it is the flat copy
+# copy_dependencies writes as crystal_numbers.py (never numbers.py, which would
+# hide the standard library's numbers), or the repo file loaded by path.
+try:
+    from mace.codes.crystal.numbers import fortran_float
+except ImportError:
+    try:
+        from crystal_numbers import fortran_float  # copied flat by copy_dependencies
+    except ImportError:
+        import importlib.util as _ilu
+        from pathlib import Path as _Path
+        _spec = _ilu.spec_from_file_location(
+            "_mace_crystal_numbers",
+            _Path(__file__).resolve().parent.parent / "codes" / "crystal" / "numbers.py")
+        _numbers = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_numbers)
+        fortran_float = _numbers.fortran_float
+
 # Cordero et al. 2008 covalent radii (A), H-Rn; C is the sp3 value, Mn/Fe/Co
 # the low-spin ones (as in ase.data.covalent_radii).
 COVALENT_RADII = {
@@ -620,7 +639,8 @@ def final_structure(text: str) -> Optional[dict]:
                 break
             continue
         try:
-            vals = [float(m.group(k)) for k in (3, 4, 5)]
+            # CRYSTAL prints a three-digit exponent without the E (-3.27-101)
+            vals = [fortran_float(m.group(k)) for k in (3, 4, 5)]
         except ValueError:
             return None
         zs.append(int(m.group(1)))

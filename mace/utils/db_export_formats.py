@@ -68,7 +68,16 @@ class ExportFormatter:
         if format not in self.supported_formats:
             raise ValueError(f"Unsupported format: {format}. Choose from {self.supported_formats}")
 
-        # Filter data if needed
+        # One metadata column: a material's record carries its metadata as
+        # JSON text (metadata_json) and, from both routes, the same dict again
+        # ('metadata'), which is left out (S-37)
+        if data:
+            data = [{k: v for k, v in r.items() if k != 'metadata' or 'metadata_json' not in r}
+                    for r in data]
+
+        # Filter data if needed (the LaTeX table keeps its own columns and
+        # adds the named ones after them)
+        full = data
         if properties_filter and data:
             data = self._filter_properties(data, properties_filter)
 
@@ -79,17 +88,53 @@ class ExportFormatter:
         if format == 'excel':
             return self._excel_bytes(data, metadata)
         buf = io.StringIO(newline='')
-        ok = {'csv': lambda: self._write_csv(data, buf),
-              'json': lambda: self._write_json(data, buf, metadata),
-              'latex': lambda: self._write_latex(data, buf, metadata),
+        ok = {'csv': lambda: self._write_csv(self._ordered(data), buf),
+              'json': lambda: self._write_json(self._ordered(data), buf, metadata),
+              'latex': lambda: self._write_latex(full if properties_filter else data, buf, metadata,
+                                                 properties_filter),
               'html': lambda: self._write_html(data, buf, metadata)}[format]()
         return buf.getvalue().encode('utf-8') if ok else None
 
+    LEAD_COLUMNS = ('material_id', 'formula', 'dimensionality')
+    LAST_COLUMNS = ('metadata_json',)
+
+    @staticmethod
+    def _property_rank() -> Dict[str, int]:
+        """Each property key -> its category's place in the inventory's order
+        (property_keys.CATEGORIES; a category outside it after them)."""
+        from mace.properties import inventory
+        from mace.utils.property_keys import CATEGORIES
+        return {r['name']: (CATEGORIES.index(r['category']) if r['category'] in CATEGORIES else len(CATEGORIES))
+                for r in inventory.everything()}
+
+    def _column_order(self, data: List[Dict]) -> List[str]:
+        """The export's column order (S-37): the material id, formula and
+        dimensionality; the property columns by category, then by name; the
+        material's other columns as they come; metadata_json last."""
+        keys = list(dict.fromkeys(k for r in data for k in r))
+        rank = self._property_rank()
+        lead = [k for k in self.LEAD_COLUMNS if k in keys]
+        last = [k for k in self.LAST_COLUMNS if k in keys]
+        rest = [k for k in keys if k not in lead and k not in last]
+        props = sorted((k for k in rest if k in rank), key=lambda k: (rank[k], k))
+        return lead + props + [k for k in rest if k not in rank] + last
+
+    def _ordered(self, data: List[Dict]) -> List[Dict]:
+        """The records with their keys in the export's column order."""
+        if not data:
+            return data
+        order = self._column_order(data)
+        return [{k: r[k] for k in order if k in r} for r in data]
+
     def _filter_properties(self, data: List[Dict], properties: List[str]) -> List[Dict]:
         """Filter data to include only specified properties (a name renamed
-        in 1.1.6 by its current name, the column the export writes)."""
+        in 1.1.6 by its current name, the column the export writes); the
+        method column stays with them (where the values came from)."""
+        from mace.utils.db_export_values import METHOD_COLUMN
         from mace.utils.property_keys import canonical
         properties = {canonical(p) for p in properties}
+        if any(k in properties for record in data for k in record):
+            properties.add(METHOD_COLUMN)
         filtered = []
         for record in data:
             filtered_record = {}
@@ -119,11 +164,8 @@ class ExportFormatter:
             return False
             
         
-        # Get all unique keys
-        all_keys = set()
-        for record in data:
-            all_keys.update(record.keys())
-        fieldnames = sorted(all_keys)
+        # Every key, in the export's column order
+        fieldnames = self._column_order(data)
         
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -223,26 +265,63 @@ class ExportFormatter:
         wb.save(out)
         return out.getvalue()
         
-    def _write_latex(self, data: List[Dict], f, metadata: Dict = None) -> bool:
-        """Export to LaTeX table format."""
+    def _write_latex(self, data: List[Dict], f, metadata: Dict = None,
+                     properties: List[str] = None) -> bool:
+        """Export to LaTeX table format (``properties``: the columns
+        --include-property names, after the table's own)."""
         if not data:
             return False
             
         
         # Select key columns for LaTeX table (too many columns don't work well).
-        # Use the canonical property name 'total_energy_au' (the extractor/DB never
-        # emit a bare 'total_energy', so it was always silently dropped here).
-        key_columns = ['material_id', 'formula', 'space_group', 'band_gap',
-                      'total_energy_au', 'optimization_converged']
-        
+        # The energy is the final one (mace.properties.headline, ruling A1: the
+        # corrected total where the method has one), with the plain total beside
+        # it, labeled as such.
+        from mace.properties import headline
+        from mace.properties.display import describe, unit_text
+        final, plain = '@final_energy', '@plain_energy'
+        energies = {id(r): (headline.final_energy(r)[0], headline.plain_energy(r)) for r in data}
+        key_columns = ['material_id', 'formula', 'space_group', 'band_gap', final, plain,
+                       'optimization_converged']
+
         # Filter to available columns
         available_columns = []
         if data:
             first_record = data[0]
             for col in key_columns:
-                if col in first_record:
+                if col == final:
+                    if any(e[0] is not None for e in energies.values()):
+                        available_columns.append(col)
+                elif col == plain:
+                    if any(e[1] is not None for e in energies.values()):
+                        available_columns.append(col)
+                elif col in first_record:
                     available_columns.append(col)
-                    
+        if properties:
+            from mace.utils.property_keys import canonical
+            for col in dict.fromkeys(canonical(p) for p in properties):
+                if col not in available_columns and any(col in r for r in data):
+                    available_columns.append(col)
+        labels = {headline.final_label(r) for r in data if headline.final_energy(r)[1] == headline.CORRECTED}
+        names = {'material_id': 'Material', 'formula': 'Formula', 'space_group': 'Space group',
+                 final: (labels.pop() if len(labels) == 1 else 'Final energy' if not labels else
+                         'Final energy (corrections included where the method has them)') + ' (Ha)',
+                 plain: f'Total energy, {headline.PLAIN_LABEL} (Ha)'}
+
+        def header(col):
+            if col in names:
+                return names[col]
+            d = describe(col)
+            unit = unit_text(d['unit'])
+            return d['label_plain'] + (f' ({unit})' if unit else '')
+
+        def cell(record, col):
+            if col == final:
+                return energies[id(record)][0]
+            if col == plain:
+                return energies[id(record)][1]
+            return record.get(col, '')
+
         if not available_columns:
             # Fallback to first 6 columns
             available_columns = list(data[0].keys())[:6]
@@ -266,8 +345,7 @@ class ExportFormatter:
         f.write("\\hline\n")
 
         # Header row
-        headers = [self._latex_escape(col.replace('_', ' ').title()) 
-                  for col in available_columns]
+        headers = [self._latex_escape(header(col)) for col in available_columns]
         f.write(" & ".join(headers) + " \\\\\n")
         f.write("\\hline\\hline\n")
 
@@ -275,7 +353,8 @@ class ExportFormatter:
         for record in data[:50]:  # Limit to 50 rows for LaTeX
             row_data = []
             for col in available_columns:
-                value = record.get(col, '')
+                value = cell(record, col)
+                value = '' if value is None else value
                 # Format numeric values
                 if isinstance(value, float):
                     value = f"{value:.4f}"

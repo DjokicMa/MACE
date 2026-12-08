@@ -12,12 +12,12 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-EPILOG = """examples:
-  mace mcp                              serve the current folder (an MCP client starts this)
-  mace mcp --root ~/calcs --read-only   only reading tools, inside ~/calcs
-  mace mcp --list-tools                 the tools and what each one does
-  mace mcp --config --root ~/calcs      the JSON block to add to an MCP client's server list
-  mace mcp --check                      start the server in-process and list its tools (a self-test)
+EPILOG = """Examples:
+  mace mcp                             serve this folder (a client starts it)
+  mace mcp --root ~/calcs --read-only  only the reading tools, inside ~/calcs
+  mace mcp --list-tools                the tools and what each one does
+  mace mcp --config --root ~/calcs     the block for a client's server list
+  mace mcp --check                     start the server here and list its tools
 
 Tools that submit or cancel jobs, or replace files, do nothing until the client
 calls them again with "confirm": true. Paths stay inside --root.
@@ -25,10 +25,9 @@ Guide: docs/mcp.md"""
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="mace mcp", formatter_class=argparse.RawDescriptionHelpFormatter,
-                                description="Serve MACE's tools (structures, decks, jobs, outputs, materials.db) "
-                                            "to an MCP client over stdin/stdout (JSON-RPC 2.0).",
-                                epilog=EPILOG, allow_abbrev=False)
+    from mace.utils import helpfmt
+    p = helpfmt.parser("mcp", "Serve MACE's tools (structures, decks, jobs, outputs, materials.db) to an MCP "
+                              "client over stdin/stdout (JSON-RPC 2.0).", EPILOG, allow_abbrev=False)
     p.add_argument("--root", metavar="DIR", default=None,
                    help="the folder the tools work in; paths outside it are refused (default: the current folder)")
     p.add_argument("--read-only", action="store_true",
@@ -116,7 +115,18 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def _print_tools(disp) -> None:
+    """The tools by group, one row each: the name, its description's first sentence and its flags. On a terminal
+    the rows are wrapped to its width less one column, a description's continuation lines at the description's
+    column (``mace.utils.ui.wrap``); piped, each row is one line. The origin tag is only on a site's plugins."""
+    from mace.utils import ui
+    cols = ui._terminal_columns(sys.stdout)
+
+    def fit(text: str, at: int) -> str:
+        return text if cols is None else ui.wrap(text, at, width=cols - 1)
+
     rows = disp.registry.tools(read_only=disp.config.read_only)
+    site = set(disp.registry.site)
+    width = max(22, 2 + max(len(x.name) for x in rows))
     groups = {}
     for t in rows:
         groups.setdefault(t.group, []).append(t)
@@ -130,13 +140,14 @@ def _print_tools(disp) -> None:
                 flags.append("needs confirm")
             elif t.confirm == "on_overwrite":
                 flags.append("confirm to replace")
-            if t.origin != "mace":
+            if t.name in site:
                 flags.append(t.origin)
             first = t.description.split(". ")[0].rstrip(".")
-            print(f"  {t.name:<22}{first}" + (f"  [{', '.join(flags)}]" if flags else ""))
+            print(f"  {t.name:<{width}}" + fit(first + (f"  [{', '.join(flags)}]" if flags else ""), 2 + width))
     for name, why in disp.registry.skipped:
-        print(f"not loaded: {name} - {why}")
-    print(f"\n{len(rows)} tools; resources: mace://templates/d12/*, mace://templates/d3/*, mace://docs/mcp")
+        print(fit(f"not loaded: {name} - {why}", 4))
+    print("\n" + fit(f"{len(rows)} tools; resources: mace://templates/d12/*, mace://templates/d3/*, "
+                     "mace://docs/mcp", 0))
 
 
 def _check(disp, args) -> int:
@@ -156,8 +167,14 @@ def _check(disp, args) -> int:
     try:
         sdk.load()
         print(f"transport: mcp package {sdk.version() or '?'} (auto), built-in available")
-    except sdk.SdkUnavailable:
-        print("transport: built-in (the mcp package is not installed; it is optional)")
+    except sdk.SdkUnavailable as exc:
+        if args.transport == "sdk":
+            # serving with --transport sdk stops here too (exit 1): the check says why
+            why = "the mcp package is not installed" if sdk.version() is None else str(exc)
+            print(f"transport: sdk: {why} (pip install mcp, or --transport builtin)")
+            ok = False
+        else:
+            print("transport: built-in (the mcp package is not installed; it is optional)")
     for name, why in disp.registry.skipped:
         print(f"not loaded: {name} - {why}")
     print("ok" if ok else "FAILED")

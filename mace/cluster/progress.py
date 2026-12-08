@@ -105,11 +105,16 @@ TENSOR_HIGH_RATIO = 1.0              # IR/Raman tensors: <= 0.72 x the CPHF stag
 # DOSS from NEWK, POT3 from ECH3, BOLTZTRA (SMAT + TDF + BOLTZTRA) from NEWK. Wide, so "rough".
 PROP_RATIOS = {"DOSS": ("NEWK", 0.011, 1.45), "POT3": ("ECH3", 0.009, 0.27), "BOLTZTRA": ("NEWK", 26.0, 57.0)}
 PROP_BLOCKS = ("NEWK", "BAND", "DOSS", "ECH3", "POT3", "BOLTZTRA", "ECHG", "POTM", "EMDLDM", "SPOLBP", "PROF",
-               "PPAN", "PATO", "ANBD", "BWIDTH", "CLAS", "POLI", "XFAC", "DIEL", "TOPO", "ORBITALS")
+               "PPAN", "PATO", "ANBD", "BWIDTH", "CLAS", "POLI", "XFAC", "XRDSPEC", "DIEL", "TOPO", "ORBITALS", "COOP",
+               "COHP", "POLARI")
 PROP_WORDS = {"NEWK": "Wave function at new k points (NEWK)", "BAND": "Band structure (BAND)",
               "DOSS": "Density of states (DOSS)", "ECH3": "Charge density cube (ECH3)",
               "POT3": "Electrostatic potential cube (POT3)", "BOLTZTRA": "Transport (BOLTZTRA)",
-              "ORBITALS": "Orbitals as Molden files (ORBITALS)"}
+              "ORBITALS": "Orbitals as Molden files (ORBITALS)",
+              "COOP": "Overlap populations (COOP)", "COHP": "Hamiltonian populations (COHP)",
+              "XFAC": "X-ray structure factors (XFAC)", "XRDSPEC": "CRYSTAL's XRD table (XRDSPEC)",
+              "POLARI": "Berry phase data for SPOLBP (POLARI)",
+              "SPOLBP": "Spontaneous polarization (SPOLBP)"}
 # EOS, ELASTCON, ANHARM (1.1.6): no run of these in the corpus or on HPCC, so the counts follow the
 # CRYSTAL23 manual's defaults and every range is "rough": EOS 6 volumes (RANGE, p.284), ELASTCON 3
 # points per strain incl. the unstrained one (NUMDERIV, p.290; the strains come from CRYSTAL's symmetry
@@ -1777,7 +1782,7 @@ def multi_levels(kind: str, deck_text: str, lines: Sequence[str], ended: Optiona
 def properties_plan(deck_text: str, text: str) -> List[str]:
     """The blocks a properties run asks for, in the deck's order (its .d3);
     without a deck, what the output shows it is (DOSS: NEWK + DOSS; BAND;
-    ECH3 + POT3; BOLTZTRA: NEWK + BOLTZTRA; ORBITALS: NEWK + ORBITALS)."""
+    ECH3 + POT3; BOLTZTRA: NEWK + BOLTZTRA; ORBITALS: NEWK + ORBITALS; COOP: NEWK + COOP + COHP)."""
     plan: List[str] = []
     for line in (deck_text or "").splitlines():
         w = line.strip().upper().split()
@@ -1790,6 +1795,16 @@ def properties_plan(deck_text: str, text: str) -> List[str]:
         return ["NEWK", "BOLTZTRA"]
     if cd.is_orbitals_output(text):
         return ["NEWK", "ORBITALS"]
+    from mace.codes.crystal.detect import is_coop_output
+    if is_coop_output(text):          # before DOSS: a COOP/COHP run prints DOSS's banner too
+        return ["NEWK", "COOP", "COHP"]
+    from mace.codes.crystal.detect import is_polari_output, is_spolbp_output, is_xfac_output
+    if is_xfac_output(text):
+        return ["XFAC"]
+    if is_polari_output(text):
+        return ["NEWK", "POLARI"]
+    if is_spolbp_output(text):
+        return ["SPOLBP"]
     if cd.is_doss_output(text):
         return ["NEWK", "DOSS"]
     if cd.is_charge_potential_output(text):
@@ -1852,18 +1867,6 @@ def properties_levels(lines: Sequence[str], text: str, deck_text: str, ended: Op
 
 
 # ------------------------------------------------------------------ walltime risk
-def risk_level(elapsed_s: Optional[float], limit_s: Optional[float], low_s: Optional[float],
-               high_s: Optional[float]) -> Optional[str]:
-    if elapsed_s is None or not limit_s or high_s is None:
-        return None
-    remaining = limit_s - elapsed_s
-    if low_s is not None and low_s > remaining:
-        return "likely to exceed"
-    if elapsed_s + high_s >= 0.8 * limit_s:
-        return "tight"
-    return "ok"
-
-
 TIGHT_FACTOR = 0.8
 
 
@@ -2014,6 +2017,102 @@ def mode_of(text: str) -> str:
     return "unknown"
 
 
+# mode_of's existence tests ("does P match somewhere in the text"), for _mode_cached: (name,
+# test(cd, text), the characters it looks at or None for all). No pattern matches across a
+# newline and read_text returns complete lines, so a test that held over a prefix holds over
+# every longer text, and a test that did not need only scan the characters added since. Each
+# guard substring is part of its regex's line, so a guard and its regex hold over the same
+# regions. The mode itself is not cached: a CPHF run reads scf until its CPKS banner, an EOS
+# run becomes qha when its FREQ lines arrive.
+_MODE_ATOMS = (
+    ("elastic", lambda cd, s: "ELASTIC CALCULATION" in s and cd._ELASTIC_OUTPUT_LINE.search(s) is not None, None),
+    ("eos", lambda cd, s: "EQUATION OF STATE CALCULATION" in s and cd._EOS_OUTPUT_LINE.search(s) is not None, None),
+    ("freq", lambda cd, s: cd.is_frequency_output(s), None),
+    ("opt", lambda cd, s: cd._OPT_OUTPUT_LINE.search(s) is not None, None),
+    ("cphf", lambda cd, s: ("COUPLED-PERTURBED" in s or "POLARIZABILITY (ALPHA)" in s)
+        and cd._CPHF_OUTPUT_LINE.search(s) is not None, None),
+    # prefilter: both alternatives of _BAND_OUTPUT_LINE hold "BAND" literally ("* BAND STRUCTURE *", "TTT... BAND")
+    ("band", lambda cd, s: "BAND" in s and cd.is_band_output(s), None),
+    ("doss", lambda cd, s: cd.is_doss_output(s), None),
+    ("transport", lambda cd, s: cd.is_transport_output(s), None),     # its phrases, then BOLTZTRA, then the line
+    ("chgpot", lambda cd, s: cd.is_charge_potential_output(s), None),
+    ("props_header", lambda cd, s: "CRYSTAL - PROPERTIES - TYPE OF CALCULATION" in s, 400_000),
+    ("scf_words", lambda cd, s: "CYC " in s or "TOTAL ENERGY" in s or "SCF" in s, None),
+)
+
+
+def _mode_from_atoms(get) -> str:
+    """mode_of over the tests' values, asked through ``get(name)`` in mode_of's order, and only
+    those mode_of evaluates."""
+    if get("elastic"):
+        return MECHANICS_MODES["ELASTIC"]
+    if get("eos"):
+        return MECHANICS_MODES["QHA" if get("freq") else "EOS"]
+    if get("freq"):
+        return "freq"
+    if get("opt"):                      # not elastic, EOS or QHA: already ruled out above
+        return "opt"
+    if get("cphf"):                     # not FREQ, mechanics or OPT: is_cphf_output's exclusions
+        return "cphf"
+    if get("band") or get("doss") or get("transport") or get("chgpot") or get("props_header"):
+        return "properties"
+    if get("scf_words"):
+        return "scf"
+    return "unknown"
+
+
+_MODE_CACHE: "OrderedDict[tuple, Dict[str, Any]]" = OrderedDict()
+MODE_CACHE_SIZE = 64
+_MODE_CACHE_LOCK = threading.Lock()
+
+
+def _mode_cached(out_path, text: str, token) -> str:
+    """mode_of(text) for the text read_text gave with ``token``, scanning only what the file
+    gained since the last call for the same path and inode. The earlier text must still be the
+    start of this one, compared by digest (a rewrite in place, a rerun with ``>`` or a reused
+    inode starts again)."""
+    if not text or not text.endswith("\n"):
+        return mode_of(text)
+    try:
+        ino = int(str(token).split(":", 1)[0])
+    except ValueError:
+        return mode_of(text)
+    import hashlib
+    from mace.utils import calc_detection as cd
+    key = (str(out_path), ino)
+    with _MODE_CACHE_LOCK:              # the GUI server reads jobs from several threads
+        old = _MODE_CACHE.get(key)
+    atoms: Dict[str, Tuple[bool, int]] = {}
+    digest = hashlib.blake2b()
+    if old is not None and len(text) >= old["length"]:
+        digest.update(text[:old["length"]].encode("utf-8", "surrogatepass"))
+        if digest.digest() == old["digest"]:
+            atoms = dict(old["atoms"])
+            digest.update(text[old["length"]:].encode("utf-8", "surrogatepass"))
+        else:
+            digest = hashlib.blake2b(text.encode("utf-8", "surrogatepass"))
+    else:
+        digest.update(text.encode("utf-8", "surrogatepass"))
+    tests = {name: (test, limit) for name, test, limit in _MODE_ATOMS}
+
+    def get(name):
+        hit, done = atoms.get(name, (False, 0))
+        test, limit = tests[name]
+        end = len(text) if limit is None else min(len(text), limit)
+        if not hit and done < end:
+            hit = bool(test(cd, text if done == 0 and end == len(text) else text[done:end]))
+            atoms[name] = (hit, end)
+        return hit
+
+    mode = _mode_from_atoms(get)
+    with _MODE_CACHE_LOCK:
+        _MODE_CACHE[key] = {"length": len(text), "digest": digest.digest(), "atoms": atoms}
+        _MODE_CACHE.move_to_end(key)
+        while len(_MODE_CACHE) > MODE_CACHE_SIZE:
+            _MODE_CACHE.popitem(last=False)
+    return mode
+
+
 def ended_state(path: Path) -> Optional[str]:
     """CRYSTAL's end marker through completion_checker: None while running."""
     from mace.completion_checker import categorize_output_file
@@ -2069,7 +2168,7 @@ def _progress(out_path: Path, scratch_dir=None, job: Optional[Dict[str, Any]] = 
     import time as _time
     text, snap = read_text(out_path)
     lines = text.splitlines()
-    mode = mode_of(text)
+    mode = _mode_cached(out_path, text, snap.get("token"))
     ended = ended_state(out_path) if text else None
     deck = out_path.with_suffix(".d12")
     deck_text = ""

@@ -80,8 +80,7 @@ def _jobs(files: List[str], quantity: Optional[str]):
         try:
             stem, own = T.split_name(p)
         except T.TransportError as e:
-            print(f"  {e}")
-            outcome.failed(p.name, "not a BOLTZTRA .dat file")
+            outcome.failed(p.name, str(e))
             continue
         key = (str(p.parent.resolve()), stem, quantity or own)
         if key in seen:
@@ -97,12 +96,12 @@ def plot_transport(files: List[str], config: Dict[str, Any], output_dir: Optiona
     out: List[str] = []
     for path, q in _jobs(files, config.get("quantity")):
         try:
-            from mace.utils import transport_mesh
-            data = transport_mesh.add_note(T.quantity_data(path, q, config.get("kappa_lattice"), config.get("tau_fs")),
-                                           path)
+            from mace.gui import results
+            # a run whose files are gone: the arrays materials.db stored (--db; results.transport_data, the GUI's)
+            data = results.transport_data(path, q, config.get("kappa_lattice"), config.get("tau_fs"))
             curves = T.traces(data, config.get("component"), config.get("temperature"), config.get("x") or "mu")
-        except (T.TransportError, Z.KappaLatticeError) as e:
-            print(f"\n  {path.name}: {e}")
+        except (T.TransportError, Z.KappaLatticeError, OSError) as e:
+            # a missing or unreadable file: one line ("no such file"), as every other figure says it
             outcome.failed(path.name, str(e))
             continue
         dest = Path(output_dir) if output_dir else path.parent
@@ -135,7 +134,7 @@ def _suffix(data: Dict[str, Any], config: Dict[str, Any]) -> str:
 
 
 def _summary(data: Dict[str, Any]) -> List[str]:
-    lines = []
+    lines = ["from the database (the run's files are not here)"] if data.get("source") == "database" else []
     if data.get("tau_fs") is not None:
         lines.append(f"τ = {data['tau_fs']:g} fs ({data['tau_source']})")
     if data["quantity"] == "zt":
@@ -153,8 +152,55 @@ def _summary(data: Dict[str, Any]) -> List[str]:
     return lines
 
 
+def _same(a: List[Any], b: List[Any], tol: float) -> bool:
+    """Two curves drawn on one another: a gap where the other has one, and the values within ``tol`` at all but
+    1 % of the points (a step of the curve one grid point apart)."""
+    if len(a) != len(b):
+        return False
+    off = 0
+    for u, v in zip(a, b):
+        if (u is None) != (v is None):
+            return False
+        if u is not None and abs(u - v) > tol:
+            off += 1
+    return off <= 0.01 * len(a)
+
+
+def _joined(a: str, b: str) -> str:
+    """One legend entry for two coinciding curves: "xx, p-type" and "yy, p-type" -> "xx = yy, p-type"."""
+    ha, _, ta = a.partition(", ")
+    hb, _, tb = b.partition(", ")
+    return f"{ha} = {hb}" + (f", {ta}" if ta else "") if ta == tb else f"{a} = {b}"
+
+
+def merged(curves: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The curves with those that coincide drawn once under one name (U-147): curves of one role and line style
+    on one x grid whose values agree within 1 % of the figure's range (a cubic crystal's xx, yy and zz; _same)."""
+    vals = [abs(v) for c in curves if c["role"] != "reference" for v in c["y"] if v is not None]
+    tol = 0.01 * (max(vals) if vals else 0.0)
+    out: List[Dict[str, Any]] = []
+    for c in curves:
+        twin = next((o for o in out if c["role"] != "reference" and o["role"] == c["role"] and o["dash"] == c["dash"]
+                     and o["x"] == c["x"] and _same(o["y"], c["y"], tol)), None)
+        if twin is not None:
+            twin["name"] = _joined(twin["name"], c["name"])
+        else:
+            out.append(dict(c))
+    return out
+
+
+def _temperature_of(name: str) -> Optional[float]:
+    head = name.split(" K", 1)[0]
+    try:
+        return float(head)
+    except ValueError:
+        return None
+
+
 def render(data: Dict[str, Any], curves: List[Dict[str, Any]], out_prefix: str, config: Dict[str, Any]) -> List[str]:
-    """Draw ``curves`` (transport_plot.traces) of ``data``; the files written."""
+    """Draw ``curves`` (transport_plot.traces) of ``data``; the files written. Coinciding curves are one
+    (``merged``); all temperatures are one hue from light (the lowest) to dark (the highest) with a color bar
+    "T (K)" in place of a legend entry per temperature (U-113, as the GUI's transport plot)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -162,13 +208,23 @@ def render(data: Dict[str, Any], curves: List[Dict[str, Any]], out_prefix: str, 
     from .. import presets
     sid = presets.resolve_id(config.get("style") or "default", "band")
     if not curves:
-        print("    Nothing to draw: no point of this quantity counts at this temperature.")
-        outcome.failed(Path(out_prefix).name, "no points to draw")
+        outcome.failed(Path(out_prefix).name, "nothing to draw: no point of this quantity counts at this temperature")
         return []
+    curves = merged(curves)
+    blocks = T.pick_blocks(data, config.get("temperature"))
+    temps = [b["T"] for b in blocks if b["T"] is not None]
+    hue = None
+    if len(temps) > 1:
+        import matplotlib.colors as mc
+        import numpy as np
+        rgb = np.array(mc.to_rgb(presets.series_style(sid, "band", 0)["color"]))
+        hue = (mc.LinearSegmentedColormap.from_list("T", [1 - 0.75 * (1 - rgb), rgb, 0.55 * rgb]),
+               mc.Normalize(min(temps), max(temps)))
     with matplotlib.rc_context(presets.mpl_rc(sid, "band")):
         w, h = config.get("width") or 7.9, config.get("height") or 4.4
         fig, ax = plt.subplots(figsize=(w, h))
         lw = 1.5 * presets.get(sid, "band")["line"]
+        kinds = {}
         for c in curves:
             ys = [math.nan if v is None else v for v in c["y"]]
             if c["role"] == "reference":
@@ -176,7 +232,16 @@ def render(data: Dict[str, Any], curves: List[Dict[str, Any]], out_prefix: str, 
                 continue
             st = presets.series_style(sid, "band", c["color"] or 0)
             dash = c["dash"] if c["dash"] != "solid" else st["dash"]
+            t = _temperature_of(c["name"]) if hue else None
+            if t is not None:           # its temperature's shade; the legend names only the line styles
+                ax.plot(c["x"], ys, color=hue[0](hue[1](t)), linewidth=lw, linestyle=presets.mpl_dash(dash))
+                kind = c["name"].split(" K", 1)[1].lstrip(" ·,") if " K" in c["name"] else ""   # ZT, p-type, ...
+                if kind:
+                    kinds.setdefault(kind, dash)
+                continue
             ax.plot(c["x"], ys, color=st["color"], linewidth=lw, linestyle=presets.mpl_dash(dash), label=L.mathtext(c["name"]))
+        for kind, dash in kinds.items():
+            ax.plot([], [], color="0.25", linewidth=lw, linestyle=presets.mpl_dash(dash), label=kind)
         x = config.get("x") or "mu"
         # the plot markup of the GUI's figure (plot_labels) as mathtext
         ax.set_xlabel(L.mathtext(T.x_title(data, x)))
@@ -188,12 +253,17 @@ def render(data: Dict[str, Any], curves: List[Dict[str, Any]], out_prefix: str, 
             ax.set_ylim(*yr)
         elif data["quantity"] == "zt":
             ax.set_ylim(bottom=0)
-        blocks = T.pick_blocks(data, config.get("temperature"))
         if len(blocks) == 1 and blocks[0]["T"] is not None:
             ax.set_title(f"T = {blocks[0]['T']:g} K", fontsize="medium")
         if presets.get(sid, "band")["grid"] != "none":
             ax.grid(True, alpha=0.3)
-        if len(curves) > 1:
+        if hue:
+            bar = fig.colorbar(plt.cm.ScalarMappable(norm=hue[1], cmap=hue[0]), ax=ax, pad=0.02)
+            bar.set_label("T (K)")
+            fig.tight_layout()
+            if ax.get_legend_handles_labels()[0]:
+                ax.legend(fontsize="small")
+        elif len(curves) > 1 or " = " in curves[0]["name"]:       # a merged curve names its components
             from ..legend_layout import legend_outside
             fig.tight_layout()
             legend_outside(fig, ax)

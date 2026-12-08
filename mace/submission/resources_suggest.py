@@ -90,14 +90,22 @@ PROP_WORK = {"BAND": (-1.380, 1.405, 15.7),
              "CHARGE+POTENTIAL": (4.844, 0.797, 1.7),
              # no runs to fit: DOSS's, whose cost is its NEWK too (ORBITALS
              # itself takes under a second, and its mesh is at most IS 2)
-             "ORBITALS": (1.111, 1.307, 3.4)}
+             "ORBITALS": (1.111, 1.307, 3.4),
+             # no runs to fit: DOSS's (the same NEWK, then seconds for COOP/COHP)
+             "COOP": (1.111, 1.307, 3.4),
+             # no runs to fit: DOSS's (XFAC reads the density matrix; it took 1-2 s on HPCC)
+             "XFAC": (1.111, 1.307, 3.4),
+             # no runs to fit: DOSS's (NEWK + POLARI; KNbO3's took 12 s on 8 ranks on HPCC)
+             "SPOLBP": (1.111, 1.307, 3.4)}
 # MB per process: a + b AO^2/nsym/1e6 + c k AO/1e6 (FREQ: nsym 1), times the envelope
 MEM_SCF = (427.9, 150.76, 863.3, 2.6)
 # MB per process: a + b AO^2/1e6, times the envelope
 MEM_PROP = (276.0, 87.2, 1.35)
 MIN_MEM_PER_CPU_GB = 2
-SCF_TYPES = ("OPT", "SP", "FREQ", "ELASTIC", "EOS", "QHA", "CPHF")
-PROP_TYPES = ("BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS")
+from mace.core.calc_types import base_kind as _base_kind, kinds as _kinds
+_ELECTRONIC = _kinds(domains={"electronic"})
+SCF_TYPES = tuple(k.name for k in _ELECTRONIC if k.stage in ("scf", "module"))
+PROP_TYPES = tuple(k.name for k in _ELECTRONIC if k.stage == "properties")
 # the built-in job size (mace/submission/site.py TEMPLATE_RESOURCES): the
 # most cores a suggestion asks for when the node size is not known
 try:
@@ -146,6 +154,7 @@ class SizeInfo:
     nspin: int = 1
     nsym: int = 1                       # symmetry operators (memory)
     nirr: Optional[int] = None          # atoms of the asymmetric unit (FREQ)
+    nderiv: int = 1                     # displacements per coordinate (FREQ: 2 with NUMDERIV 2)
     dim: str = "CRYSTAL"
     source: str = ""                    # "out: <name>" or "deck"
     approx: List[str] = field(default_factory=list)
@@ -159,14 +168,8 @@ def _repo() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def _crystal_d12():
-    p = str(_repo() / "Crystal_d12")
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-
 def base_type(name: Optional[str]) -> Optional[str]:
-    t = str(name or "").strip().upper().rstrip("0123456789")
+    t = _base_kind(name)
     return t if t in SCF_TYPES + PROP_TYPES else None
 
 
@@ -208,6 +211,11 @@ def _snap(p: int, bound: int) -> int:
 
 
 # ------------------------------------------------------------------ the rule
+def _displacements(info: "SizeInfo") -> int:
+    """3 per atom of the asymmetric unit, each once, or twice with central differences (NUMDERIV 2)."""
+    return 3 * max(1, int(info.nirr or info.natoms or 1)) * (2 if int(info.nderiv or 1) == 2 else 1)
+
+
 def estimate_work(calc_type: str, info: SizeInfo) -> Tuple[float, float]:
     """(typical core-seconds, walltime margin) of the whole job."""
     k = max(1, int(info.nk or 1)) * max(1, int(info.nspin or 1))
@@ -219,7 +227,7 @@ def estimate_work(calc_type: str, info: SizeInfo) -> Tuple[float, float]:
     per_cycle = math.exp(a + b * math.log(nao) + c * math.log(k))
     n = EQUIV_CYCLES[calc_type]
     if calc_type in DISPLACEMENT_TYPES:
-        n *= 3 * max(1, int(info.nirr or info.natoms or 1)) + 1
+        n *= _displacements(info) + 1
     return per_cycle * n, WALL_FACTOR[calc_type]
 
 
@@ -283,7 +291,7 @@ def suggest_resources(calc_type: str, info, limits: Optional[Dict[str, Any]] = N
         kp = f"{nk} k-point{'s' if nk > 1 else ''}" if nk > 1 or info.dim != "MOLECULE" else "a molecule"
         parts.append(f"{kp} x {info.nspin} spins" if info.nspin > 1 else kp)
     if ct in DISPLACEMENT_TYPES:
-        parts.append(f"{3 * max(1, int(info.nirr or info.natoms or 1))} displacements")
+        parts.append(f"{_displacements(info)} displacements")
 
     def cores(n):
         return f"{n} core{'s' if n != 1 else ''}"
@@ -311,14 +319,13 @@ _OUT_PAT = {
     "nsym": re.compile(r"NUMBER OF SYMMETRY OPERATORS\s*:\s*(\d+)"),
     "nirr": re.compile(r"NUMBER OF IRREDUCIBLE ATOMS IN THE CONVENTIONAL CELL:\s*(\d+)"),
 }
-_DIM_BANNERS = {"MOLECULE CALCULATION": "MOLECULE", "MOLECULAR CALCULATION": "MOLECULE",
-                "POLYMER CALCULATION": "POLYMER", "SLAB CALCULATION": "SLAB", "CRYSTAL CALCULATION": "CRYSTAL"}
 
 
 def read_out_size(path) -> Optional[SizeInfo]:
-    """The size a CRYSTAL output printed before its first SCF cycle, or None."""
+    """The size a CRYSTAL output printed before its first SCF cycle, or None; ``dim`` as the one reader
+    reads the output (mace/codes/crystal/dimensionality.py), CRYSTAL when it shows none."""
     found: Dict[str, int] = {}
-    spin, dim = 1, None
+    spin = 1
     try:
         with open(path, errors="replace") as fh:
             for i, line in enumerate(fh):
@@ -326,9 +333,6 @@ def read_out_size(path) -> Optional[SizeInfo]:
                     break
                 if "UNRESTRICTED OPEN SHELL" in line:
                     spin = 2
-                s = line.strip()
-                if dim is None and s in _DIM_BANNERS:
-                    dim = _DIM_BANNERS[s]
                 for k, r in _OUT_PAT.items():
                     if k not in found:
                         m = r.search(line)
@@ -340,13 +344,17 @@ def read_out_size(path) -> Optional[SizeInfo]:
         return None
     if "nao" not in found:
         return None
+    from mace.codes.crystal.dimensionality import of_output
+    from mace.core.dimensionality import DIM_LABELS
+    dim = DIM_LABELS.get(of_output(path)[0])
     return SizeInfo(natoms=found.get("natoms"), nao=found["nao"], nk=found.get("nk", 1), nspin=spin,
                     nsym=found.get("nsym", 1), nirr=found.get("nirr"), dim=dim or "CRYSTAL",
                     source=f"out: {Path(path).name}")
 
 
 _D3_SUFFIXES = ("_band", "_doss", "_transport", "_charge+potential", "_charge", "_potential",
-                "_ech3", "_pot3", "_boltz", "_orbitals")
+                "_ech3", "_pot3", "_boltz", "_orbitals", "_coop", "_charge_pato", "_xfac_pato", "_xfac", "_spolbp_ref", "_spolbp_pol",
+                "_spolbp")
 
 
 def find_size_out(deck) -> Optional[Path]:
@@ -412,8 +420,7 @@ def library_aos(family: str) -> Dict[int, int]:
         return _LIB_CACHE[family]
     out: Dict[int, int] = {}
     try:
-        _crystal_d12()
-        import basis_library
+        from mace.codes.crystal.d12 import basis_library
         for _key, raw in basis_library.iter_records(family):
             text = raw.decode() if isinstance(raw, bytes) else raw
             try:
@@ -471,21 +478,10 @@ def _deck_text_basis(text: str) -> Dict[int, int]:
 
 
 def _shrink(text: str) -> Optional[List[int]]:
-    lines = [l.split("#")[0].strip() for l in text.split("\n")]
-    for j, l in enumerate(lines):
-        if l.upper() == "SHRINK" and j + 1 < len(lines):
-            first = lines[j + 1].split()
-            try:
-                vals = [int(x) for x in first]
-            except ValueError:
-                return None
-            if vals and vals[0] == 0 and j + 2 < len(lines):
-                try:
-                    return [int(x) for x in lines[j + 2].split()[:3]]
-                except ValueError:
-                    return None
-            return [vals[0]] * 3 if vals else None
-    return None
+    """The three Monkhorst-Pack factors of a deck's SHRINK record (shrink.py), '#' comments stripped first."""
+    from mace.codes.crystal import shrink
+    mesh = shrink.mesh_factors(shrink.shrink_record("\n".join(l.split("#")[0] for l in text.split("\n"))))
+    return list(mesh[0]) if mesh else None
 
 
 def _supercell(text: str, dim: str) -> int:
@@ -511,6 +507,19 @@ def _supercell(text: str, dim: str) -> int:
     return total
 
 
+def _numderiv(text: str) -> int:
+    """The value of a deck's NUMDERIV record inside FREQCALC (1 or 2), 1 without one (CRYSTAL's default)."""
+    lines = [l.split("#")[0].strip().upper() for l in text.split("\n")]
+    if "FREQCALC" not in lines:
+        return 1
+    i = lines.index("FREQCALC")
+    end = lines.index("ENDFREQ", i) if "ENDFREQ" in lines[i:] else len(lines)
+    for k in range(i, end - 1):
+        if lines[k] == "NUMDERIV" and lines[k + 1] in ("1", "2"):
+            return int(lines[k + 1])
+    return 1
+
+
 def _spin(text: str) -> int:
     for l in text.split("\n"):
         w = l.split("#")[0].strip().upper()
@@ -527,6 +536,14 @@ def _structure(parsed: Dict[str, Any], deck: Path):
     dim = parsed.get("dimensionality", "CRYSTAL")
     asym = [int(a["atomic_number"]) % 100 for a in parsed.get("atoms") or []]
     if dim != "CRYSTAL":
+        group = parsed.get({"MOLECULE": "point_group", "POLYMER": "rod_group"}.get(dim, ""))
+        if group not in (None, 1):      # a point or rod group: the records are only the unique atoms
+            try:
+                sys.path.insert(0, str(_repo()))
+                from mace.gui.structures import d12_atoms
+                return [int(z) % 100 for z in d12_atoms(deck)[0].numbers], 1, None, None, True
+            except (ImportError, OSError, ValueError):     # no ase, or a deck the reader refuses
+                pass
         return asym, 1, None, None, True
     try:
         sys.path.insert(0, str(_repo()))
@@ -574,8 +591,7 @@ def deck_size(path, calc_type: Optional[str] = None) -> Optional[SizeInfo]:
     except OSError:
         return None
     try:
-        _crystal_d12()
-        from d12_parsers import CrystalInputParser
+        from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
         parsed = CrystalInputParser(str(path)).parse()
     except Exception:
         return None
@@ -615,8 +631,8 @@ def deck_size(path, calc_type: Optional[str] = None) -> Optional[SizeInfo]:
                 nk = max(1, int(math.ceil(full / (2.0 * max(1, nsym)))) + 1)
                 approx.append("k-points")
     return SizeInfo(calc_type=base_type(calc_type), natoms=natoms, nao=nao, nk=nk, nspin=_spin(text),
-                    nsym=nsym, nirr=(len(parsed.get("atoms") or []) * cells) or None, dim=dim, source="deck",
-                    approx=approx)
+                    nsym=nsym, nirr=(len(parsed.get("atoms") or []) * cells) or None, nderiv=_numderiv(text),
+                    dim=dim, source="deck", approx=approx)
 
 
 def _deck_type(path: Path) -> Optional[str]:
@@ -643,6 +659,7 @@ def size_for(path, calc_type: Optional[str] = None) -> Optional[SizeInfo]:
         info = deck_info
     elif deck_info is not None:
         info.nirr = deck_info.nirr or info.nirr
+        info.nderiv = deck_info.nderiv
     if info is None:
         return None
     if path.suffix.lower() == ".d12":
@@ -740,8 +757,7 @@ def cif_size(path, calc_type: Optional[str] = None, basis: Optional[str] = None,
         if equiv is None and isinstance(ds, dict):
             equiv = ds.get("equivalent_atoms")
         sg = getattr(ds, "number", None) or (ds.get("number") if isinstance(ds, dict) else 1)
-        _crystal_d12()
-        from d12_constants import generate_k_points
+        from mace.codes.crystal.d12.d12_constants import generate_k_points
         a, b, c = atoms.cell.lengths()
         mesh = list(generate_k_points(a, b, c, "CRYSTAL", int(sg or 1)))
     except Exception:

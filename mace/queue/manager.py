@@ -40,11 +40,11 @@ from mace.database import dbsafety
 from mace.workflow.context import get_current_context
 from mace.recovery import opt_restart, screened_hybrid
 from mace.queue import budget
-from mace.utils import crystal_errors
+from mace.codes.crystal.recovery import crystal_errors
 from mace.queue.slurm_ids import (
     ABSENT_WINDOW_SECONDS, Truncated, accounting_state_of_task, expand_queue_id,
     is_array_task_id, own_job_ids, own_rows, queue_states_of_array,
-    note_submission, remaining_walltime_seconds, safe_scancel, slurm_env, split_job_id,
+    note_submission, remaining_walltime_seconds, safe_scancel, scancel_refusal, slurm_env, split_job_id,
     split_squeue_line, submissions, verified_array_task)
 from mace.utils.calc_detection import (
     PROPERTY_CALC_TYPES, calc_type_from_filename, d12_calc_type, d3_calc_type,
@@ -65,6 +65,39 @@ except ImportError:
         print("Warning: Queue locking not available - race conditions possible with simultaneous callbacks")
 
 
+# The lines that make the check of running jobs (is_job_failing_early) cancel
+# a job, matched case-insensitively. Kept apart from the shared table
+# (crystal_errors): these lines only decide to cancel; the canceled job is
+# then classified by the end-of-job check like any failed job (duplicate D8;
+# 1.1.7 parity table, row 5).
+EARLY_FAILURE_PATTERNS = (
+    "CRYSTAL STOPS",  # Fatal CRYSTAL error
+    "FORTRAN STOP",   # Fortran runtime error
+    "segmentation fault",  # Segfault
+    "killed by signal",    # Process killed
+    "out of memory",       # Memory error
+    "disk full",           # Disk space error
+    "SLURMSTEPD: error",   # SLURM error
+    "DUE TO TIME LIMIT",   # Time limit exceeded early
+)
+
+
+def parent_search_enabled() -> bool:
+    """Whether a workflow root may be any folder above the current one that holds
+    workflow folders (MACE 1.1.6's search): MACE_WORKFLOW_PARENT_SEARCH (1/0) over
+    site.toml's ``[workflow] parent_search`` (default false)."""
+    raw = os.environ.get('MACE_WORKFLOW_PARENT_SEARCH', '').strip().lower()
+    if raw in ('1', 'true', 'yes'):
+        return True
+    if raw in ('0', 'false', 'no'):
+        return False
+    try:
+        from mace.submission import site as _site
+        return bool(_site.load().workflow_parent_search)
+    except (ImportError, ValueError, OSError):      # SiteConfigError is a ValueError: the default
+        return False
+
+
 def _array_search_dirs(manager, calc: Optional[Dict] = None) -> List[str]:
     """Where a job array MACE submitted may have left its submitted.json
     (looked at before a bare job id is canceled)."""
@@ -77,6 +110,75 @@ def _array_search_dirs(manager, calc: Optional[Dict] = None) -> List[str]:
     if calc and calc.get('work_dir'):
         dirs.append(str(calc['work_dir']))
     return dirs
+
+
+def _scheduler():
+    """(the site's job scheduler backend, None), or (None, why) when its [scheduler]
+    backend cannot act here (mace.submission.scheduler.for_site). Under ``slurm`` every
+    submit, queue read and cancel below runs its own SLURM code, as before."""
+    from mace.submission import scheduler
+    try:
+        return scheduler.for_site(), None
+    except scheduler.SchedulerUnavailable as exc:
+        return None, str(exc)
+
+
+def scheduler_submit(argv, work_dir):
+    """Submit ``argv`` (sbatch and the job script) from ``work_dir`` through the site's
+    backend (a mace.queue.budget.Outcome): the queue budget's ``budget.sbatch`` under
+    slurm, as before; the backend's submit otherwise (MACE's local queue, none); a
+    failed submit with the reason when the backend cannot act here. The queue
+    manager's, the workflow executor's and the engine's submits go through it."""
+    backend, why = _scheduler()
+    if backend is None:
+        return budget.Outcome("failed", message=why, returncode=1)
+    if backend.name == "slurm":
+        return budget.sbatch(list(argv), work_dir)
+    return backend.submit(list(argv), str(work_dir))
+
+
+def _callback_log(*args, **kw) -> None:
+    """A line of the job callback's log: printed in a job's completion step, whose output goes to the job's
+    output file (budget.in_completion_step); a command a user runs does not print it."""
+    if budget.in_completion_step():
+        print(*args, **kw)
+
+
+#: the completion step of a job no database records says what it did (U-294; 1.1.6 created an empty materials.db)
+UNTRACKED_STEP_LINE = ("  This job was submitted without tracking: nothing was recorded and no follow-up "
+                       "jobs were submitted.")
+
+
+def _records_job(db_path, ids) -> bool:
+    """Whether the database at ``db_path`` holds a calculation of one of the job ids ``ids``, read without
+    writing anything (an unreadable database counts as one that does)."""
+    if not Path(db_path).is_file():
+        return False
+    import sqlite3
+    try:
+        uri = Path(db_path).resolve().as_uri() + "?mode=ro&immutable=1"
+        conn = sqlite3.connect(uri, uri=True)
+        try:
+            marks = ",".join("?" * len(ids))
+            return conn.execute(f"SELECT 1 FROM calculations WHERE slurm_job_id IN ({marks}) LIMIT 1",
+                                sorted(ids)).fetchone() is not None
+        finally:
+            conn.close()
+    except Exception:   # boundary: an unreadable database is treated as one that records the job (as before)
+        return True
+
+
+def _untracked_job_step(args, db_named: bool) -> bool:
+    """The completion step of a job no MACE database records (``mace submit`` without --track, the GUI's
+    Submit without Track): its job script names no database (no --db-path), no workflow is active, and the
+    database it would open does not exist or holds no row of this job (an older tracked script without the
+    database line still finds its row). Outside a job (a completion sweep run by hand) it is never one."""
+    if args.callback_mode != 'completion' or args.disable_tracking or db_named:
+        return False
+    if os.environ.get('MACE_WORKFLOW_ID') or os.environ.get('MACE_CONTEXT_DIR') or get_current_context():
+        return False
+    ids = own_job_ids()
+    return bool(ids) and not _records_job(args.db_path, ids)
 
 
 def _orbitals_deck_refusal(deck) -> Optional[str]:
@@ -110,7 +212,13 @@ class EnhancedCrystalQueueManager:
     def __init__(self, d12_dir, max_jobs=250, reserve_slots=30,
                  db_path="materials.db", enable_tracking=True,
                  enable_error_recovery=True, max_recovery_attempts=3,
-                 organize_outputs=True, walltime_override=None):
+                 organize_outputs=True, walltime_override=None, status_only=False, untracked_step=False):
+        # status_only: a manager that only reads (the queue's counts, a status view): the database is
+        # opened only if it exists (MaterialDatabase.open_existing raises FileNotFoundError otherwise), no
+        # recovery engine and no lock manager are made (no .queue_locks/), and nothing is printed.
+        # untracked_step: the completion step of a job no database records (main, _untracked_job_step):
+        # tracking is off, so no database is opened or created; a workflow folder's step keeps its database.
+        self.status_only = status_only
         self.d12_dir = Path(d12_dir).resolve()
         self.max_jobs = max_jobs
         self.reserve_slots = reserve_slots
@@ -123,13 +231,16 @@ class EnhancedCrystalQueueManager:
         # template carries. Only set for explicit user requests (mace submit
         # --walltime); None leaves the templates untouched.
         self.walltime_override = walltime_override
-        self.enable_error_recovery = enable_error_recovery
+        self.enable_error_recovery = enable_error_recovery and not status_only
         self.max_recovery_attempts = max_recovery_attempts
         self.db_path = db_path
         
         # Detect workflow context and setup script paths
         self.is_workflow_context = self._detect_workflow_context()
         self.script_paths = self._setup_script_paths()
+        self.untracked_step = untracked_step and not self.is_workflow_context
+        if self.untracked_step:
+            self.enable_tracking = False
         
         # Initialize material tracking database
         if self.enable_tracking:
@@ -139,7 +250,10 @@ class EnhancedCrystalQueueManager:
                 # Use contextual database with explicit db_path if provided
                 # This ensures we use the context's database path
                 self.db = ContextualMaterialDatabase(db_path=db_path if db_path != "materials.db" else None)
-                print(f"Using workflow context database: {self.db.get_context_info()['db_path']}")
+                if not status_only:
+                    print(f"Using workflow context database: {self.db.get_context_info()['db_path']}")
+            elif status_only:
+                self.db = MaterialDatabase.open_existing(db_path)     # FileNotFoundError: the caller says so
             else:
                 # Traditional database
                 self.db = MaterialDatabase(db_path)
@@ -158,9 +272,17 @@ class EnhancedCrystalQueueManager:
                 # Lazy import to avoid pandas/pyarrow conflicts
                 from mace.recovery.recovery import ErrorRecoveryEngine
                 self.error_recovery_engine = ErrorRecoveryEngine(self.db_path)
-                print(f"Error recovery enabled with max {self.max_recovery_attempts} attempts per job")
+                if budget.in_completion_step():     # the job's output file says it; a command does not
+                    print(f"Error recovery enabled with max {self.max_recovery_attempts} attempts per job")
             except ImportError as e:
-                print(f"Warning: Error recovery disabled - could not import ErrorRecoveryEngine: {e}")
+                # one plain sentence per process (a callback can build more than one manager): the module, what stops
+                missing = {"yaml": "yaml (PyYAML)"}.get(e.name, e.name) if e.name else str(e)
+                if not getattr(EnhancedCrystalQueueManager, "_said_no_recovery", False):
+                    step = "completion step" if budget.in_completion_step() else "run"
+                    print(f"mace: error recovery is off for this {step}: its Python cannot import {missing}, "
+                          f"so a failed run is recorded but not fixed and resubmitted automatically (site key "
+                          f"[modules] python)")
+                    EnhancedCrystalQueueManager._said_no_recovery = True
                 self.enable_error_recovery = False
             except Exception as e:
                 print(f"Warning: Error recovery disabled due to error: {e}")
@@ -191,7 +313,7 @@ class EnhancedCrystalQueueManager:
         # Initialize lock manager for race condition prevention
         self.lock_manager = None
         self.throttler = None
-        if LOCKING_AVAILABLE:
+        if LOCKING_AVAILABLE and not status_only:
             try:
                 # Use context-specific lock directory if available
                 ctx = get_current_context()
@@ -208,7 +330,8 @@ class EnhancedCrystalQueueManager:
                     
                 self.lock_manager = QueueLockManager(lock_dir=lock_dir, lock_timeout=300)
                 self.throttler = CallbackThrottler(min_delay=0.5, max_delay=2.0)
-                print(f"Queue locking enabled - lock directory: {lock_dir}")
+                if budget.in_completion_step():
+                    print(f"Queue locking enabled - lock directory: {lock_dir}")
             except Exception as e:
                 print(f"Warning: Could not initialize lock manager: {e}")
                 self.lock_manager = None
@@ -230,13 +353,18 @@ class EnhancedCrystalQueueManager:
                 # Look for workflow indicators at this level
                 if (current / "workflow_outputs" / workflow_id).exists():
                     self.workflow_root = current
+                    print(f"  workflow root {current} (its workflow ID)")
                     return True
                 if current.parent == current:
                     break
                 current = current.parent
         
-        # Fallback to directory-based detection
-        # Check current directory and up to 7 parent directories
+        # Fallback to directory-based detection: the current folder, or the
+        # project whose workflow_outputs/ it lies in (walk-up (c), 1.1.7). Any
+        # folder above with workflow folders (1.1.6's search, up to 7 levels)
+        # only with [workflow] parent_search / MACE_WORKFLOW_PARENT_SEARCH=1:
+        # a new folder inside an older project is not a step of its workflow.
+        search = parent_search_enabled()
         check_dirs = [cwd]
         current = cwd
         for _ in range(7):
@@ -264,11 +392,20 @@ class EnhancedCrystalQueueManager:
                 # Check if this is the true workflow root by verifying it has multiple indicators
                 indicators_found = sum(1 for ind in workflow_indicators if ind.exists())
                 if indicators_found >= 3:  # Strong indication this is the root
+                    if search:
+                        rule = "parent search on"
+                    elif check_dir == cwd:
+                        rule = "its project folder"
+                    elif check_dir / "workflow_outputs" in cwd.parents:
+                        rule = "inside its workflow_outputs"
+                    else:
+                        continue
                     self.workflow_root = check_dir
+                    print(f"  workflow root {check_dir} ({rule})")
                     return True
         
         # If we found a candidate but not a strong match, use the highest level candidate
-        if workflow_root_candidate:
+        if workflow_root_candidate and search:
             # Find the highest level directory with workflow indicators
             for check_dir in reversed(check_dirs):
                 workflow_indicators = [
@@ -279,6 +416,7 @@ class EnhancedCrystalQueueManager:
                 ]
                 if any(indicator.exists() for indicator in workflow_indicators):
                     self.workflow_root = check_dir
+                    print(f"  workflow root {check_dir} (parent search on)")
                     return True
         
         self.workflow_root = None
@@ -338,14 +476,14 @@ class EnhancedCrystalQueueManager:
             elif calc_type == 'DOSS':
                 return str(self.script_paths.get('submit_prop_doss',
                           self.script_paths.get('submit_prop')))
-            elif calc_type in ['TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']:
+            elif calc_type in ['TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS', 'COOP', 'XFAC', 'SPOLBP']:
                 return str(self.script_paths.get('submit_prop'))
         else:
             # In repository context, use general scripts
             if calc_type in ['OPT', 'SP', 'FREQ', 'ELASTIC', 'EOS', 'QHA', 'CPHF'] \
                     or calc_type.rstrip('0123456789') == 'TAU':
                 return str(self.script_paths.get('submitcrystal23'))
-            elif calc_type in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']:
+            elif calc_type in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS', 'COOP', 'XFAC', 'SPOLBP']:
                 return str(self.script_paths.get('submit_prop'))
         
         return None
@@ -385,7 +523,7 @@ class EnhancedCrystalQueueManager:
                         if current == current.parent:  # Reached root
                             break
             
-            completed_calcs = scan_for_completed_calculations(scan_dir)
+            completed_calcs = scan_for_completed_calculations(scan_dir, include_hidden=getattr(self, "include_hidden", False))
             
             if completed_calcs:
                 print(f"  Found {len(completed_calcs)} completed calculations")
@@ -439,11 +577,16 @@ class EnhancedCrystalQueueManager:
                 print(f"  ❌ Error processing {material_id}_{calc_type}: {e}")
     
     def _find_calculation_by_output_file(self, output_file: str) -> Optional[Dict]:
-        """Find a calculation in the database by its output file path."""
+        """Find a calculation in the database by its output file path.
+
+        A recovered run can write the output of the failed run it supersedes
+        (the same deck name in the same folder): the newest completed row owns
+        it, else the newest row that is not a superseded ('resubmitted') one."""
         try:
             with self.db._get_connection() as conn:
                 cursor = conn.execute(
-                    "SELECT * FROM calculations WHERE output_file = ?",
+                    "SELECT * FROM calculations WHERE output_file = ? "
+                    "ORDER BY (status = 'resubmitted'), (status != 'completed'), created_at DESC, rowid DESC",
                     (output_file,)
                 )
                 row = cursor.fetchone()
@@ -596,7 +739,9 @@ class EnhancedCrystalQueueManager:
     def extract_material_info_from_d12(self, d12_file: Path) -> Tuple[str, str, Dict]:
         """Extract material information from .d12 file."""
         material_id = create_material_id_from_file(d12_file)
-        formula = extract_formula_from_d12(d12_file)
+        # the folder build's reading of the deck (U-297): the formula a failed run keeps is a build's
+        from mace.codes.crystal.formula_extractor import registration_info
+        formula = registration_info(d12_file)["formula"]
         
         # Extract additional info from d12 file
         metadata = {
@@ -616,7 +761,7 @@ class EnhancedCrystalQueueManager:
 
         The records decide: a .d12 is OPT (OPTGEOM), FREQ (FREQCALC) or SP, a
         .d3 is TRANSPORT (BOLTZTRA), CHARGE+POTENTIAL (ECH3/POT3/ECHG/POTC),
-        ORBITALS, DOSS or BAND. The file name only breaks a tie. MACE chains the type
+        ORBITALS, COOP (COOP/COHP), XFAC, SPOLBP (POLARI/SPOLBP), DOSS or BAND. The file name only breaks a tie. MACE chains the type
         into every follow-up name ("X_opt_..._optimized_sp_..._optimized",
         "..._optimized_charge+potential.d3"), so name substrings such as
         "_opt" read nearly every chained SP, FREQ and properties deck as OPT,
@@ -647,7 +792,8 @@ class EnhancedCrystalQueueManager:
                           material_id: str = None, prerequisite_calc_id: str = None,
                           job_script_override: Path = None,
                           carry_resources_from: Path = None,
-                          work_dir: Path = None, stamp=None) -> Optional[str]:
+                          work_dir: Path = None, stamp=None, settings: Dict = None,
+                          template: str = None, branch: int = None) -> Optional[str]:
         """
         Submit a calculation with material tracking.
 
@@ -668,6 +814,12 @@ class EnhancedCrystalQueueManager:
             stamp: ``stamp(calc_id, calc_type)`` writes the workflow settings
                 into the new row before it is submitted (the queue budget
                 reads the workflow's max_jobs from them).
+            settings: the settings_json the new row is created with (a
+                recorded job's recovery: its run_mode, from the first write).
+            template: the job-script template to write the job from instead
+                of the calculation type's (a workflow step's own, recovered).
+            branch: the sampled-frame branch of the calculation submitted
+                again: its deck and job keep the branch's ``_f<i>``.
 
         Returns:
             calc_id if successful, None if failed
@@ -686,13 +838,16 @@ class EnhancedCrystalQueueManager:
             return None
 
         material_id, calc_type, calc_dir, calc_input_file, calc_id = self._prepare_calculation(
-            d12_file, calc_type, material_id, prerequisite_calc_id, work_dir=work_dir)
+            d12_file, calc_type, material_id, prerequisite_calc_id, work_dir=work_dir, settings=settings,
+            branch=branch)
         if stamp and calc_id:
             stamp(calc_id, calc_type)
 
         # Submit to SLURM (through the user-wide queue budget: a job that
         # does not fit leaves this row held, and a drain submits it later)
         extra = {'carry_resources_from': carry_resources_from} if carry_resources_from else {}
+        if template:
+            extra['template'] = template
         budget.clear_last()
         with budget.row(self.db_path if self.enable_tracking else None, calc_id):
             slurm_job_id = self.submit_to_slurm(calc_input_file, calc_dir, calc_type,
@@ -701,39 +856,90 @@ class EnhancedCrystalQueueManager:
         return self._record_submission(calc_id, calc_input_file, calc_dir, material_id,
                                        calc_type, slurm_job_id, job_script_override)
 
+    def material_for_run(self, name: str, input_file, row, *, output_file=None, parent=None, code=None,
+                         keeps_name: bool = True) -> str:
+        """The material a recorded run of the name ``name`` joins (``names_join.material_for``: a magnetic study's,
+        the parent's or a lineage record's parent's; the material of the name when the run is the same input,
+        continues one of its runs or is the same structure; else one of its own, ``<name>_<folder>``), created from
+        ``row()`` (``create_material``'s other columns) when the database has none of that id. A second input joined
+        by its bytes or its structure is added to the material's ``inputs``. The one line of a material of its own
+        goes to stderr after ``note_prefix``, with the name the run's files keep when they keep it (``keeps_name``:
+        in place). Returns the material id."""
+        from mace.database.names_join import material_for
+        path = Path(os.path.abspath(str(input_file)))
+        join = material_for(self.db, name, path, output_path=output_file, parent=parent, code=code)
+        material_id = join.material_id
+        if not self.db.get_material(material_id):
+            columns = dict(row())
+            columns['metadata'] = {**(columns.get('metadata') or {}), **join.metadata}
+            self.db.create_material(material_id=material_id, **columns)
+        elif join.metadata:
+            with self.db._get_connection() as conn:
+                held = conn.execute("SELECT metadata_json FROM materials WHERE material_id = ?",
+                                    (material_id,)).fetchone()
+                try:
+                    metadata = json.loads(held[0]) if held and held[0] else {}
+                except ValueError:
+                    metadata = None             # not ours to rewrite
+                if isinstance(metadata, dict):
+                    metadata.update(join.metadata)
+                    conn.execute("UPDATE materials SET metadata_json = ?, updated_at = ? WHERE material_id = ?",
+                                 (json.dumps(metadata), datetime.now().isoformat(), material_id))
+        if join.line:
+            # the path as the working folder names it (the line holds the absolute one it was asked with)
+            try:
+                shown = os.path.relpath(path)
+            except ValueError:                  # another drive (Windows)
+                shown = '..'
+            line = join.line.replace(str(path), str(input_file) if shown.startswith('..') else shown)
+            if keeps_name:
+                line += f"; its files keep the name {name}"
+            print(getattr(self, 'note_prefix', '') + line, file=sys.stderr, flush=True)
+        return material_id
+
     def _prepare_calculation(self, d12_file: Path, calc_type: str = None,
                              material_id: str = None, prerequisite_calc_id: str = None,
-                             work_dir: Path = None):
+                             work_dir: Path = None, settings: Dict = None, branch: int = None):
         """Material row, calculation folder, input copy and calculation row of
-        one submission: everything submit_calculation does before sbatch.
+        one submission (created with ``settings``; ``branch`` as submission_target takes it): everything
+        submit_calculation does before sbatch.
         Returns (material_id, calc_type, calc_dir, calc_input_file, calc_id)."""
         # Extract material information
+        named = material_id is not None
         if material_id is None:
             material_id, formula, metadata = self.extract_material_info_from_d12(d12_file)
-            print(f"    Enhanced QM: extracted material_id='{material_id}' from {d12_file.name}")
+            _callback_log(f"    Enhanced QM: extracted material_id='{material_id}' from {d12_file.name}")
         else:
-            formula = extract_formula_from_d12(d12_file)
+            from mace.codes.crystal.formula_extractor import registration_info
+            formula = registration_info(d12_file)["formula"]
             metadata = {}
-            print(f"    Enhanced QM: using provided material_id='{material_id}' for {d12_file.name}")
+            _callback_log(f"    Enhanced QM: using provided material_id='{material_id}' for {d12_file.name}")
             
         if calc_type is None:
             calc_type = self.determine_calc_type_from_file(d12_file)
             
-        # Create material record if it doesn't exist
+        # Create material record if it doesn't exist: a material the caller names (a workflow step, a recovery)
+        # as before; else the material of the deck's name only when it is the same input, continues one of its
+        # runs or is the same structure (names_join.material_for), a parent's first
         if self.enable_tracking:
-            existing_material = self.db.get_material(material_id)
-            if not existing_material:
-                self.db.create_material(
-                    material_id=material_id,
-                    formula=formula,
-                    source_type='d12',
-                    source_file=str(d12_file),
-                    metadata=metadata
-                )
-                
+            from mace.codes.crystal.formula_extractor import registration_info
+
+            def row():
+                return dict(formula=formula, dimensionality=registration_info(d12_file)["dimensionality"] or 'CRYSTAL',
+                            source_type='d12', source_file=str(d12_file), metadata=metadata)
+            if named:
+                if not self.db.get_material(material_id):
+                    self.db.create_material(material_id=material_id, **row())
+            else:
+                # in place the deck, the job and the output keep the deck's name whatever material it joins
+                in_place = (not self.organize_outputs) and (not self.is_workflow_context)
+                material_id = self.material_for_run(material_id, d12_file, row, parent=prerequisite_calc_id,
+                                                    keeps_name=in_place)
+
         # Create calculation folder (organized) or resolve in-place directory.
         # (a recovery resubmission passes the failed calculation's recorded folder: work_dir)
-        calc_dir, calc_input_file = self.submission_target(d12_file, calc_type, material_id, work_dir=work_dir)
+        calc_dir, calc_input_file = self.submission_target(d12_file, calc_type, material_id, work_dir=work_dir,
+                                                           branch=branch)
 
         in_place = (not self.organize_outputs) and (not self.is_workflow_context)
         if not in_place:
@@ -743,6 +949,9 @@ class EnhancedCrystalQueueManager:
             # resubmission (phase-3 QA: 3,4^2T7_CA second memory bump).
             if Path(d12_file).resolve() != calc_input_file.resolve():
                 shutil.copy2(d12_file, calc_input_file)
+                # its parent record goes with it, naming the same parent from the new folder
+                from mace.codes import parent_run
+                parent_run.copy_record(d12_file, calc_input_file)
                 # A 2c restart's staged matrix goes with its deck, renamed:
                 # the .f20, or for GUESSPSO without one the job's own .f9
                 # (what the job script stages as fort.20 for each).
@@ -757,24 +966,31 @@ class EnhancedCrystalQueueManager:
         # Create calculation record
         calc_id = None
         if self.enable_tracking:
-            print(f"    Enhanced QM: creating calculation record for {material_id} {calc_type}")
+            _callback_log(f"    Enhanced QM: creating calculation record for {material_id} {calc_type}")
             calc_id = self.db.create_calculation(
                 material_id=material_id,
                 calc_type=calc_type,
                 input_file=str(calc_input_file),
                 work_dir=str(calc_dir),
-                prerequisite_calc_id=prerequisite_calc_id
+                prerequisite_calc_id=prerequisite_calc_id,
+                settings=settings
             )
-            print(f"    Enhanced QM: created calc_id='{calc_id}'")
+            from mace.codes.next import store_deck_lineage    # a deck mace next wrote from another code's run
+            store_deck_lineage(self.db, calc_id, d12_file)
+            _callback_log(f"    Enhanced QM: created calc_id='{calc_id}'")
         return material_id, calc_type, calc_dir, calc_input_file, calc_id
 
     def submission_target(self, d12_file: Path, calc_type: str, material_id: str,
-                          work_dir: Path = None) -> Tuple[Path, Path]:
+                          work_dir: Path = None, branch: int = None) -> Tuple[Path, Path]:
         """(calculation folder, input file submitted) for a deck: the deck
         itself in place, else <material_id>_<calc_type>.d12/.d3 in the
         calculation folder (which the organized mode creates). ``work_dir``:
         the folder recorded for a calculation being resubmitted (a workflow
-        step's own), as submit_calculation takes it."""
+        step's own), as submit_calculation takes it. ``branch``: the
+        sampled-frame branch of that calculation: the name ends in its
+        ``_f<i>``, so two branches of one material never share a job name or
+        its scratch folder. An organized target that
+        holds another input's deck is refused (DeckTargetTaken, N-09)."""
         calc_dir = self.create_calculation_folder(material_id, calc_type, source_file=d12_file,
                                                   work_dir=work_dir)
         if (not self.organize_outputs) and (not self.is_workflow_context):
@@ -783,10 +999,15 @@ class EnhancedCrystalQueueManager:
         if calc_type.rstrip('0123456789') == 'TAU':
             # the strained single points of a TAU step share its folder: each
             # keeps its own deck name (its strain), a recovery deck included
-            return calc_dir, calc_dir / Path(d12_file).name
-        is_d3_calc = calc_type.rstrip('0123456789') in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']
-        file_extension = '.d3' if is_d3_calc else '.d12'
-        return calc_dir, calc_dir / f"{material_id}_{calc_type.lower()}{file_extension}"
+            target = calc_dir / Path(d12_file).name
+        else:
+            is_d3_calc = calc_type.rstrip('0123456789') in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS', 'COOP', 'XFAC', 'SPOLBP']
+            file_extension = '.d3' if is_d3_calc else '.d12'
+            tag = f"_f{branch}" if branch is not None else ""
+            target = calc_dir / f"{material_id}_{calc_type.lower()}{tag}{file_extension}"
+        # another input's deck there is never written over
+        _refuse_taken_target(self, target, d12_file, work_dir)
+        return calc_dir, target
 
     def _record_submission(self, calc_id, calc_input_file: Path, calc_dir: Path,
                            material_id: str, calc_type: str, slurm_job_id,
@@ -851,6 +1072,10 @@ class EnhancedCrystalQueueManager:
                                      (str(submitted_script), calc_id))
             except Exception:
                 pass
+            if outcome.message == "held until the queue drain":
+                # the completion step's own drain submits it at the end of this step (the queue is not full)
+                print("  Queued: submitted at the end of this step")
+                return calc_id
             why = budget.REASON_WORDS.get(outcome.reason, outcome.reason)
             print(f"Held {calc_type} calculation for {material_id} ({why}): "
                   f"it is submitted as queue slots free up")
@@ -936,7 +1161,7 @@ class EnhancedCrystalQueueManager:
         original_cwd = os.getcwd()
         try:
             os.chdir(work_dir)
-            outcome = budget.sbatch(['sbatch', str(script)], work_dir)   # note_submission() inside
+            outcome = scheduler_submit(['sbatch', str(script)], work_dir)   # note_submission() inside
             if outcome.submitted:
                 return outcome.job_id
             if not outcome.held:
@@ -1208,14 +1433,19 @@ class EnhancedCrystalQueueManager:
             for i, line in enumerate(lines):
                 if line.startswith('export JOB='):
                     lines.insert(i + 1, f'export MACE_DB_PATH="{db_file}"')
-                    job_script.write_text('\n'.join(lines))
+                    # the cksum marker covers the script as written, this line included;
+                    # a script edited by hand keeps its old marker, so it stays edited
+                    from mace.submission.job_resources import _restamp
+                    from mace.submission.job_script_age import generated_unmodified
+                    text = '\n'.join(lines)
+                    job_script.write_text(_restamp(text) if generated_unmodified(job_script) else text)
                     return
         except OSError as e:
             print(f"  Warning: could not record the database path in {job_script.name}: {e}")
 
     def submit_to_slurm(self, input_file: Path, work_dir: Path, calc_type: str,
                         submit_script_override: Path = None,
-                        carry_resources_from: Path = None) -> Optional[str]:
+                        carry_resources_from: Path = None, template: str = None) -> Optional[str]:
         """
         Submit job to SLURM using appropriate submission script.
 
@@ -1228,6 +1458,8 @@ class EnhancedCrystalQueueManager:
                 --mem/--time script is honored instead of being regenerated away.
             carry_resources_from: A job script whose SLURM resource lines go
                 into the generated script (see submit_calculation).
+            template: the template to use instead of the calculation type's
+                (see submit_calculation).
 
         Returns:
             SLURM job ID if successful, None if failed
@@ -1246,7 +1478,7 @@ class EnhancedCrystalQueueManager:
             submit_script = str(Path(submit_script_override).resolve())
         else:
             # Determine which submission script to use based on context
-            submit_script = self._get_submit_script_for_calc_type(calc_type)
+            submit_script = template or self._get_submit_script_for_calc_type(calc_type)
         if not submit_script:
             print(f"Unknown calculation type: {calc_type}")
             return None
@@ -1304,7 +1536,7 @@ class EnhancedCrystalQueueManager:
                             if carry:
                                 self._carry_resources(carry[0], carry[1], generated_script)
                             self._export_db_path(generated_script)
-                            outcome = budget.sbatch(['sbatch', str(generated_script)], work_dir)  # note_submission()
+                            outcome = scheduler_submit(['sbatch', str(generated_script)], work_dir)  # note_submission()
                             if outcome.submitted:
                                 return outcome.job_id
                             if not outcome.held:
@@ -1323,7 +1555,7 @@ class EnhancedCrystalQueueManager:
                 # (raising PermissionError that gets swallowed upstream, so recovery
                 # silently never resubmits). Submit via sbatch and parse the job id.
                 print(f"  Submitting SLURM batch file via sbatch: {script_path.name}")
-                outcome = budget.sbatch(['sbatch', str(script_path)], work_dir)   # note_submission() inside
+                outcome = scheduler_submit(['sbatch', str(script_path)], work_dir)   # note_submission() inside
                 if outcome.submitted:
                     if not outcome.job_id:
                         print(f"Could not extract job ID from: {outcome.stdout.strip()}")
@@ -1363,34 +1595,33 @@ class EnhancedCrystalQueueManager:
         Returns:
             Tuple of (running_jobs, pending_jobs)
         """
+        backend, why = _scheduler()
+        if backend is None:
+            raise Exception(f"Error checking queue: {why}")
+        if backend.name != "slurm":
+            rows = self._own_jobs_other(backend)
+            if rows is None:
+                raise Exception(f"Error checking queue: {backend.label} did not list the jobs")
+            return (sum(r.get('state') == 'RUNNING' for r in rows),
+                    sum(r.get('state') in ('PENDING', 'CONFIGURING') for r in rows))
         try:
-            result = subprocess.run(
-                ['squeue', '-u', os.environ.get('USER', 'unknown'), '-o', '%i,%T,%S'],
-                capture_output=True, text=True, check=False, env=slurm_env()
-            )
-            
-            if result.returncode != 0:
-                raise Exception(f"squeue error: {result.stderr}")
-                
-            # Count jobs by state. A job array's pending tasks come as one
-            # token (A_[2-3%2], A_[1,4-6%3]): each task counts, the way SLURM
-            # counts them against the submit limit. A token cut short counts
-            # as one line, as before.
+            if shutil.which('squeue') is None:
+                raise FileNotFoundError('squeue')
+            # The jobs SLURM counts against the submit limit, read as the queue
+            # budget reads them (mace queue status): every partition, hidden
+            # ones included (squeue -a), one row per array task (-r).
+            snap = budget.squeue_snapshot(slurm_env())
+            if snap is None:
+                raise Exception("squeue error: squeue -a -u <user> failed")
             running = 0
             pending = 0
-            
-            for line in result.stdout.strip().split('\n')[1:]:  # Skip header
-                if line.strip():
-                    parts = split_squeue_line(line.strip(), 3)
-                    if len(parts) >= 2:
-                        state = parts[1]
-                        ids = expand_queue_id(parts[0])
-                        n = 1 if isinstance(ids, Truncated) else max(len(ids), 1)
-                        if state == 'RUNNING':
-                            running += n
-                        elif state in ['PENDING', 'CONFIGURING']:
-                            pending += n
-                            
+            for jid, state, _ in snap.rows:
+                ids = expand_queue_id(jid)
+                n = 1 if isinstance(ids, Truncated) else max(len(ids), 1)
+                if state == 'RUNNING':
+                    running += n
+                elif state in ['PENDING', 'CONFIGURING']:
+                    pending += n
             return running, pending
             
         except FileNotFoundError:
@@ -1400,44 +1631,55 @@ class EnhancedCrystalQueueManager:
     
     def check_queue_status(self):
         """Check SLURM queue and update calculation statuses."""
-        # Get current queue status
-        try:
-            result = subprocess.run(
-                ['squeue', '-u', os.environ.get('USER', 'unknown'), '-o', '%i,%T,%S'],
-                capture_output=True, text=True, env=slurm_env()
-            )
-            
-            if result.returncode != 0:
-                print(f"Error checking queue: {result.stderr}")
+        backend, why = _scheduler()
+        if backend is None or backend.name != "slurm":
+            # another backend (MACE's local queue): its own list; a backend that cannot act here: no read
+            rows = self._own_jobs_other(backend) if backend is not None else None
+            if rows is None:
+                if self.enable_tracking:
+                    print(f"  The queue could not be read ({why or backend.label}) - skipping queue status check")
                 return
-                
-            # Parse squeue output. The pending tasks of a job array come as
-            # one token with commas inside its brackets (A_[1,4-6%3]): the
-            # line is split outside the brackets and the token expanded to
-            # A_1, A_4, ... An array whose token SLURM cut short is
-            # "unknown": none of its rows is judged in this sweep.
-            queue_jobs = {}
+            queue_jobs = {str(r.get('id')): r.get('state') for r in rows if r.get('id')}
             unknown_arrays = set()
-            for line in result.stdout.strip().split('\n')[1:]:  # Skip header
-                if line.strip():
-                    parts = split_squeue_line(line.strip(), 3)
-                    if len(parts) >= 2:
-                        job_id, state = parts[0], parts[1]
-                        ids = expand_queue_id(job_id)
-                        if isinstance(ids, Truncated):
-                            unknown_arrays.add(ids.array_id)
-                            continue
-                        for jid in ids:
-                            queue_jobs[jid] = state
+        else:
+            # Get current queue status
+            try:
+                result = subprocess.run(
+                    ['squeue', '-u', os.environ.get('USER', 'unknown'), '-o', '%i,%T,%S'],
+                    capture_output=True, text=True, env=slurm_env()
+                )
+            
+                if result.returncode != 0:
+                    print(f"Error checking queue: {result.stderr}")
+                    return
+                
+                # Parse squeue output. The pending tasks of a job array come as
+                # one token with commas inside its brackets (A_[1,4-6%3]): the
+                # line is split outside the brackets and the token expanded to
+                # A_1, A_4, ... An array whose token SLURM cut short is
+                # "unknown": none of its rows is judged in this sweep.
+                queue_jobs = {}
+                unknown_arrays = set()
+                for line in result.stdout.strip().split('\n')[1:]:  # Skip header
+                    if line.strip():
+                        parts = split_squeue_line(line.strip(), 3)
+                        if len(parts) >= 2:
+                            job_id, state = parts[0], parts[1]
+                            ids = expand_queue_id(job_id)
+                            if isinstance(ids, Truncated):
+                                unknown_arrays.add(ids.array_id)
+                                continue
+                            for jid in ids:
+                                queue_jobs[jid] = state
                         
-        except FileNotFoundError:
-            # SLURM not available
-            if self.enable_tracking:
-                print("  SLURM not available - skipping queue status check")
-            return
-        except Exception as e:
-            print(f"Error checking queue status: {e}")
-            return
+            except FileNotFoundError:
+                # SLURM not available
+                if self.enable_tracking:
+                    print("  SLURM not available - skipping queue status check")
+                return
+            except Exception as e:
+                print(f"Error checking queue status: {e}")
+                return
             
         # Update calculation statuses
         if self.enable_tracking:
@@ -1536,6 +1778,69 @@ class EnhancedCrystalQueueManager:
                         self.check_completed_or_failed_job(calc, own_job=True,
                                                            own_output_only=True)
 
+            # a row its own callback left UNKNOWN_END: SLURM's verdict, once its job has ended
+            self._revisit_unknown_ends()
+
+    def _revisit_unknown_ends(self) -> None:
+        """A row of another code that its job's own callback recorded UNKNOWN_END (the code stopped while SLURM
+        still ran the job, so its verdict was not written yet; a memory kill is one) is asked the scheduler's
+        accounting state once, after its job has ended: OUT_OF_MEMORY re-classifies it (_code_verdict: MEMORY),
+        any other end state is only recorded. The answer goes in settings_json.accounting_state, so a row is never
+        asked twice; a job not ended yet, or one accounting has no record of yet (an empty answer), leaves the row
+        as it is and is asked again at a later sweep, until [queue] accounting_max_age_days (site.toml, default 3)
+        have passed since the row was recorded: then it gets accounting_state NOT_IN_ACCOUNTING and is not asked
+        again (F456-64). A missing, slow or failing accounting tool (no answer) ends the question for this sweep:
+        the next row would wait for the same tool again."""
+        own = own_job_ids()
+        max_age = None
+        for calc in self.db.get_calculations_by_status('failed'):
+            job = str(calc.get('slurm_job_id') or '')
+            if calc.get('error_type') != 'UNKNOWN_END' or not job or job in own or not self._other_code(calc):
+                continue
+            try:
+                settings = json.loads(calc.get('settings_json') or '{}')
+            except (json.JSONDecodeError, TypeError):
+                settings = {}
+            if 'accounting_state' in settings:
+                continue
+            state = self._sacct_job_state(job)
+            if state is None:
+                break
+            if state == '':
+                max_age = self._accounting_max_age_days() if max_age is None else max_age
+                age = self._days_since(calc.get('completed_at'))
+                if age is not None and age > max_age:
+                    self.db.update_calculation_settings(calc['calc_id'], {
+                        'accounting_state': 'NOT_IN_ACCOUNTING',
+                        'accounting_note': (f"no accounting record {age:.1f} days after the run was recorded "
+                                            f"([queue] accounting_max_age_days = {max_age:g}): not asked again")},
+                        merge=True)
+                continue
+            if state not in self._TERMINAL_SLURM_STATES:
+                continue
+            self.db.update_calculation_settings(calc['calc_id'], {'accounting_state': state}, merge=True)
+            if state == 'OUT_OF_MEMORY':
+                fresh = self.db.get_calculation(calc['calc_id']) or calc
+                self._finish_code_row(fresh, slurm_state=state, ended=True, ended_at=self._sacct_end.get(job))
+
+    @staticmethod
+    def _accounting_max_age_days() -> float:
+        """[queue] accounting_max_age_days of the site settings (the user's site.toml, as the job that runs this
+        sweep reads it; default 3)."""
+        from mace.submission import site as _site
+        try:
+            return float(_site.load().queue_accounting_max_age_days)
+        except _site.SiteConfigError:
+            return float(_site.Site().queue_accounting_max_age_days)
+
+    @staticmethod
+    def _days_since(stamp) -> Optional[float]:
+        """Days since an ISO time stamp (a row's completed_at), None when there is none to read."""
+        try:
+            return (datetime.now() - datetime.fromisoformat(str(stamp))).total_seconds() / 86400
+        except (TypeError, ValueError):
+            return None
+
     def _check_array_task_not_in_queue(self, calc: Dict, task_id: str):
         """A job array task squeue does not list: classify it only on
         positive evidence (see _array_task_state)."""
@@ -1623,6 +1928,13 @@ class EnhancedCrystalQueueManager:
         """The calculation's own <input stem>.out, when it was written after
         the calculation was submitted; else None. Never another .out of the
         directory: the tasks of a job array often share one directory."""
+        if self._other_code(calc):
+            got = self._code_backend(calc)
+            try:
+                return self._code_output(calc, got[0])[0] if got else None
+            except self._code_errors() as e:
+                self._cannot_read(calc, got[1], e)
+                return None
         work_dir = Path(calc.get('work_dir') or '.')
         stem = Path(calc['input_file']).stem if calc.get('input_file') else None
         if not stem:
@@ -1642,8 +1954,65 @@ class EnhancedCrystalQueueManager:
                 pass
         return out
 
+    @staticmethod
+    def _own_jobs_other(backend):
+        """The user's jobs of a backend other than slurm (its own list and parser), or None."""
+        try:
+            res = subprocess.run(backend.own_jobs_argv(os.environ.get('USER', 'unknown'), '%i,%T,%S'),
+                                 capture_output=True, text=True, timeout=60, env=slurm_env())
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"Error checking queue: {e}")
+            return None
+        if res.returncode != 0:
+            print(f"Error checking queue: {res.stderr.strip()}")
+            return None
+        return backend.parse_own_jobs(res.stdout)
+
+    def _job_state_other(self, backend, job_id):
+        """A job's state from a backend other than slurm (its state command: the state
+        word first, then its end time when it has ended), '' when unknown, None when
+        unavailable."""
+        try:
+            res = subprocess.run(backend.state_argv(str(job_id)), capture_output=True, text=True, timeout=30,
+                                 env=slurm_env())
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if res.returncode != 0:
+            return None
+        lines = [l.strip() for l in res.stdout.splitlines() if l.strip()]
+        if not lines:
+            return ''
+        parts = lines[-1].split()
+        if len(parts) > 1 and not is_array_task_id(job_id):
+            try:
+                self._sacct_end[str(job_id)] = datetime.fromisoformat(parts[1])
+            except ValueError:
+                pass
+        return self._sacct_state_word(parts[0])
+
+    @staticmethod
+    def _cancel_through_scheduler(job_id, db, search_dirs) -> subprocess.CompletedProcess:
+        """Cancel one job: ``safe_scancel`` under slurm, as before; another backend's cancel
+        after the same refusal check (never a bare array id); nothing when the backend
+        cannot act here."""
+        backend, why = _scheduler()
+        if backend is not None and backend.name == "slurm":
+            return safe_scancel(job_id, db=db, search_dirs=search_dirs)
+        text = str(job_id or "").strip()
+        if backend is None:
+            return subprocess.CompletedProcess(["cancel", text], 1, "", why)
+        refusal = scancel_refusal(text, db=db, search_dirs=search_dirs)
+        if refusal:
+            return subprocess.CompletedProcess(backend.cancel_argv([text]), 1, "", f"refused: {refusal}")
+        return subprocess.run(backend.cancel_argv([text]), capture_output=True, text=True, timeout=60)
+
     def _sacct_job_state(self, job_id):
         """Job state per sacct, '' if sacct has no record, None if unavailable."""
+        backend, _ = _scheduler()
+        if backend is None:
+            return None
+        if backend.name != "slurm":
+            return self._job_state_other(backend, job_id)
         if is_array_task_id(job_id):
             # A job array task: parsable output, and the LAST record - a
             # requeued task keeps its earlier record (REQUEUED) first.
@@ -1737,7 +2106,18 @@ class EnhancedCrystalQueueManager:
             # Check if output file shows signs of early failure
             if self.is_job_failing_early(calc):
                 print(f"Detected early failure for {calc['calc_id']}, canceling job")
-                self.cancel_job(calc['slurm_job_id'], calc['calc_id'])
+                if not self.cancel_job(calc['slurm_job_id'], calc['calc_id']):
+                    continue
+                # One verdict per output (gate A7, P7_PARITY.md row 5): the
+                # canceled job is recorded as failed with the answer the
+                # end-of-job check gives its .out, and gets the same recovery
+                # (more memory for an OOM kill; an odd-electron HSE crash is
+                # caught first and never gets more memory). A canceled row
+                # alone was never recovered: `mace recover` reads failed rows.
+                self.db.update_calculation_status(calc['calc_id'], 'failed',
+                                                  slurm_state='CANCELLED',
+                                                  output_file=self._live_output_file(calc))
+                self.handle_failed_calculation(calc['calc_id'], 'CANCELLED')
                 
     def recover_running_finalrun_loops(self):
         """Cancel and recover running optimizations caught in a FINALRUN loop.
@@ -1755,6 +2135,10 @@ class EnhancedCrystalQueueManager:
             job_id = calc.get('slurm_job_id')
             if not job_id or str(job_id) in own_ids:
                 continue
+            if self._other_code(calc):
+                continue            # a CRYSTAL optimization's FINALRUN loop only
+            if self._record_only(calc):
+                continue            # a job mace submit recorded: never canceled or resubmitted
             if not str(calc.get('calc_type') or '').upper().startswith('OPT'):
                 continue
             output_file = self._live_output_file(calc)
@@ -1770,8 +2154,7 @@ class EnhancedCrystalQueueManager:
             print(f"FINALRUN loop in running job {job_id} ({calc['calc_id']}): {loop}")
             try:
                 # A_T for a job array task: never the bare array id.
-                result = safe_scancel(job_id, db=self.db,
-                                      search_dirs=self._array_search_dirs(calc))
+                result = self._cancel_through_scheduler(job_id, self.db, self._array_search_dirs(calc))
             except Exception as e:
                 print(f"  Could not cancel job {job_id}: {e}")
                 continue
@@ -1786,6 +2169,9 @@ class EnhancedCrystalQueueManager:
 
     def _live_output_file(self, calc: Dict) -> Optional[str]:
         """The .out a submitted or running calculation is writing, or None."""
+        if self._other_code(calc):
+            out = self._own_output(calc)
+            return str(out) if out else None
         output_file = calc.get('output_file')
         if output_file and os.path.exists(output_file):
             return output_file
@@ -1808,6 +2194,8 @@ class EnhancedCrystalQueueManager:
         Returns:
             True if job appears to be failing early
         """
+        if self._other_code(calc):
+            return False            # CRYSTAL's patterns; another code's run is classified when it ends
         output_file = calc.get('output_file')
         if not output_file or not os.path.exists(output_file):
             # No output file yet, check for common output name
@@ -1833,19 +2221,8 @@ class EnhancedCrystalQueueManager:
                 content = f.read()
                 
             # Check for early failure indicators
-            early_failure_patterns = [
-                "CRYSTAL STOPS",  # Fatal CRYSTAL error
-                "FORTRAN STOP",   # Fortran runtime error
-                "segmentation fault",  # Segfault
-                "killed by signal",    # Process killed
-                "out of memory",       # Memory error
-                "disk full",           # Disk space error
-                "SLURMSTEPD: error",   # SLURM error
-                "DUE TO TIME LIMIT",   # Time limit exceeded early
-            ]
-            
             content_upper = content.upper()
-            for pattern in early_failure_patterns:
+            for pattern in EARLY_FAILURE_PATTERNS:
                 if pattern.upper() in content_upper:
                     return True
                     
@@ -1862,8 +2239,8 @@ class EnhancedCrystalQueueManager:
     def _array_search_dirs(self, calc: Optional[Dict] = None) -> List[str]:
         return _array_search_dirs(self, calc)
 
-    def cancel_job(self, slurm_job_id: str, calc_id: str):
-        """Cancel a SLURM job and update tracking."""
+    def cancel_job(self, slurm_job_id: str, calc_id: str) -> bool:
+        """Cancel a SLURM job and update tracking. True when scancel succeeded."""
         try:
             db = self.db if getattr(self, 'enable_tracking', False) else None
             try:
@@ -1872,8 +2249,9 @@ class EnhancedCrystalQueueManager:
                 calc = None
             # A job array task is canceled as A_T; a bare array id is refused
             # (scancel A would cancel every task).
-            result = safe_scancel(slurm_job_id, db=db,
-                                  search_dirs=_array_search_dirs(self, calc))
+            # the static method through its class: any self reaches it (a stand-in manager too)
+            result = EnhancedCrystalQueueManager._cancel_through_scheduler(slurm_job_id, db,
+                                                                          _array_search_dirs(self, calc))
             
             if result.returncode == 0:
                 print(f"Canceled job {slurm_job_id}")
@@ -1883,11 +2261,13 @@ class EnhancedCrystalQueueManager:
                         error_type='early_failure',
                         error_message='Job canceled due to early failure detection'
                     )
+                return True
             else:
                 print(f"Error canceling job {slurm_job_id}: {result.stderr}")
                 
         except Exception as e:
             print(f"Error canceling job {slurm_job_id}: {e}")
+        return False
             
     def handle_completed_calculation(self, calc_id: str):
         """Handle a completed calculation - extract properties and plan next steps."""
@@ -1900,6 +2280,9 @@ class EnhancedCrystalQueueManager:
                self.db.get_calculation_by_slurm_id(calc_id)
 
         if not calc:
+            return
+        if self._other_code(calc):
+            self._finish_code_row(calc)
             return
 
         print(f"Handling completed calculation: {calc_id}")
@@ -1937,9 +2320,16 @@ class EnhancedCrystalQueueManager:
 
         if not calc:
             return
+        if self._other_code(calc):
+            self._finish_code_row(calc, slurm_state=slurm_state)
+            return
 
         print(f"Handling failed calculation: {calc_id} (SLURM state: {slurm_state})")
         calc, error_type, error_message = self._record_failure(calc['calc_id'], slurm_state, calc)
+        if self._record_only(calc):
+            print(f"{calc['calc_id']}: failed ({error_type}); recorded only: "
+                  f"`mace recover --calc-id {calc['calc_id']}` retries it")
+            return False
 
         # `mace workflow --pause/--cancel`: the failure is recorded, nothing
         # is resubmitted (after --resume, mace recover --calc-id runs it by hand).
@@ -2022,6 +2412,17 @@ class EnhancedCrystalQueueManager:
         Returns:
             Tuple of (error_type, error_message)
         """
+        if self._other_code(calc):
+            # the code's own class (one verdict per output, round 28)
+            got = self._code_backend(calc)
+            if got is None:
+                return 'UNKNOWN_END', f"this MACE cannot read {self._other_code(calc)} runs here"
+            try:
+                out, name = self._code_output(calc, got[0])
+                _, cls, message = self._code_verdict(calc, got[0], got[1], out, name, calc.get('slurm_state'), True)
+            except self._code_errors() as e:
+                return 'UNKNOWN_END', str(e)
+            return cls or 'UNKNOWN_END', message or ''
         # Try to find and read output file
         output_file = calc.get('output_file')
         if not output_file or not os.path.exists(output_file):
@@ -2079,6 +2480,13 @@ class EnhancedCrystalQueueManager:
             if hse_odd:
                 return screened_hybrid.ERROR_TYPE, hse_odd
 
+            # The same crash on an even-electron, high-spin state (a
+            # ferromagnetic CrI3 layer at HSEsol-3c): its own error, not
+            # recovered either.
+            hse_spin = screened_hybrid.high_spin_crash(content)
+            if hse_spin:
+                return screened_hybrid.SPIN_ERROR_TYPE, hse_spin
+
             # OPTGEOM MAXCYCLE reached ("* OPT END - FAILED * E(AU): ... POINTS
             # n", then MPI_Abort): an unconverged optimization, continued from
             # its best geometry - not the runtime error the abort suggests.
@@ -2087,7 +2495,7 @@ class EnhancedCrystalQueueManager:
             if failed_end:
                 return "opt_unconverged_error", failed_end
 
-            # The shared classification (mace.utils.crystal_errors), in its
+            # The shared classification (mace.codes.crystal.recovery.crystal_errors), in its
             # priority order: an OOM kill ("KILLED BY SIGNAL: 9", job
             # 12091685, which SLURM still recorded COMPLETED), then CRYSTAL's
             # own errors, over the .out and the scratch fort.87. The generic
@@ -2201,6 +2609,10 @@ class EnhancedCrystalQueueManager:
             bool: True if recovery was successful and job resubmitted, False otherwise
         """
         calc_id = calc['calc_id']
+        if self._other_code(calc):
+            # the code's own recovery table (QE.md Q13, LAMMPS.md LK31); CRYSTAL's handlers never run on it
+            from mace.recovery import code_recovery
+            return code_recovery.recover(self, calc, error_type, error_message, reuse_job_script=reuse_job_script)
 
         # Check if error type is recoverable.
         if error_type not in self.RECOVERABLE_ERRORS:
@@ -2231,8 +2643,8 @@ class EnhancedCrystalQueueManager:
                       f"(max_retries {per_error}) - not retrying {calc_id}")
                 return False
         
-        print(f"🔧 Attempting error recovery for {calc_id} (attempt {recovery_count + 1}/{self.max_recovery_attempts})")
-        print(f"   Error: {error_type} - {error_message}")
+        _callback_log(f"🔧 Attempting error recovery for {calc_id} (attempt {recovery_count + 1}/{self.max_recovery_attempts})")
+        print(f"   Error: {error_type} - {error_message}")      # the error found, in every mode
         
         try:
             # Use ErrorRecoveryEngine to attempt recovery. The calc dict was
@@ -2258,13 +2670,13 @@ class EnhancedCrystalQueueManager:
                     fixed_job_script=recovery.get('fixed_job_script'),
                     reuse_job_script=reuse_job_script,
                 ):
-                    print(f"🚀 Successfully resubmitted recovered job for {calc_id}")
+                    _callback_log(f"🚀 Successfully resubmitted recovered job for {calc_id}")
                     return True
                 else:
                     print(f"❌ Failed to resubmit recovered job for {calc_id}")
                     return False
             else:
-                print(f"🔧 Recovery not successful for {calc_id}")
+                _callback_log(f"🔧 Recovery not successful for {calc_id}")
                 return False
                 
         except Exception as e:
@@ -2320,7 +2732,25 @@ class EnhancedCrystalQueueManager:
                     (calc_id,)
                 )
                 row = cursor.fetchone()
-                return (row[0] or 0) if row else 0
+                total = (row[0] or 0) if row else 0
+                # an attempt `mace recover --prepare-only` wrote and something else submitted or ran (mace run
+                # --track): a recovery row that moved on from 'pending' whose parent was never marked
+                # 'resubmitted' (the callback's links are counted above), once per such row of the lineage
+                lineage = conn.execute(
+                    "SELECT calc_id, status, slurm_job_id, settings_json FROM calculations "
+                    "WHERE material_id = ? AND calc_type = ?", (calc.get('material_id'), calc.get('calc_type'))
+                ).fetchall()
+            status = {r[0]: r[1] for r in lineage}
+            for cid, st, job, sj in lineage:
+                try:
+                    settings = json.loads(sj or '{}')
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                parent = settings.get('parent_calc_id') if isinstance(settings, dict) else None
+                if (parent and settings.get('is_recovery_attempt') and (job or (st or 'pending') != 'pending')
+                        and status.get(parent, 'resubmitted') != 'resubmitted'):
+                    total += 1
+            return total
         except Exception:
             return 0
 
@@ -2387,11 +2817,13 @@ class EnhancedCrystalQueueManager:
                 if d12_file is None:
                     d12_file = d12_files[0]
 
+            # a workflow row: its sampled-frame branch and its step's own template
+            branch, template = _workflow_row_target(self, calc)
             if reuse_job_script and not fixed_job_script:
                 # The script the template would write already exists: submit
                 # it as it is (never replaced without --overwrite-sh).
                 _, target = self.submission_target(d12_file, calc.get('calc_type'),
-                                                   calc.get('material_id'), work_dir=work_dir)
+                                                   calc.get('material_id'), work_dir=work_dir, branch=branch)
                 existing = target.with_suffix('.sh')
                 if existing.is_file():
                     print(f"  Reusing the existing job script {existing.name}")
@@ -2419,6 +2851,10 @@ class EnhancedCrystalQueueManager:
                 carry_resources_from=carry_from,
                 # the failed calculation's own folder (a workflow step's)
                 work_dir=work_dir,
+                # a recorded job's recovery stays recorded only (C3-819), from its row's first write
+                settings={'run_mode': 'submitted'} if self._record_only(calc) else None,
+                template=None if fixed_job_script else template,
+                branch=branch,
             )
             if new_calc_id is None:
                 print(f"❌ Resubmission produced no calculation for {calc_id}; "
@@ -2436,7 +2872,9 @@ class EnhancedCrystalQueueManager:
                            ('workflow_id', 'workflow_step', 'workflow_calc_type',
                             'crystal_module', 'crystal_module_source',
                             # a TAU step's job group: which member it runs
-                            'tau_group', 'tau_member', 'tau_axis', 'tau_strain', 'step_number')
+                            'tau_group', 'tau_member', 'tau_axis', 'tau_strain', 'step_number',
+                            # a sampled-frame branch's row stays in its branch
+                            'frame_branch')
                            if k in parent_settings}
                 if lineage:
                     new_calc = self.db.get_calculation(new_calc_id)
@@ -2506,6 +2944,14 @@ class EnhancedCrystalQueueManager:
             if properties:
                 # Save properties to database
                 saved_count = extractor.save_properties_to_database(properties)
+                # the run record a folder build writes (mace analyze --register): inferred lineage, code
+                # version, method and the material's group; the queue's times and a recorded edge are kept
+                import sqlite3
+                from mace.database import run_record
+                try:
+                    run_record.finish_build(extractor.db, [calc['calc_id']])
+                except (sqlite3.Error, OSError, ValueError) as e:
+                    print(f"  ⚠️  {calc['calc_id']}: its run record (lineage, method, version) is not recorded: {e}")
                 print(f"  ✅ Extracted and saved {saved_count} properties")
             else:
                 print(f"  ⚠️  No properties extracted from {Path(output_file).name}")
@@ -2529,12 +2975,19 @@ class EnhancedCrystalQueueManager:
             work_dir = Path(calc['work_dir'])
             cif_files = list(work_dir.glob("*.cif"))
             cif_file = cif_files[0] if cif_files else None
+            deck = Path(input_file) if input_file else None
+            # a properties run (a .d3; its output prints no structure) of a material that has no formula yet: the
+            # material's own deck (its source_file) gives it, through the path the folder build takes, not the
+            # first CIF of the folder (a SPOLBP chain's reference run read "C3O3H4" from it: F456-V1F-1)
+            own = self._unformulated_deck(material_id) if deck is not None and deck.suffix.lower() != '.d12' else None
+            if own is not None:
+                deck, cif_file = own, None
             
             # Update material information
             update_materials_table_info(
                 self.db,
                 material_id,
-                d12_file=Path(input_file) if input_file else None,
+                d12_file=deck,
                 cif_file=cif_file,
                 output_file=Path(output_file) if output_file else None
             )
@@ -2544,9 +2997,27 @@ class EnhancedCrystalQueueManager:
         except Exception as e:
             print(f"  ⚠️  Error updating material information for {calc['calc_id']}: {e}")
             
+    def _unformulated_deck(self, material_id: str) -> Optional[Path]:
+        """The .d12 a material was made from (``source_file``) when the material has no formula yet, else None."""
+        import sqlite3
+        try:
+            with self.db._get_connection() as conn:
+                row = conn.execute("SELECT formula, source_file FROM materials WHERE material_id = ?",
+                                   (material_id,)).fetchone()
+        except (sqlite3.Error, AttributeError):       # no materials table, or a database object without connections
+            return None
+        if not row or (row[0] and row[0] != 'Unknown') or not row[1]:
+            return None
+        src = Path(row[1])
+        return src if src.suffix.lower() == '.d12' and src.is_file() else None
+
     def update_file_records(self, calc: Dict):
         """Update file records for a completed calculation."""
         if not self.enable_tracking:
+            return
+        if self._other_code(calc):
+            out = calc.get('output_file')
+            self._code_file_records(calc, Path(out) if out else None)
             return
             
         work_dir = Path(calc['work_dir'])
@@ -2561,9 +3032,16 @@ class EnhancedCrystalQueueManager:
             'plot': ['*.png', '*.pdf'],
         }
         
+        # In a directory with more than one deck only the calculation's own
+        # files (its input's stem, then a dot) are its: the others are its
+        # neighbors'. A run alone in its directory keeps every file of these
+        # patterns (fort.9 and the like).
+        own = _own_files(work_dir, calc.get('input_file'))
         for file_type, patterns in file_patterns.items():
             for pattern in patterns:
                 for file_path in work_dir.glob(pattern):
+                    if own is not None and not own(file_path.name):
+                        continue
                     self.db.add_file_record(
                         calc_id=calc_id,
                         file_type=file_type,
@@ -2591,6 +3069,8 @@ class EnhancedCrystalQueueManager:
         """Extract input settings and store directly in materials database."""
         if not self.enable_tracking:
             return
+        if self._other_code(calc):
+            return                  # the .d12 settings extractor; another code's settings are its sidecar's
             
         try:
             from mace.utils.settings_extractor import extract_and_store_input_settings
@@ -2645,6 +3125,17 @@ class EnhancedCrystalQueueManager:
         except Exception:
             return None
         return (wid, state) if state else None
+
+    @staticmethod
+    def _record_only(calc: Dict) -> bool:
+        """Whether ``calc`` is a job `mace submit` recorded without --track (settings_json.run_mode
+        "submitted"): its completion step records its end state, and no automatic recovery, resubmission or
+        cancel ever acts on it (`mace recover --calc-id` is the user's own)."""
+        try:
+            settings = json.loads(calc.get('settings_json') or '{}')
+        except (json.JSONDecodeError, TypeError):
+            return False
+        return isinstance(settings, dict) and settings.get('run_mode') == 'submitted'
 
     def _belongs_to_workflow(self, calc: Dict) -> bool:
         """Whether ``calc`` was submitted as part of a planned workflow.
@@ -2760,6 +3251,15 @@ class EnhancedCrystalQueueManager:
         of the directory, which with `mace submit DIR --array` holds the
         outputs of every other task.
         """
+        if self._other_code(calc):
+            # ended: this job's own callback, a SLURM end state, or no accounting record ('' or None) once
+            # the job left the queue, which is how the sweep calls this (CRYSTAL's branch below accepts the
+            # same; the guard against squeue's empty moment is the sweep's accounting read before this)
+            self._finish_code_row(calc, slurm_state=slurm_state,
+                                  ended=bool(own_job or slurm_state in self._TERMINAL_SLURM_STATES
+                                             or not slurm_state), ended_at=ended_at)
+            return
+        self._record_run_node(calc)
         # Check for output files to determine completion status
         work_dir = Path(calc['work_dir'])
         
@@ -2771,14 +3271,11 @@ class EnhancedCrystalQueueManager:
             output_files = list(work_dir.glob("*.out"))
             own_stem = Path(calc['input_file']).stem if calc.get('input_file') else None
             if own_stem and not any(f.stem == own_stem for f in output_files):
-                # No output of this deck. An output next to a deck of its own
-                # (X.out beside X.d12/X.d3) belongs to that deck, never to
-                # this calculation: in a directory shared by many decks (mace
-                # submit DIR --array, where a task's recovery resubmission is
-                # a normal job) it was taken as this one's result.
-                output_files = [f for f in output_files
-                                if not (f.with_suffix('.d12').exists()
-                                        or f.with_suffix('.d3').exists())]
+                # No output of this deck: the run wrote none. Another .out of
+                # the directory (a neighbor deck's, a stray or an older one) is
+                # never this calculation's result; the run is settled below as
+                # a run that wrote no output once its job has left the queue.
+                output_files = []
 
         if output_files:
             # Prefer the output matching this calculation's input file name
@@ -2840,6 +3337,444 @@ class EnhancedCrystalQueueManager:
         'COMPLETED', 'FAILED', 'CANCELLED', 'TIMEOUT', 'NODE_FAIL',
         'OUT_OF_MEMORY', 'PREEMPTED', 'BOOT_FAIL', 'DEADLINE', 'REVOKED'})
 
+    # --- runs of another registered code ------------------------------------------------------------
+    # A row whose code (code_of, the calculations.code column) is not the default code goes through its
+    # backend at every point of this callback: its output by output_for (never another file of the
+    # folder), its verdict by classify with SLURM's out-of-memory and time-limit verdict first, its
+    # properties and final structure by the backend's optional store_run, the file records of the
+    # input's own <stem>.* files. CRYSTAL's handlers, recovery and workflow progression never run on
+    # such a row; a failed one is recovered through its code's own table (mace.recovery.code_recovery).
+
+    # file types of a run's own files, as update_file_records names them; any other file is 'output'
+    _CODE_FILE_TYPES = {'.log': 'log', '.err': 'log', '.dat': 'property', '.csv': 'property',
+                        '.f9': 'wavefunction', '.png': 'plot', '.pdf': 'plot',
+                        '.json': 'input', '.sha256': 'input'}
+
+    @staticmethod
+    def _other_code(calc) -> Optional[str]:
+        """The row's code when it is not the default code, else None (CORE R1: code_of only)."""
+        from mace.core.run import DEFAULT_CODE, code_of
+        code = code_of(calc)
+        return code if code != DEFAULT_CODE else None
+
+    @staticmethod
+    def _code_errors() -> tuple:
+        """What the registry, a backend and its store path raise (never a broad handler)."""
+        import sqlite3
+        from mace import codes
+        from mace.core.refusal import RefusedError
+        return (RefusedError, codes.UnknownCode, codes.CodeUnavailable, NotImplementedError, OSError,
+                ValueError, sqlite3.Error, json.JSONDecodeError)
+
+    def _code_backend(self, calc: Dict):
+        """(backend, label) of the row's code, or None after one line saying why it cannot be read."""
+        from mace import codes
+        code = self._other_code(calc)
+        try:
+            return codes.get(code), codes.entry(code).label
+        except (codes.UnknownCode, codes.CodeUnavailable) as e:
+            self._cannot_read(calc, code, getattr(e, 'reason', None) or str(e))
+            return None
+
+    @staticmethod
+    def _cannot_read(calc: Dict, label: str, reason) -> None:
+        print(f"  {calc.get('calc_id')}: this MACE cannot read {label} runs here: {reason}; "
+              f"the row is left for a later callback")
+
+    @staticmethod
+    def _code_input(calc: Dict) -> Optional[Path]:
+        if not calc.get('input_file'):
+            return None
+        inp = Path(calc['input_file'])
+        return inp if inp.is_absolute() else Path(calc.get('work_dir') or '.') / inp
+
+    def _code_output(self, calc: Dict, backend) -> Tuple[Optional[Path], str]:
+        """(the run's own output when it was written after the submission, else None; its file name):
+        _own_output's rule on the path the code's output_for gives."""
+        inp = self._code_input(calc)
+        if inp is None:
+            return None, 'its output'
+        out = Path(backend.output_for(inp))
+        try:
+            mtime = out.stat().st_mtime
+        except OSError:
+            return None, out.name
+        submitted = calc.get('submitted_at')
+        if submitted:
+            try:
+                # 2 s of slack for the clocks of the node and this host
+                if mtime < datetime.fromisoformat(submitted).timestamp() - 2:
+                    return None, out.name
+            except ValueError:
+                pass
+        return out, out.name
+
+    def _code_verdict(self, calc: Dict, backend, label: str, out: Optional[Path], out_name: str,
+                      slurm_state: Optional[str], ended: bool):
+        """(DB status or None to leave the row, error class, message): one classifier, the code's own
+        (round 28), SLURM's verdict first for a job that ended without completing (QE.md Q12)."""
+        from mace.core.run import OUTCOME_TO_DB_STATUS
+        state = str(slurm_state or '').upper()
+        status, cls = backend.classify(out) if out is not None else (None, None)
+        if ended and status != 'completed':
+            if state.startswith('OUT_OF_MEMORY'):
+                return 'failed', 'MEMORY', f"SLURM state OUT_OF_MEMORY ({out_name})"
+            # SLURM's TIMEOUT, or the job log's time-limit line (a CANCELLED job), as CRYSTAL reads it
+            timed = self._walltime_kill_evidence(calc, slurm_state)
+            if timed:
+                return 'failed', 'WALLTIME_HARD', timed
+        if out is None:
+            if not ended:
+                return None, None, None
+            work_dir = calc.get('work_dir') or '.'
+            if calc.get('slurm_job_id'):
+                message = (f"Job {calc.get('slurm_job_id')} left the queue ({state or 'ENDED'}) "
+                           f"without writing {out_name} in {work_dir}")
+            else:
+                message = f"The run ended without writing {out_name} in {work_dir}"
+            return 'failed', 'no_output', message
+        db_status = OUTCOME_TO_DB_STATUS.get(status)
+        if db_status in (None, 'running') and ended:
+            with open(out, 'r', errors='replace') as f:
+                lines = [l.strip() for l in f.read().splitlines() if l.strip()]
+            last = lines[-1][:200] if lines else '(empty)'
+            return ('failed', 'UNKNOWN_END',
+                    f"{out_name} gives no verdict and the job ended ({state or 'ENDED'}); its last line: {last}")
+        if db_status in (None, 'completed'):
+            return db_status, None, None
+        return db_status, cls, f"{label} reported {cls or status} in {out_name}"
+
+    def _code_file_records(self, calc: Dict, out: Optional[Path]) -> None:
+        """The input, the output and every other existing <stem>.* file of the input (its exact stem,
+        never a folder-wide glob: the ORBITALS lesson of update_file_records)."""
+        import glob
+        inp = self._code_input(calc)
+        if inp is None:
+            return
+        with self.db._get_connection() as conn:
+            have = {r[0] for r in conn.execute("SELECT file_path FROM files WHERE calc_id = ?",
+                                               (calc['calc_id'],))}
+        for file_path in sorted(inp.parent.glob(glob.escape(inp.stem) + '.*')):
+            if not file_path.is_file() or str(file_path) in have:
+                continue
+            if file_path == inp:
+                file_type = 'input'
+            elif out is not None and file_path == out:
+                file_type = 'output'
+            else:
+                file_type = self._CODE_FILE_TYPES.get(file_path.suffix.lower(), 'output')
+            self.db.add_file_record(calc_id=calc['calc_id'], file_type=file_type,
+                                    file_name=file_path.name, file_path=str(file_path))
+
+    def _code_failed_records(self, calc: Dict, backend, out: Optional[Path]) -> None:
+        """A failed row's records (the DB is the complete record): the file records of the input's own
+        <stem>.* files, the flags its code's facts give (a LAMMPS box relaxation left above its threshold:
+        box_relax_unconverged, as a completed row's store records them) and the code version its output
+        prints, when the row has none."""
+        self._code_file_records(calc, out)
+        if out is None:
+            return
+        try:
+            flags = (backend.facts(out).raw or {}).get('flags') or {}
+            if flags:
+                from mace.database import run_record
+                run_record.merge_flags(self.db, calc['calc_id'], **flags)
+        except Exception as e:  # boundary: a failed run's output may stop its reader anywhere; the row stays failed
+            print(f"  {calc['calc_id']}: its flags are not recorded: {e}")
+        if calc.get('code_version'):
+            return
+        try:
+            with open(out, 'r', errors='replace') as f:
+                version = backend.detect_version(f.read(65536))
+            if version:
+                self.db.store_run_columns(calc['calc_id'], code_version=version)
+        except self._code_errors() as e:
+            print(f"  {calc['calc_id']}: its code version is not recorded: {e}")
+
+    def _code_store(self, calc: Dict, backend, label: str, out: Path, strict: bool = False) -> str:
+        """Properties and final structure through the code's store path, then the file records; what
+        was stored, as a phrase for the row's one line. With ``strict`` a failure of the database or the
+        file system (not the store's own refusal of the run) is raised, for the caller to record."""
+        import sqlite3
+        store = getattr(backend, 'store_run', None)
+        if store is None:
+            note = f"no store path for {label} runs yet: the result is recorded, its properties are not"
+        else:
+            try:
+                result = store(self.db, out, material_id=calc['material_id'], calc_id=calc['calc_id'])
+            except self._code_errors() as e:        # RefusedError: the store's own reason
+                if strict and isinstance(e, (sqlite3.Error, OSError)):
+                    raise
+                note = f"not stored: {e}"
+            else:
+                files = [Path(p).name for p in result.get('files') or []]
+                note = f"stored {len(result.get('stored') or [])} properties"
+                if files:
+                    note += f" and {', '.join(files)}"
+                for extra in result.get('notes') or []:
+                    note += f"; {extra}"
+        self._code_file_records(calc, out)
+        return note
+
+    def _recover_stop(self, calc: Dict, cls: Optional[str]) -> Optional[str]:
+        """None when `mace recover` would retry this failed row of another code, else why it would not
+        (the class's own text): the code's recovery table, its caps and the handler's own stop (a single
+        point out of time), read as `mace recover` reads them (mace.recovery.code_recovery.plan) with the
+        recovery config of the row's folder."""
+        import contextlib
+        import io
+        from mace.recovery import code_recovery
+        from mace.recovery.recovery import RECOVERY_CONFIG_NAME, ErrorRecoveryEngine
+        row = dict(self.db.get_calculation(calc['calc_id']) or calc, error_type=cls)
+        local = Path(row.get('work_dir') or '.') / RECOVERY_CONFIG_NAME
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                engine = ErrorRecoveryEngine(str(self.db_path), str(local) if local.is_file() else None)
+                entry = code_recovery.plan(engine, row)
+        except Exception as e:  # boundary: the note is advice; a lookup that fails never stops the callback
+            return f"its recovery could not be looked up ({e})"
+        if entry.get('handler') and not entry.get('stop'):
+            return None
+        return entry.get('stop') or f"{cls} is never retried automatically"
+
+    @staticmethod
+    def run_node(host: Optional[str] = None) -> Dict[str, str]:
+        """Where a run ran, as its row's settings: ``host`` (the node list SLURM gave the job, or the host of a
+        local run) and ``cpu_model``, the ``model name`` of this machine's /proc/cpuinfo (called on the node that
+        ran the job, never elsewhere). What cannot be read is left out, never guessed."""
+        out = {'host': str(host)} if host else {}
+        try:
+            with open('/proc/cpuinfo', 'r', errors='replace') as f:
+                for line in f:
+                    key, _, value = line.partition(':')
+                    if key.strip() == 'model name' and value.strip():
+                        out['cpu_model'] = value.strip()
+                        break
+        except OSError:
+            pass
+        return out
+
+    def _record_run_node(self, calc: Dict) -> None:
+        """The row's settings_json.host and cpu_model (run_node) when this process is its job's own callback, on
+        the node that ran the job; a sweep run by another job is on another node and records neither. Every
+        code's completion records them here."""
+        if str(calc.get('slurm_job_id') or '') in own_job_ids():
+            node = self.run_node(os.environ.get('SLURM_JOB_NODELIST') or os.environ.get('SLURMD_NODENAME'))
+            if node:
+                self.db.update_calculation_settings(calc['calc_id'], node, merge=True)
+
+    def _finish_code_row(self, calc: Dict, slurm_state: Optional[str] = None, ended: bool = True,
+                         ended_at: Optional[datetime] = None):
+        """The verdict of a row of another code, recorded, and for a completed run its store path;
+        one line per row. Returns the DB status recorded, or None when the row was left as it is."""
+        got = self._code_backend(calc)
+        if got is None:
+            return None
+        backend, label = got
+        try:
+            out, out_name = self._code_output(calc, backend)
+            db_status, cls, message = self._code_verdict(calc, backend, label, out, out_name, slurm_state, ended)
+        except self._code_errors() as e:
+            self._cannot_read(calc, label, e)
+            return None
+        if db_status is None:
+            print(f"  {calc['calc_id']}: {label} run, no verdict from {out_name} yet; left as it is")
+            return None
+        state = str(slurm_state or '').upper()
+        self._record_run_node(calc)
+        note = None
+        if db_status == 'completed':
+            # stored before the row says completed: a run whose results could not be stored (the database
+            # or the file system failed; not the store's own refusal) is recorded failed, never completed
+            # with nothing stored, and no workflow advances on it
+            try:
+                note = self._code_store(self.db.get_calculation(calc['calc_id']) or calc, backend, label, out,
+                                        strict=True)
+            except Exception as e:  # boundary: any failure of the store but its refusal fails the row (STORE_FAILED)
+                db_status, cls = 'failed', 'STORE_FAILED'
+                message = f"{label} run {out_name} completed, but its results could not be stored: {e}"
+        self.db.update_calculation_status(
+            calc['calc_id'], db_status,
+            slurm_state=state if state in self._TERMINAL_SLURM_STATES else None,
+            output_file=str(out) if out is not None else None,
+            error_type=cls, error_message=message)
+        if db_status == 'completed':
+            fresh = self.db.get_calculation(calc['calc_id']) or calc
+            print(f"  {calc['calc_id']}: {label} run {out_name} completed; {note}")
+            # a workflow step of another code progresses its workflow as a CRYSTAL step does
+            # (handle_completed_calculation's guard)
+            if self.workflow_enabled and self.auto_submit_followups and self._belongs_to_workflow(fresh):
+                self.plan_next_calculation(fresh['material_id'], fresh['calc_id'])
+        else:
+            self._code_failed_records(calc, backend, out)
+            line = f"  {calc['calc_id']}: {label} run {db_status}: {message}"
+            held = self._workflow_hold(calc) if db_status == 'failed' else None
+            if db_status != 'failed':
+                print(line)
+            elif self._record_only(calc):
+                print(f"{line}; recorded only: `mace recover --calc-id {calc['calc_id']}` retries it")
+            elif not (self.enable_error_recovery and self.error_recovery_engine):
+                stop = self._recover_stop(calc, cls)
+                if stop is None:
+                    print(f"{line}; automatic recovery is off; `mace recover --db {self.db_path}` retries it")
+                else:
+                    print(f"{line}; needs a person: {cls}: {stop}")
+            elif held:
+                print(f"{line}; workflow {held[0]} is {held[1]}: not recovered now (mace workflow --resume "
+                      f"{held[0]}, then mace recover --calc-id {calc['calc_id']})")
+            elif ended_at is not None and datetime.now() - ended_at > timedelta(days=self._stale_end_days()):
+                print(f"{line}; the job ended on {ended_at:%Y-%m-%d %H:%M}: not resubmitted automatically - "
+                      f"run `mace recover --db {self.db_path}` to retry")
+            else:
+                fresh = self.db.get_calculation(calc['calc_id']) or calc
+                self.attempt_error_recovery(fresh, cls, message)
+        return db_status
+
+    def _classify_own_code_row(self, calc: Dict) -> None:
+        """classify_own_row for a row of another code: its verdict by the same row-scoped update,
+        then its store path, without the lock."""
+        import sqlite3
+        got = self._code_backend(calc)
+        if got is None:
+            return
+        backend, label = got
+        try:
+            out, out_name = self._code_output(calc, backend)
+            db_status, cls, message = self._code_verdict(calc, backend, label, out, out_name, None, True)
+        except self._code_errors() as e:
+            self._cannot_read(calc, label, e)
+            return
+        if db_status is None:
+            print(f"  {calc['calc_id']}: no verdict from {out_name} yet; left for the next sweep")
+            return
+        changed = 0
+        for attempt in range(6):
+            try:
+                with self.db._get_connection() as conn, dbsafety.immediate(conn):
+                    changed = conn.execute(
+                        "UPDATE calculations SET status = ?, output_file = ?, completed_at = ?, "
+                        "error_type = ?, error_message = ? WHERE calc_id = ? AND status IN "
+                        "('pending', 'submitted', 'running')",
+                        (db_status, str(out) if out is not None else None, datetime.now().isoformat(),
+                         cls, message, calc['calc_id'])).rowcount
+                break
+            except sqlite3.Error as e:
+                if 'locked' not in str(e).lower() or attempt == 5:
+                    print(f"  {calc['calc_id']}: could not record its result: {e}")
+                    break
+                time.sleep(1.0 + attempt)
+        if not changed:
+            return
+        if db_status == 'completed':
+            fresh = self.db.get_calculation(calc['calc_id']) or calc
+            print(f"  {calc['calc_id']}: {label} run {out_name} completed (recorded without the lock); "
+                  f"{self._code_store(fresh, backend, label, out)}")
+        else:
+            self._code_failed_records(calc, backend, out)
+            print(f"  {calc['calc_id']}: {label} run {db_status}: {message} (recorded without the lock); "
+                  f"recover it with `mace recover`")
+
+    def register_run(self, input_file, *, work_dir=None, slurm_job_id=None, status="submitted",
+                     settings=None, parent=None) -> str:
+        """Create the calculations row of a run of any registered code and return its calc id.
+
+        The code is the one that claims the input by content; a code that is never stored (a dev fake)
+        is refused (G6). Another code's run record is its sidecar <stem>.mace.json, written first for
+        a hand-written input when the code can (QC13); the material id, formula and metadata come from
+        the code's run-time material_record (CORE R2: never from the file name, except through that
+        sidecar). The row gets the sidecar's six run columns and its settings (``settings`` merged in).
+        An input already registered with a status that is not final returns its calc id. A status of
+        'submitted' with no job id sets no submitted_at. ``parent``: the calc id of the run the caller made this
+        input from (a workflow step's parent), whose material the run joins. RefusedError when it cannot be
+        registered."""
+        from mace import codes
+        from mace.core.refusal import Refusal, RefusedError
+        inp = Path(input_file).absolute()
+        backend = codes.for_input(inp)
+        if backend is None:
+            raise RefusedError([Refusal(f"no registered code reads {inp.name}", category="input")])
+        code = backend.name
+        refusal = codes.submission_refusal(code)
+        if refusal is not None:
+            raise RefusedError([refusal])
+        with self.db._get_connection() as conn:
+            known = conn.execute(
+                "SELECT calc_id FROM calculations WHERE input_file = ? AND status IN "
+                "('pending', 'submitted', 'running') ORDER BY created_at DESC LIMIT 1", (str(inp),)).fetchone()
+        if known:
+            return known[0]
+        columns, run_settings, calc_subtype, dimensionality, edge = {}, {}, None, None, None
+        if not self._other_code({'code': code}):
+            material_id, formula, metadata = self.extract_material_info_from_d12(inp)
+            from mace.codes.crystal.formula_extractor import registration_info
+            dimensionality = registration_info(inp)["dimensionality"]
+            calc_type = self.determine_calc_type_from_file(inp)
+            from mace.codes.next import deck_record     # a deck written from a finished run: its parent record
+            with self.db._get_connection() as conn:
+                columns, run_settings, edge = deck_record(inp, conn=conn)
+        else:
+            # the run record's row: one helper with the folder build's store_code_run
+            from mace.database.run_record import code_run_row
+            try:
+                with self.db._get_connection() as conn:
+                    rec = code_run_row(backend, inp, conn=conn)
+            except RefusedError:
+                raise
+            except ValueError as e:
+                raise RefusedError([Refusal(str(e), code=code, category="input")]) from None
+            material_id, formula, metadata = rec['material_id'], rec['formula'], rec['metadata']
+            columns, run_settings, calc_subtype = rec['columns'], rec['settings'], rec['calc_subtype']
+            edge = rec.get('edge')
+            dimensionality = rec.get('dimensionality')      # the run's declared one, as the folder build stores
+            from mace.codes.input_kind import kind_or_refusal
+            calc_type, why = kind_or_refusal(backend, inp, inp.read_text(errors='replace'))
+            if why:
+                raise RefusedError([Refusal(f"{inp.name}: {why}", code=code, category="input")])
+        # the material of the name (another code's: its run record's) only when the run is the same input,
+        # continues one of its runs or is the same structure (names_join.material_for); a workflow step's and a
+        # recovery's is its parent's, a lineage record's parent first
+        if parent is None and (settings or {}).get('is_recovery_attempt'):
+            parent = (settings or {}).get('parent_calc_id')
+        material_id = self.material_for_run(
+            material_id, inp,
+            lambda: dict(formula=formula, dimensionality=dimensionality or 'CRYSTAL',
+                         source_type=inp.suffix.lstrip('.'), source_file=str(inp), metadata=metadata),
+            parent=parent, code=code)
+        merged = dict(run_settings)
+        merged.update(settings or {})
+        calc_id = self.db.create_calculation(
+            material_id=material_id, calc_type=calc_type, calc_subtype=calc_subtype, input_file=str(inp),
+            work_dir=str(work_dir or inp.parent), settings=merged or None)
+        if columns:
+            self.db.store_run_columns(calc_id, **columns)
+        if edge is not None:
+            from mace.database.run_record import store_edge
+            store_edge(self.db, calc_id, edge)
+        if status:
+            self.db.update_calculation_status(calc_id, status, slurm_job_id=slurm_job_id)
+        return calc_id
+
+    def finish_run(self, calc_id: str, *, slurm_state: Optional[str] = None) -> Optional[str]:
+        """Record the result of one ended run: for another code its verdict, store path and file
+        records (no recovery); a CRYSTAL row goes through check_completed_or_failed_job. Returns the
+        row's status afterwards."""
+        calc = self.db.get_calculation(calc_id)
+        if not calc:
+            return None
+        if self._other_code(calc):
+            self._finish_code_row(calc, slurm_state=slurm_state, ended=True)
+        else:
+            self.check_completed_or_failed_job(calc, slurm_state=slurm_state, own_job=True,
+                                               own_output_only=True)
+        return (self.db.get_calculation(calc_id) or {}).get('status')
+
+    def ingest_finished(self, input_file) -> str:
+        """A finished run recorded after the fact (a hand-written input with no sidecar included):
+        register_run with no submission time, then finish_run. Returns its calc id."""
+        calc_id = self.register_run(input_file)
+        self.finish_run(calc_id)
+        return calc_id
+
     def _queued_job_count(self) -> int:
         """The user's jobs in the queue (running and pending, each array task
         counted) for the max-jobs throttle: squeue, else this database's
@@ -2859,34 +3794,34 @@ class EnhancedCrystalQueueManager:
         return 0
 
     def process_new_d12_files(self):
-        """Process new .d12 files in the directory for submission."""
-        # Find .d12 files that haven't been submitted yet
-        # Search both directly in d12_dir and in workflow subdirectories
-        d12_files = list(self.d12_dir.glob("*.d12"))  # Direct files
-        d12_files.extend(list(self.d12_dir.glob("**/*.d12")))  # Recursive search in subdirectories
-        
-        # Remove duplicates (in case a file appears in both searches)
-        d12_files = list(set(d12_files))
-        
+        """Submit the decks under ``d12_dir`` that have no calculation of their own (N-08; round 252 C).
+
+        A deck is left alone when a calculation records it (any spelling of its path; a symlink is the file it
+        points to) or its organized copy, or when its own ``<stem>.out`` beside it is complete; a workflow's
+        deck (its folder's ``.workflow_metadata.json`` names a row) is never submitted here. The new decks of a
+        name the database does not hold are named together, as a build of the tree names them (``NiO_A``,
+        ``NiO_B``; decks proven one material stay one). Before the first job the decks 1.1.6 skipped (another
+        deck of their material name had a calculation) are listed. The decks go in the order of their paths; the
+        per-pass limit and the queue limit hold as before, and the rest wait for the next pass."""
+        found = {}
+        for d12_file in sorted(self.d12_dir.glob("**/*.d12")):     # the folder itself and every folder below
+            found.setdefault(os.path.realpath(str(d12_file)), d12_file)
+        index = _DeckIndex(self.db) if self.enable_tracking else None
+        decks = [d for d in found.values() if not _deck_settled(self, index, d)]
+        named, lines = ({}, []) if index is None else _name_new_decks(self.db, decks)
+        if index is not None:
+            first_time = _skipped_before(self.db, decks)
+            if first_time:
+                lines = lines + _first_time_lines(first_time)
+
         submitted_count = 0
         queued = None
-        
-        for d12_file in d12_files:
+
+        for d12_file in decks:
             # Check if we've reached the submission limit for this callback
             if submitted_count >= self.max_submit_per_callback:
                 print(f"Reached max submissions per callback ({self.max_submit_per_callback})")
                 break
-            # Check if this file has already been submitted
-            if self.enable_tracking:
-                material_id = create_material_id_from_file(d12_file)
-                existing_calcs = self.db.get_calculations_by_status(
-                    material_id=material_id
-                )
-                
-                # Skip if already has calculations
-                if existing_calcs:
-                    continue
-                    
             # Check queue capacity: the jobs really in the queue, plus the
             # ones this callback submitted
             if queued is None:
@@ -2895,15 +3830,27 @@ class EnhancedCrystalQueueManager:
             if current_jobs >= (self.max_jobs - self.reserve_slots):
                 print(f"Queue nearly full ({current_jobs}/{self.max_jobs}), skipping new submissions")
                 break
-                
-            # Submit the calculation
-            calc_id = self.submit_calculation(d12_file)
+            # the names given here and the decks submitted for the first time: said before the first job
+            for line in lines:
+                print(line)
+            lines = []
+            material_id, name = named.get(d12_file, (None, None))
+            try:
+                if material_id is None:
+                    calc_id = self.submit_calculation(d12_file)
+                else:
+                    calc_id = self.submit_calculation(d12_file, material_id=material_id)
+            except DeckTargetTaken as e:
+                print(e, file=sys.stderr, flush=True)
+                continue
             if calc_id:
                 submitted_count += 1
-            
+                if material_id is not None:
+                    _record_named_input(self.db, material_id, d12_file, name)
+
     def run_monitoring_cycle(self):
         """Run one cycle of queue monitoring and management."""
-        print(f"\n=== Queue Monitoring Cycle - {datetime.now()} ===")
+        print(f"\n=== Queue Monitoring Cycle - {datetime.now().replace(microsecond=0)} ===")
         
         # Check queue status and update calculations
         self.check_queue_status()
@@ -3129,6 +4076,9 @@ class EnhancedCrystalQueueManager:
         for calc in own_rows(self.db):
             if calc.get('status') not in ('pending', 'submitted', 'running'):
                 continue
+            if self._other_code(calc):
+                self._classify_own_code_row(calc)
+                continue
             out = self._own_output(calc)
             if not out:
                 print(f"  {calc['calc_id']}: no output of its own yet; left for the next sweep")
@@ -3198,18 +4148,24 @@ class EnhancedCrystalQueueManager:
             # finished. Keeping the queue fed is what `mace manager` and
             # `--callback-mode submit_new` are for; both still do it. (Held
             # jobs are still submitted: that is the queue drain, not progression.)
-            print("  Manual submission (no workflow plan) - status recorded, "
-                  "no follow-up jobs submitted.")
+            if getattr(self, 'untracked_step', False):
+                print(UNTRACKED_STEP_LINE)
+            else:
+                print("  Manual submission (no workflow plan) - status recorded, "
+                      "no follow-up jobs submitted.")
 
     def _drain_queue(self):
-        """Submit held jobs (this database's and every active workflow's)
-        while the user-wide queue budget has room; never fails the callback."""
-        if not self.enable_tracking:
+        """Submit held jobs (this database's and those of every workflow this
+        MACE install registered) while the user-wide queue budget has room;
+        never fails the callback. An untracked job's step has no database of
+        its own: it drains the registered ones."""
+        untracked = getattr(self, 'untracked_step', False)
+        if not self.enable_tracking and not untracked:
             return
         try:
             # a short wait for the budget lock: its holder is submitting
             # anyway, and a later completion or drain releases what is held
-            rep = budget.drain(dbs=[self.db_path], out=lambda m: print(m), timeout=20)
+            rep = budget.drain(dbs=[] if untracked else [self.db_path], out=lambda m: print(m), timeout=20)
         except Exception as e:
             if dbsafety.is_busy(e):
                 raise
@@ -3224,7 +4180,7 @@ class EnhancedCrystalQueueManager:
 
     def _run_callback_check_locked(self, mode='completion'):
         """Internal callback implementation with lock protection."""
-        print(f"\n=== Queue Manager Callback ({mode}) - {datetime.now()} ===")
+        print(f"\n=== Queue Manager Callback ({mode}) - {datetime.now().replace(microsecond=0)} ===")
         
         if mode == 'completion':
             # Job completion callback - check status and trigger workflow progression.
@@ -3382,6 +4338,356 @@ class EnhancedCrystalQueueManager:
             return None
 
 
+def _own_files(work_dir, input_file):
+    """The test of a file name for a run's file records (N-27): None when ``work_dir`` holds at most one deck
+    (.d12, .d3), so every file there is the run's; else a file is the run's when its input's stem is the longest
+    deck stem its name starts with (``<stem>.``), never a neighbor deck's."""
+    if not input_file:
+        return None
+    try:
+        decks = [p for p in Path(work_dir).iterdir() if p.suffix.lower() in ('.d12', '.d3') and p.is_file()]
+    except OSError:
+        return None
+    if len(decks) <= 1:
+        return None
+    mine = Path(input_file).stem
+    stems = {p.stem for p in decks} | {mine}
+
+    def own(name):
+        hits = [stem for stem in stems if name.startswith(stem + '.')]
+        return bool(hits) and max(hits, key=len) == mine
+    return own
+
+
+# --- the decks mace manager submits (N-08; PLAN-NAMES section 3.5, 3.8) -------------------------------------------
+
+def _file_sha256(path) -> Optional[str]:
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        with open(path, 'rb') as f:
+            for block in iter(lambda: f.read(1 << 20), b''):
+                h.update(block)
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def _shown_path(path) -> str:
+    """A path as the working folder names it (as given when it lies outside the working folder)."""
+    try:
+        rel = os.path.relpath(str(path))
+    except ValueError:                  # another drive (Windows)
+        return str(path)
+    return str(path) if rel.startswith('..') else rel
+
+
+class _DeckIndex:
+    """What one pass over the decks reads once: the real paths of the inputs the calculations record (pre-screen
+    rows left out), and every material's source file and listed ``inputs`` ({real path: [(material id, whether
+    it is the source file)]})."""
+
+    def __init__(self, db):
+        from mace.core.screen_rows import runs_sql
+        from mace.database.populate_completed_jobs import _recorded_path
+        self.db = db
+        with db._get_connection() as conn:
+            inputs = conn.execute("SELECT input_file FROM calculations WHERE input_file IS NOT NULL AND %s"
+                                  % runs_sql(conn)).fetchall()
+            materials = conn.execute("SELECT material_id, source_file, metadata_json FROM materials").fetchall()
+        self.recorded = {p for p in (_recorded_path(db, r[0]) for r in inputs) if p}
+        self.inputs: Dict[str, List[Tuple[str, bool]]] = {}
+        for material_id, source, metadata in materials:
+            listed = [(source, True)] if source else []
+            if metadata and '"inputs"' in metadata:
+                try:
+                    entries = json.loads(metadata).get('inputs') or []
+                except (ValueError, AttributeError):
+                    entries = []
+                listed += [(e['path'], False) for e in entries if isinstance(e, dict) and e.get('path')]
+            for path, is_source in listed:
+                real = _recorded_path(db, path)
+                if real:
+                    self.inputs.setdefault(real, []).append((material_id, is_source))
+
+    def records(self, deck) -> bool:
+        return os.path.realpath(str(deck)) in self.recorded
+
+
+def _workflow_deck(deck) -> bool:
+    """A workflow's deck: its folder's ``.workflow_metadata.json`` names a row (an engine step's or branch's
+    folder), or the folder is a branch of a step (``step_<n>_<TYPE>/<run>/``) with its ordering pointer
+    ``magnetic_ordering.json`` beside the deck, written before the deck and the row: the workflow submits it,
+    never mace manager."""
+    folder = Path(deck).parent
+    try:
+        metadata = json.loads((folder / '.workflow_metadata.json').read_text())
+    except (OSError, ValueError):
+        metadata = None
+    if isinstance(metadata, dict) and metadata.get('calc_id'):
+        return True
+    return (folder / 'magnetic_ordering.json').is_file() and bool(re.fullmatch(r'step_\d+_\w+', folder.parent.name))
+
+
+def _complete_output(deck) -> bool:
+    """The deck's own ``<stem>.out`` beside it is a finished run."""
+    out = Path(deck).with_suffix('.out')
+    if not out.is_file():
+        return False
+    try:
+        from mace.completion_checker import categorize_output_file
+        return categorize_output_file(out)[0].startswith('complete')
+    except Exception:  # boundary: an output the checker cannot read is not a finished run
+        return False
+
+
+def _organized_copy_recorded(manager, index, deck) -> bool:
+    """A calculation records the deck's organized copy (``submission_target``'s organized form under the
+    manager's folder: ``<type>/<material>/<material>_<type>.d12``, a TAU step's under the deck's own name) for a
+    material whose source file or listed input the deck is. The copy is the deck's when the deck is the
+    material's source file or the copy holds the deck's bytes (a second input of the material has a copy of its
+    own only when its bytes went there)."""
+    claims = index.inputs.get(os.path.realpath(str(deck)))
+    if not claims:
+        return False
+    calc_type = EnhancedCrystalQueueManager.determine_calc_type_from_file(manager, Path(deck))
+    kind = calc_type.lower()
+    mine = None
+    for material_id, is_source in claims:
+        name = Path(deck).name if calc_type.rstrip('0123456789') == 'TAU' else f"{material_id}_{kind}.d12"
+        copy = Path(manager.d12_dir) / kind / material_id / name
+        if os.path.realpath(str(copy)) not in index.recorded:
+            continue
+        if is_source:
+            return True
+        mine = mine or _file_sha256(deck)
+        if mine is not None and _file_sha256(copy) == mine:
+            return True
+    return False
+
+
+def _deck_settled(manager, index, deck) -> bool:
+    """Whether mace manager leaves ``deck`` alone: a workflow's deck; with a database (``index``), a deck a
+    calculation records (itself or its organized copy) or whose own output beside it is finished."""
+    if _workflow_deck(deck):
+        return True
+    if index is None:
+        return False
+    return index.records(deck) or _organized_copy_recorded(manager, index, deck) or _complete_output(deck)
+
+
+def _name_new_decks(db, decks):
+    """The material ids the new decks of one name take together, as a build of the tree names them (C2N-221):
+    ({deck: (material id, name)} for the decks named here, the lines that say so (T-N1)). A deck a magnetic study
+    lists (test 0) and a name the database holds are left to ``names_join.material_for`` (its joins and
+    split-offs). The rest, grouped by name without case and in the order of their paths: decks proven one
+    material (``names_join.same_material``: one structure, a lineage record, a finished run of one that ended in
+    the other's structure) are one class; a class that meets a material split off the name before joins it;
+    the others get ``names`` run names (``NiO_A``, ``NiO_B``) when there are several of them or the name was
+    split before."""
+    if not decks:
+        return {}, []
+    from mace.core import names
+    from mace.database import names_join as J
+    from mace.magnetic import study
+    groups: Dict[str, List[Path]] = {}
+    for deck in decks:
+        if study.find(deck) is not None:
+            continue
+        groups.setdefault(names.fold(create_material_id_from_file(deck)), []).append(deck)
+    named, lines = {}, []
+    for key in sorted(groups):
+        members = groups[key]
+        name = create_material_id_from_file(members[0])
+        if J._spellings(db, name):
+            continue
+        splits = J._split_offs(db, name, members[0])
+        if len(members) < 2 and not splits:
+            continue
+        classes: List[List[Path]] = []
+        for deck in members:
+            for cls in classes:
+                if J.same_material(cls[0], deck, db=db).same:
+                    cls.append(deck)
+                    break
+            else:
+                classes.append([deck])
+        if len(classes) < 2 and not splits:
+            continue
+        ids: Dict[int, str] = {}
+        for k, cls in enumerate(classes):
+            clock = J._Clock()
+            first = Path(cls[0])
+            start = (lambda path=first: J._start(path, None, None))
+            joined = next((m for m in splits if J._ask(J._Material(db, m), first, start, clock) is not None), None)
+            if joined is not None:
+                ids[k] = joined
+        new = [k for k in range(len(classes)) if k not in ids]
+        if new:
+            taken = {names.fold(t) for t in J._taken(db)} | ({names.fold(name)} if splits else set())
+            run_names, kind = names._distinct([(str(classes[k][0]), name) for k in new], taken, True)
+            for k in new:
+                ids[k] = run_names[str(classes[k][0])]
+            why = (names.WHY_REST if kind == "rest" else names.WHY_FOLDER).format(
+                k=sum(len(cls) for cls in classes), name=name)
+            plan = names.NamePlan(rows=[names.NameRow(path=str(deck), name=name, key=names.fold(name),
+                                                      run_name=ids[k], why=why)
+                                        for k, cls in enumerate(classes) for deck in cls])
+            plan.rows.sort(key=lambda r: (names.fold(r.run_name), r.path))
+            from mace.utils import ui
+            cols = ui._terminal_columns(sys.stdout)          # the lines are printed two columns in
+            lines += [f"  {line}" for line in names.table(plan, relative_to=os.getcwd(),
+                                                          width=None if cols is None else cols - 2)]
+        for k, cls in enumerate(classes):
+            for deck in cls:
+                named[deck] = (ids[k], name)
+    return named, lines
+
+
+def _record_named_input(db, material_id, deck, name) -> None:
+    """A material named here keeps what a build's new material keeps in ``metadata_json``: its ``inputs`` (path,
+    sha256) and ``split_from`` (the name it was split off), merged into what it holds."""
+    entry = {"path": str(deck), "sha256": _file_sha256(deck)}
+    with db._get_connection() as conn:
+        held = conn.execute("SELECT metadata_json FROM materials WHERE material_id = ?", (material_id,)).fetchone()
+        if not held:
+            return
+        try:
+            metadata = json.loads(held[0]) if held[0] else {}
+        except ValueError:
+            return                      # not ours to rewrite
+        if not isinstance(metadata, dict):
+            return
+        inputs = [e for e in (metadata.get('inputs') or []) if isinstance(e, dict)]
+        if all(e.get('path') != entry['path'] for e in inputs):
+            inputs.append(entry)
+        metadata['inputs'] = inputs
+        metadata.setdefault('split_from', name)
+        conn.execute("UPDATE materials SET metadata_json = ?, updated_at = ? WHERE material_id = ?",
+                     (json.dumps(metadata), datetime.now().isoformat(), material_id))
+
+
+class DeckTargetTaken(Exception):
+    """An organized submission whose target already holds another input's deck (N-09): nothing is copied."""
+
+
+#: T-N8 for a deck whose organized target holds another input's deck
+TARGET_TAKEN = ("mace manager: {a} and {b} would both write {file} in {folder}: {b} is not submitted. Submit it in "
+                "place (without --organize), or give one of the two another name.")
+
+
+def _copy_source(db, target, digest) -> Optional[str]:
+    """The input an organized copy ``target`` (its bytes' sha256 ``digest``) was written from: of the materials
+    whose calculations record the copy, the source file or listed input that holds those bytes now, or did when
+    it was listed; None when none does (a copy no record explains)."""
+    from mace.database.populate_completed_jobs import _recorded_forms, _recorded_path
+    forms = _recorded_forms(db, target)
+    with db._get_connection() as conn:
+        found = [r[0] for r in conn.execute("SELECT DISTINCT material_id FROM calculations WHERE input_file IN (%s)"
+                                            % ",".join("?" * len(forms)), forms)]
+        rows = [conn.execute("SELECT source_file, metadata_json FROM materials WHERE material_id = ?",
+                             (m,)).fetchone() for m in found]
+    for row in rows:
+        if not row:
+            continue
+        source, metadata = row
+        listed = [(source, None)] if source else []
+        try:
+            entries = (json.loads(metadata).get('inputs') or []) if metadata else []
+        except (ValueError, AttributeError):
+            entries = []
+        listed += [(e['path'], e.get('sha256')) for e in entries if isinstance(e, dict) and e.get('path')]
+        for path, recorded in listed:
+            real = _recorded_path(db, path)
+            if recorded == digest or (real and os.path.isfile(real) and _file_sha256(real) == digest):
+                return real or path
+    return None
+
+
+def _refuse_taken_target(manager, target, deck, work_dir) -> None:
+    """N-09: an organized submission (not a resubmission's, not a workflow step's) whose target holds another
+    input's deck (other bytes, copied from another source path) raises DeckTargetTaken: nothing is copied over
+    it. A target no record explains is replaced, as 1.1.6 did (round 252 A); the same input (by its path) or the
+    same bytes replace it too."""
+    if work_dir is not None or getattr(manager, 'is_workflow_context', False) or not Path(target).is_file():
+        return
+    if os.path.realpath(str(target)) == os.path.realpath(str(deck)):
+        return
+    db = getattr(manager, 'db', None) if getattr(manager, 'enable_tracking', False) else None
+    if db is None:
+        return
+    theirs = _file_sha256(target)
+    if theirs is None or theirs == _file_sha256(deck):
+        return
+    source = _copy_source(db, target, theirs)
+    if source is None or os.path.realpath(source) == os.path.realpath(str(deck)):
+        return
+    raise DeckTargetTaken(TARGET_TAKEN.format(a=_shown_path(source), b=_shown_path(deck), file=Path(target).name,
+                                              folder=_shown_path(Path(target).parent)))
+
+
+def _workflow_row_target(manager, calc) -> Tuple[Optional[int], Optional[str]]:
+    """(branch, template) of a workflow row submitted again (a recovery): its sampled-frame branch
+    (``settings_json.frame_branch``, None outside one), and the template its step's job was written from, named as
+    the workflow executor names it (``submitcrystal23_<type>_<step>.sh``, ``submit_prop_<type>_<step>.sh``), in
+    the workflow's own copy of its templates, else in the folder's ``workflow_scripts/``; None when neither holds
+    it (the calculation type's template then). The table of _setup_script_paths names the templates of one plan
+    only (OPT first, SP second): a workflow whose first step is the SP has no ``submitcrystal23_sp_2.sh``."""
+    try:
+        settings = json.loads(calc.get('settings_json') or '{}')
+    except (json.JSONDecodeError, TypeError):
+        settings = {}
+    if not isinstance(settings, dict):
+        settings = {}
+    branch = settings.get('frame_branch')
+    if not isinstance(branch, int) or isinstance(branch, bool):
+        branch = None
+    root = getattr(manager, 'workflow_root', None)
+    step = settings.get('workflow_step')
+    if not (getattr(manager, 'is_workflow_context', False) and root and isinstance(step, int)):
+        return branch, None
+    calc_type = str(calc.get('calc_type') or '')
+    base = calc_type.rstrip('0123456789')
+    if base in ('OPT', 'SP', 'FREQ', 'ELASTIC', 'EOS', 'QHA', 'CPHF'):
+        name = f"submitcrystal23_{base.lower()}_{step}.sh"
+    elif base in ('BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS', 'COOP', 'XFAC', 'SPOLBP'):
+        name = f"submit_prop_{calc_type.lower()}_{step}.sh"
+    else:
+        return branch, None
+    folders = [Path(root) / "workflow_scripts"]
+    if settings.get('workflow_id'):
+        from mace.workflow.context import workflow_scripts_dir
+        folders.insert(0, workflow_scripts_dir(root, settings['workflow_id']))
+    for folder in folders:
+        if (folder / name).is_file():
+            return branch, str(folder / name)
+    return branch, None
+
+
+def _skipped_before(db, decks) -> List[Path]:
+    """The decks 1.1.6's pass skipped: their material name (the id of the file name) had a calculation, or
+    another deck of that name came before them in the same pass (round 252 C)."""
+    from mace.core.screen_rows import runs
+    seen, out = set(), []
+    for deck in decks:
+        material_id = create_material_id_from_file(deck)
+        if material_id in seen or runs(db.get_calculations_by_status(material_id=material_id)):
+            out.append(deck)
+        seen.add(material_id)
+    return out
+
+
+def _first_time_lines(decks) -> List[str]:
+    """T-N15: the decks submitted for the first time, at most 20 named."""
+    k = len(decks)
+    lines = [f"{k} deck not submitted before is submitted now:" if k == 1 else
+             f"{k} decks not submitted before are submitted now:"]
+    lines += [f"  {_shown_path(deck)}" for deck in decks[:20]]
+    if k > 20:
+        lines.append(f"  … and {k - 20} more")
+    return lines
+
+
 def main():
     """Main function with command-line interface."""
     # Follow-up jobs this run submits pin this install, as `mace` does.
@@ -3409,10 +4715,13 @@ def main():
         help="Job slots --max-jobs leaves free (see --max-jobs)"
     )
     parser.add_argument(
-        "--db-path", 
-        default="materials.db", 
+        "--db",
+        dest="db_path",
+        metavar="PATH",
+        default=None,
         help="Path to materials database (default: materials.db)"
     )
+    parser.add_argument("--db-path", dest="db_path", help=argparse.SUPPRESS)   # the older spelling (job scripts)
     parser.add_argument(
         "--callback-mode", 
         choices=['completion', 'early_failure', 'status_check', 'submit_new', 'full_check'],
@@ -3456,8 +4765,12 @@ def main():
         help="Copy each input into a <calc_type>/<material_id>/ folder (organized). "
              "Default is in-place: submit files where they are, no copies."
     )
+    parser.add_argument("--include-hidden", action="store_true",
+                        help="Also register outputs inside hidden folders and with hidden names (names that start with a dot)")
 
     args = parser.parse_args()
+    db_named = args.db_path is not None
+    args.db_path = args.db_path or "materials.db"
     # A job script's --max-jobs/--reserve (1.1.5/1.1.6 write 950/50): the
     # queue budget is the smaller of max_jobs - reserve and the site budget.
     if args.max_jobs is not None:
@@ -3468,6 +4781,8 @@ def main():
             print("Warning: --reserve is ignored without --max-jobs: the queue budget applies. Set the reserve with [queue] reserve in site.toml (mace queue status shows it), or pass --max-jobs N too.", file=sys.stderr)
         cfg = budget.resolve(quiet=True)
         max_jobs, reserve = cfg.budget + cfg.reserve, cfg.reserve
+    # the mode this process runs (a job's completion step prints its start-up and log lines; a command does not)
+    budget.set_callback_mode(None if (args.status or args.submit_file) else args.callback_mode)
 
     # Create queue manager
     manager = EnhancedCrystalQueueManager(
@@ -3478,10 +4793,12 @@ def main():
         enable_tracking=not args.disable_tracking,
         enable_error_recovery=not args.disable_error_recovery,
         max_recovery_attempts=args.max_recovery_attempts,
-        organize_outputs=args.organize
+        organize_outputs=args.organize,
+        untracked_step=not (args.status or args.submit_file) and _untracked_job_step(args, db_named)
     )
     
     manager.max_submit_per_callback = args.max_submit
+    manager.include_hidden = args.include_hidden
     
     if args.status:
         # Print status report and exit
@@ -3495,7 +4812,11 @@ def main():
             print(f"Error: File {d12_file} not found")
             sys.exit(1)
             
-        calc_id = manager.submit_calculation(d12_file)
+        try:
+            calc_id = manager.submit_calculation(d12_file)
+        except DeckTargetTaken as e:
+            print(e, file=sys.stderr)
+            sys.exit(2)
         if calc_id:
             print(f"Successfully submitted calculation: {calc_id}")
         else:
@@ -3504,6 +4825,10 @@ def main():
             
     else:
         # Run callback check
+        if args.callback_mode == 'completion':
+            # inside a job of MACE's local queue: its runner then runs no second completion step (F456-37)
+            from mace.submission.scheduler.local import own_completion_started
+            own_completion_started()
         manager.run_callback_check(args.callback_mode)
 
 

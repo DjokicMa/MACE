@@ -18,19 +18,30 @@ Every public function has two code paths — a rich path and a stdlib path — a
 ANSI escape sequences and no full-screen clear. The string ``\\033[2J\\033[H`` is
 banned, and there is no fake ``time.sleep`` delay.
 
+The color rule: color and bold only when stdout is a terminal, ``NO_COLOR`` is
+unset, ``TERM`` is not "dumb" and, on POSIX only, ``TERM`` is set (a Windows
+console has no ``TERM``). ``configure(force_color=...)`` overrides the terminal
+tests, never ``NO_COLOR`` or ``TERM=dumb`` (``_Caps.color_ok``).
+
+Line wrapping: ``ok``/``info``/``warn``/``err``/``print`` wrap a plain string to
+the width of the terminal they write to (``wrap``), with a hanging indent and
+never inside a path; output to a pipe or a file is never wrapped.
+
 This module is the design + API contract for the visual layer: the docstrings
 on each public function below are the reference for look & feel.
 """
 
 from __future__ import annotations
 
+import difflib
 import io
 import os
 import random
 import re
 import sys
 import contextlib
-from typing import Any, Callable, Iterable, Iterator, NamedTuple, Optional, Sequence
+import textwrap
+from typing import Any, Callable, Iterable, Iterator, List, NamedTuple, Optional, Sequence
 
 # ---------------------------------------------------------------------------
 # rich is optional. Importing it must never break a call site.
@@ -199,7 +210,9 @@ class _Caps:
           2. ``force_color=False`` always forces plain (color OFF).
           3. ``force_color=True`` enables color only when rich is available and the
              environment does not forbid it (rule 1).
-          4. Otherwise (no override): color is on for a rich, color-capable TTY.
+          4. Otherwise (no override): color is on for a rich TTY whose ``TERM``
+             is set; on Windows (``os.name == "nt"``), which has no ``TERM``,
+             for a rich TTY.
 
         rich must be importable for color in every case; without it color is OFF.
         """
@@ -211,6 +224,8 @@ class _Caps:
             return bool(self.force_color) and self.rich_available
         if not self.rich_available:
             return False
+        if os.name != "nt" and not os.environ.get("TERM"):
+            return False  # a POSIX terminal that announced nothing
         return self.is_tty
 
     @property
@@ -432,16 +447,73 @@ def _plain(text: str) -> str:
     return _strip_markup(str(text))
 
 
+def _terminal_columns(stream) -> Optional[int]:
+    """The column count of ``stream`` when it is a terminal, else ``None``."""
+    try:
+        if not stream.isatty():
+            return None
+        return os.get_terminal_size(stream.fileno()).columns
+    except (AttributeError, OSError, ValueError):  # no fileno, closed, not a terminal
+        return None
+
+
+def wrap(text: str, indent: int = 0, width: Optional[int] = None, *, stream=None) -> str:
+    """``text`` wrapped for the terminal ``stream`` (default ``sys.stdout``).
+
+    With ``width`` None and a stream that is not a terminal the text comes back
+    unchanged: piped and captured output is never re-wrapped. Otherwise every line
+    holds at most ``width`` columns, the first one ``width - indent`` (the caller's
+    mark, "✓ " or "[WARN] ", stands in front of it); continuation lines start with
+    ``indent`` spaces plus the line's own leading spaces. Words are never broken:
+    a path keeps its "/" and "\\" parts together, and a word longer than the room
+    goes on a line of its own. Existing newlines are kept.
+    """
+    if width is None:
+        width = _terminal_columns(stream or sys.stdout)
+        if width is None:
+            return text
+    room = width - indent
+    if room < 10:
+        return text  # no useful room: the terminal wraps it
+    lines = []
+    for line in str(text).split("\n"):
+        if len(line) <= room or not line.strip():
+            lines.append(line)
+            continue
+        lead = " " * (len(line) - len(line.lstrip(" ")))
+        parts = textwrap.wrap(line, width=width, initial_indent=" " * indent,
+                              subsequent_indent=" " * indent + lead,
+                              break_long_words=False, break_on_hyphens=False)
+        parts[0] = parts[0][indent:]
+        lines.extend(parts)
+    return "\n".join(lines)
+
+
+def nearest(name: str, choices: Iterable[str], n: int = 3) -> List[str]:
+    """The ``n`` choices closest to ``name``, closest first (``[]`` when none).
+
+    Prints nothing: each caller writes its own sentence ("... Nearest: a, b, c.").
+    """
+    return difflib.get_close_matches(name, list(choices), n=n, cutoff=0.6)
+
+
 def print(*objects: Any, **kwargs: Any) -> None:  # noqa: A001 (shadow builtin on purpose)
     """Single shared-console pass-through.
 
     Fallback: builtin print with rich markup stripped (no ANSI, no escapes).
+    One plain string (not markup) is wrapped for the terminal (:func:`wrap`).
     """
+    plain_str = (len(objects) == 1 and isinstance(objects[0], str)
+                 and not kwargs.get("markup"))
     console = _CAPS.console()
     if console is not None and _CAPS.color_ok:
         # Treat string args as LITERAL data by default — callers pass filenames,
         # formulas, error text etc., not markup. Opt into markup with markup=True.
         kwargs.setdefault("markup", False)
+        if plain_str:
+            # wrapped here, so the console must not wrap it again
+            objects = (wrap(objects[0], stream=sys.stdout),)
+            kwargs.setdefault("soft_wrap", True)
         console.print(*objects, **kwargs)
         return
     # Plain path: route to the requested file (default stdout). Strings pass
@@ -453,13 +525,20 @@ def print(*objects: Any, **kwargs: Any) -> None:  # noqa: A001 (shadow builtin o
     kwargs.pop("markup", None)
     kwargs.pop("highlight", None)
     kwargs.pop("justify", None)
+    kwargs.pop("soft_wrap", None)
     import builtins
 
+    if plain_str:
+        objects = (wrap(objects[0], stream=file or sys.stdout),)
     builtins.print(*objects, file=file, **kwargs)
 
 
 def _emit(marker_markup: str, marker_plain: str, text: str, *, file=None) -> None:
-    """Emit one status line in either the rich or plain style."""
+    """Emit one status line in either the rich or plain style.
+
+    A plain string is wrapped for ``file``'s terminal, its continuation lines
+    indented by the mark's width (:func:`wrap`).
+    """
     file = file or sys.stdout
     console = _CAPS.console()
     if console is not None and _CAPS.color_ok:
@@ -468,13 +547,19 @@ def _emit(marker_markup: str, marker_plain: str, text: str, *, file=None) -> Non
             file=file, force_terminal=_CAPS.is_tty or bool(_CAPS.force_color),
             no_color=not _CAPS.color_ok, highlight=False,
         )
+        if isinstance(text, str):
+            # the rich mark is one column and a space; wrapped here, so the
+            # console must not wrap it again (soft_wrap)
+            text = wrap(text, 2, stream=file)
         # The marker is our own trusted markup; the caller's text is data -> escape
         # it so brackets ([/], [Errno 2], a path with [..]) never raise MarkupError
         # or get silently swallowed by the rich markup parser.
-        target.print(f"{marker_markup} {_escape(text)}")
+        target.print(f"{marker_markup} {_escape(text)}", soft_wrap=True)
     else:
         import builtins
 
+        if isinstance(text, str):
+            text = wrap(text, len(marker_plain) + 1, stream=file)
         # Text is DATA here too: print it raw. Stripping bracket tokens mangled
         # filenames/messages containing [..] in exactly the piped/log output
         # where fidelity matters most (the rich path above preserves them).
@@ -809,13 +894,18 @@ def banner(
 
     # Static themed logo: gradient wordmark in a TTY (no animation), concise line
     # when piped / rich-absent. A no-color TTY renders the wordmark as plain ASCII
-    # art (the console's no_color drops the gradient styles).
+    # art: no color and no bold or dim either (the color rule, module header).
     if not _RICH_AVAILABLE or not _CAPS.is_tty:
         _concise_line()
         return
     console = _CAPS.console()
     if console.width < _banner_min_width(version, subtitle, meta) + 2:  # credits wouldn't fit -> concise
         _concise_line()
+        return
+    if not _CAPS.color_ok:
+        import builtins
+
+        builtins.print(_wm_settled(version, subtitle, meta, _CAPS.palette).plain)
         return
     console.print(_wm_settled(version, subtitle, meta, _CAPS.palette))
 

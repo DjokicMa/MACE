@@ -19,9 +19,11 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from mace.codes.crystal import shrink as _crystal_shrink
+
 _KHEAD = re.compile(r"K POINTS COORDINATES \(OBLIQUE COORDINATES IN UNITS OF IS\s*=\s*(\d+)\)")
 _KENTRY = re.compile(r"(\d+)-([RC])\(\s*(-?\d+)\s+(-?\d+)\s+(-?\d+)\)")
-_SHRINK = re.compile(r"SHRINK FACTORS\(MONK\.\)\s+(\d+)\s+(\d+)\s+(\d+)")
+_SHRINK = _crystal_shrink.MONK
 _OPENED = re.compile(r"File opened(?: \(complex\))?\s*:\s*(\S+\.molden)")
 _ATOMHEAD = re.compile(r"ATOM\s+N\.AT\.\s+SHELL\s+X\(A\)\s+Y\(A\)\s+Z\(A\)")
 _ATOMROW = re.compile(r"^\s*(\d+)\s+(\d+)\s+([A-Z]{1,2})\s+\d+\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)")

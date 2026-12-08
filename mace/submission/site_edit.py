@@ -19,6 +19,11 @@ settings MACE knows, the value with the same checks ``mace submit`` makes,
 and the edited file is read back to make sure that exactly this key changed
 (a file this editor cannot change safely, such as an inline table, is left
 alone with a message to edit it by hand).
+
+The keys of a registered code other than CRYSTAL (its ``site_tables()``:
+``qe.pseudo_dir``, ``lammps.gpu_device``, ``modules.lammps``, the
+``resources.<code>[.<KIND>].<key>`` levels) are edited the same way; the code
+that gives a key its meaning checks the value (its ``runtime(site)``).
 """
 from __future__ import annotations
 
@@ -31,9 +36,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from mace.submission import site
 
-INT_KEYS = {"ntasks", "nodes", "cpus_per_task", "max_jobs", "reserve"}
-BOOL_KEYS = {("modules", "purge"), ("resources", "auto")}
-LIST_KEYS = {("slurm", "extra"), ("mpi", "env"), ("modules", "python")}
+INT_KEYS = {"ntasks", "nodes", "cpus_per_task", "max_jobs", "reserve", "gpus", "cores", "keep_days"}
+BOOL_KEYS = {("modules", "purge"), ("resources", "auto"), ("slurm", "detect_account")}
+NUMBER_KEYS = {("queue", "followup_share"): "a number", ("queue", "accounting_max_age_days"): "a number of days"}
+LIST_KEYS = {("slurm", "extra"), ("mpi", "env"), ("modules", "python"), ("slurm", "general_accounts"),
+             ("slurm", "exclude_group")}
 # a key -> (Site attribute, sources key) for the "now" line
 ATTRS = {("slurm", "account"): ("account", "account"), ("slurm", "partition"): ("partition", "partition"),
          ("slurm", "qos"): ("qos", "qos"), ("slurm", "constraint"): ("constraint", "constraint"),
@@ -47,15 +54,23 @@ ATTRS = {("slurm", "account"): ("account", "account"), ("slurm", "partition"): (
          ("local_run", "module_message"): ("module_message", "module_message"),
          ("mpi", "launcher"): ("launcher", "launcher"), ("mpi", "srun_mpi"): ("srun_mpi", "srun_mpi"),
          ("mpi", "env"): ("mpi_env", "mpi_env"), ("paths", "scratch"): ("scratch", "scratch"),
-         ("crystal", "bin_dir"): ("crystal_bin_dir", "crystal_bin_dir")}
+         ("paths", "scratch_fallback"): ("scratch_fallback", "scratch_fallback"),
+         ("crystal", "bin_dir"): ("crystal_bin_dir", "crystal_bin_dir"),
+         ("slurm", "general_accounts"): ("general_accounts", "general_accounts"),
+         ("slurm", "detect_account"): ("detect_account", "detect_account"),
+         ("slurm", "exclude_group"): ("exclude_group", "exclude_group"),
+         ("slurm", "exclude_group_partition"): ("exclude_group_partition", "exclude_group_partition"),
+         ("scheduler", "pbs_account_directive"): ("scheduler_pbs_account_directive", "scheduler_pbs_account_directive"),
+         ("scheduler", "pbs_account_default"): ("scheduler_pbs_account_default", "scheduler_pbs_account_default")}
 ENV_OF = {"ntasks": "MACE_SLURM_NTASKS", "nodes": "MACE_SLURM_NODES", "cpus_per_task": "MACE_SLURM_CPUS_PER_TASK",
           "mem": "MACE_SLURM_MEM", "mem_per_cpu": "MACE_SLURM_MEM_PER_CPU", "walltime": "MACE_SLURM_WALLTIME",
           ("slurm", "account"): "MACE_SLURM_ACCOUNT", ("slurm", "partition"): "MACE_SLURM_PARTITION",
           ("slurm", "qos"): "MACE_SLURM_QOS", ("slurm", "constraint"): "MACE_SLURM_CONSTRAINT",
           ("slurm", "extra"): "MACE_SLURM_EXTRA", ("mpi", "launcher"): "MACE_MPI_LAUNCHER",
           ("paths", "scratch"): "MACE_SCRATCH_BASE", ("crystal", "bin_dir"): "MACE_CRYSTAL_BIN_DIR",
+          ("paths", "scratch_fallback"): "MACE_SCRATCH_FALLBACK",
           ("modules", "purge"): "MACE_MODULE_PURGE", ("local_run", "max_time"): "MACE_RUN_MAX_TIME",
-          ("modules", "crystal"): "MACE_CRYSTAL_MODULE"}
+          ("modules", "crystal"): "MACE_CRYSTAL_MODULE", ("slurm", "detect_account"): "MACE_ACCOUNT_DETECT"}
 
 HEADER_RE = re.compile(r"^\s*\[(?!\[)\s*([^\]#]+?)\s*\]\s*(#.*)?$")
 PART_RE = re.compile(r'\s*(?:"([^"]*)"|\'([^\']*)\'|([A-Za-z0-9_+-]+))\s*')
@@ -66,40 +81,122 @@ class EditError(ValueError):
 
 
 # ------------------------------------------------------------------ keys and values
+def _code_levels() -> List[str]:
+    """The codes with a ``[resources.<code>]`` level (``site.code_site_tables()``; imports their backends)."""
+    return sorted(site.code_site_tables().get("resources", set()))
+
+
+def _level_keys(code: str) -> Tuple[str, ...]:
+    """The keys of ``code``'s ``[resources.<code>[.<KIND>]]`` tables: a level's, and ``gpus`` for a code that
+    runs on GPUs (its runtime has a GPU device)."""
+    from mace import codes
+    gpus = codes.get(code).runtime(site.Site()).gpu_device is not None
+    return site.TABLE_KEYS + (("gpus",) if gpus else ())
+
+
+def _code_kinds(code: str) -> List[str]:
+    return sorted(site.code_calc_kinds(code))
+
+
 def valid_keys() -> List[str]:
     out = []
     for section in sorted(site.KNOWN):
         for k in sorted(site.KNOWN[section]):
             if section == "resources" and (k == "properties" or k in site.RESOURCE_TYPES):
                 continue
+            if section == "scheduler" and k == "none":
+                continue
             out.append(f"{section}.{k}")
     out += [f"resources.<properties|{'|'.join(site.RESOURCE_TYPES)}>.<{'|'.join(site.TABLE_KEYS)}>"]
+    out += [f"scheduler.none.{k}" for k in site.SUB_TABLES["scheduler"]["none"]]
+    # the registered codes' own keys (their site_tables(); CODES §4)
+    for section, keys in sorted(site.code_site_tables().items()):
+        if section == "resources":
+            continue
+        out += [f"{section}.{k}" for k in sorted(keys) if k not in site.KNOWN.get(section, ())]
+    for code in _code_levels():
+        keys = _level_keys(code)
+        out += [f"resources.{code}.{k}" for k in keys]
+        out.append(f"resources.{code}.<{'|'.join(_code_kinds(code))}>.<{'|'.join(keys)}>")
     return out
 
 
+def _code_key(spec: str, parts: List[str]) -> Optional[Tuple[Tuple[str, ...], str]]:
+    """(table path, key) of a registered code's key, or None: ``<section>.<key>`` of its ``site_tables()``,
+    ``resources.<code>.<key>`` and ``resources.<code>.<KIND>.<key>`` (its own calculation kinds, any case)."""
+    if parts and parts[0] == "resources" and len(parts) in (3, 4) and parts[1] in _code_levels():
+        code, key = parts[1], parts[-1]
+        if key not in _level_keys(code):
+            return None
+        if len(parts) == 3:
+            return ("resources", code), key
+        kinds = {k.upper(): k for k in _code_kinds(code)}
+        kind = kinds.get(parts[2].upper())
+        return (("resources", code, kind), key) if kind else None
+    if len(parts) == 2 and parts[0] not in site.FOREIGN_TABLES and parts[0] != "resources":
+        sect, key = parts
+        if key not in site.KNOWN.get(sect, ()) and key in site.known_keys(sect, key):
+            return (sect,), key
+    return None
+
+
 def parse_key(spec: str) -> Tuple[Tuple[str, ...], str]:
-    """(table path, key) of 'resources.OPT.ntasks', 'slurm.account', ...;
-    calculation types in any case. Raises EditError for an unknown key."""
+    """(table path, key) of 'resources.OPT.ntasks', 'slurm.account', 'qe.pseudo_dir',
+    'resources.lammps.MD.ntasks', ...; calculation types in any case. Raises
+    EditError for an unknown key."""
     parts = [p.strip() for p in (spec or "").split(".")]
-    hint = "keys: " + ", ".join(valid_keys())
     if len(parts) == 3 and parts[0] == "resources":
         level = parts[1].upper() if parts[1].upper() in site.RESOURCE_TYPES else parts[1]
         if level in ("properties",) + site.RESOURCE_TYPES and parts[2] in site.TABLE_KEYS:
             return ("resources", level), parts[2]
+    elif len(parts) == 3 and parts[:2] == ["scheduler", "none"] and parts[2] in site.SUB_TABLES["scheduler"]["none"]:
+        return ("scheduler", "none"), parts[2]
     elif len(parts) == 2 and parts[0] in site.KNOWN and parts[0] not in site.FOREIGN_TABLES:
         sect, key = parts
-        if key in site.KNOWN[sect] and not (sect == "resources" and (key == "properties" or key in site.RESOURCE_TYPES)):
+        if key in site.KNOWN[sect] and not (sect == "resources" and (key == "properties" or key in site.RESOURCE_TYPES)) \
+                and not (sect == "scheduler" and key == "none"):
             return (sect,), key
-    raise EditError(f"{spec!r} is not a site setting ({hint})")
+    found = _code_key(spec, parts)
+    if found is not None:
+        return found
+    from mace.utils import ui
+    near = ui.nearest(spec or "", valid_keys())
+    raise EditError(f"{spec!r} is not a site setting." + (f" Nearest: {', '.join(near)}." if near else "")
+                    + " mace site --init writes every key.")
+
+
+def _is_code_key(table: Tuple[str, ...], key: str) -> bool:
+    """A key a registered code gives meaning to, outside the [resources] levels."""
+    return len(table) == 1 and table[0] != "resources" and key not in site.KNOWN.get(table[0], ())
+
+
+def _code_value(text: str) -> Any:
+    """A code key's text as the TOML literal it reads as (1, true, "x", ["a", "b"]), else as text."""
+    import tomllib
+    if any(c in text for c in "\n\r"):
+        return text                       # one value on one line, never more TOML
+    try:
+        value = tomllib.loads(f"v = {text}")["v"]
+    except tomllib.TOMLDecodeError:       # not a TOML literal: the text itself
+        return text
+    if isinstance(value, (bool, int, str)) or (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+        return value
+    return text
 
 
 def parse_value(table: Tuple[str, ...], key: str, raw: str) -> Any:
     """The TOML value of the text typed for ``key``."""
     text = raw.strip()
+    if _is_code_key(table, key):
+        return _code_value(text)
     if key in INT_KEYS:
         if not re.fullmatch(r"[0-9]{1,6}", text):
             raise EditError(f"{key} is a whole number, not {raw!r}")
         return int(text)
+    if (table[0], key) in NUMBER_KEYS:
+        if not re.fullmatch(r"-?[0-9]{1,6}(\.[0-9]{1,6})?", text):
+            raise EditError(f"{key} is {NUMBER_KEYS[(table[0], key)]}, not {raw!r}")
+        return float(text) if "." in text else int(text)
     if (table[0], key) in BOOL_KEYS:
         if text.lower() not in ("true", "false"):
             raise EditError(f"{key} is true or false, not {raw!r}")
@@ -115,7 +212,7 @@ def parse_value(table: Tuple[str, ...], key: str, raw: str) -> Any:
         return value
     if (table[0], key) == ("slurm", "extra"):
         return [i.strip() for i in re.split(r",(?=\s*--)", text) if i.strip()]
-    if (table[0], key) == ("modules", "python"):
+    if (table[0], key) in (("modules", "python"), ("slurm", "general_accounts"), ("slurm", "exclude_group")):
         return [i.strip() for i in text.split(",") if i.strip()]
     if (table[0], key) == ("mpi", "env"):
         return [text]
@@ -127,6 +224,8 @@ def toml_literal(value: Any) -> str:
         return "true" if value else "false"
     if isinstance(value, int):
         return str(value)
+    if isinstance(value, float):
+        return repr(value)
     if isinstance(value, list):
         return "[" + ", ".join(toml_literal(v) for v in value) + "]"
     return json.dumps(str(value), ensure_ascii=False)
@@ -329,6 +428,35 @@ def _read(text: str, path: Path) -> Dict[str, Any]:
         raise EditError(f"{path} is not valid TOML ({exc}); fix it by hand first") from exc
 
 
+def _owner(table: Tuple[str, ...], key: str) -> Optional[str]:
+    """The registered code (not CRYSTAL) whose ``site_tables()`` gives ``table``/``key`` its meaning, or None."""
+    from mace import codes
+    section, name = (table[0], table[1]) if table[0] == "resources" and len(table) > 1 else (table[0], key)
+    if name in site.KNOWN.get(section, ()):
+        return None
+    for code in codes.names():
+        if code == site.TABLES_CODE:
+            continue
+        try:
+            tables = codes.get(code).site_tables()
+        except (codes.CodeUnavailable, NotImplementedError):
+            continue
+        if name in tables.get(section, ()):
+            return code
+    return None
+
+
+def _apply(data: Dict[str, Any], path: Path, table: Tuple[str, ...], key: str) -> None:
+    """``data`` read as ``mace submit`` reads a site file, then checked by the code that owns ``key``
+    (its ``runtime(site)`` validates the code's keys). Raises site.SiteConfigError."""
+    s = site.Site(path=path)
+    site._apply_toml(s, data, path)
+    code = _owner(table, key)
+    if code is not None:
+        from mace import codes
+        codes.get(code).runtime(s)
+
+
 def _check_value(table, key, value, path: Path) -> None:
     data: Dict[str, Any] = {}
     node = data
@@ -336,7 +464,7 @@ def _check_value(table, key, value, path: Path) -> None:
         node = node.setdefault(p, {})
     node[key] = value
     try:
-        site._apply_toml(site.Site(), data, path)
+        _apply(data, path, table, key)
     except site.SiteConfigError as exc:
         raise EditError(str(exc).replace("; nothing was generated", "; nothing was written")) from exc
 
@@ -409,10 +537,10 @@ def edit(spec: str, raw: Optional[str] = None, unset: bool = False, env: Optiona
                         "(an inline table or a dotted key); edit the file by hand")
     # the whole file as mace submit reads it: an error this edit makes is refused
     try:
-        site._apply_toml(site.Site(), after, path)
+        _apply(after, path, table, key)
     except site.SiteConfigError as exc:
         try:
-            site._apply_toml(site.Site(), before, path)
+            _apply(before, path, table, key)
         except site.SiteConfigError:
             out.append(f"Warning: {path} has another invalid value: {exc}")
         else:
@@ -426,6 +554,24 @@ def edit(spec: str, raw: Optional[str] = None, unset: bool = False, env: Optiona
 
 
 # ------------------------------------------------------------------ the effective value
+def _code_res_lines(s: "site.Site", table: Tuple[str, ...]) -> List[str]:
+    """What a job of the code of ``table`` (``("resources", code[, KIND])``) gets now: its kinds' job sizes
+    (``site.code_job_size``)."""
+    from mace import codes
+    code = table[1]
+    backend = codes.get(code)
+    kinds = [table[2]] if len(table) > 2 else _code_kinds(code)
+    out = []
+    for i, kind in enumerate(kinds):
+        v = site.code_job_size(s, backend, "scf", kind)
+        flag = "--mem" if v["mem_form"] == "mem" else "--mem-per-cpu"
+        gpus = f" --gpus={v['gpus']}" if v.get("gpus") else ""
+        head = f"Now: {codes.entry(code).label} {kind} jobs" if i == 0 else f"     {kind} jobs"
+        out.append(f"{head} --ntasks={v['ntasks']} -N {v['nodes']} --cpus-per-task={v['cpus_per_task']} "
+                   f"{flag}={v['mem']} -t {v['walltime']}{gpus}")
+    return out
+
+
 def _res_line(s: "site.Site", kind: str, calc_type: Optional[str]) -> str:
     v = s.effective_resources(kind, calc_type)
     flag = "--mem" if v["mem_form"] == "mem" else "--mem-per-cpu"
@@ -440,6 +586,13 @@ def now_lines(table: Tuple[str, ...], key: str, env: Dict[str, str]) -> List[str
     except site.SiteConfigError as exc:
         return [f"Error: {exc}"]
     out = []
+    if table[0] == "resources" and len(table) > 1 and _owner(table, key):
+        return _code_res_lines(s, table)
+    if _is_code_key(table, key):
+        values = s.code_values.get(table[0], {})
+        shown = toml_literal(values[key]) if key in values else "(the built-in value)"
+        out.append(f"Now: {shown}  ({s.sources.get(f'{table[0]}.{key}', 'built-in')})")
+        return out
     if table[0] == "resources" and key == "auto":
         on = [t for t in site.RESOURCE_TYPES if s.auto(site.type_kind(t), t)]
         out.append(f"Now: size-aware suggestions on for {', '.join(on)}" if on else
@@ -466,7 +619,18 @@ def now_lines(table: Tuple[str, ...], key: str, env: Dict[str, str]) -> List[str
             kind = "scf" if key == "scf" else "prop"
             out.append(f"Now: {s.crystal_exe[kind]}  ({s.sources.get('crystal_exe.' + kind, 'built-in')})")
         elif attr:
-            out.append(f"Now: {getattr(s, attr)}  ({s.sources.get(src_key, 'built-in')})")
+            value = getattr(s, attr)
+            src = s.sources.get(src_key, "built-in")
+            if (table[0], key) == ("slurm", "account") and value is None:
+                value = ("no account line (the PBS site's default)" if site.pbs_site(s, env)
+                         else "no account line (SLURM charges your default account)")
+            elif (table[0], key) == ("slurm", "exclude_group") and value is None:
+                from mace.utils import node_exclusion
+                value = node_exclusion.group_nodes(env) or "none"
+            elif (table[0], key) == ("slurm", "exclude_group_partition") and value == "":
+                value = "the account a job uses"
+            # an empty value ([paths] scratch_fallback = "") is none
+            out.append(f"Now: {value if value != '' else 'none'}  ({src})")
         env_name = ENV_OF.get((table[0], key))
     if env_name and env.get(env_name):
         out.append(f"Note: {env_name}={env[env_name]} is set in this shell and wins over site.toml")

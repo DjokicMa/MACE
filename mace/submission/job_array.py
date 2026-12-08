@@ -526,9 +526,24 @@ def _write_submitted(p: PreparedArray, argv: List[str], released: bool) -> None:
 # --------------------------------------------------------------------------
 # submission
 
+def _backend():
+    """(the site's scheduler backend, None), or (None, why) when it cannot act here
+    (scheduler.for_site, function-local as crystal._budget_sbatch does; never through
+    mace.queue.manager, whose database imports would load on `mace submit --array`)."""
+    from mace.submission import scheduler
+    try:
+        return scheduler.for_site(), None
+    except scheduler.SchedulerUnavailable as exc:
+        return None, str(exc)
+
+
 def release_array(array_job_id: str) -> bool:
     """`scontrol release A` - one of the two actions MACE takes on a bare
-    array id (the other is abort_held_arrays)."""
+    array id (the other is abort_held_arrays). Another backend: its release."""
+    backend, _ = _backend()
+    if backend is not None and backend.name != "slurm":
+        res = _run(backend.release_argv([str(array_job_id)]))
+        return bool(res is not None and res.returncode == 0)
     res = _run(["scontrol", "release", str(array_job_id)])
     return bool(res is not None and res.returncode == 0)
 
@@ -536,6 +551,9 @@ def release_array(array_job_id: str) -> bool:
 def abort_held_arrays(array_ids: Sequence[str]) -> List[str]:
     """Remove arrays this invocation submitted held, after checking that
     every task of each is still pending and held. Returns the ids removed."""
+    backend, _ = _backend()
+    if backend is not None and backend.name != "slurm":
+        return _abort_held_other(array_ids, backend)
     removed = []
     for a in array_ids:
         res = _run(["squeue", "-h", "-r", "-j", str(a), "-o", "%T,%r"],
@@ -553,6 +571,36 @@ def abort_held_arrays(array_ids: Sequence[str]) -> List[str]:
         else:
             print(f"  Could not remove held job array {a}: "
                   f"{(res.stderr if res else '').strip()}  (run: scancel {a})")
+    return removed
+
+
+def _abort_held_other(array_ids: Sequence[str], backend) -> List[str]:
+    """abort_held_arrays for a backend other than slurm (MACE's local queue): its own
+    list of the tasks A_*, each still pending and held, then its cancel of A."""
+    removed = []
+    user = os.environ.get("USER", "")
+    for a in array_ids:
+        a = str(a)
+        cancel = backend.cancel_argv([a])
+        res = _run(backend.own_jobs_argv(user, "%i"))
+        tasks = [r for r in (backend.parse_own_jobs(res.stdout) if res is not None and res.returncode == 0 else [])
+                 if str(r.get("array_job")) == a or str(r.get("id", "")).startswith(a + "_")]
+        # the backend's own commands where a user can type them; MACE's local queue's are internal
+        from mace.submission.scheduler.local import user_command
+        own = user_command(cancel)
+        if not tasks or any(r.get("state") != "PENDING" or r.get("reason") != "JobHeldUser" for r in tasks):
+            print(f"  Could not confirm that job array {a} is still held; it was left as it is. "
+                  + (f"Check it with: {shlex.join(backend.own_jobs_argv(user, '%i'))}   ({own} removes all of it)"
+                     if own else f"Check it with mace status or the GUI's Jobs panel (canceling {a} there "
+                                 "removes all of it)"))
+            continue
+        res = _run(cancel)
+        if res is not None and res.returncode == 0:
+            removed.append(a)
+            print(f"  Removed held job array {a} (nothing of it had started)")
+        else:
+            print(f"  Could not remove held job array {a}: {(res.stderr if res else '').strip()}  "
+                  + (f"(run: {own})" if own else "(cancel it in the GUI's Jobs panel)"))
     return removed
 
 
@@ -582,9 +630,17 @@ def submit_prepared(prepared: Sequence[PreparedArray],
     wave there too (``on_overflow(members, "slurm_limit")``). ``record_rows(prepared)`` writes every database row of
     the wave (in one transaction); it runs after every sbatch succeeded and
     before any array is released. Raises ArraySubmitError (with the held
-    arrays removed) when another sbatch error or the recording fails.
+    arrays removed) when another sbatch error or the recording fails. Another
+    backend (MACE's local queue, which has no submit limit): every array submitted
+    held, recorded and released through its own commands; a backend that cannot act
+    here refuses before anything is submitted.
     """
     from mace.queue import budget
+    backend, why = _backend()
+    if backend is None:
+        raise ArraySubmitError(why)
+    if backend.name != "slurm":
+        return _submit_prepared_other(prepared, record_rows, backend)
     overflow: List[ArrayMember] = []
     refused: List[ArrayMember] = []
     submitted: List[PreparedArray] = []
@@ -658,6 +714,39 @@ def submit_prepared(prepared: Sequence[PreparedArray],
     return submitted
 
 
+def _submit_prepared_other(prepared: Sequence[PreparedArray],
+                           record_rows: Optional[Callable[[Sequence[PreparedArray]], None]], backend
+                           ) -> List[PreparedArray]:
+    """submit_prepared for a backend other than slurm: submit held, record, release."""
+    submitted: List[PreparedArray] = []
+    for p in prepared:
+        argv = ["sbatch", "--hold", p.wrapper.name]
+        out = backend.submit(argv, str(p.array_dir), quiet=True)       # note_submission() inside
+        if not out.submitted or not out.job_id:
+            abort_held_arrays([q.array_job_id for q in submitted])
+            raise ArraySubmitError(f"{backend.label} refused job array {p.tag} "
+                                   f"({len(p.members)} tasks): {out.message}")
+        p.array_job_id = out.job_id
+        submitted.append(p)
+        _write_submitted(p, argv, released=False)
+    if record_rows is not None:
+        try:
+            record_rows(submitted)
+        except Exception as e:  # boundary: as submit_prepared's: any recording error removes the held arrays
+            abort_held_arrays([q.array_job_id for q in submitted])
+            raise ArraySubmitError(f"the submissions could not be recorded ({e}); the held "
+                                   f"arrays were removed")
+    for p in submitted:
+        if release_array(p.array_job_id):
+            _write_submitted(p, ["sbatch", "--hold", p.wrapper.name], released=True)
+        else:
+            from mace.submission.scheduler.local import user_command
+            own = user_command(backend.release_argv([p.array_job_id]))
+            print(f"  Could not release job array {p.array_job_id}; its rows are recorded. "
+                  + (f"Release it with: {own}" if own else "Release it in the GUI's Jobs panel"))
+    return submitted
+
+
 # --------------------------------------------------------------------------
 # generators
 
@@ -716,7 +805,13 @@ def submit_untracked_arrays(names: Sequence[str], data_folder, generate: Callabl
 
     def single(script_name: str) -> Optional[str]:
         from mace.queue import budget
-        res = budget.sbatch(["sbatch", script_name], data_folder, quiet=True)   # note_submission() inside
+        backend, why = _backend()
+        if backend is None:
+            res = budget.Outcome("failed", message=why)
+        elif backend.name != "slurm":
+            res = backend.submit(["sbatch", script_name], str(data_folder), quiet=True)   # note_submission() inside
+        else:
+            res = budget.sbatch(["sbatch", script_name], data_folder, quiet=True)   # note_submission() inside
         if res.held:
             budget.note_unsubmitted(script_name, str(data_folder), ["sbatch"] + [script_name])
             return None
@@ -788,18 +883,23 @@ def submit_untracked_arrays(names: Sequence[str], data_folder, generate: Callabl
             if hint:
                 say(f"  {hint}")
             raise SystemExit(1)
+        from mace.database import run_record      # the default route's row of each job (one per task, A_T)
         for p in subs:
             job_ids.extend(p.task_id(i) for i in range(len(p.members)))
+            for i, m in enumerate(p.members):
+                run_record.submitted(Path(m.dir) / f"{m.job}.{label}", p.task_id(i))
         for m, _ in singles:
             jid = sbatch_single(Path(m.script).name)
             if jid:
                 job_ids.append(jid)
+                run_record.submitted(Path(m.dir) / f"{m.job}.{label}", jid)
         for name, _ in regenerate:
             script, _ = generate(name)
             if script:
                 jid = sbatch_single(Path(script).name)
                 if jid:
                     job_ids.append(jid)
+                    run_record.submitted(data_folder / f"{name}.{label}", jid)
         summarize(subs, singles + [(ArrayMember(data_folder, n, data_folder / f"{n}.sh"), r)
                                    for n, r in regenerate], max_running, say)
         return job_ids
@@ -821,7 +921,31 @@ def invalid_account_hint(text: str) -> Optional[str]:
     return site.sbatch_hint(text or "")
 
 
+def _pbs_request(group: ArrayGroup) -> Optional[str]:
+    """A PBS array's request as its tasks' #PBS lines ask it (-l, -A, -q), else None."""
+    try:
+        from mace.submission.scheduler import pbs
+    except ImportError:          # pragma: no cover - run without the mace package
+        return None
+    shown = set()
+    for m in group.members:
+        script = Path(m.script) if Path(m.script).is_absolute() else Path(m.dir) / m.script
+        try:
+            text = script.read_text(errors="replace")
+        except OSError:
+            return None
+        shown.add(" ".join(re.sub(r"^#PBS\s+", "", l) for l in pbs.pbs_directives(text)
+                           if re.match(r"#PBS\s+-[lAq]\b", l)))
+    if len(shown) > 1:
+        return "(the tasks' #PBS requests differ)"
+    return shown.pop() if shown and "" not in shown else None
+
+
 def describe_request(group: ArrayGroup) -> str:
+    if not group.directive_lines:
+        pbs_request = _pbs_request(group)
+        if pbs_request:
+            return pbs_request
     keep = []
     for line in group.directive_lines:
         for name, value in parse_directive(line):
@@ -852,4 +976,11 @@ def summarize(prepared: Sequence[PreparedArray], singles: Sequence[Tuple[ArrayMe
         else:
             say(f"  At most {max_running} task(s) running at once.")
     if prepared:
-        say("  Cancel one task with scancel <array>_<task>; scancel <array> cancels every task.")
+        # the backend's own cancel command (SLURM's when none can act here, as before); MACE's local queue's
+        # is internal, so the line names where its jobs are canceled
+        from mace.submission.scheduler.local import user_command
+        backend, _ = _backend()
+        own = user_command(backend.cancel_argv([])) if backend is not None else "scancel"
+        say(f"  Cancel one task with {own} <array>_<task>; {own} <array> cancels every task." if own else
+            "  Cancel one task (<array>_<task>) or every task (<array>) in the GUI's Jobs panel; "
+            "mace status lists them.")

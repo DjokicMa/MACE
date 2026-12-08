@@ -12,10 +12,19 @@ The writers live in mace.utils.db_export_formats (ExportFormatter), which the
 GUI's Database view export calls too.
 """
 
+import os
 from datetime import datetime
+from pathlib import Path
 from typing import List
 
 from mace.utils.db_export_formats import ExportFormatter, MACE_VERSION, EXTENSIONS  # noqa: F401
+
+
+def default_export_name(format: str = 'csv') -> str:
+    """The file an export without --output writes: mace_export_<date>_<time>.<extension>
+    in the working folder."""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return f"mace_export_{timestamp}.{EXTENSIONS.get(format, format)}"
 
 
 def export_materials(db, format: str = 'csv', output_file: str = None,
@@ -23,7 +32,7 @@ def export_materials(db, format: str = 'csv', output_file: str = None,
                     properties_only: bool = False,
                     include_properties: List[str] = None,
                     include_structures: bool = False,
-                    material_ids: List[str] = None) -> str:
+                    material_ids: List[str] = None, announce=None) -> str:
     """
     Convenience function to export materials from database.
     
@@ -38,6 +47,9 @@ def export_materials(db, format: str = 'csv', output_file: str = None,
         include_structures: Whether to include structure data
         material_ids: Export only these materials (None = all); what the
             interactive explorer's `export` passes for its last results
+        announce: called with the file just before it is written (not
+            when there is nothing to write): `mace database --action
+            export`'s "Writing <file>" line
         
     Returns:
         Path to exported file
@@ -46,9 +58,7 @@ def export_materials(db, format: str = 'csv', output_file: str = None,
     
     # Generate output filename if not provided
     if not output_file:
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        extension = EXTENSIONS.get(format, format)
-        output_file = f"mace_export_{timestamp}.{extension}"
+        output_file = default_export_name(format)
         
     # Get data based on options
     if properties_only:
@@ -94,17 +104,23 @@ def export_materials(db, format: str = 'csv', output_file: str = None,
             with db._get_connection() as conn:
                 add_property_values(conn, data, include_properties)
                 
-    # Export
-    success = formatter.export(
+    # Export: the bytes ExportFormatter.export writes (None: nothing to
+    # write, no rows except for JSON), then the file, announced first
+    out = formatter.render(
         data,
-        output_file,
-        format=format,
+        format,
         properties_filter=include_properties,
         include_structures=include_structures,
         metadata=metadata
     )
-    
-    return output_file if success else None
+    if out is None:
+        return None
+    if announce:
+        announce(output_file)
+    output_path = Path(output_file)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(out)
+    return output_file
 
 def empty_export_reason(db, properties_only: bool = False, filters: List[str] = None) -> str:
     """Why export_materials() wrote nothing (it returns None when there are
@@ -121,14 +137,23 @@ def empty_export_reason(db, properties_only: bool = False, filters: List[str] = 
             n_mat, n_prop = count("materials"), count("properties")
     except Exception:
         return "there were no rows to write"
+    # the file read, relative to the working folder (a workflow folder's
+    # database is .mace_context_<id>/materials.db, not ./materials.db)
+    path = getattr(db, 'db_path', None) or 'the database'
+    try:
+        rel = os.path.relpath(str(path))
+        if not rel.startswith('..'):
+            path = rel
+    except ValueError:
+        pass
     if properties_only:
-        return "the database has no properties" if not n_prop else "there were no rows to write"
+        return f"{path} has no properties" if not n_prop else "there were no rows to write"
     if not n_mat and n_prop:
-        return (f"the database has no materials, only {n_prop} properties of outputs without a "
+        return (f"{path} has no materials, only {n_prop} properties of outputs without a "
                 "calculation record; run `mace analyze --extract-properties DIR` again with "
                 "--register (the default for a folder) to record them")
     if not n_mat:
-        return ("the database has no materials yet; `mace analyze --extract-properties DIR` "
+        return (f"{path} has no materials yet; `mace analyze --extract-properties DIR` "
                 "records a folder of outputs")
     if filters:
         return f"no material matches the filters ({n_mat} in the database)"

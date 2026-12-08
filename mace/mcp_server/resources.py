@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 REPO = Path(__file__).resolve().parents[2]
-TEMPLATE_DIRS = {"d12": REPO / "Crystal_d12" / "example_configs", "d3": REPO / "Crystal_d3" / "example_configs"}
+TEMPLATE_DIRS = {"d12": REPO / "mace" / "codes" / "crystal" / "d12" / "example_configs", "d3": REPO / "mace" / "codes" / "crystal" / "d3" / "example_configs"}
 GUIDE = REPO / "docs" / "mcp.md"
 
 

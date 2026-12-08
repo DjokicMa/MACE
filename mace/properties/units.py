@@ -46,6 +46,15 @@ HARTREE_J = HARTREE_TO_EV * ELEMENTARY_CHARGE_C
 DEBYE_C_M = 1e-21 / SPEED_OF_LIGHT_M_S
 #: 1 e·Å in D
 E_ANG_D = ELEMENTARY_CHARGE_C * 1e-10 / DEBYE_C_M
+#: the atomic unit of polarization, 1 e/bohr² in C/m² (57.2147...)
+E_BOHR2_C_M2 = ELEMENTARY_CHARGE_C / (BOHR_TO_ANGSTROM * 1e-10) ** 2
+
+
+def polarization_quantum_c_m2(length_a: float, volume_a3: float) -> float:
+    """The quantum of polarization along a lattice vector, e R / V in C/m² (R in Å, the cell volume V in Å³): a
+    Berry-phase polarization component is defined only up to a whole number of it (CRYSTAL23 manual p. 361,
+    comment 7). CRYSTAL prints SPOLBP's P and QUANTUM in C/m² already; this is the check of its unit."""
+    return ELEMENTARY_CHARGE_C * (length_a * 1e-10) / (volume_a3 * 1e-30)
 #: 1 Hartree/Bohr³ in GPa
 HARTREE_BOHR3_GPA = HARTREE_J / (BOHR_TO_ANGSTROM * 1e-10) ** 3 / 1e9
 
@@ -96,6 +105,8 @@ _DIMS: Dict[str, Tuple[str, List[Tuple[str, float, Any]]]] = {
     "seebeck": ("Seebeck coefficient", [("μV/K", 1.0, None), ("mV/K", 1000.0, None), ("V/K", 1e6, None)]),
     "mobility": ("Mobility", [("cm²/(V·s)", 1.0, None), ("m²/(V·s)", 1e4, None)]),
     "magnetic_moment": ("Magnetic moment", [("μB", 1.0, None)]),
+    # a spontaneous polarization (SPOLBP): 1 μC/cm² = 0.01 C/m²
+    "polarization": ("Polarization", [("C/m²", 1.0, None), ("μC/cm²", 0.01, None), ("e/bohr²", E_BOHR2_C_M2, None)]),
 }
 
 #: a stored unit string -> (dimension, unit id, basis). Basis None: the unit
@@ -106,7 +117,7 @@ for _dim, (_t, _units) in _DIMS.items():
         STORED.setdefault(_u, (_dim, _u, None))
 STORED.update({
     # energies with a basis
-    "eV/atom": ("energy", "eV", "atom"), "meV/cell": ("energy", "meV", "cell"),
+    "eV/atom": ("energy", "eV", "atom"), "meV/cell": ("energy", "meV", "cell"), "meV/atom": ("energy", "meV", "atom"),
     # the entropy units name the cell
     "mHartree/(cell·K)": ("entropy", "mHartree/K", "cell"), "meV/(cell·K)": ("entropy", "meV/K", "cell"),
     "J/(mol·K)": ("entropy", "J/(mol·K)", "cell"),
@@ -114,10 +125,12 @@ STORED.update({
     "cm⁻¹": ("frequency", "cm⁻¹", None),
 })
 del STORED["K"]          # a temperature in K is shown in K (a Debye temperature: KEY_DIMENSION)
+del STORED["C/m²"]       # a piezoelectric stress constant keeps its one unit (FIXED); a polarization: KEY_DIMENSION
 
 #: keys whose unit string alone would give the wrong dimension or basis
 KEY_DIMENSION: Dict[str, Tuple[str, str, Optional[str]]] = {
     # a carrier concentration per cm of a 1D cell, not a wavenumber
+    "intrinsic_carrier_concentration_298k_cm1": ("carrier_concentration_1d", "cm⁻¹", None),
     "intrinsic_carrier_concentration_300k_cm1": ("carrier_concentration_1d", "cm⁻¹", None),
     # a temperature that stands for an energy (k_B Θ_D)
     "debye_temperature_elastic_k": ("characteristic_temperature", "K", None),
@@ -126,6 +139,9 @@ KEY_DIMENSION: Dict[str, Tuple[str, str, Optional[str]]] = {
     "debye_temperature_sound_k": ("characteristic_temperature", "K", None),
     # per atom although the unit says eV
     "energy_per_atom_ev": ("energy", "eV", "atom"),
+    # a spontaneous polarization and its quantum (C/m², the unit a piezoelectric stress constant also has)
+    **{f"polarization_{c}_c_m2": ("polarization", "C/m²", None)
+       for c in ("x", "y", "z", "modulus", "quantum_x", "quantum_y", "quantum_z")},
 }
 
 #: units with a dimension but one display unit (no picker): unit -> dimension
@@ -134,7 +150,9 @@ FIXED: Dict[str, str] = {
     "m_e": "mass", "W/(m·K)": "thermal_conductivity", "pm/V": "nonlinear_optics", "pC/N": "piezoelectric_strain",
     "C/m²": "piezoelectric_stress", "N/m": "modulus_2d", "m/N": "compressibility_2d",
     "mJ/(mol·K²)": "sommerfeld", "cm⁻³": "carrier_concentration_3d", "cm⁻²": "carrier_concentration_2d",
-    "cycles": "count", "bytes": "size",
+    "cycles": "count", "bytes": "size", "GPa·Å": "stress_2d", "GPa·Å²": "modulus_1d", "%": "percent",
+    # a 2D map's extrema (POTM, ECHG) and the deformation density's: CRYSTAL's own units, one each
+    "V": "electric_potential", "e/Bohr³": "electron_density",
 }
 #: unit strings that are no physical unit (no dimension, no picker)
 UNITLESS = frozenset({"", "dimensionless", "category", "code", "boolean", "JSON", "number", "coordinates"})
@@ -258,7 +276,11 @@ def info(name: str, unit: Optional[str] = None) -> Dict[str, Any]:
     level = dim == "energy" and k is not None and k.category in LEVEL_CATEGORIES
     out.update(dim=dim, preset_dim="energy_level" if level else dim, unit_id=uid, basis=basis, extensive=ext)
     out["convertible"] = dim in _DIMS and (len(units_of(dim)) > 1 or ext)
-    out["full_precision"] = dim == "energy" and typ == "float" and (not level or uid in ("Hartree", "mHartree"))
+    # an MD average or drift per atom (category dynamics) is no printed total energy: its significant digits
+    md = k is not None and k.category == "dynamics"
+    out["full_precision"] = (dim == "energy" and typ == "float" and not md
+                             and (not level or uid in ("Hartree", "mHartree"))
+                             or dim == "polarization" and typ == "float")
     return out
 
 
@@ -267,6 +289,9 @@ def info(name: str, unit: Optional[str] = None) -> Dict[str, Any]:
 #: the components, the FREQ thermodynamics): the resolution an energy is shown
 #: to, in whatever unit it is shown in
 ENERGY_RESOLUTION_HARTREE = 1e-10
+#: CRYSTAL prints a SPOLBP run's P and QUANTUM in C/m**2 with 6 decimals (F11.6:
+#: "QUANTUM   0.986581   0.986581   1.002872")
+POLARIZATION_RESOLUTION_C_M2 = 1e-6
 
 
 def energy_decimals(uid: str) -> int:
@@ -276,10 +301,22 @@ def energy_decimals(uid: str) -> int:
     return max(0, math.ceil(-math.log10(res) - 1e-9))
 
 
+def dim_decimals(dim: Optional[str], uid: str) -> Optional[int]:
+    """Decimals of a value of dimension ``dim`` in unit ``uid`` at CRYSTAL's printed precision: an energy's
+    (:func:`energy_decimals`), a polarization's (POLARIZATION_RESOLUTION_C_M2: C/m² 6, μC/cm² 4, e/bohr² 8);
+    None for any other dimension."""
+    if dim == "energy":
+        return energy_decimals(uid)
+    if dim == "polarization":
+        res = POLARIZATION_RESOLUTION_C_M2 / scale("polarization", uid)
+        return max(0, math.ceil(-math.log10(res) - 1e-9))
+    return None
+
+
 def display_decimals(name: str, unit: Optional[str] = None) -> Optional[int]:
     """Decimals of a key's value as stored (None: its significant digits, as before)."""
     i = info(name, unit)
-    return energy_decimals(i["unit_id"]) if i["full_precision"] else None
+    return dim_decimals(i["dim"], i["unit_id"]) if i["full_precision"] else None
 
 
 def known(unit: str) -> bool:
@@ -339,7 +376,9 @@ def counts(props: Dict[str, Any], cell_formula: Optional[str] = None) -> Dict[st
     of its composition (its atoms, else its Mulliken table, else
     ``cell_formula``: the materials table's formula of the cell, F4Li4) with
     Z, the formula units in the cell (the EOS's formula_units without one).
-    A composition whose atom count is not atoms_in_unit_cell is not used."""
+    A composition whose atom count is not atoms_in_unit_cell is not used.
+    A supercell phonon run also gets ``thermo``, the {atoms, formula_units}
+    of the primitive cell its thermodynamic values are given for."""
     out: Dict[str, Any] = {"atoms": None, "formula_units": None, "formula": None}
     n = props.get("atoms_in_unit_cell")
     if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0:
@@ -361,7 +400,33 @@ def counts(props: Dict[str, Any], cell_formula: Optional[str] = None) -> Dict[st
     fu = props.get("formula_units")
     if out["formula_units"] is None and isinstance(fu, (int, float)) and not isinstance(fu, bool) and fu > 0:
         out["formula_units"] = int(fu)
+    # a supercell phonon run's thermodynamic values are per primitive cell (thermo_cell_factor): their per atom
+    # and per formula unit divide by that cell's counts (``thermo``), not the supercell's
+    k = thermo_cell_factor(props)
+    if k and k > 1 and out["atoms"] and out["atoms"] % k == 0:
+        fu = out["formula_units"]
+        out["thermo"] = {"atoms": out["atoms"] // k, "formula_units": fu // k if fu and fu % k == 0 else None}
     return out
+
+
+#: how close a FREQ run's EL must be to its SCF energy per cell (eV) for the cell of its thermodynamics to be found
+THERMO_CELL_TOL_EV = 1e-4
+
+
+def thermo_cell_factor(props: Dict[str, Any]) -> Optional[int]:
+    """How many primitive cells a FREQ run's cell holds, for its thermodynamic values: CRYSTAL prints them per
+    primitive cell, for a supercell phonon run (SCELPHONO) too (CRYSTAL23 manual, SCELPHONO p. 73 and section
+    9.1.1 p. 250), whose EL is the primitive cell's energy and whose SCF energy is the supercell's
+    (``diamond_phonon_dos.out``: EL -76.217623178393 Ha, the 16-atom SCF energy with D3 -609.74098542714 Ha: 8
+    cells). The whole number E/EL of ``total_energy_corrected_au`` and ``electronic_energy_au`` when E/k is EL
+    within ``THERMO_CELL_TOL_EV``; None without both energies or when they do not agree."""
+    el, e = props.get("electronic_energy_au"), props.get("total_energy_corrected_au")
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (el, e)) or not el:
+        return None
+    k = round(e / el)
+    if k < 1 or abs(e / k - el) * HARTREE_TO_EV > THERMO_CELL_TOL_EV:
+        return None
+    return int(k)
 
 
 # ------------------------------------------------------------------ the GUI's rows
@@ -393,7 +458,10 @@ def annotate(rows: List[Dict[str, Any]], props_by_calc: Optional[Dict[Any, Dict[
             if cid not in cnt:
                 p = props_by_calc.get(cid) or {}
                 cnt[cid] = counts(p, p.get("_cell_formula"))
-            r.update(cnt[cid])
+            c = {k: v for k, v in cnt[cid].items() if k != "thermo"}
+            if cnt[cid].get("thermo") and property_keys.category(r["name"]) == "thermodynamics":
+                c.update(cnt[cid]["thermo"])            # per primitive cell: a supercell phonon run's
+            r.update(c)
         head = i["same_as"] or r["name"]
         present.setdefault((r.get("calc_id"), head), []).append(r)
     groups = same_quantity_groups() if any(len(g) > 1 for g in present.values()) else {}
@@ -422,7 +490,7 @@ def catalog(dims: Optional[Iterable[str]] = None) -> Dict[str, Any]:
         title, units = _DIMS[d]
         out[d] = {"label": title, "units": [{"id": u, "scale": s, "label": u,
                                              "per": {b: label(d, u, b) for b in ("cell",) + BASES},
-                                             "decimals": energy_decimals(u) if d == "energy" else None}
+                                             "decimals": dim_decimals(d, u)}
                                             for u, s, _ in units]}
     return {"dimensions": out, "presets": PRESETS, "bases": list(BASES)}
 

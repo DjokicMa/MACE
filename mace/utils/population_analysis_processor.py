@@ -3,7 +3,7 @@
 Population Analysis Processor
 =============================
 Process raw Mulliken and overlap population data to extract meaningful chemical information:
-- Atomic charges and oxidation states
+- Atomic charges
 - Bonding behavior and coordination environments
 - Magnetic moments and spin densities
 - Bond orders and covalency analysis
@@ -38,8 +38,6 @@ class AtomicCharge:
     atom_number: int
     element: str
     mulliken_charge: Optional[float]      # None: an ECP atom with no known valence charge
-    formal_charge: Optional[int]
-    oxidation_state: Optional[int]
     spin_density: Optional[float] = None
     flag: Optional[str] = None             # why the charge is missing (dropped when None)
 
@@ -77,14 +75,8 @@ class PopulationAnalysisProcessor:
             'F': 9, 'Ne': 10, 'Na': 11, 'Mg': 12, 'Al': 13, 'Si': 14, 'P': 15,
             'S': 16, 'Cl': 17, 'Ar': 18, 'K': 19, 'Ca': 20
         }
-        
-        # Typical oxidation states for common elements
-        self.common_oxidation_states = {
-            'H': [-1, 1], 'Li': [1], 'Be': [2], 'B': [3], 'C': [-4, -2, 2, 4],
-            'N': [-3, -1, 1, 2, 3, 4, 5], 'O': [-2, -1, 1, 2], 'F': [-1],
-            'Na': [1], 'Mg': [2], 'Al': [3], 'Si': [-4, 2, 4], 'P': [-3, 3, 5],
-            'S': [-2, 2, 4, 6], 'Cl': [-1, 1, 3, 5, 7], 'K': [1], 'Ca': [2]
-        }
+        # (No oxidation state or formal charge is derived from a Mulliken charge: rounding it, or snapping
+        # it to a table of common oxidation states, gave carbon in diamond -2.)
     
     def process_population_data(self, property_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -155,15 +147,10 @@ class PopulationAnalysisProcessor:
             electron_population = raw_population(atom_data)
             net_charge = nuclear_charge - electron_population
             
-            # Estimate oxidation state
-            oxidation_state = self._estimate_oxidation_state(atom_data['element'], net_charge)
-            
             charge_info = AtomicCharge(
                 atom_number=atom_data['atom_number'],
                 element=atom_data['element'],
-                mulliken_charge=net_charge,
-                formal_charge=int(round(net_charge)),
-                oxidation_state=oxidation_state
+                mulliken_charge=net_charge
             )
             charges.append(charge_info)
         
@@ -193,15 +180,10 @@ class PopulationAnalysisProcessor:
             total_electrons = raw_population(atom_data)
             net_charge = nuclear_charge - total_electrons
             
-            # Estimate oxidation state
-            oxidation_state = self._estimate_oxidation_state(atom_data['element'], net_charge)
-            
             charge_info = AtomicCharge(
                 atom_number=atom_data['atom_number'],
                 element=atom_data['element'],
                 mulliken_charge=net_charge,
-                formal_charge=int(round(net_charge)),
-                oxidation_state=oxidation_state,
                 spin_density=spin_density
             )
             charges.append(charge_info)
@@ -212,8 +194,7 @@ class PopulationAnalysisProcessor:
     def _unknown_charge(atom_data: Dict, spin_density: Optional[float] = None) -> AtomicCharge:
         """An ECP atom whose valence charge is not known: flagged, no charge guessed."""
         return AtomicCharge(atom_number=atom_data['atom_number'], element=atom_data['element'],
-                            mulliken_charge=None, formal_charge=None, oxidation_state=None,
-                            spin_density=spin_density, flag=VALENCE_UNKNOWN_FLAG)
+                            mulliken_charge=None, spin_density=spin_density, flag=VALENCE_UNKNOWN_FLAG)
 
     def _charge_dict(self, charge: AtomicCharge) -> Dict[str, Any]:
         """The stored form of an atomic charge; 'flag' only when there is one."""
@@ -321,16 +302,6 @@ class PopulationAnalysisProcessor:
             })
         
         return magnetic_info
-    
-    def _estimate_oxidation_state(self, element: str, charge: float) -> int:
-        """Estimate oxidation state from charge and element."""
-        if element not in self.common_oxidation_states:
-            return int(round(charge))  # Best guess
-        
-        possible_states = self.common_oxidation_states[element]
-        # Find closest common oxidation state
-        closest_state = min(possible_states, key=lambda x: abs(x - charge))
-        return closest_state
     
     def _classify_bond_type(self, element_a: str, element_b: str, overlap_pop: float) -> str:
         """Classify bond type based on elements and overlap population."""
@@ -487,7 +458,7 @@ if __name__ == "__main__":
         if key == 'atomic_charges':
             print(f"\n{key}:")
             for charge in value:
-                print(f"  Atom {charge.atom_number} ({charge.element}): charge={charge.mulliken_charge:.3f}, oxidation={charge.oxidation_state}")
+                print(f"  Atom {charge.atom_number} ({charge.element}): charge={charge.mulliken_charge:.3f}")
         elif key == 'coordination_environments':
             print(f"\n{key}:")
             for env in value:

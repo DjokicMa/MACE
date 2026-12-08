@@ -78,15 +78,15 @@ except Exception:
 
 def _basis_path_exists(path) -> bool:
     """Whether a basis set path is usable. The bundled families are single
-    library files (Crystal_d12/basis_sets/<family>.lib), so their directory
-    paths no longer exist on disk; Crystal_d12/basis_library.py knows them.
+    library files (mace/codes/crystal/d12/basis_sets/<family>.lib), so their directory
+    paths no longer exist on disk; mace/codes/crystal/d12/basis_library.py knows them.
     If it cannot be loaded, fall back to the plain existence check."""
     try:
         try:
-            import basis_library
+            from mace.codes.crystal.d12 import basis_library
         except ImportError:
             import importlib.util
-            lib_path = Path(__file__).parent.parent.parent / "Crystal_d12" / "basis_library.py"
+            lib_path = Path(__file__).parent.parent.parent / "mace" / "codes" / "crystal" / "d12" / "basis_library.py"
             spec = importlib.util.spec_from_file_location("basis_library", lib_path)
             basis_library = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(basis_library)
@@ -94,12 +94,6 @@ def _basis_path_exists(path) -> bool:
     except Exception:
         return Path(path).exists()
 
-
-
-def _site_account():
-    """The site's SLURM account (mace/submission/site.py) for a plan without one."""
-    from mace.submission import site
-    return site.account()
 
 
 def _site_memory_line(line, resources):
@@ -134,6 +128,24 @@ def apply_constraint(content: str, resources: Optional[Dict[str, Any]]) -> str:
     return '\n'.join(lines)
 
 
+def code_step_options(resources: Optional[Dict[str, Any]], db_path: str, nosubmit: bool = False):
+    """``mace submit --track``'s options (``submit_code_inputs``) for one input of a workflow step in another
+    code: the step's ``resources`` as mace submit's job size and placement (``--walltime``, the node exclusion,
+    and the ``MACE_SLURM_*`` values the site layer reads, ``site.step_env``), for the job script only. The one
+    form for the first step (``WorkflowExecutor._submit_code_inputs``) and a later one (the engine's
+    ``_submit_code_input``), so the two cannot drift (F456-164)."""
+    import types
+    from mace.submission import site as site_mod
+    res = dict(resources or {})
+    return types.SimpleNamespace(nosubmit=nosubmit, overwrite_sh=False, walltime=res.get('walltime') or None,
+                                 scratch=None, no_scratch=False, exclude=res.get('exclude') or None, track=True,
+                                 db_path=db_path, env=site_mod.step_env(res))
+
+
+class PlanInputMissing(Exception):
+    """A file the plan lists is not there: `mace workflow` says so in one sentence and ends with status 1."""
+
+
 class WorkflowExecutor:
     """
     Executes planned workflows with full configuration management and error handling.
@@ -145,7 +157,9 @@ class WorkflowExecutor:
     def __init__(self, work_dir: str = ".", db_path: str = "materials.db"):
         self.work_dir = Path(work_dir).resolve()
         self._held: List[str] = []        # first-step materials held under the queue budget
-        
+        # (material, job id) of every first-step job submitted: the quick start's own lines
+        self.submitted: List[Tuple[str, str]] = []
+
         # Check for active context and use its paths if available
         ctx = get_current_context()
         if ctx:
@@ -275,10 +289,10 @@ class WorkflowExecutor:
 
             # SLURM directive mappings - handle both short and long forms
             # Format: (short_flag, long_flag, new_value)
-            # the plan's account; None (stored or resolved): no -A line, so
-            # SLURM charges the user's default account (site.py)
-            account = resources['account'] if 'account' in resources and resources['account'] is None \
-                else (resources.get('account') or _site_account())
+            # the plan's account (site.plan_account: a 1.2.0 plan's account_source, or a legacy plan's name
+            # where it is one of the user's accounts); None: no -A line, so SLURM charges the default account
+            from mace.submission import site as _site_mod
+            account = _site_mod.plan_account(resources)
             slurm_mappings = [
                 ('-n ', '--ntasks=', str(resources.get('ntasks', 32))),
                 ('--ntasks=', '--ntasks=', str(resources.get('ntasks', 32))),
@@ -355,6 +369,8 @@ class WorkflowExecutor:
                     else:
                         modified_lines.append(line)
             
+            # a template's marker gets the account line after it (no line to replace there)
+            _site_mod.set_account_line(modified_lines, account)
             content = '\n'.join(modified_lines)
             # the plan's partition, CRYSTAL module and Python modules (site.py)
             from mace.submission.site import customize_workflow_text
@@ -449,9 +465,12 @@ class WorkflowExecutor:
                     json.dump(plan['cif_conversion_config'], f, indent=2)
                 ui.ok("  Saved cif_conversion_config.json")
                 
-    def execute_workflow_plan(self, plan_file: Path):
-        """Execute a complete workflow plan"""
+    def execute_workflow_plan(self, plan_file: Path) -> List[str]:
+        """Execute a complete workflow plan. Returns the inputs that did not start (empty when every one did),
+        each named in one closing line on stderr; the caller ends with exit status 1 when there are any."""
         ui.info(f"Executing workflow plan: {plan_file}")
+        self.not_started: List[Tuple[str, str]] = []
+        WorkflowExecutor.last_not_started = []
         
         with open(plan_file, 'r') as f:
             plan = json.load(f)
@@ -470,7 +489,7 @@ class WorkflowExecutor:
             for message in soc_errors:
                 ui.err(message)
             ui.err(f"Not executing {plan_file}")
-            return
+            return []
 
         # Use workflow_id from plan, or generate new one if missing/None —
         # and write it back so every later consumer of this plan dict
@@ -486,6 +505,8 @@ class WorkflowExecutor:
         job_arrays_override = getattr(self, 'job_arrays_override', None)
         if job_arrays_override is not None:
             plan['job_arrays'] = job_arrays_override
+        if plan.get('magnetic'):
+            self._check_orderings(plan)
 
         # Persist the plan into THIS work dir's workflow_configs: job
         # callbacks locate the plan by searching workflow_configs/ upward
@@ -565,6 +586,46 @@ class WorkflowExecutor:
                     self.db_path = original_db_path
                     self.db = original_db
                     self.queue_manager = original_queue_manager
+        return self._close_not_started(plan)
+
+    # the inputs of the last plan executed in this process that did not start (the interactive planner runs its
+    # own executor: `mace workflow --interactive` reads its exit status here)
+    last_not_started: List[str] = []
+
+    def _close_not_started(self, plan: Dict[str, Any]) -> List[str]:
+        """The closing line: each input that did not start, with its reason ("1 of 3 structures did not start:
+        bad.cif: no CRYSTAL input was written"), on stderr. Returns those inputs."""
+        missed = list(dict.fromkeys(getattr(self, 'not_started', [])))
+        WorkflowExecutor.last_not_started = [path for path, _ in missed]
+        if not missed:
+            return []
+        n = sum(len((plan.get('input_files') or {}).get(k) or []) for k in ('cif', 'd12')) or len(missed)
+        here = os.getcwd()
+
+        def shown(path: str) -> str:
+            p = os.path.abspath(path)
+            return p[len(here) + 1:] if p.startswith(here + os.sep) else path
+        print(f"mace workflow: {len(missed)} of {n} structure{'' if n == 1 else 's'} did not start: "
+              + "; ".join(f"{shown(path)}: {why}" for path, why in missed), file=sys.stderr)
+        return WorkflowExecutor.last_not_started
+
+    def _note_unconverted(self, plan: Dict[str, Any], written: List[str]) -> None:
+        """A listed CIF none of whose ``written`` decks reads back as its run name did not start."""
+        from mace.core import names
+        from mace.core.run import DEFAULT_CODE
+        from mace.workflow.spec import code_name
+        label = code_name(DEFAULT_CODE)
+        input_names = plan.get('input_names') or {}
+        got = {self.create_material_id_from_file(Path(p)) for p in written}
+        for cif in (plan.get('input_files') or {}).get('cif') or []:
+            run = names.run_name(input_names, cif) if input_names else self.create_material_id_from_file(Path(cif))
+            if run not in got:
+                self._did_not_start(cif, f"no {label} input was written")
+
+    def _did_not_start(self, path, why: str) -> None:
+        if not hasattr(self, 'not_started'):
+            self.not_started = []
+        self.not_started.append((str(path), why))
 
     def _configure_queue_manager_from_plan(self, plan: Dict[str, Any]):
         """Extract queue configuration from workflow plan and update queue manager"""
@@ -624,7 +685,8 @@ class WorkflowExecutor:
             input_type = plan.get('input_type', 'cif')
             input_files = plan.get('input_files', {})
 
-            if input_type == 'cif' and not input_files.get('cif', []):
+            if input_type == 'cif' and not input_files.get('cif', []) \
+                    and not (plan.get('magnetic') or {}).get('structures'):
                 # Check if CIF files exist in directory
                 cif_files = list(input_dir.glob("*.cif"))
                 if not cif_files:
@@ -637,16 +699,20 @@ class WorkflowExecutor:
                     validation_errors.append(f"No D12 files found in {input_dir}")
 
         # 3. Validate workflow sequence
+        from mace.workflow.engine import plan_version_refusal
+        too_new = plan_version_refusal(plan)
+        if too_new:
+            validation_errors.append(too_new)
         workflow_sequence = plan.get('workflow_sequence', [])
         if not workflow_sequence:
             validation_errors.append("Empty workflow sequence")
         else:
-            valid_calc_types = ['OPT', 'SP', 'FREQ', 'BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS', 'TAU',
-                                'ELASTIC', 'EOS', 'QHA', 'CPHF']
+            from mace.workflow.spec import PLAN_D3_TYPES
+            valid_calc_types = ['OPT', 'SP', 'FREQ', *PLAN_D3_TYPES, 'TAU', 'ELASTIC', 'EOS', 'QHA', 'CPHF']
             for calc_type in workflow_sequence:
                 # Planner legitimately emits numbered types (OPT2, SP2, BAND3...)
                 base_type = calc_type.rstrip('0123456789')
-                if base_type not in valid_calc_types:
+                if base_type not in valid_calc_types and not self._code_step_kind(plan, calc_type):
                     validation_errors.append(f"Invalid calculation type: {calc_type}")
 
         # 4. Validate step configurations
@@ -735,16 +801,14 @@ class WorkflowExecutor:
             self.execute_workflow_steps(plan, workflow_id)
             
             # Phase 3: Monitor and manage execution
-            if workflow_id in self.active_workflows:
-                self.monitor_workflow_execution(workflow_id)
-            else:
-                # Only the first step has been submitted; each job's
-                # completion callback submits the steps after it.
-                ui.info("Phase 3: The first step is submitted; each job submits the next "
-                        "step when it completes. Follow them with `mace monitor --status`.")
+            # Only the first step has been submitted; each job's
+            # completion callback submits the steps after it.
+            ui.info("Phase 3: The first step is submitted; each job submits the next "
+                    "step when it completes. Follow them with `mace monitor --status`.")
             
         except Exception as e:
-            ui.err(f"Workflow execution failed: '{workflow_id}'")
+            if not isinstance(e, PlanInputMissing):       # a refusal: the caller says it in one sentence
+                ui.err(f"Workflow execution failed: '{workflow_id}'")
             self.cleanup_workflow(workflow_id)
             raise
             
@@ -760,10 +824,22 @@ class WorkflowExecutor:
         # This matches the interactive mode behavior
         self.setup_workflow_monitoring(self.work_dir)
         
-        # Phase 1a: Convert CIFs if needed
-        if plan['input_files']['cif']:
+        # Phase 1a: Convert CIFs if needed (a first step in another code: that code's inputs, as
+        # mace convert --code writes them)
+        first_code = self._code_first_step(plan)
+        # several orderings (plan["magnetic"]): their structures are the fan-out's (_first_step_orderings), never
+        # the flat conversion's, and a structure that has its first-step row is not converted again
+        flat = self._flat_plan(plan, workflow_id) if plan.get('magnetic') else plan
+        if flat['input_files']['cif'] and first_code:
+            ui.info(f"  Converting CIF files to {first_code[2]} inputs...")
+            self._convert_cifs_for_code(flat, workflow_id, *first_code)
+        elif flat['input_files']['cif']:
             ui.info("  Converting CIF files to D12 format...")
-            self.convert_cifs_with_config(plan, workflow_id)
+            self.convert_cifs_with_config(flat, workflow_id)
+        if flat is not plan:
+            for key in ('generated_d12s', 'generated_code_inputs'):
+                if key in flat:
+                    plan[key] = flat[key]
             
         # Phase 1b: Organize existing D12s
         if plan['input_files']['d12']:
@@ -785,19 +861,6 @@ class WorkflowExecutor:
         # The execute_step method will copy files directly to individual material folders
         ui.info(f"    Created workflow directory structure for {len(plan.get('input_files', {}).get('d12', []))} D12 files")
         
-    def generate_calculation_configs(self, plan: Dict[str, Any], workflow_id: str):
-        """Generate configuration files for each workflow step"""
-        step_configs = plan.get('step_configurations', {})
-        
-        for step_key, step_config in step_configs.items():
-            # Create a configuration file for each step in workflow_configs
-            step_configs_dir = self.configs_dir / "step_configs"
-            step_configs_dir.mkdir(exist_ok=True)
-            config_file = step_configs_dir / f"{workflow_id}_{step_key}_config.json"
-            with open(config_file, 'w') as f:
-                json.dump(step_config, f, indent=2)
-            ui.info(f"    Generated config for {step_key}: {config_file.name}")
-        
     def execute_workflow_steps(self, plan: Dict[str, Any], workflow_id: str):
         """Execute the complete workflow with proper calculation folder structure"""
         ui.info("Phase 2: Executing workflow calculations...")
@@ -812,6 +875,43 @@ class WorkflowExecutor:
         
         # Get D12 files from their original location (execute mode) or step directory (interactive mode)
         d12_files = []
+        # several orderings (plan["magnetic"], MAG-SPEC §12.3): every listed structure's first step, on every path;
+        # the flat steps below only for the structures left (none left: neither runs)
+        magnetic = bool(plan.get('magnetic'))
+        self._held = []
+        ordered: List[str] = []
+        if magnetic:
+            ordered = self._first_step_orderings(plan, workflow_id)
+            flat = self._flat_plan(plan, workflow_id)
+            if not flat['input_files']['cif'] and not (plan.get('input_files') or {}).get('d12'):
+                self._orderings_submitted(plan, workflow_id, first_calc_type, ordered)
+                return
+        # a first step in another code: the inputs prepare_input_files wrote (no deck)
+        if self._code_first_step(plan):
+            inputs = sorted((Path(p) for p in plan.get('generated_code_inputs') or [] if Path(p).is_file()),
+                            key=str)
+            if magnetic:
+                inputs = [p for p in inputs if not self._has_first_row(plan, workflow_id, p.parent.name)]
+            if not inputs:
+                if magnetic:
+                    self._orderings_submitted(plan, workflow_id, first_calc_type, ordered)
+                    return
+                ui.err(f"Error: No {first_calc_type} inputs were written for workflow execution!")
+                return
+            ui.info(f"Found {len(inputs)} materials to process")
+            ui.info(f"Workflow sequence: {' → '.join(workflow_sequence)}")
+            print(f"\nExecuting Step 1: {first_calc_type}")
+            if not magnetic:
+                self._held = []
+            submitted_jobs = self.execute_step(plan, workflow_id, first_calc_type, 1, inputs, step_001_dir)
+            if magnetic:
+                self._orderings_submitted(plan, workflow_id, first_calc_type, ordered + list(submitted_jobs))
+                return
+            if submitted_jobs:
+                ui.ok(f"Successfully submitted {len(submitted_jobs)} {first_calc_type} calculations")
+            else:
+                ui.warn(f"Warning: No {first_calc_type} jobs were submitted")
+            return
         
         # First check if files are in step directory (from CIF conversion or interactive mode)
         step_d12_files = list(step_001_dir.glob("*.d12"))
@@ -846,9 +946,24 @@ class WorkflowExecutor:
             if d12_files:
                 ui.info(f"  Found D12 files from CIF conversion in input directory")
         
+        # a deck that is a later step of its material (the plan's input_steps: an OPT deck and an SP deck of one
+        # material) is not started with the first step: the engine makes that step with it as the settings source
+        from mace.workflow.manual_progress import later_step_decks
+        later = later_step_decks(plan)
+        if later:
+            d12_files = [f for f in d12_files if str(Path(f).resolve()) not in later]
+        if magnetic:
+            # a structure that has its first-step row is not submitted again (a second --execute)
+            d12_files = [f for f in d12_files if not self._has_first_row(
+                plan, workflow_id, self._planned_name(plan, Path(f)) or self.create_material_id_from_file(Path(f)))]
+            if not d12_files:
+                self._orderings_submitted(plan, workflow_id, first_calc_type, ordered)
+                return
         if not d12_files:
             ui.err("Error: No D12 files found for workflow execution!")
             return
+        # one order on every file system (the first step's job order and array task numbers)
+        d12_files = sorted(d12_files, key=str)
             
         ui.info(f"Found {len(d12_files)} materials to process")
         ui.info(f"Workflow sequence: {' → '.join(workflow_sequence)}")
@@ -858,8 +973,9 @@ class WorkflowExecutor:
         step_dir = workflow_dir / f"step_001_{first_step}"
         
         print(f"\nExecuting Step 1: {first_step}")
-        self._held = []
-        submitted_jobs = self.execute_step(plan, workflow_id, first_step, 1, d12_files, step_dir)
+        if not magnetic:
+            self._held = []
+        submitted_jobs = ordered + self.execute_step(plan, workflow_id, first_step, 1, d12_files, step_dir)
         if self.db is not None:
             budget.register(self.db.db_path, workflow_id, budget.plan_cap(plan))
         if self._held:
@@ -876,13 +992,20 @@ class WorkflowExecutor:
             ui.ok(f"Successfully submitted {len(submitted_jobs)} {first_step} calculations")
             ui.info("Monitor progress with:")
             print(f"  mace monitor --status")
-            print(f"  squeue -u $USER")
+            from mace.submission.scheduler import queue_hint
+            hint = queue_hint()
+            if hint != "":          # MACE's local queue: mace monitor --status lists its jobs, no queue command
+                print(f"  {hint or 'squeue -u $USER'}")
         else:
             ui.warn(f"Warning: No {first_step} jobs were submitted")
             
     def execute_step(self, plan: Dict[str, Any], workflow_id: str, calc_type: str, 
                     step_num: int, d12_files: List[Path], step_dir: Path) -> List[str]:
         """Execute a single workflow step with individual calculation folders and database tracking"""
+        if d12_files and all(Path(f).suffix != '.d12' for f in d12_files):
+            for f in d12_files:         # another code's input of a .mcif a study knows: its link, as a deck's below
+                self._carry_input(plan, Path(f).parent.name, Path(f).parent)
+            return self._submit_code_inputs(plan, workflow_id, calc_type, step_num, d12_files)
         # The plan's job_arrays setting covers the first wave only; every
         # later step is chained per material by its job's own callback.
         job_arrays = plan.get('job_arrays') or {}
@@ -898,8 +1021,9 @@ class WorkflowExecutor:
             # Extract core material ID for database consistency
             base_material_id = self.create_material_id_from_file(d12_file)
             
-            # Make unique if duplicate
-            material_id = self.make_unique_material_id(base_material_id, d12_file, existing_materials)
+            # Make unique if duplicate (a deck the plan named, input_names: its run name)
+            material_id = (self._planned_name(plan, d12_file)
+                           or self.make_unique_material_id(base_material_id, d12_file, existing_materials))
             existing_materials.append(material_id)
             
             if material_id != base_material_id:
@@ -915,6 +1039,7 @@ class WorkflowExecutor:
             calc_d12_file = calc_dir / clean_filename
             if not calc_d12_file.exists():
                 shutil.copy2(str(d12_file), str(calc_d12_file))
+            self._carry_input(plan, material_id, calc_dir)
             
             # Submit via workflow-specific queue manager that respects our directory structure
             ui.info(f"  Submitting {material_id} via workflow queue manager...")
@@ -929,6 +1054,7 @@ class WorkflowExecutor:
             
             if calc_id:
                 submitted_jobs.append(calc_id)
+                self.submitted.append((material_id, str(calc_id)))
                 ui.ok(f"  Submitted {material_id}: Job ID {calc_id}")
             elif self._held and self._held[-1] == material_id:
                 ui.info(f"  Held {material_id}: submitted as queue slots free up")
@@ -937,6 +1063,419 @@ class WorkflowExecutor:
                 
         return submitted_jobs
         
+    @staticmethod
+    def _plan_d3_types() -> Tuple[str, ...]:
+        """The plan's properties step types (opt2d3's, CHARGE and POTENTIAL included): they run on submit_prop.sh."""
+        from mace.workflow.spec import PLAN_D3_TYPES
+        return tuple(PLAN_D3_TYPES)
+
+    @staticmethod
+    def _code_step_kind(plan: Dict[str, Any], calc_type: str) -> Optional[str]:
+        """The base kind of a sequence entry of a plan with ``plan_version`` whose step names another code that
+        offers that kind (``offer(code, kind, None, None)``; the mixed-code contract §4.2's executor list), else
+        None. A plan without ``plan_version`` never reads a step's code."""
+        if not plan.get('plan_version'):
+            return None
+        from mace import codes
+        from mace.codes.base import offer
+        from mace.core.refusal import Refusal
+        from mace.core.run import DEFAULT_CODE
+        from mace.core.selection import resolve_code
+        kind = calc_type.rstrip('0123456789')
+        for key, cfg in (plan.get('step_configurations') or {}).items():
+            if key.rsplit('_', 1)[0] != calc_type or not isinstance(cfg, dict) or 'code' not in cfg:
+                continue
+            code = resolve_code(cfg, None, None, None)[0]
+            try:
+                offered = offer(code, kind, None, None)
+            except (codes.UnknownCode, codes.CodeUnavailable, KeyError, ValueError):
+                return None
+            return kind if code != DEFAULT_CODE and not isinstance(offered, Refusal) else None
+        return None
+
+    def _code_first_step(self, plan: Dict[str, Any]) -> Optional[Tuple[str, str, str, Dict[str, Any]]]:
+        """(code, base kind, the code's label, step config) of a plan whose first step names another code (a CIF
+        start; a deck start is always CRYSTAL), else None."""
+        sequence = plan.get('workflow_sequence') or []
+        if not sequence or not plan.get('plan_version'):
+            return None
+        from mace import codes
+        from mace.core.run import DEFAULT_CODE
+        from mace.core.selection import resolve_code
+        cfg = next((c for k, c in (plan.get('step_configurations') or {}).items()
+                    if k.rsplit('_', 1)[0] == sequence[0] and isinstance(c, dict)), {})
+        code = resolve_code(cfg, None, None, None)[0]
+        if code == DEFAULT_CODE:
+            return None
+        return code, sequence[0].rstrip('0123456789'), codes.entry(code).label, cfg
+
+    def _convert_cifs_for_code(self, plan: Dict[str, Any], workflow_id: str, code: str, kind: str, label: str,
+                               cfg: Dict[str, Any]) -> None:
+        """Each CIF of the plan through ``mace convert --code <code> --batch`` (the one input writer of that
+        code), the step's options as its options file (``mace convert``'s saved form), into
+        ``step_001_<TYPE>/<material>/``; the inputs are listed in ``plan['generated_code_inputs']``."""
+        from mace import codes
+        from mace.codes import cli as code_cli
+        first = plan['workflow_sequence'][0]
+        step_dir = self.outputs_dir / workflow_id / f"step_001_{first}"
+        backend = codes.get(code)
+        written = []
+        # two inputs of one name (the plan's input_names): each converted from a copy named by its run name, so the
+        # input, its folder and its material carry that name
+        input_names = plan.get('input_names') or {}
+        if input_names:
+            from mace.core import names
+            staged = self.temp_dir / f"{workflow_id}_cifs"
+            if staged.exists():
+                shutil.rmtree(staged)
+            staged.mkdir(parents=True)
+        for cif in plan['input_files']['cif']:
+            cif = Path(cif)
+            source = cif
+            if input_names:
+                run = names.run_name(input_names, cif)
+                source = staged / f"{run}{cif.suffix.lower()}"
+                shutil.copy2(cif, source)
+            folder = step_dir / self.create_material_id_from_file(source)
+            folder.mkdir(parents=True, exist_ok=True)
+            options = folder / code_cli.OPTIONS_FILE.format(code=code)
+            values = dict(cfg.get('options') or {})
+            setting = values.pop('cif_setting', None)          # Read as…: the reader's flag, not a code setting
+            options.write_text(json.dumps({"schema": code_cli.OPTIONS_SCHEMA, "code": code, "calc_type": kind,
+                                           "dimensionality": None, "method": None, "values": values},
+                                          indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            before = set(folder.iterdir())
+            cwd = os.getcwd()
+            os.chdir(folder)
+            try:
+                rc = code_cli.convert_main(["--code", code, "--calc-type", kind, "--batch", "--options-file",
+                                            str(options), str(source.absolute())]
+                                           + (["--cif-setting", str(setting)] if setting else []))
+            finally:
+                os.chdir(cwd)
+            new = [p for p in sorted(set(folder.iterdir()) - before) if p.is_file()]
+            inputs = [p for p in new if backend.claims_input(p, p.read_text(errors="replace"))]
+            if rc != 0 or not inputs:
+                ui.err(f"    {cif.name}: mace convert --code {code} wrote no {label} input (exit {rc})")
+                from mace.workflow.spec import code_name
+                self._did_not_start(cif, f"no {code_name(code)} input was written")
+                continue
+            written.extend(str(p) for p in inputs)
+            ui.info(f"    {cif.name}: {inputs[0].name}")
+        plan['generated_code_inputs'] = written
+
+    def _submit_code_inputs(self, plan: Dict[str, Any], workflow_id: str, calc_type: str, step_num: int,
+                            inputs: List[Path]) -> List[str]:
+        """A first step in another code: each input through ``mace submit --track``'s route
+        (``submit_code_inputs``) into the workflow's database, ``MACE_WORKFLOW_ID`` in the job's environment,
+        then the workflow's keys on its row. One job per input: the plan's ``job_arrays`` covers CRYSTAL first
+        steps only. The step's ``resources`` are its jobs' size and placement (``code_step_options``)."""
+        from mace.submission.crystal import submit_code_inputs
+        if (plan.get('job_arrays') or {}).get('first_step'):
+            ui.info("  job arrays cover CRYSTAL first steps: each input is submitted as its own job")
+        if self.db is None:
+            context_dir = self.work_dir / f".mace_context_{workflow_id}"
+            if getattr(self, 'isolation_mode', None) == 'isolated' and context_dir.exists():
+                self.db_path = str(context_dir / "materials.db")
+            self.db = MaterialDatabase(self.db_path, auto_initialize=True)
+        db_path = str(getattr(self.db, 'db_path', None) or self.db_path)
+        cfg = next((c for k, c in (plan.get('step_configurations') or {}).items()
+                    if k.rsplit('_', 1)[0] == calc_type and isinstance(c, dict)), {})
+        submitted = []
+        for inp in inputs:
+            opts = code_step_options(cfg.get('resources'), db_path)
+            saved = os.environ.get('MACE_WORKFLOW_ID')
+            os.environ['MACE_WORKFLOW_ID'] = workflow_id
+            try:
+                submit_code_inputs([Path(inp)], opts)
+            finally:
+                if saved is None:
+                    os.environ.pop('MACE_WORKFLOW_ID', None)
+                else:
+                    os.environ['MACE_WORKFLOW_ID'] = saved
+            with self.db._get_connection() as conn:
+                hit = conn.execute("SELECT calc_id FROM calculations WHERE input_file = ? ORDER BY created_at DESC "
+                                   "LIMIT 1", (str(Path(inp).absolute()),)).fetchone()
+            if not hit:
+                ui.err(f"  Failed to submit {Path(inp).name}")
+                continue
+            self.db.update_calculation_settings(hit[0], {"workflow_id": workflow_id, "workflow_step": step_num,
+                                                         "workflow_calc_type": calc_type, "step_number": step_num},
+                                                merge=True)
+            submitted.append(hit[0])
+            self.submitted.append((Path(inp).parent.name, str(hit[0])))
+            ui.ok(f"  Submitted {Path(inp).parent.name}: {hit[0]}")
+        return submitted
+
+    # ------------------------------------------------------------ several orderings (plan["magnetic"])
+    def _check_orderings(self, plan: Dict[str, Any]) -> None:
+        """Before anything is written: a job array for the first step of a plan with branches is refused, and so
+        is a study the plan names that cannot be read (``PlanInputMissing``, one sentence)."""
+        from mace.magnetic import study
+        from mace.magnetic import workflow as mag_wf
+        structs = (plan.get('magnetic') or {}).get('structures') or {}
+        if (plan.get('job_arrays') or {}).get('first_step') and any(mag_wf.branched(s) for s in structs.values()):
+            raise PlanInputMissing(mag_wf.EXECUTE_ARRAYS)
+        for name, s in structs.items():
+            src = Path(str(s.get('source')))
+            if src.name == study.STUDY_FILE and study._read_json(src, study.SCHEMA) is None:
+                raise PlanInputMissing(mag_wf.STUDY_UNREADABLE.format(name=name, path=src))
+
+    def _workflow_db(self, workflow_id: str) -> MaterialDatabase:
+        """The workflow's database, opened as ``submit_workflow_calculation`` opens it."""
+        if self.db is None:
+            context_dir = self.work_dir / f".mace_context_{workflow_id}"
+            if getattr(self, 'isolation_mode', None) == 'isolated' and context_dir.exists():
+                self.db_path = str(context_dir / "materials.db")
+            self.db = MaterialDatabase(self.db_path, auto_initialize=True)
+        return self.db
+
+    def _first_row(self, workflow_id: str, material_id: str, calc_type: str,
+                   branch: Optional[int]) -> Optional[str]:
+        """The first-step row of this workflow, material, step and branch (``frame_branch``; None: unbranched)."""
+        db = self._workflow_db(workflow_id)
+        with db._get_connection() as conn:
+            rows = conn.execute("SELECT calc_id, calc_type, settings_json FROM calculations WHERE material_id = ?",
+                                (material_id,)).fetchall()
+        for calc_id, row_type, settings in rows:
+            try:
+                st = json.loads(settings or '{}')
+            except ValueError:
+                st = {}
+            if st.get('workflow_id') != workflow_id:
+                continue
+            if (st.get('workflow_calc_type') or row_type) != calc_type:
+                continue
+            if st.get('frame_branch') == branch:
+                return calc_id
+        return None
+
+    def _has_first_row(self, plan: Dict[str, Any], workflow_id: str, material_id: str) -> bool:
+        first = (plan.get('workflow_sequence') or ['OPT'])[0]
+        return self._first_row(workflow_id, material_id, first, None) is not None
+
+    def _flat_plan(self, plan: Dict[str, Any], workflow_id: str) -> Dict[str, Any]:
+        """The plan the flat conversion reads: its CIFs without the structures ``plan["magnetic"]`` lists (their
+        source, one study's listed files) and without a structure that has its first-step row."""
+        from mace.core import names
+        from mace.magnetic import workflow as mag_wf
+        structs = (plan.get('magnetic') or {}).get('structures') or {}
+        sources = {os.path.realpath(str(s.get('source'))) for s in structs.values()}
+        input_names = plan.get('input_names') or {}
+        kept = []
+        for f in (plan.get('input_files') or {}).get('cif') or []:
+            if os.path.realpath(str(f)) in sources or mag_wf.listed_file(f, structs):
+                continue
+            run = names.run_name(input_names, f) if input_names else self.create_material_id_from_file(Path(f))
+            if self._has_first_row(plan, workflow_id, run):
+                continue
+            kept.append(f)
+        flat = dict(plan)
+        flat['input_files'] = dict(plan.get('input_files') or {}, cif=kept)
+        return flat
+
+    def _orderings_submitted(self, plan: Dict[str, Any], workflow_id: str, first: str, submitted: List[str]) -> None:
+        """The end of a first step with orderings, on every path: the plan's job cap registered, held rows drained,
+        the count of submitted jobs."""
+        db = self._workflow_db(workflow_id)
+        budget.register(db.db_path, workflow_id, budget.plan_cap(plan))
+        if self._held:
+            cfg = budget.resolve(quiet=True)
+            ui.info(f"Submitted {len(submitted)}, held {len(self._held)} ({cfg.describe()}); "
+                    f"the held ones start as slots free up")
+            try:
+                budget.drain(dbs=[db.db_path], out=ui.info, quiet=True)
+            except Exception as e:  # boundary: the held rows stay held for the next drain
+                ui.warn(f"Queue drain skipped: {e}")
+        if submitted:
+            ui.ok(f"Successfully submitted {len(submitted)} {first} calculations")
+        elif not self._held:
+            ui.warn(f"Warning: No {first} jobs were submitted")
+
+    def _ordering_study(self, plan: Dict[str, Any], name: str, structure: Dict[str, Any], step_dir: Path,
+                        code: str) -> Dict[str, Any]:
+        """The study of a listed structure in ``step_001_<TYPE>/<run name>/``: read when it is there (never planned
+        or written again); else written by ``mace.magnetic.study`` (a rule) or copied (studies, one study's listed
+        files: byte for byte when its ``material`` is the run name, else ``study.copy`` under the run name)."""
+        from mace.magnetic import cli as mag_cli
+        from mace.magnetic import study
+        from mace.magnetic import workflow as mag_wf
+        dest = step_dir / name / study.STUDY_FILE
+        if dest.is_file():
+            return json.loads(dest.read_text())
+        src = Path(str(structure['source']))
+        ids = [str(x) for x in (structure.get('branches') or {}).values()]
+        request = (plan.get('magnetic') or {}).get('request')
+        if request is not None and src.name != study.STUDY_FILE:
+            mapping = {"magnetic_" + k: v for k, v in request.items()}
+            mapping["magnetic_with_nm"] = "NM" in ids
+            planned = study.plan(mag_cli.read_structure(src), study.Request.from_mapping(mapping), code=code,
+                                 source=src)
+            picked = study.pick(planned)
+            now = ["NM" if o.get("cls") == "nonmagnetic" else str(o["id"]) for o in picked]
+            if now != ids:
+                raise mag_wf.Refused(mag_wf.NOT_PLANNED_SO.format(name=name, now=", ".join(now),
+                                                                  listed=", ".join(ids)))
+            study.write(planned, picked, step_dir, name=name)
+        else:
+            data = json.loads(src.read_text())
+            if data.get('material') == name:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                for o in data.get('orderings') or []:
+                    if o.get('structure'):
+                        (dest.parent / o['structure']).parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(src.parent / o['structure'], dest.parent / o['structure'])
+                shutil.copyfile(src, dest)
+            else:
+                study.copy(src, step_dir, name=name)
+        return json.loads(dest.read_text())
+
+    def _convert_ordering(self, plan: Dict[str, Any], workflow_id: str, source: Path, job: str, folder: Path,
+                          spin_off: bool) -> Optional[Path]:
+        """One ordering's deck by the converter (NewCifToD12, the plan's cif_conversion_config, its own 300 s
+        limit): ``source`` staged as ``<job><suffix>`` in a folder of its own, the deck copied to
+        ``<folder>/<job>.d12``; Spin polarized off for the nonmagnetic entry. None when no deck was written."""
+        from mace.core import names
+        stage = self.temp_dir / f"{workflow_id}_ordering_{job}"
+        if stage.exists():
+            shutil.rmtree(stage)
+        (stage / "in").mkdir(parents=True)
+        (stage / "out").mkdir()
+        shutil.copy2(source, stage / "in" / f"{job}{source.suffix.lower()}")
+        cfg = dict(plan.get('cif_conversion_config') or {})
+        if spin_off:
+            cfg.update(is_spin_polarized=False, spin_polarized=False)
+        (stage / "cif_config.json").write_text(json.dumps(cfg, indent=2))
+        local_script_path = self.work_dir / "NewCifToD12.py"
+        script_path = local_script_path if local_script_path.exists() else \
+            Path(__file__).parent.parent.parent / "Crystal_d12" / "NewCifToD12.py"
+        cmd = [sys.executable, str(script_path), "--batch", "--options_file", str(stage / "cif_config.json"),
+               "--cif_dir", str(stage / "in"), "--output_dir", str(stage / "out")]
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
+                                    env=dict(os.environ, **{names.STAGE_ENV: "1"}))
+        except subprocess.TimeoutExpired:
+            ui.err(f"    {job}: the conversion timed out after 5 minutes")
+            return None
+        decks = sorted((stage / "out").rglob("*.d12"), key=str)
+        if result.returncode != 0 or not decks:
+            ui.err(f"    {job}: no deck was written (exit {result.returncode}) {result.stderr[-400:]}")
+            return None
+        dest = folder / f"{job}.d12"
+        shutil.copyfile(decks[0], dest)
+        shutil.rmtree(stage, ignore_errors=True)
+        return dest
+
+    def _first_step_orderings(self, plan: Dict[str, Any], workflow_id: str) -> List[str]:
+        """The first step of every structure ``plan["magnetic"]`` lists (MAG-SPEC §12.3): its study in
+        ``step_001_<TYPE>/<run name>/``; a branched structure gets one folder and one job per ordering, named as
+        the engine names a branch child, the pointer written before its input, the row through the existing
+        calls with ``frame_branch`` and the display copy ``magnetic``; a structure with one entry runs unbranched
+        where the flat path puts it. A row of this workflow, material, step and branch is never made twice.
+        Returns the submitted job ids."""
+        from mace.core.run import DEFAULT_CODE
+        from mace.magnetic import study
+        from mace.magnetic import workflow as mag_wf
+        structs = (plan.get('magnetic') or {}).get('structures') or {}
+        first = plan['workflow_sequence'][0]
+        step_dir = self.outputs_dir / workflow_id / f"step_001_{first}"
+        step_dir.mkdir(parents=True, exist_ok=True)
+        code_step = self._code_first_step(plan)
+        self._workflow_db(workflow_id)
+        submitted: List[str] = []
+        for name, s in structs.items():
+            try:
+                data = self._ordering_study(plan, name, s, step_dir, code_step[0] if code_step else DEFAULT_CODE)
+            except (study.Refused, mag_wf.Refused, OSError, ValueError, KeyError) as e:
+                ui.err(f"  {name}: {e}")
+                self._did_not_start(s.get('source'), str(e))
+                continue
+            study_file = step_dir / name / study.STUDY_FILE
+            many = mag_wf.branched(s)
+            for key, oid in (s.get('branches') or {}).items():
+                i = int(key) if many else None
+                entry = next((o for o in data.get('orderings') or [] if o.get('id') == oid), None)
+                if entry is None:
+                    ui.err(f"  {name}: the study lists no ordering {oid}")
+                    self._did_not_start(s.get('source'), mag_wf.NOT_WRITTEN)
+                    continue
+                if self._first_row(workflow_id, name, first, i) is not None:
+                    continue
+                nm = not entry.get('structure')
+                src = mag_wf.nm_source(s, data) if nm else study_file.parent / entry['structure']
+                if src is None:
+                    why = mag_wf.NO_NM_SOURCE.format(name=name, file=(data.get('source') or {}).get('file'))
+                    ui.err(f"  {why}")
+                    self._did_not_start(s.get('source'), why)
+                    continue
+
+                def point(folder, entry=entry):
+                    study.point(folder, data, entry, study_file=os.path.relpath(study_file, folder))
+                if code_step is None:
+                    job = mag_wf.branch_job(name, first, i) if many else name
+                    folder = step_dir / job
+                    folder.mkdir(parents=True, exist_ok=True)
+                    point(folder)
+                    deck = self._convert_ordering(plan, workflow_id, Path(src), job, folder, nm)
+                    if deck is None:
+                        self._did_not_start(s.get('source'), mag_wf.NOT_WRITTEN)
+                        continue
+                    job_id = self.submit_workflow_calculation(deck, first, name, workflow_id, 1, folder,
+                                                              job_name=job if many else None)
+                    calc_ids = [self._row_of_input(deck)]
+                else:
+                    code, kind, label, cfg = code_step
+                    try:
+                        folder, inputs = mag_wf.code_input(code, kind, cfg.get('options'), Path(src), step_dir,
+                                                           material=name, tag=f"f{i}" if many else None,
+                                                           spin_off=nm, before=point)
+                    except Exception as e:  # boundary: the code's own refusal of this ordering's input
+                        ui.err(f"  {name} {oid}: {e}")
+                        self._did_not_start(s.get('source'), mag_wf.NOT_WRITTEN)
+                        continue
+                    calc_ids = self._submit_code_inputs(plan, workflow_id, first, 1, inputs)
+                    job_id = calc_ids[0] if calc_ids else None
+                    job = folder.name
+                for calc_id in [c for c in calc_ids if c]:
+                    extra = {"magnetic": mag_wf.display(data, entry)}
+                    if many:
+                        extra["frame_branch"] = i
+                    self.db.update_calculation_settings(calc_id, extra, merge=True)
+                if job_id:
+                    submitted.append(str(job_id))
+                    self.submitted.append((job, str(job_id)))
+                    ui.ok(f"  Submitted {job} ({name} {oid}): {job_id}")
+        return submitted
+
+    def _row_of_input(self, input_file: Path) -> Optional[str]:
+        with self.db._get_connection() as conn:
+            hit = conn.execute("SELECT calc_id FROM calculations WHERE input_file = ? ORDER BY created_at DESC "
+                               "LIMIT 1", (str(input_file),)).fetchone()
+        return hit[0] if hit else None
+
+    def _carry_input(self, plan: Dict[str, Any], material_id: str, calc_dir: Path) -> None:
+        """An unbranched ``.mcif`` input a magnetic study knows keeps its study link in its first-step folder
+        (``study.carry`` from the input's own path: the staged copy has lost its folder). Imports
+        ``mace.magnetic`` only when a study file or a pointer file is beside the input."""
+        from mace.core import names
+        input_names = plan.get('input_names') or {}
+        for f in (plan.get('input_files') or {}).get('cif') or []:
+            f = Path(f)
+            if f.suffix.lower() != ".mcif":
+                continue
+            run = names.run_name(input_names, f) if input_names else self.create_material_id_from_file(f)
+            if run != material_id:
+                continue
+            if not ((f.parent.parent / "magnetic_orderings.json").exists()
+                    or (f.parent / "magnetic_ordering.json").exists()):
+                return
+            from mace.magnetic import study
+            try:
+                study.carry(f.resolve(), calc_dir)
+            except OSError as e:
+                ui.warn(f"  {material_id}: the magnetic study link was not written: {e}")
+            return
+
     def _execute_step_as_arrays(self, plan: Dict[str, Any], workflow_id: str, calc_type: str,
                                 step_num: int, d12_files: List[Path], step_dir: Path,
                                 max_running: Optional[int] = None) -> List[str]:
@@ -957,8 +1496,8 @@ class WorkflowExecutor:
         members, singles_pre = [], []
         for d12_file in d12_files:
             base_material_id = self.create_material_id_from_file(d12_file)
-            material_id = self.make_unique_material_id(base_material_id, d12_file,
-                                                       existing_materials)
+            material_id = (self._planned_name(plan, d12_file)
+                           or self.make_unique_material_id(base_material_id, d12_file, existing_materials))
             existing_materials.append(material_id)
             if material_id != base_material_id:
                 ui.info(f"  Note: Using unique ID '{material_id}' for duplicate material "
@@ -968,6 +1507,7 @@ class WorkflowExecutor:
             calc_d12_file = calc_dir / f"{material_id}.d12"
             if not calc_d12_file.exists():
                 shutil.copy2(str(d12_file), str(calc_d12_file))
+            self._carry_input(plan, material_id, calc_dir)
             ui.info(f"  Preparing {material_id} for a job array...")
             calc_id, script_file = self._create_workflow_calculation(
                 calc_d12_file, calc_type, material_id, workflow_id, step_num, calc_dir)
@@ -995,6 +1535,7 @@ class WorkflowExecutor:
                 self.db.update_calculation_status(calc_id, 'submitted', slurm_job_id=value,
                                                   output_file=str(calc_dir / f"{material_id}.out"))
                 submitted_jobs.append(value)
+                self.submitted.append((material_id, str(value)))
                 ui.ok(f"  Submitted {material_id}: Job ID {value} (its job script generator "
                       f"submitted it itself)")
             elif kind == 'generated' and result.returncode == 0 and script_file.exists():
@@ -1054,6 +1595,7 @@ class WorkflowExecutor:
         for p in subs:
             for i, m in enumerate(p.members):
                 submitted_jobs.append(p.task_id(i))
+                self.submitted.append((m.data['prep'][1], str(p.task_id(i))))
                 ui.ok(f"  Submitted {m.data['prep'][1]}: Job ID {p.task_id(i)}")
         for m, reason in singles:
             calc_id, material_id, calc_dir, _ = m.data['prep']
@@ -1069,6 +1611,7 @@ class WorkflowExecutor:
                 self.db.update_calculation_status(calc_id, 'submitted', slurm_job_id=job_id,
                                                   output_file=str(calc_dir / f"{material_id}.out"))
                 submitted_jobs.append(job_id)
+                self.submitted.append((material_id, str(job_id)))
                 ui.ok(f"  Submitted {material_id}: Job ID {job_id}")
             else:
                 fail([m.data['prep']], "sbatch refused it")
@@ -1087,6 +1630,7 @@ class WorkflowExecutor:
                 self.db.update_calculation_status(calc_id, 'submitted', slurm_job_id=job_id,
                                                   output_file=str(calc_dir / f"{material_id}.out"))
                 submitted_jobs.append(job_id)
+                self.submitted.append((material_id, str(job_id)))
                 ui.ok(f"  Submitted {material_id}: Job ID {job_id}")
             else:
                 fail([(calc_id, material_id, calc_dir, calc_d12_file)], "sbatch refused it")
@@ -1098,7 +1642,8 @@ class WorkflowExecutor:
         original_cwd = os.getcwd()
         try:
             os.chdir(calc_dir)
-            outcome = budget.sbatch(['sbatch', script_name], calc_dir)   # _note_submission() inside
+            from mace.queue.manager import scheduler_submit       # the site's backend (P5-I; slurm: budget.sbatch)
+            outcome = scheduler_submit(['sbatch', script_name], calc_dir)   # _note_submission() inside
             if outcome.submitted:
                 return outcome.job_id
             if not outcome.held:
@@ -1108,7 +1653,8 @@ class WorkflowExecutor:
         return None
 
     def _create_workflow_calculation(self, d12_file: Path, calc_type: str, material_id: str,
-                                     workflow_id: str, step_num: int, calc_dir: Path):
+                                     workflow_id: str, step_num: int, calc_dir: Path,
+                                     job_name: Optional[str] = None):
         """The database row, metadata file and job script generator of
         submit_workflow_calculation, without the submission.
         Returns (calc_id, script_file)."""
@@ -1132,12 +1678,16 @@ class WorkflowExecutor:
         with open(calc_dir / '.workflow_metadata.json', 'w') as f:
             json.dump(metadata, f, indent=2)
         script_file = self.generate_individual_slurm_script(
-            d12_file, calc_type, material_id, calc_dir, workflow_id, step_num)
+            d12_file, calc_type, material_id, calc_dir, workflow_id, step_num, job_name=job_name)
         return calc_id, script_file
 
     def submit_workflow_calculation(self, d12_file: Path, calc_type: str, material_id: str,
-                                   workflow_id: str, step_num: int, calc_dir: Path) -> str:
-        """Submit calculation using workflow-specific directory structure and database tracking"""
+                                   workflow_id: str, step_num: int, calc_dir: Path,
+                                   job_name: Optional[str] = None) -> str:
+        """Submit calculation using workflow-specific directory structure and database tracking. ``job_name``:
+        the job's own name where it is not the material id (an ordering's branch, ``NiO_sp_f2``): its script,
+        job, output and scratch folder are named by it; the row and the metadata keep the material."""
+        job = job_name or material_id
         # Ensure database is initialized
         if self.db is None:
             # Initialize database if not already done (happens when default path was used)
@@ -1182,13 +1732,13 @@ class WorkflowExecutor:
             json.dump(metadata, f, indent=2)
         # Generate SLURM script in the calculation directory
         script_file = self.generate_individual_slurm_script(
-            d12_file, calc_type, material_id, calc_dir, workflow_id, step_num
+            d12_file, calc_type, material_id, calc_dir, workflow_id, step_num, job_name=job_name
         )
         
         # Submit job (through the user-wide queue budget: a job that does not
         # fit leaves the row held, and a queue drain submits it later)
         budget.clear_last()
-        with budget.row(self.db.db_path, calc_id, output_file=str(calc_dir / f"{material_id}.out")):
+        with budget.row(self.db.db_path, calc_id, output_file=str(calc_dir / f"{job}.out")):
             job_id = self.submit_slurm_job(script_file, calc_dir)
         
         if job_id:
@@ -1196,7 +1746,7 @@ class WorkflowExecutor:
             self.db.update_calculation_status(
                 calc_id, 'submitted', 
                 slurm_job_id=job_id,
-                output_file=str(calc_dir / f"{material_id}.out")
+                output_file=str(calc_dir / f"{job}.out")
             )
             return job_id
         outcome = budget.last_outcome()
@@ -1211,8 +1761,9 @@ class WorkflowExecutor:
             
     def generate_individual_slurm_script(self, d12_file: Path, calc_type: str, 
                                        material_id: str, calc_dir: Path, 
-                                       workflow_id: str, step_num: int) -> Path:
-        """Generate individual SLURM script for workflow calculation"""
+                                       workflow_id: str, step_num: int,
+                                       job_name: Optional[str] = None) -> Path:
+        """Generate individual SLURM script for workflow calculation (``<job_name or material_id>.sh``)"""
         # Look for template scripts - first try workflow_scripts, then fallback to Job_Scripts
         scripts_dir = self.work_dir / "workflow_scripts"
         job_scripts_dir = TEMPLATE_DIR  # the shipped generators (mace/submission)
@@ -1226,7 +1777,7 @@ class WorkflowExecutor:
         elif base_type in ['SP', 'FREQ', 'ELASTIC', 'EOS', 'QHA', 'CPHF']:
             specific_template = f"submitcrystal23_{base_type.lower()}_{step_num}.sh"
             generic_template = "submitcrystal23.sh"
-        elif base_type in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']:
+        elif base_type in self._plan_d3_types():
             # All D3 property calculations use the same template
             specific_template = f"submit_prop_{calc_type.lower()}_{step_num}.sh"
             generic_template = "submit_prop.sh"
@@ -1259,11 +1810,11 @@ class WorkflowExecutor:
         # Customize for this specific calculation
         script_content = self.customize_workflow_slurm_script(
             template_content, d12_file, calc_type, material_id, 
-            calc_dir, workflow_id, step_num
+            calc_dir, workflow_id, step_num, job_name=job_name
         )
         
         # Write individual script
-        script_file = calc_dir / f"{material_id}.sh"
+        script_file = calc_dir / f"{job_name or material_id}.sh"
         with open(script_file, 'w') as f:
             f.write(script_content)
             
@@ -1272,9 +1823,11 @@ class WorkflowExecutor:
         
     def customize_workflow_slurm_script(self, template_content: str, d12_file: Path,
                                       calc_type: str, material_id: str, calc_dir: Path,
-                                      workflow_id: str, step_num: int) -> str:
-        """Customize SLURM script for workflow calculation"""
+                                      workflow_id: str, step_num: int, job_name: Optional[str] = None) -> str:
+        """Customize SLURM script for workflow calculation; ``job_name`` (default: the material id) names the job,
+        its output, its scratch folder and its files (two branches of one material never share a scratch folder)"""
         script_content = template_content
+        material_id = job_name or material_id
         
         # Replace job name
         script_content = script_content.replace(
@@ -1354,95 +1907,6 @@ class WorkflowExecutor:
             )
         
         return script_content
-        
-    def extract_core_material_name(self, d12_file: Path) -> str:
-        """Extract the core material name using smart suffix removal"""
-        # Use the same logic as create_material_id_from_file for consistency
-        return self.create_material_id_from_file(d12_file)
-        
-    def extract_material_name(self, d12_file: Path) -> str:
-        """Extract material name with appropriate calculation type suffix"""
-        core_name = self.extract_core_material_name(d12_file)
-        
-        # For OPT calculations, add _opt suffix
-        # This distinguishes from the raw core name
-        return f"{core_name}_opt"
-        
-    def generate_slurm_script(self, plan: Dict[str, Any], workflow_id: str, 
-                             calc_type: str, step_num: int, material_name: str, 
-                             calc_dir: Path) -> Path:
-        """Generate individual SLURM script for a calculation"""
-        
-        # Get step configuration
-        step_key = f"{calc_type}_{step_num}"
-        step_config = plan.get('step_configurations', {}).get(step_key, {})
-        
-        # Look for template scripts - first try workflow_scripts, then fallback to Job_Scripts
-        scripts_dir = self.work_dir / "workflow_scripts"
-        job_scripts_dir = TEMPLATE_DIR  # the shipped generators (mace/submission)
-        
-        # Determine template names
-        base_type = calc_type.rstrip('0123456789')  # Remove trailing numbers
-        
-        if calc_type == 'OPT2' or base_type == 'OPT':
-            specific_template = f"submitcrystal23_opt_{step_num}.sh"
-            generic_template = "submitcrystal23.sh"
-        elif base_type in ['SP', 'FREQ', 'ELASTIC', 'EOS', 'QHA', 'CPHF']:
-            specific_template = f"submitcrystal23_{base_type.lower()}_{step_num}.sh"
-            generic_template = "submitcrystal23.sh"
-        elif base_type in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']:
-            # All D3 property calculations use the same template
-            specific_template = f"submit_prop_{calc_type.lower()}_{step_num}.sh"
-            generic_template = "submit_prop.sh"
-        else:
-            specific_template = f"submit_{calc_type.lower()}_{step_num}.sh"
-            generic_template = "submitcrystal23.sh"
-            
-        # Try to find the template script
-        template_script = None
-        
-        # First try specific template in workflow_scripts
-        if scripts_dir.exists():
-            specific_path = scripts_dir / specific_template
-            if specific_path.exists():
-                template_script = specific_path
-        
-        # If not found, try generic template in Job_Scripts
-        if not template_script:
-            generic_path = job_scripts_dir / generic_template
-            if generic_path.exists():
-                template_script = generic_path
-        
-        if not template_script or not template_script.exists():
-            raise FileNotFoundError(f"No SLURM template found for {calc_type}. Looked for {specific_template} in {scripts_dir} and {generic_template} in {job_scripts_dir}")
-            
-        # Read template content
-        with open(template_script, 'r') as f:
-            template_content = f.read()
-
-        # Apply SLURM resource customizations from step config if available
-        if 'slurm_config' in step_config and 'scripts' in step_config['slurm_config']:
-            # Find the matching script config for this calc type
-            for script_name, script_config in step_config['slurm_config']['scripts'].items():
-                if 'resources' in script_config:
-                    script_config['workflow_id'] = workflow_id
-                    template_content = self.apply_script_customizations(template_content, script_config)
-                    break
-
-        # Update template with specific values (workflow context, scratch dirs, etc.)
-        script_content = self.customize_slurm_script(
-            template_content, workflow_id, calc_type, step_num, material_name, calc_dir
-        )
-
-        # Write individual script
-        script_file = calc_dir / f"{material_name}.sh"
-        with open(script_file, 'w') as f:
-            f.write(script_content)
-            
-        # Make executable
-        script_file.chmod(0o755)
-        
-        return script_file
         
     def customize_slurm_script(self, template_content: str, workflow_id: str, 
                               calc_type: str, step_num: int, material_name: str, 
@@ -1677,7 +2141,8 @@ fi'''
                     generated_script = calc_dir / f"{job_name}.sh"
                     if generated_script.exists():
                         ui.info(f"  Found generated script: {generated_script.name}")
-                        outcome = budget.sbatch(['sbatch', generated_script.name], calc_dir)  # _note_submission()
+                        from mace.queue.manager import scheduler_submit   # the site's backend (P5-I)
+                        outcome = scheduler_submit(['sbatch', generated_script.name], calc_dir)  # _note_submission()
                         if outcome.submitted:
                             return outcome.job_id
                         if not outcome.held:
@@ -1688,7 +2153,8 @@ fi'''
             else:
                 # This is a regular SLURM script - submit directly
                 ui.info(f"  Submitting SLURM script directly: {script_file.name}")
-                outcome = budget.sbatch(['sbatch', script_file.name], calc_dir)   # _note_submission() inside
+                from mace.queue.manager import scheduler_submit       # the site's backend (P5-I)
+                outcome = scheduler_submit(['sbatch', script_file.name], calc_dir)   # _note_submission() inside
                 if outcome.submitted:
                     return outcome.job_id
                 if not outcome.held:
@@ -1706,25 +2172,41 @@ fi'''
         """The folder NewCifToD12 converts: the plan's input directory when
         its CIFs are exactly the plan's ``input_files.cif``, else a staged
         copy of only those files (a spec or the GUI builder picked a subset:
-        the others are not converted or submitted)."""
+        the others are not converted or submitted). The converter reads every
+        ``*.cif`` and ``*.mcif`` there and names a deck by its file's stem, so
+        the folder is used only when its ``.cif`` and ``.mcif`` files (suffix
+        compared without case) are the listed ones, each listed suffix is in
+        lower case and no two inputs share a name; otherwise each file is
+        staged as ``<run name><suffix in lower case>`` (``input_names``)."""
+        from mace.core import names
         input_dir = Path(plan['input_directory'])
         listed = [Path(f) for f in ((plan.get('input_files') or {}).get('cif') or [])]
         if not listed:
             return input_dir
+        input_names = plan.get('input_names') or {}
         try:
             in_folder = {p.resolve() for p in input_dir.iterdir()
-                         if p.is_file() and p.suffix.lower() == '.cif'}
+                         if p.is_file() and p.suffix.lower() in ('.cif', '.mcif')}
         except OSError:
             in_folder = set()
-        picked = [(f if f.is_absolute() else input_dir / f) for f in listed]
-        if {p.resolve() for p in picked} == in_folder:
+        # a listed path as it is when it is absolute or found from the working folder (the quick start lists
+        # them as found there: cifs/a.cif for --cif-dir ./cifs), else a bare name in the input directory
+        picked = [f if (f.is_absolute() or f.exists()) else input_dir / f for f in listed]
+        missing = [f for f, p in zip(listed, picked) if not p.is_file()]
+        if missing:
+            raise PlanInputMissing(f"{', '.join(str(f) for f in missing)} "
+                                   f"{'is' if len(missing) == 1 else 'are'} not in {input_dir} (the plan lists "
+                                   f"{'it' if len(missing) == 1 else 'them'})")
+        if not input_names and all(p.suffix in ('.cif', '.mcif') for p in picked) \
+                and {p.resolve() for p in picked} == in_folder:
             return input_dir
         staged = self.temp_dir / f"{workflow_id}_cifs"
         if staged.exists():
             shutil.rmtree(staged)
         staged.mkdir(parents=True)
         for f in picked:
-            shutil.copy2(f, staged / f.name)
+            stem = names.run_name(input_names, f) if input_names else f.stem
+            shutil.copy2(f, staged / f"{stem}{f.suffix.lower()}")
         ui.info(f"    Converting the {len(picked)} picked CIF(s) of {input_dir}")
         return staged
 
@@ -1770,8 +2252,11 @@ fi'''
         ui.info(f"    Input directory exists: {Path(plan['input_directory']).exists()}")
         
         # Add timeout to prevent hanging
+        # (the step folder is one MACE writes for itself: the converter keeps no name record there)
+        from mace.core import names
         try:
-            result = subprocess.run(conversion_cmd, capture_output=True, text=True, timeout=300)  # 5 minute timeout
+            result = subprocess.run(conversion_cmd, capture_output=True, text=True, timeout=300,  # 5 minute timeout
+                                    env=dict(os.environ, **{names.STAGE_ENV: "1"}))
         except subprocess.TimeoutExpired:
             ui.err("    CIF conversion timed out after 5 minutes")
             raise RuntimeError("CIF conversion timed out")
@@ -1789,9 +2274,10 @@ fi'''
         ui.ok(f"    CIF conversion completed. Files in: {cif_output_dir}")
         
         # Update plan with generated D12 files
-        generated_d12s = list(cif_output_dir.glob("*.d12"))
+        generated_d12s = sorted(cif_output_dir.glob("*.d12"), key=str)
         plan['generated_d12s'] = [str(f) for f in generated_d12s]
         ui.info(f"    Generated {len(generated_d12s)} D12 files")
+        self._note_unconverted(plan, plan['generated_d12s'])
         
         # Save the updated plan back to disk so generated_d12s is persisted
         if 'workflow_id' in plan:
@@ -1840,155 +2326,6 @@ fi'''
             
         ui.info(f"    Generated config for step {step_num}: {calc_type}")
         
-    def execute_calculation_sequence(self, plan: Dict[str, Any], workflow_id: str):
-        """Execute the planned calculation sequence"""
-        ui.info("Phase 2: Executing calculation sequence...")
-        
-        workflow_sequence = plan['workflow_sequence']
-        workflow_dir = self.outputs_dir / workflow_id
-        
-        # Track workflow state
-        self.active_workflows[workflow_id] = {
-            "plan": plan,
-            "current_step": 0,
-            "total_steps": len(workflow_sequence),
-            "step_status": {},
-            "submitted_jobs": {},
-            "start_time": datetime.now()
-        }
-        
-        # Submit initial calculations
-        self.submit_initial_calculations(workflow_id)
-        
-    def submit_initial_calculations(self, workflow_id: str):
-        """Submit the first step calculations"""
-        workflow_info = self.active_workflows[workflow_id]
-        plan = workflow_info["plan"]
-        sequence = plan['workflow_sequence']
-        
-        if not sequence:
-            ui.warn("No calculations in workflow sequence")
-            return
-            
-        first_calc_type = sequence[0]
-        ui.info(f"  Submitting initial {first_calc_type} calculations...")
-        
-        # Get input files for first step
-        input_files = []
-        
-        # First check if there are D12 files in the step directory (created by workflow planner)
-        step_num = 1  # First step is always step 1
-        step_dir = self.outputs_dir / workflow_id / f"step_{step_num:03d}_{first_calc_type}"
-        if step_dir.exists():
-            step_d12_files = list(step_dir.glob("*.d12"))
-            if step_d12_files:
-                input_files = step_d12_files
-                ui.info(f"  Found {len(input_files)} D12 files in step directory: {step_dir}")
-        
-        # If no files in step directory, check the plan for input file locations
-        if not input_files:
-            if 'generated_d12s' in plan:
-                input_files = [Path(f) for f in plan['generated_d12s']]
-                ui.info(f"  Using generated D12 files: {len(input_files)} files")
-            elif 'organized_d12s' in plan:
-                input_files = [Path(f) for f in plan['organized_d12s']]
-                ui.info(f"  Using organized D12 files: {len(input_files)} files")
-            elif 'input_files' in plan and 'd12' in plan['input_files']:
-                # This is the correct key for workflow planner generated plans
-                # Don't copy files - use them from their original location
-                raw_files = [Path(f) for f in plan['input_files']['d12']]
-                input_files = []
-                for d12_file in raw_files:
-                    if d12_file.exists():
-                        input_files.append(d12_file)
-                    else:
-                        # Try filename only in current directory
-                        local_file = self.work_dir / d12_file.name
-                        if local_file.exists():
-                            input_files.append(local_file)
-                        else:
-                            ui.warn(f"    Warning: Source file not found: {d12_file}")
-                
-                ui.info(f"  Using input D12 files from plan: {len(input_files)} files")
-                        
-            elif 'input_directory' in plan:
-                # Look for D12 files in the input directory
-                input_dir = Path(plan['input_directory'])
-                input_files = list(input_dir.glob("*.d12"))
-                ui.info(f"  Found {len(input_files)} D12 files in input directory: {input_dir}")
-
-                if not input_files:
-                    ui.err(f"Error: No D12 files found for workflow execution in {input_dir}!")
-                    return
-        
-        if not input_files:
-            ui.err("Error: No input files found for workflow execution!")
-            return
-        
-        # Don't rename files - work with them as they are
-        # The execute_step method will handle copying to individual material folders
-            
-        # Submit jobs for each input file
-        submitted_jobs = []
-        for d12_file in input_files:
-            job_id = self.submit_single_calculation(
-                d12_file, first_calc_type, workflow_id, 1
-            )
-            if job_id:
-                submitted_jobs.append(job_id)
-                
-        workflow_info["submitted_jobs"][f"step_1_{first_calc_type}"] = submitted_jobs
-        workflow_info["step_status"][f"step_1_{first_calc_type}"] = "submitted"
-        
-        ui.ok(f"  Submitted {len(submitted_jobs)} {first_calc_type} calculations")
-        
-    def submit_single_calculation(self, input_file: Path, calc_type: str, 
-                                workflow_id: str, step_num: int) -> Optional[str]:
-        """Submit a single calculation"""
-        try:
-            # Create material ID from file
-            material_id = self.create_material_id_from_file(input_file)
-            ui.info(f"  Created material_id: {material_id} from {input_file.name}")
-            
-            # Check if this is a D3 calculation
-            is_d3_calc = calc_type.rstrip('0123456789') in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']
-            
-            if is_d3_calc:
-                # For D3 calculations, we need to handle submission differently
-                # The queue manager expects d12_file, but we can pass the d3 file
-                # The submit_prop.sh script will handle it correctly
-                calc_id = self.queue_manager.submit_calculation(
-                    d12_file=input_file,  # Pass D3 file but keep parameter name for compatibility
-                    calc_type=calc_type,
-                    material_id=material_id
-                )
-            else:
-                # Submit via queue manager normally for D12 files
-                calc_id = self.queue_manager.submit_calculation(
-                    d12_file=input_file,
-                    calc_type=calc_type,
-                    material_id=material_id
-                )
-            ui.info(f"  Queue manager returned calc_id: {calc_id}")
-            
-            if calc_id:
-                # Store workflow context in database
-                ui.info(f"  Updating calculation settings with workflow_id: {workflow_id}")
-                self.db.update_calculation_settings(calc_id, {
-                    "workflow_id": workflow_id,
-                    "workflow_step": step_num,
-                    "workflow_calc_type": calc_type
-                })
-                ui.ok(f"  Successfully updated workflow metadata for calc_id: {calc_id}")
-            else:
-                ui.warn(f"  Warning: No calc_id returned from queue manager for {material_id}")
-                
-            return calc_id
-            
-        except Exception as e:
-            ui.err(f"Failed to submit calculation for {input_file}: {e}")
-            return None
-            
     def create_material_id_from_file(self, file_path: Path) -> str:
         """Create a material ID using the canonical database derivation.
 
@@ -2030,6 +2367,13 @@ fi'''
         # No functional found in filename
         return None
         
+    @staticmethod
+    def _planned_name(plan: Dict[str, Any], d12_file: Path) -> Optional[str]:
+        """The run name the plan gave this deck (``input_names``: a deck start whose decks share a name), else None:
+        a plan an older MACE wrote, a CIF start's converted deck and a deck of its own name keep the rule below."""
+        input_names = plan.get('input_names') or {}
+        return input_names.get(str(Path(d12_file).resolve())) if input_names else None
+
     def make_unique_material_id(self, base_material_id: str, d12_file: Path, 
                                existing_materials: List[str]) -> str:
         """
@@ -2068,163 +2412,12 @@ fi'''
                 counter += 1
             return f"{base_material_id}_{counter}"
         
-    def monitor_workflow_execution(self, workflow_id: str):
-        """Monitor and manage workflow execution"""
-        ui.info("Phase 3: Monitoring workflow execution...")
-        
-        workflow_info = self.active_workflows[workflow_id]
-        plan = workflow_info["plan"]
-        sequence = plan['workflow_sequence']
-        
-        ui.info(f"  Workflow: {' → '.join(sequence)}")
-        ui.info(f"  Monitoring workflow {workflow_id}...")
-        ui.info(f"  Use 'mace monitor --status' for detailed job status")
-        
-        # Start monitoring thread
-        monitor_thread = threading.Thread(
-            target=self.workflow_monitor_loop,
-            args=(workflow_id,),
-            daemon=True
-        )
-        monitor_thread.start()
-        
-        return monitor_thread
-        
-    def workflow_monitor_loop(self, workflow_id: str):
-        """Main monitoring loop for workflow execution"""
-        workflow_info = self.active_workflows[workflow_id]
-        plan = workflow_info["plan"]
-        sequence = plan['workflow_sequence']
-        
-        check_interval = 60  # Check every minute
-        
-        while workflow_id in self.active_workflows:
-            try:
-                # Check current step status
-                current_step = workflow_info["current_step"]
-                
-                if current_step < len(sequence):
-                    calc_type = sequence[current_step]
-                    step_key = f"step_{current_step + 1}_{calc_type}"
-                    
-                    if self.check_step_completion(workflow_id, step_key):
-                        # Current step completed, advance to next
-                        self.advance_workflow_step(workflow_id)
-                        
-                else:
-                    # All steps completed
-                    self.complete_workflow(workflow_id)
-                    break
-                    
-                time.sleep(check_interval)
-                
-            except Exception as e:
-                ui.err(f"Error in workflow monitoring: {e}")
-                time.sleep(check_interval)
-                
-    def check_step_completion(self, workflow_id: str, step_key: str) -> bool:
-        """Check if a workflow step is completed"""
-        workflow_info = self.active_workflows[workflow_id]
-        
-        if step_key not in workflow_info["submitted_jobs"]:
-            return False
-            
-        job_ids = workflow_info["submitted_jobs"][step_key]
-        
-        # Check status of all jobs in this step
-        completed_jobs = 0
-        failed_jobs = 0
-        
-        for job_id in job_ids:
-            calc = self.db.get_calculation(job_id)
-            if calc:
-                status = calc.get('status', 'unknown')
-                if status == 'completed':
-                    completed_jobs += 1
-                elif status in ['failed', STATUS_CANCELED_DB]:
-                    failed_jobs += 1
-                    
-        total_jobs = len(job_ids)
-        
-        if completed_jobs == total_jobs:
-            ui.ok(f"Step {step_key} completed successfully ({completed_jobs}/{total_jobs})")
-            return True
-        elif failed_jobs > 0:
-            ui.warn(f"Step {step_key} has failures ({failed_jobs}/{total_jobs} failed)")
-            # Could implement error recovery here
-            
-        return False
-        
-    def advance_workflow_step(self, workflow_id: str):
-        """Advance workflow to the next step"""
-        workflow_info = self.active_workflows[workflow_id]
-        plan = workflow_info["plan"]
-        sequence = plan['workflow_sequence']
-        
-        current_step = workflow_info["current_step"]
-        next_step = current_step + 1
-        
-        if next_step >= len(sequence):
-            self.complete_workflow(workflow_id)
-            return
-            
-        next_calc_type = sequence[next_step]
-        ui.info(f"Advancing to step {next_step + 1}: {next_calc_type}")
-        
-        # Generate input files for next step
-        self.generate_next_step_inputs(workflow_id, next_step, next_calc_type)
-        
-        # Submit next step calculations
-        self.submit_next_step_calculations(workflow_id, next_step, next_calc_type)
-        
-        workflow_info["current_step"] = next_step
-        
-    def generate_next_step_inputs(self, workflow_id: str, step_num: int, calc_type: str):
-        """Generate input files for the next calculation step"""
-        ui.info(f"  Generating inputs for step {step_num + 1}: {calc_type}")
-        
-        workflow_info = self.active_workflows[workflow_id]
-        plan = workflow_info["plan"]
-        
-        # Get configuration for this step
-        step_configs_dir = self.configs_dir / "step_configs"
-        config_file = step_configs_dir / f"{workflow_id}_step_{step_num + 1:03d}_{calc_type}_config.json"
-        
-        if not config_file.exists():
-            ui.warn(f"    Warning: No config file found for step {step_num + 1}")
-            return
-            
-        with open(config_file, 'r') as f:
-            step_config = json.load(f)
-            
-        source = step_config.get('source', 'unknown')
-        
-        if source == "CRYSTALOptToD12.py":
-            if step_config.get("d3_calculation", False):
-                # This is a D3 calculation using CRYSTALOptToD3.py
-                self.generate_inputs_with_crystal_opt_d3(workflow_id, step_num, calc_type, step_config)
-            else:
-                # Regular D12 calculation
-                self.generate_inputs_with_crystal_opt(workflow_id, step_num, calc_type, step_config)
-        elif source in ["create_band_d3.py", "alldos.py"]:
-            # Legacy scripts - no longer supported, use CRYSTALOptToD3.py instead
-            ui.err(f"    Error: Legacy script {source} is no longer supported.")
-            ui.err(f"    Please use CRYSTALOptToD3.py for {calc_type} calculations.")
-            # Try to use CRYSTALOptToD3.py as a fallback
-            if calc_type.rstrip('0123456789') in ['BAND', 'DOSS']:
-                ui.info(f"    Attempting to use CRYSTALOptToD3.py instead...")
-                step_config['d3_calculation'] = True
-                self.generate_inputs_with_crystal_opt_d3(workflow_id, step_num, calc_type, step_config)
-        else:
-            ui.err(f"    Unknown input generation method: {source}")
-            
     def generate_inputs_with_crystal_opt(self, workflow_id: str, step_num: int, 
                                        calc_type: str, config: Dict[str, Any]):
         """Generate inputs using CRYSTALOptToD12.py
 
-        Legacy path: reached only from the executor's own monitor loop
-        (active_workflows), which nothing in MACE starts; workflows progress
-        through WorkflowEngine.execute_workflow_step. The plan's
+        Legacy path, called only by tests; workflows progress through
+        WorkflowEngine.execute_workflow_step. The plan's
         ``execution_settings.guessp_restart`` is applied by the engine only,
         so here it is reported and the decks are written without GUESSP.
         """
@@ -2350,10 +2543,9 @@ fi'''
         if Path(input_file).exists():
             try:
                 # Import the D12 parser to extract basis set info
-                sys.path.insert(0, str(Path(__file__).parent.parent / "Crystal_d12"))
-                from d12_parsers import CrystalInputParser
+                from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 
-                from d12_constants import required_basis_for
+                from mace.codes.crystal.d12.d12_constants import required_basis_for
 
                 parser = CrystalInputParser(input_file)
                 d12_data = parser.parse()
@@ -2487,7 +2679,7 @@ fi'''
         # checks below would hand it the older TZ set. It has no per-site
         # override; it is always the bundled library.
         if "full.basis.triplezeta.rev2022" in filename:
-            return str(Path(__file__).parent.parent.parent / "Crystal_d12" / "basis_sets"
+            return str(Path(__file__).parent.parent.parent / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
                        / "full.basis.triplezeta.rev2022") + "/"
 
         # Explicit per-site override wins (set by the user); avoids hardcoding any
@@ -2592,256 +2784,9 @@ fi'''
                     file_path.rename(new_path)
                     ui.info(f"        Renamed: {file_path.name} → {new_name}")
     
-    def _fix_d3_numbered_naming(self, output_dir: Path, base_name: str, calc_type: str):
-        """Fix naming for numbered D3 files (BAND2, DOSS2, etc.) generated by CRYSTALOptToD3.py"""
-        # Extract the base calculation type and number
-        import re
-        match = re.match(r'^([A-Z+]+)(\d*)$', calc_type)
-        if not match:
-            return
-            
-        base_calc_type = match.group(1)
-        instance_num = match.group(2)
-        
-        # If no instance number (first instance), no renaming needed
-        if not instance_num:
-            return
-            
-        # CRYSTALOptToD3.py generates files like material_band.d3, material_doss.d3
-        # We need to rename them to material_band2.d3, material_doss2.d3, etc.
-        
-        # Handle CHARGE+POTENTIAL special case
-        if base_calc_type == "CHARGE+POTENTIAL":
-            file_suffix = "charge+potential"
-        else:
-            file_suffix = base_calc_type.lower()
-        
-        # Find and rename D3 files
-        for file_path in output_dir.glob("*.d3"):
-            if f"_{file_suffix}.d3" in file_path.name:
-                # Extract the base name from the file
-                file_base = file_path.stem.replace(f"_{file_suffix}", "")
-                
-                # Create new name with instance number
-                new_name = f"{file_base}_{file_suffix}{instance_num}.d3"
-                new_path = output_dir / new_name
-                
-                if not new_path.exists():
-                    file_path.rename(new_path)
-                    ui.info(f"        Renamed: {file_path.name} → {new_name}")
-                    
-        # Also rename corresponding f9 files
-        for file_path in output_dir.glob("*.f9"):
-            if f"_{file_suffix}.f9" in file_path.name:
-                # Extract the base name from the file
-                file_base = file_path.stem.replace(f"_{file_suffix}", "")
-                
-                # Create new name with instance number
-                new_name = f"{file_base}_{file_suffix}{instance_num}.f9"
-                new_path = output_dir / new_name
-                
-                if not new_path.exists():
-                    file_path.rename(new_path)
-                    ui.info(f"        Renamed: {file_path.name} → {new_name}")
-    
-    def generate_inputs_with_crystal_opt_d3(self, workflow_id: str, step_num: int,
-                                           calc_type: str, config: Dict[str, Any]):
-        """Generate D3 inputs using CRYSTALOptToD3.py"""
-        ui.info(f"    Using CRYSTALOptToD3.py for {calc_type} D3 inputs")
-        
-        # Get completed calculations from previous step
-        prev_step_key = f"step_{step_num}_{self.active_workflows[workflow_id]['plan']['workflow_sequence'][step_num-1]}"
-        prev_job_ids = self.active_workflows[workflow_id]["submitted_jobs"].get(prev_step_key, [])
-        
-        workflow_dir = self.outputs_dir / workflow_id
-        next_step_dir = workflow_dir / f"step_{step_num + 1:03d}_{calc_type}"
-        next_step_dir.mkdir(exist_ok=True)
-        
-        # Generate inputs for each completed calculation
-        for job_id in prev_job_ids:
-            calc = self.db.get_calculation(job_id)
-            if calc and calc.get('status') == 'completed':
-                output_file = calc.get('output_file')
-                
-                if output_file and Path(output_file).exists():
-                    self.run_crystal_opt_d3_conversion(
-                        output_file, next_step_dir, calc_type, config
-                    )
-    
-    def run_crystal_opt_d3_conversion(self, output_file: str, output_dir: Path,
-                                     calc_type: str, config: Dict[str, Any]):
-        """Run CRYSTALOptToD3.py conversion"""
-        # Check for local copy first
-        local_script_path = self.work_dir / "CRYSTALOptToD3.py"
-        if local_script_path.exists():
-            script_path = local_script_path
-        else:
-            script_path = Path(__file__).parent.parent.parent / "Crystal_d3" / "CRYSTALOptToD3.py"
-        
-        # Handle different configuration modes
-        d3_config_mode = config.get("d3_config_mode", "basic")
-        
-        if d3_config_mode == "expert" and config.get("interactive_setup", False):
-            # Expert mode - run interactively and save configuration
-            ui.info(f"      Running CRYSTALOptToD3.py interactively for expert {calc_type} configuration")
-            
-            # Strip instance numbers for CRYSTALOptToD3.py compatibility (BAND2 -> BAND)
-            base_calc_type = re.sub(r'\d+$', '', calc_type)
-            
-            # Get material name from output file
-            material_name = Path(output_file).stem
-            if material_name.endswith('_opt'):
-                material_name = material_name[:-4]
-            elif material_name.endswith('_sp'):
-                material_name = material_name[:-3]
-                
-            # Create per-material config file path
-            config_dir = self.work_dir / "workflow_configs" / f"expert_{calc_type.lower()}_configs"
-            config_dir.mkdir(parents=True, exist_ok=True)
-            material_config_file = config_dir / f"{material_name}_{calc_type.lower()}_expert_config.json"
-            
-            cmd = [
-                sys.executable, str(script_path),
-                "--input", output_file,
-                "--output-dir", str(output_dir),
-                "--calc-type", base_calc_type,
-                "--save-config",  # Save the configuration
-                "--options-file", str(material_config_file)  # Save to per-material file
-            ]
-            
-            try:
-                # Run interactively (no capture_output so user can interact)
-                ui.info(f"      Launching interactive configuration...")
-                ui.info(f"      Configuration will be saved to: {material_config_file.name}")
-                ui.info(f"      Command: {' '.join(cmd)}")
-                result = subprocess.run(cmd)
-                if result.returncode == 0:
-                    ui.ok(f"      Successfully generated {calc_type} D3 input interactively")
-                    if material_config_file.exists():
-                        ui.ok(f"      Saved configuration to {material_config_file}")
-                else:
-                    ui.err(f"      Interactive {calc_type} generation failed or was canceled")
-            except Exception as e:
-                ui.err(f"      Error running interactive mode: {e}")
-                
-        else:
-            # Basic or Advanced mode - use configuration file
-            d3_config = config.get("d3_config", {})
-            
-            # Create temporary config file
-            temp_config = self.temp_dir / f"temp_d3_{calc_type.lower()}_config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-            
-            # Prepare configuration for CRYSTALOptToD3.py
-            # Strip instance numbers for compatibility (BAND2 -> BAND)
-            base_calc_type = re.sub(r'\d+$', '', calc_type)
-            
-            d3_json_config = {
-                "version": "1.0",
-                "type": "d3_configuration",
-                "calculation_type": base_calc_type,
-                "configuration": d3_config
-            }
-            
-            with open(temp_config, 'w') as f:
-                json.dump(d3_json_config, f, indent=2)
-            
-            # Run CRYSTALOptToD3.py with config file
-            cmd = [
-                sys.executable, str(script_path),
-                "--input", output_file,
-                "--output-dir", str(output_dir),
-                "--config-file", str(temp_config)
-            ]
-            
-            try:
-                result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-                if result.returncode == 0:
-                    ui.info(f"      Generated {calc_type} D3 input from {Path(output_file).name}")
-                    
-                    # Fix D3 file naming for numbered instances (BAND2, DOSS2, etc.)
-                    base_name = Path(output_file).stem
-                    self._fix_d3_numbered_naming(output_dir, base_name, calc_type)
-                else:
-                    ui.err(f"      Failed to generate {calc_type} D3 input: {result.stderr}")
-            except subprocess.TimeoutExpired:
-                ui.err(f"      Timeout generating {calc_type} D3 input")
-            except Exception as e:
-                ui.err(f"      Error running CRYSTALOptToD3.py: {e}")
-            finally:
-                if temp_config.exists():
-                    temp_config.unlink()
-                    
     # DEPRECATED: Removed in refactoring - generate_inputs_with_analysis_script()
     # This stub function was never implemented and referenced old scripts (create_band_d3.py, alldos.py)
     # that have been replaced by CRYSTALOptToD3.py
-        
-    def submit_next_step_calculations(self, workflow_id: str, step_num: int, calc_type: str):
-        """Submit calculations for the next step"""
-        workflow_dir = self.outputs_dir / workflow_id
-        step_dir = workflow_dir / f"step_{step_num + 1:03d}_{calc_type}"
-        
-        if not step_dir.exists():
-            ui.warn(f"    No step directory found: {step_dir}")
-            return
-            
-        # Find input files for this step
-        # D3 calculations (BAND, DOSS, TRANSPORT, CHARGE+POTENTIAL, ORBITALS) use .d3 files
-        if calc_type.rstrip('0123456789') in ['BAND', 'DOSS', 'TRANSPORT', 'CHARGE+POTENTIAL', 'ORBITALS']:
-            input_files = list(step_dir.glob("*.d3"))
-            file_type = "D3"
-        else:
-            input_files = list(step_dir.glob("*.d12"))
-            file_type = "D12"
-        
-        if not input_files:
-            ui.warn(f"    No {file_type} input files found in {step_dir}")
-            return
-
-        ui.info(f"    Submitting {len(input_files)} {calc_type} calculations")
-        
-        submitted_jobs = []
-        for d12_file in input_files:
-            job_id = self.submit_single_calculation(d12_file, calc_type, workflow_id, step_num + 1)
-            if job_id:
-                submitted_jobs.append(job_id)
-                
-        step_key = f"step_{step_num + 1}_{calc_type}"
-        self.active_workflows[workflow_id]["submitted_jobs"][step_key] = submitted_jobs
-        self.active_workflows[workflow_id]["step_status"][step_key] = "submitted"
-        
-    def complete_workflow(self, workflow_id: str):
-        """Complete workflow execution"""
-        ui.ok(f"Workflow {workflow_id} completed!")
-        
-        workflow_info = self.active_workflows[workflow_id]
-        
-        # Generate completion report
-        self.generate_workflow_report(workflow_id)
-        
-        # Clean up
-        del self.active_workflows[workflow_id]
-        
-    def generate_workflow_report(self, workflow_id: str):
-        """Generate a completion report for the workflow"""
-        workflow_info = self.active_workflows[workflow_id]
-        plan = workflow_info["plan"]
-        
-        report_file = self.outputs_dir / workflow_id / "workflow_report.json"
-        
-        report = {
-            "workflow_id": workflow_id,
-            "completion_time": datetime.now().isoformat(),
-            "start_time": workflow_info["start_time"].isoformat(),
-            "sequence": plan['workflow_sequence'],
-            "step_status": workflow_info["step_status"],
-            "submitted_jobs": workflow_info["submitted_jobs"],
-            "total_steps": workflow_info["total_steps"]
-        }
-        
-        with open(report_file, 'w') as f:
-            json.dump(report, f, indent=2)
-            
-        ui.ok(f"Workflow report saved: {report_file}")
         
     def cleanup_workflow(self, workflow_id: str):
         """Clean up workflow resources"""
@@ -2938,6 +2883,16 @@ python $MACE_HOME/mace/workflow/engine.py --action status
 - The workflow uses an isolated database in .mace_context_workflow_*/
 - If MACE_HOME is not set, replace $MACE_HOME with the path to your MACE installation
 """.format(workflow_dir, workflow_dir, workflow_dir, workflow_dir, workflow_dir)
+            from mace.submission.scheduler import queue_hint
+            hint = queue_hint()
+            if hint is not None:
+                # another job scheduler than SLURM (PBS): its own command; MACE's local queue: mace status
+                slurm_section = ("### Check SLURM Queue\n```bash\n# View your running jobs\nsqueue -u $USER\n\n"
+                                 "# View jobs for this workflow\nsqueue -u $USER | grep workflow_\n```\n")
+                shown = (f"# View your queued and running jobs\n{hint}" if hint else
+                         "# View your queued and running jobs (MACE's local queue)\nmace status")
+                readme_content = readme_content.replace(slurm_section, f"### Check the Job Queue\n```bash\n"
+                                                        f"{shown}\n```\n")
             
             readme_path = workflow_dir / "WORKFLOW_MONITORING.md"
             with open(readme_path, 'w') as f:

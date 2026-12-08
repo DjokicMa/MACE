@@ -31,7 +31,7 @@ Design rules this module holds to:
 * "This deck is bad" (FAIL) and "this deck could not be checked" (ERROR) are
   different answers with different exit codes, and are never conflated.
 * A structure-only run never reports PASS. It reports SKIPPED, labeled
-  "structural check only - CRYSTAL was not run", so it cannot read as
+  "structural check only: CRYSTAL was not run", so it cannot read as
   reassurance about a deck CRYSTAL never saw.
 """
 
@@ -60,6 +60,10 @@ FAIL = "fail"
 ERROR = "error"
 SKIPPED = "skipped"
 
+#: A SKIPPED deck's reason and the title of its group: the words of MCP deck_preflight's verdict for
+#: static_only (mace/mcp_server/tools/setup.py STATIC_VERDICT)
+STATIC_ONLY = "structural check only: CRYSTAL was not run"
+
 #: Block-3 record that stops CRYSTAL after the symmetry analysis (manual p.129).
 TESTPDIM_RECORD = "TESTPDIM"
 
@@ -79,9 +83,9 @@ SUCCESS_MARKER = "SIZE OF DENSITY MATRIX EVALUATED"
 #: TESTPDIM - already present.
 EARLY_STOP_RECORDS = ("STOP", "TESTGEOM", "TESTRUN", "TEST", "TESTPDIM")
 
-#: Matches the module both submitcrystal23.sh:28 and
-#: tests/basis_coverage/scan_basis.sh:5 load.
-CRYSTAL_MODULE = "CRYSTAL/23-intel-2023a"
+#: CRYSTAL_MODULE, the built-in module submitcrystal23.sh and
+#: tests/basis_coverage/scan_basis.sh load, is served on first use by
+#: mace/codes/crystal/runtime.py (module __getattr__ below).
 
 #: scan_basis.sh:27 allows the serial binary 30 s for a one-atom SCF. A real
 #: deck's symmetry analysis is bigger; 120 s is generous and still bounded.
@@ -521,33 +525,42 @@ def reset_module_probe_cache() -> None:
     _MODULE_PROBE_CACHE.clear()
 
 
+def _rt():
+    from mace.codes.crystal import runtime
+    return runtime
+
+
+def __getattr__(name):
+    if name == "CRYSTAL_MODULE":
+        return _rt().builtin_module()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def _site_resolution():
-    from mace.submission import site
-    try:
-        return site.crystal_module()
-    except site.SiteConfigError:
-        return site.Resolution([CRYSTAL_MODULE], "built-in")
+    """The CRYSTAL module(s) the job script loads: ``runtime.site_resolution``."""
+    return _rt().site_resolution()
 
 
 def _module_probe() -> Optional[str]:
     """$EBROOTCRYSTAL after the job script's own ``module`` lines, or None.
 
-    The probe is ``local_run.crystal_root``, the one `mace run` uses: the
-    site's module(s) (mace/submission/site.py), with ``module purge`` first
-    unless the site sets ``[modules] purge = false``, exactly as the job
-    script loads them, so the validator never tests a different CRYSTAL build
-    than the job runs. None when the site takes CRYSTAL from ``[crystal]
-    bin_dir`` (no module to load) or there is no ``module`` command. Cached,
-    so a 1000-deck batch spawns at most one shell.
+    The probe is ``CrystalBackend.runtime``'s (``runtime.crystal_root``, the
+    one `mace run` uses): the site's module(s) (mace/submission/site.py),
+    with ``module purge`` first unless the site sets ``[modules] purge =
+    false``, exactly as the job script loads them, so the validator never
+    tests a different CRYSTAL build than the job runs. None when the site
+    takes CRYSTAL from ``[crystal] bin_dir`` (no module to load), there is no
+    ``module`` command, or the load fails. Cached, so a 1000-deck batch
+    spawns at most one shell.
     """
     if "root" in _MODULE_PROBE_CACHE:
         return _MODULE_PROBE_CACHE["root"]
-    from mace.submission.local_run import crystal_root
     try:
-        source, root = crystal_root()
+        from mace.codes.crystal.backend import CrystalBackend
+        rt = CrystalBackend().runtime(None)
+        root = rt.env.get("EBROOTCRYSTAL") if rt.modules else None
     except Exception:
-        source, root = None, None
-    root = root if source == "module" else None
+        root = None
     _MODULE_PROBE_CACHE["root"] = root
     return root
 
@@ -561,11 +574,10 @@ def _usable(path: Optional[str]) -> Optional[str]:
 def _site_bin_dir_crystal() -> Optional[str]:
     """<[crystal] bin_dir>/crystal when the site settings name a directory."""
     try:
-        from mace.submission import site
-        d = site.safe_load().crystal_bin_dir
-    except Exception:
+        runtime = _rt()
+    except ImportError:
         return None
-    return os.path.join(d, "crystal") if d else None
+    return runtime.site_bin_dir_crystal()
 
 
 def site_bin_dir_problem() -> Optional[str]:
@@ -592,38 +604,17 @@ def find_crystal_binary(explicit: Optional[str] = None) -> Optional[str]:
 
     Search order - explicit path, ``$MACE_CRYSTAL_BIN``, the site's
     ``[crystal] bin_dir`` (when set, its ``crystal`` or None: the job scripts
-    run that build, see :func:`site_bin_dir_problem`), ``$EBROOTCRYSTAL/bin``
-    (already set inside a job that loaded the module), ``crystal`` on PATH, then
-    the job script's ``module`` lines as a last resort. Never cached at this level, so the
-    answer always reflects the current environment.
+    run that build, see :func:`site_bin_dir_problem`), the CRYSTAL the job
+    script's own ``module`` lines load (:func:`_module_probe`, so a CRYSTAL
+    already loaded or on PATH does not stand in for the build the job runs),
+    then ``$EBROOTCRYSTAL/bin`` (already set inside a job that loaded the
+    module) and ``crystal`` on PATH where the probe finds none (no ``module``
+    command, or the load fails). Never cached at this level, so the
+    answer always reflects the current environment. The search is
+    ``runtime.serial_crystal`` (mace/codes/crystal/runtime.py) with the
+    cached :func:`_module_probe`.
     """
-    if explicit:
-        return _usable(os.path.expanduser(explicit))
-
-    found = _usable(os.environ.get("MACE_CRYSTAL_BIN"))
-    if found:
-        return found
-
-    # [crystal] bin_dir of the site settings: the job scripts' CRYSTAL. Its
-    # serial crystal or nothing - never a build found somewhere else.
-    site_crystal = _site_bin_dir_crystal()
-    if site_crystal is not None:
-        return _usable(site_crystal)
-
-    root = os.environ.get("EBROOTCRYSTAL")
-    if root:
-        found = _usable(os.path.join(root, "bin", "crystal"))
-        if found:
-            return found
-
-    found = _usable(shutil.which("crystal"))
-    if found:
-        return found
-
-    root = _module_probe()
-    if root:
-        return _usable(os.path.join(root, "bin", "crystal"))
-    return None
+    return _rt().serial_crystal(explicit, module_root=_module_probe)
 
 
 class CrystalRunner:
@@ -738,8 +729,7 @@ def preflight_deck(deck, *, runner, keep_dir=None) -> PreflightResult:
         return PreflightResult(deck, ERROR, str(exc))
 
     if runner is None:
-        return PreflightResult(deck, SKIPPED,
-                               "structural check only - CRYSTAL was not run", "")
+        return PreflightResult(deck, SKIPPED, STATIC_ONLY, "")
 
     workdir = Path(tempfile.mkdtemp(prefix="mace_preflight_"))
     try:
@@ -886,7 +876,7 @@ _STATUS_LABEL = {
     PASS: "passed - CRYSTAL accepted the deck through symmetry analysis",
     FAIL: "FAILED - CRYSTAL rejected the deck",
     ERROR: "could not be checked",
-    SKIPPED: "structural check only - CRYSTAL was not run",
+    SKIPPED: STATIC_ONLY,
 }
 
 
@@ -900,14 +890,20 @@ def summarize(results: Sequence[PreflightResult]) -> None:
         group = counts[status]
         if not group:
             continue
+        # a group whose every reason is its title (the structure-only decks) is a list of decks, said once
+        plain = all(r.reason == _STATUS_LABEL[status] for r in group)
+        title = _STATUS_LABEL[status] if plain else f"{len(group)} {_STATUS_LABEL[status]}"
         if ui is not None:
-            ui.rule(f"{len(group)} {_STATUS_LABEL[status]}")
-            ui.table(["Deck", "Reason"],
-                     [[r.deck.name, _collapse(r.reason, 110)] for r in group])
+            ui.rule(title)
+            if plain:
+                ui.table(["Deck"], [[r.deck.name] for r in group])
+            else:
+                ui.table(["Deck", "Reason"],
+                         [[r.deck.name, _collapse(r.reason, 110)] for r in group])
         else:
-            print(f"-- {len(group)} {_STATUS_LABEL[status]}")
+            print(f"-- {title}")
             for r in group:
-                print(f"   {r.deck.name}: {_collapse(r.reason, 110)}")
+                print(f"   {r.deck.name}" if plain else f"   {r.deck.name}: {_collapse(r.reason, 110)}")
         kept = [r for r in group if r.kept]
         for r in kept:
             _say("info", f"kept {r.deck.name} run directory: {r.kept}")
@@ -918,9 +914,10 @@ def summarize(results: Sequence[PreflightResult]) -> None:
     total = len(results)
     n_pass, n_fail = len(counts[PASS]), len(counts[FAIL])
     n_err, n_skip = len(counts[ERROR]), len(counts[SKIPPED])
-    parts = [f"{n_pass} passed", f"{n_fail} failed",
-             f"{n_err} not checked", f"{n_skip} structure-only"]
-    line = f"{total} deck(s): " + ", ".join(parts)
+    # the counts that are not 0; "N passed" and "structure-only" are the words the GUI's preflight reads
+    parts = [text for n, text in ((n_pass, f"{n_pass} passed"), (n_fail, f"{n_fail} failed"),
+                                  (n_err, f"{n_err} not checked"), (n_skip, f"{n_skip} structure-only")) if n]
+    line = f"{total} deck{'' if total == 1 else 's'} checked: " + ", ".join(parts)
     if n_fail:
         _say("err", line)
     elif n_err:
@@ -969,8 +966,10 @@ def collect_decks(paths: Sequence[str], recursive: bool = False) -> List[Path]:
                         decks.append(d)
                 except OSError:
                     pass
+        elif not p.exists():
+            print(f"mace preflight: {raw}: no such file", file=sys.stderr)
         else:
-            _say("err", f"Error: {raw} is not a valid file or directory")
+            print(f"mace preflight: {raw}: not a file or a folder", file=sys.stderr)
     seen, unique = set(), []
     for d in decks:
         key = str(d.resolve())
@@ -1024,7 +1023,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     decks = collect_decks(args.paths or ["."], recursive=args.recursive)
     if not decks:
-        _say("err", "No D12 files found to pre-flight")
+        # a path that is not there was named on its own line already
+        if all(Path(raw).exists() for raw in args.paths or ["."]):
+            _say("err", "No D12 files found to pre-flight")
         return 2
 
     if args.static_only:

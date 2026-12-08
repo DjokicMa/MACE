@@ -34,22 +34,30 @@ def analyze_database(db_path: str):
     db = MaterialDatabase(db_path)
     
     with db._get_connection() as conn:
+        # calculation runs only: a machine-learned pre-screen row is not one
+        from mace.core.screen_rows import runs_sql, screen_count
+        run_only, run_c = runs_sql(conn), runs_sql(conn, "c.")
+        
         # Basic statistics
         cursor = conn.execute("SELECT COUNT(*) FROM materials")
         total_materials = cursor.fetchone()[0]
         
-        cursor = conn.execute("SELECT COUNT(*) FROM calculations")
+        cursor = conn.execute(f"SELECT COUNT(*) FROM calculations WHERE {run_only}")
         total_calculations = cursor.fetchone()[0]
         
         print(f"📋 Basic Statistics:")
         print(f"   Total materials: {total_materials}")
         print(f"   Total calculations: {total_calculations}")
+        screens = screen_count(conn)
+        if screens:
+            print(f"   MLIP pre-screens (not counted above): {screens}")
         
         # Status breakdown
         print(f"\n📈 Calculation Status Breakdown:")
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT status, COUNT(*) as count 
             FROM calculations 
+            WHERE {run_only}
             GROUP BY status 
             ORDER BY count DESC
         """)
@@ -60,9 +68,10 @@ def analyze_database(db_path: str):
         
         # Calculation type breakdown
         print(f"\n🧪 Calculation Type Breakdown:")
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT calc_type, COUNT(*) as count 
             FROM calculations 
+            WHERE {run_only}
             GROUP BY calc_type 
             ORDER BY count DESC
         """)
@@ -73,12 +82,13 @@ def analyze_database(db_path: str):
         
         # Error recovery statistics (if column exists)
         try:
-            cursor = conn.execute("""
+            cursor = conn.execute(f"""
                 SELECT 
                     SUM(CASE WHEN recovery_attempts > 0 THEN 1 ELSE 0 END) as recovered_jobs,
                     SUM(recovery_attempts) as total_attempts,
                     MAX(recovery_attempts) as max_attempts
                 FROM calculations
+                WHERE {run_only}
             """)
             row = cursor.fetchone()
             if row and any(row):
@@ -92,10 +102,10 @@ def analyze_database(db_path: str):
         
         # Completion type breakdown (if column exists)
         try:
-            cursor = conn.execute("""
+            cursor = conn.execute(f"""
                 SELECT completion_type, COUNT(*) as count 
                 FROM calculations 
-                WHERE completion_type IS NOT NULL
+                WHERE completion_type IS NOT NULL AND {run_only}
                 GROUP BY completion_type 
                 ORDER BY count DESC
             """)
@@ -111,9 +121,10 @@ def analyze_database(db_path: str):
         
         # Duplicate analysis
         print(f"\n🔍 Duplicate Analysis:")
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT material_id, calc_type, work_dir, COUNT(*) as count
             FROM calculations 
+            WHERE {run_only}
             GROUP BY material_id, calc_type, work_dir
             HAVING COUNT(*) > 1
             ORDER BY count DESC
@@ -134,11 +145,12 @@ def analyze_database(db_path: str):
         
         # SLURM job tracking
         print(f"\n🎯 SLURM Job Tracking:")
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT 
                 SUM(CASE WHEN slurm_job_id IS NOT NULL THEN 1 ELSE 0 END) as with_slurm_id,
                 SUM(CASE WHEN slurm_job_id IS NULL THEN 1 ELSE 0 END) as without_slurm_id
             FROM calculations
+            WHERE {run_only}
         """)
         
         row = cursor.fetchone()
@@ -148,11 +160,12 @@ def analyze_database(db_path: str):
             print(f"   Without SLURM job ID: {without_slurm}")
         
         # Output file tracking
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT 
                 SUM(CASE WHEN output_file IS NOT NULL THEN 1 ELSE 0 END) as with_output,
                 SUM(CASE WHEN output_file IS NULL THEN 1 ELSE 0 END) as without_output
             FROM calculations
+            WHERE {run_only}
         """)
         
         row = cursor.fetchone()
@@ -163,10 +176,10 @@ def analyze_database(db_path: str):
         
         # Recent activity
         print(f"\n📅 Recent Activity (Last 24 hours):")
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT calc_type, status, COUNT(*) as count
             FROM calculations 
-            WHERE created_at >= datetime('now', '-1 day')
+            WHERE created_at >= datetime('now', '-1 day') AND {run_only}
             GROUP BY calc_type, status
             ORDER BY count DESC
         """)
@@ -180,7 +193,7 @@ def analyze_database(db_path: str):
         
         # Material workflow progression
         print(f"\n🔄 Workflow Progression Analysis:")
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT 
                 m.material_id,
                 SUM(CASE WHEN c.calc_type = 'OPT' AND c.status = 'completed' THEN 1 ELSE 0 END) as opt_complete,
@@ -188,7 +201,7 @@ def analyze_database(db_path: str):
                 SUM(CASE WHEN c.calc_type = 'BAND' AND c.status = 'completed' THEN 1 ELSE 0 END) as band_complete,
                 SUM(CASE WHEN c.calc_type = 'DOSS' AND c.status = 'completed' THEN 1 ELSE 0 END) as doss_complete
             FROM materials m
-            LEFT JOIN calculations c ON m.material_id = c.material_id
+            LEFT JOIN calculations c ON m.material_id = c.material_id AND {run_c}
             GROUP BY m.material_id
             HAVING opt_complete > 0 OR sp_complete > 0 OR band_complete > 0 OR doss_complete > 0
         """)

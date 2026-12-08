@@ -57,15 +57,13 @@ import os
 import argparse
 from typing import Tuple, List, Optional, Dict
 
-# Try to import skimage for isosurface generation
+# skimage draws the isosurfaces (marching cubes); without it mace plotting refuses an isosurface view in one
+# line (handlers/cube.py, orbitals.py) and the GUI reads HAS_SKIMAGE: nothing is printed at import
 try:
     from skimage import measure
     HAS_SKIMAGE = True
 except ImportError:
     HAS_SKIMAGE = False
-    print("Note: Install scikit-image for better isosurface rendering")
-    print("      pip install scikit-image")
-    print()
 
 # Try to import kaleido for PNG export (needed for GIF creation)
 try:
@@ -80,6 +78,10 @@ try:
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
+
+# CubeFile.read_cube converts the volumetric data about this many bytes of text at a time:
+# one chunk's tokens stay small next to the float64 result
+_CUBE_CHUNK_BYTES = 262144
 
 
 class CubeFile:
@@ -183,18 +185,27 @@ class CubeFile:
                     self.n_datasets = int(dset_line[0])
                     self.dataset_ids = [int(x) for x in dset_line[1:1 + self.n_datasets]]
 
-            # Read volumetric data
-            data_list = []
-            for line in f:
-                data_list.extend([float(x) for x in line.split()])
+            # Read volumetric data: whole lines in chunks, float() of every token
+            # (the same values, and the first bad token raises the same error)
+            parts = []
+            n = 0
+            while True:
+                lines = f.readlines(_CUBE_CHUNK_BYTES)
+                if not lines:
+                    break
+                tokens = "".join(lines).split()
+                parts.append(np.fromiter(map(float, tokens), dtype=float, count=len(tokens)))
+                n += len(tokens)
 
             nx, ny, nz = (int(self.nvoxels[0]), int(self.nvoxels[1]), int(self.nvoxels[2]))
             expected = nx * ny * nz * self.n_datasets
-            if len(data_list) != expected:
-                print(f"  Warning: cube data length {len(data_list)} != expected {expected} "
+            if n != expected:
+                print(f"  Warning: cube data length {n} != expected {expected} "
                       f"(nx*ny*nz*n_datasets); using the first {expected} values.")
 
-            arr = np.array(data_list[:expected])
+            full = np.concatenate(parts) if parts else np.array([])
+            # a copy when truncated, so arr owns exactly its values as before
+            arr = full[:expected].copy() if n > expected else full
             if self.n_datasets > 1:
                 # dataset index is fastest-varying within each grid point
                 self.data_all = arr.reshape(nx, ny, nz, self.n_datasets)
@@ -2393,21 +2404,8 @@ def plot_isosurface_plotly(cube: CubeFile, iso_values: Optional[List[float]] = N
                 
             except Exception as e:
                 print(f"Could not generate isosurface for {iso_val:.3e}: {e}")
-    else:
-        # Fallback: use volume rendering
-        fig.add_trace(go.Volume(
-            x=X.flatten(),
-            y=Y.flatten(),
-            z=Z.flatten(),
-            value=cube.data.flatten(),
-            isomin=min(iso_values),
-            isomax=max(iso_values),
-            opacity=opacity,
-            surface_count=len(iso_values),
-            colorscale=colorscale,
-            showscale=True,
-            colorbar=dict(title=f'{cube.get_data_type_label()}')
-        ))
+    # without scikit-image there is no surface to draw: mace plotting refuses the view before it gets here
+    # (handlers/cube.py iso_refused; the volume-rendering fallback drew an empty box)
     
     # Add atoms
     if show_atoms:
@@ -3019,6 +3017,22 @@ def resample_plane(cube, axis: str, position: int, values: np.ndarray, max_point
     return (xs + x0) * bohr_to_ang, (ys + y0) * bohr_to_ang, z
 
 
+#: --view slice-all's panes (mace plotting --slices N changes it)
+SLICE_PANES = 12
+
+
+def _position_text(axis: str, angstrom: float) -> str:
+    """A plane's position, "z = 1.23 Å" (a real minus sign)."""
+    return f"{axis} = {angstrom:.2f} Å".replace("-", "−")
+
+
+def _bar_title(cube, log_scale: bool, unit: str) -> str:
+    """The color bar's title in plot markup: "log₁₀ ρ (e bohr⁻³)" for a log density, else the label and unit."""
+    if log_scale and cube.data_type == 'density':
+        return "log<sub>10</sub> ρ" + (f" ({unit})" if unit else "")
+    return cube.get_data_type_label() + (f"<br>({unit})" if unit else "")
+
+
 def plot_slice_plotly(cube: CubeFile, axis: str = 'z', position: Optional[int] = None,
                      colorscale: Optional[str] = None, show_atoms: bool = True,
                      log_scale: bool = None, percentile_clip: float = 99.0):
@@ -3045,8 +3059,7 @@ def plot_slice_plotly(cube: CubeFile, axis: str = 'z', position: Optional[int] =
     x_label = f"{'XYZ'[o0]} (Å)" if aligned else f"Along {names[o0]} (Å)"
     y_label = f"{'XYZ'[o1]} (Å)" if aligned else f"⊥ {names[o0]} (Å)"
     unit = cube_value_unit(cube)
-    log_txt = "log<sub>10</sub> " if log_scale and cube.data_type == "density" else ""
-    cb_title = f"{log_txt}{cube.get_data_type_label()}" + (f"<br>({unit})" if unit else "")
+    cb_title = _bar_title(cube, log_scale, unit)
 
     fig = go.Figure()
     fig.add_trace(go.Heatmap(
@@ -3072,10 +3085,14 @@ def plot_slice_plotly(cube: CubeFile, axis: str = 'z', position: Optional[int] =
                 marker=dict(size=sizes, color=cols, line=dict(color='white', width=1.5)),
                 name='Atoms', showlegend=False, cliponaxis=True))
 
-    scale_info = " (log scale)" if log_scale and cube.data_type == 'density' else ""
-    title = f"{cube.get_data_type_label()} - {axis.upper()}-slice at index {position}{scale_info}"
+    # where the plane is, in Å along its normal (U-146: it said "Z-slice at index 10", a grid index); no title
+    pos = float(origin3d @ np.cross(e1, e2)) * bohr_to_ang
+    n_axis = int(cube.nvoxels['xyz'.index(axis)])
+    where = f"{_position_text(axis, pos)} (grid plane {position} of 0 to {n_axis - 1})"
+    fig.add_annotation(text=where, xref='paper',
+                       yref='paper', x=0.0, y=1.0, xanchor='left', yanchor='bottom', showarrow=False,
+                       font=dict(size=15))
     fig.update_layout(
-        title=dict(text=title, x=0.5, xanchor='center'),
         xaxis=dict(title=x_label, scaleanchor='y', scaleratio=1, constrain='domain',
                    showgrid=False, zeroline=False, ticks='outside', mirror=True, showline=True,
                    linecolor='#444', range=[float(xs[0]), float(xs[-1])]),
@@ -3090,200 +3107,74 @@ def plot_slice_plotly(cube: CubeFile, axis: str = 'z', position: Optional[int] =
 
 
 def plot_all_slices_plotly(cube: CubeFile, axis: str = 'z', colorscale: Optional[str] = None,
-                          show_atoms: bool = True, max_cols: int = 6, 
-                          log_scale: bool = None, percentile_clip: float = 99.0):
-    """Plot all slices in a grid using Plotly subplots."""
-    
-    n_slices = int(cube.nvoxels[['x', 'y', 'z'].index(axis)])
-
-    # Subsample for large cubes: a grid of every slice is unreadable and exceeds
-    # plotly's subplot-spacing limit (e.g. a 500-slice slab -> 84 rows). Show an
-    # evenly spaced subset (was a hard ValueError before, for Heatmap too).
-    max_panels = 36
-    if n_slices > max_panels:
-        slice_indices = sorted(set(int(v) for v in np.linspace(0, n_slices - 1, max_panels)))
-        print(f"  Subsampling {n_slices} slices to {len(slice_indices)} panels for the grid")
-    else:
-        slice_indices = list(range(n_slices))
-    n_panels = len(slice_indices)
-
-    # Determine grid layout
-    n_cols = min(max_cols, n_panels)
-    n_rows = int((n_panels + n_cols - 1) // n_cols)
-
-    # Spacing must satisfy plotly's <= 1/(n-1) constraint.
-    vspace = min(0.08, 0.8 / max(1, n_rows - 1))
-    hspace = min(0.05, 0.8 / max(1, n_cols - 1))
-
-    # Create subplots. Each cell is a 3D scene so non-orthogonal slices render
-    # as true (skewed) parallelograms via go.Surface (go.Heatmap is rectilinear
-    # only and collapsed the 2D affine X/Y to 1D, dropping the skew).
-    fig = make_subplots(
-        rows=n_rows, cols=n_cols,
-        specs=[[{'type': 'scene'} for _ in range(n_cols)] for _ in range(n_rows)],
-        subplot_titles=[f'Slice {i}' for i in slice_indices],
-        horizontal_spacing=hspace,
-        vertical_spacing=vspace
-    )
-    
-    # Get colorscale
-    colorscale = get_plotly_colorscale(cube.data_type, colorscale)
-    
-    # Auto-detect if log scale should be used
+                          show_atoms: bool = True, max_cols: int = 4,
+                          log_scale: bool = None, percentile_clip: float = 99.0, n_panes: int = SLICE_PANES):
+    """``n_panes`` lattice planes along ``axis`` evenly across the layer that holds the data (the whole cell for a
+    bulk crystal; a slab's vacuum left out), each a flat 2D map as ``plot_slice_plotly`` draws one (the plane
+    resampled on Cartesian in-plane axes, its true parallelogram), headed by its position in Å; one color scale
+    and one bar for all (U-146)."""
+    ax_i = 'xyz'.index(axis)
+    n_slices = int(cube.nvoxels[ax_i])
+    data = np.asarray(cube.data, float)
     if log_scale is None:
         log_scale = (cube.data_type == 'density')
-    
-    bohr_to_ang = BOHR_TO_ANGSTROM
-    
-    # Calculate color scale (robust: slice_range)
+    # the layer: the planes whose largest |value| is at least 1 % of the cube's
+    peak = np.nanmax(np.abs(data)) if data.size else 0.0
+    keep = [k for k in range(n_slices) if peak > 0 and np.nanmax(np.abs(cube.get_slice(axis, k))) >= 0.01 * peak]
+    lo, hi = (keep[0], keep[-1]) if keep else (0, n_slices - 1)
+    n = max(1, min(int(n_panes or SLICE_PANES), hi - lo + 1))
+    slice_indices = sorted(set(int(round(v)) for v in np.linspace(lo, hi, n)))
+    n_panels = len(slice_indices)
+    n_cols = min(max_cols, n_panels)
+    n_rows = int((n_panels + n_cols - 1) // n_cols)
+    heads = []
+    for idx in slice_indices:
+        o0, o1, e1, e2, origin3d = _plane_frame(cube, axis, idx)
+        normal = np.cross(e1, e2)
+        heads.append(_position_text(axis, float(origin3d @ normal) * BOHR_TO_ANGSTROM))
+    fig = make_subplots(rows=n_rows, cols=n_cols, subplot_titles=heads,
+                        horizontal_spacing=min(0.08, 0.8 / max(1, n_cols - 1)),
+                        vertical_spacing=min(0.10, 0.8 / max(1, n_rows - 1)))
+    colorscale = get_plotly_colorscale(cube.data_type, colorscale)
     vmin, vmax = slice_range(cube, cube.data, log_scale, percentile_clip)
-    
-    # Plot each (subsampled) slice
+    unit = cube_value_unit(cube)
+    names = 'abc'
+    atom_props = get_atom_properties() if show_atoms else {}
     for panel, idx in enumerate(slice_indices):
-        row = panel // n_cols + 1
-        col = panel % n_cols + 1
-
-        slice_data = cube.get_slice(axis, idx)
-        
-        # Apply log scale if needed
+        row, col = panel // n_cols + 1, panel % n_cols + 1
+        values = cube.get_slice(axis, idx)
         if log_scale and cube.data_type == 'density':
-            slice_data = np.log10(slice_data + 1e-10)
-        
-        # Handle different axes
-        # For non-orthogonal lattices: r = origin + i*voxel[0] + j*voxel[1] + k*voxel[2]
-        if axis == 'z':
-            # XY plane at Z slice k=idx (i, j vary)
-            i = np.arange(cube.nvoxels[0])
-            j = np.arange(cube.nvoxels[1])
-            I, J = np.meshgrid(i, j, indexing='ij')
-
-            X = (cube.origin[0] +
-                 I * cube.voxel_vectors[0, 0] +
-                 J * cube.voxel_vectors[1, 0] +
-                 idx * cube.voxel_vectors[2, 0]) * bohr_to_ang
-            Y = (cube.origin[1] +
-                 I * cube.voxel_vectors[0, 1] +
-                 J * cube.voxel_vectors[1, 1] +
-                 idx * cube.voxel_vectors[2, 1]) * bohr_to_ang
-
-            slice_pos = cube.origin[2] + idx * cube.voxel_vectors[2, 2]
-            slice_dim = 2
-
-        elif axis == 'y':
-            # XZ plane at Y slice j=idx (i, k vary)
-            i = np.arange(cube.nvoxels[0])
-            k = np.arange(cube.nvoxels[2])
-            I, K = np.meshgrid(i, k, indexing='ij')
-
-            X = (cube.origin[0] +
-                 I * cube.voxel_vectors[0, 0] +
-                 idx * cube.voxel_vectors[1, 0] +
-                 K * cube.voxel_vectors[2, 0]) * bohr_to_ang
-            Y = (cube.origin[2] +
-                 I * cube.voxel_vectors[0, 2] +
-                 idx * cube.voxel_vectors[1, 2] +
-                 K * cube.voxel_vectors[2, 2]) * bohr_to_ang
-
-            slice_pos = cube.origin[1] + idx * cube.voxel_vectors[1, 1]
-            slice_dim = 1
-
-        else:  # axis == 'x'
-            # YZ plane at X slice i=idx (j, k vary)
-            j = np.arange(cube.nvoxels[1])
-            k = np.arange(cube.nvoxels[2])
-            J, K = np.meshgrid(j, k, indexing='ij')
-
-            X = (cube.origin[1] +
-                 idx * cube.voxel_vectors[0, 1] +
-                 J * cube.voxel_vectors[1, 1] +
-                 K * cube.voxel_vectors[2, 1]) * bohr_to_ang
-            Y = (cube.origin[2] +
-                 idx * cube.voxel_vectors[0, 2] +
-                 J * cube.voxel_vectors[1, 2] +
-                 K * cube.voxel_vectors[2, 2]) * bohr_to_ang
-
-            slice_pos = cube.origin[0] + idx * cube.voxel_vectors[0, 0]
-            slice_dim = 0
-        
-        # Add slice as a flat surface on the full 2D (skewed) Cartesian grid
-        fig.add_trace(
-            go.Surface(
-                x=X, y=Y, z=np.zeros_like(X),
-                surfacecolor=slice_data,
-                colorscale=colorscale,
-                cmin=vmin,
-                cmax=vmax,
-                showscale=(panel == 0),  # Only show colorbar for first panel
-                colorbar=dict(
-                    title=cube.get_data_type_label() if panel == 0 else None
-                )
-            ),
-            row=row, col=col
-        )
-        
-        # Add atoms
+            values = np.log10(values + 1e-10)
+        xs, ys, z = resample_plane(cube, axis, idx, values, max_points=400)
+        fig.add_trace(go.Heatmap(x=xs, y=ys, z=z, colorscale=colorscale, zmin=vmin, zmax=vmax, zsmooth='best',
+                                 hoverongaps=False, showscale=(panel == 0),
+                                 colorbar=dict(title=dict(text=_bar_title(cube, log_scale, unit)), thickness=16,
+                                               len=0.9)), row=row, col=col)
+        o0, o1, e1, e2, origin3d = _plane_frame(cube, axis, idx)
         if show_atoms:
-            atom_props = get_atom_properties()
-            
+            normal = np.cross(e1, e2)
+            px, py, cols = [], [], []
             for num, pos in zip(cube.atomic_numbers, cube.atomic_positions):
-                if abs(pos[slice_dim] - slice_pos) < 2.0:  # Within 2 Bohr of slice
-                    if axis == 'z':
-                        plot_x = pos[0] * bohr_to_ang
-                        plot_y = pos[1] * bohr_to_ang
-                    elif axis == 'y':
-                        plot_x = pos[0] * bohr_to_ang
-                        plot_y = pos[2] * bohr_to_ang
-                    else:  # axis == 'x'
-                        plot_x = pos[1] * bohr_to_ang
-                        plot_y = pos[2] * bohr_to_ang
-                    
-                    props = atom_props.get(num, {'color': 'gray', 'name': f'Z{num}', 'size': 8})
-                    
-                    fig.add_trace(
-                        go.Scatter3d(
-                            x=[plot_x],
-                            y=[plot_y],
-                            z=[0.0],
-                            mode='markers',
-                            marker=dict(
-                                size=props['size'],
-                                color=props['color'],
-                                line=dict(color='white', width=1)
-                            ),
-                            showlegend=False
-                        ),
-                        row=row, col=col
-                    )
-    
-    # Update layout
-    if axis == 'z':
-        x_label = 'X (Å)'
-        y_label = 'Y (Å)'
-    elif axis == 'y':
-        x_label = 'X (Å)'
-        y_label = 'Z (Å)'
-    else:  # axis == 'x'
-        x_label = 'Y (Å)'
-        y_label = 'Z (Å)'
-    
-    scale_info = " (log scale)" if log_scale and cube.data_type == 'density' else ""
-    fig.update_layout(
-        title_text=f'{cube.get_data_type_label()} - All {axis.upper()}-slices{scale_info}',
-        showlegend=False,
-        height=260 * n_rows,
-        width=260 * n_cols
-    )
-
-    # Every subplot scene viewed top-down with equal aspect, so skewed slices
-    # show true parallelograms.
-    fig.update_scenes(
-        xaxis_title=x_label,
-        yaxis_title=y_label,
-        zaxis=dict(visible=False, showticklabels=False, title=''),
-        aspectmode='data',
-        camera=dict(eye=dict(x=0.0, y=0.0, z=2.2), up=dict(x=0.0, y=1.0, z=0.0)),
-    )
-
+                pos = np.asarray(pos, float)
+                if abs(float((pos - origin3d) @ normal)) < 2.0:      # within 2 bohr of the plane
+                    px.append(float(pos @ e1) * BOHR_TO_ANGSTROM)
+                    py.append(float(pos @ e2) * BOHR_TO_ANGSTROM)
+                    cols.append(atom_props.get(num, {'color': 'gray'})['color'])
+            if px:
+                fig.add_trace(go.Scatter(x=px, y=py, mode='markers', showlegend=False, cliponaxis=True,
+                                         marker=dict(size=7, color=cols, line=dict(color='white', width=1))),
+                              row=row, col=col)
+        aligned = abs(abs(e1[o0]) - 1) < 1e-6 and abs(abs(e2[o1]) - 1) < 1e-6
+        k = panel + 1
+        fig.update_xaxes(range=[float(xs[0]), float(xs[-1])], showgrid=False, zeroline=False, ticks='outside',
+                         title_text=(f"{'XYZ'[o0]} (Å)" if aligned else f"Along {names[o0]} (Å)") if row == n_rows else None,
+                         row=row, col=col)
+        fig.update_yaxes(range=[float(ys[0]), float(ys[-1])], showgrid=False, zeroline=False, ticks='outside',
+                         scaleanchor=f"x{'' if k == 1 else k}", scaleratio=1, constrain='domain',
+                         title_text=(f"{'XYZ'[o1]} (Å)" if aligned else f"⊥ {names[o0]} (Å)") if col == 1 else None,
+                         row=row, col=col)
+    fig.update_layout(showlegend=False, plot_bgcolor='white', paper_bgcolor='white', font=dict(size=13),
+                      height=300 * n_rows + 60, width=300 * n_cols + 140, margin=dict(l=70, r=30, t=50, b=60))
     return fig
 
 
@@ -4252,6 +4143,9 @@ def _save_with_publication(fig, cube_for_atoms, args):
         scene_axis_kwargs["aspectmode"] = "cube"
         scene_axis_kwargs["aspectratio"] = dict(x=1, y=1, z=1)
         fig.update_scenes(**scene_axis_kwargs)
+    title = getattr(args, "title", None)
+    if title is not None:             # --title TEXT replaces the figure's own title; --title= leaves none
+        fig.update_layout(title=dict(text=title, x=0.5, xanchor='center') if title else None)
     if getattr(args, "save", None):
         fig.write_html(args.save)
         print(f"Saved HTML to: {args.save}")
@@ -4309,7 +4203,9 @@ Examples:
 
     # Existing options
     parser.add_argument('--slice', nargs=2, help='Single slice: axis and position')
-    parser.add_argument('--slice-all', help='Show all slices along axis in grid')
+    parser.add_argument('--slice-all', help='Show slices along axis in grid')
+    parser.add_argument('--slices', type=int, default=SLICE_PANES, metavar='N',
+                        help=f'--slice-all: the number of planes drawn across the layer (default: {SLICE_PANES})')
     parser.add_argument('--slice-browse', help='Browse slices interactively along axis')
     parser.add_argument('--no-atoms', action='store_true', help='Do not show atoms')
     parser.add_argument('--save', help='Save figure to HTML file')
@@ -4382,6 +4278,8 @@ Examples:
                        help='Electrostatic potential colors: chemistry (default: red = negative, electron-rich; '
                             'blue = positive) or physics (red = positive)')
     parser.add_argument('--no-title', action='store_true', help='Suppress auto-generated title')
+    parser.add_argument('--title', default=None, metavar='TEXT',
+                        help='The figure\'s title in place of the generated one (--title= for none)')
     parser.add_argument('--no-axes', action='store_true', help='Hide 3D axes')
     parser.add_argument('--no-colorbar', action='store_true', help='Hide colorbars (for composite panels)')
     parser.add_argument('--transparent-center', action='store_true',
@@ -4757,7 +4655,7 @@ Examples:
         if args.slice_all:
             fig = plot_all_slices_plotly(cube, axis=args.slice_all.lower(), colorscale=args.cmap,
                                         show_atoms=not args.no_atoms, log_scale=log_scale,
-                                        percentile_clip=args.clip)
+                                        percentile_clip=args.clip, n_panes=args.slices)
         
         elif args.slice_browse:
             fig = plot_slice_browser_plotly(cube, axis=args.slice_browse.lower(),

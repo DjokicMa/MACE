@@ -42,7 +42,8 @@ from mace.constants import BOHR_TO_ANGSTROM as BOHR_ANG, HARTREE_TO_CM1 as HARTR
 _BORN_HEAD = re.compile(r"^\s*ATOMIC BORN CHARGE TENSOR", re.M)
 _ATOM = re.compile(r"^\s*ATOM\s+(\d+)\s+(\S+)\s+DYNAMIC CHARGE\s+(" + A._FLOAT + r")\s*$", re.M)
 _MODE_VEC_HEAD = re.compile(r"^\s*BORN CHARGE VECTOR IN THE BASIS OF NORMAL MODES", re.M)
-_SUM_HEAD = re.compile(r"^\s*SUM TENSOR OF THE VIBRATIONAL CONTRIBUTIONS TO THE STATIC DIELECTRIC", re.M)
+# CRYSTAL17 prints "... CONTRIBUTIONS TO THE' STATIC DIELECTRIC     TENSOR" (a stray apostrophe)
+_SUM_HEAD = re.compile(r"^\s*SUM TENSOR OF THE VIBRATIONAL CONTRIBUTIONS TO THE'? STATIC DIELECTRIC", re.M)
 _MODES_HEAD = re.compile(r"^\s*MODES\s+EIGV\s+FREQUENCIES", re.M)
 _MODE_ROW = re.compile(r"^\s*(\d+)-\s*(\d+)\s+(" + A._FLOAT + r")\s+(" + A._FLOAT + r")\s+(" + A._FLOAT + r")\s+\((\S+)\s*\)")
 
@@ -172,10 +173,11 @@ def dielectric_response(text: str, data: Dict[str, Any]) -> Dict[str, Any]:
     de = data.get("dielectric")
     vib = vibrational_sum(text)
     dim = data.get("dimensionality")
-    if de and dim == 3:
+    first = [r for r in de["components"] if r["frequency_ev"] == de["components"][0]["frequency_ev"]] if de else []
+    fill = T.cphf_fill(first, de.get("principal_epsilon")) if de and dim == 3 else None
+    if de and dim == 3 and fill is not None:   # None: a printed set MACE does not complete, as without eps_inf
         from .views import tensor3
-        f0 = de["components"][0]["frequency_ev"]
-        einf = np.array(tensor3([r for r in de["components"] if r["frequency_ev"] == f0], "epsilon"))
+        einf = np.array(tensor3(first, "epsilon", fill))
         out["epsilon_inf"] = einf.tolist()
         out["epsilon_inf_principal"] = [float(x) for x in np.linalg.eigvalsh(einf)]
         if vib:

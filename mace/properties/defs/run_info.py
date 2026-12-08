@@ -73,8 +73,8 @@ def _dft_block(recs) -> Optional[str]:
 
 def functional(text: str, p: Path) -> Optional[str]:
     """The DFT functional of the run's deck (``<stem>.d12`` beside it): its
-    keyword, or its EXCHANGE/CORRELAT pair ("PBE/PBE"); HF; else CRYSTAL's
-    ENERGY EXPRESSION line."""
+    keyword, or its EXCHANGE/CORRELAT pair ("PBE/PBE"); HF3C or HFSOL3C (an
+    HF-3c run: no DFT block); HF; else CRYSTAL's ENERGY EXPRESSION line."""
     d12 = Path(p).with_suffix(".d12")
     if d12.is_file():
         recs = [ln.strip().upper() for ln in d12.read_text(errors="replace").splitlines()[1:]]
@@ -82,6 +82,9 @@ def functional(text: str, p: Path) -> Optional[str]:
             fn = _dft_block(recs)
             if fn:
                 return fn
+        for name in ("HF3C", "HFSOL3C"):
+            if name in recs:
+                return name
         if "HF" in recs or "RHF" in recs or "UHF" in recs:
             return "HF"
     m = re.search(r"ENERGY EXPRESSION=(.+)", text[:_HEAD])

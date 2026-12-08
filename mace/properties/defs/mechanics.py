@@ -1,6 +1,6 @@
 """The mechanics results' scalars in the database: a thin wrapper around
 ``mace.elastic.properties.all_properties(analysis.analyze(text))``, the
-numbers the Mechanical Properties Results document shows (its
+numbers the Results document shows (its
 ``views.document`` runs the same ``analyze``), so the database and the
 GUI share one code path.
 
@@ -9,8 +9,11 @@ sound and group velocity extremes, anisotropy indices, Pugh and Cauchy,
 Chen and Tian hardness, Clarke and Cahill minimum thermal conductivity,
 piezoelectric extremes, the 2D anisotropy. EOS: each fit's residual RMS
 and largest residual, the formula units. QHA: S, C_v, C_p and the
-Grueneisen parameters near 300 K. CPHF: principal refractive indices,
-birefringence, optic axial angle, SHG d_eff. FREQ with INTCPHF: Born
+Grueneisen parameters at 298.15 K and near 300 K; of a slab or chain also its area or
+length, modulus and expansion at 298.15 K (``qha_298k_low_dim``). CPHF: principal refractive indices,
+birefringence, optic axial angle, SHG d_eff; of a slab, chain or molecule (and
+its FREQ with INTCPHF) the static polarizability tensor and its trace / 3
+(``cphf_polarizability``). FREQ with INTCPHF: Born
 charge range, acoustic-sum residual, eps_0, eps_inf, the largest LO-TO
 splitting.
 
@@ -88,6 +91,14 @@ for fit in ("murnaghan", "birch_murnaghan", "poirier_tarantola", "vinet"):
         _add(f"eos_{fit}_residual_{k}", "meV/cell", "meV/cell", f"{fit.replace('_', '-').title()} residual {what}", _EOS,
              f"{what} residual E_computed - E_fit of the {fit.replace('_', '-')} fit")
 _add("formula_units", "dimensionless", "", "Formula units Z", _EOS, "formula units in the cell (the EOS enthalpy is per formula unit)")
+# 298.15 K first (B1; linear between the two grid temperatures around it), the 300 K keys kept (the round-20 pattern)
+_add("qha_entropy_298k", "J/(mol·K)", "J/(mol K)", "S (298.15 K, QHA)", _Q, "entropy along the QHA V(T) at 298.15 K")
+_add("qha_cv_298k", "J/(mol·K)", "J/(mol K)", "C<sub>V</sub> (298.15 K, QHA)", _Q, "isochoric heat capacity at 298.15 K")
+_add("qha_cp_298k", "J/(mol·K)", "J/(mol K)", "C<sub>P</sub> (298.15 K, QHA)", _Q, "isobaric heat capacity at 298.15 K")
+_add("qha_gamma_thermodynamic_298k", "dimensionless", "", "γ<sub>th</sub> (298.15 K)", _Q,
+     "thermodynamic Grüneisen parameter alpha_V B_T V_m / C_V at 298.15 K")
+_add("qha_gamma_mode_298k", "dimensionless", "", "γ (298.15 K, modes)", _Q,
+     "CRYSTAL's mode-averaged Grüneisen parameter at 298.15 K")
 _add("qha_entropy_300k", "J/(mol·K)", "J/(mol K)", "S (300 K, QHA)", _Q, "entropy along the QHA V(T) near 300 K")
 _add("qha_cv_300k", "J/(mol·K)", "J/(mol K)", "C<sub>V</sub> (300 K, QHA)", _Q, "isochoric heat capacity near 300 K")
 _add("qha_cp_300k", "J/(mol·K)", "J/(mol K)", "C<sub>P</sub> (300 K, QHA)", _Q, "isobaric heat capacity near 300 K")
@@ -111,11 +122,42 @@ _add("dielectric_constant_static", "dimensionless", "", "ε<sub>0</sub>", _B, "s
 _add("dielectric_constant_electronic_freq", "dimensionless", "", "ε<sub>∞</sub> (FREQ)", _B,
      "electronic dielectric constant (trace/3) of a FREQ run with INTCPHF")
 _add("lo_to_splitting_max", "cm⁻¹", "cm^-1", "LO−TO<sub>max</sub>", _B, "largest computed LO-TO splitting")
+#: the static CPHF polarizability of a slab, chain or molecule (cphf_polarizability; no dielectric tensor exists)
+CPHF_ALPHA = ("xx", "yy", "zz", "xy", "xz", "yz")
+for c in CPHF_ALPHA:
+    _add(f"cphf_polarizability_{c}_bohr3", "Bohr³", "bohr^3", f"α<sub>{c}</sub> (CPHF)", _O,
+         f"{c.upper()} component of the static CPHF polarizability of a slab, chain or molecule (a component "
+         "CRYSTAL leaves out as equal by symmetry is filled from the one it equals)")
+_add("cphf_polarizability_iso_bohr3", "Bohr³", "bohr^3", "α (trace / 3, CPHF)", _O,
+     "isotropic static CPHF polarizability of a slab, chain or molecule, the trace of the tensor / 3")
+#: a slab's or chain's QHA table at 298.15 K, by dimensionality (qha_298k_low_dim): its area or length, the
+#: isothermal modulus per length or area and the areal or linear expansion, in the units CRYSTAL prints (the
+#: Å³ / GPa keys of a 3D run are the extractor's and are never written for these)
+QHA_LOW_DIM = {
+    2: (("qha_area_298k_ang2", "Å²", "Area (298.15 K, QHA)", "QHA cell area of a slab at 298.15 K (interpolated)"),
+        ("qha_bulk_modulus_298k_gpa_ang", "GPa·Å", "B<sub>T</sub> (298.15 K, QHA)",
+         "QHA isothermal modulus of a slab per length at 298.15 K (interpolated)"),
+        ("qha_area_expansion_298k_per_k", "1/K", "α<sub>S</sub> (298.15 K, QHA)",
+         "QHA areal thermal expansion of a slab at 298.15 K (interpolated)")),
+    1: (("qha_length_298k_ang", "Å", "Length (298.15 K, QHA)", "QHA cell length of a chain at 298.15 K (interpolated)"),
+        ("qha_bulk_modulus_298k_gpa_ang2", "GPa·Å²", "B<sub>T</sub> (298.15 K, QHA)",
+         "QHA isothermal modulus of a chain per area at 298.15 K (interpolated)"),
+        ("qha_length_expansion_298k_per_k", "1/K", "α<sub>L</sub> (298.15 K, QHA)",
+         "QHA linear thermal expansion of a chain at 298.15 K (interpolated)")),
+}
+#: the QHA table's columns QHA_LOW_DIM's keys are taken from (CRYSTAL's S/L, Bt/B, ALPHA)
+QHA_LOW_DIM_COLUMNS = ("volume_ang3", "bulk_modulus_t_gpa", "alpha_v_per_k")
+for _keys in QHA_LOW_DIM.values():
+    for _name, _unit, _label, _desc in _keys:
+        _add(_name, _unit, _unit, _label, _Q, _desc)
 
 #: database key -> (unit given by all_properties)
 GIVEN = {s[0]: s[2] for s in SPEC}
 #: all_properties names the extractor already stores under its own key
 SKIP = {"anisotropy_universal": "elastic_anisotropy_universal"}
+#: all_properties names that are text notes, not numbers: stored inside the mechanics_derived row only, never
+#: under a numeric key of their own
+NOTES = {"qha_298k_interpolation": "why the 298.15 K values are or are not interpolated"}
 
 
 def db_key(name: str, unit: str) -> str:
@@ -138,6 +180,48 @@ def keys_of(allp: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     return out
 
 
+def cphf_polarizability(data: Dict[str, Any]) -> Tuple[Dict[str, float], str]:
+    """({database key: value}, why nothing) of the static CPHF polarizability a slab, chain or molecule prints
+    ("POLARIZABILITY TENSOR ALPHA (INDEPENDENT COMPONENTS)": ``analysis.analyze``'s ``polarizability``; a 3D
+    run prints the dielectric tensor instead). The 0 eV rows are completed by ``tensor.cphf_fill`` and made a
+    tensor by ``views.tensor3`` (a component CRYSTAL leaves out as equal by symmetry takes its source's value,
+    an off-diagonal one not printed is 0); a printed set cphf_fill does not complete stores nothing."""
+    from mace.elastic import tensor, views
+    rows = [r for r in ((data or {}).get("polarizability") or {}).get("components") or []
+            if r.get("frequency_ev") == 0]
+    if not rows:
+        return {}, ""
+    fill = tensor.cphf_fill(rows)
+    if fill is None:
+        printed = ", ".join(r["component"] for r in rows if r["component"][0] == r["component"][1])
+        return {}, (f"CRYSTAL printed only {printed} of the polarizability tensor, a form MACE does not complete: "
+                    "nothing is stored")
+    m = views.tensor3(rows, "alpha", fill)
+    out = {f"cphf_polarizability_{c}_bohr3": m["xyz".index(c[0])]["xyz".index(c[1])] for c in CPHF_ALPHA}
+    out["cphf_polarizability_iso_bohr3"] = (m[0][0] + m[1][1] + m[2][2]) / 3
+    return out, ""
+
+
+def qha_298k_low_dim(data: Dict[str, Any]) -> Dict[str, float]:
+    """{database key: value} of a slab's or chain's QHA table at 298.15 K (QHA_LOW_DIM), linear between the two
+    grid temperatures around it as every _298k key (``properties.bracket_298k``); none for a 3D run or a grid that
+    does not bracket 298.15 K."""
+    from mace.elastic import properties as P
+    keys = QHA_LOW_DIM.get((data or {}).get("dimensionality"))
+    qha = (data or {}).get("qha") or {}
+    if not keys or not qha.get("temperature_k"):
+        return {}
+    b, _why = P.bracket_298k(qha["temperature_k"])
+    if b is None:
+        return {}
+    out = {}
+    for (name, *_), col in zip(keys, QHA_LOW_DIM_COLUMNS):
+        v = P._at(qha.get(col) or [], b)
+        if v is not None:
+            out[name] = v
+    return out
+
+
 def values(text: str) -> Tuple[Dict[str, Any], Dict[str, Dict[str, Any]]]:
     """({database key: value} of the declared keys, all_properties as given)."""
     from mace.elastic import analysis as A
@@ -149,23 +233,31 @@ def values(text: str) -> Tuple[Dict[str, Any], Dict[str, Dict[str, Any]]]:
 _MECH = ("ELASTIC", "EOS", "QHA", "CPHF", "FREQ")
 
 
-@derived("mechanics_derived", calc_types=_MECH, category="mechanical", group="Mechanical", version="1",
+@derived("mechanics_derived", calc_types=_MECH, category="mechanical", group="Mechanical", version="2",
          outputs=tuple(Output(n, u, "bool" if u == "boolean" else "float", label=lab, group=grp, description=d,
                               precision=5, category="electronic" if grp in (_O, _B) else
                               ("thermodynamics" if grp == _Q else ""))
                        for n, u, _g, lab, grp, d in SPEC)
          + (Output("mechanics_derived", "JSON", "json", label="Mechanics results (all derived scalars)",
                    description="every scalar mace.elastic.properties.all_properties gives for the run, "
-                               "{name: {value, unit}}, as the Mechanical Properties Results show them"),),
-         source="mace.elastic.properties.all_properties(mace.elastic.analysis.analyze(.out)): the Mechanical "
-                "Properties Results' numbers")
+                               "{name: {value, unit}}, as Analysis › Results shows them"),),
+         source="mace.elastic.properties.all_properties(mace.elastic.analysis.analyze(.out)): the Analysis › "
+                "Results' numbers")
 def _mechanics(ctx):
     """The mechanics results' derived scalars (elastic, EOS, QHA, optics, Born charges)."""
+    from mace.elastic import analysis as A
+    from mace.elastic import properties as P
     text = ctx.content
     if ctx.calc_type == "FREQ" and "ATOMIC BORN CHARGE TENSOR" not in text:
         raise Skip("a FREQ run without INTCPHF has no Born charges or dielectric response")
-    got, allp = values(text)
-    if not allp:
-        raise Skip("no elastic, EOS, QHA, CPHF or Born-charge results in the output")
-    got["mechanics_derived"] = allp
+    data = A.analyze(text)
+    allp = P.all_properties(data, text)
+    got = keys_of(allp)
+    alpha, why = cphf_polarizability(data)
+    got.update(alpha)
+    got.update(qha_298k_low_dim(data))
+    if not allp and not alpha:
+        raise Skip(why or "no elastic, EOS, QHA, CPHF or Born-charge results in the output")
+    if allp:
+        got["mechanics_derived"] = allp
     return got

@@ -39,13 +39,12 @@ class PropertyDistribution:
         if properties is not None:  # a 1.1.6 rename: its current name
             from mace.utils.property_keys import canonical
             properties = [canonical(p) for p in properties]
-        # Get all properties
-        all_properties = self.db.get_all_properties()
-        
-        # Filter by materials if specified
-        if material_ids:
-            material_set = set(material_ids)
-            all_properties = [p for p in all_properties if p['material_id'] in material_set]
+        # One value per material and property, the one the Database view
+        # shows (mace.properties.select): a material counts once
+        from mace.properties import select
+        with self.db._get_connection() as conn:
+            names = properties or select.stored_names(conn, material_ids or None)
+            all_properties = select.rows_for(conn, names, material_ids or None)
             
         # Group properties by name
         props_by_name = defaultdict(list)
@@ -89,6 +88,10 @@ class PropertyDistribution:
             if any(v.get('is_categorical', False) for v in values):
                 # Categorical distribution
                 results['distributions'][prop_name] = self._analyze_categorical(prop_name, values)
+            elif not properties and all(v['value'] == 0 for v in values):
+                # a key that is 0 on every material (a setting left off) is
+                # left out of the listing of every key; asked for by name, shown
+                results.setdefault('all_zero', []).append(prop_name)
             else:
                 # Numeric distribution
                 results['distributions'][prop_name] = self._analyze_numeric(prop_name, values, n_bins)
@@ -244,6 +247,10 @@ class PropertyDistribution:
         lines.append("=== Property Distribution Analysis ===")
         lines.append(f"Properties analyzed: {results['summary']['total_properties']}")
         lines.append(f"Materials included: {results['summary']['total_materials']}")
+        zero = len(results.get('all_zero', []))
+        if zero:
+            lines.append(f"Note: {zero} {'property is' if zero == 1 else 'properties are'} 0 on every "
+                         "material and left out.")
         lines.append("")
         
         # Separate numeric and categorical
@@ -307,16 +314,24 @@ class PropertyDistribution:
                 
                 lines.append(f"{prop_display:30} {count:>6} {unique:>8} {mode:>20} {freq:>10.1%}")
                 
-                # Show top values for first few
-                if unique <= 5:
-                    value_str = ", ".join(f"{v}({c})" for v, c in 
-                                        list(dist['value_counts'].items())[:5])
-                    lines.append(f"  Values: {value_str}")
+                # The most frequent values: at most 10, each cut at 30
+                # characters (a value can be a whole JSON document)
+                shown = list(dist['value_counts'].items())[:10]
+                value_str = ", ".join(f"{self._cut(v)}({c})" for v, c in shown)
+                if unique > len(shown):
+                    value_str += f", and {unique - len(shown)} more"
+                lines.append(f"  Values: {value_str}")
                     
             if len(categorical_props) > top_n:
                 lines.append(f"\n... and {len(categorical_props) - top_n} more categorical properties")
                 
         return "\n".join(lines)
+        
+    @staticmethod
+    def _cut(value, width: int = 30) -> str:
+        """A value's text, cut to ``width`` characters."""
+        text = str(value)
+        return text if len(text) <= width else text[:width - 3] + "..."
         
     def _format_mini_histogram(self, histogram: Dict) -> str:
         """Format a mini text histogram."""

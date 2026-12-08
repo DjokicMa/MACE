@@ -79,6 +79,30 @@ _THREADS_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 ALL = "*"
 _TYPES = ("float", "int", "bool", "text", "json")
 
+#: the property kinds a code's capability record may declare (``CodeCapabilities.property_kinds``,
+#: CODES §3): QE and LAMMPS take their names from this set
+PROPERTY_KINDS = frozenset({"energy", "structure", "forces", "stress", "electronic_summary", "bands", "dos",
+                            "magnetization", "phonons", "spectra", "elastic", "transport", "trajectory",
+                            "thermo_series", "rdf", "loading_series", "isotherm_point"})
+#: the codes a derived property applies to unless it names its own (``codes=``); the filter is
+#: ``code in prop.codes``
+DEFAULT_CODES = ("crystal",)
+#: the result views chosen by property kind: (view id, label, the kinds any one of which it shows).
+#: CRYSTAL's views are not here: its record declares no kinds, so they are chosen by file kind as before
+VIEWS = (("series", "Series", frozenset({"trajectory", "thermo_series", "loading_series"})),
+         ("isotherm", "Isotherm point", frozenset({"isotherm_point"})),
+         ("thermo", "Thermo", frozenset({"thermo_series"})))
+
+
+def views_for(property_kinds: Iterable[str]) -> Optional[List[str]]:
+    """The result views of a run whose code declares ``property_kinds``: None for none (the views
+    are chosen by file kind, as for CRYSTAL); else ``"properties"`` (the rows) first, then each
+    view of :data:`VIEWS` one of whose kinds is declared."""
+    kinds = frozenset(property_kinds or ())
+    if not kinds:
+        return None
+    return ["properties"] + [v for v, _, needs in VIEWS if needs & kinds]
+
 
 class Skip(Exception):
     """Raised by a compute function: the property does not apply to this run,
@@ -175,6 +199,8 @@ class DerivedProperty:
     source: str = ""
     interactive: bool = False
     module: str = ""
+    #: the codes whose runs it applies to (:data:`DEFAULT_CODES` unless the definition names them)
+    codes: Tuple[str, ...] = DEFAULT_CODES
 
     def applies_to(self, calc_type: Optional[str]) -> bool:
         return ALL in self.calc_types or (calc_type or "") in self.calc_types
@@ -238,6 +264,8 @@ class RunContext:
     material_id: Optional[str] = None
     #: the read-only database connection references are looked up in (None without one)
     db: Any = None
+    #: the code of the run (None: the default code); informational
+    code: Optional[str] = None
 
     def value(self, name: str, default: Any = None) -> Any:
         return self.properties.get(name, default)
@@ -266,6 +294,8 @@ def _check(prop: DerivedProperty) -> None:
         raise RegistryError(f"{prop.name}: no outputs")
     if not prop.calc_types:
         raise RegistryError(f"{prop.name}: no calc_types (use '*' for every run)")
+    if not prop.codes:
+        raise RegistryError(f"{prop.name}: no codes (leave codes out for the default code)")
     if prop.category not in property_keys.CATEGORIES:
         raise RegistryError(f"{prop.name}: category {prop.category!r} is not one of property_keys.CATEGORIES")
     for o in prop.outputs:
@@ -324,7 +354,7 @@ def unregister(name: str) -> None:
 def derived(name: str, *, calc_types: Sequence[str], outputs: Sequence[Output], category: str,
             group: str = "", requires: Sequence[str] = (), siblings: Sequence[Sibling] = (),
             references: Sequence[Reference] = (), version: str = "1", description: str = "",
-            source: str = "", interactive: bool = False):
+            source: str = "", interactive: bool = False, codes: Sequence[str] = DEFAULT_CODES):
     """Decorator: register ``fn(ctx) -> {output: value}`` as derived property ``name``.
 
     Example (mace/properties/defs/<area>.py)::
@@ -342,7 +372,7 @@ def derived(name: str, *, calc_types: Sequence[str], outputs: Sequence[Output], 
             name=name, calc_types=tuple(calc_types), outputs=tuple(outputs), compute=fn, category=category,
             group=group, requires=tuple(requires), siblings=tuple(siblings), references=tuple(references),
             version=str(version), description=description or (fn.__doc__ or "").strip().split("\n")[0],
-            source=source, interactive=interactive, module=getattr(fn, "__module__", "")))
+            source=source, interactive=interactive, module=getattr(fn, "__module__", ""), codes=tuple(codes)))
         return fn
     return wrap
 
@@ -371,11 +401,14 @@ def load() -> Dict[str, DerivedProperty]:
     return dict(_REGISTRY)
 
 
-def properties(calc_type: Optional[str] = None, interactive: Optional[bool] = None) -> List[DerivedProperty]:
-    """The registered properties (of a calculation type), by name."""
+def properties(calc_type: Optional[str] = None, interactive: Optional[bool] = None, *,
+               code: Optional[str] = None) -> List[DerivedProperty]:
+    """The registered properties (of a calculation type; of a code's runs), by name. ``code`` None:
+    every code's."""
     reg = load()
     out = [p for p in reg.values()
-           if (calc_type is None or p.applies_to(calc_type)) and (interactive is None or p.interactive == interactive)]
+           if (calc_type is None or p.applies_to(calc_type)) and (interactive is None or p.interactive == interactive)
+           and (code is None or code in p.codes)]
     return sorted(out, key=lambda p: p.name)
 
 
@@ -421,7 +454,8 @@ def db_runs(conn, *, material_id: Optional[str] = None, calc_types: Sequence[str
     resolved). ``conn`` None (no database): none."""
     if conn is None:
         return []
-    where, args = [], []
+    from mace.core.screen_rows import runs_sql     # runs, not machine-learned pre-screens (before the LIMIT)
+    where, args = [runs_sql(conn, "c.")], []
     if material_id:
         where.append("c.material_id = ?")
         args.append(material_id)
@@ -707,7 +741,8 @@ def run_derived(output_file: Path, content: str, properties: Dict[str, Any], *,
                 conn=None, only: Optional[Iterable[str]] = None, interactive: bool = False,
                 dimensionality: Optional[int] = None, calc_id: Optional[str] = None,
                 material_id: Optional[str] = None,
-                skip: Optional[Dict[str, str]] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+                skip: Optional[Dict[str, str]] = None,
+                code: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Run every registered property that applies to this run.
 
     ``properties``: what the extractor read (not changed). ``references``:
@@ -717,7 +752,8 @@ def run_derived(output_file: Path, content: str, properties: Dict[str, Any], *,
     run's calculation in that database (its saved reference choices).
     ``skip``: {property: why} not computed this time (turned off, or left
     for later); their entries are ``skipped`` with ``kept`` True (a stored
-    value of theirs stays).
+    value of theirs stays). ``code``: the run's code (None: the default
+    code); only that code's properties run, and ``ctx.code`` names it.
     Returns (values, report): the values to store, and {property: {status,
     version, inputs, reason, references}} (status ``stored``, ``skipped`` or
     ``error``; ``references``: {name: [RunRef.record()]}, which run each
@@ -737,7 +773,7 @@ def run_derived(output_file: Path, content: str, properties: Dict[str, Any], *,
         if not opened:
             opened.append(conn() if callable(conn) else conn)
         return opened[0]
-    todo = [p for p in properties_for(calc_type, interactive) if wanted is None or p.name in wanted]
+    todo = [p for p in properties_for(calc_type, interactive, code=code) if wanted is None or p.name in wanted]
     with thread_limit() if todo else contextlib.nullcontext():
         for prop in todo:
             entry: Dict[str, Any] = {"version": prop.version}
@@ -747,7 +783,7 @@ def run_derived(output_file: Path, content: str, properties: Dict[str, Any], *,
                 continue
             try:
                 got = _run_one(prop, entry, output_file, content, properties, references, db,
-                               dimensionality, calc_type, calc_id, material_id)
+                               dimensionality, calc_type, calc_id, material_id, code)
             except Exception as e:                    # noqa: BLE001
                 entry.update(status="error", reason=f"{type(e).__name__}: {e}")
                 entry["trace"] = traceback.format_exc(limit=3)[-600:]
@@ -759,7 +795,7 @@ def run_derived(output_file: Path, content: str, properties: Dict[str, Any], *,
 
 def _run_one(prop: DerivedProperty, entry: Dict[str, Any], output_file: Path, content: str,
              properties: Dict[str, Any], references, db, dimensionality, calc_type, calc_id,
-             material_id) -> Optional[Dict[str, Any]]:
+             material_id, code=None) -> Optional[Dict[str, Any]]:
     """One property of run_derived: fills ``entry``, returns its values."""
     missing = [k for k in prop.requires if properties.get(k) is None]
     if missing:
@@ -780,7 +816,7 @@ def _run_one(prop: DerivedProperty, entry: Dict[str, Any], output_file: Path, co
         entry.update(status="skipped", reason="no " + " or ".join(f"{k} file" for k in lacking) + " beside the run")
         return None
     ctx = RunContext(Path(output_file), content, dict(properties), calc_type, sibs,
-                     dimensionality=dimensionality, calc_id=calc_id, material_id=material_id)
+                     dimensionality=dimensionality, calc_id=calc_id, material_id=material_id, code=code)
     ctx.db = db() if prop.references else None
     ctx.references = resolve_references(prop, ctx, references or {}, ctx.db)
     if prop.references:
@@ -814,8 +850,13 @@ def _run_one(prop: DerivedProperty, entry: Dict[str, Any], output_file: Path, co
     return got
 
 
-def properties_for(calc_type: Optional[str], interactive: bool = False) -> List[DerivedProperty]:
-    return [p for p in properties(None) if p.applies_to(calc_type) and p.interactive == interactive]
+def properties_for(calc_type: Optional[str], interactive: bool = False, *,
+                   code: Optional[str] = None) -> List[DerivedProperty]:
+    """The properties that apply to a run of ``calc_type`` and of code ``code`` (None: a run of the
+    default code, :data:`DEFAULT_CODES`)."""
+    want = DEFAULT_CODES if code is None else (code,)
+    return [p for p in properties(None) if p.applies_to(calc_type) and p.interactive == interactive
+            and any(c in p.codes for c in want)]
 
 
 def provenance(report: Dict[str, Any], output_file: Path) -> Dict[str, Any]:

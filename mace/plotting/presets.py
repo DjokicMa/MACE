@@ -160,8 +160,10 @@ ORDER = ["default", "publication", "vesta", "presentation", "grayscale", "colorb
 # spin-polarized plot) or ink (the plot's neutral ink); auto: single when the bands
 # have a gap at E_F, overlay for a metal (is_metallic). A spin-polarized run always draws up solid, down dashed.
 BAND_STYLES = ("auto", "single", "overlay", "ink")
-# a band crosses E_F (a metal) when it reaches this far (eV) above and below it
+# a band crosses E_F (a metal) when it reaches this far (eV) above and below it (a payload without an electron count)
 METAL_TOL = 0.01
+# with the count (the payload's n_occupied): occupied and empty bands closer than this (eV) meet, a metal
+GAP_TOL = 0.001
 
 STYLE_OPTIONS = [
     {"name": "style", "label": "Plot style", "cli": "--style", "gui": "plots.style", "choices": list(ORDER), "default": "default"},
@@ -323,9 +325,22 @@ def band_color(pid: Optional[str], family: str = "band", tone: str = "light", cu
 
 
 def is_metallic(band: Optional[Dict[str, Any]]) -> bool:
-    """A band structure without a gap at E_F (plotpresets.js isMetallic): one of its bands (either spin)
-    reaches METAL_TOL eV above and below the Fermi energy (band["fermi"], the energies' own scale)."""
+    """A band structure without a gap at E_F (plotpresets.js isMetallic). With the run's electron count
+    (band["n_occupied"]: per spin channel, the occupied bands among the bands the payload carries): in some
+    channel the highest occupied band's maximum is not below the lowest empty band's minimum by more than
+    GAP_TOL eV (CRYSTAL's E_F is the valence top of the SCF mesh: hBN's valence top at K lies 75 meV above it).
+    Without it: one of its bands (either spin) reaches METAL_TOL eV above and below the Fermi energy
+    (band["fermi"], the energies' own scale)."""
     if not band:
+        return False
+    occ = band.get("n_occupied")
+    if occ:
+        for block, n in zip((band.get("up") or [], band.get("down") or []), occ):
+            edges = [[e for e in b if e is not None] for b in block]
+            tops = [max(v) for v in edges[:n] if v]
+            bottoms = [min(v) for v in edges[n:] if v]
+            if tops and bottoms and max(tops) > min(bottoms) - GAP_TOL:
+                return True
         return False
     ef = band.get("fermi") or 0
     for block in (band.get("up") or [], band.get("down") or []):
@@ -525,6 +540,9 @@ def dos_styles(labels: Sequence[str], mode: str = "auto", element_colors: Option
     parsed = [dict(parse_projection(lab), label=lab) for lab in labels]
     used = auto_dos_mode(parsed) if mode in (None, "", "auto") else mode
     if used not in DOS_MODES:
+        used = "element"
+    # no Total line to fall back on (a COOP/COHP figure: its lines are interactions): the unnamed lines are drawn
+    if used == "total" and not any(p["orbital"] == "total" for p in parsed):
         used = "element"
     has_all = {p["element"] for p in parsed if p["element"] and p["orbital"] == "all"}
     elements = list(dict.fromkeys(p["element"] for p in parsed if p["element"]))

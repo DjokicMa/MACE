@@ -147,8 +147,9 @@ def _db_records(db_path: Path) -> List[Dict[str, Any]]:
             conn = sqlite3.connect(uri, uri=True, timeout=30)
             conn.execute("PRAGMA busy_timeout=30000")
             try:
+                from mace.core.screen_rows import runs_sql      # runs, not machine-learned pre-screens
                 rows = conn.execute("SELECT calc_id, calc_type, slurm_job_id, output_file, work_dir, status "
-                                    "FROM calculations WHERE status = 'completed'").fetchall()
+                                    f"FROM calculations WHERE status = 'completed' AND {runs_sql(conn)}").fetchall()
             finally:
                 conn.close()
             for r in rows:

@@ -105,6 +105,10 @@ Current context: No material selected
         """Exit the interactive explorer."""
         return self.do_exit(arg)
         
+    def do_EOF(self, arg):
+        """Exit at the end of input (Ctrl-D, or closed input)."""
+        return self.do_exit(arg)
+
     def do_help(self, arg):
         """Show help for commands."""
         if arg:
@@ -138,7 +142,7 @@ Current context: No material selected
             print("")
             print("Export:")
             print("  export <format> [file]- Export results (csv/json/excel)")
-            print("  save                  - Save last results to file")
+            print("  save <format> [file]  - Same as export")
             print("")
             print("Utilities:")
             print("  stats                 - Show database statistics")
@@ -284,7 +288,7 @@ Current context: No material selected
 
     def do_showfilter(self, arg):
         """Show current filters."""
-        filters = self.filter.get_filters()
+        filters = self.filter.filters
         if filters:
             ui.print("\nCurrent filters:")
             for f in filters:
@@ -294,17 +298,14 @@ Current context: No material selected
             
     def do_query(self, arg):
         """Execute query with current filters."""
-        if not self.filter.get_filters():
+        if not self.filter.filters:
             ui.print("No filters set. Use 'filter' command to add filters.")
             return
             
         # Apply filters
         materials = self.db.get_all_materials()
-        results = []
-        
-        for material in materials:
-            if self.filter.matches(material['material_id'], self.db):
-                results.append(material)
+        ids = set(self.filter.apply_to_materials(materials, self.db.get_all_properties()))
+        results = [m for m in materials if m['material_id'] in ids]
                 
         self.last_results = results
         
@@ -322,7 +323,7 @@ Current context: No material selected
                 props = self.db.get_material_properties(mat['material_id'])
                 matched = []
                 for prop in props:
-                    for f in self.filter.get_filters():
+                    for f in self.filter.filters:
                         if prop['property_name'] == f['property']:
                             matched.append(f"{f['property']}={prop['property_value']}")
                             
@@ -393,8 +394,10 @@ Current context: No material selected
                 if prop.get('calc_id'):
                     calc = self.db.get_calculation(prop['calc_id'])
                     if calc:
-                        ui.print(f"  From: {calc.get('calculation_type', 'Unknown')} calculation")
-                        ui.print(f"  Status: {calc.get('status', 'Unknown')}")
+                        # the run: its type (the calc_type column), id, output file and status
+                        out = os.path.basename(calc.get('output_file') or '') or 'no output file'
+                        ui.print(f"  From: {calc.get('calc_type') or 'Unknown'} run {prop['calc_id']} ({out}), "
+                                 f"{calc.get('status') or 'status unknown'}")
                 return
 
         ui.warn(f"Property '{arg}' not found")
@@ -464,16 +467,19 @@ Current context: No material selected
             ui.print(f"No unit information available for '{arg}'")
             
     def do_compare(self, arg):
-        """Compare multiple materials.
-        Usage: compare <material1,material2,...>"""
+        """Compare multiple materials (the table `mace database --action compare
+        --materials ... --properties ...` prints).
+        Usage: compare <material1,material2,...> [property1,property2,...]"""
         if not arg:
-            ui.print("Usage: compare <material1,material2,...>")
+            ui.print("Usage: compare <material1,material2,...> [property1,property2,...]")
             return
 
-        material_ids = [m.strip() for m in arg.split(',')]
+        parts = arg.split()
+        material_ids = [m.strip() for m in parts[0].split(',') if m.strip()]
+        properties = [p.strip() for p in ','.join(parts[1:]).split(',') if p.strip()] or None
 
         try:
-            result = compare_materials(self.db, material_ids, output_format='report')
+            result = compare_materials(self.db, material_ids, properties, output_format='table')
             print(result)
         except Exception as e:
             ui.err(f"Comparison error: {e}")
@@ -528,6 +534,11 @@ Current context: No material selected
             ui.ok(f"Exported to: {exported_file}")
         except Exception as e:
             ui.err(f"Export error: {e}")
+
+    def do_save(self, arg):
+        """Save the last results to a file (the same as export).
+        Usage: save <format> [filename]"""
+        return self.do_export(arg)
             
     def do_history(self, arg):
         """Show property history.

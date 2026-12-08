@@ -95,21 +95,22 @@ class PropertyFilter:
         
         for material in materials:
             mat_id = material['material_id']
-            if mat_id not in prop_lookup:
-                continue
-                
-            mat_props = prop_lookup[mat_id]
-            
+            mat_props = prop_lookup.get(mat_id, {})
+
             # Check each filter
             filter_results = []
             for filt in self.filters:
                 prop_name = filt['property']
-                
-                if prop_name not in mat_props:
+
+                if prop_name in mat_props:
+                    prop_value = mat_props[prop_name]
+                elif material.get(prop_name) is not None:
+                    # a column of the materials table (space_group, formula, ...),
+                    # as the advanced form reads it
+                    prop_value = material[prop_name]
+                else:
                     filter_results.append(False)
                     continue
-                    
-                prop_value = mat_props[prop_name]
                 
                 # Convert to appropriate type
                 try:
@@ -244,3 +245,71 @@ def create_filter_from_strings(filter_strings: List[str], logic: str = 'AND') ->
         filter_obj.add_filter(prop_name, op, value, prop_type)
         
     return filter_obj
+
+# Every name a filter reads is one value per material, the one the Database view shows (mace.properties.select):
+# a Key result family of mace.properties.rows.KEY_RESULTS by its name ("gap": the Band gap column, a BAND run's
+# fundamental gap, else band_gap), any other name as the stored key, except a stored key of a Key result
+# (mace.properties.rows.view_columns): "band_gap", "direct_band_gap", ... are the view's cells where it shows one, as
+# the export writes them, else the stored key.
+
+#: the words of the two grammars that are not names (advanced_filters)
+_WORDS = {"AND", "OR", "NOT", "LIKE", "IN", "IS", "NULL", "TRUE", "FALSE"}
+
+
+def names_in(filter_strings: List[str]) -> List[str]:
+    """The names the filter strings (either grammar) compare: each word that is not an operator, a number or a
+    quoted text, in order."""
+    out: List[str] = []
+    for f in filter_strings or ():
+        text = re.sub(r"'[^']*'|\"[^\"]*\"", " ", str(f or ""))
+        for w in re.findall(r"\b[A-Za-z_]\w*\b", text):
+            if w.upper() not in _WORDS and w not in out:
+                out.append(w)
+    return out
+
+
+def filter_rows(conn, filter_strings: List[str], material_ids=None) -> List[Dict[str, Any]]:
+    """Property rows ``{material_id, calc_id, property_name, property_value}`` of each name the filter strings use,
+    one per material and name: the value the Database view shows (``mace.properties.select``), read set-based for
+    those names only (never the whole properties table)."""
+    from mace.properties import select
+    names = names_in(filter_strings)
+    return select.rows_for(conn, names, material_ids) if names else []
+
+
+def unknown_names(conn, filter_strings: List[str]) -> List[str]:
+    """The names the filter strings use that no material has: not a column of the materials table, not a Key result
+    family and no key the name reads (``select.stored_keys``, the filter's own reading: ``band_gap`` reads
+    ``band_fundamental_gap_ev`` too) stored on any row (under its current or an old name). Each is looked up by the
+    index on ``property_name``."""
+    from mace.properties import select
+    from mace.utils.property_keys import query_names
+    from mace.database.query.advanced_filters import parse_advanced_filter
+
+    def compared(node):
+        if node.get("type") == "comparison":
+            yield node["property"]
+        for side in ("left", "right", "operand"):
+            if isinstance(node.get(side), dict):
+                yield from compared(node[side])
+
+    names: List[str] = []
+    for f in filter_strings or ():
+        try:
+            got = list(compared(parse_advanced_filter(f)))
+        except ValueError:       # the basic grammar only ("formula == C")
+            try:
+                got = [parse_filter_string(f)[0]]
+            except ValueError:
+                got = []
+        names += [n for n in got if n not in names]
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(materials)")}
+    fams = select.families()
+    out = []
+    for name in names:
+        if name in cols or name in fams:
+            continue
+        if not any(conn.execute("SELECT 1 FROM properties WHERE property_name = ? LIMIT 1", (n,)).fetchone()
+                   for key in select.stored_keys(name) for n in query_names(key, warn=False)):
+            out.append(name)
+    return out

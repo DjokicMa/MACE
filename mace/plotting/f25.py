@@ -46,6 +46,7 @@ from mace.constants import HARTREE_TO_CM1  # noqa: E402
 HARTREE_PER_CM = 1.0 / HARTREE_TO_CM1
 DOMAINS = ("auto", "electronic", "phonon")
 KINDS = ("BAND", "DOSS", "PDOS", "MAPN")      # PDOS: a phonon DOS (FREQCALC with PDOS), laid out like DOSS
+COOP_KINDS = ("COOP", "COHP")                 # a COOP/COHP run's blocks, laid out like DOSS (read_coop)
 GLOBS = ("*.f25", "fort.25", "*.fort.25")
 MAX_VALUES = 40_000_000          # one file's values: 320 MB of floats; a larger file is not read
 
@@ -95,7 +96,7 @@ def file_kinds(path, first: bool = False) -> List[str]:
                     break
                 if raw.startswith(b"-%-"):
                     m = _HEADER.match(raw[:12].decode("ascii", "replace"))
-                    if m and m.group(2).upper() in KINDS:
+                    if m and m.group(2).upper() in KINDS + COOP_KINDS:
                         out.append(m.group(2).upper())
                         if first and out[-1] != "PDOS":
                             break
@@ -113,6 +114,8 @@ def sniff_kind(path, first: bool = False) -> Optional[str]:
         return "BAND"
     if kinds & {"DOSS", "PDOS"}:
         return "DOSS"
+    if kinds & set(COOP_KINDS):
+        return "COOP"
     return "MAPN" if "MAPN" in kinds else None
 
 
@@ -698,13 +701,14 @@ _DOSS_DAT = (".DOSS.DAT", "_doss.dat")
 
 
 def plot_kind(path, want: Optional[str] = None) -> Optional[str]:
-    """"band" or "dos" for a fort.25 that holds BAND or DOSS/PDOS blocks, else None (a MAPN grid, another file).
+    """"band" or "dos" for a fort.25 that holds BAND or DOSS/PDOS blocks, "coop" for one of COOP/COHP blocks
+    only, else None (a MAPN grid, another file).
     A phonon run's file holds both: ``want`` asks for one of them (band, dos); without it, band."""
     kinds = set(file_kinds(path))
-    has = {"band": "BAND" in kinds, "dos": bool(kinds & {"DOSS", "PDOS"})}
+    has = {"band": "BAND" in kinds, "dos": bool(kinds & {"DOSS", "PDOS"}), "coop": bool(kinds & set(COOP_KINDS))}
     if want:
         return want if has.get(want) else None
-    return "band" if has["band"] else "dos" if has["dos"] else None
+    return "band" if has["band"] else "dos" if has["dos"] else "coop" if has["coop"] else None
 
 
 def has_dat_twin(path) -> bool:
@@ -728,7 +732,7 @@ def partner_of(path) -> Optional[Path]:
     """The DOSS file of the same run as a BAND f25 (and the reverse): an f25 first, else a DAT."""
     path = Path(path)
     kind = plot_kind(path)
-    if kind is None:
+    if kind is None or kind == "coop":           # a COOP/COHP file has no BAND/DOSS partner
         return None
     if plot_kind(path, "band") and plot_kind(path, "dos"):
         return path                      # a phonon run's file holds both halves
@@ -770,3 +774,89 @@ def stage(path, dest, kind: str, domain: str = "auto", inside=None, run: int = -
         if sib.is_file() and inside(sib) and not (dest / name).exists():
             shutil.copy2(sib, dest / name)
     return dest / path.name
+
+
+# ------------------------------------------------------------------ COOP/COHP (bonding populations)
+def read_coop(path, deck_text: Optional[str] = None, db=None) -> Dict[str, Any]:
+    """A COOP/COHP run's fort.25 (``<job>.f25``) as curves against E - E_F: the one reader of the GUI,
+    ``mace plotting --coop`` and the extractor.
+
+    Measured on HPCC (CRYSTAL23): per keyword (COOP, then COHP) one block per interaction and a last
+    block of the total DOS, all alpha blocks then all beta blocks; the beta blocks are written negated
+    and are given back here with their own sign. Energies: EMAX + i DK (hartree, absolute). Returns
+    {"energy_ev": [...], "fermi_ev", "spin": bool, "labels": [...], "quantities": {"COOP"|"COHP":
+    {"alpha": [[...] per interaction], "beta": [...] or None, "dos_alpha": [...], "dos_beta": [...] or
+    None}}, "units": {...}}. COOP is per eV (1/eV), COHP has no unit (H S-weighted DOS), the DOS is
+    states/eV. The interaction names are the ones MACE wrote after each NB list of the deck
+    (``<job>.d3`` beside the file, or ``deck_text``); "1", "2", ... otherwise. A file that is not there is
+    read from the arrays materials.db stored at extraction (``db``: its path, None: the one beside or above
+    the file, "none": no database; ``mace.database.arrays.stored_coop``), the same data bit for bit."""
+    from mace.constants import HARTREE_TO_EV
+    path = Path(path)
+    if not path.exists():
+        from mace.database import arrays
+        stored = arrays.stored_coop(path, db)
+        if stored is None:
+            raise F25Error(f"{path.name} is not here, and no database holds its COOP/COHP curves")
+        return stored
+    blocks = read_blocks(path, kinds=COOP_KINDS, fermi=False)
+    if not blocks:
+        raise F25Error(f"{path.name} holds no COOP or COHP block")
+    if deck_text is None:
+        deck = path.with_name(_stem(path) + ".d3")
+        try:
+            deck_text = deck.read_text(errors="replace") if deck.is_file() else None
+        except OSError:
+            deck_text = None
+    from mace.codes.crystal import d3_coop
+    names = d3_coop.deck_labels(deck_text) if deck_text else {}
+    out: Dict[str, Any] = {"quantities": {}, "units": {"COOP": "1/eV", "COHP": "", "DOS": "states/eV"}}
+    energy = None
+    for kind in COOP_KINDS:
+        bs = [b for b in blocks if b.kind == kind]
+        if not bs:
+            continue
+        spin = any(b.open_shell for b in bs)
+        per_spin = len(bs) // 2 if spin else len(bs)
+        if per_spin < 1 or (spin and len(bs) % 2):
+            raise F25Error(f"{path.name}: {len(bs)} {kind} blocks do not split into the two spins")
+        ef = bs[0].ef
+        e = [bs[0].emax + i * bs[0].dk for i in range(bs[0].ncol)]
+        if energy is None:
+            energy = [(x - ef) * HARTREE_TO_EV for x in e]
+            out["fermi_ev"] = ef * HARTREE_TO_EV
+            out["spin"] = spin
+        scale = 1.0 / HARTREE_TO_EV if kind == "COOP" else 1.0
+        alpha = [[v * scale for v in b.values] for b in bs[:per_spin - 1]]
+        beta = [[-v * scale for v in b.values] for b in bs[per_spin:2 * per_spin - 1]] if spin else None
+        q = {"alpha": alpha, "beta": beta,
+             "dos_alpha": [v / HARTREE_TO_EV for v in bs[per_spin - 1].values],
+             "dos_beta": [-v / HARTREE_TO_EV for v in bs[2 * per_spin - 1].values] if spin else None}
+        out["quantities"][kind] = q
+        n = per_spin - 1
+        labels = names.get(kind) or []
+        out.setdefault("labels", labels[:n] + [str(k + 1) for k in range(len(labels), n)])
+    out["energy_ev"] = energy
+    return out
+
+
+
+# how a COOP/COHP quantity is drawn: its axis title (plot markup) and the sign of its curves (COHP is drawn
+# reversed, -COHP, so a bonding interaction is positive on both), with the sign convention said under the plot
+COOP_AXIS = {"COOP": "COOP (1/eV)", "COHP": "−COHP"}
+COOP_SIGN = {"COOP": 1.0, "COHP": -1.0}
+COOP_NOTE = {"COOP": "COOP > 0: bonding, COOP < 0: antibonding",
+             "COHP": "−COHP > 0: bonding, −COHP < 0: antibonding (COHP drawn with its sign reversed)"}
+
+
+def coop_curves(data: Dict[str, Any], kind: str) -> List[Dict[str, Any]]:
+    """The curves the GUI and ``mace plotting`` draw of ``read_coop``'s data: per interaction its label and
+    the spin-up and spin-down curve (None for a closed-shell run), each signed as drawn (COOP_SIGN), with no
+    mirroring: both spins keep their own sign."""
+    q = data["quantities"][kind.upper()]
+    sign = COOP_SIGN[kind.upper()]
+    out = []
+    for k, label in enumerate(data["labels"]):
+        out.append({"label": label, "up": [sign * v for v in q["alpha"][k]],
+                    "down": [sign * v for v in q["beta"][k]] if q.get("beta") else None})
+    return out

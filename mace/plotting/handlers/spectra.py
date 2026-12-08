@@ -26,6 +26,18 @@ _CONF_RE = re.compile(r"-conf\d+_")
 _IMAGE_FORMATS = {"png", "svg", "pdf"}
 
 
+def _read(f: str):
+    """The spectrum of ``f``: the file, or when it is gone, what materials.db stored for it at extraction
+    (mace plotting --db; mace.database.arrays)."""
+    if not Path(f).exists():
+        from mace.database import arrays
+        from mace.gui import results
+        got = arrays.stored_spectrum(f, results.ARRAY_DB)
+        if got is not None:
+            return got
+    return api.read_spectrum(f)
+
+
 def _resolve_formats(args) -> List[str]:
     """Map the shared --format to a matplotlib-capable format (html -> png)."""
     fmt = getattr(args, "format", None)
@@ -40,6 +52,33 @@ def _stem(path: str) -> str:
         if name.endswith(ext):
             return name[: -len(ext)]
     return name
+
+
+def _names(files: List[str], config: Dict[str, Any], output_dir: str, tail: str, formats) -> Dict[str, str]:
+    """Two spectra of one name drawn into the folder -o names are named apart (bandos_cli.figure_names, S-64;
+    an average is one figure of its material)."""
+    from .. import bandos_cli as BC
+    return BC.figure_names("spectrum", files, config, BC.named_folder(config, output_dir), formats[0], key=_stem,
+                           tail=tail, where=output_dir)
+
+
+def _keep(made: List[str], source: str, config: Dict[str, Any], output_dir: str) -> None:
+    from .. import bandos_cli as BC
+    BC.keep_record(made, Path(source).resolve(), BC.named_folder(config, output_dir))
+
+
+def _dry_run(files: List[str], config: Dict[str, Any], output_dir: str, tag: str, tail: str, formats):
+    """--dry-run: the figure of each average (--average) and of each spectrum drawn alone, none drawn
+    (bandos_cli.DryRun)."""
+    from .. import bandos_cli as BC
+    conf = [f for f in files if _CONF_RE.search(Path(f).name)]
+    individual = files
+    if config.get("average") and conf:
+        for material in sorted(api.group_files_by_material(sorted(set(conf)))):
+            print(f"Would write: {Path(output_dir) / f'{material}_{tag}_avg{tail}.{formats[0]}'}")
+        individual = [f for f in files if f not in conf]
+    _names(individual, config, output_dir, tail, formats)
+    raise BC.DryRun()
 
 
 # =============================================================================
@@ -70,7 +109,32 @@ def _ir_config_from_args(args) -> Dict[str, Any]:
     return cfg
 
 
+def _note(files):
+    """The note of a nonstationary FREQ (mace.workflow.status.plot_note) when the run of any of ``files`` (its .out
+    beside the SPEC.DAT, the GUI server's rule) is flagged; None otherwise."""
+    from mace.gui import results
+    from mace.gui.server import _spectrum_out
+    from mace.workflow.status import plot_note
+    for f in files:
+        out = _spectrum_out(Path(f))
+        note = plot_note(out, results.ARRAY_DB) if out is not None else None
+        if note:
+            return note
+    return None
+
+
+def _with_zero(note, data, kind, columns):
+    """The run's note and, when every intensity drawn (``columns`` of ``data``) is zero, spectra_api.ZERO_NOTE
+    (printed, and under the figure: the GUI's plot says it too)."""
+    zero = api.zero_note(data, kind, columns)
+    if zero:
+        print(f"    Note: {zero}")
+    return "; ".join(x for x in (note, zero) if x) or None
+
+
 def plot_ir_spectra(files: List[str], config: Dict[str, Any], output_dir: str = ".") -> List[str]:
+    if config.get("dry_run"):
+        _dry_run(files, config, output_dir, "IRSPEC", "_absorbance", config.get("formats") or ["png"])
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     out: List[str] = []
     ir_column = config.get("ir_column", 2)
@@ -92,22 +156,31 @@ def plot_ir_spectra(files: List[str], config: Dict[str, Any], output_dir: str = 
             avg, n = res
             prefix = str(Path(output_dir) / f"{material}_IRSPEC_avg")
             print(f"\n  IR (avg {n}): {material}")
+            note = _note(paths)
+            if note:
+                print(f"    Note: {note}")
             new = api.render_ir(avg, prefix, formats=formats, ir_column=ir_column,
-                                title_suffix=f" - {material} (avg {n})")
+                                title_suffix=f" - {material} (avg {n})", note=note)
             for p in new:
                 print(f"    Generated: {Path(p).name}")
             out += new
         individual = nonconf
 
+    renamed = _names(individual, config, output_dir, "_absorbance", formats)
     for f in individual:
         print(f"\n  IR: {Path(f).name}")
-        new = api.render_ir(api.read_spectrum(f), str(Path(output_dir) / _stem(f)),
-                            formats=formats, ir_column=ir_column)
+        note = _note([f])
+        if note:
+            print(f"    Note: {note}")
+        data = _read(f)
+        note = _with_zero(note, data, "ir", [ir_column])
+        new = api.render_ir(data, str(Path(output_dir) / (renamed.get(str(Path(f).resolve())) or _stem(f))),
+                            formats=formats, ir_column=ir_column, note=note)
         if not new:
-            print(f"    Skipped (needs > {ir_column} columns).")
-            outcome.failed(Path(f).name, "too few columns")
+            outcome.failed(Path(f).name, f"too few columns (needs more than {ir_column})")
         for p in new:
             print(f"    Generated: {Path(p).name}")
+        _keep(new, f, config, output_dir)
         out += new
 
     return out
@@ -146,15 +219,18 @@ def _raman_config_from_args(args) -> Dict[str, Any]:
     cfg = configure_raman_spectra(interactive=False)
     cfg["average"] = bool(getattr(args, "average", False))
     cfg["raman_mode"] = getattr(args, "raman_mode", None) or "all"
+    cfg["title"] = getattr(args, "title", None)
     cfg["style"] = getattr(args, "style", None) or "default"
     cfg["formats"] = _resolve_formats(args)
     return cfg
 
 
 def plot_raman_spectra(files: List[str], config: Dict[str, Any], output_dir: str = ".") -> List[str]:
+    mode = config.get("raman_mode", "all")
+    if config.get("dry_run"):
+        _dry_run(files, config, output_dir, "RAMSPEC", f"_{mode}", config.get("formats") or ["png"])
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     out: List[str] = []
-    mode = config.get("raman_mode", "all")
     min_cols = api.RAMAN_MIN_COLS.get(mode, 10)
     formats = config.get("formats") or ["png"]
     api.use_style(config.get("style"))
@@ -173,22 +249,31 @@ def plot_raman_spectra(files: List[str], config: Dict[str, Any], output_dir: str
             avg, n = res
             prefix = str(Path(output_dir) / f"{material}_RAMSPEC_avg")
             print(f"\n  Raman (avg {n}, {mode}): {material}")
+            note = _note(paths)
+            if note:
+                print(f"    Note: {note}")
             new = api.render_raman(avg, prefix, mode=mode, formats=formats,
-                                   title_suffix=f" - {material} (avg {n})")
+                                   title_suffix=f" - {material} (avg {n})", note=note, title=config.get("title"))
             for p in new:
                 print(f"    Generated: {Path(p).name}")
             out += new
         individual = nonconf
 
+    renamed = _names(individual, config, output_dir, f"_{mode}", formats)
     for f in individual:
         print(f"\n  Raman ({mode}): {Path(f).name}")
-        new = api.render_raman(api.read_spectrum(f), str(Path(output_dir) / _stem(f)),
-                               mode=mode, formats=formats)
+        note = _note([f])
+        if note:
+            print(f"    Note: {note}")
+        data = _read(f)
+        note = _with_zero(note, data, "raman", {"total": [1], "par_perp": [1, 2, 3]}.get(mode, list(range(1, 10))))
+        new = api.render_raman(data, str(Path(output_dir) / (renamed.get(str(Path(f).resolve())) or _stem(f))),
+                               mode=mode, formats=formats, note=note, title=config.get("title"))
         if not new:
-            print(f"    Skipped (needs >= {min_cols} columns for mode '{mode}').")
-            outcome.failed(Path(f).name, "too few columns")
+            outcome.failed(Path(f).name, f"too few columns (needs {min_cols} for --raman-mode {mode})")
         for p in new:
             print(f"    Generated: {Path(p).name}")
+        _keep(new, f, config, output_dir)
         out += new
 
     return out

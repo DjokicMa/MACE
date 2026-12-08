@@ -86,13 +86,19 @@ class WorkflowProgress:
         }
         
         total_completion = 0.0
+        tracked = 0
         
         for material in materials:
             mat_id = material['material_id']
             progress = self._track_material_progress(mat_id, sequence)
             results['materials'][mat_id] = progress
             
-            # Update summary
+            # Update summary (a material with runs of other codes only is
+            # not in a CRYSTAL workflow: counted apart, not averaged)
+            if progress['status'] == 'not_tracked':
+                results['summary']['not_tracked'] = results['summary'].get('not_tracked', 0) + 1
+                continue
+            tracked += 1
             total_completion += progress['completion_percentage']
             
             if progress['status'] == 'completed':
@@ -105,13 +111,20 @@ class WorkflowProgress:
                 results['summary']['failed'] += 1
                 
         # Calculate average completion
-        if materials:
-            results['summary']['average_completion'] = total_completion / len(materials)
+        if tracked:
+            results['summary']['average_completion'] = total_completion / tracked
             
         # Add workflow insights
         self._add_workflow_insights(results)
         
         return results
+        
+    @staticmethod
+    def _code_label() -> str:
+        """The prose name of the code the workflow templates are made for."""
+        from mace import codes
+        from mace.core.run import DEFAULT_CODE
+        return codes.entry(DEFAULT_CODE).label
         
     def _load_planned_sequence(self) -> Tuple[Optional[str], Optional[List[str]]]:
         """Best-effort load of the saved workflow plan's sequence.
@@ -163,8 +176,23 @@ class WorkflowProgress:
         # Get all calculations for this material (real schema: calc_id /
         # calc_type / slurm_job_id — this module used to call a phantom
         # 'get_calculations_for_material' and read a 'calculation_type'
-        # column that never existed, so it crashed with AttributeError)
-        calculations = self.db.get_material_calculations(material_id)
+        # column that never existed, so it crashed with AttributeError);
+        # its runs, not its machine-learned pre-screens
+        from mace.core.screen_rows import runs
+        from mace import codes
+        from mace.core.run import DEFAULT_CODE
+        every_run = runs(self.db.get_material_calculations(material_id))
+        # the templates are CRYSTAL's: a step counts only that code's runs
+        calculations = [c for c in every_run if codes.code_or_default(c.get('code')) == DEFAULT_CODE]
+        # each run's time is its own stored figure (wall_time_s, the one the
+        # Database shows), not the dates the queue wrote
+        wall = {}
+        for p in self.db.get_material_properties(material_id):
+            if p.get('property_name') == 'wall_time_s' and p.get('calc_id'):
+                try:
+                    wall[p['calc_id']] = float(p['property_value'])
+                except (TypeError, ValueError):
+                    pass
 
         # Group by calculation type
         calc_by_type = defaultdict(list)
@@ -212,15 +240,9 @@ class WorkflowProgress:
                     step_info['status'] = 'completed'
                     completed_count += 1
                     
-                    # Calculate runtime
-                    if step_info['started_at'] and step_info['completed_at']:
-                        try:
-                            start = datetime.fromisoformat(step_info['started_at'])
-                            end = datetime.fromisoformat(step_info['completed_at'])
-                            runtime = end - start
-                            step_info['runtime_hours'] = runtime.total_seconds() / 3600
-                        except:
-                            pass
+                    # The run's own time (None without one)
+                    if step_info['calculation_id'] in wall:
+                        step_info['runtime_hours'] = wall[step_info['calculation_id']] / 3600
                             
                 elif status in ['running', 'submitted', 'pending']:
                     step_info['status'] = 'running'
@@ -248,10 +270,14 @@ class WorkflowProgress:
         completion = (completed_count / len(sequence)) * 100 if sequence else 0
         
         # Determine overall status
-        if completed_count == len(sequence):
+        if every_run and not calculations:
+            overall_status = 'not_tracked'      # runs of other codes only
+        elif completed_count == len(sequence):
             overall_status = 'completed'
         elif completed_count == 0 and not current_step:
             overall_status = 'not_started'
+        elif overall_status == 'not_started':
+            overall_status = 'in_progress'      # some steps done, none running
             
         return {
             'material_id': material_id,
@@ -271,16 +297,20 @@ class WorkflowProgress:
         # Identify bottlenecks
         step_times = defaultdict(list)
         step_failures = defaultdict(int)
+        untimed = False
         
         for mat_progress in results['materials'].values():
             for step in mat_progress['workflow_steps']:
-                if step['runtime_hours']:
-                    step_times[step['type']].append(step['runtime_hours'])
+                if step['status'] == 'completed':
+                    if step['runtime_hours'] is None:
+                        untimed = True
+                    else:
+                        step_times[step['type']].append(step['runtime_hours'])
                 if step['status'] == 'failed':
                     step_failures[step['type']] += 1
                     
-        # Find slowest steps
-        if step_times:
+        # Find slowest steps (only when every completed run has its time)
+        if step_times and not untimed:
             avg_times = {
                 step: sum(times) / len(times) 
                 for step, times in step_times.items()
@@ -378,11 +408,14 @@ class WorkflowProgress:
         lines.append(f"In progress: {summary['in_progress']}")
         lines.append(f"Not started: {summary['not_started']}")
         lines.append(f"Failed: {summary['failed']}")
+        not_tracked = summary.get('not_tracked', 0)
+        if not_tracked:
+            lines.append(f"Other codes only: {not_tracked} ({self._code_label()} workflows only)")
         lines.append(f"Average completion: {summary['average_completion']:.1f}%")
         lines.append("")
         
         # Progress visualization
-        if summary['total_materials'] > 0:
+        if summary['total_materials'] > not_tracked:
             lines.append("=== Progress Distribution ===")
             
             # Create histogram
@@ -390,6 +423,8 @@ class WorkflowProgress:
             bin_counts = [0] * (len(bins) - 1)
             
             for mat_progress in results['materials'].values():
+                if mat_progress['status'] == 'not_tracked':
+                    continue
                 pct = mat_progress['completion_percentage']
                 for i in range(len(bins) - 1):
                     if bins[i] <= pct < bins[i+1] or (i == len(bins) - 2 and pct == 100):
@@ -399,7 +434,7 @@ class WorkflowProgress:
             for i in range(len(bins) - 1):
                 label = f"{bins[i]:3d}-{bins[i+1]:3d}%"
                 count = bin_counts[i]
-                bar = "█" * int(count * 30 / max(summary['total_materials'], 1))
+                bar = "█" * int(count * 30 / max(summary['total_materials'] - not_tracked, 1))
                 lines.append(f"{label}: {bar} {count}")
                 
             lines.append("")
@@ -429,6 +464,9 @@ class WorkflowProgress:
                     'not_started': '·'
                 }.get(progress['status'], '?')
                 
+                if progress['status'] == 'not_tracked':
+                    lines.append(f"\n{mat_id}: {self._code_label()} workflows only (its runs are of other codes)")
+                    continue
                 lines.append(f"\n{mat_id} [{status_symbol}] {progress['completion_percentage']:.0f}% complete")
                 
                 # Show step details

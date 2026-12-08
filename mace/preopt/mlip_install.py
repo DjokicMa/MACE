@@ -274,6 +274,21 @@ def quota_check(path: Path, add_mb: float, add_files: int,
     return out
 
 
+def quota_lines(path: Path, add_mb: float, add_files: Optional[int],
+                runner: Optional[Callable[[], Optional[str]]] = None) -> List[str]:
+    """A setup plan's quota lines, shown whether or not the install comes near a limit: the space and file use against
+    the quota of the file system ``path`` is on and what the setup adds (``add_files`` None: no file count is known),
+    or that no quota could be read there; then ``quota_check``'s warnings near a limit, each its own line."""
+    add = f"{add_mb:,g} MB" + (f" and {add_files:,} files" if add_files is not None else "")
+    q = quota_check(path, add_mb, add_files or 0, runner=runner)
+    if not q["available"]:
+        return [f"No quota could be read for {_existing_ancestor(path)}: this setup adds about {add}."]
+    space = (f"{q['used_gb']:.1f} of {q['quota_gb']:.1f} GB" if q["quota_gb"] else f"{q['used_gb']:.1f} GB (no limit)")
+    files = (f"{q['files']:,} of {q['files_quota']:,} files" if q["files_quota"] else f"{q['files']:,} files (no limit)")
+    return [f"Your quota on {q['filesystem']}: {space} and {files} used; this setup adds about {add}."] \
+        + ["Warning: " + w for w in q["warnings"]]
+
+
 # ----------------------------------------------------------------------------- the plan
 
 def estimate(backends, gpu: bool) -> Tuple[int, int]:

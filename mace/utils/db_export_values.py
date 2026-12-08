@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, Optional, Sequence
 
-from mace.utils.property_keys import BLOB_KEYS, canonical, normalize_rows
+from mace.utils.property_keys import canonical
 
 # Large structure fields an export leaves out (ExportFormatter's list)
 STRUCTURE_FIELDS = ('structure_json', 'structure_ase', 'atomic_positions',
@@ -19,52 +19,79 @@ STRUCTURE_FIELDS = ('structure_json', 'structure_ase', 'atomic_positions',
                     'initial_initial_atoms_count', 'final_final_atoms_count',
                     'final_final_atomic_position_axes')
 
-_CHUNK = 500
+#: the column of a materials export that names the method its values are from
+METHOD_COLUMN = 'method'
+
+def _selected(conn, material_ids: Iterable[str], names: Optional[Sequence[str]] = None):
+    """The rule's cells (mace.properties.select) of ``names`` for each material, with its method, in one read; then
+    the export columns that hold a Key result family's cell, the value the Database view shows, where the family gives
+    one for the material (F456-213, RF456-R1-7, ruling 14a: the export follows the view; the table is
+    ``mace.properties.rows.view_columns``): ``band_gap`` and ``direct_band_gap`` are the view's Band gap and Direct gap
+    (a BAND or DOSS run's), not the stored keys of an OPT or SP run's last SCF; ``fermi_energy_au`` the SP's or OPT's
+    the view shows. ``names`` limits the columns (None: every stored key, and every such column)."""
+    from mace.properties import select
+    ids = list(dict.fromkeys(material_ids))
+    if not ids:
+        return {}
+    fam = select.families()
+    table = select.view_columns()
+    if names is None:
+        wanted = select.stored_names(conn, ids)
+        cols = list(table)
+    else:
+        # a name renamed in 1.1.6 is asked for and written under its
+        # current name (property_keys); a Key result family by its own
+        wanted = list(dict.fromkeys(n if n in fam else canonical(n) for n in names))
+        asked = {canonical(n) for n in names}
+        cols = [c for c in table if c in asked]
+    extra = [f for f in dict.fromkeys(table[c][0] for c in cols) if f not in wanted]   # read for the columns only
+    got = select.material_values(conn, wanted + extra, ids, with_method=True)
+    for entry in got.values():
+        shown = {f: entry[f] for f in dict.fromkeys(table[c][0] for c in cols) if f in entry}
+        for f in extra:
+            entry.pop(f, None)
+        for c in cols:
+            cell = select.view_cell(c, shown)
+            if cell is not None:
+                entry[c] = cell
+    return got
 
 
 def property_values(conn, material_ids: Iterable[str],
                     names: Optional[Sequence[str]] = None) -> Dict[str, Dict[str, object]]:
     """{material_id: {property_name: value}} for ``material_ids`` from any
-    sqlite3 connection. The value is property_value, or property_value_text
-    when the number is NULL (a text property such as
-    electronic_classification). Where several rows give one name (one per
-    calculation), the last in (category, name, row id) order is the value,
-    the same in every export. ``names`` limits the properties (None: all)."""
-    ids = list(material_ids)
+    sqlite3 connection, each value the one the Database view shows for the
+    material (mace.properties.select: a finished run of its primary method,
+    in its cell, by the order of calculation types): property_value, or
+    property_value_text when the number is NULL (a text property such as
+    electronic_classification). A name no run of the primary method stores
+    is left out (an empty cell). ``names`` limits the properties (None: every
+    stored key of the materials, without the large JSON values; a Key result
+    family such as ``gap`` by its name; a stored key of a family as the
+    export writes it, ``_selected``)."""
+    from mace.properties import select
     out: Dict[str, Dict[str, object]] = {}
-    # a name renamed in 1.1.6 is asked for and written under its current
-    # name; an old database's rows are read under it too (property_keys)
-    wanted = {canonical(n) for n in names} if names is not None else None
-    for k in range(0, len(ids), _CHUNK):
-        part = ids[k:k + _CHUNK]
-        cur = conn.execute(
-            "SELECT material_id, calc_id, property_name, property_value, property_value_text FROM properties "
-            f"WHERE material_id IN ({','.join('?' * len(part))}) "
-            "ORDER BY material_id, property_category, property_name, property_id", part)
-        cols = [d[0] for d in cur.description]
-        rows = [dict(zip(cols, row)) for row in cur]
-        # the large JSON values (property_blobs, 1.1.6) only when asked for
-        # by name: a neighbor table is no spreadsheet cell
-        blob_names = sorted(wanted & BLOB_KEYS) if wanted else []
-        if blob_names and conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'property_blobs'").fetchone():
-            cur = conn.execute(
-                "SELECT material_id, calc_id, property_name, NULL AS property_value, property_value_text "
-                f"FROM property_blobs WHERE material_id IN ({','.join('?' * len(part))}) "
-                f"AND property_name IN ({','.join('?' * len(blob_names))}) "
-                "ORDER BY material_id, property_category, property_name, blob_id", [*part, *blob_names])
-            rows += [dict(zip(cols, row)) for row in cur]
-        for r in normalize_rows(rows):
-            name, value, text = r['property_name'], r['property_value'], r['property_value_text']
-            if wanted is not None and name not in wanted:
-                continue
-            out.setdefault(r['material_id'], {})[name] = text if value is None and text else value
+    for mid, entry in _selected(conn, material_ids, names).items():
+        cells = select.values(entry)
+        if cells:
+            out[mid] = {name: cell['value'] for name, cell in cells.items()}
     return out
 
 
 def add_property_values(conn, records, names: Optional[Sequence[str]] = None) -> None:
-    """Add each record's property values (property_values) to the materials
-    rows ``records`` in place: what both exports do before writing."""
-    values = property_values(conn, [r['material_id'] for r in records], names)
+    """Add each record's property values (property_values) and the method
+    they are from (METHOD_COLUMN) to the materials rows ``records`` in place:
+    what both exports do before writing."""
+    from mace.properties import select
+    ids = [r['material_id'] for r in records]
+    got = _selected(conn, ids, names)
     for r in records:
-        r.update(values.get(r['material_id'], {}))
+        entry = got.get(r['material_id'], {})
+        cells = select.values(entry)
+        # a value stored on the material itself (no run stores its key) is the material's record's, not the method's
+        loose = [name for name, cell in cells.items() if cell.get('cell') == 'material']
+        source = [select.method_of(entry)] if len(loose) < len(cells) or not cells else []
+        if loose:
+            source.append(f"{', '.join(loose)}: the material's own record")
+        r[METHOD_COLUMN] = '; '.join(s for s in source if s) or None
+        r.update({name: cell['value'] for name, cell in cells.items()})

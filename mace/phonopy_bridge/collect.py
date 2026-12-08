@@ -111,6 +111,16 @@ def geometry_mismatch(out_text: str, cell, tol: float = GEOMETRY_TOLERANCE) -> O
     return None
 
 
+def scf_problem(out_text: str) -> Optional[str]:
+    """The problem text when the output's last SCF did not converge, else None (B7: the phonopy
+    bridge's one SCF-converged rule is parent.scf_converged)."""
+    if P.scf_converged(out_text):
+        return None
+    if "SCF ENDED" not in out_text:
+        return "no 'SCF ENDED' line (still running, or failed)"
+    return "SCF did not converge (the last 'SCF ENDED' line reports no convergence)"
+
+
 def check_outputs(outdir: Path, names: Sequence[str], cells) -> List[OutputCheck]:
     results = []
     n_super = len(cells[0].numbers) if len(cells) else 0
@@ -124,8 +134,9 @@ def check_outputs(outdir: Path, names: Sequence[str], cells) -> List[OutputCheck
         text = out.read_text(errors="replace")
         if not P.normal_termination(text):
             r.problems.append("did not terminate normally")
-        if "SCF ENDED - CONVERGENCE ON ENERGY" not in text:
-            r.problems.append("SCF did not converge (no 'SCF ENDED - CONVERGENCE ON ENERGY')")
+        why_scf = scf_problem(text)
+        if why_scf:
+            r.problems.append(why_scf)
         rows = force_rows(text)
         if rows != n_super:
             msg = f"force block has {rows} rows, expected {n_super}"
@@ -167,13 +178,13 @@ def parse_band(spec: str) -> List[List[List[float]]]:
 def auto_band(cell) -> Tuple[List[List[List[float]]], List[str]]:
     """SeeK-path's path for the phonopy unit cell (= CRYSTAL's primitive cell),
     with its points rewritten in that cell's reciprocal basis."""
-    import sys
-    cd3 = str(Path(__file__).resolve().parents[2] / "Crystal_d3")
-    if cd3 not in sys.path:
-        sys.path.insert(0, cd3)
+
+
+
+
     with contextlib.redirect_stdout(io.StringIO()):
         import seekpath  # noqa: F401  (ImportError reaches the caller)
-        import seekpath_interface as spi
+        from mace.codes.crystal.d3 import seekpath_interface as spi
         res = spi.get_seekpath_bandpath(np.array(cell.cell), np.array(cell.scaled_positions),
                                         list(cell.numbers))
         res = spi.to_crystal_basis(res, np.array(cell.cell), np.array(cell.scaled_positions),
@@ -310,7 +321,8 @@ def collect(outdir: Path, check_only: bool = False, band: Optional[str] = "auto"
         result.min_frequency = min(mins) if mins else None
         phonon.run_total_dos()
         phonon.write_total_dos(filename="total_dos.dat")
-        phonon.run_thermal_properties(t_min=tmin, t_max=tmax, t_step=tstep)
+        phonon.run_thermal_properties(t_min=tmin, t_max=tmax, t_step=tstep,
+                                      **gamma_acoustic_excluded(phonon))
         phonon.write_yaml_thermal_properties(filename="thermal_properties.yaml")
         result.files += ["total_dos.dat", "thermal_properties.yaml"]
 
@@ -325,6 +337,27 @@ def collect(outdir: Path, check_only: bool = False, band: Optional[str] = "auto"
             plt.close("all")
             result.files.append("band_dos.pdf")
     return result
+
+
+def gamma_acoustic_excluded(phonon) -> dict:
+    """run_thermal_properties arguments that leave the three acoustic modes at Gamma out.
+
+    They are zero by the acoustic sum rule; computed, they are noise of about 1e-7 THz
+    whose signs follow the CPU's rounding, and phonopy sums every mode above its cutoff
+    (zero by default), so a positive one would add R/N_q to Cv and kT ln(h nu/kT)/N_q
+    to the free energy on one machine and not on another (F456-223). phonopy's own
+    exclude_gamma_acoustic does this; a phonopy without it gets a cutoff at the largest
+    |f| of the three (the modes at Gamma with the smallest |f|, as phonopy picks them).
+    """
+    import inspect
+    if "exclude_gamma_acoustic" in inspect.signature(phonon.run_thermal_properties).parameters:
+        return {"exclude_gamma_acoustic": True}
+    mesh = phonon.mesh
+    gamma = np.flatnonzero(np.linalg.norm(np.asarray(mesh.qpoints), axis=1) < 1e-12)
+    if not len(gamma):
+        return {}
+    acoustic = np.sort(np.abs(np.asarray(mesh.frequencies)[gamma[0]]))[:3]
+    return {"cutoff_frequency": float(acoustic.max())}
 
 
 def _mesh_arg(mesh):

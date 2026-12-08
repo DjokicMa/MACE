@@ -20,6 +20,8 @@ import os
 import sys
 from typing import List, Optional
 
+from mace.utils import helpfmt
+
 HEADER = "ML potentials are third-party models, unrelated to this MACE tool."
 
 SETUP_TEXT = """\
@@ -83,19 +85,23 @@ mace mlip fetch meta-uma-s-1p1.
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="mace mlip", description=HEADER, allow_abbrev=False)
+    p = argparse.ArgumentParser(prog="mace mlip", description=HEADER, allow_abbrev=False,
+                                formatter_class=helpfmt.MaceHelpFormatter)
     sub = p.add_subparsers(dest="cmd")
-    ls = sub.add_parser("list", help="the models, their licenses and whether they are ready")
-    ls.add_argument("--json", action="store_true")
+    ls = sub.add_parser("list", help="the models, their licenses and whether they are ready",
+                        formatter_class=helpfmt.MaceHelpFormatter)
+    ls.add_argument("--json", action="store_true", help="print the models as JSON")
     ls.add_argument("--recheck", action="store_true", help="probe the ML environment again (skip the cache)")
     ls.add_argument("--all", action="store_true", help="also the models of mace calc (MACE-MP-0b3, ORB-v3, MatterSim, "
                                                      "UMA, OrbMol-v2) and the academic-only ones")
     ls.add_argument("--academic", action="store_true", help="also the academic-only models (MACE-OFF; opt-in)")
-    st = sub.add_parser("setup", help="print how to make an ML environment, or record one")
+    st = sub.add_parser("setup", help="print how to make an ML environment, or record one",
+                        formatter_class=helpfmt.MaceHelpFormatter)
     st.add_argument("--python", metavar="PATH", help="the ML environment's interpreter to record")
     st.add_argument("--env", default="default", metavar="NAME",
                     help="the environment it is (default; fairchem for UMA, whose pins conflict with mace-torch)")
-    it = sub.add_parser("install", help="make the ML environment: a venv, CPU torch, the pinned packages, recorded")
+    it = sub.add_parser("install", help="make the ML environment: a venv, CPU torch, the pinned packages, recorded",
+                        formatter_class=helpfmt.MaceHelpFormatter)
     it.add_argument("--dir", metavar="DIR", help="where (default: $XDG_DATA_HOME/mace-tool/mlip/venv)")
     it.add_argument("--backend", default="mace-torch", metavar="LIST",
                     help="comma-separated packages: mace-torch (default), chgnet, orb-models, mattersim")
@@ -109,8 +115,9 @@ def _parser() -> argparse.ArgumentParser:
     it.add_argument("--accept-academic-license", action="store_true",
                     help="with --fetch of an academic-only model: acknowledge academic, non-commercial use")
     it.add_argument("--dry-run", action="store_true", help="show the plan and the equivalent commands; change nothing")
-    ft = sub.add_parser("fetch", help="download a model's weights (after showing the license)")
-    ft.add_argument("id")
+    ft = sub.add_parser("fetch", help="download a model's weights (after showing the license)",
+                        formatter_class=helpfmt.MaceHelpFormatter)
+    ft.add_argument("id", metavar="ID", help="the model's id (mace mlip list --all names them)")
     ft.add_argument("--yes", action="store_true", help="accept the license and download without asking")
     ft.add_argument("--dir", metavar="DIR", help="store the weights here (then export MACE_MLIP_DIR=DIR)")
     ft.add_argument("--accept-academic-license", action="store_true",
@@ -141,11 +148,15 @@ def cmd_list(args) -> int:
         print(json.dumps({"note": HEADER, "python": py, "python_source": source,
                           "default_env_dir": str(detect.default_env_dir()), "models": rows}, indent=2))
         return 0
-    print(HEADER)
-    print()
-    print(f"ML environment: {py} ({source})" if py else
-          f"ML environment: none (MACE looks in {detect.default_env_dir()}; `mace mlip setup` prints how)")
-    print()
+    from mace.utils import ui
+
+    def say(line: str = "", indent: int = 2) -> None:
+        print(ui.wrap(line, indent=indent))           # wrapped on a terminal; piped output is as it was
+    say(HEADER)
+    say()
+    say(f"ML environment: {py} ({source})" if py else
+        f"ML environment: none (MACE looks in {detect.default_env_dir()}; `mace mlip setup` prints how)")
+    say()
     for r in rows:
         mark = " (default)" if r["default"] else " (fallback)" if r["fallback"] else ""
         if r["scopes"] == ["calc"]:
@@ -155,11 +166,11 @@ def cmd_list(args) -> int:
         if r["gated"]:
             mark += " [gated: your own Hugging Face access]"
         size = f"{r['size_mb']:.0f} MB weights" if r["size_mb"] else "weights in the package"
-        print(f"  mlip:{r['id']}{mark}")
-        print(f"      {r['label']}; code {r['code_license']}, weights {r['weights_license']}; {size}")
-        print(f"      status: {r['status']}" + (f" - {r['reason']}" if r["reason"] else ""))
-        if r["hint"]:
-            print(f"      next: {r['hint']}")
+        say(f"  mlip:{r['id']}{mark}")
+        say(f"      {r['label']}; code {r['code_license']}, weights {r['weights_license']}; {size}")
+        say(f"      status: {detect.status_words(r['status'])}" + (f" - {r['reason']}" if r["reason"] else ""))
+        for i, line in enumerate(detect.next_lines(r["hint"], " " * 6)):
+            say(line, indent=6 if i == 0 else 0)      # a wrapped step goes on under its first word
     return 0
 
 

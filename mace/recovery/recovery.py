@@ -16,6 +16,8 @@ Key Features:
 Author: Based on implementation plan for material tracking system
 """
 
+import contextlib
+import io
 import os
 import sys
 import yaml
@@ -36,6 +38,7 @@ try:
     from mace.workflow.context import get_current_context
     from mace.recovery.detector import CrystalErrorDetector
     from mace.recovery import opt_geometry, opt_restart, slurm_limits
+    from mace.core.run import DEFAULT_CODE, code_of
 except ImportError as e:
     print(f"Error importing required modules: {e}")
     print(f"Make sure all required Python files are in the same directory as {__file__}")
@@ -56,6 +59,20 @@ ERROR_TYPE_ALIASES = {
 def canonical_error_type(error_type: str) -> str:
     """Normalize an error type to the recovery-config key naming."""
     return ERROR_TYPE_ALIASES.get(error_type, error_type)
+
+
+def in_job_callback() -> bool:
+    """True in a job's callback: the queue manager run by the job script's last line (``manager.py
+    --callback-mode ...``), whose output goes to the job's output file."""
+    return "--callback-mode" in sys.argv[1:]
+
+
+def log(text: str) -> None:
+    """One of the engine's log lines ("Attempting recovery for ...", "Applying ... fix for ..."): printed in a
+    job's callback, where it goes to the job's output file; an interactive command (mace recover, its dry run,
+    --prepare-only) prints its own lines instead."""
+    if in_job_callback():
+        print(text)
 
 
 def _same_numbers(a: str, b: str, tol: float = 1e-6) -> bool:
@@ -232,19 +249,24 @@ class ErrorRecoveryEngine:
     and integrates with existing error detection and fixing scripts.
     """
     
-    def __init__(self, db_path: str = "materials.db", config_path: Optional[str] = None):
+    def __init__(self, db_path: str = "materials.db", config_path: Optional[str] = None, existing: bool = False):
         # Check for active workflow context
         ctx = get_current_context()
         if ctx:
             # Use contextual database which automatically uses workflow-specific paths
             self.db = ContextualMaterialDatabase(db_path=db_path if db_path != "materials.db" else None)
             print(f"Using workflow context: {ctx.workflow_id}")
+        elif existing:
+            # `mace recover --action stats`: the database must exist (FileNotFoundError, nothing created)
+            self.db = MaterialDatabase.open_existing(db_path)
         else:
             # Initialize traditional database connection
             self.db = MaterialDatabase(db_path)
             
         self.explicit_config_path = Path(config_path) if config_path else None
         self.config_path = resolve_recovery_config_path(config_path)
+        # another code's caps and values (``codes:`` of the user's file; never part of self.config)
+        self.code_overrides = {}
         self.config = self.load_recovery_config()
         self.error_detector = CrystalErrorDetector(db_path=db_path)
         self.lock = threading.RLock()
@@ -344,15 +366,21 @@ class ErrorRecoveryEngine:
             print(f"Error loading recovery config {self.config_path}: {e}")
             print("Using default configuration")
             return default_config
+        if "codes" in user_config:
+            from mace.recovery import code_recovery
+            user_config = dict(user_config)
+            self.code_overrides = code_recovery.read_overrides(user_config.pop("codes"), self.config_path)
         return merge_recovery_config(default_config, user_config,
                                      known_handlers=self.known_handlers(),
                                      source=self.config_path)
 
     @classmethod
     def known_handlers(cls) -> set:
-        """Names a recovery configuration may give as `handler`."""
-        return {name for name in dir(cls)
-                if name.endswith('_handler') and callable(getattr(cls, name))}
+        """Names a recovery configuration may give as `handler`: CRYSTAL's
+        handler names (mace.codes.crystal.recovery.handlers, which imports
+        no recovery engine and no code backend)."""
+        from mace.codes.crystal.recovery import handlers
+        return set(handlers.HANDLER_NAMES)
 
     def save_default_config(self):
         """Save the effective configuration to a file for user customization:
@@ -362,12 +390,13 @@ class ErrorRecoveryEngine:
             yaml.dump(self.config, f, default_flow_style=False, indent=2)
         print(f"Saved the recovery configuration to {target}")
         
-    def detect_and_recover_errors(self, max_recoveries: int = None) -> int:
+    def detect_and_recover_errors(self, max_recoveries: int = None, skip=None) -> int:
         """
         Main entry point - detect failed calculations and attempt recovery.
         
         Args:
             max_recoveries: Maximum number of recoveries to attempt in this run
+            skip: the ``run_mode`` values left out (``get_recoverable_calculations``)
             
         Returns:
             Number of recovery attempts made
@@ -376,7 +405,7 @@ class ErrorRecoveryEngine:
             max_recoveries = self.config["global_settings"].get("max_concurrent_recoveries", 10)
 
         # Get failed calculations that haven't exceeded retry limits
-        failed_calcs = self.get_recoverable_calculations()
+        failed_calcs = self.get_recoverable_calculations(skip)
         self.prepared = []
 
         recovery_count = 0
@@ -450,21 +479,38 @@ class ErrorRecoveryEngine:
         script = entry.get('fixed_job_script')
         where = entry.get('work_dir') or (str(Path(deck).parent) if deck else None)
         if script and not (deck and Path(script) == Path(deck).with_suffix('.sh')):
-            cmd = f"sbatch {shlex.quote(Path(script).name)}"
-            where = where or str(Path(script).parent)
+            # the site's scheduler: sbatch on SLURM as before, qsub on PBS, mace recover on the local queue
+            from mace.recovery.resubmit import queue_command
+            return queue_command(where or str(Path(script).parent), Path(script).name, dry_run=False)
         elif deck:
             cmd = f"mace submit {shlex.quote(Path(deck).name)}"
         else:
             return None
         return f"cd {shlex.quote(str(where))} && {cmd}" if where else cmd
         
-    def get_recoverable_calculations(self) -> List[Dict]:
-        """Get calculations that failed but can still be recovered."""
+    def get_recoverable_calculations(self, skip=None) -> List[Dict]:
+        """Get calculations that failed but can still be recovered. ``skip``: the ``run_mode`` values left
+        out, by default the sweep's (``resubmit.NOT_SUBMITTED``: a folder build's record and a `mace run`); the
+        hand-run ``mace recover --prepare-only`` passes ``resubmit.COMMAND_SKIPS`` (a folder build's record)."""
+        from mace.recovery.resubmit import NOT_SUBMITTED, _settings
+        skip = NOT_SUBMITTED if skip is None else skip
         failed_calcs = self.db.get_calculations_by_status('failed')
         recoverable = []
         
         for calc in failed_calcs:
             calc_id = calc['calc_id']
+            if _settings(calc).get('run_mode') in skip:
+                continue        # a folder build's record (and, for the sweep, a `mace run`): not MACE's job
+            if code_of(calc) != DEFAULT_CODE:
+                # another code's row: its own table and caps (mace.recovery.code_recovery)
+                from mace.recovery import code_recovery
+                handler, _cap, _options, _spent, stop = code_recovery.decide(self, calc)
+                if stop is None:
+                    recoverable.append(calc)
+                elif handler is not None:
+                    # the class has a recovery whose limit is reached: say so (a class without one is left out)
+                    print(f"  {calc_id}: no automatic recovery: {stop}")
+                continue
             error_type = canonical_error_type(calc.get('error_type', 'unknown'))
 
             # Check if this error type is recoverable
@@ -509,10 +555,15 @@ class ErrorRecoveryEngine:
             None if recovery was skipped or failed. (Truthy on success / falsy
             otherwise, so existing ``if attempt_recovery(...)`` callers still work.)
         """
+        if code_of(calc) != DEFAULT_CODE:
+            # another code's row: its code's recovery table, never this file's handlers
+            from mace.recovery import code_recovery
+            return code_recovery.prepare(self, calc, create_record=create_record)
         calc_id = calc['calc_id']
         error_type = canonical_error_type(calc.get('error_type', 'unknown'))
+        self.last_stop = None
 
-        print(f"Attempting recovery for calculation {calc_id} (error: {error_type})")
+        log(f"Attempting recovery for calculation {calc_id} (error: {error_type})")
 
         # Get recovery configuration for this error type
         error_config = self.config["error_recovery"].get(error_type, {})
@@ -522,23 +573,39 @@ class ErrorRecoveryEngine:
             print(f"No handler configured for error type: {error_type}")
             return None
 
-        # Get the handler method
-        handler_method = getattr(self, handler_name, None)
-        if not handler_method:
-            print(f"Handler method not found: {handler_name}")
-            return None
-
+        import mace.codes
         try:
+            # Get the handler: the code's recovery_handlers() (CRYSTAL's map
+            # names this engine's own methods), looked up on every call; a code
+            # that cannot be loaded skips this calculation, not the whole run
+            try:
+                handler_method = mace.codes.get(getattr(self, "code", "crystal")).recovery_handlers().get(handler_name)
+            except (mace.codes.CodeUnavailable, mace.codes.UnknownCode) as e:
+                print(f"Recovery skipped for {calc_id}: {e}")
+                return None
+            if not handler_method:
+                print(f"Handler method not found: {handler_name}")
+                return None
+
             # Apply recovery fix. Handlers return either the fixed input Path
             # (back-compat) or a (fixed_input, fixed_job_script) tuple where the
             # job script carries bumped resources — normalize both shapes.
-            result = handler_method(calc, error_config)
+            # Its lines are printed as before and its last one is kept: why a
+            # fix that produced nothing stopped (last_stop, `mace recover`'s why)
+            said = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(said):
+                    result = handler_method(self, calc, error_config)
+            finally:
+                sys.stdout.write(said.getvalue())
             if isinstance(result, tuple):
                 fixed_input_file, fixed_job_script = result
             else:
                 fixed_input_file, fixed_job_script = result, None
 
             if not fixed_input_file:
+                last = [line.strip() for line in said.getvalue().splitlines() if line.strip()]
+                self.last_stop = "the fix produced nothing" + (f": {last[-1]}" if last else "")
                 print(f"Recovery handler failed to generate fixed input for {calc_id}")
                 return None
 
@@ -570,7 +637,7 @@ class ErrorRecoveryEngine:
         Returns:
             Path to fixed input file, or None if fix failed
         """
-        print(f"Applying fixk.py fix for SHRINK error in {calc['calc_id']}")
+        log(f"Applying fixk.py fix for SHRINK error in {calc['calc_id']}")
         
         # Get original input file
         original_input = Path(calc['input_file'])
@@ -636,7 +703,7 @@ class ErrorRecoveryEngine:
         Returns:
             Path to fixed input file, or None if fix failed
         """
-        print(f"Applying memory fix for {calc['calc_id']}")
+        log(f"Applying memory fix for {calc['calc_id']}")
 
         # Parse original job script to get current memory
         job_script = _resolve_job_script(calc)
@@ -723,7 +790,7 @@ class ErrorRecoveryEngine:
         Returns:
             Path to fixed input file, or None if fix failed
         """
-        print(f"Applying convergence fix for {calc['calc_id']}")
+        log(f"Applying convergence fix for {calc['calc_id']}")
         
         original_input = Path(calc['input_file'])
         if not original_input.exists():
@@ -876,7 +943,7 @@ class ErrorRecoveryEngine:
 
     def timeout_handler(self, calc: Dict, config: Dict) -> Optional[Path]:
         """Handler for timeout errors - increases walltime."""
-        print(f"Applying timeout fix for {calc['calc_id']}")
+        log(f"Applying timeout fix for {calc['calc_id']}")
         
         # Similar to memory_handler but adjusts walltime
         job_script = _resolve_job_script(calc)
@@ -905,7 +972,7 @@ class ErrorRecoveryEngine:
 
                 # Apply time factor, then cap at what the job's OWN queue
                 # allows, asked of SLURM live (7 days on the general
-                # partitions and mendoza_q, 14 on mendoza_q_long). The
+                # partitions and a buy-in partition, 14 on its long-job one). The
                 # configured max_walltime only applies when SLURM can't be
                 # asked. Never below the original walltime -- it already ran
                 # with it -- and never onto another partition or account.
@@ -1154,7 +1221,7 @@ class ErrorRecoveryEngine:
         The failed .out is kept as <JOB>.out.optabort<N>; the job script that
         ran is resubmitted as it is (same walltime).
         """
-        print(f"Starting a fresh optimization from the best point for {calc['calc_id']}")
+        log(f"Starting a fresh optimization from the best point for {calc['calc_id']}")
         input_file = Path(calc.get('input_file') or '')
         if not input_file.is_file():
             print(f"Input file not found: {input_file}")
@@ -1189,7 +1256,7 @@ class ErrorRecoveryEngine:
         it was as <JOB>.d12.orig (then .orig2, ...); the job script that ran
         is resubmitted as it is.
         """
-        print(f"Restarting the looping optimization of {calc['calc_id']} with a tighter TOLINTEG")
+        log(f"Restarting the looping optimization of {calc['calc_id']} with a tighter TOLINTEG")
         input_file = Path(calc.get('input_file') or '')
         if not input_file.is_file():
             print(f"Input file not found: {input_file}")
@@ -1224,7 +1291,7 @@ class ErrorRecoveryEngine:
 
     def cleanup_handler(self, calc: Dict, config: Dict) -> Optional[Path]:
         """Handler for disk space errors - cleans up scratch space."""
-        print(f"Applying cleanup fix for {calc['calc_id']}")
+        log(f"Applying cleanup fix for {calc['calc_id']}")
         
         # Clean up scratch space if enabled
         if config.get('cleanup_scratch', True):
@@ -1282,6 +1349,8 @@ class ErrorRecoveryEngine:
         # Generate new calculation ID (create_calculation takes `settings`,
         # a dict — the old settings_json= kwarg raised TypeError and killed
         # every recovery that produced a fixed input)
+        from mace.recovery.resubmit import _settings
+        kept = {'run_mode': 'submitted'} if _settings(original_calc).get('run_mode') == 'submitted' else {}
         recovery_calc_id = self.db.create_calculation(
             material_id=material_id,
             calc_type=calc_type,
@@ -1294,8 +1363,12 @@ class ErrorRecoveryEngine:
                 'recovery_strategy': recovery_config.get('handler'),
                 'recovery_timestamp': datetime.now().isoformat(),
                 'recovery_job_script': str(fixed_job_script) if fixed_job_script else None,
+                **kept,     # a recorded-only job's recovery stays recorded only (C3-819)
             }
         )
+        # the parent its deck's record names, now: an attempt killed again never reaches the build's lineage step
+        from mace.codes.next import store_deck_lineage
+        store_deck_lineage(self.db, recovery_calc_id, fixed_input_file)
         
         print(f"Created recovery calculation {recovery_calc_id} for {original_calc['calc_id']} "
               "(prepared, not submitted)")
@@ -1325,13 +1398,14 @@ class ErrorRecoveryEngine:
                 stats['failed_by_error_type'][error_type] = 0
             stats['failed_by_error_type'][error_type] += 1
         
-        # Get other status counts
-        stats['total_completed'] = len(self.db.get_calculations_by_status('completed'))
-        stats['total_running'] = len(self.db.get_calculations_by_status('running'))
-        stats['total_submitted'] = len(self.db.get_calculations_by_status('submitted'))
+        # Get other status counts (calculation runs, not machine-learned pre-screens)
+        from mace.core.screen_rows import runs
+        stats['total_completed'] = len(runs(self.db.get_calculations_by_status('completed')))
+        stats['total_running'] = len(runs(self.db.get_calculations_by_status('running')))
+        stats['total_submitted'] = len(runs(self.db.get_calculations_by_status('submitted')))
         
         # Now analyze recovery attempts
-        all_calcs = self.db.get_calculations_by_status()
+        all_calcs = runs(self.db.get_calculations_by_status())
         
         for calc in all_calcs:
             # `or '{}'` not a dict-default: the column is usually NULL, and
@@ -1363,8 +1437,9 @@ class ErrorRecoveryEngine:
 def main():
     """CLI interface for error recovery engine."""
     import argparse
-    
-    parser = argparse.ArgumentParser(description="CRYSTAL Error Recovery Engine")
+    from mace.utils import helpfmt
+
+    parser = helpfmt.parser("recover", "Recover failed calculations")
     parser.add_argument("--action", choices=['recover', 'stats', 'config'], 
                        default='recover', help="Action to perform")
     parser.add_argument("--config", default=None,
@@ -1373,6 +1448,7 @@ def main():
     parser.add_argument("--db", default=None,
                        help="Path to materials database (default: materials.db and the workflow "
                             "databases .mace_context_*/materials.db here, or with --dir in that folder)")
+    parser.add_argument("--db-path", dest="db", help=argparse.SUPPRESS)   # the spelling of mace database
     parser.add_argument("--max-recoveries", type=int, default=10,
                        help="Maximum number of calculations to resubmit in one run")
     parser.add_argument("--create-config", action="store_true",
@@ -1416,9 +1492,18 @@ def main():
         from mace.recovery.resubmit import run_recover
         sys.exit(run_recover(args))
 
-    # Initialize recovery engine
-    recovery_engine = ErrorRecoveryEngine(args.db or "materials.db", args.config)
-    
+    # Initialize recovery engine; --action stats only reads, so it creates no database (S-21)
+    db_path = args.db or "materials.db"
+    stats_only = args.action == 'stats' and not args.create_config
+    try:
+        recovery_engine = ErrorRecoveryEngine(db_path, args.config, existing=stats_only)
+    except FileNotFoundError:
+        if not stats_only or Path(db_path).is_file():
+            raise
+        print(f"mace recover: no {os.path.basename(db_path)} in {os.path.dirname(db_path) or 'this folder'}",
+              file=sys.stderr)
+        sys.exit(2)
+
     if args.create_config or args.action == 'config':
         recovery_engine.save_default_config()
         return
@@ -1431,14 +1516,23 @@ def main():
         print(f"Submitted: {stats['total_submitted']}")
         print(f"Failed: {stats['total_failed_calculations']}")
         
-        # Show failed calculations by error type
+        # Show failed calculations by error type, in readable words (a row not classified yet included)
+        from mace.recovery.failure_text import sentence
+        from mace.utils import ui
+
+        def in_words(counts):
+            out = {}
+            for error_type, n in counts.items():
+                words = sentence(error_type)
+                key = words[:1].upper() + words[1:]
+                out[key] = out.get(key, 0) + n
+            return out
+
         if stats['failed_by_error_type']:
             print("\n=== Failed Calculations by Error Type ===")
-            for error_type, count in sorted(stats['failed_by_error_type'].items(), 
-                                          key=lambda x: x[1], reverse=True):
-                # Make error types more readable
-                display_type = error_type.replace('_', ' ').title()
-                print(f"  {display_type}: {count}")
+            for display_type, count in sorted(in_words(stats['failed_by_error_type']).items(),
+                                              key=lambda x: (-x[1], x[0])):
+                print(ui.wrap(f"  {display_type}: {count}"))
         else:
             print("\nNo failed calculations found.")
         
@@ -1451,10 +1545,15 @@ def main():
             
             if stats['recovery_breakdown']:
                 print("\nRecovery success by error type:")
-                for error_type, data in sorted(stats['recovery_breakdown'].items()):
+                merged = {}
+                for error_type, data in stats['recovery_breakdown'].items():
+                    words = sentence(error_type)
+                    m = merged.setdefault(words[:1].upper() + words[1:], {'attempts': 0, 'successes': 0})
+                    m['attempts'] += data['attempts']
+                    m['successes'] += data['successes']
+                for display_type, data in sorted(merged.items()):
                     success_rate = data['successes'] / data['attempts'] if data['attempts'] > 0 else 0
-                    display_type = error_type.replace('_', ' ').title()
-                    print(f"  {display_type}: {data['successes']}/{data['attempts']} ({success_rate:.1%})")
+                    print(ui.wrap(f"  {display_type}: {data['successes']}/{data['attempts']} ({success_rate:.1%})"))
         else:
             print("\n=== Recovery Statistics ===")
             print("No recovery attempts yet.")
@@ -1467,7 +1566,8 @@ def main():
                 
     elif args.action == 'recover':
         print("Preparing fixed inputs for failed calculations...")
-        recovered = recovery_engine.detect_and_recover_errors(args.max_recoveries)
+        from mace.recovery.resubmit import COMMAND_SKIPS      # the hand-run command takes a `mace run` row
+        recovered = recovery_engine.detect_and_recover_errors(args.max_recoveries, skip=COMMAND_SKIPS)
         print(f"Prepared recovery for {recovered} calculation(s)")
         print_next_steps(recovery_engine.prepared)
 
@@ -1475,12 +1575,17 @@ def main():
 NOTHING_SUBMITTED = ("mace recover --prepare-only prepares fixed inputs and job scripts; it submits nothing. "
                      "Submit them with mace submit (sbatch for a bumped job script), or let the queue "
                      "manager resubmit tracked runs.")
+# the same sentence on PBS and MACE's local queue (F456-47 N2: recover's texts follow the site's scheduler)
+NOTHING_SUBMITTED_ON = {"pbs": NOTHING_SUBMITTED.replace("(sbatch for", "(qsub for"),
+                        "none": NOTHING_SUBMITTED.replace("(sbatch for a bumped job script)",
+                                                          "(mace recover queues a bumped job script)")}
 
 
 def print_next_steps(prepared: List[Dict]) -> None:
     """What to run after `mace recover --action recover`: one exact command
     per prepared recovery."""
-    print(NOTHING_SUBMITTED)
+    from mace.recovery.resubmit import scheduler_key
+    print(NOTHING_SUBMITTED_ON.get(scheduler_key(), NOTHING_SUBMITTED))
     commands = [c for c in (ErrorRecoveryEngine.next_command(e) for e in prepared) if c]
     if commands:
         print("Next, submit the prepared recovery files:")

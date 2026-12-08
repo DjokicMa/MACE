@@ -2,86 +2,82 @@
 """
 Workflow Monitoring Helper
 =========================
-Quick access to common monitoring functions for CRYSTAL workflows.
+Kept for 1.1.6 users: `python mace/workflow/monitor_workflow.py [--action A]` now runs the
+matching `mace` command, which is the command to use:
+
+    --action status        mace monitor --status (the default)
+    --action calculations  mace monitor --status --detailed
+    --action stats         mace monitor --action stats
+    --action materials     mace database --action query
+
+Any other argument (for example --workflow-id ID) is passed on to that command; in 1.1.6 an
+extra argument was an error. The command's output is printed as it is; one line on stderr says
+which command ran. quick_status() and database_query() remain as thin calls of main().
+
+Standard library only: run by path, this file imports nothing from mace.
 """
 
+import argparse
+import shlex
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-# Add current directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent))
+ACTIONS = ("status", "materials", "calculations", "stats")
+COMMANDS = {
+    "status": ["monitor", "--status"],
+    "calculations": ["monitor", "--status", "--detailed"],
+    "stats": ["monitor", "--action", "stats"],
+    "materials": ["database", "--action", "query"],
+}
 
-try:
-    # Package-qualified paths after the reorg (was the pre-reorg bare
-    # 'material_monitor'/'material_database', which no longer resolve and made
-    # this whole module sys.exit(1) on import).
-    from mace.queue.monitor import MaterialMonitor
-    from mace.database.materials import MaterialDatabase
-except ImportError as e:
-    print(f"Error: Required monitoring modules not found: {e}")
-    print("Please run: python setup_workflow_monitoring.py")
-    sys.exit(1)
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description="Workflow monitoring helper (runs the matching mace command)")
+    parser.add_argument("--action", choices=ACTIONS, default="status",
+                        help="Action to perform (default: status)")
+    return parser
+
+
+def command_for(argv=None):
+    """The mace arguments for this script's arguments: the action's command, then the rest."""
+    args, extra = build_parser().parse_known_args(argv)
+    return COMMANDS[args.action] + list(extra)
+
+
+def _mace():
+    """How to start mace: this checkout's mace_cli, else the mace on PATH, else None."""
+    cli = Path(__file__).resolve().parents[2] / "mace_cli"
+    if cli.is_file():
+        return [sys.executable, str(cli)]
+    found = shutil.which("mace")
+    return [found] if found else None
+
+
+def main(argv=None):
+    command = command_for(argv)
+    mace = _mace()
+    if mace is None:
+        print("Error: mace was not found (no mace_cli beside this package and no mace on PATH).",
+              file=sys.stderr)
+        return 1
+    print(f"monitor_workflow.py runs: mace {shlex.join(command)}", file=sys.stderr, flush=True)
+    return subprocess.call(mace + command)
+
 
 def quick_status():
-    """Show quick status overview."""
-    monitor = MaterialMonitor()
-    stats = monitor.get_quick_stats()
-    
-    print("=== Quick Workflow Status ===")
-    print(f"Materials in database: {stats['materials']}")
-    print(f"Total calculations: {stats['calculations']}")
-    print(f"Database size: {stats['db_size_mb']} MB")
-    print(f"Active queue jobs: {stats['queue_jobs']}")
-    
-    # Show recent calculations
-    try:
-        db = MaterialDatabase()
-        recent = db.get_recent_calculations(limit=5)
-        if recent:
-            print("\nRecent calculations:")
-            for calc in recent:
-                print(f"  {calc['material_id']} ({calc['calc_type']}) - {calc['status']}")
-        else:
-            print("\nNo recent calculations found")
-    except Exception as e:
-        print(f"\nError getting recent calculations: {e}")
+    """Show the quick status overview: mace monitor --status."""
+    return main(["--action", "status"])
+
 
 def database_query(query_type="materials"):
-    """Run common database queries."""
-    try:
-        db = MaterialDatabase()
-        
-        if query_type == "materials":
-            materials = db.get_all_materials()
-            print(f"=== All Materials ({len(materials)}) ===")
-            for mat in materials:
-                print(f"  {mat['material_id']} - {mat['formula']} ({mat['status']})")
-                
-        elif query_type == "calculations":
-            calcs = db.get_recent_calculations(limit=10)
-            print(f"=== Recent Calculations ({len(calcs)}) ===")
-            for calc in calcs:
-                print(f"  {calc['calc_id']} - {calc['status']} ({calc['calc_type']})")
-                
-        elif query_type == "stats":
-            stats = db.get_database_stats()
-            print("=== Database Statistics ===")
-            for key, value in stats.items():
-                print(f"  {key}: {value}")
-                
-    except Exception as e:
-        print(f"Error running database query: {e}")
+    """Run a common database view: materials, calculations or stats. Returns the exit status of
+    the mace command (1.1.6 always gave 0); any other query_type stops with argparse's usage
+    error, exit status 2 (1.1.6 printed nothing)."""
+    return main(["--action", query_type])
+
 
 if __name__ == "__main__":
-    import argparse
-    
-    parser = argparse.ArgumentParser(description="Workflow monitoring helper")
-    parser.add_argument("--action", choices=["status", "materials", "calculations", "stats"], 
-                       default="status", help="Action to perform")
-    
-    args = parser.parse_args()
-    
-    if args.action == "status":
-        quick_status()
-    elif args.action in ["materials", "calculations", "stats"]:
-        database_query(args.action)
+    sys.exit(main())

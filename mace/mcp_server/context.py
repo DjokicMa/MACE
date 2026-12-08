@@ -103,6 +103,11 @@ class ToolContext:
     def root(self) -> Path:
         return self.config.root
 
+    @property
+    def work_dir(self) -> Path:
+        """Where a builder keeps its work files while it runs (Packmol's): the served folder."""
+        return self.config.root
+
     def path(self, value: Any, must_exist: bool = True, kind: Optional[str] = None) -> Path:
         """The client's path, resolved inside the served folder."""
         if not isinstance(value, (str, os.PathLike)) or not str(value).strip():

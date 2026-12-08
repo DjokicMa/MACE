@@ -9,6 +9,20 @@ import json
 from collections import defaultdict
 
 
+def _selected_rows(db, properties, material_id):
+    """The material's values of ``properties`` (None: every stored key) by the
+    Database view's rule, as property rows with their unit and category."""
+    from mace.properties import select
+    from mace.utils.property_keys import canonical, category
+    with db._get_connection() as conn:
+        names = (select.stored_names(conn, [material_id]) if properties is None
+                 else [canonical(p) for p in properties])
+        rows = select.rows_for(conn, names, [material_id])
+    for r in rows:
+        r['property_category'] = category(r['property_name'])
+    return rows
+
+
 class MaterialComparison:
     """Handles comparison of properties across multiple materials."""
     
@@ -48,7 +62,9 @@ class MaterialComparison:
                 results['materials'][mat_id] = {'error': 'Material not found'}
                 continue
                 
-            mat_props = self.db.get_material_properties(mat_id)
+            # each property's value as the Database view shows it (one run per
+            # name: mace.properties.select), not every run's row
+            mat_props = _selected_rows(self.db, properties, mat_id)
             
             # Store material info
             mat_info = {

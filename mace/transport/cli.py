@@ -16,6 +16,8 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
+from mace.utils import helpfmt
+
 EPILOG = """\
 Method: deformation-potential theory, longitudinal acoustic phonons
 (Bardeen & Shockley 1950; 2D: Takagi 1994 / Qiao 2014; 1D: Beleznay 2003).
@@ -25,14 +27,21 @@ is printed too. It is the acoustic-phonon limit: other scattering lowers tau.
 Examples:
   mace tau estimate --dim 3 --m-star 0.26 --e1 9.5 --c 165 --temperature 300
   mace tau estimate --dim 2 --m-star 0.17 --m-other 1.12 --e1 2.72 --c 28.94
-  mace tau estimate --mobility 1400 --m-star 0.26          # tau from a measured mobility
-  mace tau strain mat_sp.d12 --axis x                      # strains -1%, -0.5%, +0.5%, +1%
-  mace submit .                                            # run the strained decks
+  mace tau estimate --mobility 1400 --m-star 0.26
+      # tau from a measured mobility
+  mace tau strain mat_sp.d12 --axis x
+      # strains -1%, -0.5%, +0.5%, +1%
+  mace submit .
+      # run the strained decks
   mace tau fit mat_sp_dp_x_*.out --carrier electron --m-star 0.26
-  mace tau fit mat_sp_dp_x_*.out --carrier hole         # m* from the BAND/DOSS outputs beside them
-  mace tau fit mat_sp_dp_x_*.out --carrier hole --band mat_band.BAND.DAT --dos mat_doss.DOSS.DAT \\
-               --c-from mat_elastcon.out --save tau.json
-  mace tau estimate --carrier electron --axis x --band mat_band.f25 --e1 9.5 --c 165
+  mace tau fit mat_sp_dp_x_*.out --carrier hole
+      # m* from the BAND/DOSS outputs beside them
+  mace tau fit mat_sp_dp_x_*.out --carrier hole --band mat_band.BAND.DAT \\
+               --dos mat_doss.DOSS.DAT --c-from mat_elastcon.out \\
+               --save tau.json
+  mace tau estimate --carrier electron --axis x --band mat_band.f25 \\
+                    --e1 9.5 --c 165
+
 Masses: tau takes the density-of-states mass m_d, the mobility the band
 mass m_c along the transport axis. --m-star auto fits both: m_c from the
 band curvature along the path segment through the edge that runs along
@@ -45,49 +54,54 @@ Then: RELAXTIM <tau fs> in the TRANSPORT deck, or rescale a finished run:
 
 
 def _parser() -> argparse.ArgumentParser:
+    from mace.transport.dpt import DEFAULT_TEMPERATURE_K
     p = argparse.ArgumentParser(prog="mace tau", description="Relaxation time tau for Boltzmann transport.",
-                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=EPILOG, allow_abbrev=False)
+                                formatter_class=helpfmt.MaceHelpFormatter, epilog=EPILOG, allow_abbrev=False)
     sub = p.add_subparsers(dest="action", required=True)
     e = sub.add_parser("estimate", help="tau from m*, E1 and C (or from a mobility)",
-                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=EPILOG)
-    e.add_argument("--dim", type=int, choices=(1, 2, 3), default=3)
-    e.add_argument("--m-star", "--mstar", help="effective mass along transport (m_e), or auto (from --band/--dos)")
-    e.add_argument("--m-other", type=float, help="2D: the in-plane mass across transport (m_e; default m*)")
-    e.add_argument("--m-dos", type=float, help="the density-of-states mass m_d (m_e; default m*, 2D sqrt(m* m_other))")
+                       formatter_class=helpfmt.MaceHelpFormatter, epilog=EPILOG)
+    e.add_argument("--dim", type=int, choices=(1, 2, 3), default=3, help="the dimensionality (default 3)")
+    e.add_argument("--m-star", "--mstar", metavar="MASS", help="effective mass along transport (m_e), or auto (from --band/--dos)")
+    e.add_argument("--m-other", type=float, metavar="MASS", help="2D: the in-plane mass across transport (m_e; default m*)")
+    e.add_argument("--m-dos", type=float, metavar="MASS", help="the density-of-states mass m_d (m_e; default m*, 2D sqrt(m* m_other))")
     e.add_argument("--carrier", choices=("electron", "hole"), help="with --m-star auto: which band edge")
     e.add_argument("--axis", choices=("x", "y", "z"), help="with --m-star auto: the transport direction")
-    e.add_argument("--band", help="BAND.DAT or BAND .f25 for --m-star auto")
-    e.add_argument("--dos", help="DOSS.DAT or DOSS .f25 for --m-star auto")
-    e.add_argument("--mass-window", type=float, default=40.0, help="meV from the band edge fitted (default 40)")
+    e.add_argument("--band", metavar="FILE", help="BAND.DAT or BAND .f25 for --m-star auto")
+    e.add_argument("--dos", metavar="FILE", help="DOSS.DAT or DOSS .f25 for --m-star auto")
+    e.add_argument("--mass-window", type=float, default=40.0, metavar="ENERGY", help="meV from the band edge fitted (default 40)")
     e.add_argument("--e1", type=float, help="deformation potential (eV)")
     e.add_argument("--c", type=float, help="elastic constant: GPa (3D), N/m (2D), J/m (1D)")
-    e.add_argument("--temperature", "-T", type=float, default=300.0)
-    e.add_argument("--mobility", type=float, help="cm^2/(V s): tau = mu m*/e instead of the DP formula")
-    e.add_argument("--json", action="store_true")
-    e.add_argument("--save", help="write the result (with provenance) as JSON")
-    s = sub.add_parser("strain", help="strained SP decks for the deformation potential")
-    s.add_argument("parent", help="the SP deck (.d12) of the optimized structure")
-    s.add_argument("--axis", default="x", choices=("x", "y", "z"))
-    s.add_argument("--strains", default="-0.01,-0.005,0.005,0.01", help="comma-separated (default ±0.5%%, ±1%%)")
-    s.add_argument("--output-dir")
+    e.add_argument("--temperature", "-T", type=float, default=DEFAULT_TEMPERATURE_K, metavar="T",
+                   help="K (default %g)" % DEFAULT_TEMPERATURE_K)
+    e.add_argument("--mobility", type=float, metavar="MU", help="cm^2/(V s): tau = mu m*/e instead of the DP formula")
+    e.add_argument("--json", action="store_true", help="print the result as JSON")
+    e.add_argument("--save", metavar="FILE", help="write the result (with provenance) as JSON")
+    s = sub.add_parser("strain", help="strained SP decks for the deformation potential",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    s.add_argument("parent", metavar="FILE", help="the SP deck (.d12) of the optimized structure")
+    s.add_argument("--axis", default="x", choices=("x", "y", "z"), help="the strained direction (default x)")
+    s.add_argument("--strains", default="-0.01,-0.005,0.005,0.01", metavar="LIST", help="comma-separated (default ±0.5%%, ±1%%)")
+    s.add_argument("--output-dir", metavar="DIR", help="where the decks go (default: the parent deck's folder)")
     s.add_argument("--force", action="store_true", help="replace decks that exist")
     f = sub.add_parser("fit", help="E1 and C from the strained outputs, then tau",
-                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=EPILOG)
-    f.add_argument("outputs", nargs="+", help="the outputs of the strain set (unstrained one included)")
-    f.add_argument("--carrier", choices=("electron", "hole"), required=True)
-    f.add_argument("--m-star", "--mstar", default="auto",
+                       formatter_class=helpfmt.MaceHelpFormatter, epilog=EPILOG)
+    f.add_argument("outputs", nargs="+", metavar="OUTPUT", help="the outputs of the strain set (unstrained one included)")
+    f.add_argument("--carrier", choices=("electron", "hole"), required=True,
+                   help="which band edge: electron (the conduction band) or hole (the valence band)")
+    f.add_argument("--m-star", "--mstar", default="auto", metavar="MASS",
                    help="effective mass along transport (m_e), or auto (default): from the BAND/DOSS outputs "
                         "beside the outputs, or --band/--dos")
-    f.add_argument("--m-other", type=float, help="2D: the in-plane mass across transport (m_e)")
-    f.add_argument("--m-dos", type=float, help="the density-of-states mass m_d (m_e)")
-    f.add_argument("--band", "--band-dat", dest="band", help="BAND.DAT or BAND .f25 to fit m* from")
-    f.add_argument("--dos", help="DOSS.DAT or DOSS .f25 to fit m_d from")
-    f.add_argument("--mass-window", type=float, default=40.0, help="meV from the band edge fitted (default 40)")
-    f.add_argument("--c-from", help="an ELASTCON output: use its relaxed-ion C_ii (3D) instead of the fitted C")
+    f.add_argument("--m-other", type=float, metavar="MASS", help="2D: the in-plane mass across transport (m_e)")
+    f.add_argument("--m-dos", type=float, metavar="MASS", help="the density-of-states mass m_d (m_e)")
+    f.add_argument("--band", "--band-dat", dest="band", metavar="FILE", help="BAND.DAT or BAND .f25 to fit m* from")
+    f.add_argument("--dos", metavar="FILE", help="DOSS.DAT or DOSS .f25 to fit m_d from")
+    f.add_argument("--mass-window", type=float, default=40.0, metavar="ENERGY", help="meV from the band edge fitted (default 40)")
+    f.add_argument("--c-from", metavar="FILE", help="an ELASTCON output: use its relaxed-ion C_ii (3D) instead of the fitted C")
     f.add_argument("--e1", type=float, help="use this E1 (eV) instead of the fitted one")
-    f.add_argument("--temperature", "-T", type=float, default=300.0)
-    f.add_argument("--json", action="store_true")
-    f.add_argument("--save", help="write the result (with provenance) as JSON")
+    f.add_argument("--temperature", "-T", type=float, default=DEFAULT_TEMPERATURE_K, metavar="T",
+                   help="K (default %g)" % DEFAULT_TEMPERATURE_K)
+    f.add_argument("--json", action="store_true", help="print the result as JSON")
+    f.add_argument("--save", metavar="FILE", help="write the result (with provenance) as JSON")
     for q in sub.choices.values():
         q.allow_abbrev = False                          # full option names only
     return p
@@ -137,23 +151,32 @@ def _emit(res, args) -> None:
     if args.json:
         print(json.dumps(res))
     else:
+        from mace.utils import ui
+
+        def say(text: str) -> None:
+            print(ui.wrap(text, indent=2))            # wrapped on a terminal; piped output is as it was
         if res.get("masses"):
             from mace.transport import mass
-            print(mass.report(res["masses"]))
+            say(mass.report(res["masses"]))
         if "fit" in res:
             ft = res["fit"]
-            print(f"Fit ({ft['axis']}, {ft['carrier']}, {ft['dimensionality']}D, {len(ft['strains'])} points):")
-            print(f"  E1 = {ft['E1_eV']:.4f} eV (R^2 {ft['E1_r2']:.4f}),  edge reference: {ft['edge_reference']}")
-            print(f"  C  = {ft['C']:.4g} {ft['C_unit']} (R^2 {ft['C_r2']:.5f}, clamped ions)")
+            say(f"Fit ({ft['axis']}, {ft['carrier']}, {ft['dimensionality']}D, {len(ft['strains'])} points):")
+            say(f"  E1 = {ft['E1_eV']:.4f} eV (R^2 {ft['E1_r2']:.4f}),  edge reference: {ft['edge_reference']}")
+            say(f"  C  = {ft['C']:.4g} {ft['C_unit']} (R^2 {ft['C_r2']:.5f}, clamped ions)")
             for w in ft.get("warnings", []):
-                print(f"  Warning: {w}")
-        print(dpt.report(res))
+                say(f"  Warning: {w}")
+        say(dpt.report(res))
         if args.save:
-            print(f"Saved {args.save}")
+            say(f"Saved {args.save}")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
+    named = [args.parent] if args.action == "strain" else list(args.outputs) if args.action == "fit" else []
+    missing = next((p for p in named if not Path(p).is_file()), None)
+    if missing is not None:
+        print(f"mace tau: {missing}: no such file", file=sys.stderr)
+        return 2
     from mace.transport import dpt, mass, strain
     try:
         if args.action == "estimate":

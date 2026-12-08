@@ -15,7 +15,8 @@
 # other settings (so its max_retries still counts), and `manual_escalation`
 # means max_retries: 0. Any other unknown entry is ignored.
 #
-# The values below ARE the built-in defaults; only the keys listed are read.
+# The values below ARE the built-in defaults; only the keys listed are read,
+# plus `codes:` (QE and LAMMPS recovery, commented out at the end of this file).
 # Handlers that exist: fixk_handler, memory_handler, convergence_handler,
 # timeout_handler, opt_fresh_start_handler, finalrun_loop_handler, cleanup_handler.
 # Setting max_retries: 0 switches automatic recovery off for that error type.
@@ -57,7 +58,7 @@ error_recovery:
     walltime_factor: 2.0                 # Multiply the job's walltime by this
     max_walltime: "7-00:00:00"           # Used only when SLURM can't be asked: the cap is
                                          # otherwise read live from the job's own queue
-                                         # (7 days on HPCC; 14 on mendoza_q_long)
+                                         # (7 days on HPCC; 14 on a long-job partition)
     max_retries: 2
     resubmit_delay: 900
     enable_restart: true                 # OPT killed mid-optimization: OPTGEOM RESTART, or a
@@ -108,3 +109,26 @@ global_settings:
   recovery_log_retention_days: 30
   enable_auto_escalation: true
   notification_enabled: false
+
+# QE and LAMMPS runs use their code's own recovery table (mace/codes/qe/recovery.py,
+# mace/codes/lammps/recovery.py). Its built-in defaults are listed below; uncomment
+# `codes:` and the lines you change. max_retries: 0 turns one off.
+# codes:
+#   qe:
+#     SCF_NOT_CONVERGED:                 # SCF not converged: a smaller mixing_beta, once
+#       max_retries: 1
+#       mixing_beta: 0.3                 # at most this value
+#     DIAG_FAILED:                       # diagonalization failed: retried with this method, once
+#       max_retries: 1
+#       diagonalization: "cg"
+#     OPT_MAXSTEP:                       # relax stopped at nstep: a new relax from the last geometry
+#       max_retries: 2
+#     OPT_BFGS_FAILED:                   # BFGS failed: a new relax from the last geometry
+#       max_retries: 2
+#     WALLTIME_CLEAN:                    # stopped cleanly (max_seconds): the relax goes on from its last geometry
+#       max_retries: 2
+#     WALLTIME_HARD:                     # killed at the time limit: the relax goes on from its last geometry
+#       max_retries: 2
+#   lammps:
+#     WALLTIME_HARD:                     # minimization killed at the time limit: goes on from its last frame
+#       max_retries: 1

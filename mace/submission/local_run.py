@@ -46,11 +46,6 @@ from pathlib import Path
 from typing import List, Optional
 
 SUBMISSION_DIR = Path(__file__).resolve().parent
-GENERATORS = {"scf": SUBMISSION_DIR / "submitcrystal23.sh",
-              "prop": SUBMISSION_DIR / "submit_prop.sh"}
-SCRATCH_SUBDIR = {"scf": "crys23", "prop": "crys23/prop"}
-CRYSTAL_MODULE = "CRYSTAL/23-intel-2023a"
-BINARIES = {"scf": "Pcrystal", "prop": "Pproperties"}
 LOCAL_MARKER = "# LOCAL RUN."
 
 DEFAULT_CORES = 4
@@ -69,8 +64,9 @@ STOP_MARK = "mace run: STOPPED"     # completion_checker reads this line in the 
 # What the job script can take: it uses $DIR/$JOB unquoted, as under SLURM.
 # '+' is in MACE's own names (<base>_charge+potential.d3).
 PATH_OK = re.compile(r"^[A-Za-z0-9._+,=^/-]+$")
-PROP_TYPE_RE = re.compile(r"(charge\+potential|transport|potential|charge|orbitals|band|doss)\d*",
-                          re.IGNORECASE)
+# opt2d3's deck names after the base: the type, and "_pato" for the second deck of a difference density
+PROP_TYPE_RE = re.compile(r"(charge\+potential(?:_pato)?|transport|potential|charge(?:_pato)?|orbitals|coop|xfac(?:_pato)?|spolbp(?:_ref|_pol)?|band"
+                          r"|doss)\d*", re.IGNORECASE)
 PARENT_SUFFIXES = ("_opt", "_sp", "_OPT", "_SP")      # what opt2d3 strips
 # Point the queue manager at a workflow context database or plan; never
 # carried into a local run.
@@ -81,6 +77,217 @@ EXIT_OK, EXIT_FAILED, EXIT_REFUSED, EXIT_TIMEOUT = 0, 1, 2, 124
 
 class Refusal(Exception):
     """Nothing was run: a guard or the command line said no."""
+
+
+# --------------------------------------------------------------------------
+# --scratch DIR (mace run and mace submit, decision 29)
+# --------------------------------------------------------------------------
+
+SCRATCH_TOKEN = ".mace_scratch"
+#: --no-scratch (mace run and mace submit; forty-second round; for CRYSTAL and QE Marcus, round 207: "Actually
+#: lets keep the default for crystal and QE to run in scratch but give option to run it locally"): the run stays
+#: in the input's own folder. LAMMPS's job template has an in-place branch (the anchor below); a CRYSTAL or QE job
+#: script gets NO_SCRATCH_GUARD instead (with_scratch), so their generators and default scripts are unchanged.
+#: The scratch choice it stands for is not a path, so no --scratch value (scratch_choice) ever resolves to it.
+NO_SCRATCH = "--no-scratch"
+#: the line of such a template before its scratch guard, and the line written after it for --no-scratch
+NO_SCRATCH_ANCHOR = 'MACE_NO_SCRATCH=""'
+NO_SCRATCH_LINE = "MACE_NO_SCRATCH=1"
+#: --no-scratch in a job script whose template has no in-place branch (CRYSTAL decks, QE inputs): these lines
+#: after the scratch guard's $TMPDIR candidate (SCRATCH_ANCHORS[0]) leave the guard one directory, the input's
+#: folder with the scratch subfolder of the job (crys23/<job>, crys23/prop/<job>, qe/<job>): CRYSTAL's work
+#: files (INPUT, fort.9, OPTINFO.DAT ...) have fixed names, which two decks of one folder would otherwise share.
+NO_SCRATCH_GUARD = (NO_SCRATCH_LINE,
+                    'MACE_SCRATCH_TRY=("$DIR$MACE_SCRATCH_SUFFIX"); MACE_SCRATCH_WANTED=$DIR$MACE_SCRATCH_SUFFIX')
+#: the one warning of a run in place (Marcus, round 206), printed by mace run and mace submit and shown by the
+#: GUI's Submit and Run dialog beside its "No scratch folder" box
+NO_SCRATCH_WARNING = "--no-scratch: the run's files go into the input's folder and can fill that drive quickly"
+SCRATCH_HELP = ("put DIR (or .mace_scratch, the deck folder's) first in the job script's scratch list; "
+                "default $SCRATCH/crys23")
+NO_SCRATCH_HELP = ("run in the input's own folder instead of a scratch folder (CRYSTAL and Quantum ESPRESSO: in its "
+                   "crys23/ or qe/ subfolder); the run's files can fill that drive quickly; not with --scratch")
+#: --no-scratch with --scratch DIR, refused in these words by both commands and by the GUI's submit dialog
+NO_SCRATCH_WITH_DIR = "give --scratch DIR or --no-scratch, not both"
+#: mace submit --scratch with --track/--progress (the queue manager writes those job scripts; P5-D, 1.1.7),
+#: refused in these words by the CLI and by the GUI's submit dialog
+SCRATCH_TRACKED_REFUSAL = ("--scratch is not applied to tracked submissions in this release; submit without "
+                           "--track/--progress, or run the decks with mace run --scratch")
+NO_SCRATCH_TRACKED_REFUSAL = ("--no-scratch is not applied to tracked submissions in this release; submit without "
+                              "--track/--progress, or run the input with mace run --no-scratch")
+
+
+def scratch_choice(value: str, cwd: Path) -> str:
+    """The --scratch value as the job script takes it: .mace_scratch as given
+    (the deck folder's, $DIR/.mace_scratch in the job), anything else
+    ~-expanded, made absolute against ``cwd`` and normalized. Raises Refusal
+    for a value the job script cannot use."""
+    from mace.submission.site import SCRATCH_RE
+    if value == SCRATCH_TOKEN:
+        return value
+    if not value or not value.strip():
+        raise Refusal("--scratch needs a directory: an absolute path, ~/..., a path relative to here, "
+                      "or .mace_scratch")
+    path = os.path.normpath(os.path.join(str(cwd), os.path.expanduser(value)))
+    if not path.strip("/"):
+        raise Refusal("--scratch /: the file system root cannot be the scratch directory; "
+                      "give a directory below it")
+    if not SCRATCH_RE.fullmatch(path) or any(c in path for c in "${}"):
+        raise Refusal("--scratch: the job script takes only letters, digits and . _ + @ - / in this path "
+                      "(at most 250 characters); choose another directory")
+    if os.path.exists(path) and not os.path.isdir(path):
+        raise Refusal(f"--scratch {path}: it exists and is not a directory")
+    return path
+
+
+def scratch_root(deck_dir: Path, choice: Optional[str]) -> str:
+    """The chosen directory of one deck (the token: <deck dir>/.mace_scratch);
+    "$SCRATCH" without the flag."""
+    if not choice:
+        return "$SCRATCH"
+    if choice == NO_SCRATCH:
+        return str(deck_dir)
+    return str(deck_dir / SCRATCH_TOKEN) if choice == SCRATCH_TOKEN else choice
+
+
+def no_scratch_refusal(label: str) -> str:
+    """The refusal of --no-scratch for code ``label``, whose job template has no in-place branch."""
+    return f"{label} always runs in a scratch folder"
+
+
+def scratch_line(choice: str) -> str:
+    """The line that names ``choice`` in the job script."""
+    if choice == NO_SCRATCH:
+        return NO_SCRATCH_LINE
+    root = "$DIR/.mace_scratch" if choice == SCRATCH_TOKEN else choice
+    stop = "$DIR" if choice == SCRATCH_TOKEN else choice
+    return f"MACE_SCRATCH_CHOSEN={root}; MACE_SCRATCH_STOP={stop}"
+
+
+def carries_scratch(text: str, choice: str) -> bool:
+    """True when a job script's ``text`` puts ``choice`` first."""
+    return scratch_line(choice) in text.splitlines()
+
+
+# The generators (submitcrystal23.sh, submit_prop.sh) are never changed for
+# --scratch: a job script is generated exactly as without it, and the two
+# blocks below go into the written <job>.sh, each after its anchor line of the
+# SCRATCH GUARD. A script without both anchors (an older or custom generator)
+# cannot carry the flag.
+SCRATCH_ANCHORS = ('[ -n "$TMPDIR" ] && MACE_SCRATCH_TRY+=("$TMPDIR$MACE_SCRATCH_SUFFIX")',
+                   "# END SCRATCH FALLBACK CLEANUP")
+SCRATCH_PREPEND = ('MACE_SCRATCH_TRY=("$MACE_SCRATCH_CHOSEN$MACE_SCRATCH_SUFFIX" "${MACE_SCRATCH_TRY[@]}"); '
+                   'MACE_SCRATCH_WANTED=$MACE_SCRATCH_CHOSEN$MACE_SCRATCH_SUFFIX')
+SCRATCH_CLEANUP = (
+    "# CHOSEN SCRATCH CLEANUP (--scratch): after a normal end, the per-deck directory MACE made under the",
+    "# chosen directory is removed with its empty parents, never the chosen directory itself.",
+    'if [ "$scratch" = "$MACE_SCRATCH_WANTED" ]; then',
+    '  if grep -q "EEEEEEEEEE TERMINATION" "$DIR/$JOB.out" 2>/dev/null; then',
+    '    rm -rf "$scratch/$JOB"',
+    "    MACE_D=$scratch",
+    '    while [ "$MACE_D" != "$MACE_SCRATCH_STOP" ] && [ "$MACE_D" != "/" ] && rmdir "$MACE_D" 2>/dev/null; '
+    'do MACE_D=$(dirname "$MACE_D"); done',
+    '    echo "scratch: removed $scratch/$JOB after the run (--scratch)" | tee -a "$DIR/$JOB.out"',
+    "  else",
+    '    echo "scratch: kept $scratch/$JOB, as the run did not reach its normal end (remove it by hand once no '
+    'restart needs it)" | tee -a "$DIR/$JOB.out"',
+    "  fi",
+    "fi",
+)
+
+
+def has_scratch_anchors(text: str, choice: Optional[str] = None) -> bool:
+    """True when a generator's or job script's ``text`` holds each anchor line
+    of the --scratch blocks exactly once (for ``choice`` NO_SCRATCH, the
+    --no-scratch choice: the line before the in-place branch, or the scratch
+    guard's $TMPDIR candidate that NO_SCRATCH_GUARD follows)."""
+    lines = text.splitlines()
+    if choice == NO_SCRATCH:
+        return lines.count(NO_SCRATCH_ANCHOR) == 1 or lines.count(SCRATCH_ANCHORS[0]) == 1
+    return all(lines.count(a) == 1 for a in SCRATCH_ANCHORS)
+
+
+def with_scratch(text: str, choice: str, *, out: str = ".out", finished: str = "EEEEEEEEEE TERMINATION") -> str:
+    """The job script ``text`` with ``choice`` first in its scratch list (after
+    the $TMPDIR candidate) and the chosen directory's cleanup (after the
+    fallback cleanup). ``out``/``finished``: the suffix of the job's output and
+    the line its normal end prints (CRYSTAL's by default; another code's from
+    its runtime module). Raises ValueError when an anchor line is missing or the
+    script already names a chosen directory. ``choice`` NO_SCRATCH: only the line
+    that turns on the in-place branch, after its anchor (no chosen directory,
+    so nothing to put first or clean up); in a script without that branch
+    (CRYSTAL, QE) NO_SCRATCH_GUARD after the $TMPDIR candidate."""
+    lines = text.split("\n")
+    if any(l.startswith("MACE_SCRATCH_CHOSEN=") or l == NO_SCRATCH_LINE for l in lines):
+        raise ValueError("it already names a --scratch directory")
+    if choice == NO_SCRATCH:
+        if lines.count(NO_SCRATCH_ANCHOR) == 1:
+            i = lines.index(NO_SCRATCH_ANCHOR) + 1
+            lines[i:i] = [NO_SCRATCH_LINE]
+        elif lines.count(SCRATCH_ANCHORS[0]) == 1:
+            i = lines.index(SCRATCH_ANCHORS[0]) + 1
+            lines[i:i] = list(NO_SCRATCH_GUARD)
+        else:
+            raise ValueError(f"neither {NO_SCRATCH_ANCHOR!r} nor {SCRATCH_ANCHORS[0]!r} is in it exactly once")
+        return "\n".join(lines)
+    if choice != SCRATCH_TOKEN and not choice.startswith("/"):
+        raise ValueError(f"--scratch {choice} is neither .mace_scratch nor an absolute directory")
+    for anchor in SCRATCH_ANCHORS:
+        if lines.count(anchor) != 1:
+            raise ValueError(f"the line {anchor!r} is not in it exactly once")
+    j = lines.index(SCRATCH_ANCHORS[1]) + 1
+    cleanup = list(SCRATCH_CLEANUP)
+    if (out, finished) != (".out", "EEEEEEEEEE TERMINATION"):
+        cleanup = [l.replace('"$DIR/$JOB.out"', f'"$DIR/$JOB{out}"').replace(
+            '"EEEEEEEEEE TERMINATION"', f'"{finished}"') for l in cleanup]
+    lines[j:j] = cleanup
+    i = lines.index(SCRATCH_ANCHORS[0]) + 1
+    lines[i:i] = [scratch_line(choice), SCRATCH_PREPEND]
+    return "\n".join(lines)
+
+
+def add_scratch(script, choice: str, **output) -> None:
+    """Write the --scratch blocks into the generated job script ``script`` and,
+    when the generator stamped it, stamp it again (as
+    job_script_age.set_in_place does), so it still counts as a script MACE
+    wrote and nobody changed. Raises ValueError (nothing written) when an
+    anchor line is missing."""
+    from mace.submission import job_script_age as age
+    script = Path(script)
+    data = script.read_bytes().decode("utf-8")
+    stamped = age.generated_unmodified(script)
+    body = data.rstrip("\n").rpartition("\n")[0] + "\n" if stamped else data
+    body = with_scratch(body, choice, **output)
+    if stamped:
+        raw = body.encode("utf-8")
+        body += f"{age.MARKER_PREFIX}{age.posix_cksum(raw)} {len(raw)}\n"
+    script.write_bytes(body.encode("utf-8"))
+
+
+def check_scratch_generators(decks, choice: Optional[str] = None) -> None:
+    """Refuse --scratch (nothing run) when a deck's generator would write a
+    job script without the anchor lines of the --scratch blocks; --no-scratch
+    (``choice`` NO_SCRATCH) at the first deck whose generator has no in-place
+    branch, in words that name its code."""
+    for d in decks:
+        generator = d.generator
+        try:
+            text = Path(generator).read_text(errors="ignore")
+            if d.backend is not None:
+                text = _site_mod().expand_prelude(text, generator=generator)
+        except (OSError, ValueError):
+            text = ""
+        if choice == NO_SCRATCH and not has_scratch_anchors(text, choice):
+            from mace import codes
+            name = d.backend.name if d.backend is not None else codes.code_or_default(None)
+            raise Refusal(no_scratch_refusal(codes.entry(name).label))
+        if choice != NO_SCRATCH and not has_scratch_anchors(text):
+            raise Refusal(f"{d.job}.sh would be written by a generator that predates --scratch ({generator}); "
+                          f"nothing was run")
+
+
+def _short_hash(text: str) -> str:
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()[:10]
 
 
 def say(*parts, err: bool = False) -> None:
@@ -174,47 +381,44 @@ def _site_mod():
     return site
 
 
+def _rt():
+    from mace.codes.crystal import runtime
+    return runtime
+
+
+def _code_rt(backend):
+    """The run-time module of a code other than CRYSTAL: ``<package>.runtime`` beside its backend
+    module (``mace.codes.<code>.runtime``; CODES §14), reached through the backend, never by name."""
+    import importlib
+    return importlib.import_module(type(backend).__module__.rpartition(".")[0] + ".runtime")
+
+
+def input_backend(path: Path):
+    """The code that claims ``path`` by its content (``mace.codes.for_input``), or None."""
+    from mace import codes
+    return codes.for_input(path)
+
+
+# Import-compatible names, served by mace/codes/crystal/runtime.py (imported
+# on first use, so `mace --help`, which imports this module, loads none of it).
+_RUNTIME_NAMES = {"GENERATORS": lambda rt: rt.generators(), "SCRATCH_SUBDIR": lambda rt: rt.SCRATCH_SUBDIR,
+                  "CRYSTAL_MODULE": lambda rt: rt.builtin_module(), "BINARIES": lambda rt: rt.BINARIES}
+
+
+def __getattr__(name):
+    if name in _RUNTIME_NAMES:
+        return _RUNTIME_NAMES[name](_rt())
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def _site_resolution():
-    """The CRYSTAL module(s) the job script loads (mace/submission/site.py),
-    so this probe and the generated script load the same module."""
-    site = _site_mod()
-    try:
-        return site.crystal_module()
-    except site.SiteConfigError:
-        return site.Resolution([CRYSTAL_MODULE], "built-in")
+    """The CRYSTAL module(s) the job script loads: ``runtime.site_resolution``."""
+    return _rt().site_resolution()
 
 
 def crystal_root():
-    """Where the job script's CRYSTAL will come from: (source, root).
-
-    The script runs `module purge; module load CRYSTAL/...` and uses the
-    $EBROOTCRYSTAL that sets, so where `module` exists the same load is
-    probed here. Without `module` (a workstation, the test stubs) the script
-    keeps the $EBROOTCRYSTAL it inherits.
-    """
-    site = _site_mod()
-    conf = site.safe_load()
-    res = _site_resolution()
-    if conf.crystal_bin_dir and not res.modules:
-        # [crystal] bin_dir: the executables are there, no module to load
-        return "site", conf.crystal_bin_dir
-    loads = "".join(f"module load {m} >/dev/null 2>&1 || exit 4\n" for m in res.modules)
-    script = ("type module >/dev/null 2>&1 || exit 3\n"
-              + ("module purge >/dev/null 2>&1\n" if conf.module_purge else "")
-              + loads
-              + (_site_mod().ROOT_FROM_PATH_LINE + "\n" if res.root_from_path else "")
-              + 'printf "\\nMACE_EBROOTCRYSTAL=%s\\n" "$EBROOTCRYSTAL"\n')
-    try:
-        proc = subprocess.run(["bash", "--login", "-c", script], stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.SubprocessError):
-        return "environment", os.environ.get("EBROOTCRYSTAL") or None
-    if proc.returncode == 3:
-        return "environment", os.environ.get("EBROOTCRYSTAL") or None
-    for line in reversed((proc.stdout or "").splitlines()):
-        if line.startswith("MACE_EBROOTCRYSTAL="):
-            return "module", line.split("=", 1)[1].strip() or None
-    return "module", None
+    """Where the job script's CRYSTAL will come from, (source, root): ``runtime.crystal_root``."""
+    return _rt().crystal_root()
 
 
 # --------------------------------------------------------------------------
@@ -222,14 +426,23 @@ def crystal_root():
 # --------------------------------------------------------------------------
 
 class Deck:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, backend=None):
         self.path = path
         self.dir = path.parent
         self.job = path.stem
-        self.kind = "scf" if path.suffix == ".d12" else "prop"
+        # backend: the code that claimed an input that is not a .d12/.d3 deck (input_backend)
+        self.backend = backend
+        self.kind = "scf" if path.suffix == ".d12" or backend is not None else "prop"
         self.parent: Optional["Deck"] = None
         self.ambiguous: List["Deck"] = []
-        self.calc_type = deck_calc_type(path, self.kind)
+        self.parts: List["Deck"] = []        # SPOLBP's third deck: its two POLARI decks in this run
+        if backend is None:
+            self.calc_type = deck_calc_type(path, self.kind)
+        else:
+            from mace.codes.input_kind import kind_or_refusal
+            self.calc_type, why = kind_or_refusal(backend, path, path.read_text(errors="replace"))
+            if why:
+                raise Refusal(f"{path.name}: {why}")
         self.status = "not run"
         self.note = ""
         self.f9_fresh = False
@@ -237,7 +450,25 @@ class Deck:
 
     @property
     def out(self) -> Path:
+        if self.backend is not None:
+            return Path(self.backend.output_for(self.path))
         return self.dir / f"{self.job}.out"
+
+    @property
+    def code(self) -> Optional[str]:
+        return None if self.backend is None else self.backend.name
+
+    @property
+    def generator(self) -> Path:
+        if self.backend is not None:
+            return Path(self.backend.job_template(self.kind))
+        return _rt().generators()[self.kind]
+
+    @property
+    def scratch_subdir(self) -> str:
+        if self.backend is not None:
+            return self.backend.scratch_subdir(self.kind)
+        return _rt().SCRATCH_SUBDIR[self.kind]
 
     @property
     def f9(self) -> Path:
@@ -261,6 +492,7 @@ def deck_calc_type(path: Path, kind: str) -> str:
 
 def collect_decks(targets) -> List[Deck]:
     paths = []
+    backends = {}        # an input another code claims by its content (a .pwi)
     for target in targets or ["."]:
         p = Path(os.path.abspath(target))
         if p.is_dir():
@@ -270,7 +502,10 @@ def collect_decks(targets) -> List[Deck]:
             paths.extend(found)
         elif p.is_file():
             if p.suffix not in (".d12", ".d3"):
-                raise Refusal(f"{target} is not a .d12 or .d3 deck")
+                backend = input_backend(p)
+                if backend is None:
+                    raise Refusal(f"{target} is not a .d12 or .d3 deck")
+                backends[p] = backend
             paths.append(p)
         else:
             raise Refusal(f"{target}: no such file or directory")
@@ -285,7 +520,7 @@ def collect_decks(targets) -> List[Deck]:
         if not PATH_OK.match(str(p)):
             raise Refusal(f"{p}: the job script cannot use this path (it takes letters, digits "
                           "and . _ + , = ^ - only, as under SLURM); rename or move the deck")
-    return [Deck(p) for p in unique]
+    return [Deck(p, backends.get(p)) for p in unique]
 
 
 def parent_matches(scf_job: str, prop_job: str) -> bool:
@@ -303,8 +538,9 @@ def parent_matches(scf_job: str, prop_job: str) -> bool:
     return False
 
 
-def plan(decks: List[Deck]) -> List[Deck]:
-    """Every .d12 first, then the .d3 decks, each knowing its parent SCF."""
+def plan(decks: List[Deck], scratch: Optional[str] = None) -> List[Deck]:
+    """Every .d12 first, then the .d3 decks, each knowing its parent SCF.
+    ``scratch``: the --scratch choice (decks clash in the directory it names)."""
     by_name = {}
     for d in decks:
         clash = by_name.get((d.dir, d.job))
@@ -314,14 +550,21 @@ def plan(decks: List[Deck]) -> List[Deck]:
         by_name[(d.dir, d.job)] = d
     by_scratch = {}
     for d in decks:
-        clash = by_scratch.get((d.kind, d.job))
+        root = scratch_root(d.dir, scratch)
+        clash = by_scratch.get((root, d.kind, d.job))
         if clash:
             raise Refusal(f"{clash.path} and {d.path} would share the scratch directory "
-                          f"$SCRATCH/{SCRATCH_SUBDIR[d.kind]}/{d.job}; run them separately")
-        by_scratch[(d.kind, d.job)] = d
+                          f"{root}/{d.scratch_subdir}/{d.job}; run them separately")
+        by_scratch[(root, d.kind, d.job)] = d
     scf = sorted((d for d in decks if d.kind == "scf"), key=lambda d: str(d.path))
-    prop = sorted((d for d in decks if d.kind == "prop"), key=lambda d: str(d.path))
+    # SPOLBP's third deck after its two POLARI decks, whose unit 27 it reads (the others by path, as before)
+    prop = sorted((d for d in decks if d.kind == "prop"),
+                  key=lambda d: str(d.dir / d.job) + "_~" if _is_spolbp_main(d) else str(d.path))
     for d in prop:
+        if _is_spolbp_main(d):
+            d.parts = [p for p in prop if p.dir == d.dir and p.job in (f"{d.job}_ref", f"{d.job}_pol")]
+        if d.calc_type == "SPOLBP" and d.job.endswith("_ref"):
+            continue        # the reference structure's POLARI deck: its own .f9 (opt2d3's copy), not the SCF's
         parents = [s for s in scf if s.dir == d.dir and parent_matches(s.job, d.job)]
         if len(parents) == 1:
             d.parent = parents[0]
@@ -431,34 +674,85 @@ def child_env(deck: Deck, ranks: int) -> dict:
     return env
 
 
-def generate_script(deck: Deck) -> Path:
+def generate_script(deck: Deck, scratch: Optional[str] = None, timeout: Optional[int] = None,
+                    ranks: Optional[int] = None) -> Path:
     """The job script `mace submit` would submit, written to .mace_local/ so a
     <job>.sh of the user's own is never touched, and always fresh (an old one
-    could lack the LOCAL RUN block and would run the completion callback)."""
+    could lack the LOCAL RUN block and would run the completion callback).
+    ``scratch``: the --scratch choice, written into the generated script.
+    The input of another code (``deck.backend``) is generated from its job
+    template with the prelude expanded and its generation-time inputs
+    (``timeout``: the --timeout seconds; ``ranks``: the MPI ranks)."""
     local = deck.dir / ".mace_local"
     local.mkdir(exist_ok=True)
     script = local / f"{deck.job}.sh"
     if script.exists():
         script.unlink()
-    # the site's account, partition and modules (mace/submission/site.py)
-    generator, cleanup, _ = _site_mod().generator_for(GENERATORS[deck.kind], deck.kind, local)
-    try:
-        r = subprocess.run(["bash", str(generator), deck.job], cwd=str(local),
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
-    finally:
-        cleanup()
+    output = {}
+    if deck.backend is not None:
+        rt = _code_rt(deck.backend)
+        output = {"out": deck.out.suffix, "finished": rt.NORMAL_END}
+        r = _generate_code_script(deck, local, rt, timeout or DEFAULT_TIMEOUT, ranks or DEFAULT_CORES)
+    else:
+        # the site's account, partition and modules (mace/submission/site.py)
+        generator, cleanup, _ = _site_mod().generator_for(_rt().generators()[deck.kind], deck.kind, local)
+        try:
+            r = subprocess.run(["bash", str(generator), deck.job], cwd=str(local),
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        finally:
+            cleanup()
     if r.returncode != 0 or not script.is_file():
         raise RuntimeError(f"the job script generator failed: {(r.stderr or r.stdout).strip()}")
     if LOCAL_MARKER not in script.read_text(errors="ignore"):
         raise RuntimeError(f"{script} has no LOCAL RUN block (generator "
-                           f"{GENERATORS[deck.kind]} is older than this mace run)")
+                           f"{deck.generator} is older than this mace run)")
+    if scratch:
+        try:
+            add_scratch(script, scratch, **output)
+        except ValueError:
+            raise RuntimeError(f"{script} was written by a generator that predates --scratch "
+                               f"({deck.generator})")
     return script
 
 
+def _generate_code_script(deck: Deck, local: Path, rt, timeout: int, ranks: int):
+    """Run the job template of ``deck``'s code in ``local``: the prelude expanded, the site's values
+    applied (``site.customize_generator_text(..., code=)``), and the generation-time inputs of the
+    code's runtime module (the sidecars of a hand-written input first) in the generator's
+    environment (``generator_run.run_script_generator(..., env=)``)."""
+    from mace.submission.generator_run import run_script_generator
+    site = _site_mod()
+    env = dict(os.environ)
+    conf = site.load(env)
+    site.resolve(conf, env, lambda t: say(f"  {t}"))
+    template = deck.generator
+    text = site.expand_prelude(template.read_text(), generator=template, env=env)
+    text, _, _ = site.customize_generator_text(text, deck.kind, conf, None, calc_type=deck.calc_type,
+                                               code=deck.code)
+    gen_env = rt.local_generation_env(deck.path, site=conf, ntasks=ranks, timeout_s=timeout)
+    generator = local / f".{template.stem}_site.{os.getpid()}.sh"
+    fd = os.open(str(generator), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o700)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(text)
+    try:
+        return run_script_generator(generator, deck.job, local, env={**env, **gen_env})
+    finally:
+        try:
+            generator.unlink()
+        except OSError:
+            pass
+
+
 def verdict(deck: Deck, out_before):
-    """(completed?, reason) from the .out this run wrote."""
+    """(completed?, reason) from the .out this run wrote; another code's output
+    by its backend's classify (completed, or failed with the error class)."""
     if not rewritten(deck.out, out_before):
-        return False, "no .out written"
+        return False, f"no {deck.out.suffix} written"
+    if deck.backend is not None:
+        outcome, error_class = deck.backend.classify(deck.out)
+        if outcome == "completed":
+            return True, ""
+        return False, f"the run did not finish ({error_class or outcome})"
     from mace.completion_checker import categorize_output_file
     category, _ = categorize_output_file(deck.out)
     if category.startswith("complete"):
@@ -471,20 +765,42 @@ def verdict(deck: Deck, out_before):
     return False, first_error_line(text) or f"CRYSTAL did not finish ({category})"
 
 
-def scratch_used(deck: Deck, record_before) -> str:
+def scratch_used(deck: Deck, record_before, scratch: Optional[str] = None) -> str:
     record = deck.dir / f".{deck.job}.scratch"
     if rewritten(record, record_before):
         try:
             return record.read_text().strip()
         except OSError:
             pass
-    return f"$SCRATCH/{SCRATCH_SUBDIR[deck.kind]}/{deck.job}"
+    return scratch_text(deck, scratch)
+
+
+def in_place_dir(deck: Deck) -> str:
+    """Where --no-scratch runs ``deck``: the input's folder itself (a job template with the in-place branch,
+    LAMMPS) or the job's scratch subfolder in it (NO_SCRATCH_GUARD: CRYSTAL decks, QE inputs)."""
+    try:
+        text = Path(deck.generator).read_text(errors="ignore")
+    except (OSError, NotImplementedError):
+        text = ""
+    if NO_SCRATCH_ANCHOR in text.splitlines():
+        return str(deck.dir)
+    return f"{deck.dir}/{deck.scratch_subdir}/{deck.job}"
+
+
+def scratch_text(deck: Deck, scratch: Optional[str] = None) -> str:
+    """Where the job script runs ``deck`` before it runs: the chosen directory
+    first with --scratch, the input's folder with --no-scratch, else $SCRATCH."""
+    if scratch == NO_SCRATCH:
+        return f"{in_place_dir(deck)} (the input's folder: --no-scratch)"
+    where = f"{scratch_root(deck.dir, scratch)}/{deck.scratch_subdir}/{deck.job}"
+    return f"{where} (first; then the job script's list)" if scratch else where
 
 
 def run_deck(deck: Deck, opts, stop: StopFlag, host: str) -> None:
     """Run one deck's job script and set deck.status / deck.note."""
     try:
-        script = generate_script(deck)
+        script = generate_script(deck, getattr(opts, "scratch", None), getattr(opts, "timeout", None),
+                                 getattr(opts, "cores", None))
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         deck.status, deck.note = "failed", str(exc)
         return
@@ -527,10 +843,10 @@ def run_deck(deck: Deck, opts, stop: StopFlag, host: str) -> None:
         left = stop_session(proc, sid, stop)
         why = (f"timeout {fmt_duration(opts.timeout)}" if reason == "timeout"
                else f"interrupted ({signal.Signals(stop.signum).name})")
-        note = (f"mace run: stopped ({why}) after {fmt_duration(elapsed)} on {host}; "
-                f"scratch kept at {scratch_used(deck, record_before)}")
+        used = scratch_used(deck, record_before, getattr(opts, "scratch", None))
+        note = f"mace run: stopped ({why}) after {fmt_duration(elapsed)} on {host}; scratch kept at {used}"
         tmpdir = os.environ.get("TMPDIR")
-        if tmpdir and scratch_used(deck, record_before).startswith(tmpdir.rstrip("/") + "/"):
+        if tmpdir and used.startswith(tmpdir.rstrip("/") + "/"):
             note += " (in $TMPDIR, which nothing removes after a local run)"
         if left:
             note += f"; still running: {' '.join(map(str, left))}"
@@ -542,6 +858,7 @@ def run_deck(deck: Deck, opts, stop: StopFlag, host: str) -> None:
                     else f"(interrupted, {signal.Signals(stop.signum).name})")
             append_log(deck.out, f"{STOP_MARK} {mark} on {host} after "
                                  f"{fmt_duration(elapsed)}; the calculation did not finish")
+        deck.out_fresh = rewritten(deck.out, out_before)      # its partial output, for its row (U-301)
         deck.status = reason
         deck.note = why + (f"; still running: {' '.join(map(str, left))}" if left else "")
         deck.elapsed = elapsed
@@ -586,8 +903,32 @@ def hand_off(src: Path, dst: Path, stop: StopFlag) -> Optional[bool]:
     return replaced
 
 
+def _is_spolbp_main(deck: Deck) -> bool:
+    """SPOLBP's third deck (not one of its two POLARI decks)."""
+    if deck.calc_type != "SPOLBP":
+        return False
+    from mace.codes.crystal.properties import spolbp
+    return spolbp.is_spolbp_deck(deck.path)
+
+
 def prop_ready(deck: Deck, stop: StopFlag) -> Optional[str]:
-    """None when the properties deck can run (after any .f9 hand-off), else why not."""
+    """None when the properties deck can run (after any .f9 hand-off and, for SPOLBP's third deck, its two
+    POLARI runs' unit 27 copied to <job>.f28 and <job>.f29), else why not."""
+    why = _wavefunction_ready(deck, stop)
+    if why is not None or not _is_spolbp_main(deck):
+        return why
+    for part in getattr(deck, "parts", []):
+        if part.status != "completed":
+            return f"its POLARI run {part.job} did not complete"
+    from mace.codes.crystal.properties import spolbp
+    why = spolbp.stage_units(deck.path)
+    if why is None:
+        say(f"      {deck.job}_ref.f27 -> {deck.job}.f28, {deck.job}_pol.f27 -> {deck.job}.f29")
+    return why
+
+
+def _wavefunction_ready(deck: Deck, stop: StopFlag) -> Optional[str]:
+    """None when the properties deck has its wavefunction (after any .f9 hand-off), else why not."""
     if deck.ambiguous:
         names = ", ".join(p.job for p in deck.ambiguous)
         return f"ambiguous parent ({names}): run the one you mean with it"
@@ -641,7 +982,7 @@ class Tracker:
     error recovery (it would resubmit through sbatch), no workflow progression.
     The verdict is this run's own, from this deck's own .out."""
 
-    def __init__(self, host: str):
+    def __init__(self, host: str, lost: bool = True):
         import contextlib
         import io
         from mace.queue.manager import EnhancedCrystalQueueManager
@@ -653,7 +994,8 @@ class Tracker:
         self.manager.workflow_enabled = False
         self.db = self.manager.db
         self.host = host
-        self.mark_lost()
+        if lost:
+            self.mark_lost()
 
     def mark_lost(self) -> None:
         """A run whose mace run was killed outright is left 'running', and the
@@ -686,23 +1028,64 @@ class Tracker:
 
     def start(self, deck: Deck, opts) -> str:
         m = self.manager
-        material_id, formula, metadata = m.extract_material_info_from_d12(deck.path)
-        calc_type = m.determine_calc_type_from_file(deck.path)
-        if not self.db.get_material(material_id):
-            self.db.create_material(material_id=material_id, formula=formula, source_type="d12",
-                                    source_file=str(deck.path), metadata=metadata)
+        m.note_prefix = "mace run: "        # the line of a run recorded as a material of its own, before it starts
+        if deck.backend is not None:
+            # another code's input: the row of its run record (sidecar material id, the code's run
+            # columns), as the queue callback registers it; never the .d12 reader's
+            return m.register_run(deck.path, work_dir=deck.dir, status="running",
+                                  settings={"run_mode": "local", **m.run_node(self.host), "pid": os.getpid(),
+                                            "ranks": opts.cores})
+        else:
+            name, formula, metadata = m.extract_material_info_from_d12(deck.path)
+            calc_type, source_type = m.determine_calc_type_from_file(deck.path), "d12"
+        # the material of the name only when the run is the same input, continues one of its runs or is the same
+        # structure; a lineage record's parent first (names_join.material_for); an input recorded only after it
+        # ran (LateTracker) is also read from its output
+        from mace.codes.crystal.formula_extractor import registration_info
+        material_id = m.material_for_run(
+            name, deck.path,
+            # the folder build's dimensionality of the deck (U-297), never CRYSTAL for a slab
+            lambda: dict(formula=formula, source_type=source_type, source_file=str(deck.path), metadata=metadata,
+                         dimensionality=registration_info(deck.path)["dimensionality"] or 'CRYSTAL'),
+            output_file=deck.out if deck.out_fresh else None)
         calc_id = self.db.create_calculation(
             material_id=material_id, calc_type=calc_type, input_file=str(deck.path),
             work_dir=str(deck.dir),
-            settings={"run_mode": "local", "host": self.host, "pid": os.getpid(),
+            settings={"run_mode": "local", **m.run_node(self.host), "pid": os.getpid(),
                       "ranks": opts.cores})
+        from mace.codes.next import store_deck_lineage     # a deck mace next wrote from another code's run
+        store_deck_lineage(self.db, calc_id, deck.path)
         self.db.update_calculation_status(calc_id, "running")
         return calc_id
 
+    def started_at(self, calc_id: str, when: str) -> None:
+        """The row's start: the run's real one (an input recorded only when it ended, LateTracker)."""
+        with self.db._get_connection() as conn:
+            conn.execute("UPDATE calculations SET started_at = ? WHERE calc_id = ?", (when, calc_id))
+
     def finish(self, calc_id: str, deck: Deck) -> None:
+        if deck.backend is not None:
+            # another code's run: its own verdict, store path and file records (the queue callback's
+            # finish_run), never CRYSTAL's handlers; a failed run keeps its code's class, unprefixed
+            # (no recovery sweep resubmits another code's row)
+            stopped = deck.status in ("timeout", "interrupted", "not run")
+            if deck.status == "completed" or (deck.out_fresh and not stopped):
+                self.manager.finish_run(calc_id)
+                return
+            from mace import codes
+            label = codes.entry(deck.code).label
+            if stopped:
+                error_type = "local_timeout" if deck.status == "timeout" else "local_interrupted"
+                message = deck.note or f"interrupted before {label} started"
+            else:
+                error_type, message = "local_no_output", deck.note or f"no {deck.out.name} written"
+            self.db.update_calculation_status(calc_id, "failed", output_file=str(deck.out) if deck.out_fresh else None,
+                                              error_type=error_type, error_message=message)
+            return
         if deck.status == "completed":
             self.db.update_calculation_status(calc_id, "completed", output_file=str(deck.out))
             self.manager.handle_completed_calculation(calc_id)
+            __import__("mace.magnetic.study", fromlist=["say_note"]).say_note(self.db, calc_id)  # a study run's note
             return
         out = str(deck.out) if deck.out_fresh else None
         if deck.status in ("timeout", "interrupted", "not run"):
@@ -717,6 +1100,23 @@ class Tracker:
             error_type, message = "local_no_output", deck.note or "no .out written"
         self.db.update_calculation_status(calc_id, "failed", output_file=out,
                                           error_type=error_type, error_message=message)
+
+
+class LateTracker:
+    """--track when ./materials.db could not be opened at the start (U-298, round 238): every input runs as
+    without --track, and when one ends the database is opened again to record it (``open``: a Tracker that
+    leaves mark_lost alone, or None with the reason kept)."""
+
+    def __init__(self, host: str, reason: str):
+        self.host = host
+        self.reason = reason
+
+    def open(self) -> Optional[Tracker]:
+        try:
+            return Tracker(self.host, lost=False)
+        except Exception as exc:  # boundary: any reason the database cannot be opened is said, the run goes on
+            self.reason = reason_of(exc)
+            return None
 
 
 # --------------------------------------------------------------------------
@@ -735,9 +1135,13 @@ def build_parser() -> argparse.ArgumentParser:
                         f"at most {MAX_CORES})")
     p.add_argument("--timeout", default=None, metavar="T", help=TIMEOUT_HELP)
     p.add_argument("--track", action="store_true",
-                   help="record the runs in ./materials.db (as mace submit --track)")
+                   help="record the runs in ./materials.db (the default; refused in a workflow's folder)")
+    p.add_argument("--no-track", action="store_true",
+                   help="record nothing: no materials.db is opened or created")
     p.add_argument("--dry-run", action="store_true",
                    help="print the order, scratch directories and .f9 hand-offs; run nothing")
+    p.add_argument("--scratch", metavar="DIR", default=None, help=SCRATCH_HELP)
+    p.add_argument("--no-scratch", action="store_true", help=NO_SCRATCH_HELP)
     return p
 
 
@@ -784,6 +1188,9 @@ def check_node(decks: List[Deck]) -> str:
     gateway = gateway_reason(os.environ, host)
     if gateway:
         raise Refusal(_site_mod().safe_load().message("gateway_message", reason=gateway, host=host))
+    decks = [d for d in decks if d.backend is None]     # another code's input: its job script loads it
+    if not decks:
+        return host
     source, root = crystal_root()
     if not root:
         if source == "module":
@@ -800,6 +1207,33 @@ def check_node(decks: List[Deck]) -> str:
     if source in ("environment", "site") and not shutil.which("mpirun"):
         raise Refusal("no mpirun on PATH")
     return host
+
+
+def check_gpus(decks: List[Deck]) -> None:
+    """Refuse, before anything is planned or written, an input whose job asks for more GPUs than ``mace run``
+    gives its code: the code's run-time module names the limit (``RUN_MAX_GPUS``) and the text
+    (``RUN_GPUS_REFUSAL``); a code without one has no limit here (FIX-W20: LAMMPS, whose job script exposes only
+    the one device of ``[lammps] gpu_device``; the run itself refuses the same in ``local_generation_env``)."""
+    limited = []
+    for d in decks:
+        if d.backend is None:
+            continue
+        try:
+            rt = _code_rt(d.backend)
+        except ModuleNotFoundError as exc:      # a code without a run-time module (a dev fake): no limit
+            if not (exc.name or "").endswith(".runtime"):
+                raise
+            continue
+        if getattr(rt, "RUN_MAX_GPUS", None) is not None:
+            limited.append((d, rt))
+    if not limited:
+        return
+    site = _site_mod()
+    conf = site.load(dict(os.environ))
+    for d, rt in limited:
+        gpus = site.code_job_size(conf, d.backend, "scf", d.calc_type).get("gpus") or 0
+        if isinstance(gpus, int) and not isinstance(gpus, bool) and gpus > rt.RUN_MAX_GPUS:
+            raise Refusal(f"{d.path.name}: {rt.RUN_GPUS_REFUSAL}")
 
 
 def check_slurm_jobs(decks: List[Deck]) -> None:
@@ -888,17 +1322,20 @@ def lock_dir() -> Path:
     return d
 
 
-def acquire_locks(decks: List[Deck], host: str) -> List[int]:
+def acquire_locks(decks: List[Deck], host: str, scratch: Optional[str] = None) -> List[int]:
     """One lock per scratch directory ($SCRATCH/crys23[/prop]/<job>), held for
     the whole run, so two runs on this node never share one. The lock files
     are never removed: unlinking one while another run waits on it would let
-    both hold a lock, each on its own inode."""
+    both hold a lock, each on its own inode. With --scratch the lock is the
+    chosen directory's (<kind>-<job>-<hash of the directory>.lock)."""
     import fcntl
     held = []
     try:
         locks = lock_dir()
         for d in decks:
-            path = locks / f"{d.kind}-{d.job}.lock"
+            root = scratch_root(d.dir, scratch)
+            name = f"{d.kind}-{d.job}-{_short_hash(root)}" if scratch else f"{d.kind}-{d.job}"
+            path = locks / f"{name}.lock"
             fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -908,7 +1345,7 @@ def acquire_locks(decks: List[Deck], host: str) -> List[int]:
                 except OSError:
                     owner = ""
                 os.close(fd)
-                raise Refusal(f"another mace run has {d.job} ($SCRATCH/{SCRATCH_SUBDIR[d.kind]}/"
+                raise Refusal(f"another mace run has {d.job} ({root}/{_rt().SCRATCH_SUBDIR[d.kind]}/"
                               f"{d.job}){' - ' + owner if owner else ''}; wait for it to finish")
             os.ftruncate(fd, 0)
             os.pwrite(fd, f"pid {os.getpid()} on {host}: {d.path}\n".encode(), 0)
@@ -922,14 +1359,15 @@ def acquire_locks(decks: List[Deck], host: str) -> List[int]:
 
 def claim_dir() -> Optional[Path]:
     """<scratch>/.mace_run: on the file system the scratch directories are on,
-    which every node sees ($SCRATCH, or /mnt/scratch/$USER where the job script
-    falls back to it)."""
+    which every node sees ($SCRATCH, or [paths] scratch or scratch_fallback
+    where the job script falls back to them)."""
     scratch = os.environ.get("SCRATCH")
     if scratch:
         return Path(scratch) / ".mace_run"
     user = os.environ.get("USER") or os.environ.get("LOGNAME")
     # [paths] scratch (site.py), in the job script's order
-    base = _site_mod().safe_load().scratch
+    conf = _site_mod().safe_load()
+    base = conf.scratch
     if base:
         home = os.environ.get("HOME") or os.path.expanduser("~")
         path = base
@@ -938,8 +1376,10 @@ def claim_dir() -> Optional[Path]:
             path = path.replace(tok, val)
         if os.path.isdir(path):
             return Path(path) / ".mace_run"
-    if user and os.path.isdir(f"/mnt/scratch/{user}"):
-        return Path(f"/mnt/scratch/{user}") / ".mace_run"
+    # then [paths] scratch_fallback, as the job script tries it
+    fallback = _site_mod().fallback_scratch(conf, user=user or "")
+    if fallback and os.path.isdir(fallback):
+        return Path(fallback) / ".mace_run"
     return None
 
 
@@ -1019,7 +1459,7 @@ class Claims:
                 continue
             if self._live(path, owner):
                 raise Refusal(f"another mace run has {deck.job} ($SCRATCH/"
-                              f"{SCRATCH_SUBDIR[deck.kind]}/{deck.job}) - {owner.strip()}; "
+                              f"{_rt().SCRATCH_SUBDIR[deck.kind]}/{deck.job}) - {owner.strip()}; "
                               "wait for it to finish")
             # A dead run's claim: move it aside, and give it back if what was
             # moved is not the file just read (another run took it over first).
@@ -1064,19 +1504,109 @@ class Claims:
         self.held.clear()
 
 
+def prepare_inputs(decks: List[Deck], write: bool = True) -> None:
+    """Before anything runs: each input of another code gets the sidecars its
+    job script stages from (a hand-written one has none; contracts/QE.md QC13),
+    or is refused (a pseudopotential file it names is missing, ...). ``write``
+    False checks only (a dry run writes nothing)."""
+    for d in decks:
+        if d.backend is None:
+            continue
+        foreign = getattr(_code_rt(d.backend), "foreign_inputs", None)
+        if foreign is None:
+            continue
+        try:
+            edited = foreign(d.path, write=write)
+        except ValueError as exc:
+            raise Refusal(f"{d.path.name}: {exc}")
+        if isinstance(edited, str) and edited:
+            # the input was changed after MACE wrote it (LIV D6): the line its check returns
+            say(f"mace run: {edited}")
+
+
+def counted(n: int, word: str) -> str:
+    """``n`` and ``word`` with a real plural ("1 input", "2 inputs")."""
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def print_plan(decks: List[Deck], opts) -> None:
-    how = f"{opts.cores} ranks"
-    say(f"mace run: {len(decks)} deck(s), {how}, timeout {fmt_duration(opts.timeout)} each, "
+    how = counted(opts.cores, "rank")
+    say(f"mace run: {counted(len(decks), 'input')}, {how}, timeout {fmt_duration(opts.timeout)} each, "
         "in this order:")
     for i, d in enumerate(decks, 1):
         say(f"  {i}. {d.path}  ({d.calc_type})")
-        say(f"     scratch $SCRATCH/{SCRATCH_SUBDIR[d.kind]}/{d.job} (resolved by the job script)")
+        if getattr(opts, "scratch", None):
+            say(f"     scratch {scratch_text(d, opts.scratch)}")
+        else:
+            say(f"     scratch $SCRATCH/{d.scratch_subdir}/{d.job} (resolved by the job script)")
         if d.ambiguous:
             say(f"     skipped: ambiguous parent ({', '.join(p.job for p in d.ambiguous)})")
         elif d.parent:
             say(f"     after {d.parent.job}: {d.parent.job}.f9 -> {d.job}.f9")
         elif d.kind == "prop":
             say(f"     uses the {d.job}.f9 beside it")
+
+
+def as_typed(path) -> str:
+    """``path`` relative to the working folder when it is inside it (as a user names it), else as it is."""
+    try:
+        rel = os.path.relpath(str(path), os.getcwd())
+    except ValueError:
+        return str(path)
+    return str(path) if rel.startswith("..") else rel
+
+
+def reason_of(exc) -> str:
+    """The sentence of an exception for a user: its text, with the working folder's paths written relative to
+    it and no closing period (the line adds one); never the class name."""
+    text = str(exc).strip() or "no reason given"
+    cwd = os.getcwd().rstrip("/") + "/"
+    for prefix in {cwd, os.path.realpath(cwd).rstrip("/") + "/"}:
+        text = text.replace(prefix, "")
+    return text.rstrip(".")
+
+
+def build_records(deck: "Deck") -> bool:
+    """Whether a folder build (``mace analyze --extract-properties <folder>``, which registers a folder) would
+    record ``deck``'s run now: its output exists and the build's own classification (``db_build.classify``:
+    another code's run by its reader, a CRYSTAL output by the build's CRYSTAL branch) does not skip it. Read
+    with the folder's database if there is one, else none (``open_ro``: nothing is created)."""
+    if not deck.out.is_file():
+        return False
+    from mace.utils import db_build
+    try:
+        row = db_build.classify([deck.out], deck.dir / "materials.db", register=True, scan_dir=deck.dir)[0]
+    except Exception:  # boundary: an advice line, never a failure of the run
+        return False
+    return row.get("class") not in (db_build.SKIPPED, "unreadable", None)
+
+
+def not_recorded(deck: "Deck", exc) -> None:
+    """A tracked run that could not be recorded (U-298): one line now; the closing summary says it again."""
+    deck.unrecorded = reason_of(exc)
+    say(f"mace run: {as_typed(deck.path)} is not recorded in materials.db: {deck.unrecorded}.", err=True)
+
+
+def unrecorded_lines(decks) -> List[str]:
+    """The closing summary's line for each run that could not be recorded, with the command that records it
+    afterwards when a folder build would."""
+    out = []
+    for d in decks:
+        why = getattr(d, "unrecorded", None)
+        if not why:
+            continue
+        line = f"Not recorded in materials.db: {as_typed(d.path)} ({why})."
+        if build_records(d):
+            line += f" mace analyze --extract-properties {as_typed(d.dir) or '.'} records it afterwards."
+        out.append(line)
+    return out
+
+
+#: the line after the report of a run with --no-track that failed (DBV-SPEC §12.1 WO-4 (3))
+NOT_RECORDED = ("Not recorded in materials.db. Record it: Update from Folder… "
+                "(mace analyze --extract-properties . --register).")
+#: the same line when a folder build would skip the run (no output, or one the build does not record) (U-299)
+NOT_RECORDED_NO_BUILD = "Not recorded in materials.db. Run it with --track to record it."
 
 
 def report(deck: Deck, i: int, n: int) -> None:
@@ -1127,32 +1657,51 @@ def _main(argv, started) -> int:
         say(f"mace run: {exc}", err=True)
         return EXIT_REFUSED
     try:
-        decks = plan(collect_decks(opts.targets))
+        if opts.no_scratch:
+            if opts.scratch is not None:
+                raise Refusal(NO_SCRATCH_WITH_DIR)
+            opts.scratch = NO_SCRATCH
+        elif opts.scratch is not None:
+            opts.scratch = scratch_choice(opts.scratch, Path(os.getcwd()))
+        decks = plan(collect_decks(opts.targets), opts.scratch)
+        if opts.scratch:
+            check_scratch_generators(decks, opts.scratch)
         warnings = check_options(opts)
         host = check_node(decks)
+        check_gpus(decks)
         check_slurm_jobs(decks)
-        if opts.track:
-            tree = workflow_tree([Path(os.getcwd())] + [d.dir for d in decks])
-            if tree:
-                raise Refusal(f"--track inside a workflow tree ({tree}): its calculations are "
+        if opts.track and opts.no_track:
+            raise Refusal("give --track or --no-track, not both")
+        in_workflow = None
+        if not opts.no_track:
+            in_workflow = workflow_tree([Path(os.getcwd())] + [d.dir for d in decks])
+            if in_workflow and opts.track:
+                raise Refusal(f"--track inside a workflow tree ({in_workflow}): its calculations are "
                               "recorded by the workflow - use mace workflow")
     except Refusal as exc:
         say(f"mace run: {exc}", err=True)
         return EXIT_REFUSED
     for w in warnings:
         say(f"mace run: warning: {w}", err=True)
+    if opts.scratch == NO_SCRATCH:
+        say(f"mace run: warning: {NO_SCRATCH_WARNING}", err=True)
     for d in decks:
         if d.calc_type in ("OPT", "FREQ"):
             from mace.workflow.spec import _a
             say(f"mace run: warning: {d.path.name} is {_a(d.calc_type)}, which rarely fits on a dev "
                 f"node; it is stopped at the timeout ({fmt_duration(opts.timeout)})", err=True)
+    try:
+        prepare_inputs(decks, write=not opts.dry_run)
+    except Refusal as exc:
+        say(f"mace run: {exc}", err=True)
+        return EXIT_REFUSED
     if opts.dry_run:
         print_plan(decks, opts)
         say("mace run: dry run - nothing was written")
         return EXIT_OK
 
     try:
-        locks = acquire_locks(decks, host)
+        locks = acquire_locks(decks, host, opts.scratch)
     except Refusal as exc:
         say(f"mace run: {exc}", err=True)
         return EXIT_REFUSED
@@ -1169,19 +1718,22 @@ def _main(argv, started) -> int:
         return EXIT_REFUSED
 
     tracker = None
-    if opts.track:
-        # A workflow context in the environment would send the records to its
-        # database and let a completion progress the workflow.
+    if in_workflow:
+        # a plain mace run in a workflow's folder runs unrecorded (the workflow's own database records its steps)
+        from mace.database.run_record import IN_WORKFLOW
+        say(IN_WORKFLOW)
+    elif not opts.no_track:
+        # recorded by default (--track means the same). A workflow context in the environment would send the
+        # records to its database and let a completion progress the workflow.
         for key in WORKFLOW_ENV:
             os.environ.pop(key, None)
         try:
             tracker = Tracker(host)
         except Exception as exc:
-            claims.release()
-            for fd in locks:
-                os.close(fd)
-            say(f"mace run: --track: cannot open materials.db: {exc}", err=True)
-            return EXIT_REFUSED
+            # the inputs run all the same; each is recorded when it ends if the database opens then (round 238)
+            tracker = LateTracker(host, reason_of(exc))
+            say(f"mace run: materials.db cannot be opened: {tracker.reason}. The inputs run; recording is tried "
+                "again when each one ends.", err=True)
 
     started.append(True)
     stop = StopFlag()
@@ -1206,9 +1758,15 @@ def _main(argv, started) -> int:
     return summarize(decks, stop)
 
 
+def _run_record():
+    from mace.database import run_record
+    return run_record
+
+
 def run_all(decks: List[Deck], opts, stop: StopFlag, host: str, tracker=None) -> None:
     n = len(decks)
-    how = f"{opts.cores} ranks"
+    how = counted(opts.cores, "rank")
+    said_sets = set()
     for i, d in enumerate(decks, 1):
         if stop.signum:
             break
@@ -1223,19 +1781,57 @@ def run_all(decks: List[Deck], opts, stop: StopFlag, host: str, tracker=None) ->
                 report(d, i, n)
                 continue
         calc_id = None
-        if tracker:
+        late = isinstance(tracker, LateTracker)
+        displacement_set = tracker is not None and _run_record().phonopy_set(d.dir)
+        if displacement_set and d.dir not in said_sets:
+            said_sets.add(d.dir)                # not recorded (round 253): its analysis records the set
+            say(_run_record().PHONOPY_SET)
+        if tracker and not late and not displacement_set:
             try:
                 calc_id = tracker.start(d, opts)
             except Exception as exc:
-                say(f"mace run: warning: --track could not record {d.path.name}: {exc}", err=True)
+                not_recorded(d, exc)            # the deck runs all the same (round 226)
+        began = datetime.now().isoformat()
         run_deck(d, opts, stop, host)
         report(d, i, n)
+        if tracker is None and getattr(opts, "no_track", False) and d.status in ("failed", "timeout"):
+            # round 145: a run with --no-track that did not complete is in no database until a build records it
+            say(f"      {NOT_RECORDED if build_records(d) else NOT_RECORDED_NO_BUILD}")
+        if late and not displacement_set:
+            # the database could not be opened at the start: recorded now if it opens, from its real start
+            opened = tracker.open()
+            if opened is None:
+                not_recorded(d, tracker.reason)
+            else:
+                tracker = opened
+                try:
+                    calc_id = tracker.start(d, opts)
+                    tracker.started_at(calc_id, began)
+                except Exception as exc:  # boundary: an input that cannot be recorded is said, the run goes on
+                    calc_id = None
+                    not_recorded(d, exc)
         if tracker and calc_id:
+            why = None
             try:
                 tracker.finish(calc_id, d)
             except Exception as exc:
                 say(f"mace run: warning: --track could not record the result of "
                     f"{d.path.name}: {exc}", err=True)
+                why = f"its result could not be recorded: {exc}"
+            if d.backend is not None and d.status == "completed":
+                # another code's run whose results could not be stored (its row: failed, STORE_FAILED) or
+                # recorded is counted as failed, never as completed with nothing stored
+                if why is None:
+                    import sqlite3
+                    try:
+                        row = tracker.db.get_calculation(calc_id) or {}
+                    except (sqlite3.Error, OSError) as exc:
+                        row = {"status": "failed", "error_message": f"its row could not be read: {exc}"}
+                    if row.get("status") == "failed":
+                        why = row.get("error_message") or "its row was recorded failed"
+                if why:
+                    d.status, d.note = "failed", why
+                    say(f"mace run: {d.path.name} counted as failed: {why}", err=True)
 
 
 def summarize(decks: List[Deck], stop: StopFlag) -> int:
@@ -1243,6 +1839,8 @@ def summarize(decks: List[Deck], stop: StopFlag) -> int:
     for d in decks:
         counts[d.status] = counts.get(d.status, 0) + 1
     say("mace run: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
+    for line in unrecorded_lines(decks):
+        say(line)
     not_run = [d for d in decks if d.status == "not run"]
     if not_run:
         say("mace run: not run: " + " ".join(d.path.name for d in not_run))

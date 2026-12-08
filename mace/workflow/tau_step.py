@@ -36,6 +36,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from mace.transport.dpt import DEFAULT_TEMPERATURE_K
+
 STEP = "TAU"
 DEFAULTS: Dict[str, Any] = {
     "axes": "auto",                                  # or a list of x / y / z
@@ -44,7 +46,7 @@ DEFAULTS: Dict[str, Any] = {
     "m_star": "auto",                                # m_e, or auto (the workflow's BAND/DOSS)
     "strict": False,                                 # hold TRANSPORT when tau fell back or is poor
     "fallback_fs": 10.0,                             # CRYSTAL's default RELAXTIM
-    "temperature": 300.0,                            # K
+    "temperature": DEFAULT_TEMPERATURE_K,            # K
 }
 OPTION_KEYS = tuple(DEFAULTS)
 TAU_RANGE_FS = (1.0, 1e5)

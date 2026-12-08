@@ -79,6 +79,7 @@ class MissingDataAnalyzer:
             'optional': ['chargepot_grid_dims', 'chargepot_grid_points',
                          'chargepot_computed_properties', 'chargepot_grid_files',
                          'chargepot_num_grid_files', 'chargepot_scf_total_energy_au',
+                         'chargepot_density_matrix', 'deformation_electrons_moved',   # a PATO run only
                          'spin_polarized']
         },
         # 1.1.6: the extractor indexes the ORBITALS Molden files (a run that
@@ -91,8 +92,38 @@ class MissingDataAnalyzer:
                          'orbitals_lumo_band', 'orbitals_homo_energy_au',
                          'orbitals_lumo_energy_au', 'orbitals_gap_ev',
                          'orbitals_spin_polarized']
+        },
+        # 1.1.7: a COOP/COHP run's curves are read from its fort.25 (<run>.f25)
+        'COOP': {
+            'required': ['coop_num_interactions'],
+            'optional': ['bonding_populations', 'icoop_max', 'icohp_min_ev']
+        },
+        # 1.1.7: an XFAC run's structure factors are the .out's own table
+        'XFAC': {
+            'required': ['xfac_num_reflections'],
+            'optional': ['structure_factors', 'xfac_f000', 'xfac_strongest_hkl']
+        },
+        # 1.1.7: a SPOLBP run's polarization (its two POLARI runs have no result of their own)
+        'SPOLBP': {
+            'required': ['spolbp_part'],
+            'optional': ['spontaneous_polarization', 'polarization_z_c_m2', 'polarization_modulus_c_m2']
         }
     }
+
+    # The keys of the lists above that a material has only at some
+    # dimensionalities (its stored dimensionality: 3 a crystal, 2 a slab,
+    # 1 a polymer, 0 a molecule), as the extractor writes them: a slab has an
+    # area and no volume, a polymer a length, a molecule no cell at all
+    DIMENSIONAL = {
+        'primitive_a': (1, 2, 3), 'primitive_alpha': (1, 2, 3), 'primitive_beta': (1, 2, 3),
+        'primitive_gamma': (1, 2, 3), 'primitive_b': (2, 3), 'primitive_c': (3,),
+        'primitive_cell_volume': (3,), 'primitive_cell_area': (2,), 'primitive_cell_length': (1,),
+        'density': (3,),
+    }
+
+    # A material that holds one of these does not miss the other (a gap is
+    # direct or indirect)
+    EITHER_OF = (('direct_band_gap', 'indirect_band_gap'),)
 
     # Property-name prefix -> calculation types that can produce it. Used as a
     # secondary hint for suggested calculations (missing_by_calc_type is primary).
@@ -104,6 +135,8 @@ class MissingDataAnalyzer:
         'doss_dat': ['DOSS'],
         'band_structure': ['BAND'],
         'orbitals': ['ORBITALS'],
+        'bonding_populations': ['COOP'],
+        'coop': ['COOP'],
     }
     
     def __init__(self, db):
@@ -114,6 +147,16 @@ class MissingDataAnalyzer:
             db: MaterialDatabase instance
         """
         self.db = db
+
+    @staticmethod
+    def _dimensionality(material: Dict) -> Optional[int]:
+        """The material's stored dimensionality as a number (materials.dimensionality
+        holds the label: mace.core.dimensionality.DIM_LABELS); None when unknown."""
+        from mace.core.dimensionality import DIM_LABELS
+        value = material.get('dimensionality')
+        if isinstance(value, int) and value in DIM_LABELS:
+            return value
+        return {label: n for n, label in DIM_LABELS.items()}.get(str(value or '').upper())
         
     def analyze_missing_data(self, material_ids: List[str] = None,
                            target_properties: List[str] = None) -> Dict[str, Any]:
@@ -149,6 +192,7 @@ class MissingDataAnalyzer:
         }
         
         # Analyze each material
+        run_types = set()           # every type the runs hold (Calculation Coverage)
         for material in materials:
             mat_id = material['material_id']
             results['summary']['materials_analyzed'].append(mat_id)
@@ -157,14 +201,17 @@ class MissingDataAnalyzer:
             properties = self.db.get_material_properties(mat_id)
             existing_props = {p['property_name'] for p in properties}
             
-            # Get calculation history
-            calculations = self.db.get_material_calculations(mat_id)
+            # Get calculation history (its runs, not its machine-learned pre-screens)
+            from mace.core.screen_rows import runs
+            calculations = runs(self.db.get_material_calculations(mat_id))
             completed_calcs = {c['calc_type'] for c in calculations 
                              if c.get('status') == 'completed'}
+            run_types.update(c['calc_type'] for c in calculations if c.get('calc_type'))
             
             # Analyze missing properties
             missing_analysis = self._analyze_material_missing(
-                mat_id, existing_props, completed_calcs, target_properties
+                mat_id, existing_props, completed_calcs, target_properties,
+                dimensionality=self._dimensionality(material)
             )
             
             results['missing_by_material'][mat_id] = missing_analysis
@@ -183,6 +230,8 @@ class MissingDataAnalyzer:
                 completeness = 1.0
             results['completeness_scores'][mat_id] = completeness
             
+        results['summary']['calculation_types'] = sorted(run_types)
+
         # Generate recommendations
         self._generate_recommendations(results)
         
@@ -194,8 +243,11 @@ class MissingDataAnalyzer:
     def _analyze_material_missing(self, material_id: str, 
                                 existing_props: Set[str],
                                 completed_calcs: Set[str],
-                                target_properties: List[str] = None) -> Dict:
-        """Analyze missing properties for a single material."""
+                                target_properties: List[str] = None,
+                                dimensionality: Optional[int] = None) -> Dict:
+        """Analyze missing properties for a single material (a key of
+        DIMENSIONAL is expected only at its dimensionalities, when the
+        material's is known)."""
         analysis = {
             'existing_properties': sorted(existing_props),
             'completed_calculations': sorted(completed_calcs),
@@ -211,6 +263,13 @@ class MissingDataAnalyzer:
                 expected = self.CALC_TYPE_PROPERTIES[calc_type]
                 analysis['expected_properties'].update(expected['required'])
                 analysis['expected_properties'].update(expected['optional'])
+        if dimensionality is not None:
+            analysis['expected_properties'] = {
+                p for p in analysis['expected_properties']
+                if dimensionality in self.DIMENSIONAL.get(p, (dimensionality,))}
+        for pair in self.EITHER_OF:
+            if existing_props.intersection(pair):
+                analysis['expected_properties'] -= set(pair) - existing_props
                 
         # If target properties specified, focus on those
         if target_properties:
@@ -365,7 +424,9 @@ class MissingDataAnalyzer:
             for calc_type in analysis['completed_calculations']:
                 calc_counts[calc_type] += 1
                 
-        for calc_type in self.CALC_TYPE_PROPERTIES:
+        # the table's types and every other type the runs hold
+        for calc_type in list(self.CALC_TYPE_PROPERTIES) + [
+                t for t in results['summary'].get('calculation_types', []) if t not in self.CALC_TYPE_PROPERTIES]:
             count = calc_counts.get(calc_type, 0)
             stats['calculation_coverage'][calc_type] = {
                 'completed': count,

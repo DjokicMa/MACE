@@ -9,6 +9,8 @@ They are not rewritten here, since a user may have edited them; reusing one
 is only reported.
 """
 import functools
+import hashlib
+import os
 import re
 
 #: Every MACE-generated job script copies the deck to INPUT in scratch.
@@ -124,15 +126,21 @@ def generated_unmodified(path) -> bool:
 # (the deck's name in -J, -o and `export JOB=`) and then, word for word, the
 # rest of one of those generators (cksum, byte count). Such a script carries
 # none of the later job-script fixes, so `mace submit` writes it again; any
-# other script without the marker is treated as the user's.
+# other script without the marker is treated as the user's. The header's
+# account line is the account those versions wrote, recognized by its SHA-256
+# (_OLDER_ACCOUNT_SHA256; MACE names no account) with any trailing comment: an
+# account line a user edited keeps the script the user's.
 _OLDER_HEADER = {
     "scf": ("#!/bin/bash --login\n#SBATCH -J {name}\n#SBATCH -o {name}-%J.o\n"
-            "#SBATCH --cpus-per-task=1\n#SBATCH --ntasks=32\n#SBATCH -A mendoza_q # or general\n"
+            "#SBATCH --cpus-per-task=1\n#SBATCH --ntasks=32\n{account}"
             "#SBATCH -N 1\n#SBATCH -t 7-00:00:00\n#SBATCH --mem-per-cpu=5G\n"),
     "prop": ("#!/bin/bash --login\n#SBATCH -J {name}\n#SBATCH -o {name}-%J.o\n"
-             "#SBATCH --cpus-per-task=1\n#SBATCH --ntasks=28\n#SBATCH -A mendoza_q\n"
+             "#SBATCH --cpus-per-task=1\n#SBATCH --ntasks=28\n{account}"
              "#SBATCH -N 1\n#SBATCH -t 2:00:00\n#SBATCH --mem=80G\n"),
 }
+# the account line of an older header: the account, then an optional comment
+_OLDER_ACCOUNT_LINE = re.compile(rb"^#SBATCH -A ([A-Za-z0-9._-]{1,64})( #[^\n]*)?\n", re.M)
+_OLDER_ACCOUNT_SHA256 = "1907167338c9dea6e8b758e9ffe7e4dbe3e0fafc90314c4f1b4a65fcaf7158e3"
 _OLDER_BODIES = {
     (1242864924, 3147): "scf",    # 1.0.0, 1.0.5, 1.1.0, 1.1.1
     (2576790788, 11630): "scf",   # 1.1.2, 1.1.3
@@ -169,9 +177,30 @@ def older_generated_unmodified(path):
         body = _DB_PATH_LINE.sub(b"", body, count=1)
     body = _PIN_LINE.sub(b"MACE_SUBMIT_HOME=''\n", body, count=1)
     kind = _OLDER_BODIES.get((posix_cksum(body), len(body)))
-    if kind and head == _OLDER_HEADER[kind].format(name=name).encode():
+    if kind and _older_head(head, kind, name):
         return kind
     return None
+
+
+def _older_account(token: bytes) -> bool:
+    """``token`` is the account MACE 1.0.0 - the 1.1.5 preview wrote (by its digest); with MACE_TEST_HOOKS=1,
+    MACE_TEST_OLDER_ACCOUNT names the account a test's recorded scripts carry instead."""
+    if hashlib.sha256(token).hexdigest() == _OLDER_ACCOUNT_SHA256:
+        return True
+    if os.environ.get("MACE_TEST_HOOKS") == "1" and os.environ.get("MACE_TEST_OLDER_ACCOUNT"):
+        return token == os.environ["MACE_TEST_OLDER_ACCOUNT"].encode()
+    return False
+
+
+def _older_head(head: bytes, kind: str, name: str) -> bool:
+    """``head`` is ``kind``'s older header for the deck ``name``, word for word, its account line the one
+    those versions wrote (``_older_account``) with any trailing comment."""
+    lines = list(_OLDER_ACCOUNT_LINE.finditer(head))
+    if len(lines) != 1 or not _older_account(lines[0].group(1)):
+        return False
+    m = lines[0]
+    return head[:m.start()] + b"{account}" + head[m.end():] == \
+        _OLDER_HEADER[kind].format(name=name, account="{account}").encode()
 
 
 def older_regenerated_message(name: str) -> str:
@@ -186,7 +215,7 @@ def older_regenerated_message(name: str) -> str:
 # would lose those sizes, so --walltime / node exclusion is set in them as
 # they are instead.
 
-_SBATCH = re.compile(r"^#SBATCH\b.*$", re.M)
+_SBATCH = re.compile(r"^#(?:SBATCH|PBS)\b.*$", re.M)
 
 
 def sbatch_lines(text: str):
@@ -248,14 +277,34 @@ def generated_from_custom_copy(path, kind: str) -> bool:
 
 def set_in_place(path, walltime=None, exclude=None):
     """Set the walltime and/or node exclusion of an unchanged MACE script,
-    keeping everything else (its cores and memory), and stamp it again."""
+    keeping everything else (its cores and memory), and stamp it again.
+    A PBS script (#PBS lines, no #SBATCH line) gets its #PBS -l walltime in
+    PBS's form; a node exclusion has no PBS form and is refused
+    (SiteConfigError) before anything is written."""
     from pathlib import Path
     path = Path(path)
     data = path.read_text()
     body = data.rstrip("\n").rpartition("\n")[0] + "\n"   # without the marker
     lines = body.split("\n")
     sb = [i for i, l in enumerate(lines) if l.startswith("#SBATCH")]
-    if walltime:
+    pb = [] if sb else [i for i, l in enumerate(lines) if re.match(r"#PBS(\s|$)", l)]
+    if pb:
+        from mace.submission import site
+        from mace.submission.scheduler import pbs
+        if exclude:
+            raise site.SiteConfigError(f"{path.name} is a PBS job script: "
+                                       + pbs._refusal("--exclude", exclude, None))
+        if walltime:
+            seconds = site.parse_walltime(walltime)
+            if not seconds:
+                raise site.SiteConfigError(f"the walltime {walltime!r} cannot be read as a PBS walltime")
+            line = f"#PBS -l walltime={pbs.duration_text(seconds)}"
+            t = [i for i in pb if re.match(r"#PBS\s+-l\s+walltime=", lines[i])]
+            if t:
+                lines[t[0]] = line
+            else:
+                lines.insert(pb[-1] + 1, line)
+    if walltime and not pb:
         t = [i for i in sb if re.match(r"#SBATCH\s+(-t\b|--time\b)", lines[i])]
         if t:
             lines[t[0]] = f"#SBATCH -t {walltime}"

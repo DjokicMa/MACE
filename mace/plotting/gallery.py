@@ -52,7 +52,7 @@ from mace.constants import HARTREE_TO_EV as HARTREE_EV  # noqa: E402
 FIGURE_FORMATS = ("svg", "png", "pdf")
 CAPTION_COLUMNS = ("n", "material_id", "formula", "band_gap_eV", "energy_eV", "file")
 _GAP_NAMES = ("band_gap_ev", "band_gap", "electronic_band_gap", "gap_ev")
-_ENERGY_NAMES = ("total_energy_ev", "total_energy_au", "total_energy", "final_energy_ev", "final_energy")
+_ENERGY_NAMES = ("total_energy_corrected_ev", "total_energy_corrected_au", "total_energy_ev", "total_energy_au", "total_energy", "final_energy_ev", "final_energy")
 _SKIP_DIRS = {"backups", "__pycache__", "node_modules"}
 
 _BAND = (".BAND.DAT", ".band.band.dat", "_band.dat")
@@ -232,8 +232,23 @@ def collect(inputs: Sequence[Any], kind: str, cap: int = MAX_ITEMS,
             else:
                 for f in _related(p, kind):
                     add(f)
+    if kind == "structure":
+        found = _one_per_structure(found)
     total = len(found)
     return _paged(found, total, cap, page, kind, budget[0] <= 0)
+
+
+def _one_per_structure(found: List[Path]) -> List[Path]:
+    """One file per structure (U-139): the .cif, the .d12 and the .out of one stem in one folder are one
+    structure, drawn from the first of them in that order."""
+    rank = {".cif": 0, ".d12": 1, ".out": 2}
+    best: Dict[Tuple[Path, str], Path] = {}
+    for p in found:
+        key = (p.parent, p.name.rsplit(".", 1)[0])
+        if key not in best or rank.get(p.suffix.lower(), 3) < rank.get(best[key].suffix.lower(), 3):
+            best[key] = p
+    keep = set(best.values())
+    return [p for p in found if p in keep]
 
 
 def _paged(found: List[Path], total: int, cap: int, page: int, kind: str, scan_capped: bool = False) -> Dict[str, Any]:
@@ -311,9 +326,10 @@ def _reference(d: Dict[str, Any], reference: str, shift: float) -> Tuple[float, 
     return base + float(shift or 0.0), float(d["fermi"]) - base, vac and reference != "fermi"
 
 
-def _elabel(vac: bool, shift: float) -> str:
-    """The energy axis as mace plotting --band and the GUI's band plot title it (plot_labels.energy_title)."""
-    return L.with_unit(L.energy_title("vacuum" if vac else "fermi", shift), "eV")
+def _elabel(vac: bool, shift: float, label: Optional[str] = None) -> str:
+    """The energy axis as mace plotting --band and the GUI's band plot title it (plot_labels.energy_title;
+    ``label``: the data's fermi_label, "HOMO" for a molecule)."""
+    return L.with_unit(L.energy_title("vacuum" if vac else "fermi", shift, label), "eV")
 
 
 def _moved(vals: List[Any], off: float) -> List[Any]:
@@ -340,7 +356,7 @@ def _band_panel(path: Path, ewin: Tuple[float, float], shift: float = 0.0,
         x, y = _joined(d["x"], d["down"], lo, hi)
         series.append({"x": x, "y": y, "name": "β", "role": "down"})
     xs = [v for v in d["x"] if v is not None]
-    return {"series": series, "xlabel": "", "ylabel": _elabel(vac, shift),
+    return {"series": series, "xlabel": "", "ylabel": _elabel(vac, shift, d.get("fermi_label")),
             "xlim": [min(xs), max(xs)] if xs else None, "ylim": [f + ewin[0], f + ewin[1]], "energy": "y",
             "fermi": f, "eflines": [f], "vlines": list(d.get("ticks") or []), "ticks": list(d.get("ticks") or []),
             "ticklabels": list(d.get("labels") or []), "width": 3,
@@ -408,7 +424,8 @@ def _dos_panel(path: Path, ewin: Tuple[float, float], rotate: bool = False, shif
              "window": [w - off for w in d["window"]] if d.get("window") else None}
     series, look = _dos_series(d, f, ewin, rotate, dos_colors, smooth)
     look["nodata"] = presets.dos_window_gaps(d.get("window"), f + ewin[0], f + ewin[1])
-    elabel = _elabel(vac, shift)
+    look["spin_summed"] = bool(d.get("spin_summed"))          # alpha = beta drawn as their sum: "α = β (non-magnetic)"
+    elabel = _elabel(vac, shift, d.get("fermi_label"))
     if rotate:
         return {"series": series, "xlabel": "DOS", "ylabel": "", "ylim": [f + ewin[0], f + ewin[1]], "energy": "y",
                 "fermi": f, "eflines": [f], "baseline": 0.0, "width": 1, **look}
@@ -438,7 +455,7 @@ def _opt_panel(path: Path) -> Dict[str, Any]:
     y = [_r(r["de_au"] * HARTREE_EV * 1000, 4) for r in rows if not r["final"]] or [0.0]
     end = (res.get("opt") or {}).get("end") or {}
     return {"series": [{"x": x, "y": y, "name": f"E {L.MINUS} {L.SYMBOLS['E_final']}", "role": "total", "markers": True}],
-            "xlabel": "Optimization step", "ylabel": L.with_unit(f"E {L.MINUS} {L.SYMBOLS['E_final']}", "meV"), "energy": None, "hlines": [0.0],
+            "xint": True, "xlabel": "Optimization step", "ylabel": f"E {L.MINUS} {L.SYMBOLS['E_final']} ({L.unit('meV')}; corrections included)", "energy": None, "hlines": [0.0],
             "status": end.get("category") or end.get("status"), "width": 1}
 
 
@@ -454,7 +471,7 @@ def _scf_panel(path: Path) -> Dict[str, Any]:
         raise GalleryError(f"{path.name} prints no SCF energy changes")
     return {"series": [{"x": [p[0] for p in pts], "y": [_r(p[1], 14) for p in pts], "name": "|ΔE|", "role": "total",
                         "markers": True}],
-            "xlabel": "SCF cycle", "ylabel": "|ΔE| (Ha)", "ylog": True, "energy": None,
+            "xint": True, "xlabel": "SCF cycle", "ylabel": "|ΔE| (Ha)", "ylog": True, "energy": None,
             "note": f"last of {len(blocks)} SCF runs" if len(blocks) > 1 else None,
             "ended": b.get("ended"), "width": 1}
 
@@ -535,13 +552,20 @@ def pane(path: Any, kind: str, ewin: Tuple[float, float] = EWINDOW, shift: float
         elif kind == "bandos":
             out["panels"] = [_band_panel(path, ewin, **eref)]
             other = Path(partner) if partner else _partner(path, "band")
+            from mace.gui import results
+            check = None if partner or other is None else results.pair_check(path, other)    # a found DOS: checked
+            if check is not None and check["error"]:
+                out["note"] = check["error"]                    # another system: the bands alone and why
+                other = None
+            elif check is not None:
+                dos_shift = check["dos_shift"]
             if other is not None:
                 # the DOS drawn at E - s: its energies + dos_shift are drawn with s - dos_shift
                 dref = {**eref, "shift": eref["shift"] - float(dos_shift or 0.0)}
                 out["panels"].append(_dos_panel(other, ewin, rotate=True, dos_colors=dos_colors, smooth=dos_smooth, **dref))
                 out["panels"][1]["metal"] = out["panels"][0].get("metal", False)
                 out["partner"] = str(other)
-            else:
+            elif check is None:
                 out["note"] = "No DOSS file of this run beside it"
         elif kind in ("ir", "raman"):
             out["panels"] = [_spectrum_panel(path)]
@@ -557,17 +581,29 @@ def pane(path: Any, kind: str, ewin: Tuple[float, float] = EWINDOW, shift: float
     return out
 
 
+def material_name(path: Any) -> str:
+    """The material's name of a file (U-139): its material id without the calculation's tag and the file's kind
+    (diamond_band.BAND.DAT, diamond_opt.out, hBN_freq_RAMSPEC.DAT: diamond, diamond, hBN)."""
+    import re
+    from mace.gui import related
+    stem = material_of(Path(path)).split(".")[0]
+    stem = re.sub(r"_(IRSPEC|RAMSPEC)$", "", stem, flags=re.IGNORECASE)
+    return related.material_of(stem) or stem
+
+
 def titles(paths: Sequence[Any]) -> List[str]:
-    """The pane titles: the material id, or the file's name where two files
-    of the set share a material id (an OPT and its restart)."""
-    ids = [material_of(Path(p)) for p in paths]
+    """The pane titles: the material's name for every kind (material_name); where two files of the set
+    have one name (an OPT and its restart, one material's runs in two folders), the folder or the file
+    follows it."""
+    names = [material_name(p) for p in paths]
     out = []
-    for p, mid in zip(paths, ids):
-        if ids.count(mid) > 1:
-            name = Path(p).name
-            out.append(name if len(name) <= 48 else name[:45] + "…")
+    for p, n in zip(paths, names):
+        if names.count(n) > 1:
+            same = [Path(q) for q, m in zip(paths, names) if m == n]
+            tag = Path(p).parent.name if len({q.parent for q in same}) == len(same) else Path(p).name
+            out.append(f"{n} ({tag if len(tag) <= 40 else tag[:37] + '…'})")
         else:
-            out.append(mid)
+            out.append(n)
     return out
 
 
@@ -582,6 +618,8 @@ def shared_limits(panes: Sequence[Dict[str, Any]]) -> List[Dict[str, Optional[Li
             for ax in ("x", "y"):
                 if pl.get("energy") == ax or pl.get("equal"):
                     continue
+                if ax == "x" and pl.get("energy") == "y" and pl.get("ticks") is not None:
+                    continue                    # a k path: each pane spans its own path
                 if pl.get("dos_side"):          # a DOS axis: its largest |DOS| (dos_axis makes the range)
                     cur = out[k][ax]
                     top = float(pl.get("dos_max") or 0.0)
@@ -674,10 +712,11 @@ def _run_index(conn, db: Path) -> Dict[Any, Tuple[str, str]]:
     output or input is found now (a path relative to the database's folder,
     or moved with it: db_build.file_candidates)."""
     from mace.utils.db_build import file_candidates
+    from mace.core.screen_rows import runs_sql     # runs, not machine-learned pre-screens
     out: Dict[Any, Tuple[str, str]] = {}
     try:
         rows = conn.execute("SELECT calc_id, material_id, output_file, input_file, work_dir FROM calculations "
-                            "ORDER BY created_at LIMIT ?", (_INDEX_ROWS,)).fetchall()
+                            f"WHERE {runs_sql(conn)} ORDER BY created_at LIMIT ?", (_INDEX_ROWS,)).fetchall()
     except sqlite3.Error:
         return out
     for calc, mat, outf, inf, wd in rows:
@@ -920,18 +959,60 @@ def _draw_panel(ax, pl: Dict[str, Any], shared: Optional[Dict[str, Any]], small:
     if side and pl.get("dos_smooth"):
         ax.text(0.99, 0.01, f"smoothed, σ = {presets.js_num(pl['dos_smooth'])} eV", ha="right", va="bottom", fontsize=fs,
                 color="#666666", transform=ax.transAxes)
+    if pl.get("xint"):
+        from matplotlib.ticker import MaxNLocator
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     if pl.get("ticks"):
-        ax.set_xticks(pl["ticks"])
-        labels = [_mpl_label(t) for t in pl.get("ticklabels") or []]
+        ticks, raw = _k_ticks(pl["ticks"], pl.get("ticklabels") or [])
+        ax.set_xticks(ticks)
+        fs_k = 5 if small else 7
         # a long path (a molecule's, every point a tick) has no room for its labels in a pane
-        ax.set_xticklabels(labels if labels and len(labels) <= 12 else [""] * len(pl["ticks"]),
-                           fontsize=5 if small else 7)
+        labels = _thinned(ax, ticks, raw, fs_k) if raw and len(raw) <= 12 else [""] * len(ticks)
+        ax.set_xticklabels([_mpl_label(t) for t in labels], fontsize=fs_k)
     ax.set_xlabel(_mpl_label(pl.get("xlabel") or ""), fontsize=6 if small else 8)
     ax.set_ylabel(_mpl_label(pl.get("ylabel") or ""), fontsize=6 if small else 8)
     ax.tick_params(labelsize=5 if small else 7, length=2)
     spin2 = both if side else (not pl.get("closed") if pl.get("energy") == "y" and "closed" in pl else None)
-    return {"spin2": spin2, "identical": bool(pl.get("spin_identical")), "keys": keys, "ink": ink, "bands": bands,
+    return {"spin2": spin2, "identical": bool(pl.get("spin_identical") or pl.get("spin_summed")), "keys": keys, "ink": ink, "bands": bands,
             "up": spin["up"], "down": spin["down"], "dash": down_dash}
+
+
+def _k_ticks(ticks: Sequence[float], labels: Sequence[str]) -> Tuple[List[float], List[str]]:
+    """The k ticks with the labels of one point joined with "|" (a jump in the path: U|K)."""
+    out_t: List[float] = []
+    out_l: List[str] = []
+    span = (max(ticks) - min(ticks)) if ticks else 0.0
+    for i, t in enumerate(ticks):
+        lab = str(labels[i]) if i < len(labels) else ""
+        if out_t and abs(t - out_t[-1]) <= 1e-9 + 1e-6 * span:
+            if lab and lab not in out_l[-1].split("|"):
+                out_l[-1] = f"{out_l[-1]}|{lab}" if out_l[-1] else lab
+            continue
+        out_t.append(t)
+        out_l.append(lab)
+    return out_t, out_l
+
+
+def _thinned(ax, ticks: Sequence[float], labels: Sequence[str], size: float) -> List[str]:
+    """The k labels with those that would overlap the one before left out (U-139): a label's width is
+    estimated from its characters at ``size`` points over the axes' width in points."""
+    import re
+    x0, x1 = ax.get_xlim()
+    fig = ax.get_figure()
+    width = ax.get_position().width * fig.get_figwidth() * 72.0
+    if x1 == x0 or width <= 0:
+        return list(labels)
+    out, right = [], None
+    for t, lab in zip(ticks, labels):
+        chars = len(re.sub(r"\\[A-Za-z]+", "G", lab).replace("$", "").replace("{", "").replace("}", ""))
+        half = (0.66 * size * chars + 3.0) / 2
+        at = (t - x0) / (x1 - x0) * width
+        if lab and (right is None or at - half >= right):
+            out.append(lab)
+            right = at + half
+        else:
+            out.append("")
+    return out
 
 
 def _legend(fig, ax, infos: Sequence[Dict[str, Any]], band_dos: bool, small: bool) -> None:
@@ -1003,11 +1084,12 @@ def render_figure(panes: Sequence[Dict[str, Any]], out: Any, cols: int = 3, shar
     rows = int(math.ceil(len(panes) / cols))
     small = cols >= 4
     w, h = 3.4, 2.6
-    fw, fh = cols * w, rows * h + (0.4 if title else 0)
+    fw, fh = cols * w, rows * h + (0.6 if title else 0)
     if size:
         fw, fh = size[0] or fw, size[1] or fh
     fig = plt.figure(figsize=(fw, fh))
-    gs = fig.add_gridspec(rows, cols, hspace=0.55, wspace=0.35)
+    # the figure's title above the panes' titles (U-139): the top 0.75 in is the title's, the panes below it
+    gs = fig.add_gridspec(rows, cols, hspace=0.55, wspace=0.35, top=1 - (0.75 if title else 0.3) / fh)
     lims = shared_limits(panes) if shared_axes else []
     for i, pn in enumerate(panes):
         cell = gs[i // cols, i % cols]
@@ -1035,7 +1117,7 @@ def render_figure(panes: Sequence[Dict[str, Any]], out: Any, cols: int = 3, shar
         if legend:
             _legend(fig, ax, infos, len(panels) > 1, small)
     if title:
-        fig.suptitle(title, fontsize=11)
+        fig.suptitle(title, fontsize=11, y=1 - 0.12 / fh, va="top")
     out.parent.mkdir(parents=True, exist_ok=True)
     # text stays text in an SVG (editable, searchable), whatever the matplotlibrc says
     with matplotlib.rc_context({"svg.fonttype": "none"}):
@@ -1129,15 +1211,20 @@ def run_cli(args) -> int:
                  "spin_down_style": getattr(args, "spin_style", None), "band_color": getattr(args, "band_color", None),
                  "band_style": getattr(args, "band_style", None)}
     render_figure(panes, target, cols=cols, shared_axes=not getattr(args, "independent_axes", False),
-                  title=f"{LABELS[kind]} ({len(panes)} files)", style=getattr(args, "style", None) or "default",
+                  title=f"{LABELS[kind]} ({len(panes)} file{'' if len(panes) == 1 else 's'})",
+                  style=getattr(args, "style", None) or "default",
                   spin_look=spin_look,
                   size=(getattr(args, "width", None), getattr(args, "height", None)), start=got["offset"] + 1)
     cap_rows = captions(got["items"], db=Path(args.db) if getattr(args, "db", None) else None, start=got["offset"] + 1)
-    print(f"\n  {'#':>3}  {'Material':<40} {'Formula':<14} {'Gap (eV)':>9} {'Energy (eV)':>16}")
-    for r in cap_rows["rows"]:
-        print(f"  {r['n']:>3}  {str(r['material_id'])[:40]:<40} {str(r['formula'] or '—')[:14]:<14} "
-              f"{'—' if r['band_gap_eV'] is None else format(r['band_gap_eV'], '.3f'):>9} "
-              f"{'—' if r['energy_eV'] is None else format(r['energy_eV'], '.4f'):>16}")
+    if any(r[k] is not None for r in cap_rows["rows"] for k in ("formula", "band_gap_eV", "energy_eV")):
+        print(f"\n  {'#':>3}  {'Material':<40} {'Formula':<14} {'Gap (eV)':>9} {'Energy (eV)*':>16}")
+        for r in cap_rows["rows"]:
+            print(f"  {r['n']:>3}  {str(r['material_id'])[:40]:<40} {str(r['formula'] or '—')[:14]:<14} "
+                  f"{'—' if r['band_gap_eV'] is None else format(r['band_gap_eV'], '.3f'):>9} "
+                  f"{'—' if r['energy_eV'] is None else format(r['energy_eV'], '.4f'):>16}")
+        print("  * the final energy: the total with the D3, gCP and SRB corrections the run has")
+    else:      # a table of dashes says nothing (U-140)
+        print("\n  No captions: no materials.db beside the files (--db PATH).")
     if getattr(args, "caption_csv", None):
         Path(args.caption_csv).write_text(captions_csv(cap_rows["rows"]))
         print(f"\n  Captions: {args.caption_csv}")

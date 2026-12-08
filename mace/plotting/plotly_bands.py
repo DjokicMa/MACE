@@ -159,7 +159,10 @@ def dos_look(dos: Dict[str, Any], env: Dict[str, Any], o: Dict[str, Any]) -> Dic
     bg = css("--plot-bg") or "#ffffff"
     want = look.get("dos_spin") or "auto"
     sp = bool(dos.get("spin_polarized"))
-    if want == "auto":
+    # a COOP/COHP payload is signed whatever the setting (as mace plotting --coop): both spins on one axis, beta dashed
+    if dos.get("coop"):
+        side = "signed" if sp else "one"
+    elif want == "auto":
         side = "mirrored" if sp else "one"
     elif want == "overlaid":
         side = "overlaid" if sp else "one"
@@ -180,9 +183,11 @@ def dos_look(dos: Dict[str, Any], env: Dict[str, Any], o: Dict[str, Any]) -> Dic
     out["order"] = pk["order"]
     hidden = o.get("hidden")
     out["hidden"] = list(hidden) if isinstance(hidden, list) else [lab for lab in pk["order"] if lab not in pk["shown"]]
-    # DOS colors Auto: the preset's projection colors, largest first, clear of the spin pair when both spins are drawn
+    # DOS colors Auto: the preset's projection colors, largest first, clear of the spin pair when both spins are drawn;
+    # the light theme's pair decides which colors stay, so a series keeps its hue in every theme (bandfig.js dosLook)
     if (look.get("dos_colors") or "auto") == "auto":
-        ppal = P.projection_palette(preset, [_spin["up"], _spin["down"]] if side != "one" else None, bg)
+        light = look_parts({**env, "tone": "light"})[1]
+        ppal = P.projection_palette(preset, [light["up"], light["down"]] if side != "one" else None, bg)
         if ppal:
             for k, lab in enumerate(pk["order"]):
                 out["byLabel"][lab]["color"] = ppal[k % len(ppal)]
@@ -223,11 +228,11 @@ def dos_range(dos: Dict[str, Any], lo: float, hi: float, opts: Dict[str, Any], l
             if (not look or look["side"] != "one") and opts.get("spin") != "up":
                 m = max(m, abs(down[i] or 0))
     m = m * 1.08 if m > 0 else 1
-    side = look["side"] if look else ("mirrored" if dos.get("spin_polarized") else "one")
+    side = look["side"] if look else ("signed" if dos.get("coop") else "mirrored" if dos.get("spin_polarized") else "one")
     if side == "mirrored":
-        sp = opts.get("spin")
-        return [-m, m] if sp == "both" else [-m, 0] if sp == "down" else [0, m]
-    return [0, m]
+        # one spin shown alone is drawn on the positive side (spin down too: its magnitudes)
+        return [-m, m] if opts.get("spin") == "both" else [0, m]
+    return [-m, m] if dos.get("coop") else [0, m]   # a COOP/COHP payload is signed (antibonding below zero), also closed-shell
 
 
 # ---------------------------------------------------------------- bands
@@ -304,10 +309,7 @@ def band_tick_layout(band, rng, dos, width, r=14):
 
 # ---------------------------------------------------------------- the k-path as edited (bandfig.js editedBand)
 def _kp():
-    d3 = Path(__file__).resolve().parents[2] / "Crystal_d3"
-    if str(d3) not in sys.path:
-        sys.path.insert(0, str(d3))
-    import d3_band_path
+    from mace.codes.crystal.d3 import d3_band_path
     return d3_band_path
 
 
@@ -449,23 +451,46 @@ def spin_keys(spin2: bool, o: Dict[str, Any], spin_dash: str, closed: Optional[s
     return out
 
 
+# the key of Band style Overlay's dashed line (bandfig.js OVERLAY_KEY)
+OVERLAY_KEY = "same bands: no gap at E<sub>F</sub>"
+
+
 def half_keys(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], side: Optional[str], o: Dict[str, Any],
-              spin: Dict[str, Any], closed_words: str) -> Dict[str, Any]:
+              spin: Dict[str, Any], closed_words: str, dspin: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """A band + DOS figure's legend keys (bandfig.js halfKeys): {"spin", "bands"}: the DOS's keys as the
     Spin group and, when the bands are drawn in other colors or line styles, the bands' own keys (else
-    "bands" None: one shared group)."""
+    "bands" None: one shared group). ``dspin``: the DOS keys' colors (a COOP/COHP's: its curves' ink, the keys
+    telling the spins apart by line style only); None: ``spin``."""
     bk = spin_keys(bool(band.get("spin_polarized")), o, spin["dash"], closed_words, spin) if band else None
+    # a closed-shell Overlay (a metal): the dashed line drawn over the bands has a key of its own
+    if bk and not band.get("spin_polarized") and spin["style"] == "overlay":
+        bk.append({"name": OVERLAY_KEY, "dash": "dash" if spin["dash"] == "solid" else spin["dash"], "color": spin["down"]})
     if not dos:
         return {"spin": bk, "bands": None}
-    dk = spin_keys(side != "one", o, spin["dash"], closed_words, spin)
+    dk = spin_keys(side != "one", o, spin["dash"], closed_words, dspin or spin)
     if not bk:
         return {"spin": dk, "bands": None}
     # a closed-shell Overlay draws the pair itself: it matches a DOS drawn in the pair
-    same = (not band.get("spin_polarized") and spin["style"] == "overlay" and side != "one") or (
+    same = (not band.get("spin_polarized") and spin["style"] == "overlay" and side != "one" and not dos.get("coop")) or (
         len(bk) == len(dk) and all(a["color"] == b["color"] and a["dash"] == b["dash"] for a, b in zip(bk, dk)))
     if same:
         return {"spin": bk if (band.get("spin_polarized") or side == "one") else dk, "bands": None}
     return {"spin": dk, "bands": bk}
+
+
+def coop_one_set(dos: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A COOP/COHP payload whose two spins carry the same curves (alpha = beta: a non-magnetic run) as one set
+    (spin_identical): no beta curve is drawn or named; any other payload as it is (bandfig.js coopOneSet)."""
+    if not dos or not dos.get("coop") or not dos.get("spin_polarized"):
+        return dos
+
+    def eq(u, d):
+        return u is d if (u is None or d is None) else abs(u - d) <= 1e-9 + 1e-6 * abs(u)
+    same = all(not p.get("down") or (len(p["down"]) == len(p["up"]) and all(eq(u, d) for u, d in zip(p["up"], p["down"])))
+               for p in dos["projections"])
+    if not same:
+        return dos
+    return {**dos, "spin_polarized": False, "spin_identical": True, "projections": [{**p, "down": None} for p in dos["projections"]]}
 
 
 def sigma_text(sigma_ev: float, f: float, unit: str) -> str:
@@ -488,11 +513,110 @@ def _drop_none(d: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in d.items() if v is not None or k in ("x", "y")}
 
 
+NARROW_PANEL = 140      # px: a DOS panel beside the bands narrower than this gets at most 3 ticks
+
+
+def seam_ticks(axis: Dict[str, Any], panel_px: float = math.inf, zero_room: float = 0) -> None:
+    """A band + DOS figure's DOS axis without the tick at its left edge (the seam), as bandfig.js seamTicks: its own
+    ticks (a mirrored DOS's), else the steps a DOS alone gets (presets.nice_step), each tick within 4 % of the axis's
+    span from the edge left out; labels with a true minus, never turned; at most 3 in a panel under NARROW_PANEL px
+    (``panel_px``: its width), every other one, zero kept, and with ticks on both sides of zero one on each side (a
+    signed COOP's antibonding side, a mirrored DOS's spin down). The 0 tick at the edge stays when half its label fits
+    in ``zero_room`` px (the seam's gap less half the band panel's last k label)."""
+    lo, hi = axis["range"]
+    span = abs(hi - lo) or 1
+    vals, text = axis.get("tickvals"), axis.get("ticktext")
+    if vals is None:
+        step = P.nice_step(max(abs(lo), abs(hi)))
+        vals = [math.floor(k * step * 1e6 + 0.5) / 1e6
+                for k in range(int(math.ceil(lo / step - 1e-9)), int(math.floor(hi / step + 1e-9)) + 1)]
+        text = [P.js_num(v) for v in vals]
+    keep = [i for i, v in enumerate(vals) if v - lo > 0.04 * span or (v == 0 and label_width(str(text[i])) / 2 <= zero_room)]
+    if panel_px < NARROW_PANEL and len(keep) > 3:
+        z = next((j for j, i in enumerate(keep) if vals[i] == 0), 0)
+        s = math.ceil(len(keep) / 3)
+        picked = [i for j, i in enumerate(keep) if (j - z) % s == 0][:3]
+        if vals[keep[0]] < 0 < vals[keep[-1]] and vals[keep[z]] == 0 and not vals[picked[0]] < 0 < vals[picked[-1]]:
+            picked = keep[z - 1:z + 2]          # zero and its two neighbors: one label on each side of zero
+        keep = picked
+    axis["tickvals"] = [vals[i] for i in keep]
+    axis["ticktext"] = [str(text[i]).replace("-", "−") for i in keep]
+    axis["tickangle"] = 0
+
+
+def no_data_key(ink: str, grid: str) -> Dict[str, Any]:
+    """The legend entry of the shaded energies outside the DOS window (no data, not zero states), as bandfig.js."""
+    t = P.DOS_LAYOUT["no_data"]
+    return {"x": [None], "y": [None], "xaxis": "x", "yaxis": "y", "mode": "markers", "type": "scatter",
+            "meta": "key-no-data", "name": (t[:1].upper() + t[1:]).replace(" (", "<br>(", 1), "legend": "legend",
+            "legendrank": 5100, "hoverinfo": "skip", "showlegend": True,
+            "marker": {"symbol": "square", "size": 11, "color": P.rgba(ink, 0.05), "line": {"color": grid, "width": 1}}}
+
+
+def tick_guess(lo: float, hi: float) -> str:
+    """The widest tick label plotly is likely to print on a linear axis over [lo, hi] (about 6 steps of 1, 2 or 5 x 10^n),
+    with a true minus (bandfig.js tickGuess)."""
+    a, b = min(lo, hi), max(lo, hi)
+    raw = (b - a or 1) / 6
+    p = 10 ** math.floor(math.log10(raw))
+    step = next(s for s in (m * p for m in (1, 2, 5, 10)) if s >= raw * (1 - 1e-9))
+    d = max(0, -math.floor(math.log10(step) + 1e-9))
+    best = ""
+    for k in range(math.ceil(a / step - 1e-9), math.floor(b / step + 1e-9) + 1):
+        v = k * step
+        s = f"{0.0 if abs(v) < 1e-12 else v:.{d}f}".replace("-", "−")
+        if label_width(s) > label_width(best):
+            best = s
+    return best
+
+
+def style_margins(lay: Dict[str, Any], preset: Optional[str], rows: int, yr: Sequence[float], notes: int = 0,
+                  dos_axis: Optional[str] = None) -> Dict[str, float]:
+    """The margins a figure's text needs (U-132; bandfig.js styleMargins). With a Plot style other than the default or
+    with notes under the DOS panel: each titled axis's title stands 0.4 x its size off its tick labels (plotly's
+    title.standoff), left = the widest energy tick label + 1.6 x the axis title's size + 8 px and bottom = the k labels'
+    ``rows`` + 1.6 x the title's size + 8 px, each with the outside ticks' length, never less than before; style_figure
+    later adds 3 and 2 x a font delta over 2, which is taken off here. The default style without notes keeps plotly's
+    placement. Returns {"base", "line"}: where the notes under the DOS panel's axis title start (px below the frame, as
+    drawn) and their line."""
+    pr = P.get(preset, "band") if preset and preset != "default" else None
+    if not pr and not notes:
+        # the default style: plotly's placement and margins; beside the bands, a second row of k labels puts the DOS
+        # title under it (the k labels' margin has room for both)
+        x2 = lay.get("xaxis2")
+        if dos_axis == "xaxis2" and rows > 1 and isinstance(x2, dict) and x2.get("title"):
+            x2["title"] = {**x2["title"], "standoff": _js_round(0.4 * 14) + (rows - 1) * 15}
+        return {"base": lay["margin"]["b"], "line": 13}
+    fd = (pr.get("font_delta") or 0) if pr else 0
+    tick, title = (13 + fd if pr else TICK_FONT), 14 + fd
+    ln = _js_round(4 * pr["frame"]) if pr and pr["ticks"] == "outside" else 0
+    push = fd if fd > 2 else 0
+    standoff = _js_round(0.4 * title)
+    for k in list(lay):
+        # the DOS axis beside the bands: its title below the k labels' rows too (they share the bottom margin)
+        off = (rows - 1) * math.ceil(1.25 * tick) if k == "xaxis2" and dos_axis == "xaxis2" else 0
+        if re.fullmatch(r"[xy]axis\d*", k) and isinstance(lay[k], dict) and lay[k].get("title") and (pr or k == dos_axis):
+            lay[k]["title"] = {**lay[k]["title"], "standoff": standoff + off}
+    below = math.ceil(rows * 1.25 * tick + 1.6 * title + 8 + ln)
+    if pr:
+        left = math.ceil(label_width(tick_guess(yr[0], yr[1])) * tick / TICK_FONT + 1.6 * title + 8 + ln)
+        lay["margin"]["l"] = max(lay["margin"]["l"], left - 3 * push)
+    lay["margin"]["b"] = max(lay["margin"]["b"], below - 2 * push)
+    return {"base": below - 6, "line": 13 + fd}
+
+
+def axis_numbers(log: bool) -> Dict[str, Any]:
+    """How an axis prints its numbers (bandfig.js AXIS_NUMBERS): never an SI prefix ("10k" meV, "100μ" states/eV); a
+    linear axis plain numbers ("−5000"), a log axis powers of ten at the decades, horizontal."""
+    return {"exponentformat": "power", "showexponent": "all", "dtick": 1, "tickangle": 0} if log else {"exponentformat": "none"}
+
+
 def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o: Dict[str, Any],
                 env: Dict[str, Any]) -> Dict[str, Any]:
     """{"traces", "layout", "legendBase", "absShown", "dosMode"}: bandfig.js bandFigure's figure.
     ``env``: {"css": token function, "look", "tone", "paper", "element_colors", "width", "height",
     "marginR", "fermiKey"} (as bandfig.js; presets are this package's)."""
+    dos = coop_one_set(dos)     # a COOP/COHP whose alpha and beta curves are the same: one set
     css = env["css"]
     preset, spin, look_ = look_parts(env, band)
     abs_shown = False
@@ -506,10 +630,14 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
         (o.get("unit") if o.get("unit") in ENERGY_UNITS else "eV")
     f = (PHONON_UNITS if ph else ENERGY_UNITS).get(u_name) or 1
     unit = UNIT_LABEL.get(u_name) or "eV"
-    ds = 1 / f if ph else 1
+    # the DOS in states per unit of the energy axis (a phonon DOS per unit of frequency); a COOP/COHP keeps its own axis
+    ds = 1 if (dos and dos.get("coop")) else 1 / f
     tf = lambda y: None if y is None else y * f  # noqa: E731
     # Plot options › Reference/Labels: the dotted E_F line (and its key), the k-point labels, the spin halves' words
-    show_ef, show_k, show_spin = (not ph) and o.get("fermi_line") is not False, o.get("k_labels") is not False, o.get("spin_labels") is not False
+    # a lone band file whose E_F is not known (the payload's fermi_known False): its zero is the file's own, so the
+    # axis does not call it E_F and no E_F line is drawn (Plotting/ipBANDS_V2's EF_UNKNOWN)
+    ef_unknown = (not ph) and ref_d.get("fermi_known") is False
+    show_ef, show_k, show_spin = (not ph) and not ef_unknown and o.get("fermi_line") is not False, o.get("k_labels") is not False, o.get("spin_labels") is not False
     # the energy axis is never logarithmic (energies are signed): "ylog" is the DOS axis (GUI parity, bandfig.js)
     log_e = False
     lg = (lambda ys: [None if (y is None or y == 0) else abs(y) for y in ys]) if log_e else (lambda ys: ys)  # noqa: E731
@@ -522,13 +650,15 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
     ink = css("--plot-ink") or css("--text")
     yr = o.get("yr") or ([v * f for v in phonon_window(band, dos)] if ph else [(ef + o["emin"]) * f, (ef + o["emax"]) * f])
     fermi_line = {"color": css("--text-2"), "width": 1.2, "dash": "dot"}     # dotted: dashed reads as spin down
-    yaxis = {"title": {"text": f"{'|' if log_e else ''}{'Frequency' if ph else energy_title(ref, shift)}{'|' if log_e else ''} ({unit})"},
+    yaxis = {"title": {"text": f"{'|' if log_e else ''}{'Frequency' if ph else energy_title(ref, shift, ref_d.get('fermi_label'))}{'|' if log_e else ''} ({unit})"},
              "type": "log" if log_e else "linear"}
+    if ef_unknown:
+        yaxis["title"]["text"] = f"Energy ({unit}), {L.SYMBOLS['E_F']} not known"
     if log_e:
         yaxis["autorange"] = True
     else:
         yaxis["range"] = yr
-    yaxis.update({"gridcolor": grid, "zeroline": False, "linecolor": grid, "mirror": True, "showline": True,
+    yaxis.update({"gridcolor": grid, "zeroline": False, "linecolor": grid, "mirror": True, "showline": True, **axis_numbers(log_e),
                   "showspikes": True, "spikemode": "across", "spikethickness": 1, "spikecolor": css("--text-3"), "spikedash": "dot"})
     lay: Dict[str, Any] = {
         "margin": {"l": 58, "r": 14, "t": 10, "b": 42, "autoexpand": False}, "showlegend": True, "hovermode": "closest",
@@ -576,13 +706,15 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                            "editable": True, "name": "fermi", "line": dict(fermi_line)})
     smooth = P.smooth_sigma(look_.get("dos_smooth"))
     curves: List[Tuple[List[Any], List[Any]]] = []
+    coop_ink = None
+    under: List[Dict[str, str]] = []
     if dos:
         ax, xr = ("xaxis2", "x2") if band else ("xaxis", "x")
         dlog = bool(o.get("ylog"))
         axis = {"domain": [0.73, 1] if band else [0, 1],
-                "title": {"text": f"|DOS| (states/{unit}, log)" if dlog else f"DOS (states/{unit if ph else 'eV'})"}, "gridcolor": grid,
+                "title": {"text": dos.get("axis_title") or (f"|DOS| (states/{unit}, log)" if dlog else f"DOS (states/{unit})")}, "gridcolor": grid,
                 "zeroline": True, "zerolinecolor": ink, "zerolinewidth": 1.2, "showline": True, "mirror": True, "linecolor": grid,
-                "type": "log" if dlog else "linear"}
+                **axis_numbers(dlog), "type": "log" if dlog else "linear"}
         if dlog:
             axis["autorange"] = True
             abs_shown = True
@@ -595,6 +727,15 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
         if side == "mirrored" and not dlog and rng[0] < 0 < rng[1]:
             tk = P.mirrored_ticks(rng[0], rng[1])
             lay[ax]["tickvals"], lay[ax]["ticktext"] = tk["vals"], tk["text"]
+        # a band + DOS figure: no DOS tick label at the panels' seam, where it crowds the band panel's last k label
+        if band and not dlog:
+            # the plot's width; the band panel's last k label, centered on the seam's left side, 3 % of it away
+            mr = env.get("marginR")
+            w = (env.get("width") or 900) - 58 - (14 if mr is None else mr)
+            xa = lay["xaxis"]
+            at = next((i for i, v in enumerate(xa.get("tickvals") or []) if abs(v - xa["range"][1]) < 1e-9), -1)
+            last_k = str(xa["ticktext"][at] or "").split("<br>")[-1].strip() if at >= 0 else ""
+            seam_ticks(lay[ax], w * 0.27, 0.03 * w - (label_width(last_k) / 2 if last_k else 0) - 2)
         dos_mode = look["mode"]
         dl = "legend"
         both = side != "one"
@@ -605,11 +746,14 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
         # Log DOS: a zero (a gap) is no point, and the total is not filled: plotly joins a "tozerox" fill's
         # segments across the gap (a wedge drawn over the gap), and zero is off a log axis anyway.
         dx0 = (lambda xs: [None if (v is None or v == 0) else abs(v) for v in xs]) if o.get("ylog") else (lambda xs: xs)  # noqa: E731
-        dx = (lambda xs: [None if v is None else v * ds for v in dx0(xs)]) if ph else dx0  # noqa: E731
+        dx = (lambda xs: [None if v is None else v * ds for v in dx0(xs)]) if ds != 1 else dx0  # noqa: E731
         pos = lambda xs: [None if v is None else abs(v) for v in xs]  # noqa: E731
         drawn = [(p, k) for k, p in enumerate(dos["projections"])
                  if look["byLabel"].get(p["label"]) and look["byLabel"][p["label"]]["show"] and p["label"] not in look["hidden"]]
         drawn.sort(key=lambda t: 0 if look["byLabel"][t[0]["label"]]["total"] else 1)
+        # a COOP/COHP's spin keys tell alpha from beta by line style alone, in the curve's own ink (the plot's ink for several)
+        if dos.get("coop"):
+            coop_ink = look["byLabel"][drawn[0][0]["label"]]["color"] if len(drawn) == 1 else ink
         for p, k in drawn:
             st = look["byLabel"][p["label"]]
             total = st["total"]
@@ -629,7 +773,9 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                                           "hoverinfo": "none"}))
                 curves.append((x, ys))
             if both and o.get("spin") != "up":
-                x = dx(sm(pos(down_of(dos, p)) if side == "overlaid" else down_of(dos, p)))
+                # overlaid, or mirrored with spin down shown alone: on the positive side
+                alone = side == "mirrored" and o.get("spin") == "down"
+                x = dx(sm(pos(down_of(dos, p)) if side == "overlaid" or alone else down_of(dos, p)))
                 mir = total and side == "mirrored" and not dlog
                 traces.append(_drop_none({"x": x, "y": ys, "xaxis": xr, "yaxis": "y", "mode": "lines", "type": "scatter",
                                           "meta": "dos", "name": f"{name} ↓", "legendgroup": p["label"], "legend": dl,
@@ -649,7 +795,7 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                                     "name": st["name"], "meta": "key-proj", "legend": "legend", "legendgroup": "proj",
                                     "legendrank": 100 + i, "customdata": [p["label"]], "hoverinfo": "skip", "showlegend": True,
                                     "marker": {"symbol": "square", "size": 11, "color": fill, "line": {"color": edge, "width": 1}},
-                                    "legendgrouptitle": {"text": "Phonon DOS" if ph else "Projections", "font": group_title(css)} if i == 0 else None}))
+                                    "legendgrouptitle": {"text": "Phonon DOS" if ph else "Interactions" if dos.get("coop") else "Projections", "font": group_title(css)} if i == 0 else None}))
         if side == "mirrored" and o.get("spin") == "both" and not dlog and show_spin:
             z = (0 - rng[0]) / (rng[1] - rng[0])     # beside the zero line, each on its own side
             annotations.append({"xref": f"{xr} domain", "yref": "paper", "x": z, "y": 1, "xanchor": "left", "xshift": 3, "yanchor": "bottom",
@@ -662,7 +808,15 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                            "editable": not band, "name": "fermi2", "line": dict(fermi_line)})
         y0, y1 = min(yr[0], yr[1]), max(yr[0], yr[1])
         win = [(w - shift) * f for w in dos["window"]] if dos.get("window") else None
-        for g0, g1 in P.dos_window_gaps(win, y0, y1):
+        gaps = P.dos_window_gaps(win, y0, y1)
+        # beside a band panel the region is named in the legend, the DOS panel being too narrow for the words
+        # (a phonon band + DOS: a note under the DOS panel, the legend beside it being the phonon DOS's alone)
+        if band and gaps:
+            if ph:
+                under.append({"text": P.DOS_LAYOUT["no_data"], "name": "no-data-note"})
+            else:
+                keys.append(no_data_key(ink, grid))
+        for g0, g1 in gaps:
             shapes.append({"type": "rect", "xref": f"{xr} domain", "x0": 0, "x1": 1, "yref": "y", "y0": g0, "y1": g1,
                            "line": {"width": 0}, "fillcolor": P.rgba(ink, 0.05), "layer": "below", "name": "no-data"})
             if not band and g1 - g0 >= 0.06 * (y1 - y0):
@@ -671,17 +825,20 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                                     "yanchor": "top" if low else "bottom", "showarrow": False, "text": P.DOS_LAYOUT["no_data"],
                                     "font": {"size": 9, "color": css("--text-3")}, "name": "no-data"})
         if smooth:
-            # the width in the axis's unit (set in eV and applied on the readers' eV scale, a phonon DOS's too)
+            # the width in the axis's unit (set in eV and applied on the readers' eV scale, a phonon DOS's too); a note
+            # under the DOS panel's axis title, never inside the frame
             sig = sigma_text(smooth, f, unit)
-            annotations.append({"xref": f"{xr} domain", "yref": "y domain", "x": 0.99, "y": 0.01, "xanchor": "right", "yanchor": "bottom",
-                                "showarrow": False,
-                                "text": f"smoothed, σ = {sig}" if band else f"Gaussian smoothing σ = {sig} (display only)",
-                                "font": {"size": 10, "color": css("--text-2")}, "name": "dos-smooth"})
+            under.append({"text": f"smoothed, σ = {sig}" if band else f"Gaussian smoothing σ = {sig} (display only)", "name": "dos-smooth"})
+        for u in under:
+            u["xref"] = f"{xr} domain"
     # the Spin group (keys in the colors and line styles drawn) and, beside it, the bands' own group when
     # the bands are drawn otherwise than the DOS; phonons have no spin: no Spin group (the DOS's own group only)
-    closed_words = "α = β (non-magnetic)" if band and not band.get("spin_polarized") and band.get("spin_identical") else "α = β (closed shell)"
+    closed_words = ("α = β (non-magnetic)" if (band and not band.get("spin_polarized") and band.get("spin_identical"))
+                    or (dos and not dos.get("spin_polarized") and (dos.get("spin_summed") or (dos.get("coop") and dos.get("spin_identical"))))
+                    else "α = β (closed shell)")
     grouped = bool(dos)
-    hk = {"spin": [], "bands": None} if ph else half_keys(band, dos, side, o, spin, closed_words)
+    hk = {"spin": [], "bands": None} if ph else half_keys(
+        band, dos, side, o, spin, closed_words, {**spin, "up": coop_ink, "down": coop_ink, "bands": coop_ink} if coop_ink else spin)
 
     def key_of(k: Dict[str, Any], i: int, group: str, title: str, meta: str) -> Dict[str, Any]:
         return _drop_none({"x": [None], "y": [None], "xaxis": "x", "yaxis": "y", "mode": "lines", "type": "scatter", "name": k["name"],
@@ -693,7 +850,7 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                 + [key_of(k, i, "bands", "Bands", "key-band") for i, k in enumerate(hk["bands"] or [])])
     if env.get("fermiKey") and not log_e and show_ef:
         keys.append({"x": [None], "y": [None], "xaxis": "x", "yaxis": "y", "mode": "lines", "type": "scatter", "meta": "key-fermi",
-                     "name": L.fermi_key(shift), "legend": "legend", "line": dict(fermi_line), "hoverinfo": "skip",
+                     "name": L.fermi_key(shift, ref_d.get("fermi_label")), "legend": "legend", "line": dict(fermi_line), "hoverinfo": "skip",
                      "legendrank": 5000})
     traces += keys
     if not dos:
@@ -707,7 +864,8 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
         groups = len({k["legendgroup"] for k in keys if k.get("legendgroup")})
         box = legend_box([k["name"] for k in keys], groups, env.get("width"), env.get("height"))
         rng = lay["xaxis"].get("range")
-        spot = P.legend_spot(curves, rng, yr, box["fw"], box["fh"]) if rng else "outside"
+        # a COOP/COHP's legend sits outside the frame (its curves cross the whole signed axis)
+        spot = P.legend_spot(curves, rng, yr, box["fw"], box["fh"]) if rng and not dos.get("coop") else "outside"
         if spot == "outside":
             lay["legend"] = legend_side(traceorder="grouped", tracegroupgap=8)
         else:
@@ -715,6 +873,15 @@ def band_figure(band: Optional[Dict[str, Any]], dos: Optional[Dict[str, Any]], o
                              "y": 0.99 if spot == "top" else 0.08 if smooth else 0.01, "yanchor": "top" if spot == "top" else "bottom",
                              "font": {"size": 11}, "traceorder": "grouped", "tracegroupgap": 8,
                              "bgcolor": P.rgba(css("--plot-bg") or "#ffffff", 0.88), "bordercolor": grid, "borderwidth": 1}
+    # the margins the plot style's text needs, then the notes under the DOS panel's axis title: below the frame, the
+    # bottom margin grown a line each
+    fit = style_margins(lay, preset, (lay["margin"]["b"] - 42) // 15 + 1 if band else 1, yr, len(under), "xaxis2" if band else "xaxis")
+    for i, u in enumerate(under):
+        annotations.append({"xref": u["xref"], "yref": "paper", "x": 0.5, "y": 0, "xanchor": "center", "yanchor": "top",
+                            "yshift": -(fit["base"] + fit["line"] * i), "showarrow": False, "text": u["text"],
+                            "font": {"size": 10, "color": css("--text-2")}, "name": u["name"]})
+    if under:
+        lay["margin"]["b"] += fit["line"] * len(under) + 12     # the last line's box and some air below it
     lay["shapes"] = shapes
     if annotations:
         lay["annotations"] = annotations

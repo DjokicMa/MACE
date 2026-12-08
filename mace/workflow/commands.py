@@ -1,6 +1,6 @@
 """`mace workflow` actions for workflows that already have a plan:
 --status ID, --list, --spec ... --write-plan, --pause/--resume/--cancel ID,
---process ID.
+--process ID, --choose ID.
 
 --process and --resume start steps under the queue lock the job callbacks
 hold (QUEUE_STATE_LOCK), so the two never submit the same step twice.
@@ -70,12 +70,44 @@ def cmd_list(folder: Path, as_json: bool) -> int:
 
 # ------------------------------------------------------------------ spec
 def cmd_spec(spec_path: str, folder: Path, db_path: str, write_plan: bool, as_json: bool,
-             work_dir_given: bool = True) -> int:
+             work_dir_given: bool = True, flags: Optional[Dict[str, Any]] = None) -> int:
+    """``flags``: the command line's step keys (spec.fill_flags), filled in where the spec sets none."""
     from mace.workflow.spec import SpecError, build_plan, load_spec, resolve_defaults
     try:
-        spec = load_spec(spec_path)
+        spec = load_spec(spec_path, flags)
     except SpecError as e:
         return _err(str(e), as_json, code=2)
+    for m in spec.pop("_flag_notes", None) or []:
+        print(f"Note: {m}", file=sys.stderr)
+    # the run names of a CIF start (T-N1), printed when the rule acted: "Inputs: N files." and the table File, Runs
+    # as, Why with the paths as the workflow file gives them (--json: the rows as "names"). A workflow file without
+    # repeated names prints what it printed before (the check's lines are pinned as they are)
+    # (two decks that are the steps of one material: their rows say which step each is, T-N14, and the first line
+    # counts the materials to run)
+    run_names = spec.pop("_names", None)
+    names_lines: List[str] = []
+    names_rows = None
+    if run_names is not None and run_names.acted:
+        from mace.core import names
+        from mace.workflow.manual_progress import inputs_table
+        steps = spec.get("_steps")
+        names_lines = inputs_table(run_names, steps.steps if steps is not None else None,
+                                   relative_to=Path(spec["_source"]).parent)
+        names_rows = names.rows(run_names)
+    # several orderings in one workflow (MAG-SPEC §12.2): each structure's orderings, then the count line before
+    # anything is submitted (mace.magnetic.workflow.count)
+    magnetic = spec.get("_magnetic")
+    mag_lines: List[str] = []
+    jobs = None
+    if magnetic:
+        from mace.magnetic.workflow import count
+        mag_lines = list(magnetic["lines"])
+        first = magnetic["first"]
+        jobs = count({"magnetic": magnetic["plan"], "workflow_sequence": spec["sequence"],
+                      "step_configurations": {first: {"magnetic_choice": magnetic["choice"]}},
+                      "input_files": {"cif": spec["inputs"]["files"]}})
+        for m in magnetic["notes"]:
+            print(f"Note: {m}", file=sys.stderr)
     if write_plan and spec["inputs"]["type"] == "d12":
         # decks are submitted from their own folder, where `mace submit
         # --progress-plan` looks for the plan: write it there (the default),
@@ -87,18 +119,52 @@ def cmd_spec(spec_path: str, folder: Path, db_path: str, write_plan: bool, as_js
                             f"goes there: use --work-dir {decks} (or leave --work-dir out)", as_json, code=2)
             folder = decks
     if not write_plan:
-        # check only: what the plan would hold, nothing written
-        with contextlib.redirect_stdout(sys.stderr):
-            steps = resolve_defaults(spec, folder)
-        text = "\n".join(
-            f"{k}: settings {v['settings_origin']}; "
-            + ", ".join(f"{rk}={rv} ({v['origins'].get(rk)})" for rk, rv in v["resources"].items()
-                        if rk in ("ntasks", "walltime", "memory", "memory_per_cpu", "partition", "account",
-                                  "constraint"))
-            for k, v in steps.items())
-        _emit({"ok": True, "written": False, "sequence": spec["sequence"], "steps": steps}, as_json,
-              text + "\n\nNothing written; add --write-plan to write the plan.")
+        # check only: what the plan would hold, nothing written; a version 2 spec's edges are checked first,
+        # and each step names its code and its edge's verdict (never the structure)
+        from mace.workflow.spec import check_edges, code_name, edge_line, edge_verdicts, step_code
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                edges = edge_verdicts(spec)
+                applied, notes = check_edges(spec, edges)
+                for m in notes:
+                    print(f"Note: {m}")
+                steps = resolve_defaults(spec, folder, applied)
+        except SpecError as e:
+            return _err(str(e), as_json, code=2)
+        if spec["version"] == 2:
+            for i, (k, v) in enumerate(steps.items()):
+                v["code"] = step_code(spec, i)
+                verdict = edges[k]["verdict"].to_dict() if k in edges else None
+                if verdict is not None:
+                    verdict.pop("structure", None)
+                v["handoff"] = verdict
+        def shown(v):
+            return ", ".join("no account line" if rk == "account" and rv is None
+                             else f"{rk}={rv} ({v['origins'].get(rk)})" for rk, rv in v["resources"].items()
+                             if rk in ("ntasks", "walltime", "memory", "memory_per_cpu", "partition", "account",
+                                       "constraint"))
+        # each step with its code (a version 2 spec), each edge between two codes or from an MD run before its child;
+        # another code's step lists no CRYSTAL job resources (its run takes its code's own)
+        lines = []
+        for k, v in steps.items():
+            if k in edges:
+                lines.append(edge_line(spec, k, edges[k]))
+            name = f"{k} ({code_name(v['code'])})" if v.get("code") else k
+            lines.append(f"{name}: settings {v['settings_origin']}"
+                         + (f"; {shown(v)}" if shown(v) or not v.get("code") else ""))
+        text = "\n".join(names_lines + mag_lines + lines + ([jobs] if jobs else []))
+        doc = {"ok": True, "written": False, "sequence": spec["sequence"], "steps": steps}
+        if names_rows is not None:
+            doc["names"] = names_rows
+        if magnetic:
+            doc["magnetic"] = magnetic["plan"]
+            doc["jobs"] = jobs
+        _emit(doc, as_json, text + "\n\nNothing written; add --write-plan to write the plan.")
         return 0
+    if names_rows is not None and not as_json:
+        print("\n".join(names_lines))
+    if magnetic and not as_json:
+        print("\n".join(mag_lines + [jobs]))
     try:
         with contextlib.redirect_stdout(sys.stderr if as_json else sys.stdout):
             plan_file, workflow_id, plan = build_plan(spec, folder, db_path)
@@ -110,9 +176,14 @@ def cmd_spec(spec_path: str, folder: Path, db_path: str, write_plan: bool, as_js
         launch = ["mace", "submit", "--progress-plan", str(plan_file), target]
     else:
         launch = ["mace", "workflow", "--execute", str(plan_file)]
-    _emit({"ok": True, "written": True, "workflow_id": workflow_id, "plan_file": str(plan_file),
-           "sequence": plan.get("workflow_sequence"), "input_type": spec["inputs"]["type"],
-           "launch": launch}, as_json,
+    doc = {"ok": True, "written": True, "workflow_id": workflow_id, "plan_file": str(plan_file),
+           "sequence": plan.get("workflow_sequence"), "input_type": spec["inputs"]["type"], "launch": launch}
+    if names_rows is not None:
+        doc["names"] = names_rows
+    if magnetic:
+        doc["magnetic"] = plan.get("magnetic")
+        doc["jobs"] = jobs
+    _emit(doc, as_json,
           f"Workflow plan written: {plan_file}\n  Workflow ID: {workflow_id}\n"
           f"  Sequence:    {' -> '.join(plan.get('workflow_sequence') or [])}\n"
           f"  Launch it:   {' '.join(launch)}")
@@ -136,6 +207,9 @@ def cmd_resume(folder: Path, workflow_id: str, as_json: bool) -> int:
     if rc is not None:
         return rc
     control.write_control(folder, workflow_id, "active")
+    # a workflow that chooses among magnetic orderings: first what a job's completion step does (a job the
+    # scheduler killed is recorded, and recovered where recovery applies)
+    passed = _completion_pass(folder, workflow_id, as_json)
     # the steps held while paused, as `mace engine --action process` would
     # start them, restricted to this workflow
     try:
@@ -144,9 +218,68 @@ def cmd_resume(folder: Path, workflow_id: str, as_json: bool) -> int:
         return _err(f"{workflow_id} is active again, but no held step was started: {e} (mace workflow "
                     f"--process {workflow_id} starts them)", as_json, state="active")
     _emit({"ok": True, "workflow_id": workflow_id, "state": "active", "steps_started": started,
-           "database": str(db) if db else None, "shared_database": shared}, as_json,
-          f"{workflow_id} is active again; {started} held step(s) started.")
+           "database": str(db) if db else None, "shared_database": shared,
+           **({"completion_pass": passed} if passed is not None else {})}, as_json,
+          f"{workflow_id} is active again; {started} held step(s) started."
+          + (f" Completion pass: {passed}." if passed is not None else ""))
     return 0
+
+
+def _chooses(plan: Optional[Dict[str, Any]]) -> bool:
+    """The plan has a structure whose orderings are chosen among (``plan["magnetic"]``, ``gated``)."""
+    mag = (plan or {}).get("magnetic")
+    structures = mag.get("structures") if isinstance(mag, dict) else None
+    return any(isinstance(e, dict) and e.get("gated") for e in (structures or {}).values())
+
+
+def _completion_pass(folder: Path, workflow_id: str, as_json: bool) -> Optional[str]:
+    """For a workflow with a structure whose orderings are chosen among (MAG-SPEC §12.4, a screening job the
+    scheduler killed): one completion pass of the queue manager on the workflow's own context, in the workflow's
+    folder, as a job's completion step runs it (ended jobs recorded, failed runs that recovery covers resubmitted,
+    held jobs submitted, the workflow progressed). What it did in words ("1 run recorded as failed, 1 resubmitted"),
+    or None when the plan has no such structure (no manager is made)."""
+    import os
+    plan = status.load_plan(folder, workflow_id)
+    if not _chooses(plan):
+        return None
+    db = status.database_of(folder, workflow_id, plan)
+    if db is None or status.is_archived(db) or not db.parent.name.startswith(".mace_context_"):
+        return None
+    before = {r.get("calc_id"): r.get("status") for r in status.read_rows(db, workflow_id)}
+    saved = {k: os.environ.get(k) for k in ("MACE_WORKFLOW_ID", "MACE_CONTEXT_DIR")}
+    here = os.getcwd()
+    with contextlib.redirect_stdout(sys.stderr if as_json else sys.stdout):
+        try:
+            os.environ.update(MACE_WORKFLOW_ID=workflow_id, MACE_CONTEXT_DIR=str(db.parent))
+            os.chdir(folder)
+            from mace.queue.manager import EnhancedCrystalQueueManager
+            manager = EnhancedCrystalQueueManager(d12_dir=str(folder), db_path=str(db), max_jobs=950,
+                                                  reserve_slots=50, enable_tracking=True,
+                                                  enable_error_recovery=True, max_recovery_attempts=3)
+            manager.run_callback_check("completion")
+        finally:
+            os.chdir(here)
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    after = {r.get("calc_id"): r.get("status") for r in status.read_rows(db, workflow_id)}
+    gone = [c for c, st in before.items() if st in _LIVE]
+    failed = sum(after.get(c) in ("failed", "resubmitted") for c in gone)
+    resubmitted = sum(after.get(c) == "resubmitted" for c in gone)
+    completed = sum(after.get(c) == "completed" for c in gone)
+    released = sum(st == "held" and after.get(c) in _LIVE for c, st in before.items())
+    parts = []
+    if failed:
+        parts.append(f"{failed} run{'s' if failed != 1 else ''} recorded as failed")
+    if resubmitted:
+        parts.append(f"{resubmitted} resubmitted")
+    if completed:
+        parts.append(f"{completed} run{'s' if completed != 1 else ''} recorded as completed")
+    if released:
+        parts.append(f"{released} held job{'s' if released != 1 else ''} submitted")
+    return ", ".join(parts) or "no job had ended unrecorded"
 
 
 def _process(folder: Path, workflow_id: str, as_json: bool):
@@ -177,7 +310,7 @@ def _process(folder: Path, workflow_id: str, as_json: bool):
             from mace.queue import budget
             engine = WorkflowEngine(str(db), str(folder))
             # the next steps are held, then submitted by the queue drain in
-            # the [queue] order (with every active workflow's held work)
+            # the [queue] order (with the held work of every workflow this install registered)
             with budget.deferred():
                 n = engine.process_completed_calculations(workflow_id=workflow_id)
             try:
@@ -216,6 +349,7 @@ def cmd_process(folder: Path, workflow_id: str, as_json: bool) -> int:
     if held in control.HOLD_STATES:
         return _err(f"{workflow_id} is {held}: nothing was started (mace workflow --resume {workflow_id} "
                     f"starts its held steps)", as_json, state=held)
+    passed = _completion_pass(folder, workflow_id, as_json)
     try:
         started, db, shared = _process(folder, workflow_id, as_json)
     except QueueBusy as e:
@@ -223,10 +357,67 @@ def cmd_process(folder: Path, workflow_id: str, as_json: bool) -> int:
     d = _drain_fields()
     held_n = sum(d["held"].values())
     _emit({"ok": True, "workflow_id": workflow_id, "steps_started": started,
-           "database": str(db) if db else None, "shared_database": shared, **d}, as_json,
+           "database": str(db) if db else None, "shared_database": shared, **d,
+           **({"completion_pass": passed} if passed is not None else {})}, as_json,
           f"{workflow_id}: {started} step(s) started."
           + (f" {d['released']} held job(s) submitted." if d["released"] else "")
-          + (f" {held_n} job(s) held (they start as queue slots free up)." if held_n else ""))
+          + (f" {held_n} job(s) held (they start as queue slots free up)." if held_n else "")
+          + (f" Completion pass: {passed}." if passed is not None else ""))
+    return 0
+
+
+def cmd_choose(folder: Path, workflow_id: str, material: str, without: List[str], as_json: bool) -> int:
+    """``mace workflow --choose ID --material NAME [--without IDS]``: the choice among the orderings of a structure
+    made now, among its finished first-step runs (the ones named in ``without`` left out), recorded as yours, and
+    the chosen ordering's next step started, under the queue lock the job callbacks hold. 0 when it decided, 2 when
+    refused (one sentence)."""
+    import os
+    rc = _known(folder, workflow_id, as_json)
+    if rc is not None:
+        return rc
+    held = control.state_of(control.read_control(folder, workflow_id))
+    if held in control.HOLD_STATES:
+        return _err(f"{workflow_id} is {held}: nothing was chosen (mace workflow --resume {workflow_id} first)",
+                    as_json, code=2, state=held)
+    plan = status.load_plan(folder, workflow_id)
+    db = status.database_of(folder, workflow_id, plan)
+    if db is None or status.is_archived(db):
+        return _err(f"{workflow_id}: no database to choose in", as_json, code=2)
+    from mace.workflow.engine import WorkflowEngine
+    from mace.magnetic import choice
+    from mace.queue.queue_lock_manager import QueueLockManager, QUEUE_STATE_LOCK
+    saved = {k: os.environ.get(k) for k in ("MACE_WORKFLOW_ID", "MACE_CONTEXT_DIR")}
+    with contextlib.redirect_stdout(sys.stderr if as_json else sys.stdout):
+        locks = QueueLockManager(lock_dir=Path(db).resolve().parent / ".queue_locks", lock_timeout=300)
+
+        def locked():
+            from mace.queue import budget
+            engine = WorkflowEngine(str(db), str(folder))
+            with budget.deferred():
+                got = choice.choose(engine, workflow_id, material, without)
+            try:
+                budget.drain(dbs=[str(db)], out=print)
+            except Exception as e:  # boundary: a drain that fails leaves the held jobs to the next completion
+                print(f"Queue drain skipped: {e}")
+            return got
+        try:
+            os.environ["MACE_WORKFLOW_ID"] = workflow_id
+            if db.parent.name.startswith(".mace_context_"):
+                os.environ["MACE_CONTEXT_DIR"] = str(db.parent)
+            code, line = locks.with_lock(QUEUE_STATE_LOCK, locked, timeout=LOCK_WAIT_S)
+        except TimeoutError:
+            return _err(f"{workflow_id}: nothing was chosen: another MACE process held the queue lock for "
+                        f"{LOCK_WAIT_S} s; run it again", as_json, code=2)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    if code != 0:
+        return _err(line, as_json, code=code)
+    _emit({"ok": True, "workflow_id": workflow_id, "material": material, "without": list(without),
+           "line": line}, as_json, line)
     return 0
 
 
@@ -235,7 +426,12 @@ def workflow_jobs(folder: Path, workflow_id: str,
     """This workflow's jobs that SLURM lists among your own: its database
     rows that may be queued or running, kept only when a fresh squeue
     shows the same job id. ``squeue`` None asks SLURM; when SLURM cannot be
-    asked nothing is confirmed (and nothing would be canceled)."""
+    asked nothing is confirmed (and nothing would be canceled).
+
+    Asked here (``squeue`` None), each job's own scheduler is resolved
+    (``_resolve``): a listing names a job only with its id in the job's
+    folder, and the local queue's own record tells its jobs from another
+    scheduler's."""
     plan = status.load_plan(folder, workflow_id)
     db = status.database_of(folder, workflow_id, plan)
     rows = [r for r in status.read_rows(db, workflow_id)
@@ -244,12 +440,10 @@ def workflow_jobs(folder: Path, workflow_id: str,
         try:
             from mace.cluster import reader
             res = reader.squeue_own(fresh=True, tag="workflow-cancel")
-            squeue = res.value if (res is not None and not res.error and isinstance(res.value, list)) else None
+            listing = res.value if (res is not None and not res.error and isinstance(res.value, list)) else None
         except Exception:
-            squeue = None
-    if squeue is None:
-        return {"database": str(db) if db else None, "confirmed": [], "unconfirmed":
-                [r["slurm_job_id"] for r in rows], "squeue": False}
+            listing = None
+        return _resolve(db, rows, listing)
     listed = {str(q.get("id", "")).strip(): q for q in squeue}
     confirmed, unconfirmed = [], []
     for r in rows:
@@ -261,6 +455,145 @@ def workflow_jobs(folder: Path, workflow_id: str,
             unconfirmed.append(jid)
     return {"database": str(db) if db else None, "confirmed": confirmed, "unconfirmed": unconfirmed,
             "squeue": True}
+
+
+def _same_folder(listed: Any, work_dir: Any) -> bool:
+    """A listed job's folder names this row's job: the same folder (symbolic links resolved), or either is
+    unknown, or the listed one is a job array's own folder (``.mace_arrays/<array>``, where its tasks run)."""
+    a, b = str(listed or "").strip(), str(work_dir or "").strip()
+    if not a or not b or a in ("(null)", "N/A"):
+        return True
+    try:
+        pa = Path(a).resolve()
+        return pa == Path(b).resolve() or pa.parent.name == ".mace_arrays"
+    except (OSError, RuntimeError):
+        return False
+
+
+def _non_local_backend():
+    """(the scheduler a job the local queue holds no record of was submitted to, None), or (it, why it cannot
+    be asked here): the first registered backend other than the local queue that can act here (auto's order:
+    SLURM, then e.g. PBS), else SLURM, as before."""
+    from mace.submission import scheduler
+    for name in scheduler.names():
+        if name == "none":
+            continue
+        be = scheduler.get(name)
+        if be.available()[0]:
+            return be, None
+    be = scheduler.get("slurm")
+    return be, be.available()[1] or "it cannot act here"
+
+
+def _listing(be):
+    """({id: row} of ``be``'s own-jobs list, None), or (None, why it cannot be read)."""
+    import subprocess
+    from mace.cluster import reader
+    try:
+        p = subprocess.run(be.own_jobs_argv(reader.user(), reader.SQUEUE_FORMAT), capture_output=True, text=True,
+                           timeout=60)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, str(exc)
+    if p.returncode != 0:
+        return None, (p.stderr or "its job list could not be read").strip()[:200]
+    return {str(q.get("id", "")).strip(): q for q in be.parse_own_jobs(p.stdout)}, None
+
+
+def _resolve(db, rows: List[Dict[str, Any]], listing: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """Each live row's job, from the scheduler that took it. A listing names a row's job only by its id in the
+    row's folder (``_same_folder``; squeue's ``%Z``, the local queue's ``workdir``). The local queue's own
+    record (its entries and the compact records of pruned ones: that id, in that folder) tells its jobs from
+    another scheduler's:
+
+    - under the local queue, a job it holds is its own (confirmed while live, else not in queue); a job it holds
+      no record of is the other scheduler's (``_non_local_backend``): confirmed ``via`` it, not in queue, or
+      ``unasked`` when it cannot be asked here;
+    - under another scheduler, a job its listing names is its own; a live job the local queue holds is
+      confirmed ``via`` none, also when the listing cannot be read;
+    - a job both name (same id, same folder) is ``ambiguous``: nothing is canceled for it.
+
+    -> {database, confirmed, unconfirmed, squeue, [unasked], [ambiguous]}."""
+    from mace.cluster import reader
+    from mace.submission.scheduler import local
+    backend, _ = reader._scheduler()
+    in_use = backend.name if backend is not None else "slurm"
+    mine = {str(q.get("id", "")).strip(): q for q in listing} if listing is not None else None
+    record = local.read_queue()
+    held = {str(e.get("id")): e for e in record["jobs"]}
+    pruned = record.get("pruned") or {}
+    by_id = {str(r["slurm_job_id"]).strip(): r for r in rows}
+
+    def local_claim(jid, wd):
+        """(the local queue's record is this job, it is live)."""
+        e = held.get(jid)
+        if e is not None:
+            return _same_folder(e.get("cwd"), wd), e.get("state") in local.LIVE
+        if jid in pruned:
+            return _same_folder(pruned[jid], wd), False
+        return False, False
+
+    def entry(r, state, via=None):
+        out = {"job_id": str(r["slurm_job_id"]).strip(), "calc_id": r.get("calc_id"),
+               "material_id": r.get("material_id"), "calc_type": r.get("calc_type"), "state": state}
+        if via:
+            out["via"] = via
+        return out
+
+    confirmed, unconfirmed, ambiguous, theirs = [], [], [], []
+    for r in rows:
+        jid, wd = str(r["slurm_job_id"]).strip(), r.get("work_dir")
+        listed = (mine or {}).get(jid)
+        named = listed is not None and _same_folder(listed.get("workdir"), wd)
+        is_local, live = local_claim(jid, wd)
+        if in_use == "none":
+            if not is_local:
+                theirs.append(r)
+            elif named and live:
+                confirmed.append(entry(r, listed.get("state")))
+            else:
+                unconfirmed.append(jid)
+            continue
+        if named and is_local and live:
+            ambiguous.append({"job_id": jid, "queues": [backend.label if backend is not None else "SLURM",
+                                                        "MACE's local queue"]})
+        elif named:
+            confirmed.append(entry(r, listed.get("state")))
+        elif is_local and live:
+            confirmed.append(entry(r, held[jid].get("state"), "none"))
+        else:
+            unconfirmed.append(jid)
+    unasked = None
+    live_here = [c for c in confirmed if not c.get("via")] if in_use == "none" else []
+    if theirs or live_here:
+        other, why = _non_local_backend()
+        other_list = None
+        if why is None:
+            other_list, why = _listing(other)
+        for r in theirs:
+            jid, wd = str(r["slurm_job_id"]).strip(), r.get("work_dir")
+            if other_list is None:
+                unasked = unasked or {"ids": [], "queue": other.label, "why": why}
+                unasked["ids"].append(jid)
+                unconfirmed.append(jid)
+                continue
+            q = other_list.get(jid)
+            if q is not None and _same_folder(q.get("workdir"), wd):
+                confirmed.append(entry(r, q.get("state"), other.name))
+            else:
+                unconfirmed.append(jid)
+        for c in live_here:
+            # a job the local queue runs for this folder that the other scheduler also names there
+            q = (other_list or {}).get(c["job_id"])
+            if q is not None and _same_folder(q.get("workdir"), by_id[c["job_id"]].get("work_dir")):
+                ambiguous.append({"job_id": c["job_id"], "queues": [other.label, "MACE's local queue"]})
+                confirmed.remove(c)
+    out = {"database": str(db) if db else None, "confirmed": confirmed, "unconfirmed": unconfirmed,
+           "squeue": mine is not None}
+    if unasked:
+        out["unasked"] = unasked
+    if ambiguous:
+        out["ambiguous"] = ambiguous
+    return out
 
 
 # squeue states of a job that scancel stopped (or that ended by itself)
@@ -298,6 +631,54 @@ def _classify_scancel(folder: Path, workflow_id: str, ids: List[str], stderr: st
     return canceled, refused, ended
 
 
+def _canceler():
+    """(the site's scheduler backend, None), or (the backend or None, why its jobs cannot be canceled here):
+    no backend can act on this machine, or the backend's cancel command is not on PATH."""
+    import shutil
+    from mace.cluster import reader
+    backend, why = reader._scheduler()
+    if backend is None:
+        return None, why or "no job scheduler can act here"
+    tool = backend.cancel_argv([])[0]
+    if not shutil.which(tool):
+        return backend, f"{backend.label}'s {Path(tool).name} not found on PATH"
+    return backend, None
+
+
+def _queue_name(backend) -> str:
+    """How the texts name the queue: SLURM (also when no backend can act, as before), MACE's local queue,
+    else the backend's label."""
+    if backend is None or backend.name == "slurm":
+        return "SLURM"
+    return "MACE's local queue" if backend.name == "none" else backend.label
+
+
+def _cancel_word(backend) -> str:
+    """The summary's word for the jobs canceled: the backend's cancel command (SLURM's, PBS's qdel), or
+    "jobs canceled" for the local queue, whose command is MACE's own."""
+    if backend is None or backend.name == "slurm":
+        return "scancel"
+    from mace.submission.scheduler.local import user_command
+    return user_command(backend.cancel_argv([])) or "jobs canceled"
+
+
+def _cancel_other(backend, ids: List[str], db, folder: Path):
+    """safe_scancel_many for a backend other than slurm: the same refusal check per id, then one call of the
+    backend's cancel for the ids allowed -> (the finished process or None, [(id, reason), ...])."""
+    import subprocess
+    from mace.queue.slurm_ids import scancel_refusal
+    allowed, refused = [], []
+    for jid in ids:
+        reason = scancel_refusal(jid, db=db, search_dirs=[str(folder)])
+        if reason:
+            refused.append((str(jid), reason))
+        else:
+            allowed.append(str(jid))
+    if not allowed:
+        return None, refused
+    return subprocess.run(backend.cancel_argv(allowed), capture_output=True, text=True, timeout=120), refused
+
+
 def cmd_cancel(folder: Path, workflow_id: str, as_json: bool, yes: bool) -> int:
     rc = _known(folder, workflow_id, as_json)
     if rc is not None:
@@ -313,21 +694,55 @@ def cmd_cancel(folder: Path, workflow_id: str, as_json: bool, yes: bool) -> int:
                   f"{workflow_id}: these jobs would be canceled:\n{listing}\n"
                   f"Nothing changed; run again with --yes to cancel.")
             return 1
-        print(f"Canceling {workflow_id} stops its progression and cancels these jobs:\n{listing}")
-        if input("Cancel the workflow? [y/N]: ").strip().lower() not in ("y", "yes"):
+        from mace.utils import ui
+        print(ui.wrap(f"Canceling {workflow_id} stops its progression and cancels these jobs:\n{listing}"))
+        if input("Cancel the workflow? [y/N] ").strip().lower() not in ("y", "yes"):
             print("Nothing changed.")
-            return 1
+            return 0
     jobs = workflow_jobs(folder, workflow_id)
+    backend, cannot = _canceler()
+    who = _queue_name(backend)
     if not jobs["squeue"] and jobs["unconfirmed"]:
         # the database lists queued or running jobs and SLURM cannot say
         # which are still there: canceling the progression alone would
         # leave them running under a workflow marked canceled
         state = control.state_of(control.read_control(folder, workflow_id))
-        return _err(f"SLURM could not be asked (squeue failed), so no job was canceled and {workflow_id} "
+        how = ("(squeue failed)", "where squeue works") if who == "SLURM" else \
+            ("(its job list could not be read)", "where it can be read")
+        return _err(f"{who} could not be asked {how[0]}, so no job was canceled and {workflow_id} "
                     f"was left {state}; its database lists {len(jobs['unconfirmed'])} queued or running "
-                    f"job(s): {', '.join(jobs['unconfirmed'])}. Run again where squeue works.",
+                    f"job(s): {', '.join(jobs['unconfirmed'])}. Run again {how[1]}.",
                     as_json, workflow_id=workflow_id, state=state, canceled=[], refused=[],
                     unverified=jobs["unconfirmed"], squeue=False)
+    if jobs.get("ambiguous"):
+        # an id two schedulers name for the same folder: canceling through either could stop an unrelated job
+        state = control.state_of(control.read_control(folder, workflow_id))
+        amb = jobs["ambiguous"]
+        said = "; ".join(f"job {a['job_id']} is listed by {' and by '.join(a['queues'])}" for a in amb)
+        return _err(f"{said}, for the same folder, so no job was canceled and {workflow_id} was left {state}; "
+                    f"cancel it by hand where it runs.", as_json, workflow_id=workflow_id, state=state, canceled=[],
+                    refused=[], ambiguous=[a["job_id"] for a in amb], squeue=jobs["squeue"])
+    if jobs.get("unasked"):
+        # jobs the local queue holds no record of, so another scheduler's, that it cannot be asked about here:
+        # the same rule, refused before the progression stops
+        state = control.state_of(control.read_control(folder, workflow_id))
+        u = jobs["unasked"]
+        return _err(f"{len(u['ids'])} job(s) of {workflow_id} ({', '.join(u['ids'])}): MACE's local queue holds no "
+                    f"record of them, so they are taken as {u['queue']}'s, which cannot be asked here ({u['why']}); "
+                    f"no job was canceled and {workflow_id} was left {state}. Run again where {u['queue']} works.",
+                    as_json, workflow_id=workflow_id, state=state, canceled=[], refused=[], unverified=u["ids"],
+                    squeue=jobs["squeue"])
+    groups = _by_scheduler(jobs["confirmed"], backend, cannot)
+    if any(why for _b, _ids, why in groups):
+        # the same rule when the jobs are listed but cannot be canceled from here: refused before the
+        # progression stops, never after
+        state = control.state_of(control.read_control(folder, workflow_id))
+        why = next(w for _b, _ids, w in groups if w)
+        ids = [j["job_id"] for j in jobs["confirmed"]]
+        return _err(f"The jobs of {workflow_id} cannot be canceled here ({why}), so no job was canceled and "
+                    f"{workflow_id} was left {state}; {len(ids)} of its jobs are queued or running: "
+                    f"{', '.join(ids)}.", as_json, workflow_id=workflow_id, state=state, canceled=[], refused=[],
+                    jobs=ids, squeue=jobs["squeue"])
     # progression stops first, so a job ending now submits nothing
     control.write_control(folder, workflow_id, "canceled")
     if jobs.get("database"):
@@ -335,30 +750,69 @@ def cmd_cancel(folder: Path, workflow_id: str, as_json: bool, yes: bool) -> int:
         from mace.queue import budget
         budget.cancel_held(jobs["database"], workflow_id)
     jobs = workflow_jobs(folder, workflow_id)
-    canceled, refused = [], []
-    ids = [j["job_id"] for j in jobs["confirmed"]]
-    if ids:
-        from mace.queue.slurm_ids import safe_scancel_many
-        db_obj = None
-        if jobs["database"]:
-            try:
-                from mace.database.materials import MaterialDatabase
-                db_obj = MaterialDatabase(jobs["database"])
-            except Exception:
-                db_obj = None
-        proc, refused_pairs = safe_scancel_many(ids, db=db_obj, search_dirs=[str(folder)])
-        refused = [{"job_id": j, "reason": why} for j, why in refused_pairs]
-        allowed = [j for j in ids if j not in {r["job_id"] for r in refused}]
-        if proc is not None and proc.returncode == 0:
-            canceled = allowed
-        elif proc is not None:
-            done, failed, ended = _classify_scancel(folder, workflow_id, allowed, proc.stderr or "")
-            canceled = done
-            refused += failed
-            jobs["unconfirmed"] = list(jobs["unconfirmed"]) + ended
+    canceled, refused, said = [], [], []
+    db_obj = None
+    if jobs["confirmed"] and jobs["database"]:
+        try:
+            from mace.database.materials import MaterialDatabase
+            db_obj = MaterialDatabase(jobs["database"])
+        except Exception:
+            db_obj = None
+    if jobs.get("unasked"):
+        # the other scheduler stopped answering after the control write: never a silent "not in queue"
+        u = jobs["unasked"]
+        refused += [{"job_id": j, "reason": f"{u['queue']} could not be asked about it ({u['why']}): not canceled"}
+                    for j in u["ids"]]
+        jobs["unconfirmed"] = [j for j in jobs["unconfirmed"] if j not in u["ids"]]
+    for a in jobs.get("ambiguous") or []:
+        refused.append({"job_id": a["job_id"], "reason": f"listed by {' and by '.join(a['queues'])} for the same "
+                                                         "folder: not canceled"})
+    for be, ids, why in _by_scheduler(jobs["confirmed"], backend, cannot):
+        done = []
+        if why:
+            refused += [{"job_id": j, "reason": why} for j in ids]
+        else:
+            from mace.queue.slurm_ids import safe_scancel_many
+            if be.name == "slurm":
+                proc, refused_pairs = safe_scancel_many(ids, db=db_obj, search_dirs=[str(folder)])
+            else:
+                proc, refused_pairs = _cancel_other(be, ids, db_obj, folder)
+            refused += [{"job_id": j, "reason": w} for j, w in refused_pairs]
+            allowed = [j for j in ids if j not in {r["job_id"] for r in refused}]
+            if proc is not None and proc.returncode == 0:
+                done = allowed
+            elif proc is not None:
+                done, failed, ended = _classify_scancel(folder, workflow_id, allowed, proc.stderr or "")
+                refused += failed
+                jobs["unconfirmed"] = list(jobs["unconfirmed"]) + ended
+        canceled += done
+        said.append(f"{_cancel_word(be)}: {', '.join(done) or 'nothing'}")
     _emit({"ok": not refused, "workflow_id": workflow_id, "state": "canceled", "canceled": canceled,
            "refused": refused, "not_in_queue": jobs["unconfirmed"], "squeue": jobs["squeue"]}, as_json,
-          f"{workflow_id} is canceled; scancel: {', '.join(canceled) or 'nothing'}"
+          f"{workflow_id} is canceled; {'; '.join(said) or f'{_cancel_word(backend)}: nothing'}"
           + "".join(f"\n  not canceled {r['job_id']}: {r['reason']}" for r in refused)
-          + ("" if jobs["squeue"] else "\n  SLURM could not be asked: no job was canceled"))
+          + ("" if jobs["squeue"] else f"\n  {who} could not be asked: no job was canceled"))
     return 0 if not refused else 1
+
+
+def _by_scheduler(confirmed: List[Dict[str, Any]], backend, cannot: Optional[str]):
+    """[(the backend that took them, their ids, why it cannot cancel them here or None)], the backend in use
+    first (``cannot`` its reason), then each other one a job names (``via``)."""
+    import shutil
+    from mace.submission import scheduler
+    order: List[Any] = []
+    for j in confirmed:
+        name = j.get("via") or (backend.name if backend is not None else "slurm")
+        if name not in order:
+            order.append(name)
+    out = []
+    for name in order:
+        ids = [j["job_id"] for j in confirmed if (j.get("via") or (backend.name if backend is not None else "slurm"))
+               == name]
+        if backend is not None and name == backend.name:
+            out.append((backend, ids, cannot))
+            continue
+        be = scheduler.get(name)
+        tool = be.cancel_argv([])[0]
+        out.append((be, ids, None if shutil.which(tool) else f"{be.label}'s {Path(tool).name} not found on PATH"))
+    return out

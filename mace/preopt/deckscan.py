@@ -19,8 +19,9 @@ reported, not refused.
 
 The dimensionality keyword of line 2 (SLAB, POLYMER, MOLECULE: 1.1.6) is
 not an edit: such a deck lists its own atoms, which MACE reads with their
-periodicity (group 1; a deck in another layer, rod or point group is refused
-by the reader, not here). HELIX, EXTERNAL and DLVINPUT still are.
+periodicity (a POLYMER or MOLECULE deck in a rod or point group is expanded;
+a SLAB deck in a layer group above 1 is refused by the reader, not here).
+HELIX, EXTERNAL and DLVINPUT still are.
 """
 from __future__ import annotations
 

@@ -140,6 +140,34 @@ def _out_dir(data_file: Path, output_dir) -> Path:
     return out
 
 
+def _draw_dir(out_dir: Path, new_name) -> Path:
+    """Where a plotter that names its own figure draws this one: ``out_dir``, or, for a figure named apart
+    (S-64), a folder MACE stages for itself inside it, since the plotter's own name is the other input's."""
+    if not new_name:
+        return out_dir
+    import tempfile
+    return Path(tempfile.mkdtemp(prefix=".mace-plot-", dir=str(out_dir)))
+
+
+def _take(draw_dir: Path, out_dir: Path, base_name: str, new_name, tail: str, formats, source, output_dir,
+          output_files: List[str]) -> bool:
+    """The figures of one input, under their name in ``out_dir`` (``new_name`` when named apart) and in the
+    record of the folder -o names; whether any was written."""
+    from ..bandos_cli import keep_record
+    new = []
+    for fmt in formats:
+        drawn = draw_dir / f"{base_name}{tail}.{fmt}"
+        if drawn.exists():
+            out_file = out_dir / f"{new_name or base_name}{tail}.{fmt}"
+            if drawn != out_file:
+                os.replace(drawn, out_file)
+            new.append(str(out_file))
+            print(f"    Generated: {out_file.name}")
+    keep_record(new, source, output_dir)
+    output_files += new
+    return bool(new)
+
+
 def _backend(config: Dict[str, Any]) -> str:
     from ..bandos_cli import choose_backend
     return choose_backend(config.get('backend'))
@@ -149,9 +177,13 @@ def _staged_f25(kind: str, files: List[str], config: Dict[str, Any], output_dir,
     """The matplotlib plotters read BAND.DAT/DOSS.DAT files: each fort.25 (``*.f25``) among ``files`` is
     converted (mace/plotting/f25.py) into a scratch folder beside copies of the run's small files and
     drawn from there, the figure written beside the f25 (or into -o) as for the DAT. Returns the figures
-    of the f25 files; the other files go on to ``run`` as before."""
+    of the f25 files; the other files go on to ``run`` as before. The names are settled over every f25
+    before the first is converted (S-64), and the record names the f25 (config STAGED: the name, the
+    source, the folder -o names)."""
     import tempfile
     from .. import f25
+    from ..bandos_cli import figure_names
+    renamed = figure_names(kind, files, config, output_dir, _formats(config)[0])
     made: List[str] = []
     for f in files:
         src = Path(f).resolve()
@@ -170,11 +202,31 @@ def _staged_f25(kind: str, files: List[str], config: Dict[str, Any], output_dir,
             with tempfile.TemporaryDirectory(prefix="mace-f25-") as tmp:
                 dat, _ = f25.materialize(src, tmp, 'BAND' if kind == 'band' else 'DOSS',
                                          config.get('f25_domain') or 'auto', run=run_no)
-                made += run([str(dat)], config, str(_out_dir(src, output_dir)))
+                staged = {**config, STAGED: (renamed.get(str(src)), str(src), output_dir)}
+                made += run([str(dat)], staged, str(_out_dir(src, output_dir)))
         except Exception as e:
-            print(f"    Error: {e}")
             outcome.failed(src.name, str(e))
     return made
+
+
+STAGED = "_staged_f25"
+
+
+def _formats(config: Dict[str, Any]) -> List[str]:
+    from ..bandos_cli import formats_of
+    return formats_of(config, 'matplotlib')
+
+
+def _names_of(kind: str, files: List[str], config: Dict[str, Any], output_dir):
+    """(renamed, source of a drawn file, the folder -o names) for the matplotlib band and DOS plotters: the
+    names figure_names settles (S-64), or for a fort.25's DAT (_staged_f25) the f25's own."""
+    staged = config.get(STAGED)
+    if staged:
+        new, src, named = staged
+        dat = str(Path(files[0]).resolve())
+        return ({dat: new} if new else {}), (lambda p: Path(src)), named
+    from ..bandos_cli import figure_names
+    return figure_names(kind, files, config, output_dir, _formats(config)[0]), (lambda p: p), output_dir
 
 
 def _split_f25(files: List[str]):
@@ -213,19 +265,25 @@ def plot_bands(files: List[str], config: Dict[str, Any], output_dir: str = None)
 
     output_files = []
     original_dir = os.getcwd()
+    renamed, source_of, named = _names_of('band', files, config, output_dir)
 
     for band_file in files:
         band_path = Path(band_file).resolve()
         work_dir = band_path.parent
         out_dir = _out_dir(band_path, output_dir)
+        draw_dir = out_dir
 
         print(f"\n  Plotting: {band_path.name}")
+        if not band_path.is_file():          # the matplotlib plotter would name a folder or a glob instead
+            outcome.failed(band_path.name, "no such file")
+            continue
         if _no_potc(band_path, config):
             continue
 
         argv_backup = sys.argv
         try:
             os.chdir(work_dir)
+            draw_dir = _draw_dir(out_dir, renamed.get(str(band_path)))
 
             sys.argv = [
                 'ipBANDS_V2.py',
@@ -237,7 +295,7 @@ def plot_bands(files: List[str], config: Dict[str, Any], output_dir: str = None)
             # configured transparency
             sys.argv.extend(['--alpha', str(config['alpha'])])
             # this file only (the plotter otherwise draws every BAND.DAT of the folder), into out_dir
-            sys.argv.extend(['--file', band_path.name, '--output-dir', str(out_dir)])
+            sys.argv.extend(['--file', band_path.name, '--output-dir', str(draw_dir)])
             if config['auto_width'] and not config.get('width'):     # --width: that width
                 sys.argv.append('--auto-width')
             if config['no_gaps']:
@@ -259,26 +317,22 @@ def plot_bands(files: List[str], config: Dict[str, Any], output_dir: str = None)
             from ..bandos_cli import band_stem
             base_name = band_stem(band_path)      # the name ipBANDS_V2 writes (fe_band.BAND.DAT -> fe)
             formats = config.get('formats', ['svg'])
-            wrote = False
-            for fmt in formats:
-                out_file = out_dir / f"{base_name}.BANDS.{fmt}"
-                if out_file.exists():
-                    output_files.append(str(out_file))
-                    print(f"    Generated: {out_file.name}")
-                    wrote = True
+            wrote = _take(draw_dir, out_dir, base_name, renamed.get(str(band_path)), ".BANDS", formats,
+                          source_of(band_path), named, output_files)
             if not wrote:
-                print("    Error: no band figure was written")
-                outcome.failed(band_path.name, "no figure written")
+                outcome.failed(band_path.name, "no band figure was written")
 
         except (Exception, SystemExit) as e:
             # The legacy plotters call sys.exit() on bad input; SystemExit is not
             # an Exception, so without catching it one bad file aborted the whole
             # batch and the mace process.
-            print(f"    Error: {e}")
             outcome.failed(band_path.name, str(e))
         finally:
             sys.argv = argv_backup
             os.chdir(original_dir)
+            if draw_dir != out_dir:
+                import shutil
+                shutil.rmtree(draw_dir, ignore_errors=True)
 
     return output_files
 
@@ -293,9 +347,8 @@ def _no_potc(data_file: Path, config: Dict[str, Any]) -> bool:
     need = [data_file.parent / f"{material}_POTC.POTC.DAT", data_file.parent / f"{material}_POTC.out"]
     if all(p.is_file() for p in need):
         return False
-    print(f"    Error: --energy-reference vacuum needs the run's POTC files beside the data "
-          f"({need[0].name} and {need[1].name})")
-    outcome.failed(data_file.name, "no POTC files for --energy-reference vacuum")
+    outcome.failed(data_file.name, f"--energy-reference vacuum needs the run's POTC files beside the data "
+                                   f"({need[0].name} and {need[1].name})")
     return True
 
 
@@ -371,6 +424,7 @@ def _band_config_from_args(args) -> Dict[str, Any]:
         'spin_up_color': getattr(args, 'spin_up_color', None),
         'spin_down_color': getattr(args, 'spin_down_color', None),
         'segments': None,
+        'title': getattr(args, 'title', None),         # --title: the plotly figure's (U-144)
         **_style_config(args),
         # absolute: the plotter runs in the data file's directory
         'band_path': str(Path(args.band_path).resolve()) if getattr(args, 'band_path', None) else None,
@@ -460,6 +514,10 @@ def _reach_note(dos_file) -> None:
         print(f"    Note: {Path(dos_file).name}: {note}")
 
 
+# ipDOS_V2's progress lines that mace plotting does not print (one line per figure)
+_DOS_PROGRESS = ("Processing ", "Total DOS in scaling region", "X-axis limits")
+
+
 def plot_dos(files: List[str], config: Dict[str, Any], output_dir: str = None) -> List[str]:
     """Plot DOS for the given files: into ``output_dir`` (mace plotting -o) when given, else
     beside each data file."""
@@ -476,9 +534,7 @@ def plot_dos(files: List[str], config: Dict[str, Any], output_dir: str = None) -
     if config.get('log_dos'):
         # the matplotlib DOS figure has no log axis: refused, never silently dropped
         why = "the matplotlib DOS figure cannot draw --log-dos; use --backend plotly (needs plotly and kaleido)"
-        print(f"\n  Error: {why}")
-        for f in files:
-            outcome.failed(Path(f).name, why)
+        outcome.refused(why, [Path(f).name for f in files])
         return []
     plain, staged = _split_f25(files)
     if staged:
@@ -508,12 +564,17 @@ def plot_dos(files: List[str], config: Dict[str, Any], output_dir: str = None) -
     output_files = []
     original_dir = os.getcwd()
 
+    renamed, source_of, named = _names_of('dos', files, config, output_dir)
     for dos_file in files:
         dos_path = Path(dos_file).resolve()
         work_dir = dos_path.parent
         out_dir = _out_dir(dos_path, output_dir)
+        draw_dir = out_dir
 
         print(f"\n  Plotting: {dos_path.name}")
+        if not dos_path.is_file():          # the matplotlib plotter would name a folder or a glob instead
+            outcome.failed(dos_path.name, "no such file")
+            continue
         if _no_potc(dos_path, config):
             continue
         _reach_note(dos_path)
@@ -545,29 +606,35 @@ def plot_dos(files: List[str], config: Dict[str, Any], output_dir: str = None) -
             # the spin pair of the style and --spin-colors (custom colors over it): the total's two lines
             sys.argv.extend(['--spin-up-color', pair['up'], '--spin-down-color', pair['down']])
             # this file only (the plotter otherwise draws every DOSS.DAT of the folder), into out_dir
-            sys.argv.extend(['--file', dos_path.name, '--output-dir', str(out_dir)])
+            draw_dir = _draw_dir(out_dir, renamed.get(str(dos_path)))
+            sys.argv.extend(['--file', dos_path.name, '--output-dir', str(draw_dir)])
 
-            dos_plotter.main()
+            # the plotter's progress lines ("Processing ...", its scaling and axis limits) stay off the screen,
+            # its other lines (the spin layout, the file saved) are printed; its error line names the cause
+            with outcome.quiet() as kept:
+                try:
+                    dos_plotter.main()
+                except (Exception, SystemExit) as e:   # boundary: the plotter's failure, re-raised with its own cause
+                    raise RuntimeError(outcome.cause(kept, str(e))) from e
+            for line in kept.getvalue().splitlines():
+                if line.strip() and not line.strip().startswith(_DOS_PROGRESS):
+                    print(line)
 
             base_name = dos_path.name.replace('_doss.DOSS.DAT', '').replace('.DOSS.DAT', '')
             formats = config.get('formats', ['svg'])
-            wrote = False
-            for fmt in formats:
-                out_file = out_dir / f"{base_name}.DOSS.{fmt}"
-                if out_file.exists():
-                    output_files.append(str(out_file))
-                    print(f"    Generated: {out_file.name}")
-                    wrote = True
+            wrote = _take(draw_dir, out_dir, base_name, renamed.get(str(dos_path)), ".DOSS", formats,
+                          source_of(dos_path), named, output_files)
             if not wrote:
-                print("    Error: no DOS figure was written")
-                outcome.failed(dos_path.name, "no figure written")
+                outcome.failed(dos_path.name, "no DOS figure was written")
 
         except (Exception, SystemExit) as e:
-            print(f"    Error: {e}")
             outcome.failed(dos_path.name, str(e))
         finally:
             sys.argv = argv_backup
             os.chdir(original_dir)
+            if draw_dir != out_dir:
+                import shutil
+                shutil.rmtree(draw_dir, ignore_errors=True)
 
     return output_files
 
@@ -585,6 +652,7 @@ def _dos_config_from_args(args) -> Dict[str, Any]:
         'vb_range': 0.5,
         'cb_range': 0.5,
         'log_dos': bool(getattr(args, 'log_dos', False)),
+        'title': getattr(args, 'title', None),         # --title: the plotly figure's (U-144)
         **_reference_config(args),
         **_style_config(args),
         **_size_config(args),
@@ -623,9 +691,7 @@ def plot_band_dos(files: List[str], config: Dict[str, Any], output_dir: str = No
     if config.get('phonon'):
         why = ("phonon bands and DOS (frequencies) are drawn by the plotly backend: "
                "pip install plotly kaleido, or --backend plotly")
-        print(f"\n  Error: {why}")
-        for f in files:
-            outcome.failed(Path(f).name, why)
+        outcome.refused(why, [Path(f).name for f in files])
         return []
     from .. import gallery
     made, seen = [], set()
@@ -645,24 +711,24 @@ def plot_band_dos(files: List[str], config: Dict[str, Any], output_dir: str = No
         why = ("the matplotlib band + DOS figure cannot draw " + ", ".join(cannot)
                + "; use --backend plotly (needs plotly and kaleido), or leave them out"
                + " (--dos-total, --dos-spin auto and --units eV override a mace-folder.toml)")
-        print(f"\n  Error: {why}")
-        for f in files:
-            outcome.failed(Path(f).name, why)
+        outcome.refused(why, [Path(f).name for f in files])
         return made
     fmts = [f for f in bandos_cli.formats_of(config, 'matplotlib')]
+    renamed = bandos_cli.figure_names('bandos', files, config, output_dir, fmts[0]) if fmts else {}
     for f in files:
         band_file, dos_file = bandos_cli.pair_of(Path(f).resolve(), config.get('partner'))
         print(f"\n  Plotting: {Path(f).name}")
         dos_shift = 0.0
-        if config.get('partner') and band_file is not None and dos_file is not None:
+        if band_file is not None and dos_file is not None:          # every pair, found or --partner (as mace gui)
             check = bandos_cli.check_pair(band_file, dos_file)
             if check is None:
-                outcome.failed(Path(f).name, "not the same system as --partner")
+                other = "--partner" if config.get('partner') else (dos_file if band_file == Path(f).resolve() else band_file).name
+                outcome.failed(Path(f).name, f"not the same system as {other}")
                 continue
             dos_shift = check["dos_shift"]
         if band_file is None or dos_file is None:
-            print("    No partner of the same run beside it (a band + DOS figure needs both): skipped")
-            outcome.failed(Path(f).name, "no band or DOS partner of the same run")
+            outcome.failed(Path(f).name, f"no {'DOS' if band_file else 'band structure'} of the same run beside it "
+                                         f"(a band + DOS figure needs both)")
             continue
         if band_file in seen:
             continue
@@ -672,16 +738,17 @@ def plot_band_dos(files: List[str], config: Dict[str, Any], output_dir: str = No
             import inspect
             smooth = {'dos_smooth': config.get('dos_smooth') or 0.0} \
                 if 'dos_smooth' in inspect.signature(gallery.pane).parameters else {}
-            if config.get('partner'):
-                smooth = {**smooth, 'partner': dos_file, 'dos_shift': dos_shift}
+            smooth = {**smooth, 'partner': dos_file, 'dos_shift': dos_shift}     # the pair checked above
             pane = gallery.pane(band_file, 'bandos', (config['e_lower'], config['e_upper']), config.get('fermi_shift', 0.0),
                                 config.get('energy_reference') or 'auto', config.get('dos_colors') or 'auto', **smooth)
             if pane.get('error'):
                 # an unreadable file or a missing POTC: the pane would draw the message as the figure
                 raise ValueError(pane['error'])
             out_dir = _out_dir(band_file, output_dir)
+            name = renamed.get(str(Path(f).resolve())) or bandos_cli.material_of(band_file)
+            new = []
             for fmt in fmts:
-                target = out_dir / f"{bandos_cli.material_of(band_file)}.BAND_DOS.{fmt}"
+                target = out_dir / f"{name}.BAND_DOS.{fmt}"
                 gallery.render_figure([pane], target, cols=1, dpi=config.get('dpi') or 300, style=config.get('style') or 'default',
                                       size=(config.get('width'), config.get('height')), legend=True,
                                       spin_look={'spin_colors': config.get('spin_colors'),
@@ -690,10 +757,11 @@ def plot_band_dos(files: List[str], config: Dict[str, Any], output_dir: str = No
                                                  'spin_down_style': config.get('spin_style'),
                                                  'band_color': config.get('band_color'),
                                                  'band_style': config.get('band_style')})
-                made.append(str(target))
+                new.append(str(target))
                 print(f"    Generated: {target.name}")
+            bandos_cli.keep_record(new, Path(f).resolve(), output_dir)
+            made += new
         except Exception as e:
-            print(f"    Error: {e}")
             outcome.failed(Path(f).name, str(e))
     return made
 
@@ -738,7 +806,7 @@ def configure_structure_plot(interactive: bool = True) -> Dict[str, Any]:
 
     if yes_no_prompt("Configure advanced options?", "no"):
         config['canvas_size'] = int(get_float_input("  Canvas size (pixels)", 800))
-        config['bond_cutoff'] = get_float_input("  Bond cutoff (Angstroms)", 1.9)
+        config['bond_cutoff'] = get_float_input("  Bond cutoff (Å)", 1.9)
         config['color_by_coord'] = yes_no_prompt("  Color atoms by coordination number?", "yes")
 
     return config
@@ -779,7 +847,10 @@ def plot_structures(files: List[str], config: Dict[str, Any], output_dir: str = 
                     config['supercell'],
                     config['canvas_size'],
                     config['color_by_coord'],
-                    config['bond_cutoff']
+                    config['bond_cutoff'],
+                    formats=config.get('formats') or ('svg', 'png'),
+                    title=config.get('title'),
+                    dpi=config.get('dpi') or 300,
                 )
 
                 if result:
@@ -791,23 +862,26 @@ def plot_structures(files: List[str], config: Dict[str, Any], output_dir: str = 
                     outcome.failed(cif_path.name, "no figure written")
 
             except Exception as e:
-                print(f"    Error: {e}")
                 outcome.failed(cif_path.name, str(e))
 
     except Exception as e:
-        print(f"  Error during structure processing: {e}")
         outcome.failed("structures", str(e))
 
     return output_files
 
 
 def _structure_config_from_args(args) -> Dict[str, Any]:
+    fmt = getattr(args, 'format', None)
     return {
         'supercell': tuple(args.supercell),
         'canvas_size': 800,
         'bond_cutoff': args.bond_cutoff,
         'color_by_coord': args.color_by_coord,
         'parallel_jobs': max(1, (os.cpu_count() or 2) - 1),
+        # --format: that format only; by default each view as SVG and PNG (U-145)
+        'formats': [fmt] if fmt in ('svg', 'png', 'pdf') else ['svg', 'png'],
+        'title': getattr(args, 'title', None),
+        'dpi': getattr(args, 'dpi', None),
     }
 
 

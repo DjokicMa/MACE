@@ -2,7 +2,7 @@
 mechanical-property and phonopy runs on the command line.
 
     mace analyze porosity FILE [--probe N2] [--engine native|zeopp|both]
-    mace analyze pxrd FILE [--source CuKa] [--range 5 90] [--out pattern.xy]
+    mace analyze pxrd FILE [--source CuKa] [--range 5 90] [--factors atomic|computed] [--out pattern.xy]
     mace analyze peaks PATTERN
     mace analyze index PATTERN [--structure FILE | --cell a b c alpha beta gamma]
     mace analyze refine PATTERN --structure FILE [--method pawley|rietveld]
@@ -13,6 +13,7 @@ mechanical-property and phonopy runs on the command line.
     mace analyze morphology FILE [--energies "100:1.2,111:0.9"]
     mace analyze planes FILE --hkl 1 1 1 | --cleavage
     mace analyze zeopp
+    mace analyze symmetry FILE [--symprec 0.001]   (the setting, origin and axes; what CRYSTAL reads)
     mace analyze elastic RUN.out [--json] [--plot NAME] [--compare OUT]   (mace.elastic.cli)
     mace analyze phonopy DIR [--nac-from FREQ.out] [--band ...] [--check]  (mace.phonopy_bridge.cli)
 
@@ -31,8 +32,10 @@ from typing import List, Optional
 
 import numpy as np
 
+from mace.utils import helpfmt
+
 TOOLS = ("porosity", "pxrd", "peaks", "index", "refine", "topology", "rcsr", "polyhedra", "bonds", "morphology",
-         "planes", "zeopp", "elastic", "phonopy")
+         "planes", "zeopp", "elastic", "phonopy", "symmetry")
 
 
 def _default(o):
@@ -142,10 +145,29 @@ def _range(a):
     return (float(a.range[0]), float(a.range[1])) if a.range else (5.0, 90.0)
 
 
+def _xfac_run(path) -> bool:
+    """An XFAC run's output (its structure factors: the reflections' computed |F|), here or stored."""
+    from mace.codes.crystal.detect import is_xfac_output
+    p = Path(path)
+    return p.is_file() and p.suffix.lower() in (".out", ".log") and is_xfac_output(p.read_text(errors="replace"))
+
+
 def _pxrd(a) -> int:
     from . import pxrd
-    st = _load(a.file, a.frame)
-    r = pxrd.simulate(st, a.source, _range(a), a.step, a.b_iso, a.U, a.V, a.W, a.eta, a.size_nm)
+    factors = None
+    want = getattr(a, "factors", None)
+    if want == "computed" or (want is None and _xfac_run(a.file)):
+        from mace.codes.crystal.properties.xfac import structure_and_factors
+        st, factors = structure_and_factors(a.file)
+    elif _xfac_run(a.file):
+        from mace.codes.crystal.properties.xfac import structure_and_factors
+        st, _ = structure_and_factors(a.file)                    # the run's structure, the atomic factors
+    else:
+        st = _load(a.file, a.frame)
+    if factors is not None:
+        r = pxrd.simulate(st, a.source, _range(a), a.step, a.b_iso, a.U, a.V, a.W, a.eta, a.size_nm, factors=factors)
+    else:
+        r = pxrd.simulate(st, a.source, _range(a), a.step, a.b_iso, a.U, a.V, a.W, a.eta, a.size_nm)
     if a.no_standardize:
         r["peaks"] = pxrd.reflections(st, a.source, _range(a), a.b_iso, standardize=False)
     if a.out:
@@ -156,7 +178,8 @@ def _pxrd(a) -> int:
     if a.json:
         _dump(r)
         return 0
-    print(f"{st.name}: {st.formula()}  {r['source']} ({r['wavelength']:.6f} A)  2theta {r['range'][0]}-{r['range'][1]}")
+    print(f"{st.name}: {st.formula()}  {r['source']} ({r['wavelength']:.6f} A)  2theta {r['range'][0]}-{r['range'][1]}"
+          + ("  structure factors: computed (XFAC)" if factors is not None else ""))
     print(f"{'2theta':>9} {'d (A)':>9} {'I':>7}  {'hkl':12s} mult")
     for p in r["peaks"]:
         if p["intensity"] >= a.min_intensity:
@@ -358,6 +381,62 @@ def _polyhedra(a) -> int:
         print(f"{p['element'] + str(p['index'] + 1):>8} {p['cn']:3d} {str(p.get('shape', '-')):22s} {_f(p.get('cshm'), 2):>6} "
               f"{p['bond_mean']:7.4f} {_f(p['volume'], 3):>8} {p['distortion_index']:8.5f} {_f(p.get('quadratic_elongation'), 4):>9} "
               f"{_f(p.get('angle_variance'), 2):>8} {p['econ']:6.3f}")
+    return 0
+
+
+def _symmetry(a) -> int:
+    """The setting tool's rows (mace.gui.structures.symmetry, the Inspector's and MCP structure_inspect's payload):
+    it only shows; Build › Transform Cell… or `mace build run cell.standardize --standardize-kind setting` moves."""
+    from mace.builder.cell import _check_symprec
+    from mace.gui import structures as S
+    symprec = _check_symprec(a.symprec)            # spglib crashes the process on a negative one
+    if a.cif_setting:                              # Read as…: the CIF read in the setting named (mace.utils.read_as)
+        from pathlib import Path
+        from mace.utils import read_as
+        p = Path(a.file)
+        try:
+            if p.suffix.lower() not in (".cif", ".mcif"):
+                raise read_as.ReadAsRefused(read_as.FROM_A_RUN.format(what=p.name)
+                                            if p.suffix.lower() in (".out", ".pwo", ".log")
+                                            else read_as.NOT_A_CIF.format(name=p.name))
+            d = S.read_cif(p, setting=a.cif_setting)
+        except ValueError as exc:
+            print(f"mace analyze symmetry: {exc}", file=sys.stderr)
+            return 2
+        print(d["source"]["read_as"]["line"], file=sys.stderr if a.json else sys.stdout)
+        r = S.symmetry(d["cell"], d["frac"], d["numbers"], d["pbc"], symprec=symprec)
+        r["read_as"] = {k: d["source"]["read_as"][k] for k in ("value", "name", "line")}
+    else:
+        st = _load(a.file, a.frame)
+        r = S.symmetry(st.cell, st.frac, st.numbers, st.pbc, symprec=symprec)
+    r = {k: v for k, v in r.items() if k not in ("wyckoffs", "equivalent_atoms", "site_symmetry", "multiplicity")}
+    if a.json:
+        _dump(r)
+        return 0
+    if r.get("available"):
+        print(f"Space group: No. {r['number']}, {r.get('type_symbol') or r['international']}")
+        if r.get("setting"):
+            print(f"Setting: {r['setting']['label']}")
+        if r.get("origin_choice"):
+            print(f"Origin choice: {r['origin_choice']}")
+        if r.get("axes"):
+            print(f"Axes: {r['axes']}")
+        reads = r.get("crystal_reads_as")
+        if reads:
+            print(f"CRYSTAL reads: {reads['text']}" + (f"; a deck is written moved: {reads['moved']}" if reads['moved'] else ""))
+        if r.get("settings"):
+            print("Settings of this group (mace build run cell.standardize --standardize-setting VALUE):")
+            for row in r["settings"]:
+                print(f"  {row['value']:<14s} {row['label']}{'   (this cell)' if row['current'] else ''}")
+        return 0
+    for key, name in (("layer_group", "Layer group"), ("rod_group", "Rod group"), ("point_group", "Point group")):
+        row = r.get(key)
+        if row:
+            print(f"{name}: {row['label']}")
+            for line in (row.get("lines") or [])[1:]:
+                print(f"  {line}")
+            return 0
+    print(r.get("note") or "no symmetry found")
     return 0
 
 
@@ -610,17 +689,19 @@ def _many(a) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mace analyze", description="Structure analysis tools", allow_abbrev=False,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
-    sub = ap.add_subparsers(dest="tool", required=True)
+                                 formatter_class=helpfmt.MaceHelpFormatter, epilog=__doc__)
+    sub = ap.add_subparsers(dest="tool", required=True, metavar="TOOL")
 
     def common(p, file=True):
         if file:
-            p.add_argument("file", nargs="+", help="structure file(s) (CIF, D12, CRYSTAL output, POSCAR, XYZ, ...)")
+            p.add_argument("file", nargs="+", metavar="FILE",
+                           help="structure file(s) (CIF, D12, CRYSTAL output, POSCAR, XYZ, ...)")
             p.add_argument("--frame", type=int, default=-1, help="step of a CRYSTAL output (default: last)")
             p.add_argument("--csv", metavar="PATH", help="write a summary CSV, one row per structure (several files)")
         p.add_argument("--json", action="store_true", help="machine-readable output")
 
-    p = sub.add_parser("porosity", help="pore sizes, volumes, surface areas")
+    p = sub.add_parser("porosity", help="pore sizes, volumes, surface areas",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     p.add_argument("--probe", default="N2", help="N2, CO2, CH4, H2, H2O, Ar, He, all, or a radius in Angstrom")
     p.add_argument("--radii", default="ccdc", choices=("ccdc", "uff"))
@@ -633,32 +714,35 @@ def build_parser() -> argparse.ArgumentParser:
     def src(p):
         p.add_argument("--source", default="CuKa", help="CuKa, CuKa1, MoKa, CoKa, CrKa, FeKa, AgKa or a wavelength")
 
-    p = sub.add_parser("pxrd", help="simulated powder pattern")
+    p = sub.add_parser("pxrd", help="simulated powder pattern", formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     src(p)
     p.add_argument("--range", nargs=2, type=float, metavar=("MIN", "MAX"))
     p.add_argument("--step", type=float, default=0.02)
-    p.add_argument("--b-iso", type=float, default=0.0, help="isotropic displacement B (A^2)")
+    p.add_argument("--b-iso", type=float, default=0.0, metavar="B", help="isotropic displacement B (A^2)")
     p.add_argument("--U", type=float, default=0.0)
     p.add_argument("--V", type=float, default=0.0)
     p.add_argument("--W", type=float, default=0.01, help="Caglioti W (FWHM^2 at 0, deg^2)")
     p.add_argument("--eta", type=float, default=0.5, help="pseudo-Voigt Lorentzian fraction")
-    p.add_argument("--size-nm", type=float, help="crystallite size for Scherrer broadening")
-    p.add_argument("--min-intensity", type=float, default=0.5)
+    p.add_argument("--size-nm", type=float, metavar="SIZE", help="crystallite size for Scherrer broadening")
+    p.add_argument("--min-intensity", type=float, default=0.5, metavar="INTENSITY")
     p.add_argument("--no-standardize", action="store_true", help="Miller indices of the cell as given")
+    p.add_argument("--factors", choices=["atomic", "computed"], default=None,
+                   help="the structure factors: atomic (the form-factor sum of the atoms) or computed (an XFAC run's, "
+                        "from its .out or materials.db); default computed for an XFAC run's output, else atomic")
     p.add_argument("--out", help="write the profile as 2theta intensity")
     p.add_argument("--plot", help="write a PNG")
     p.set_defaults(fn=_pxrd)
 
-    p = sub.add_parser("peaks", help="peaks of a measured pattern")
-    p.add_argument("pattern")
+    p = sub.add_parser("peaks", help="peaks of a measured pattern", formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("pattern", metavar="PATTERN")
     common(p, file=False)
     src(p)
     p.add_argument("--prominence", type=float, default=0.02, help="relative to the strongest peak")
     p.set_defaults(fn=_peaks)
 
-    p = sub.add_parser("index", help="Miller indices for measured lines")
-    p.add_argument("pattern", nargs="?")
+    p = sub.add_parser("index", help="Miller indices for measured lines", formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("pattern", nargs="?", metavar="PATTERN")
     common(p, file=False)
     src(p)
     p.add_argument("--lines", help="comma-separated 2theta values instead of a pattern")
@@ -669,8 +753,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--prominence", type=float, default=0.02)
     p.set_defaults(fn=_index)
 
-    p = sub.add_parser("refine", help="Pawley or Rietveld fit of a measured pattern")
-    p.add_argument("pattern")
+    p = sub.add_parser("refine", help="Pawley or Rietveld fit of a measured pattern",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("pattern", metavar="PATTERN")
     common(p, file=False)
     src(p)
     p.add_argument("--structure", help="structure model (required for Rietveld)")
@@ -686,24 +771,39 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--plot", help="write a PNG")
     p.set_defaults(fn=_refine)
 
-    p = sub.add_parser("topology", help="underlying net, RCSR symbol, interpenetration")
+    p = sub.add_parser("topology", help="underlying net, RCSR symbol, interpenetration",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     p.add_argument("--mode", default="auto", choices=("auto", "atoms", "sbu", "all"))
     p.add_argument("--tolerance", type=float, default=1.15, help="bond cutoff factor on covalent radii")
     p.set_defaults(fn=_topology)
 
-    p = sub.add_parser("rcsr", help="the reference nets: status, or import a newer RCSR file")
+    p = sub.add_parser("rcsr", help="the reference nets: status, or import a newer RCSR file",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     p.add_argument("action", choices=("status", "import"))
-    p.add_argument("path", nargs="?")
+    p.add_argument("path", nargs="?", metavar="FILE")
     common(p, file=False)
     p.set_defaults(fn=_rcsr)
 
-    p = sub.add_parser("polyhedra", help="coordination polyhedra and their distortion")
+    p = sub.add_parser("polyhedra", help="coordination polyhedra and their distortion",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     p.add_argument("--tolerance", type=float, default=1.15)
     p.set_defaults(fn=_polyhedra)
 
-    p = sub.add_parser("bonds", help="bond-length and angle distributions, or g(r)")
+    p = sub.add_parser("symmetry", help="the setting, origin choice and axes of the space group; what CRYSTAL reads",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("file", metavar="FILE", help="structure file (CIF, D12, CRYSTAL output, POSCAR, XYZ, ...)")
+    p.add_argument("--frame", type=int, default=-1, help="step of a CRYSTAL output (default: last)")
+    p.add_argument("--symprec", type=float, default=1e-3, help="symmetry tolerance, Angstrom (default 0.001)")
+    p.add_argument("--cif-setting", dest="cif_setting", default=None, metavar="SETTING",
+                   help="read a CIF without symmetry operators in this setting of its space group (standard, a "
+                        "choice code such as cab, origin1, origin2, hexagonal, rhombohedral; default: as the file says)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=_symmetry)
+
+    p = sub.add_parser("bonds", help="bond-length and angle distributions, or g(r)",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     p.add_argument("--tolerance", type=float, default=1.15)
     p.add_argument("--bins", type=int, default=40)
@@ -712,37 +812,37 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pair", help="g(r) of one pair, e.g. Si-O")
     p.set_defaults(fn=_bonds)
 
-    p = sub.add_parser("morphology", help="BFDH or Wulff crystal shape")
+    p = sub.add_parser("morphology", help="BFDH or Wulff crystal shape", formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     p.add_argument("--energies", help='surface energies, e.g. "100:1.2,111:0.9" (Wulff); none = BFDH')
-    p.add_argument("--max-index", type=int, default=2)
+    p.add_argument("--max-index", type=int, default=2, metavar="INDEX")
     p.add_argument("--obj", help="write the shape as a Wavefront .obj")
     p.set_defaults(fn=_morphology)
 
-    p = sub.add_parser("planes", help="a Miller plane, or cleavage ranking")
+    p = sub.add_parser("planes", help="a Miller plane, or cleavage ranking", formatter_class=helpfmt.MaceHelpFormatter)
     common(p)
     p.add_argument("--hkl", nargs=3, type=int)
     p.add_argument("--offset", type=float, default=0.0, help="plane position: h.x = offset (+ n)")
     p.add_argument("--tol", type=float, default=0.3, help="distance for atoms on the plane (A)")
     p.add_argument("--cleavage", action="store_true", help="rank low-index families by bonds broken")
-    p.add_argument("--max-index", type=int, default=2)
+    p.add_argument("--max-index", type=int, default=2, metavar="INDEX")
     p.add_argument("--tolerance", type=float, default=1.15)
     p.set_defaults(fn=_planes)
 
-    p = sub.add_parser("zeopp", help="is Zeo++ available")
+    p = sub.add_parser("zeopp", help="is Zeo++ available", formatter_class=helpfmt.MaceHelpFormatter)
     common(p, file=False)
     p.set_defaults(fn=_zeopp)
 
     # the results of the runs mace opt2d12 sets up (choices 4-8): their own options and reports
     from mace.elastic import cli as elastic_cli
     p = sub.add_parser("elastic", help="tensors, moduli and EOS fits of an ELASTIC, EOS, QHA or CPHF run",
-                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=elastic_cli.EPILOG)
+                       formatter_class=helpfmt.MaceHelpFormatter, epilog=elastic_cli.EPILOG)
     elastic_cli.add_analyze_arguments(p)
     p.set_defaults(fn=elastic_cli.analyze)
 
     from mace.phonopy_bridge import cli as phonopy_cli
     p = sub.add_parser("phonopy", help="a phonopy set's forces -> force constants, bands, DOS, thermal properties",
-                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=phonopy_cli.COLLECT_EPILOG)
+                       formatter_class=helpfmt.MaceHelpFormatter, epilog=phonopy_cli.COLLECT_EPILOG)
     phonopy_cli.add_collect_arguments(p)
     p.set_defaults(fn=phonopy_cli.analyze)
     for q in sub.choices.values():

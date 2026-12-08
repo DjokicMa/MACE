@@ -21,7 +21,8 @@ spin channels as the plot shows them).
   FERMI_WINDOW_EV of E_F for a metal. Per element the orbital projections
   are used ("Ti (d)"), else its all-orbital one; a deck that projects
   nothing gives nothing;
-* carrier concentrations against the Fermi level at 300 K, n(mu) =
+* carrier concentrations against the Fermi level at 298.15 K (the _298k
+  keys) and at 300 K (the _300k keys), n(mu) =
   int_CB g f and p(mu) = int_VB g (1 - f), per cm^3 (3D), cm^2 (2D) or cm
   (1D) of the primitive cell, with the intrinsic level (n = p) and
   carrier concentration n_i. The DOS inside the gap (the extractor's DOS
@@ -43,6 +44,7 @@ from __future__ import annotations
 
 import functools
 import math
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -58,6 +60,59 @@ GAMMA_PER_STATE = math.pi ** 2 / 3.0 * K_B_EV ** 2 * FARADAY * 1000.0
 EDGE_WINDOW_EV = 0.5
 FERMI_WINDOW_EV = 0.25
 TEMPERATURE_K = 300.0
+#: the _298k carrier keys are computed at this temperature, the _300k ones at TEMPERATURE_K (round 20)
+TEMPERATURE_298K = 298.15
+#: (temperature, key tag, label) of the carrier keys, the _298k ones first (the Properties tab shows them first)
+CARRIER_TEMPERATURES = ((TEMPERATURE_298K, "298k", "298.15 K"), (TEMPERATURE_K, "300k", "300 K"))
+#: the DOS carrier temperature's setting (decision 58): the environment variable, then the site file's [properties]
+#: dos_temperature_k, then 298.15 K (B1). Another temperature adds the carrier_*_custom keys at it beside the two above.
+TEMPERATURE_VAR = "MACE_DOS_TEMPERATURE_K"
+CUSTOM_TAG = "custom"
+
+
+def dos_temperature_k() -> float:
+    """The DOS carrier temperature in K: MACE_DOS_TEMPERATURE_K, else the site file's [properties]
+    dos_temperature_k, else 298.15 K. One resolver for mace analyze, the GUI's extraction and the queue
+    callback. A value that is not a positive number raises ValueError with the setting's refusal text."""
+    return dos_temperature_setting()[0]
+
+
+def dos_temperature_setting() -> Tuple[float, str]:
+    """dos_temperature_k() and where it comes from: TEMPERATURE_VAR, the site file ("site.toml: <its path>", as mace
+    site names a value's origin) or "default" (298.15 K). GUI Settings shows both."""
+    raw, source = os.environ.get(TEMPERATURE_VAR), TEMPERATURE_VAR
+    if raw is None or not raw.strip():
+        source = "default"
+        try:
+            from mace.submission import site
+        except ImportError:                     # no site module: the default
+            site = None
+        try:
+            loaded = site.load() if site is not None else None
+        except OSError:                         # no readable site file: the default
+            loaded = None
+        except site.SiteConfigError as e:       # a bad value is refused with the site's own text
+            raise ValueError(str(e)) from None
+        raw = getattr(loaded, "dos_temperature_k", None)
+        if raw is not None:
+            tag = (getattr(loaded, "sources", None) or {}).get("dos_temperature_k") or "site.toml"
+            origin = (getattr(loaded, "origins", None) or {}).get("dos_temperature_k")
+            source = f"{tag}: {origin}" if origin else tag
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return TEMPERATURE_298K, "default"
+    try:
+        t = float(raw)
+    except (TypeError, ValueError):
+        t = float("nan")
+    if isinstance(raw, bool) or not (t > 0 and math.isfinite(t)):
+        raise ValueError(f"{TEMPERATURE_VAR} must be a positive number of kelvin, not {raw}")
+    return t, source
+
+
+def custom_temperature() -> Optional[float]:
+    """The DOS carrier temperature when it is set to neither 298.15 K nor 300 K (their keys hold those), else None."""
+    t = dos_temperature_k()
+    return None if any(abs(t - x) < 1e-9 for x, _tag, _at in CARRIER_TEMPERATURES) else t
 #: a DOS mass fit below this R^2 is not stored
 MIN_R2 = 0.9
 #: the d-band moments use E <= E_F + D_BAND_MAX_EV: above it the d projection of an LCAO run is that of
@@ -151,10 +206,12 @@ def d_band(d) -> Dict[str, Any]:
     return out
 
 
-def composition(d, lo: float, hi: float) -> Dict[str, Any]:
-    """Each named projection's share of the total DOS between ``lo`` and ``hi`` (eV from E_F), per channel."""
+def composition(d, lo: float, hi: float, slack: Tuple[float, float] = (0.0, 0.0)) -> Dict[str, Any]:
+    """Each named projection's share of the total DOS between ``lo`` and ``hi`` (eV from E_F), per channel.
+    ``slack``: how far below ``lo`` and above ``hi`` a grid point still counts (a band edge's own point,
+    edge_tolerances); the window recorded is ``[lo, hi]``."""
     E = d["energy"]
-    m = (E >= lo) & (E <= hi)
+    m = (E >= lo - slack[0]) & (E <= hi + slack[1])
     if m.sum() < 2:
         return {}
     tot = _total(d)
@@ -190,12 +247,37 @@ def _cell(ctx, dim: int) -> Tuple[float, str]:
     return size, {3: "cm⁻³", 2: "cm⁻²", 1: "cm⁻¹"}[dim]
 
 
+def edge_tolerances(E, vbm: float, cbm: float) -> Tuple[float, float]:
+    """How far above the VBM and below the CBM a grid point is still that edge: half the grid step there.
+    The edges (dos_structure) are DOSS grid points converted to eV by the extractor, the grid by the DOS
+    plot reader: with this rule a point counts in its band whether or not the two hartree constants agree
+    to the last digit. A gap too narrow for it (a point would be in both bands) keeps the plain comparison."""
+    import numpy as np
+
+    def half_step(x):
+        if len(E) < 2:
+            return 0.0
+        i = int(np.clip(np.searchsorted(E, x), 1, len(E) - 1))
+        return 0.5 * abs(float(E[i] - E[i - 1]))
+    tv, tc = half_step(vbm), half_step(cbm)
+    if ((E <= vbm + tv) & (E >= cbm - tc)).any():
+        return 0.0, 0.0
+    return tv, tc
+
+
+def bands(E, vbm: float, cbm: float):
+    """(valence, conduction) masks of the energy grid: E <= VBM and E >= CBM, each edge's own grid point
+    included (edge_tolerances); a point in neither is in the gap. No point is in both."""
+    tv, tc = edge_tolerances(E, vbm, cbm)
+    return E <= vbm + tv, E >= cbm - tc
+
+
 def carriers(E, g, vbm: float, cbm: float, T: float = TEMPERATURE_K, mus=None):
     """(n(mu), p(mu)) per cell for the total DOS ``g`` (states/eV/cell) with the gap (vbm, cbm) emptied."""
     import numpy as np
     kT = K_B_EV * T
-    g = np.where((E > vbm) & (E < cbm), 0.0, np.clip(g, 0.0, None))
-    cb, vb = E >= cbm, E <= vbm
+    vb, cb = bands(E, vbm, cbm)
+    g = np.where(vb | cb, np.clip(g, 0.0, None), 0.0)
     mus = np.atleast_1d(np.asarray(mus, float))
     n = np.array([_trapz(g[cb] * np.exp(-np.logaddexp(0.0, (E[cb] - mu) / kT)), E[cb]) for mu in mus])
     p = np.array([_trapz(g[vb] * np.exp(-np.logaddexp(0.0, (mu - E[vb]) / kT)), E[vb]) for mu in mus])
@@ -309,7 +391,7 @@ def _d_band_center(ctx):
 
 
 @derived("band_edge_character", calc_types=("DOSS",), category="density_of_states", group="Band-edge character",
-         siblings=_SIB, version="1", source=_SRC + "; the edges of dos_structure",
+         siblings=_SIB, version="2", source=_SRC + "; the edges of dos_structure",
          outputs=(Output("vbm_character", "category", "text", label="VBM character",
                          description=f"projection with the largest share of the DOS within {EDGE_WINDOW_EV} eV "
                                      "below the VBM"),
@@ -342,8 +424,9 @@ def _band_edge_character(ctx):
     elif vbm is None or cbm is None:
         raise Skip("no band edges in the DOS (dos_structure found no gap window)")
     else:
-        res["vbm"] = composition(d, vbm - EDGE_WINDOW_EV, vbm)
-        res["cbm"] = composition(d, cbm, cbm + EDGE_WINDOW_EV)
+        tv, tc = edge_tolerances(d["energy"], vbm, cbm)
+        res["vbm"] = composition(d, vbm - EDGE_WINDOW_EV, vbm, slack=(0.0, tv))
+        res["cbm"] = composition(d, cbm, cbm + EDGE_WINDOW_EV, slack=(tc, 0.0))
         keys = {"vbm": "vbm_character", "cbm": "cbm_character"}
     for edge, key in keys.items():
         t = (res.get(edge) or {}).get("channels", {}).get("total")
@@ -358,27 +441,59 @@ def _band_edge_character(ctx):
     return vals
 
 
-def _carrier_outputs():
+def _carrier_outputs(temperatures=CARRIER_TEMPERATURES):
+    """The outputs of carrier_concentration: every _298k one, then every _300k one (CARRIER_TEMPERATURES); of
+    carrier_concentration_custom: the _custom ones (``temperatures`` its one row) and their temperature."""
     out = []
-    for dim, suf, unit in ((3, "cm3", "cm⁻³"), (2, "cm2", "cm⁻²"), (1, "cm1", "cm⁻¹")):
-        out.append(Output(f"intrinsic_carrier_concentration_300k_{suf}", unit,
-                          label=f"n<sub>i</sub> (300 K, {dim}D)", precision=4,
-                          description=f"intrinsic carrier concentration n = p at 300 K, per {unit[:2]} "
-                                      f"of a {dim}D cell"))
+    for _t, tag, at in temperatures:
+        out.append(Output(f"intrinsic_fermi_level_{tag}_ev", "eV", label=f"E<sub>F,i</sub> ({at})", precision=4,
+                          description=f"Fermi level where n = p at {at}, from E_F of the run (CRYSTAL's E_F of an "
+                                      "insulator is the valence-band top)"))
+        for dim, suf, unit in ((3, "cm3", "cm⁻³"), (2, "cm2", "cm⁻²"), (1, "cm1", "cm⁻¹")):
+            out.append(Output(f"intrinsic_carrier_concentration_{tag}_{suf}", unit,
+                              label=f"n<sub>i</sub> ({at}, {dim}D)", precision=4,
+                              description=f"intrinsic carrier concentration n = p at {at}, per {unit[:2]} "
+                                          f"of a {dim}D cell"))
+        out.append(Output(f"carrier_concentration_{tag}", "JSON", "json", blob=True,
+                          label=f"n, p vs E<sub>F</sub> ({at})",
+                          description=f"electron and hole concentrations against the Fermi level at {at}, from "
+                                      "0.3 eV below the VBM to 0.3 eV above the CBM"))
+    if temperatures is not CARRIER_TEMPERATURES:
+        out.append(Output("carrier_temperature_k", "K", label="Carrier temperature (set)", precision=2,
+                          description=f"the temperature of the _custom carrier keys ({TEMPERATURE_VAR} or the site "
+                                      "file's [properties] dos_temperature_k), when it is neither 298.15 K nor 300 K"))
     return tuple(out)
 
 
 @derived("carrier_concentration", calc_types=("DOSS",), category="density_of_states", group="Carriers",
-         siblings=_SIB, version="1", source=_SRC + "; the gap of dos_structure; the cell of the .out",
-         outputs=(Output("intrinsic_fermi_level_300k_ev", "eV", label="E<sub>F,i</sub> (300 K)", precision=4,
-                         description="Fermi level where n = p at 300 K, from E_F of the run (CRYSTAL's E_F of an "
-                                     "insulator is the valence-band top)"),)
-         + _carrier_outputs()
-         + (Output("carrier_concentration_300k", "JSON", "json", blob=True, label="n, p vs E<sub>F</sub> (300 K)",
-                   description="electron and hole concentrations against the Fermi level at 300 K, from 0.3 eV "
-                               "below the VBM to 0.3 eV above the CBM"),))
+         siblings=_SIB, version="2", source=_SRC + "; the gap of dos_structure; the cell of the .out",
+         outputs=_carrier_outputs())
 def _carrier_concentration(ctx):
-    """Electron and hole concentrations against the Fermi level at 300 K."""
+    """Electron and hole concentrations against the Fermi level at 298.15 K and at 300 K."""
+    return _carriers_at(ctx, CARRIER_TEMPERATURES)
+
+
+@derived("carrier_concentration_custom", calc_types=("DOSS",), category="density_of_states", group="Carriers",
+         siblings=_SIB, version="1", source=_SRC + "; the gap of dos_structure; the cell of the .out; the DOS carrier "
+                                                  f"temperature ({TEMPERATURE_VAR}, the site file's [properties] "
+                                                  "dos_temperature_k)",
+         outputs=_carrier_outputs(((None, CUSTOM_TAG, "the set temperature"),)))
+def _carrier_concentration_custom(ctx):
+    """The carriers at the DOS carrier temperature (decision 58: adjustable, default 298.15 K), by the same code as
+    carrier_concentration's; nothing is written at 298.15 K or 300 K, whose keys hold those temperatures."""
+    try:
+        t = custom_temperature()
+    except ValueError as e:
+        raise Skip(str(e))
+    if t is None:
+        raise Skip(f"the DOS carrier temperature is {dos_temperature_k():g} K: the _298k/_300k keys hold it")
+    vals = _carriers_at(ctx, ((t, CUSTOM_TAG, f"{t:g} K"),))
+    vals["carrier_temperature_k"] = t
+    return vals
+
+
+def _carriers_at(ctx, temperatures):
+    """carrier_concentration's values at each (T, tag, label) of ``temperatures``."""
     import numpy as np
     dim = ctx.dimensionality or 3
     if dim == 0:
@@ -395,20 +510,21 @@ def _carrier_concentration(ctx):
     span = (cbm - vbm) + 0.6
     step = max(0.01, span / 300.0)
     mus = np.arange(vbm - 0.3, cbm + 0.3 + step / 2, step)
-    n, p = carriers(E, g, vbm, cbm, TEMPERATURE_K, mus)
     sig = lambda a: [float(f"{v:.4g}") for v in a]          # noqa: E731
     vals: Dict[str, Any] = {}
-    mu_i = intrinsic_level(E, g, vbm, cbm)
-    curve = {"temperature_k": TEMPERATURE_K, "dimensionality": dim, "vbm_ev": vbm, "cbm_ev": cbm,
-             "cell_size": size, "cell_size_unit": {3: "cm³", 2: "cm²", 1: "cm"}[dim],
-             "mu_ev": [round(float(m), 4) for m in mus], "n": sig(n / size), "p": sig(p / size),
-             "units": {"mu_ev": "eV from E_F of the run", "n": unit, "p": unit}}
-    if mu_i is not None:
-        ni, pi = carriers(E, g, vbm, cbm, TEMPERATURE_K, [mu_i])
-        vals["intrinsic_fermi_level_300k_ev"] = mu_i
-        vals[f"intrinsic_carrier_concentration_300k_cm{dim}"] = float(math.sqrt(ni[0] * pi[0])) / size
-        curve["intrinsic"] = {"mu_ev": mu_i, "n": float(ni[0]) / size, "p": float(pi[0]) / size}
-    vals["carrier_concentration_300k"] = curve
+    for T, tag, _at in temperatures:
+        n, p = carriers(E, g, vbm, cbm, T, mus)
+        mu_i = intrinsic_level(E, g, vbm, cbm, T)
+        curve = {"temperature_k": T, "dimensionality": dim, "vbm_ev": vbm, "cbm_ev": cbm,
+                 "cell_size": size, "cell_size_unit": {3: "cm³", 2: "cm²", 1: "cm"}[dim],
+                 "mu_ev": [round(float(m), 4) for m in mus], "n": sig(n / size), "p": sig(p / size),
+                 "units": {"mu_ev": "eV from E_F of the run", "n": unit, "p": unit}}
+        if mu_i is not None:
+            ni, pi = carriers(E, g, vbm, cbm, T, [mu_i])
+            vals[f"intrinsic_fermi_level_{tag}_ev"] = mu_i
+            vals[f"intrinsic_carrier_concentration_{tag}_cm{dim}"] = float(math.sqrt(ni[0] * pi[0])) / size
+            curve["intrinsic"] = {"mu_ev": mu_i, "n": float(ni[0]) / size, "p": float(pi[0]) / size}
+        vals[f"carrier_concentration_{tag}"] = curve
     return vals
 
 

@@ -61,6 +61,23 @@ _GEOMETRY_STOP = {"OPTGEOM", "FREQCALC", "ELASTCON", "ELAPIEZO", "PIEZOCON", "PI
 _BLOCK_ENDS = {"END", "ENDG", "ENDGEOM", "ENDOPT", "ENDFREQ"}
 _SPIN_KEYS = {"UHF", "ROHF", "SPIN"}
 _BASIS_END = re.compile(r"^99\s+0$")
+# A chain's frequency deck written in rod group 1 with every atom after a parent in a rod group
+# (NewCifToD12.ROD_FREQ_GROUP1, the default): not the parent's symmetry, so not its matrix (p. 114)
+ROD_FREQ_FRESH = ("the frequency deck is in rod group 1 with every atom and the previous step ran in rod group {n}; "
+                  "GUESSP needs the same symmetry and atoms (CRYSTAL23 manual p. 114), so the SCF starts from atomic "
+                  "densities (freq_rod_group: KEEP keeps the rod group and the restart)")
+
+
+def _rod_group_freq_deck(src_frame: tuple, tgt_frame: tuple, tgt_up: set) -> Optional[int]:
+    """The parent's rod group when ``tgt_frame`` is a chain's FREQ or QHA deck in rod group 1 after a parent
+    chain in a rod group above 1 (the default frequency deck), else None."""
+    try:
+        src, tgt = int(float(src_frame[1][0][0])), int(float(tgt_frame[1][0][0]))
+    except (IndexError, ValueError):
+        return None
+    if src_frame[0] == tgt_frame[0] == "POLYMER" and src > 1 and tgt == 1 and tgt_up & {"FREQCALC", "QHA"}:
+        return src
+    return None
 
 
 def _lines(deck_text: str) -> List[str]:
@@ -155,12 +172,15 @@ def refusal(source_deck: str, target_deck: str) -> Optional[str]:
         return "a two-component (TWOCOMPON) deck restarts with GUESSPSO/GUESSPNOSO, not GUESSP"
     if "ATOMSPIN" in tgt_up:
         return "the deck sets ATOMSPIN, which does not work with GUESSP"
-    if "SCFDIR" not in tgt_up:
-        return "no SCFDIR record to place GUESSP before"
+    if "SCFDIR" not in tgt_up and "NODIRECT" not in tgt_up:
+        return "no SCFDIR or NODIRECT record to place GUESSP before"
     src_frame, tgt_frame = geometry_frame(source_deck), geometry_frame(target_deck)
     if src_frame is None or tgt_frame is None:
         return "could not read the symmetry and atom list of both decks"
     if src_frame != tgt_frame:
+        group = _rod_group_freq_deck(src_frame, tgt_frame, tgt_up)
+        if group:
+            return ROD_FREQ_FRESH.format(n=group)
         return "the symmetry or the atom list differs from the previous step"
     src_basis, tgt_basis = basis_signature(source_deck), basis_signature(target_deck)
     if src_basis is None or tgt_basis is None:
@@ -174,13 +194,13 @@ def refusal(source_deck: str, target_deck: str) -> Optional[str]:
 
 
 def add_guessp(deck_text: str) -> str:
-    """``deck_text`` with a GUESSP record before SCFDIR (where the d12 writer
-    puts it). A deck that already asks for GUESSP is returned unchanged."""
+    """``deck_text`` with a GUESSP record before SCFDIR, or before NODIRECT in a deck with direct SCF off
+    (where the d12 writer puts it). A deck that already asks for GUESSP is returned unchanged."""
     lines = deck_text.splitlines(keepends=True)
     if any(line.strip().upper() == "GUESSP" for line in lines):
         return deck_text
     for k, line in enumerate(lines):
-        if line.strip().upper() == "SCFDIR":
+        if line.strip().upper() in ("SCFDIR", "NODIRECT"):
             ending = line[len(line.rstrip("\r\n")):] or "\n"
             lines.insert(k, "GUESSP" + ending)
             return "".join(lines)

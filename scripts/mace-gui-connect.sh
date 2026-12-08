@@ -26,6 +26,9 @@ D_SSH_OPTIONS=()
 D_ROOTS=()
 D_OPEN="1"
 # <<< mace-gui-connect defaults <<<
+# the stock defaults above: in a copy from mace gui connect --export-script,
+# the values that differ from these are that user's settings, which --save keeps
+S_GATEWAY="" S_JUMP="" S_NODE="" S_HOP="jump" S_DIR="" S_MACE="mace" S_SETUP="" S_CONDA="" S_LOCAL_PORT="8765" S_OPEN="1"
 
 set -u
 
@@ -58,12 +61,16 @@ Options:
   --fix-config       print a suggested ~/.ssh/config block (never written)
   --update-remote [release|preview|latest]
                      run mace update on the cluster first (default: release)
+  --save [NAME]      save these settings as a profile (default: the profile used,
+                     else 'default'), as mace gui connect --save
   -h, --help         this help
 
 Values come from the flags, then the profile in ~/.config/mace/connect.toml
-(written by mace gui connect --save), then the defaults in this script. In
-MobaXterm, Cygwin or Git Bash, when that file is missing, the profile file
-of Windows' mace gui connect (%APPDATA%\mace\connect.toml) is read instead.
+(written by --save here or by mace gui connect --save), then the defaults in
+this script. In MobaXterm, Cygwin or Git Bash, when that file is missing, the
+profile file of Windows' mace gui connect (%APPDATA%\mace\connect.toml) is
+read (and written by --save) instead. With no gateway and no node, run in a
+terminal, it asks a few questions and saves the answers as a profile.
 --hop auto works as jump here (mace gui connect falls back to nested by
 itself); --slurm is not supported (use mace gui connect --slurm).
 EOF
@@ -76,6 +83,7 @@ F_BROWSER=""
 F_SSH_OPTIONS=() F_ROOTS=()
 HAVE_SSH_OPTIONS=0 HAVE_ROOTS=0
 DRY_RUN=0 CHECK=0 NO_NET=0 FIX_CONFIG=0 UPDATE_REMOTE=""
+SAVE=0 SAVE_NAME=""
 need() { [ $# -ge 2 ] || { echo "mace-gui-connect: $1 needs a value" >&2; exit 2; }; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -102,6 +110,10 @@ while [ $# -gt 0 ]; do
     --fix-config) FIX_CONFIG=1; shift ;;
     --update-remote)
       case "${2:-}" in release|preview|latest) UPDATE_REMOTE="$2"; shift 2 ;; *) UPDATE_REMOTE=release; shift ;; esac ;;
+    --save)        # an optional NAME, as mace gui connect --save: the next word when it is not an option
+      SAVE=1
+      if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then SAVE_NAME="$2"; shift 2; else shift; fi ;;
+    --save=*) SAVE=1; SAVE_NAME="${1#--save=}"; shift ;;
     --slurm) echo "mace-gui-connect: --slurm is not supported by this script" >&2; exit 2 ;;
     -*) echo "mace-gui-connect: unknown option $1 (see --help)" >&2; exit 2 ;;
     *) PROFILE="$1"; shift ;;
@@ -113,6 +125,7 @@ P_GATEWAY="" P_JUMP="" P_NODE="" P_HOP="" P_DIR="" P_MACE="" P_SETUP="" P_CONDA=
 P_SSH_OPTIONS=() P_ROOTS=()
 P_HAVE_SSH_OPTIONS=0 P_HAVE_ROOTS=0
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/mace/connect.toml"
+SAVE_CONF=""   # the Windows file when --save finds no file here or there (below)
 
 winpath() {  # a Windows path (C:\Users\me) -> this shell's form of it (cygpath, else /cygdrive/c, /drives/c, /c)
   local p d rest
@@ -140,6 +153,8 @@ case "$(uname -s 2>/dev/null)" in
       if [ -f "$WIN_CONF" ]; then
         echo "mace-gui-connect: no $CONF here; reading the profiles of Windows' mace gui connect in $WIN_CONF" >&2
         CONF="$WIN_CONF"
+      else
+        SAVE_CONF="$WIN_CONF"
       fi
     fi ;;
 esac
@@ -213,6 +228,7 @@ read_profile() {
     want="$default"
   fi
   [ -n "$want" ] || return 0
+  READ_NAME="$want"
   section=""
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
@@ -221,7 +237,7 @@ read_profile() {
     line="${line%"${line##*[![:space:]]}"}"
     case "$line" in
       ""|"#"*) continue ;;
-      "["*"]") section="${line#[}"; section="${section%]}"; continue ;;
+      "["*"]") section="${line#[}"; section="${section%]}"; [ "$section" = "profiles.$want" ] && P_FOUND=1; continue ;;
     esac
     [ "$section" = "profiles.$want" ] || continue
     key="${line%%=*}"; key="${key%"${key##*[![:space:]]}"}"
@@ -264,7 +280,224 @@ EOF2
     esac
   done < "$CONF"
 }
+READ_NAME="" P_FOUND=0
 read_profile "$PROFILE"
+
+# ------------------------------------------------------------------ --save and the first run (as mace gui connect)
+# The profile is written as mace gui connect --save writes it (save_profiles
+# in connect.py): basic strings escaped as _qstr, LF, mode 0600, a temporary
+# file renamed over the old one. Only the section of the saved profile (and
+# the [defaults] profile line) changes; every other line is kept as it is.
+SAVE_TMP="" NEW_NAME=""
+toml_header() {  # HEADER in connect.py, word for word
+  cat <<'EOF4'
+# mace gui connect profiles (mace gui connect --help). No passwords or tokens.
+# Fields: gateway (login host, e.g. "me@hpcc.example.edu" or an ~/.ssh/config Host),
+# jump (bastion hosts before the gateway, comma separated), node (the dev node
+# to run on; empty = the gateway itself), hop ("auto", "jump" or "nested"),
+# dir (folder to serve on the node, "~/..." allowed), mace (the mace command
+# there), setup (shell lines run first, e.g. "module load Python"), conda
+# (an environment to activate), local_port, ssh_options (extra ssh arguments),
+# open (open the browser), roots (folders Open Folder may switch to).
+# slurm = true runs MACE GUI as a batch job on a compute node (mace gui --slurm),
+# with slurm_time, slurm_cpus, slurm_mem, slurm_partition, slurm_account,
+# slurm_qos, slurm_constraint, slurm_gpus and slurm_args (extra sbatch options).
+EOF4
+}
+qstr_c() {  # $1 -> a TOML basic string, as _qstr: byte by byte (run under LC_ALL=C)
+  local s="$1" out='"' c h
+  while [ -n "$s" ]; do
+    c="${s:0:1}"; s="${s:1}"
+    case "$c" in
+      \\) out="$out\\\\" ;;
+      \") out="$out\\\"" ;;
+      $'\n') out="$out\\n" ;;
+      $'\t') out="$out\\t" ;;
+      [$'\001'-$'\037'$'\177']) printf -v h '\\u%04x' "'$c"; out="$out$h" ;;
+      *) out="$out$c" ;;
+    esac
+  done
+  printf '%s"' "$out"
+}
+qstr() { Q="$(LC_ALL=C; qstr_c "$1")"; }     # -> Q (the result ends in ", so $(...) loses nothing)
+qlist() {  # the arguments -> Q, a one-line array of basic strings
+  local x out=""
+  for x in "$@"; do qstr "$x"; out="${out:+$out, }$Q"; done
+  Q="[$out]"
+}
+NAME_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+# PROFILE_KEYS in connect.py: the twelve this script reads, and the others
+OWN_KEYS=" gateway jump node hop dir mace setup conda local_port ssh_options open roots "
+OTHER_KEYS=" remote_shell slurm slurm_time slurm_cpus slurm_mem slurm_partition slurm_account slurm_qos slurm_constraint slurm_gpus slurm_args "
+cannot_rewrite() {
+  echo "mace-gui-connect: connect.toml has a form this script cannot rewrite (line $1); save with mace gui connect --save" >&2
+  exit 2
+}
+save_profile() {
+  local name="${SAVE_NAME:-$PROFILE}" src="" conf="${SAVE_CONF:-$CONF}" i t k v sec="" norm n x set_def=0
+  local t_start=-1 t_last=-1 def_start=-1 def_line=-1 def_set=0
+  local -a L=() ACT=() NEW=() EXTRA=() OUT=()
+  if [ -z "$name" ] && [ "$P_FOUND" = 1 ]; then name="$READ_NAME"; fi
+  name="${name:-default}"
+  # shellcheck disable=SC2254  # a character class
+  case "$name" in *[!$NAME_CHARS]*)
+    echo "mace-gui-connect: profile names use letters, digits, - and _" >&2; exit 2 ;; esac
+  [ "$P_FOUND" = 1 ] && src="$READ_NAME"
+  # the values: flags, then the profile read, then an exported copy's own defaults
+  if [ -n "$F_GATEWAY$P_GATEWAY" ] || [ "$D_GATEWAY" != "$S_GATEWAY" ]; then qstr "$GATEWAY"; NEW+=("gateway = $Q"); fi
+  if [ -n "$F_JUMP$P_JUMP" ] || [ "$D_JUMP" != "$S_JUMP" ]; then qstr "$JUMP"; NEW+=("jump = $Q"); fi
+  if [ -n "$F_NODE$P_NODE" ] || [ "$D_NODE" != "$S_NODE" ]; then qstr "$NODE"; NEW+=("node = $Q"); fi
+  if [ -n "$F_HOP$P_HOP" ] || [ "$D_HOP" != "$S_HOP" ]; then
+    if [ "$HOP_AUTO" = 1 ]; then qstr auto; else qstr "$HOP"; fi; NEW+=("hop = $Q"); fi
+  if [ -n "$F_DIR$P_DIR" ] || [ "$D_DIR" != "$S_DIR" ]; then qstr "$DIR"; NEW+=("dir = $Q"); fi
+  if [ -n "$F_MACE$P_MACE" ] || [ "$D_MACE" != "$S_MACE" ]; then qstr "$MACE"; NEW+=("mace = $Q"); fi
+  if [ -n "$F_SETUP$P_SETUP" ] || [ "$D_SETUP" != "$S_SETUP" ]; then qstr "$SETUP"; NEW+=("setup = $Q"); fi
+  if [ -n "$F_CONDA$P_CONDA" ] || [ "$D_CONDA" != "$S_CONDA" ]; then qstr "$CONDA"; NEW+=("conda = $Q"); fi
+  if [ -n "$F_LOCAL_PORT$P_LOCAL_PORT" ] || [ "$D_LOCAL_PORT" != "$S_LOCAL_PORT" ]; then
+    case "$LOCAL_PORT" in ""|*[!0-9]*) echo "mace-gui-connect: --local-port takes a number" >&2; exit 2 ;; esac
+    NEW+=("local_port = $((10#$LOCAL_PORT))")
+  fi
+  if [ "$HAVE_SSH_OPTIONS$P_HAVE_SSH_OPTIONS" != 00 ] || [ ${#D_SSH_OPTIONS[@]} -gt 0 ]; then
+    if [ ${#SSH_OPTIONS[@]} -gt 0 ]; then qlist "${SSH_OPTIONS[@]}"; else Q="[]"; fi; NEW+=("ssh_options = $Q")
+  fi
+  if [ -n "$F_OPEN$P_OPEN" ] || [ "$D_OPEN" != "$S_OPEN" ]; then
+    if [ "$OPEN" = 1 ]; then NEW+=("open = true"); else NEW+=("open = false"); fi
+  fi
+  if [ "$HAVE_ROOTS$P_HAVE_ROOTS" != 00 ] || [ ${#D_ROOTS[@]} -gt 0 ]; then
+    if [ ${#ROOTS[@]} -gt 0 ]; then qlist "${ROOTS[@]}"; else Q="[]"; fi; NEW+=("roots = $Q")
+  fi
+  # the file: kept lines lose a trailing CR, line 1 a byte order mark
+  if [ -s "$conf" ]; then
+    while IFS= read -r t || [ -n "$t" ]; do L+=("${t%$'\r'}"); done < "$conf"
+    L[0]="${L[0]#$'\357\273\277'}"
+  fi
+  local str='"([^"\\]|\\.)*"' sp='[[:space:]]*'
+  local line_re="^[A-Za-z0-9_-]+$sp=$sp($str|true|false|[+-]?[0-9][0-9A-Za-z_.:+-]*|\\[$sp($str$sp(,$sp$str$sp)*,?$sp)?\\])\$"
+  n=${#L[@]}
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    t="${L[$i]}"
+    t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"
+    case "$t" in *'"""'*|*"'''"*) cannot_rewrite $((i + 1)) ;; esac
+    case "$t" in
+      ""|"#"*) i=$((i + 1)); continue ;;
+      "["*)     # a table header: [profiles.NAME] and [defaults] only in their plain form
+        norm="${t%%#*}"; norm="${norm//[[:space:]\"\']/}"
+        norm="${norm#[}"; norm="${norm#[}"; norm="${norm%]}"; norm="${norm%]}"
+        for x in "$name" "$src"; do
+          [ -n "$x" ] || continue
+          case "$norm" in
+            "profiles.$x") [ "$t" = "[profiles.$x]" ] || cannot_rewrite $((i + 1)) ;;
+            "profiles.$x."*) cannot_rewrite $((i + 1)) ;;
+          esac
+        done
+        [ "$norm" != defaults ] || [ "$t" = "[defaults]" ] || cannot_rewrite $((i + 1))
+        sec="$norm"
+        [ "$sec" = "profiles.$name" ] && { t_start=$i; t_last=$i; }
+        [ "$sec" = defaults ] && def_start=$i
+        i=$((i + 1)); continue ;;
+    esac
+    k="${t%%=*}"; k="${k//[[:space:]\"\']/}"
+    case "$sec" in   # a profile or [defaults] given in another form (inline, dotted keys)
+      "") case "$k" in profiles|profiles.*|defaults|defaults.*) cannot_rewrite $((i + 1)) ;; esac ;;
+      profiles) for x in "$name" "$src"; do
+                  [ -n "$x" ] || continue
+                  case "$k" in "$x"|"$x".*) cannot_rewrite $((i + 1)) ;; esac
+                done ;;
+      defaults) if [ "$k" = profile ]; then
+                  def_line=$i; v="${t#*=}"; v="${v//[[:space:]]/}"
+                  case "$v" in '""'|"''") ;; *) def_set=1 ;; esac
+                fi ;;
+    esac
+    if [ "$sec" = "profiles.$name" ] || { [ -n "$src" ] && [ "$sec" = "profiles.$src" ]; }; then
+      [[ $t =~ $line_re ]] || cannot_rewrite $((i + 1))
+      case "$OWN_KEYS" in
+        *" $k "*) [ "$sec" = "profiles.$name" ] && ACT[i]=drop ;;
+        *) case "$OTHER_KEYS" in
+             *" $k "*) if [ "$src" != "$name" ]; then   # saved as another name: these come from the profile read
+                         [ "$sec" = "profiles.$name" ] && ACT[i]=drop
+                         [ "$sec" = "profiles.$src" ] && EXTRA+=("${L[$i]}")
+                       fi ;;
+           esac ;;
+      esac
+      [ "$sec" = "profiles.$name" ] && t_last=$i
+    fi
+    i=$((i + 1))
+  done
+  if [ "$def_set" = 0 ] || [ -n "$NEW_NAME" ]; then set_def=1; fi
+  if [ "$n" -eq 0 ]; then
+    while IFS= read -r t; do OUT+=("$t"); done <<EOF5
+$(toml_header)
+EOF5
+    OUT+=("" "[defaults]" "profile = \"$name\"" "" "[profiles.$name]")
+    [ ${#EXTRA[@]} -eq 0 ] || OUT+=("${EXTRA[@]}")
+    [ ${#NEW[@]} -eq 0 ] || OUT+=("${NEW[@]}")
+  else
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      if [ "$i" = "$def_line" ] && [ "$set_def" = 1 ]; then OUT+=("profile = \"$name\"")
+      elif [ "${ACT[i]:-}" != drop ]; then OUT+=("${L[$i]}"); fi
+      if [ "$i" = "$def_start" ] && [ "$def_line" = -1 ] && [ "$set_def" = 1 ]; then OUT+=("profile = \"$name\""); fi
+      if [ "$i" = "$t_last" ]; then
+        [ ${#EXTRA[@]} -eq 0 ] || OUT+=("${EXTRA[@]}")
+        [ ${#NEW[@]} -eq 0 ] || OUT+=("${NEW[@]}")
+      fi
+      i=$((i + 1))
+    done
+    if [ "$def_start" = -1 ] && [ "$set_def" = 1 ]; then
+      [ -z "${OUT[${#OUT[@]}-1]}" ] || OUT+=("")
+      OUT+=("[defaults]" "profile = \"$name\"")
+    fi
+    if [ "$t_start" = -1 ]; then
+      [ -z "${OUT[${#OUT[@]}-1]}" ] || OUT+=("")
+      OUT+=("[profiles.$name]")
+      [ ${#EXTRA[@]} -eq 0 ] || OUT+=("${EXTRA[@]}")
+      [ ${#NEW[@]} -eq 0 ] || OUT+=("${NEW[@]}")
+    fi
+  fi
+  if [ -n "$SAVE_CONF" ] && [ "$SAVE_CONF" != "$CONF" ]; then
+    echo "mace-gui-connect: no $CONF here; saving to the profiles of Windows' mace gui connect in $SAVE_CONF" >&2
+  fi
+  mkdir -p "${conf%/*}" || exit 2
+  SAVE_TMP="${conf%/*}/.${conf##*/}.$$.tmp"
+  trap 'rm -f "$SAVE_TMP"' EXIT
+  if ! ( umask 077; printf '%s\n' "${OUT[@]}" > "$SAVE_TMP" ) || ! chmod 600 "$SAVE_TMP" || ! mv -f "$SAVE_TMP" "$conf"; then
+    echo "mace-gui-connect: could not write $conf" >&2
+    exit 2
+  fi
+  trap - EXIT
+  echo "Saved the profile $name in $conf."
+}
+
+ask() {  # $1 = the question -> ANS, trimmed; as Python's input(): the question on stdout, end of input stops
+  printf '%s' "$1"
+  IFS= read -r ANS || { echo >&2; exit 2; }
+  ANS="${ANS#"${ANS%%[![:space:]]*}"}"; ANS="${ANS%"${ANS##*[![:space:]]}"}"
+}
+first_run() {  # the questions of mace gui connect (first_run_prompts in connect.py): the answers act as flags
+  echo "No connection profile yet: a few questions (saved to ${SAVE_CONF:-$CONF}, no passwords)."
+  ANS=""
+  while [ -z "$ANS" ]; do ask "Gateway (your cluster's login host, e.g. me@hpcc.example.edu): "; done
+  F_GATEWAY="$ANS"
+  echo "Login nodes are shared; prefer a dev node for MACE GUI."
+  ask "Node to run on (blank = the gateway itself): "; [ -z "$ANS" ] || F_NODE="$ANS"
+  ask "Jump host before the gateway (blank = none; most clusters need none): "; [ -z "$ANS" ] || F_JUMP="$ANS"
+  ask "Folder to open there (blank = your home folder): "; [ -z "$ANS" ] || F_DIR="$ANS"
+  ask "Setup line run first (blank = none; e.g. module load Python): "; [ -z "$ANS" ] || F_SETUP="$ANS"
+  ask "mace command there (blank = mace): "; [ -z "$ANS" ] || F_MACE="$ANS"
+  ask "Save as profile name (blank = default): "; NEW_NAME="${ANS:-default}"
+  # shellcheck disable=SC2254  # a character class
+  case "$NEW_NAME" in *[!$NAME_CHARS]*)
+    echo "Profile names use letters, digits, - and _; saving as default."; NEW_NAME=default ;; esac
+  if [ "$SAVE" = 0 ]; then SAVE=1; SAVE_NAME="$NEW_NAME"; fi
+}
+if [ -z "$F_GATEWAY$P_GATEWAY$D_GATEWAY$F_NODE$P_NODE$D_NODE" ]; then
+  if [ "$DRY_RUN$CHECK$FIX_CONFIG" != 000 ] || [ ! -t 0 ]; then
+    echo "mace-gui-connect: no profile yet. Pass --gateway <login host> (and usually --node <dev node> and --dir <folder>), or run it in a terminal to answer a few questions." >&2
+    exit 2
+  fi
+  first_run
+fi
 
 pick() {  # flag, else profile, else default
   if [ -n "$1" ]; then printf '%s' "$1"; elif [ -n "$2" ]; then printf '%s' "$2"; else printf '%s' "$3"; fi
@@ -329,11 +562,7 @@ fi
 HOP_AUTO=0
 [ "$HOP" = auto ] && { HOP=jump; HOP_AUTO=1; }
 case "$HOP" in jump|nested) ;; *) echo "mace-gui-connect: --hop must be jump or nested" >&2; exit 2 ;; esac
-if [ -z "$GATEWAY" ] && [ -z "$NODE" ]; then
-  echo "mace-gui-connect: pass --gateway <login host> (and usually --node <dev node> and --dir <folder>)," >&2
-  echo "or save a profile with mace gui connect --save." >&2
-  exit 2
-fi
+[ "$SAVE" = 1 ] && save_profile
 
 # A gateway such as user@university.edu is an email address, not a login host
 # (user@login.university.edu): flagged when the part after @ is two labels

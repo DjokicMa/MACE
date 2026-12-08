@@ -2,7 +2,7 @@
 
 Each item is ``{"item", "status": ok|warn|fail|skip, "detail", "fix"}``:
 settings files, SLURM, account, partition, QOS/constraint/extra, job size,
-CRYSTAL, MPI launcher, completion Python, scratch, and a dry submission:
+CRYSTAL, code versions, MPI launcher, completion Python, scratch, and a dry submission:
 the real generator writes a job script for a tiny synthetic deck in a
 temporary folder, ``bash -n`` reads it and ``sbatch --test-only`` asks SLURM
 whether it would accept it (no job is created). The temporary folder is
@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from mace.queue import slurm_ids
 from mace.submission import site
 
 # a deck CRYSTAL would accept (rock-salt MgO, STO-3G, one SCF cycle); sbatch
@@ -57,14 +58,66 @@ MgO site check (MACE)
 END
 """
 NAMES = {"scf": ("site_check", ".d12", CHECK_DECK), "prop": ("site_check_band", ".d3", CHECK_D3)}
-NO_SLURM = ("MACE submits to SLURM only; PBS/Torque and LSF support is planned for MACE 1.2 or later. "
+NO_SLURM = ("MACE found no SLURM or PBS/Torque commands here; LSF and SGE/UGE arrive in MACE 1.2.1. "
             "mace run runs decks on this node.")
-TEST_ONLY_RE = re.compile(r"Job \d+ to start at \S+")
+# the SLURM-only items on a site whose jobs go to PBS
+PBS_SKIP = "a SLURM check; the PBS version of this check is not in this release"
+PBS_PARTIAL = ("qsub found, but {missing} {verb} missing: MACE needs qsub, qstat and qdel for PBS/Torque")
+TEST_ONLY_RE = slurm_ids.START_RE
 SBATCH_TIMEOUT_S = 30
 
 
 def _item(name: str, status: str, detail: str, fix: str = "") -> Dict[str, str]:
     return {"item": name, "status": status, "detail": detail, "fix": fix}
+
+
+def _pbs_tool(tool: str, env: Dict[str, str]) -> Optional[str]:
+    """``tool`` of PBS on PATH (SLURM's PBS-compatible wrappers are not PBS), or None."""
+    from mace.submission.scheduler import pbs
+    found = shutil.which(tool, path=env.get("PATH"))
+    return found if found and not pbs.is_wrapper(found) else None
+
+
+def _pbs_item(conf, env: Dict[str, str], tools: Dict[str, Optional[str]]) -> Dict[str, str]:
+    """The scheduler item on a site whose jobs go to PBS, under the backend's label: the variant found (or set) and
+    the backend in use."""
+    from mace.submission.scheduler import pbs
+    missing = ", ".join(t for t, p in tools.items() if not p)
+    setting = conf.scheduler_pbs_variant
+    found, said = pbs.detect_variant(env)
+    head = f"no {missing} here; qsub, qstat and qdel found"
+    use = f'[scheduler] backend = "{conf.scheduler}" submits with PBS'
+    if setting in pbs.VARIANTS:
+        shown = f"{pbs.LABELS[setting]} ([scheduler] pbs_variant = \"{setting}\")"
+        if found and found != setting:
+            return _item(pbs.PbsScheduler.label, "warn", f"{head}: {shown}, but qstat --version says {said}; {use}",
+                         f"mace site set scheduler.pbs_variant {found}")
+        return _item(pbs.PbsScheduler.label, "ok", f"{head}: {shown}; {use}")
+    if found is None:
+        return _item(pbs.PbsScheduler.label, "fail", f"{head}, but MACE cannot tell OpenPBS from Torque ({said}); {use}",
+                     "mace site set scheduler.pbs_variant openpbs (PBS Pro, OpenPBS), or torque")
+    return _item(pbs.PbsScheduler.label, "ok", f"{head}: {pbs.LABELS[found]} ({said}); {use}")
+
+
+def _pbs_account_item(conf, env: Dict[str, str]) -> Dict[str, str]:
+    """The account item on a PBS site (never a failure: PBS keeps no account records to check against): the line
+    the job scripts get, and a warning for -P on Torque (a proxy user there) even when no name is set."""
+    from mace.submission.scheduler import pbs
+    directive = conf.scheduler_pbs_account_directive
+    variant = conf.scheduler_pbs_variant if conf.scheduler_pbs_variant in pbs.VARIANTS else \
+        pbs.detect_variant(env)[0]
+    if directive == "project" and variant == "torque":
+        return _item("Account", "warn", pbs.TORQUE_PROJECT_REFUSAL,
+                     "mace site set scheduler.pbs_account_directive account")
+    # unresolved (the settings could not be read): nothing built in is written on PBS
+    account = conf.account if conf.checks.get("account") or conf.sources.get("account", "built-in") != "built-in" \
+        else None
+    if not account:
+        return _item("Account", "ok", "no account line: the site's default applies")
+    src = conf.sources.get("account", "built-in")
+    if conf.checks.get("account") == "pbs_account_default":
+        src = f'[scheduler] pbs_account_default = "{conf.scheduler_pbs_account_default}"'
+    return _item("Account", "ok", f"#PBS {site.PBS_ACCOUNT_OPTIONS[directive]}{account} ({src})")
 
 
 def _where(env: Dict[str, str]) -> str:
@@ -152,9 +205,16 @@ def scratch_suggestion(env: Optional[Dict[str, str]] = None) -> Optional[str]:
 
 
 def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, account: Optional[str] = None,
-        kinds=("scf", "prop"), sbatch: bool = True, keep: bool = False) -> Dict[str, Any]:
-    """Every check, in order: {"items": [...], "summary": {...}, "kept": path or None}."""
+        kinds=("scf", "prop"), sbatch: bool = True, keep: bool = False,
+        codes: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Every check, in order: {"items": [...], "summary": {...}, "kept": path or None}. ``codes`` (registered
+    names, ``mace site check --code``) limits the code-specific lines to those codes: CRYSTAL's item, its job
+    sizes and its dry submission only when CRYSTAL is among them, each other code's job size under Resources,
+    and only those codes under Code versions; None checks every code, as before."""
     env = dict(os.environ if env is None else env)
+    from mace.core.run import DEFAULT_CODE
+    crystal = codes is None or DEFAULT_CODE in codes
+    others = [name for name in (codes or ()) if name != DEFAULT_CODE]
     if partition:
         env["MACE_SLURM_PARTITION"] = partition
     if account:
@@ -178,26 +238,94 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
     # 2. SLURM
     tools = {t: shutil.which(t, path=env.get("PATH")) for t in ("sbatch", "squeue", "scontrol")}
     slurm = all(tools.values())
-    if slurm:
+    # the [scheduler] backend in use (mace.submission.scheduler): "auto" and "slurm" submit to SLURM
+    from mace.submission import scheduler
+    chosen = conf.scheduler
+    local_queue = False
+    pbs_site = False
+    if not slurm:
+        # the backend in use without SLURM: auto's pick or the explicit one (Q-I1 (c): the local queue, none; pbs)
+        try:
+            in_use = scheduler.for_site(conf, env).name
+        except scheduler.SchedulerUnavailable:
+            in_use = None
+        local_queue, pbs_site = in_use == "none", in_use == "pbs"
+    elif chosen == "pbs":
+        pbs_site = scheduler.get("pbs").available(env)[0]
+    if slurm and chosen not in (scheduler.AUTO, "slurm"):
+        usable, why = scheduler.get(chosen).available(env)
+        if usable:
+            items.append(_item("SLURM", "ok", f"sbatch, squeue and scontrol found; [scheduler] backend = "
+                                              f"\"{chosen}\" is used"))
+        else:
+            items.append(_item("SLURM", "warn", f"sbatch, squeue and scontrol found; [scheduler] backend = "
+                                                f"\"{chosen}\": {why}",
+                               "mace site unset scheduler.backend (auto submits to SLURM here)"))
+    elif slurm:
         items.append(_item("SLURM", "ok", "sbatch, squeue and scontrol found"))
+    elif pbs_site:
+        items.append(_pbs_item(conf, env, tools))
+    elif local_queue:
+        from mace.submission.scheduler import local
+        missing = ", ".join(t for t, p in tools.items() if not p)
+        limit, _ = local.core_limit(conf)
+        want, have = local.configured_cores(conf), local.machine_cores()
+        detail = (f"no {missing} here; MACE's local queue runs jobs on this machine ([scheduler] backend = "
+                  f"\"{chosen}\"; at most {limit} core{'' if limit == 1 else 's'} at once)")
+        if want >= have:
+            items.append(_item("SLURM", "warn", detail[:-1] + f"; [scheduler.none] cores = {want} is not below this "
+                                                               f"machine's {have} cores)",
+                               f"mace site set scheduler.none.cores {max(1, have // 2)}"))
+        else:
+            items.append(_item("SLURM", "ok", detail))
+    elif _pbs_tool("qsub", env) and not all(_pbs_tool(t, env) for t in ("qstat", "qdel")):
+        gone = [t for t in ("qstat", "qdel") if not _pbs_tool(t, env)]
+        items.append(_item("SLURM", "fail", PBS_PARTIAL.format(missing=" and ".join(gone),
+                                                               verb="is" if len(gone) == 1 else "are"),
+                           "check the PBS client install, or use mace run"))
     else:
         other = [t for t in ("qsub", "bsub") if shutil.which(t, path=env.get("PATH"))]
         missing = ", ".join(t for t, p in tools.items() if not p)
+        has = " and ".join({"qsub": "PBS or Torque", "bsub": "LSF"}[t] for t in other) or \
+            "no scheduler: mace run runs on this node"
+        # a backend that can submit here is named in the fix
+        usable = [n for n in scheduler.names() if n != "slurm" and scheduler.get(n).available(env)[0]]
+        fix = "run MACE on a SLURM cluster's login node, or use mace run" + \
+            "".join(f"; or mace site set scheduler.backend {n}" for n in usable)
         items.append(_item("SLURM", "fail", (f"no {missing} here" + (f" ({' and '.join(other)} found)" if other else ""))
-                           + ". " + NO_SLURM, "run MACE on a SLURM cluster's login node, or use mace run"))
+                           + ". " + NO_SLURM + f" This system has {has}.", fix))
     if ok_settings:
         site.resolve(conf, env, out=lambda t: None)
     # 3. account
-    if not slurm:
-        items.append(_item("Account", "skip", "no SLURM here"))
+    no_slurm = PBS_SKIP if pbs_site else "no SLURM here"
+    if pbs_site:
+        items.append(_pbs_account_item(conf, env))
+    elif not slurm:
+        items.append(_item("Account", "skip", no_slurm))
     else:
-        chk = site.check_account_membership(conf.account, env, refresh=True)
+        # the account record (round 133): every check detects again and stores the entry; it says what changed
+        before, now = site.update_account_record(conf, env, force=True) if ok_settings else (None, None)
+        chk = site.check_account_membership(conf.account, env, refresh=now is None)
         st = chk.get("status")
+        was = (f"; was {', '.join(before['accounts']) or 'none'}, now {', '.join(now['accounts']) or 'none'}"
+               if before and now and before.get("accounts") != now.get("accounts") else "")
+        mine = chk.get("accounts") or []
         if st == "member":
-            items.append(_item("Account", "ok", f"{conf.account} is one of your SLURM accounts"))
+            items.append(_item("Account", "ok", f"{conf.account} is one of your SLURM accounts" + was))
+        elif st == "default" and conf.checks.get("account") != "set" and conf.general_accounts and \
+                len([a for a in mine if a not in conf.general_accounts]) == 1 and \
+                [a for a in mine if a not in conf.general_accounts][0] != chk.get("default"):
+            # brief section 8.3: an open account missing from the list would make the only "other" one look like
+            # the user's own (never fail: the list is the site's or the user's)
+            x = [a for a in mine if a not in conf.general_accounts][0]
+            items.append(_item("Account", "warn", f"only {x} is outside slurm.general_accounts; if {x} is an open "
+                               "account too, add it there (list every open account, scavenger and site-wide ones "
+                               "included)" + was, "mace site set slurm.general_accounts <open accounts>"))
         elif st == "default":
+            several = (f"; you have several ({', '.join(mine)}): mace site set slurm.account <name> chooses one"
+                       if len(mine) > 1 and conf.checks.get("account") != "set" else "")
             items.append(_item("Account", "ok", "no #SBATCH -A line: SLURM charges your default account"
-                               + (f" ({chk.get('default')})" if chk.get("default") else "")))
+                               + (f" ({chk.get('default')})" if chk.get("default") else "") + several + was))
         elif st == "unreadable":
             items.append(_item("Account", "warn", "SLURM accounting does not answer here (sacctmgr): "
                                + site.NO_ACCOUNT_TEXT, f'[slurm] account = "my_account"  in {where}'))
@@ -209,10 +337,10 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
         else:
             items.append(_item("Account", "skip", "SLURM accounting does not answer here (sacctmgr)"))
     # 4. partition
-    parts = _scontrol_partitions(env) if slurm else {}
+    parts = _scontrol_partitions(env) if slurm and not pbs_site else {}
     target = [p for p in (conf.partition or "").split(",") if p]
-    if not slurm:
-        items.append(_item("Partition", "skip", "no SLURM here"))
+    if not slurm or pbs_site:
+        items.append(_item("Partition", "skip", no_slurm))
     elif not parts:
         items.append(_item("Partition", "skip", "scontrol show partition gave no answer"))
     else:
@@ -243,8 +371,8 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
     # 5. qos / constraint / extra
     if not (conf.qos or conf.constraint or conf.extra):
         items.append(_item("QOS/constraint", "ok", "none set"))
-    elif not slurm:
-        items.append(_item("QOS/constraint", "skip", "no SLURM here"))
+    elif not slurm or pbs_site:
+        items.append(_item("QOS/constraint", "skip", no_slurm))
     else:
         problems = []
         if conf.qos:
@@ -267,11 +395,11 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
                              + ([f"--constraint={conf.constraint}"] if conf.constraint else []) + conf.extra)
             items.append(_item("QOS/constraint", "ok", shown))
     # 6. resources
-    if not slurm:
-        items.append(_item("Resources", "skip", "no SLURM here"))
+    if not slurm or pbs_site:
+        items.append(_item("Resources", "skip", no_slurm))
     else:
         details, fails, warns = [], [], []
-        for kind in kinds:
+        for kind in (kinds if crystal else ()):
             eff = conf.effective_resources(kind)
             f = site.fit(conf, kind, env, refresh=True)
             flag = "--mem" if eff["mem_form"] == "mem" else "--mem-per-cpu"
@@ -286,9 +414,11 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
                               f"{f['node_cores']} cores and {f['node_mem'] // 1024}G",
                               f"[resources] ntasks = {f['suggest']['ntasks']} and mem_per_cpu = "
                               f"\"{f['suggest']['mem_per_cpu']}\"  in {where}"))
+        sizes = _code_sizes(conf, others)
+        details += ["%s: %s" % (label, req) for label, req, _ in sizes]
         if conf.walltime_cap:
             warns.append(f"the partition allows at most {site.walltime_text(conf.walltime_cap)}; MACE asks for that")
-        if any(conf.effective_resources(k)["nodes"] > 1 for k in kinds):
+        if any(conf.effective_resources(k)["nodes"] > 1 for k in (kinds if crystal else ())) or                 any(nodes > 1 for _, _, nodes in sizes):
             warns.append(site.MULTI_NODE_WARNING)
         if fails:
             items.append(_item("Resources", "fail", "; ".join(d for d, _ in fails), fails[0][1]))
@@ -302,7 +432,9 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
         else:
             items.append(_item("Resources", "ok", "; ".join(details)))
     # 7. CRYSTAL
-    if conf.crystal_bin_dir:
+    if not crystal:
+        pass
+    elif conf.crystal_bin_dir:
         exes = [os.path.join(conf.crystal_bin_dir, n) for n in conf.binaries()]
         missing = [e for e in exes if not os.access(e, os.X_OK)]
         open_ = [p for p in [conf.crystal_bin_dir] + exes if _writable_by_others(p)]
@@ -330,6 +462,9 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
             else:
                 items.append(_item("CRYSTAL", "ok", " then ".join(res.modules) + f" ({res.source})"
                                    + (f": {res.note}" if res.note else "")))
+    # 7b. code versions (stored in site_detected.json beside the site file)
+    from mace.codes import versions
+    items.append(_item("Code versions", *versions.site_item(conf, env, only=codes)))
     # 8. MPI launcher
     launcher = conf.launcher
     path = shutil.which(launcher, path=env.get("PATH"))
@@ -352,7 +487,9 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
     items.append(_scratch_item(conf, env))
     # 11. dry submission
     kept = None
-    if not ok_settings:
+    if not crystal:
+        pass                                     # the dry submission writes CRYSTAL's job scripts
+    elif not ok_settings:
         items.append(_item("Job script", "skip", "settings are invalid: nothing was generated"))
     else:
         it, kept = _dry_submit(env, kinds, sbatch and slurm, keep or not sbatch)
@@ -364,7 +501,10 @@ def run(env: Optional[Dict[str, str]] = None, partition: Optional[str] = None, a
 
 def _python_item(conf: site.Site, env: Dict[str, str]) -> Dict[str, str]:
     mace_home = str(Path(__file__).resolve().parents[2])
-    code = "import tomllib, mace.queue.manager"
+    # it says which mace and numpy it found (the user site left as the
+    # completion step has it)
+    code = ("import tomllib, mace.queue.manager, mace, importlib.util as u; print(mace.__file__); "
+            "s = u.find_spec(\"numpy\"); print(s.origin if s else \"\")")
     penv = dict(env, PYTHONPATH=mace_home)
     if conf.python_executable:
         argv, label = [conf.python_executable, "-c", code], conf.python_executable
@@ -377,7 +517,11 @@ def _python_item(conf: site.Site, env: Dict[str, str]) -> Dict[str, str]:
         argv, label = [sys.executable, "-c", code], sys.executable
     r = _run(argv, penv, timeout=60)
     if r.returncode == 0:
-        return _item("Completion Python", "ok", f"{label} imports MACE and reads TOML")
+        found = (r.stdout or "").splitlines()[-2:]
+        where, numpy = found if len(found) == 2 else ("?", "")
+        return _item("Completion Python", "ok",
+                     f"{label} imports MACE from {where} and "
+                     + (f"numpy from {numpy}" if numpy else "finds no numpy") + ", and reads TOML")
     err = " ".join((r.stderr or r.stdout).split())[-300:]
     if argv[0] == "bash":
         # a login node that serves no modules (MSU's gateway) says nothing
@@ -403,8 +547,10 @@ def _scratch_item(conf: site.Site, env: Dict[str, str]) -> Dict[str, str]:
         cands.append(("$SCRATCH", env["SCRATCH"]))
     if conf.scratch:
         cands.append(("[paths] scratch", _expand(conf.scratch, env)))
-    if user:
-        cands.append(("/mnt/scratch/$USER", f"/mnt/scratch/{user}"))
+    fallback = site.fallback_scratch(conf, env, user)
+    if fallback:
+        cands.append((conf.scratch_fallback if conf.scratch_fallback == site.DEFAULT_SCRATCH_FALLBACK
+                      else "[paths] scratch_fallback", fallback))
     found = next(((label, d) for label, d in cands if os.path.isdir(d) and os.access(d, os.W_OK)), None)
     hint = scratch_suggestion(env) if not conf.scratch else None
     fix = (f'# scratch = "{hint}"   # found here; confirm with your admins that it is shared by all nodes'
@@ -448,7 +594,7 @@ def _dry_submit(env: Dict[str, str], kinds, sbatch: bool, keep: bool):
             s = _run([exe, "--test-only", script.name], env, cwd=str(tmp), timeout=SBATCH_TIMEOUT_S)
             out = (s.stdout or "") + (s.stderr or "")
             m = TEST_ONLY_RE.search(out)
-            if s.returncode == 0 and m:
+            if slurm_ids.test_only(out, s.returncode)["accepted"] is True:
                 lines.append(f"{kind}: sbatch --test-only: {m.group(0)}")
             else:
                 ok = False
@@ -467,16 +613,39 @@ def _dry_submit(env: Dict[str, str], kinds, sbatch: bool, keep: bool):
     return _item("Job script", "fail", "; ".join(failed + lines), fix or "see mace site"), kept
 
 
+def _code_sizes(conf: Any, names: List[str]) -> List[Any]:
+    """(label, the job size as #SBATCH options, nodes) of an SCF job of each named code other than CRYSTAL
+    (``site.code_job_size``: the code's own resources, then the site's [resources] levels)."""
+    from mace import codes as registry
+    out = []
+    for name in names:
+        eff = site.code_job_size(conf, registry.get(name), "scf")
+        flag = "--mem" if eff["mem_form"] == "mem" else "--mem-per-cpu"
+        out.append((registry.entry(name).label, f"--ntasks={eff['ntasks']} -N {eff['nodes']} {flag}={eff['mem']}",
+                    eff["nodes"]))
+    return out
+
+
 def render(report: Dict[str, Any]) -> List[str]:
+    from mace.utils import ui
     tags = {"ok": "[ ok ]", "warn": "[warn]", "fail": "[FAIL]", "skip": "[skip]"}
     width = max(len(i["item"]) for i in report["items"])
     out = []
     for i in report["items"]:
-        out.append(f"  {tags[i['status']]} {i['item']:<{width}}  {i['detail']}")
+        # wrapped for the terminal (a pipe gets each line whole), the next lines under the item's text
+        head = f"  {tags[i['status']]} {i['item']:<{width}}  "
+        cols = ui._terminal_columns(sys.stdout)
+        first = (str(i["detail"]).split() or [""])[0]
+        if cols and len(head) + len(first) > cols:
+            # a first word (a path) too long for the room after the item starts the detail on the next line
+            out.append(head.rstrip())
+            out.append(" " * len(head) + ui.wrap(i["detail"], indent=len(head)))
+        else:
+            out.append(head + ui.wrap(i["detail"], indent=len(head)))
         if i["status"] in ("warn", "fail") and i["fix"]:
-            out.append(f"         Fix: {i['fix']}")
+            out.append("         Fix: " + ui.wrap(i["fix"], indent=14))
         elif i["status"] == "ok" and i["fix"]:
-            out.append(f"         {i['fix']}")
+            out.append("         " + ui.wrap(i["fix"], indent=9))
     s = report["summary"]
     out.append(f"mace site check: {s['ok']} ok, {s['warn']} warning{'s' if s['warn'] != 1 else ''}, "
                f"{s['fail']} failed" + (f", {s['skip']} skipped" if s["skip"] else ""))

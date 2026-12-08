@@ -229,11 +229,13 @@ def plot_orbitals(files: List[str], config: Dict[str, Any], output_dir: str = ".
     from mace.orbitals.molden import MoldenError
 
     outputs: List[str] = []
+    if not config.get("interactive") and not config.get("list_only") and \
+            cube_handler.iso_refused(config.get("cube") or {}, [Path(f).name for f in files]):
+        return outputs                          # before any orbital cube is built
     for rep in _runs(files):
         try:
             run = api.open_run(rep)
         except (OrbitalsError, MoldenError, OSError) as exc:
-            print(f"  {rep.name}: {exc}")
             outcome.failed(rep.name, str(exc))
             continue
         print_run_summary(run)
@@ -241,26 +243,22 @@ def plot_orbitals(files: List[str], config: Dict[str, Any], output_dir: str = ".
         if run.molecule:
             k = 1
         if k is None:
-            print("  No usable k point in this run.")
-            outcome.failed(rep.name, "no usable k point")
+            outcome.failed(rep.name, "no usable k point in this run")
             continue
         try:
             e = run.entry(k)
         except OrbitalsError as exc:
-            print(f"  {exc}")
             outcome.failed(rep.name, str(exc))
             continue
         if not e.usable:
-            print(f"  k point {k} {e.label} is not available: {e.reason}")
-            outcome.failed(rep.name, f"k point {k} is not available")
+            outcome.failed(rep.name, f"k point {k} {e.label} is not available: {e.reason}")
             continue
         kd = run.load(k)
         if kd.status != "ok":
             worst = max(kd.check.values()) if kd.check else float("nan")
             print(f"  Self-check: max |C^H S C - 1| = {worst:.2g} ({kd.status})")
             if kd.status == "fail":
-                print("  The file fails the orthonormality check; not drawing it.")
-                outcome.failed(rep.name, "fails the orthonormality check")
+                outcome.failed(rep.name, "fails the orthonormality check; not drawn")
                 continue
         else:
             # over the spins drawn (a refused one is named on the next line, with its own value)
@@ -276,7 +274,6 @@ def plot_orbitals(files: List[str], config: Dict[str, Any], output_dir: str = ".
         try:
             spin = api._spin_alias(kd, spin)
         except OrbitalsError as exc:
-            print(f"  {exc}")
             outcome.failed(rep.name, str(exc))
             continue
         if choice.get("list_only"):
@@ -290,7 +287,6 @@ def plot_orbitals(files: List[str], config: Dict[str, Any], output_dir: str = ".
         try:
             requests = _requests(kd, spin, choice.get("mos") or ["HOMO"], bool(choice.get("degenerate_sum")))
         except (OrbitalsError, ValueError) as exc:
-            print(f"  {exc}")
             outcome.failed(rep.name, str(exc))
             continue
         warn = api.quota_warning(len(requests), 0)
@@ -302,7 +298,6 @@ def plot_orbitals(files: List[str], config: Dict[str, Any], output_dir: str = ".
                 path, meta = api.make_cube(run, kd.entry.index, spin, mos, part=part, cells=cells,
                                            quality=choice.get("quality", "normal"))
             except (OrbitalsError, ValueError) as exc:
-                print(f"  {exc}")
                 outcome.failed(rep.name, str(exc))
                 continue
             if meta.get("cached"):

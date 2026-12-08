@@ -198,12 +198,10 @@ def get_atoms_data(supercell, color_by_coord=False, bond_cutoff=1.9):
 
 
 def get_bonds(supercell, bond_cutoff=1.9):
-    """Return list of (pos_start, pos_end) for ALL bonds, including periodic.
+    """Return list of (pos_start, pos_end) for the bonds between the drawn atoms.
 
-    Uses (i, j, offset_tuple) as the unique bond key so that distinct
-    periodic images are kept.  Bonds crossing the supercell boundary
-    are drawn to the periodic-image position (outside the box),
-    showing connectivity on all faces equally.
+    A bond to a periodic image (an atom outside the drawn cells) is not
+    drawn: it ended in the air at the supercell's edge.
 
     Args:
         supercell: ASE Atoms object
@@ -226,6 +224,8 @@ def get_bonds(supercell, bond_cutoff=1.9):
         indices, offsets = nl.get_neighbors(i)
         pos_i = positions[i]
         for j, offset in zip(indices, offsets):
+            if np.any(offset):
+                continue
             if i < j:
                 key = (i, j, tuple(offset))
             elif i > j:
@@ -284,8 +284,10 @@ def orthographic_project(points_3d, forward, up):
 
 
 def write_svg(filepath, atoms_pos, atoms_radii, atoms_colors,
-              bonds, cell_edges, cam_forward, cam_up, size=800):
-    """Render a single view to an SVG file with painter's algorithm."""
+              bonds, cell_edges, cam_forward, cam_up, size=800, legend=None, title=None, fmt="svg", dpi=300):
+    """Render a single view with the painter's algorithm to an SVG file, or (``fmt``
+    png or pdf) to an image of the same drawing. ``legend``: (heading, [(label,
+    color)]) drawn in the top left corner; ``title``: a line over the view."""
 
     atom_2d, atom_depth = orthographic_project(atoms_pos, cam_forward, cam_up)
 
@@ -339,59 +341,98 @@ def write_svg(filepath, atoms_pos, atoms_radii, atoms_colors,
 
     bond_width = max(1.0, 0.08 * scale)
 
+    shapes = []         # ("line", x1, y1, x2, y2, color, width, opacity) / ("circle", x, y, r, fill, edge, width)
+    for depth, typ, idx in draw_list:
+        if typ == "cell":
+            p1_2d, p2_2d, _ = cell_data[idx]
+            shapes.append(("line", *to_svg(p1_2d), *to_svg(p2_2d), "black", 2.0, 0.7))
+        elif typ == "bond":
+            p1_2d, p2_2d, _ = bond_data[idx]
+            shapes.append(("line", *to_svg(p1_2d), *to_svg(p2_2d), "#B0B0B0", bond_width, 0.8))
+        elif typ == "atom":
+            sx, sy = to_svg(atom_2d[idx])
+            r_svg = atoms_radii[idx] * scale
+            shapes.append(("circle", sx, sy, r_svg, atoms_colors[idx], "#404040", max(0.3, r_svg * 0.08)))
+    texts = []          # (x, y, text, size, bold)
+    if title:
+        texts.append((size / 2, 22, title, 18, False))
+    if legend:
+        heading, keys = legend
+        x0, y0 = 14, 26 if not title else 50
+        texts.append((x0, y0, heading, 14, True))
+        for k, (label, color) in enumerate(keys):
+            y = y0 + 22 * (k + 1)
+            shapes.append(("circle", x0 + 7, y - 5, 7, color, "#404040", 1.0))
+            texts.append((x0 + 22, y, label, 13, False))
+    if fmt == "svg":
+        _emit_svg(filepath, shapes, texts, size)
+    else:
+        _emit_image(filepath, shapes, texts, size, fmt, dpi)
+
+
+def _emit_svg(filepath, shapes, texts, size):
     svg = ET.Element("svg", {
         "xmlns": "http://www.w3.org/2000/svg",
         "width": str(size),
         "height": str(size),
         "viewBox": f"0 0 {size} {size}",
     })
-
-    for depth, typ, idx in draw_list:
-        if typ == "cell":
-            p1_2d, p2_2d, _ = cell_data[idx]
-            s1 = to_svg(p1_2d)
-            s2 = to_svg(p2_2d)
-            ET.SubElement(svg, "line", {
-                "x1": f"{s1[0]:.2f}", "y1": f"{s1[1]:.2f}",
-                "x2": f"{s2[0]:.2f}", "y2": f"{s2[1]:.2f}",
-                "stroke": "black",
-                "stroke-width": "2.0",
-                "opacity": "0.7",
-            })
-        elif typ == "bond":
-            p1_2d, p2_2d, _ = bond_data[idx]
-            s1 = to_svg(p1_2d)
-            s2 = to_svg(p2_2d)
-            ET.SubElement(svg, "line", {
-                "x1": f"{s1[0]:.2f}", "y1": f"{s1[1]:.2f}",
-                "x2": f"{s2[0]:.2f}", "y2": f"{s2[1]:.2f}",
-                "stroke": "#B0B0B0",
-                "stroke-width": f"{bond_width:.2f}",
-                "stroke-linecap": "round",
-                "opacity": "0.8",
-            })
-        elif typ == "atom":
-            sx, sy = to_svg(atom_2d[idx])
-            r_svg = atoms_radii[idx] * scale
-            color = atoms_colors[idx]
-            ET.SubElement(svg, "circle", {
-                "cx": f"{sx:.2f}",
-                "cy": f"{sy:.2f}",
-                "r": f"{r_svg:.2f}",
-                "fill": color,
-                "stroke": "#404040",
-                "stroke-width": f"{max(0.3, r_svg * 0.08):.2f}",
-            })
-
+    for sh in shapes:
+        if sh[0] == "line":
+            _, x1, y1, x2, y2, color, width, opacity = sh
+            attrs = {"x1": f"{x1:.2f}", "y1": f"{y1:.2f}", "x2": f"{x2:.2f}", "y2": f"{y2:.2f}",
+                     "stroke": color, "stroke-width": f"{width:.2f}" if color != "black" else "2.0",
+                     "opacity": f"{opacity}"}
+            if color != "black":
+                attrs["stroke-linecap"] = "round"
+            ET.SubElement(svg, "line", attrs)
+        else:
+            _, x, y, r, fill, edge, width = sh
+            ET.SubElement(svg, "circle", {"cx": f"{x:.2f}", "cy": f"{y:.2f}", "r": f"{r:.2f}", "fill": fill,
+                                          "stroke": edge, "stroke-width": f"{width:.2f}"})
+    for x, y, text, fs, bold in texts:
+        t = ET.SubElement(svg, "text", {"x": f"{x:.2f}", "y": f"{y:.2f}", "font-size": f"{fs}",
+                                        "font-family": "DejaVu Sans, Arial, sans-serif", "fill": "#222222",
+                                        "text-anchor": "middle" if x == size / 2 else "start",
+                                        **({"font-weight": "bold"} if bold else {})})
+        t.text = text
     tree = ET.ElementTree(svg)
     ET.indent(tree, space="  ")
     tree.write(filepath, xml_declaration=True, encoding="UTF-8")
 
 
+def _emit_image(filepath, shapes, texts, size, fmt, dpi):
+    """The drawing of _emit_svg as a PNG or PDF (matplotlib): one SVG pixel is 1/96 in."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+    pt = 72.0 / 96.0
+    fig = plt.figure(figsize=(size / 96.0, size / 96.0))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, size)
+    ax.set_ylim(size, 0)
+    ax.set_axis_off()
+    for z, sh in enumerate(shapes):
+        if sh[0] == "line":
+            _, x1, y1, x2, y2, color, width, opacity = sh
+            ax.plot([x1, x2], [y1, y2], color=color, linewidth=width * pt, alpha=opacity,
+                    solid_capstyle="round", zorder=z)
+        else:
+            _, x, y, r, fill, edge, width = sh
+            ax.add_patch(Circle((x, y), r, facecolor=fill, edgecolor=edge, linewidth=width * pt, zorder=z))
+    for x, y, text, fs, bold in texts:
+        ax.text(x, y, text, fontsize=fs * pt, color="#222222", ha="center" if x == size / 2 else "left",
+                va="baseline", fontweight="bold" if bold else "normal", zorder=len(shapes) + 1)
+    fig.savefig(filepath, format=fmt, dpi=dpi, facecolor="white")
+    plt.close(fig)
+
+
 # ── per-file worker ──────────────────────────────────────────────────────────
 
 def _process_one(args):
-    cif_path, output_dir, supercell_factors, svg_size, color_by_coord, bond_cutoff = args
+    cif_path, output_dir, supercell_factors, svg_size, color_by_coord, bond_cutoff = args[:6]
+    formats, title, dpi = args[6:9] if len(args) > 6 else (("svg",), None, 300)
     cif_file = Path(cif_path)
     try:
         atoms = load_structure(str(cif_file))
@@ -404,12 +445,17 @@ def _process_one(args):
         bonds = get_bonds(supercell, bond_cutoff=bond_cutoff)
         cell_edges = get_unit_cell_edges(original_cell)  # Use original UC
 
+        legend = None
+        if color_by_coord:      # what the colors mean: one key per coordination number drawn
+            legend = ("Coordination number",
+                      [(str(c), COORD_COLORS.get(c, COORD_COLOR_DEFAULT)) for c in sorted(set(coordinations.tolist()))])
         out_dir = Path(output_dir)
         for i, cam in enumerate(CAMERA_CONFIGS):
-            out_path = str(out_dir / f"{cif_file.stem}_view{i}.svg")
-            write_svg(out_path, positions, radii, colors,
-                      bonds, cell_edges,
-                      cam["forward"], cam["up"], size=svg_size)
+            for fmt in formats:
+                out_path = str(out_dir / f"{cif_file.stem}_view{i}.{fmt}")
+                write_svg(out_path, positions, radii, colors,
+                          bonds, cell_edges,
+                          cam["forward"], cam["up"], size=svg_size, legend=legend, title=title, fmt=fmt, dpi=dpi)
 
         return (cif_file.name, None)
     except Exception as e:
@@ -419,7 +465,7 @@ def _process_one(args):
 
 def process_cif(cif_path: str, output_dir: str, supercell_factors=(2, 2, 2),
                 svg_size: int = 800, color_by_coord: bool = False,
-                bond_cutoff: float = 1.9):
+                bond_cutoff: float = 1.9, formats=("svg",), title=None, dpi: int = 300):
     """
     Process a single CIF file and generate SVG visualizations.
 
@@ -430,16 +476,20 @@ def process_cif(cif_path: str, output_dir: str, supercell_factors=(2, 2, 2),
         output_dir: Directory for output SVG files
         supercell_factors: Tuple of (nx, ny, nz) for supercell expansion
         svg_size: Canvas size in pixels
-        color_by_coord: If True, color atoms by coordination number
-        bond_cutoff: Bond cutoff in Angstroms
+        color_by_coord: If True, color atoms by coordination number (with its legend)
+        bond_cutoff: Bond cutoff in Å
+        formats: svg, png and/or pdf, each view in each
+        title: a line over each view (none by default)
+        dpi: the resolution of a PNG
 
     Returns:
-        List of generated SVG file paths, or None on error
+        List of generated file paths, or None on error
     """
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    args = (cif_path, str(output_dir), supercell_factors, svg_size, color_by_coord, bond_cutoff)
+    args = (cif_path, str(output_dir), supercell_factors, svg_size, color_by_coord, bond_cutoff,
+            tuple(formats), title, dpi)
     name, err = _process_one(args)
 
     if err:
@@ -448,7 +498,7 @@ def process_cif(cif_path: str, output_dir: str, supercell_factors=(2, 2, 2),
 
     # Return list of generated files
     cif_file = Path(cif_path)
-    return [str(out_path / f"{cif_file.stem}_view{i}.svg") for i in range(len(CAMERA_CONFIGS))]
+    return [str(out_path / f"{cif_file.stem}_view{i}.{fmt}") for i in range(len(CAMERA_CONFIGS)) for fmt in formats]
 
 
 def process_cif_files(input_dir: Path, output_dir: Path, supercell_factors,

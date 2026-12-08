@@ -326,8 +326,14 @@ def msd(modes, displacements, mass_amu: Sequence[float], temperatures=(0.0, 300.
             "modes_imaginary": skipped_imag, "modes_zero": skipped_zero, "normalization_deviation": norm_dev}
 
 
-@derived("mean_square_displacement", calc_types=("FREQ",), category="frequency", group="Vibrations", version="1",
+@derived("mean_square_displacement", calc_types=("FREQ",), category="frequency", group="Vibrations", version="2",
          outputs=(
+             # 298.15 K first (B1, "all should have 298.15 as default"; the round-20 pattern: the _300k keys keep 300 K)
+             Output("msd_mean_298k_ang2", "Å²", label="⟨u<sup>2</sup>⟩ mean (298.15 K)", precision=4,
+                    description="mean over a molecule's atoms of the mean-square displacement at 298.15 K (its "
+                                "vibrations; translations and rotations left out)"),
+             Output("msd_max_298k_ang2", "Å²", label="⟨u<sup>2</sup>⟩ max (298.15 K)", precision=4,
+                    description="largest mean-square displacement of an atom at 298.15 K"),
              Output("msd_mean_300k_ang2", "Å²", label="⟨u<sup>2</sup>⟩ mean (300 K)", precision=4,
                     description="mean over a molecule's atoms of the mean-square displacement at 300 K (its "
                                 "vibrations; translations and rotations left out)"),
@@ -336,8 +342,8 @@ def msd(modes, displacements, mass_amu: Sequence[float], temperatures=(0.0, 300.
              Output("msd_mean_0k_ang2", "Å²", label="⟨u<sup>2</sup>⟩ mean (0 K)", precision=4,
                     description="mean over the atoms of the zero-point mean-square displacement"),
              Output("mean_square_displacements", "JSON", "json", label="⟨u<sup>2</sup>⟩ per atom",
-                    description="per atom: element, <u^2> at 0 K and 300 K (Å²), U_iso = <u^2>/3 and "
-                                "B = 8 pi^2 U_iso at 300 K; the modes used and left out"),
+                    description="per atom: element, <u^2> at 0 K, 298.15 K and 300 K (Å²), U_iso = <u^2>/3 and "
+                                "B = 8 pi^2 U_iso at 298.15 K and 300 K; the modes used and left out"),
          ),
          source=".out: NORMAL MODES NORMALIZED TO CLASSICAL AMPLITUDES and the isotopic masses (the GUI's mode "
                 "viewer's parser)")
@@ -357,18 +363,21 @@ def _msd(ctx):
     first = next(iter(nm["displacements"].values()))
     if len(first) != len(mass):
         raise Skip(f"{len(first)} displaced atoms, {len(mass)} masses")
-    r = msd(nm["modes"], nm["displacements"], mass)
+    r = msd(nm["modes"], nm["displacements"], mass, temperatures=(0.0, 298.15, 300.0))
     if not r["modes_used"]:
         raise Skip("no real vibration")
     els = re.findall(r"\d+\s+([A-Z][A-Za-z]?)\s+\d+\.\d+", ctx.content[ctx.content.rfind(_MASS_HEAD):][:20000])
-    u0, u3 = r["u2_A2"][0.0], r["u2_A2"][300.0]
+    u0, u2, u3 = r["u2_A2"][0.0], r["u2_A2"][298.15], r["u2_A2"][300.0]
     atoms = [{"atom": i + 1, "element": els[i] if i < len(els) else "?", "u2_0K_A2": round(u0[i], 6),
+              "u2_298K_A2": round(u2[i], 6), "U_iso_298K_A2": round(u2[i] / 3, 6),
+              "B_298K_A2": round(8 * math.pi ** 2 * u2[i] / 3, 5),
               "u2_300K_A2": round(u3[i], 6), "U_iso_300K_A2": round(u3[i] / 3, 6),
               "B_300K_A2": round(8 * math.pi ** 2 * u3[i] / 3, 5)} for i in range(len(mass))]
-    detail = {"atoms": atoms, "temperatures_k": [0, 300], "modes_used": r["modes_used"],
+    detail = {"atoms": atoms, "temperatures_k": [0, 298.15, 300], "modes_used": r["modes_used"],
               "modes_left_out_zero": r["modes_zero"], "modes_left_out_imaginary": r["modes_imaginary"],
               "normalization_deviation": round(r["normalization_deviation"], 6)}
     if r["modes_imaginary"]:
         detail["warning"] = f"{r['modes_imaginary']} imaginary mode(s) left out: <u²> is not that of a minimum"
-    return {"msd_mean_300k_ang2": sum(u3) / len(u3), "msd_max_300k_ang2": max(u3),
+    return {"msd_mean_298k_ang2": sum(u2) / len(u2), "msd_max_298k_ang2": max(u2),
+            "msd_mean_300k_ang2": sum(u3) / len(u3), "msd_max_300k_ang2": max(u3),
             "msd_mean_0k_ang2": sum(u0) / len(u0), "mean_square_displacements": detail}

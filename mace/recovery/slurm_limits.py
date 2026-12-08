@@ -2,11 +2,12 @@
 
 The timeout recovery doubles the walltime; the result must never exceed what
 the queue allows. On MSU HPCC (measured 2026-09-25) that is 7 days on every
-general partition and mendoza_q, but 14 days on mendoza_q_long - reachable only
-with `-A mendoza_q_long`. The templates carry no `-p` at all (`-A mendoza_q`
+general partition and on a buy-in account's own partition, but 14 days on that
+account's long-job partition - reachable only with `-A` naming its long-job account.
+The templates carry no `-p` at all (`-A <account>`
 alone); a submit plugin routes the job, and `sbatch --test-only` reports the
 partition it lands in:
-    sbatch: Job N to start at ... using 32 processors on nodes X in partition mendoza_q
+    sbatch: Job N to start at ... using 32 processors on nodes X in partition P
 while an over-long request is refused:
     allocation failure: Requested time limit is invalid (missing or exceeds some limit)
 --test-only validates without submitting anything.
@@ -26,6 +27,8 @@ import subprocess
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
+from mace.queue import slurm_ids
+
 Runner = Callable[..., subprocess.CompletedProcess]
 
 _TIMEOUT = 30
@@ -42,7 +45,7 @@ def run_slurm(cmd: List[str], cwd: Optional[str] = None) -> Optional[subprocess.
 
 def _directive(script_text: str, short: str, long: str) -> Optional[str]:
     """Value of an #SBATCH option (`-A x`, `-Ax`, `--account=x`, `--account x`);
-    a trailing `# comment` (the template has `-A mendoza_q # or general`) is
+    a trailing `# comment` (the template has `-A <account> # or ...`) is
     not part of it."""
     pattern = (r'^\s*#SBATCH\s+(?:' + re.escape(short) + r'\s*|'
                + re.escape(long) + r'(?:=|\s+))([^\s#]+)')
@@ -94,65 +97,47 @@ def sbatch_test_only(script_path: Path, walltime: str,
               runner: Runner = None) -> Tuple[Optional[bool], Optional[str], str]:
     """Ask SLURM whether the script would be accepted with this walltime.
 
-    Returns (accepted, partition, message); accepted is None when SLURM could
-    not be asked at all. Nothing is submitted.
+    Returns (accepted, partition, message); accepted is True only when SLURM
+    predicts a start time, False for a refusal, None when SLURM could not be
+    asked or gave no clear answer. Nothing is submitted.
     """
+    return _probe(script_path, walltime, runner)[:3]
+
+
+def _probe(script_path: Path, walltime: str,
+           runner: Runner = None) -> Tuple[Optional[bool], Optional[str], str, bool]:
+    """``sbatch_test_only``'s answer plus whether SLURM answered (a zero exit)
+    without its predicted start time, so the log can say why it is unknown."""
     runner = runner or run_slurm
     script_path = Path(script_path)
     res = runner(['sbatch', '--test-only', '-t', walltime, str(script_path)],
                  cwd=str(script_path.parent))
     if res is None:
-        return None, None, 'sbatch not available'
+        return None, None, 'sbatch not available', False
     text = (res.stdout or '') + (res.stderr or '')
-    m = re.search(r'\bin partition (\S+)', text)
-    partition = m.group(1) if m else None
-    if res.returncode == 0:
-        return True, partition, text.strip()
-    if 'sbatch: error: Batch job submission failed' in text or 'invalid' in text.lower() \
-            or 'allocation failure' in text.lower():
-        return False, partition, text.strip()
+    said = slurm_ids.test_only(text, res.returncode)
+    if said['accepted'] is True:
+        return True, said['partition'], text.strip(), False
+    # A zero exit without SLURM's "Job N to start at" line is no acceptance:
+    # unknown, as when SLURM cannot be asked.
+    if res.returncode != 0 and said['refused']:
+        return False, said['partition'], text.strip(), False
     # Some other failure (controller down, auth): not an answer about time.
-    return None, partition, text.strip()
+    return None, said['partition'], text.strip(), res.returncode == 0
 
 
-_START_RE = re.compile(r'\bJob\s+\d+\s+to start at\s+(\S+)')
-_NODES_RE = re.compile(r'\bon nodes\s+(\S+)')
-_PROCS_RE = re.compile(r'\busing\s+(\d+)\s+processors')
+_NO_START = 'SLURM answered without a predicted start time'
+
+
+_START_RE = slurm_ids.START_RE
+_NODES_RE = slurm_ids._NODES_RE
+_PROCS_RE = slurm_ids._PROCS_RE
 
 
 def parse_test_only(text: str, returncode: int) -> dict:
-    """What ``sbatch --test-only`` said, read from its output (stdout and
-    stderr together). Site submit filters print their own lines first
-    ("Replacing '#!/bin/bash' with ...", an FAQ link); they are ignored.
-    The accepted line reads ``sbatch: Job N to start at <time> [a] using N
-    processors on nodes <list> in partition <p>`` (the " a " token seen on
-    one cluster is tolerated, never needed). A refusal keeps its reason:
-    the ``allocation failure:``/``error:`` line that is not filter noise.
-    """
-    text = text or ''
-    m_start = _START_RE.search(text)
-    m_nodes = _NODES_RE.search(text)
-    m_part = re.search(r'\bin partition (\S+)', text)
-    m_procs = _PROCS_RE.search(text)
-    reason = None
-    if returncode != 0 or not m_start:
-        for line in text.splitlines():
-            low = line.lower()
-            if 'replacing' in low or 'for more information' in low or 'http' in low:
-                continue
-            if 'allocation failure' in low or 'error' in low or 'invalid' in low:
-                reason = line.split('allocation failure:', 1)[-1].split('error:', 1)[-1].strip()
-                if reason:
-                    break
-    accepted = bool(m_start) and returncode == 0
-    if not accepted and reason is None and returncode == 0:
-        reason = 'SLURM gave no start time'
-    return {'accepted': accepted if (accepted or reason) else None,
-            'start': m_start.group(1) if m_start else None,
-            'nodes': m_nodes.group(1) if m_nodes else None,
-            'partition': m_part.group(1) if m_part else None,
-            'processors': int(m_procs.group(1)) if m_procs else None,
-            'reason': None if accepted else reason, 'message': text.strip()}
+    """What ``sbatch --test-only`` said (``slurm_ids.test_only``, the one
+    rule, without its ``refused`` key)."""
+    return {k: v for k, v in slurm_ids.test_only(text, returncode).items() if k != 'refused'}
 
 
 def sbatch_test_only_detail(script_path: Path, extra_args: Optional[List[str]] = None,
@@ -172,8 +157,8 @@ def sbatch_test_only_detail(script_path: Path, extra_args: Optional[List[str]] =
 
 def partition_max_time(partition: str, runner: Runner = None) -> Optional[int]:
     runner = runner or run_slurm
-    # -a: mendoza_q and mendoza_q_long are HIDDEN partitions, and without it
-    # scontrol answers "Partition mendoza_q not found" (measured on HPCC).
+    # -a: a buy-in account's partitions (its own and its long-job one) are HIDDEN,
+    # and without it scontrol answers "Partition <name> not found" (measured on HPCC).
     res = runner(['scontrol', '-a', 'show', 'partition', partition, '-o'])
     if res is None or res.returncode != 0:
         return None
@@ -203,9 +188,10 @@ def queue_walltime_limit(script_path: Path, script_text: str, current_walltime: 
     accepted, so probing with it reveals the partition without asking for
     anything new.
     """
-    accepted, routed, msg = sbatch_test_only(script_path, current_walltime, runner)
+    accepted, routed, msg, no_start = _probe(script_path, current_walltime, runner)
     if accepted is None and routed is None:
-        return None, f'SLURM not reachable ({msg.splitlines()[0] if msg else "no answer"})'
+        said = _NO_START if no_start else 'SLURM not reachable'
+        return None, f'{said} ({msg.splitlines()[0] if msg else "no answer"})'
 
     partitions = [routed] if routed else script_partitions(script_text)
     if not partitions:
@@ -245,16 +231,17 @@ def capped_walltime(script_path: Path, script_text: str, current: int, target: i
     """
     if target <= current:
         return current, 'no increase requested'
-    accepted, routed, msg = sbatch_test_only(script_path, format_walltime(target), runner)
+    accepted, routed, msg, no_start = _probe(script_path, format_walltime(target), runner)
     if accepted:
         where = f' in partition {routed}' if routed else ''
         return target, f'SLURM accepts {format_walltime(target)}{where}'
     if accepted is None:
+        said = _NO_START if no_start else 'SLURM not reachable'
         if fallback_max:
             new = max(min(target, fallback_max), current)
-            return new, (f'SLURM not reachable; capped at the configured maximum '
+            return new, (f'{said}; capped at the configured maximum '
                          f'{format_walltime(fallback_max)}')
-        return target, 'SLURM not reachable and no configured maximum'
+        return target, f'{said} and no configured maximum'
 
     limit, how = queue_walltime_limit(script_path, script_text,
                                       format_walltime(current), runner)

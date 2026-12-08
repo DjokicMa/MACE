@@ -31,6 +31,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from mace.cluster import progress as progress_mod
 from mace.recovery.slurm_limits import parse_walltime
+from mace.core.calc_types import base_kind as _base_kind
 
 _fmt = progress_mod._fmt_dur
 QUEUE_LABEL = "queue wait estimate from SLURM"
@@ -66,8 +67,11 @@ def queue_wait(row: Optional[Dict[str, Any]], now: float) -> Optional[Dict[str, 
         return None
     t = slurm_start(row.get("start"))
     if t is None:
+        # SLURM's reason only when it gives one: "None", "(null)" or nothing is no reason
+        reason = (row.get("reason") or "").strip()
+        why = f" (reason: {reason})" if reason and reason not in ("None", "(null)") else ""
         return {"id": "queue", "label": "Queue wait", "low_s": None, "high_s": None, "confidence": "unknown",
-                "text": f"Queue wait: SLURM has no start estimate yet (reason: {row.get('reason') or 'none given'})",
+                "text": f"Queue wait: SLURM has no start estimate yet{why}",
                 "basis": f"{QUEUE_LABEL}: none yet (squeue --start shows N/A until the scheduler places the job)"}
     wait = max(0.0, t - now)
     when = datetime.fromtimestamp(t).strftime("%a %H:%M")
@@ -165,8 +169,10 @@ def _db_rows(db: Path, job_id: str) -> Optional[Dict[str, Any]]:
                           (str(job_id),)).fetchone()
         if me is None:
             return None
+        from mace.core.screen_rows import runs_sql      # the material's runs, not its machine-learned pre-screens
         rows = [dict(r) for r in conn.execute("SELECT calc_id, calc_type, status, slurm_job_id, settings_json "
-                                              "FROM calculations WHERE material_id = ?", (me["material_id"],))]
+                                              f"FROM calculations WHERE material_id = ? AND {runs_sql(conn)}",
+                                              (me["material_id"],))]
         return {"me": dict(me), "rows": rows}
     except sqlite3.Error:
         return None
@@ -175,6 +181,10 @@ def _db_rows(db: Path, job_id: str) -> Optional[Dict[str, Any]]:
 
 
 def _base_type(t: str) -> str:
+    k = _base_kind(t)
+    if k is not None:
+        return k
+    # a label that is not a kind keeps its own text, so two unknown types stay distinct
     t = (t or "").upper()
     return t.rstrip("0123456789") or t
 

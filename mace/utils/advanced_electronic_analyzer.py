@@ -17,6 +17,7 @@ Usage:
 import sys
 import numpy as np
 import re
+import threading
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Any
 import warnings
@@ -61,6 +62,127 @@ def atoms_per_cell(properties: Optional[Dict[str, Any]], content: Optional[str])
         return int(n)
     m = re.search(r'N\. OF ATOMS PER CELL\s+(\d+)', content or '')
     return int(m.group(1)) if m else None
+
+
+def _band_rows(band_file):
+    """(k abscissae, rows, NKPT, NSPIN, panel ends) of a BAND.DAT, for
+    AdvancedElectronicAnalyzer.read_band_data: the rows (bands in Hartree, the
+    k column dropped) are a 2-D float64 array when they all have one width,
+    else the lists of floats they always were (np.array of them then raises,
+    as it did)."""
+    import io
+    from mace.utils.dat_text import read_text
+    rows = []
+    nkpt = nspin = 0
+    panel_ends = []
+    # one read of the file per extraction (dat_text)
+    with io.StringIO(read_text(band_file)) as fh:
+        nbnd = 0
+        npanel = 0
+        pending = None
+        for line in fh:
+            if line.startswith('#'):
+                tok = line.lstrip('#').split()
+                # '# NPANEL n' is followed by the n+1 segment ends
+                # (1-based k index and label)
+                if 'NPANEL' in tok and not panel_ends:
+                    try:
+                        npanel = int(tok[tok.index('NPANEL') + 1])
+                    except (ValueError, IndexError):
+                        npanel = 0
+                    continue
+                if npanel and len(panel_ends) < npanel + 1 and tok and tok[0].isdigit():
+                    panel_ends.append(int(tok[0]))
+                    continue
+                if 'NBND' in tok:
+                    try:
+                        nbnd = int(tok[tok.index('NBND') + 1])
+                    except (ValueError, IndexError):
+                        pass
+                for key in ('NKPT', 'NSPIN'):
+                    if key in tok:
+                        try:
+                            val = int(tok[tok.index(key) + 1])
+                        except (ValueError, IndexError):
+                            continue
+                        if key == 'NKPT':
+                            nkpt = nkpt or val
+                        else:
+                            nspin = nspin or val
+                continue
+            # Skip comments and empty lines
+            if line.startswith('@') or not line.strip():
+                continue
+
+            try:
+                vals = np.fromiter(map(float, line.split()), float)
+            except ValueError:
+                continue
+            if pending is not None:
+                vals = np.concatenate((pending, vals))
+            # CRYSTAL wraps a k-point row after 1000 fields
+            # (NBND >= 1000): keep reading until the row is whole
+            if nbnd and len(vals) < nbnd + 1:
+                pending = vals
+                continue
+            pending = None
+            if len(vals) >= 2:
+                rows.append(vals)
+
+    if rows and len({len(row) for row in rows}) == 1:
+        table = np.array(rows)
+        return table[:, 0].copy(), table[:, 1:], nkpt, nspin, panel_ends
+    return ([float(row[0]) for row in rows], [row[1:].tolist() for row in rows],
+            nkpt, nspin, panel_ends)
+
+
+# the parsed rows of the last few BAND.DATs: mace.transport.mass reads each
+# file three more times after the extractor. Keyed by the real path, mtime and
+# size (a rewritten file is parsed again); the Fermi shift and all after it run
+# on every call (the sibling .out can change). The arrays kept are read-only
+# and never reach a caller: read_band_data returns new arrays (np.array, the
+# shifted copy) and a fresh panel_ends list.
+_BAND_MEMO: Dict[Tuple[str, int, int], tuple] = {}
+_BAND_MEMO_LOCK = threading.Lock()      # the GUI server is threaded
+_BAND_MEMO_MAX = 4                      # files
+_BAND_MEMO_BYTES = 256 * 2 ** 20        # of arrays
+
+
+def _band_memo_key(band_file):
+    import os
+    try:
+        path = os.path.realpath(band_file)
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None                     # never cached: _band_rows reports it
+    return path, st.st_mtime_ns, st.st_size
+
+
+def _band_rows_memo(band_file):
+    """_band_rows, parsed once per unchanged file (at most _BAND_MEMO_MAX files and
+    _BAND_MEMO_BYTES of arrays, least recently used dropped first)."""
+    key = _band_memo_key(band_file)
+    if key is not None:
+        with _BAND_MEMO_LOCK:
+            hit = _BAND_MEMO.pop(key, None)
+            if hit is not None:
+                _BAND_MEMO[key] = hit           # now the most recently used
+        if hit is not None:
+            k, rows, nkpt, nspin, ends = hit
+            return k, rows, nkpt, nspin, list(ends)
+    parsed = _band_rows(band_file)
+    k, rows = parsed[0], parsed[1]
+    if key is not None and isinstance(rows, np.ndarray) and k.nbytes + rows.nbytes <= _BAND_MEMO_BYTES:
+        k, rows = k.copy(), rows.copy()
+        k.setflags(write=False)
+        rows.setflags(write=False)
+        with _BAND_MEMO_LOCK:
+            _BAND_MEMO.pop(key, None)
+            _BAND_MEMO[key] = (k, rows, parsed[2], parsed[3], tuple(parsed[4]))
+            while (len(_BAND_MEMO) > _BAND_MEMO_MAX or
+                   sum(e[0].nbytes + e[1].nbytes for e in _BAND_MEMO.values()) > _BAND_MEMO_BYTES):
+                del _BAND_MEMO[next(iter(_BAND_MEMO))]
+    return parsed
 
 
 class AdvancedElectronicAnalyzer:
@@ -124,79 +246,19 @@ class AdvancedElectronicAnalyzer:
         The edges are by band, not by the sign of each eigenvalue: CRYSTAL
         puts E_F at the valence-band top, which can sit a few micro-Hartree
         above 0 (taking every E > 0 as a conduction state gave a molecule's
-        7.8 eV gap as 0.16 eV). Per spin block, a band whose maximum is at
-        most OCCUPIED_TOL above E_F is occupied: VBM is the highest occupied
-        level, CBM the lowest level of the other bands (below VBM for a band
-        crossing E_F, a metal).
+        7.8 eV gap as 0.16 eV). Per spin block the occupied bands are counted
+        from the run's electrons (mace.transport.mass.occupied_counts; hBN's
+        valence top lies 75 meV above E_F at K); without a count, a band whose
+        maximum is at most OCCUPIED_TOL above E_F is occupied. VBM is the
+        highest occupied level, CBM the lowest level of the other bands
+        (below VBM for a band crossing E_F, a metal).
         """
         Ev_max = -np.inf
         Ec_min = np.inf
-        k_points = []
-        all_energies = []
-        nkpt = nspin = 0
-        panel_ends = []
         self._band_layout = None
         
         try:
-            import io
-            from mace.utils.dat_text import read_text
-            # one read of the file per extraction (dat_text)
-            with io.StringIO(read_text(band_file)) as fh:
-                nbnd = 0
-                npanel = 0
-                pending = []
-                for line in fh:
-                    if line.startswith('#'):
-                        tok = line.lstrip('#').split()
-                        # '# NPANEL n' is followed by the n+1 segment ends
-                        # (1-based k index and label)
-                        if 'NPANEL' in tok and not panel_ends:
-                            try:
-                                npanel = int(tok[tok.index('NPANEL') + 1])
-                            except (ValueError, IndexError):
-                                npanel = 0
-                            continue
-                        if npanel and len(panel_ends) < npanel + 1 and tok and tok[0].isdigit():
-                            panel_ends.append(int(tok[0]))
-                            continue
-                        if 'NBND' in tok:
-                            try:
-                                nbnd = int(tok[tok.index('NBND') + 1])
-                            except (ValueError, IndexError):
-                                pass
-                        for key in ('NKPT', 'NSPIN'):
-                            if key in tok:
-                                try:
-                                    val = int(tok[tok.index(key) + 1])
-                                except (ValueError, IndexError):
-                                    continue
-                                if key == 'NKPT':
-                                    nkpt = nkpt or val
-                                else:
-                                    nspin = nspin or val
-                        continue
-                    # Skip comments and empty lines
-                    if line.startswith('@') or not line.strip():
-                        continue
-                    
-                    try:
-                        vals = pending + list(map(float, line.split()))
-                        # CRYSTAL wraps a k-point row after 1000 fields
-                        # (NBND >= 1000): keep reading until the row is whole
-                        if nbnd and len(vals) < nbnd + 1:
-                            pending = vals
-                            continue
-                        pending = []
-                        if len(vals) >= 2:
-                            k_coord = vals[0]  # k-point coordinate
-                            energies = vals[1:]  # Energy bands in Hartree
-                            
-                            k_points.append(k_coord)
-                            all_energies.append(energies)
-                                    
-                    except ValueError:
-                        continue
-                        
+            k_points, all_energies, nkpt, nspin, panel_ends = _band_rows_memo(band_file)
         except FileNotFoundError:
             print(f"Warning: BAND file not found: {band_file}")
             return -np.inf, np.inf, np.array([]), np.array([])
@@ -205,9 +267,8 @@ class AdvancedElectronicAnalyzer:
             return -np.inf, np.inf, np.array([]), np.array([])
 
         # Band edges per spin block (the k path is written once per spin)
-        widths = {len(row) for row in all_energies}
-        if all_energies and len(widths) == 1:
-            arr = np.asarray(all_energies, float)
+        if isinstance(all_energies, np.ndarray):
+            arr = all_energies
             # E - E_F with the Fermi level fermi_level trusts (CRYSTAL's placeholder -1.0 replaced)
             from mace.utils import fermi_level
             fl = fermi_level.band_fermi(band_file)
@@ -218,8 +279,9 @@ class AdvancedElectronicAnalyzer:
             all_energies = arr
             blocks = (np.split(arr, nspin) if nspin > 1 and nkpt and len(arr) == nkpt * nspin
                       else [arr])
-            for block in blocks:
-                occupied = block.max(axis=0) <= self.OCCUPIED_TOL
+            from mace.transport import mass
+            masks = mass.occupied_masks(blocks, mass.occupied_counts(band_file), self.OCCUPIED_TOL)
+            for block, occupied in zip(blocks, masks):
                 if occupied.any():
                     Ev_max = max(Ev_max, float(block[:, occupied].max()))
                 if (~occupied).any():
@@ -561,7 +623,10 @@ class AdvancedElectronicAnalyzer:
             Ev_max, Ec_min, k_points, energies = self.read_band_data(band_file)
             results['band_data_available'] = len(k_points) > 0
             if len(k_points) > 0:
-                results['band_k_points'] = len(k_points)
+                # the k points of the path, once: a spin-polarized file writes them once per spin block
+                lay = self._band_layout or {}
+                nk, ns = lay.get('nkpt') or 0, lay.get('nspin') or 1
+                results['band_k_points'] = int(nk) if ns > 1 and nk * ns == len(k_points) else len(k_points)
                 results['band_structure_range'] = [float(k_points.min()), float(k_points.max())]
         
         # Electronic classification

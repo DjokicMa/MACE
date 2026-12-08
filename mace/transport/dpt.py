@@ -61,6 +61,7 @@ E_CHARGE = 1.602176634e-19        # C
 HBAR = 1.054571817e-34            # J s
 K_B = 1.380649e-23                # J/K
 M_E = 9.1093837015e-31            # kg
+DEFAULT_TEMPERATURE_K = 298.15    # K, as every MACE temperature default
 
 REFERENCES = {
     3: "J. Bardeen & W. Shockley, Phys. Rev. 80, 72 (1950)",
@@ -94,7 +95,7 @@ def _positive(name: str, v: Optional[float]) -> float:
     return x
 
 
-def dp_mobility(dim: int, m_star: float, e1_ev: float, c: float, temperature_k: float = 300.0,
+def dp_mobility(dim: int, m_star: float, e1_ev: float, c: float, temperature_k: float = DEFAULT_TEMPERATURE_K,
                 m_other: Optional[float] = None, m_dos: Optional[float] = None) -> Dict[str, float]:
     """Deformation-potential mobility and relaxation time.
 
@@ -141,7 +142,7 @@ def tau_from_mobility(mobility_cm2_vs: float, m_star: float) -> Dict[str, float]
     return {"mobility_cm2_Vs": mu * 1e4, "tau_s": tau, "tau_fs": tau * 1e15}
 
 
-def tau0_3d(m_star: float, e1_ev: float, c_gpa: float, temperature_k: float = 300.0) -> float:
+def tau0_3d(m_star: float, e1_ev: float, c_gpa: float, temperature_k: float = DEFAULT_TEMPERATURE_K) -> float:
     """tau_0 (s) of tau(E) = tau_0 (E/kBT)^(-1/2), 3D parabolic band."""
     m = _positive("m*", m_star) * M_E
     e1 = abs(float(e1_ev)) * E_CHARGE
@@ -150,7 +151,7 @@ def tau0_3d(m_star: float, e1_ev: float, c_gpa: float, temperature_k: float = 30
     return math.pi * HBAR ** 4 * c / (math.sqrt(2.0) * e1 ** 2 * m ** 1.5 * kt ** 1.5)
 
 
-def tau_energy_table(m_star: float, e1_ev: float, c_gpa: float, temperature_k: float = 300.0,
+def tau_energy_table(m_star: float, e1_ev: float, c_gpa: float, temperature_k: float = DEFAULT_TEMPERATURE_K,
                      energies_kt: Optional[List[float]] = None) -> List[Dict[str, float]]:
     """tau(E) at E = x kBT above the band edge (3D), in fs; m_star here is m_d."""
     t0 = tau0_3d(m_star, e1_ev, c_gpa, temperature_k)
@@ -159,7 +160,7 @@ def tau_energy_table(m_star: float, e1_ev: float, c_gpa: float, temperature_k: f
     return [{"energy_kT": x, "energy_eV": x * kt_ev, "tau_fs": t0 * x ** -0.5 * 1e15} for x in xs]
 
 
-def estimate(dim: int, m_star: float, e1_ev: float, c: float, temperature_k: float = 300.0,
+def estimate(dim: int, m_star: float, e1_ev: float, c: float, temperature_k: float = DEFAULT_TEMPERATURE_K,
              m_other: Optional[float] = None, sources: Optional[Dict[str, str]] = None,
              carrier: Optional[str] = None, axis: Optional[str] = None,
              m_dos: Optional[float] = None) -> Dict[str, Any]:

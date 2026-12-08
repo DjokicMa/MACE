@@ -428,7 +428,7 @@ Examples:
     )
     
     parser.add_argument('--add-to-path', action='store_true',
-                        help='Add Crystal Tools scripts to PATH')
+                        help='Add MACE to your PATH')
     parser.add_argument('--update-templates', action='store_true',
                         help='Update SLURM script templates with current location')
     parser.add_argument('--no-shell', action='store_true',

@@ -105,18 +105,11 @@ _3C_HF = {"HF3C", "HFSOL3C"}
 
 
 # ---------------------------------------------------------------------------
-# Imports from Crystal_d12 (read-only use)
+# Imports from mace.codes.crystal.d12 (read-only use)
 # ---------------------------------------------------------------------------
 
-def _crystal_d12_on_path() -> None:
-    root = Path(__file__).resolve().parents[2] / "Crystal_d12"
-    if root.is_dir() and str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-
-
 def _element_tables():
-    _crystal_d12_on_path()
-    from d12_constants import ELEMENT_SYMBOLS, SYMBOL_TO_NUMBER, SPACEGROUP_SYMBOLS
+    from mace.codes.crystal.d12.d12_constants import ELEMENT_SYMBOLS, SYMBOL_TO_NUMBER, SPACEGROUP_SYMBOLS
     return ELEMENT_SYMBOLS, SYMBOL_TO_NUMBER, SPACEGROUP_SYMBOLS
 
 
@@ -777,15 +770,13 @@ class DeckEditor:
 
 
 def host_shrink(host: HostInfo) -> Optional[List[int]]:
-    block3 = host.lines[host.block3_start:]
-    keys = [_kw(l) for l in block3]
-    if "SHRINK" not in keys:
+    """The host deck's SHRINK record (shrink.py): [IS1, IS2, IS3] after a ``0 ISP`` record, else [IS]."""
+    from mace.codes.crystal import shrink
+    rec = shrink.shrink_record("\n".join(host.lines))
+    mesh = shrink.mesh_factors(rec)
+    if mesh is None:
         return None
-    i = keys.index("SHRINK")
-    first = _ints(block3[i + 1]) or []
-    if first and first[0] == 0 and i + 2 < len(block3):
-        return _ints(block3[i + 2])
-    return first[:1] if first else None
+    return list(mesh[0]) if int(rec[0][0]) == 0 else [mesh[0][0]]
 
 
 def suggest_shrink(host: HostInfo, matrix) -> Optional[str]:
@@ -864,8 +855,7 @@ def check_element_coverage(host: HostInfo, z: int) -> None:
             raise DefectError(f"{sym} is not in the host's explicit basis set: add a {sym} basis "
                               "block (before '99 0') to the host deck first")
         return
-    _crystal_d12_on_path()
-    from d12_constants import check_basis_set_compatibility
+    from mace.codes.crystal.d12.d12_constants import check_basis_set_compatibility
     ok, missing = check_basis_set_compatibility(host.basis_name, [z], "INTERNAL")
     if not ok:
         raise DefectError(f"the internal basis {host.basis_name} has no {sym} "

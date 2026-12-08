@@ -1,0 +1,69 @@
+{
+ "schema": "mace.builder.fragments/1",
+ "groups": {
+  "NH2": {
+   "smiles": "[*]N",
+   "label": "Amino, NH\u2082"
+  },
+  "OH": {
+   "smiles": "[*]O",
+   "label": "Hydroxy, OH"
+  },
+  "CH3": {
+   "smiles": "[*]C",
+   "label": "Methyl, CH\u2083"
+  },
+  "C2H5": {
+   "smiles": "[*]CC",
+   "label": "Ethyl, C\u2082H\u2085"
+  },
+  "CF3": {
+   "smiles": "[*]C(F)(F)F",
+   "label": "Trifluoromethyl, CF\u2083"
+  },
+  "F": {
+   "smiles": "[*]F",
+   "label": "Fluoro, F"
+  },
+  "Cl": {
+   "smiles": "[*]Cl",
+   "label": "Chloro, Cl"
+  },
+  "Br": {
+   "smiles": "[*]Br",
+   "label": "Bromo, Br"
+  },
+  "I": {
+   "smiles": "[*]I",
+   "label": "Iodo, I"
+  },
+  "NO2": {
+   "smiles": "[*][N+](=O)[O-]",
+   "label": "Nitro, NO\u2082"
+  },
+  "COOH": {
+   "smiles": "[*]C(=O)O",
+   "label": "Carboxy, COOH"
+  },
+  "CHO": {
+   "smiles": "[*]C=O",
+   "label": "Formyl, CHO"
+  },
+  "CN": {
+   "smiles": "[*]C#N",
+   "label": "Cyano, CN"
+  },
+  "OCH3": {
+   "smiles": "[*]OC",
+   "label": "Methoxy, OCH\u2083"
+  },
+  "SH": {
+   "smiles": "[*]S",
+   "label": "Sulfanyl, SH"
+  },
+  "C6H5": {
+   "smiles": "[*]c1ccccc1",
+   "label": "Phenyl, C\u2086H\u2085"
+  }
+ }
+}

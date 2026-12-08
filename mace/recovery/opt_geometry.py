@@ -52,6 +52,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from mace.codes.crystal.numbers import fortran_float
+
 _POINT_RE = re.compile(r'OPTIMIZATION - POINT\s+(\d+)')
 _ENERGY_RE = re.compile(
     r'TOTAL ENERGY\([^)]*\)\(AU\)\(\s*\d+\)\s*(-?\d+\.\d+E[+-]\d+)\s+DE \(AU\)\s+(-?\d+\.\d+E[+-]\d+)')
@@ -101,8 +103,8 @@ def _read_atoms(lines: Sequence[str], i: int) -> Tuple[List[Tuple[int, float, fl
         if not m:
             break
         if m.group(1) == 'T':
-            atoms.append((int(m.group(2)), float(m.group(3)), float(m.group(4)),
-                          float(m.group(5))))
+            atoms.append((int(m.group(2)), fortran_float(m.group(3)), fortran_float(m.group(4)),
+                          fortran_float(m.group(5))))
         j += 1
     return atoms, j
 

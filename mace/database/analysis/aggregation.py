@@ -47,6 +47,19 @@ class PropertyAggregator:
             db: MaterialDatabase instance
         """
         self.db = db
+        self._by_name: Dict[str, Dict[str, Any]] = {}
+
+    def _value(self, material_id: str, name: str):
+        """The material's value of ``name`` as the Database view shows it
+        (mace.properties.select; None without one), read for every material
+        at the first ask of the name."""
+        if name not in self._by_name:
+            from mace.properties import select
+            from mace.utils.property_keys import canonical
+            with self.db._get_connection() as conn:
+                self._by_name[name] = {r['material_id']: r['property_value']
+                                       for r in select.rows_for(conn, [canonical(name)])}
+        return self._by_name[name].get(material_id)
         
     def aggregate_by_group(self, group_by: str, properties: List[str],
                          aggregation: str = 'mean',
@@ -68,27 +81,13 @@ class PropertyAggregator:
         
         # Apply filters if provided
         if filters:
-            from ..query.filters import PropertyFilter
-            filter_obj = PropertyFilter()
-            for filter_str in filters:
-                # Parse filter string
-                parts = filter_str.split()
-                if len(parts) >= 3:
-                    prop = parts[0]
-                    op = parts[1]
-                    val = ' '.join(parts[2:])
-                    try:
-                        val = float(val)
-                    except ValueError:
-                        pass
-                    filter_obj.add_filter(prop, op, val)
-                    
-            # Filter materials
-            filtered_materials = []
-            for mat in materials:
-                if filter_obj.matches(mat['material_id'], self.db):
-                    filtered_materials.append(mat)
-            materials = filtered_materials
+            # the filters of `query --filter` (AND), on the values the Database view
+            # shows (query.filters.filter_rows) and the materials' own columns
+            from ..query.filters import create_filter_from_strings, filter_rows
+            with self.db._get_connection() as conn:
+                rows = filter_rows(conn, filters)
+            keep = set(create_filter_from_strings(filters, 'AND').apply_to_materials(materials, rows))
+            materials = [m for m in materials if m['material_id'] in keep]
             
         # Group materials
         groups = self._group_materials(materials, group_by)
@@ -125,12 +124,9 @@ class PropertyAggregator:
                 group = str(material.get('space_group', 'Unknown'))
                 
             elif group_by == 'crystal_system':
-                # Determine crystal system from space group
-                sg = material.get('space_group')
-                if sg:
-                    group = self._get_crystal_system(sg)
-                else:
-                    group = 'Unknown'
+                # the stored crystal system (a slab's or a chain's number is
+                # its layer or rod group, not a space group)
+                group = self._value(mat_id, 'crystal_system') or 'Unknown'
                     
             elif group_by == 'formula_prefix':
                 formula = material.get('formula', '')
@@ -146,25 +142,16 @@ class PropertyAggregator:
                 # metal / semimetal / semiconductor / insulator (1.1.6: the
                 # conductivity_type property, metallic/non_metallic, is gone;
                 # the old group name is kept)
-                props = self.db.get_material_properties(mat_id)
-                kind = None
-                for prop in props:
-                    if prop['property_name'] == 'electronic_classification':
-                        kind = prop.get('property_value_text') or prop['property_value']
-                        break
+                kind = self._value(mat_id, 'electronic_classification')
                 group = kind or 'Unknown'
                 
             elif group_by == 'band_gap_range':
                 # Get band gap and categorize
-                props = self.db.get_material_properties(mat_id)
                 band_gap = None
-                for prop in props:
-                    if prop['property_name'] == 'band_gap':
-                        try:
-                            band_gap = float(prop['property_value'])
-                        except (ValueError, TypeError):
-                            pass
-                        break
+                try:
+                    band_gap = float(self._value(mat_id, 'band_gap'))
+                except (ValueError, TypeError):
+                    pass
                         
                 if band_gap is not None:
                     if band_gap < 0.1:
@@ -182,39 +169,32 @@ class PropertyAggregator:
                     
             elif group_by == 'energy_range':
                 # Get total energy and categorize
-                props = self.db.get_material_properties(mat_id)
                 energy = None
-                for prop in props:
-                    if prop['property_name'] == 'total_energy_au':
-                        try:
-                            energy = float(prop['property_value'])
-                        except (ValueError, TypeError):
-                            pass
-                        break
+                try:
+                    energy = float(self._value(mat_id, 'total_energy_au'))
+                except (ValueError, TypeError):
+                    pass
                         
                 if energy is not None:
+                    # the stored total_energy_au: the bounds are in Hartree
                     if energy > 0:
-                        group = 'Positive energy'
+                        group = 'above 0 Ha'
                     elif energy > -100:
-                        group = 'High energy (-100 to 0)'
+                        group = '-100 to 0 Ha'
                     elif energy > -1000:
-                        group = 'Medium energy (-1000 to -100)'
+                        group = '-1000 to -100 Ha'
                     else:
-                        group = 'Low energy (< -1000)'
+                        group = 'below -1000 Ha'
                 else:
                     group = 'No energy data'
                     
             elif group_by == 'atoms_range':
                 # Get atom count and categorize
-                props = self.db.get_material_properties(mat_id)
                 atoms = None
-                for prop in props:
-                    if prop['property_name'] == 'atoms_in_unit_cell':
-                        try:
-                            atoms = int(prop['property_value'])
-                        except (ValueError, TypeError):
-                            pass
-                        break
+                try:
+                    atoms = int(self._value(mat_id, 'atoms_in_unit_cell'))
+                except (ValueError, TypeError):
+                    pass
                         
                 if atoms is not None:
                     if atoms <= 10:
@@ -274,17 +254,13 @@ class PropertyAggregator:
         for prop_name in properties:
             values = []
             
-            # Collect values from all materials in group
+            # Collect values from all materials in group (one each, as the
+            # Database view shows it)
             for mat_id in material_ids:
-                props = self.db.get_material_properties(mat_id)
-                for prop in props:
-                    if prop['property_name'] == prop_name:
-                        try:
-                            value = float(prop['property_value'])
-                            values.append(value)
-                        except (ValueError, TypeError):
-                            pass
-                        break
+                try:
+                    values.append(float(self._value(mat_id, prop_name)))
+                except (ValueError, TypeError):
+                    pass
                         
             # Calculate aggregation
             if values:

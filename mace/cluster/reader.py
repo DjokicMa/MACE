@@ -3,6 +3,7 @@
 | function | key | TTL / refresh floor |
 |---|---|---|
 | ``squeue_own(max_age=60)`` | ownjobs | 60 s / 15 s |
+| ``squeue_all()`` (squeue -a, SLURM) | ownjobs-all | 60 s / 15 s |
 | ``sinfo()`` | sinfo | 60 s / 15 s |
 | ``assoc_limits()`` | assoc, qos (10 min / 2 min), usage (2 min / 1 min) | |
 | ``quotas()`` | quota | 10 min / 2 min |
@@ -22,14 +23,13 @@ from __future__ import annotations
 
 import getpass
 import os
-import re
 from typing import Any, Dict, List, Optional, Sequence
 
 from mace.cluster import limits as limits_mod
 from mace.cluster import nodes as nodes_mod
 from mace.cluster import query
 from mace.cluster import reservations as res_mod
-from mace.queue.slurm_ids import split_squeue_line
+from mace.queue.slurm_ids import JOB_ID_RE, split_pipe_fields, valid_job_id
 
 # One squeue format for the Jobs tab and the Job document (spike S9): the
 # name goes last, so a "|" in a job name cannot shift the other fields.
@@ -43,7 +43,6 @@ SACCT_FIELDS = ("JobID", "JobName", "State", "Elapsed", "Timelimit", "NCPUS", "R
 # the first fields every sacct line carries (older cached / recorded lines end at WorkDir)
 _SACCT_REQUIRED = SACCT_FIELDS.index("WorkDir") + 1
 SSTAT_FIELDS = ("JobID", "MaxRSS", "AveCPU", "NTasks")
-JOB_ID_RE = re.compile(r"^\d+(_\d+)?$")
 
 
 def user() -> str:
@@ -54,6 +53,13 @@ def slurm_present() -> bool:
     return bool(query.available("sinfo") or query.available("squeue"))
 
 
+def own_jobs_readable() -> bool:
+    """The user's own jobs can be listed here: through the site's scheduler backend (MACE's local queue and
+    every other backend by its own commands), and SLURM only where sinfo or squeue is on PATH."""
+    backend, _ = _scheduler()
+    return backend is not None and (backend.name != "slurm" or slurm_present())
+
+
 # ------------------------------------------------------------------ parsers
 def parse_squeue(text: str) -> List[Dict[str, Any]]:
     names = [n for n, _ in SQUEUE_FIELDS]
@@ -61,11 +67,9 @@ def parse_squeue(text: str) -> List[Dict[str, Any]]:
     for line in (text or "").splitlines():
         if not line.strip():
             continue
-        f = line.rstrip("\n").split("|", len(names) - 1)
-        if len(f) < len(names):
-            continue
-        r = dict(zip(names, (x.strip() for x in f)))
-        rows.append(r)
+        r = split_pipe_fields(line, names)
+        if r is not None:
+            rows.append(r)
     return rows
 
 
@@ -105,11 +109,42 @@ def parse_job_detail(text: str) -> Optional[Dict[str, str]]:
 
 
 # ------------------------------------------------------------------ readers
+def _scheduler():
+    """(the site's scheduler backend, None), or (None, why) when it cannot act here."""
+    from mace.submission import scheduler
+    try:
+        return scheduler.for_site(), None
+    except scheduler.SchedulerUnavailable as exc:
+        return None, str(exc)
+
+
 def squeue_own(max_age: float = 60, refresh: bool = False, background: bool = False,
                tag: Optional[str] = None, fresh: bool = False) -> query.Result:
-    argv = ["squeue", "-h", "-r", "-u", user(), "-o", SQUEUE_FORMAT]
+    backend, why = _scheduler()
+    if backend is None:
+        return query.Result(value=None, error=why, source="none", key="ownjobs")
+    argv = backend.own_jobs_argv(user(), SQUEUE_FORMAT)
     return query.run("ownjobs", argv, ttl=max_age, refresh_floor=15, refresh=refresh, fresh=fresh,
-                     background=background, tag=tag, parse=lambda p: parse_squeue(p.stdout))
+                     background=background, tag=tag, parse=lambda p: backend.parse_own_jobs(p.stdout))
+
+
+# squeue -a: the fields the counts of your jobs need (the name last, as in SQUEUE_FORMAT)
+SQUEUE_ALL_FIELDS = (("id", "%i"), ("state", "%T"), ("account", "%a"), ("cpus", "%C"), ("name", "%j"))
+
+
+def squeue_all(refresh: bool = False, background: bool = False, tag: Optional[str] = None) -> query.Result:
+    """Your jobs in every partition, hidden ones included (``squeue -a``), one row per array task: what SLURM
+    counts against your submit limit and MACE's queue budget counts (mace queue status). SLURM only: another
+    backend lists your jobs with its own command (squeue_own). Cached as squeue_own is (60 s, 15 s floor)."""
+    backend, _ = _scheduler()
+    if backend is None or backend.name != "slurm":
+        return squeue_own(refresh=refresh, background=background, tag=tag)
+    names = [n for n, _ in SQUEUE_ALL_FIELDS]
+    argv = backend.own_jobs_argv(user(), "|".join(code for _, code in SQUEUE_ALL_FIELDS))
+    return query.run("ownjobs-all", argv[:1] + ["-a"] + argv[1:], ttl=60,
+                     refresh_floor=15, refresh=refresh, background=background, tag=tag,
+                     parse=lambda p: [r for r in (split_pipe_fields(line, names) for line in p.stdout.splitlines()
+                                                  if line.strip()) if r is not None])
 
 
 def sinfo(refresh=False, background=False, tag=None) -> query.Result:
@@ -164,10 +199,6 @@ def quotas(refresh=False, tag=None, rediscover=False):
     return quotas_mod.read(refresh=refresh, tag=tag, rediscover=rediscover)
 
 
-def valid_job_id(job_id: str) -> bool:
-    return bool(JOB_ID_RE.match(str(job_id or "")))
-
-
 def job_detail(job_id: str, refresh=False, tag=None) -> query.Result:
     if not valid_job_id(job_id):
         raise ValueError(f"not a job id: {job_id!r}")
@@ -180,7 +211,10 @@ def sacct_batch(ids: Sequence[str], refresh=False, tag=None, max_age: float = 60
     ids = sorted({str(i) for i in ids if valid_job_id(str(i))})
     if not ids:
         return query.Result(value={}, source="none")
-    argv = ["sacct", "-u", user(), "-j", ",".join(ids), "-P", "-n", "-o", ",".join(SACCT_FIELDS)]
+    backend, why = _scheduler()
+    if backend is None:
+        return query.Result(value=None, error=why, source="none", key="sacct:watched")
+    argv = backend.accounting_argv(user(), ids, SACCT_FIELDS)
     # One cache record for the batch, which remembers the id set it answered.
     # A set it does not cover is a new question: it is asked now (one call per
     # new id set, i.e. per user action or finished job), so another set's rows
@@ -189,7 +223,7 @@ def sacct_batch(ids: Sequence[str], refresh=False, tag=None, max_age: float = 60
     covered = set(ids) <= cached
     return query.run("sacct:watched", argv, ttl=max_age, refresh_floor=15 if covered else 0,
                      refresh=refresh or not covered, tag=tag,
-                     parse=lambda p: {"ids": ids, "rows": parse_sacct(p.stdout)})
+                     parse=lambda p: {"ids": ids, "rows": backend.parse_accounting(p.stdout)})
 
 
 def sacct_for(ids: Sequence[str], refresh=False, tag=None, max_age: float = 60) -> Dict[str, Dict[str, Any]]:

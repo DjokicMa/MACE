@@ -113,7 +113,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     src = Path(args.input)
     if not src.is_file():
-        sys.stderr.write(f"mace supercell: error: {src} is not a file\n")
+        sys.stderr.write(f"mace supercell: {args.input}: no such file\n")
         return 2
     try:
         import ase  # noqa: F401
@@ -144,13 +144,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             ase.io.write(buf, S.vacuum_cell(atoms), format="extxyz")
             text = buf.getvalue()
     out.write_text(text)
-    dim = S._DIM_NAMES[int(sum(bool(x) for x in atoms.pbc))]
-    msg = f"{out}: {len(atoms)} atoms ({label}, {dim})"
+    periodic = int(sum(bool(x) for x in atoms.pbc))
+    # the file name keeps the label "2x2x2"; the sentence writes the repeats as a product
+    shown = " × ".join(label.split("x")) if label[:1].isdigit() else label
+    msg = f"{out}: {len(atoms)} atoms ({shown}, {periodic}D)"
     if info["vacuum"]:
         msg += "; repeated along " + ", ".join(
             f"{'abc'[k]} at {float(sum(x * x for x in v)) ** 0.5:.2f} Å" for k, v in enumerate(info["vacuum"]) if v)
         msg += f" ({'custom' if info['mode'] == 'gap' else info['mode']} vacuum)"
-    if dim != "CRYSTAL" and args.format == "cif":
+    if periodic < 3 and args.format == "cif":
         msg += f"; the CIF has a {S.SAVE_VACUUM:g} Å vacuum box (--format extxyz keeps the pbc)"
     print(msg)
     return 0

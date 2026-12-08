@@ -11,5 +11,8 @@ from . import freq  # noqa: F401  (import side-effect: registers FREQ vibrationa
 from . import spectra  # noqa: F401  (import side-effect: registers IR / Raman spectra)
 from . import orbitals  # noqa: F401  (import side-effect: registers ORBITALS / Molden orbitals)
 from . import transport  # noqa: F401  (import side-effect: registers BOLTZTRA transport)
+from . import thermo  # noqa: F401  (import side-effect: registers the MD thermo view)
+from . import coop  # noqa: F401  (import side-effect: registers COOP/COHP bonding populations)
+from . import maps  # noqa: F401  (import side-effect: registers the 2D maps of ECHG and POTM)
 
-__all__ = ['legacy', 'cube', 'freq', 'spectra', 'orbitals', 'transport']
+__all__ = ['legacy', 'cube', 'freq', 'spectra', 'orbitals', 'transport', 'thermo', 'coop', 'maps']

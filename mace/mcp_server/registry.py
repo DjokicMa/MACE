@@ -95,6 +95,7 @@ class Registry:
     def __init__(self):
         self._tools: Dict[str, Tool] = {}
         self.skipped: List[Tuple[str, str]] = []        # (name, why) of plugins left out
+        self.site: List[str] = []                       # the tools a site added with MACE_MCP_PLUGINS
 
     def add(self, tool: Tool) -> Tool:
         if tool.name in self._tools:

@@ -65,6 +65,31 @@ def _labels():
     return plot_labels
 
 
+#: mace plotting's reader of a run's fermi_label (bandos_cli.fermi_label_of: path, kind -> "HOMO" for a
+#: molecule, else None), handed over when it draws with matplotlib; run as a script, the zero is E_F
+FERMI_LABEL_OF = None
+
+
+def _constants():
+    """mace/constants.py (CODATA 2018: the hartree in eV the rest of MACE converts with)."""
+    try:
+        from mace import constants
+    except ImportError:          # run as a script from Plotting/: the repository root
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from mace import constants
+    return constants
+
+
+def _fermi_level():
+    """mace/utils/fermi_level.py (the shared Fermi reader, output_fermi)."""
+    try:
+        from mace.utils import fermi_level
+    except ImportError:          # run as a script from Plotting/: the repository root
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from mace.utils import fermi_level
+    return fermi_level
+
+
 def _presets():
     """mace/plotting/presets.py (the plot styles and DOS colors shared with mace gui)."""
     try:
@@ -1014,16 +1039,21 @@ def doss_label(raw):
 
 def vacuum_shift(potc_dat, potc_out):
     """maxV (eV): the shift that puts energies on the vacuum scale, from a
-    POTC run's planar potential and Fermi energy; 0 without both files."""
+    POTC run's planar potential and Fermi energy (the one Fermi reader's,
+    output_fermi; else the output's last FERMI ENERGY line); 0 without both files."""
     if not (exists(potc_dat) and exists(potc_out)):
         return 0
     z = []
     V = []
     EF = 0
-    with open(potc_out) as f5:
-        for i, line in enumerate(f5):
-            if "FERMI ENERGY" in line:
-                EF = float(line.split()[-1])
+    potc_fl = _fermi_level().output_fermi(potc_out)
+    if potc_fl.known:
+        EF = potc_fl.value_au
+    else:
+        with open(potc_out) as f5:
+            for i, line in enumerate(f5):
+                if "FERMI ENERGY" in line:
+                    EF = float(line.split()[-1])
     with open(potc_dat) as f:
         for i, line in enumerate(f):
             if line.startswith("#") or line.startswith("@"):
@@ -1031,14 +1061,15 @@ def vacuum_shift(potc_dat, potc_out):
             else:
                 z.append(float(line.split()[0]))
                 V.append(float(line.split()[1]))
-    return -(V[0] - EF) * 27.2114
+    return -(V[0] - EF) * _constants().HARTREE_TO_EV
 
 
-def energy_axis_label(vacuum, shift=0.0):
+def energy_axis_label(vacuum, shift=0.0, label=None):
     """The energy axis title, as the plotly figures' and the GUI's (plot_labels.energy_title) in
-    mathtext: E − E_F (eV), the vacuum scale, or either with a Fermi shift, E − (E_F + 0.50 eV) (eV)."""
+    mathtext: E − E_F (eV), the vacuum scale, or either with a Fermi shift, E − (E_F + 0.50 eV) (eV);
+    ``label`` "HOMO" (a molecule's fermi_label): E − HOMO."""
     L = _labels()
-    return L.mathtext(L.with_unit(L.energy_title("vacuum" if vacuum else "fermi", shift), "eV"))
+    return L.mathtext(L.with_unit(L.energy_title("vacuum" if vacuum else "fermi", shift, label), "eV"))
 
 
 def read_doss_header(doss_file):
@@ -1094,6 +1125,7 @@ def read_doss_columns(doss_file, n_columns, maxV=0):
     """DOSS.DAT columns: [energies (eV, + maxV), then each projection in
     states/eV]. Every data record of every spin block is read, in file order."""
     data_vect = [[] for n in range(n_columns)]
+    H = _constants().HARTREE_TO_EV                 # CODATA 2018
     nepts, nspin = read_doss_points(doss_file)
     with open(doss_file) as f:
         for i, line in enumerate(f):
@@ -1122,10 +1154,10 @@ def read_doss_columns(doss_file, n_columns, maxV=0):
             if len(data) < n_columns:
                 break                   # a record cut off at the end of a short file
 
-            data_vect[0].append(float(data[0]) * 27.2114 + maxV)
+            data_vect[0].append(float(data[0]) * H + maxV)
 
             for j in range(1, n_columns):
-                data_vect[j].append(float(data[j]) / 27.2114)
+                data_vect[j].append(float(data[j]) / H)
     # a short file (a copy still in progress, a full quota) is refused: half of
     # spin up would be drawn as spin down, in a wrong window
     if nepts and len(data_vect[0]) < nepts * nspin:
@@ -1177,6 +1209,7 @@ def ipDOS(
     band_color=None,
     band_style=None,
     dos_smooth=None,
+    fermi_label=None,
 ):
     """Main DOS plotting function. ``style``: the plot preset (presets.py); ``dos_colors``: the
     projections and colors (auto, total, element, orbital, element-orbital; None: the projection
@@ -1188,7 +1221,9 @@ def ipDOS(
     when the run's POTC files are beside the data, else E - E_F), fermi (E - E_F
     always) or vacuum (needs the POTC files). ``fermi_shift`` (eV) moves the
     states by -fermi_shift: the dashed line and the window stay, so the energy
-    fermi_shift above E_F becomes the reference (the GUI's Fermi shift)."""
+    fermi_shift above E_F becomes the reference (the GUI's Fermi shift). ``fermi_label``: "HOMO" names
+    a molecule's zero (the axis, the dotted line, the composition note; None: mace plotting's
+    FERMI_LABEL_OF, else E_F)."""
 
     P = _presets()
     preset = P.get(style, "band")
@@ -1197,6 +1232,8 @@ def ipDOS(
     file1 = material + "_doss.d3"
     file4 = material + "_POTC.POTC.DAT"
     file5 = material + "_POTC.out"
+    if fermi_label is None and FERMI_LABEL_OF:
+        fermi_label = FERMI_LABEL_OF(os.path.abspath(file), "dos")
 
     v = read_doss_projection_labels(file1)
     labels = ["Energy (eV)"]
@@ -1395,8 +1432,9 @@ def ipDOS(
         data_vect, labels, search, data_vect[0], E_l, E_u, maxV
     )
 
-    # the two spin blocks (CRYSTAL writes both, the second negative): a closed-shell run is drawn
-    # one-sided, a spin-polarized one mirrored, unless spin_dos asks otherwise (B2, the GUI's rule)
+    # the two spin blocks of a spin-polarized run (the second negative; a closed-shell run has one block,
+    # NSPIN 1): drawn mirrored, alpha = beta and a closed-shell run one-sided, unless spin_dos asks
+    # otherwise (B2, the GUI's rule)
     n_all = len(data_vect[0])
     nspin = read_doss_header(file)[1]
     half = n_all // 2 if nspin == 2 and n_all % 2 == 0 else n_all
@@ -1445,7 +1483,7 @@ def ipDOS(
     ax.yaxis.set_major_locator(MultipleLocator(1.0 if (E_u - E_l) <= 14 else 2.0))
     ax.yaxis.set_minor_locator(FixedLocator([]))
 
-    ax.set_ylabel(energy_axis_label(vacuum_axis, fermi_shift), fontsize=label_pt)
+    ax.set_ylabel(energy_axis_label(vacuum_axis, fermi_shift, fermi_label), fontsize=label_pt)
     y_lo, y_hi = E_l + maxV, E_u + maxV
     ax.set_ylim(y_lo, y_hi)
 
@@ -1592,8 +1630,8 @@ def ipDOS(
                         color=color, fontweight="bold", fontsize=max(7, tick_pt - 2))
 
     # Fermi level line: dotted (dashed would read as spin down)
-    fermi_label = _labels().mathtext(_labels().fermi_key(fermi_shift))
-    plt.axhline(maxV, color=FERMI_COLOR, linestyle=P.mpl_dash("dot"), lw=1.2, label=fermi_label, zorder=100)
+    fermi_key = _labels().mathtext(_labels().fermi_key(fermi_shift, fermi_label))
+    plt.axhline(maxV, color=FERMI_COLOR, linestyle=P.mpl_dash("dot"), lw=1.2, label=fermi_key, zorder=100)
 
     # the energies the DOS run did not compute: shaded, labeled when there is room (no data, not zero states)
     across = blended_transform_factory(ax.transAxes, ax.transData)
@@ -1617,7 +1655,8 @@ def ipDOS(
     comp_lines = []
     if show_composition and composition_info:
         if composition_info.get("is_conductive") and composition_info.get("fermi"):
-            comp_lines.append(f"{_labels().mathtext(_labels().SYMBOLS['E_F'])}: {composition_info['fermi']}")
+            zero = _labels().SYMBOLS["HOMO" if fermi_label == "HOMO" else "E_F"]
+            comp_lines.append(f"{_labels().mathtext(zero)}: {composition_info['fermi']}")
         else:
             if composition_info.get("cb"):
                 comp_lines.append(f"CB: {composition_info['cb']}")
@@ -1655,7 +1694,7 @@ def ipDOS(
         names.append("spin down (β)")
     else:
         handles.append(Line2D([], [], color=neutral, lw=2))
-        names.append("α = β (closed shell)")
+        names.append("α = β (non-magnetic)" if down_cols is not None else "α = β (closed shell)")
     keyed = (["Total"] if total_drawn else []) + [lab for lab in order if lab in drawn]
     if keyed:
         head("Projections")
@@ -1670,7 +1709,7 @@ def ipDOS(
                               markeredgecolor=edge, markeredgewidth=1.0))
         names.append(st["name"])
     handles.append(Line2D([], [], color=FERMI_COLOR, lw=1.2, linestyle=P.mpl_dash("dot")))
-    names.append(fermi_label)
+    names.append(fermi_key)
 
     # the legend outside the axes and the tick labels and axis label on their right:
     # a busy DOS has no empty corner for it (matplotlib figures never put a legend over the data)

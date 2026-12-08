@@ -19,10 +19,10 @@ from typing import Dict, Any, Optional, Tuple, List
 
 # Try to import constants from d12_constants
 try:
-    # Add the Crystal_d12 directory to path
-    parent_dir = Path(__file__).parent.parent.parent
-    sys.path.insert(0, str(parent_dir / "Crystal_d12"))
-    from d12_constants import (
+
+
+
+    from mace.codes.crystal.d12.d12_constants import (
         ATOMIC_NUMBER_TO_SYMBOL, 
         SPACEGROUP_SYMBOLS,
         SPACEGROUP_ALTERNATIVES,
@@ -35,21 +35,32 @@ try:
         D3_FUNCTIONALS,
         generate_k_points
     )
-    from d12_parsers import CrystalInputParser
+    from mace.codes.crystal.d12.d12_parsers import CrystalInputParser
 except ImportError as e:
     print(f"ERROR: Could not import required d12_constants: {e}")
-    print("The dummy_file_creator requires access to Crystal_d12 constants.")
-    print("Please ensure the Crystal_d12 directory is in the correct location.")
+    print("The dummy_file_creator needs mace.codes.crystal.d12 (a complete MACE checkout).")
     raise ImportError("Required d12_constants module not found")
 
 
 from mace.workflow.common.constants import STAND_IN_FERMI_AU  # noqa: E402  (shared with the GUI builder)
 
 
+#: the stand-in's conduction-band minimum (Hartree): a 0.3 Ha (8.1634 eV) gap, an insulator's
+_STAND_IN_CBM_AU = STAND_IN_FERMI_AU + 0.3
+
+
 def append_stand_in_fermi(out_file: Path) -> None:
-    """Give a stand-in SCF output a Fermi level, as an SCF prints its top of the valence bands."""
+    """Give a stand-in SCF output a Fermi level at STAND_IN_FERMI_AU: an insulator's final edge block as
+    CRYSTAL23 prints it (INSULATING STATE, the TOP and BOTTOM lines, the gap line), whose valence-band
+    maximum is the E_F the one reader (fermi_level.output_fermi) takes. The TOP line is the one the
+    stand-in always carried, so its other readers (the valence band count, the k choice) read the same."""
+    from mace.constants import HARTREE_TO_EV
+    gap_ev = (_STAND_IN_CBM_AU - STAND_IN_FERMI_AU) * HARTREE_TO_EV
     with open(out_file, "a") as fh:
-        fh.write(f"\n TOP OF VALENCE BANDS -    BAND      1; K    1; EIG {STAND_IN_FERMI_AU: .7E} AU\n")
+        fh.write("\n INSULATING STATE\n"
+                 f" TOP OF VALENCE BANDS -    BAND      1; K    1; EIG {STAND_IN_FERMI_AU: .7E} AU\n"
+                 f" BOTTOM OF VIRTUAL BANDS - BAND      2; K    1; EIG {_STAND_IN_CBM_AU: .7E} AU\n"
+                 f" DIRECT ENERGY BAND GAP:{gap_ev:9.4f} eV\n")
 
 
 class DummyFileCreator:
@@ -326,29 +337,14 @@ class DummyFileCreator:
         return settings
     
     def _extract_shrink(self, lines: List[str], settings: Dict[str, Any]) -> Dict[str, Any]:
-        """Extract SHRINK values (k-points)."""
-        for i, line in enumerate(lines):
-            if line.strip() == "SHRINK":
-                if i + 1 < len(lines):
-                    shrink_line = lines[i + 1].strip().split()
-                    if len(shrink_line) >= 2:
-                        try:
-                            is1 = int(shrink_line[0])
-                            is2 = int(shrink_line[1])
-                            settings["k_points"] = f"{is1} {is1} {is1}"
-                            settings["shrink_values"] = f"{is1} {is2}"
-                        except ValueError:
-                            pass
-                    if i + 2 < len(lines) and len(shrink_line) == 1:
-                        # For anisotropic k-points
-                        gilat_line = lines[i + 2].strip().split()
-                        if len(gilat_line) >= 3:
-                            try:
-                                settings["k_points"] = f"{gilat_line[0]} {gilat_line[1]} {gilat_line[2]}"
-                            except:
-                                pass
-                break
-        
+        """Extract SHRINK values through the one SHRINK parser (mace/codes/crystal/shrink.py): k_points
+        the three Monkhorst-Pack factors (IS1 IS2 IS3 after a ``0 ISP`` record), shrink_values "IS ISP"."""
+        from mace.codes.crystal import shrink
+        rec = shrink.shrink_record("\n".join(line.rstrip("\n") for line in lines))
+        mesh = shrink.mesh_factors(rec)
+        if mesh and mesh[1] is not None:
+            settings["k_points"] = "%d %d %d" % mesh[0]
+            settings["shrink_values"] = "%d %d" % (int(rec[0][0]), mesh[1])
         return settings
     
     def create_dummy_out(self, out_file: Path, d12_settings: Dict[str, Any]) -> None:

@@ -92,8 +92,13 @@ def usable_spaces(cfg=None, names: Iterable[str] = (), groups: Optional[Sequence
 
 
 def space_kind(label: str) -> str:
-    """'home' or 'scratch' for the site tool's label of that name, else ''."""
+    """'home' or 'scratch' for the site tool's label of that name, else ''.
+    A network file system's label (``server:/home``, as ``quota -s -w``
+    prints an NFS mount) is judged by the last folder of its export."""
     low = (label or "").strip().lower()
+    host, sep, export = low.partition(":")
+    if sep and export.startswith("/") and "/" not in host:
+        low = export.rstrip("/").rsplit("/", 1)[-1]
     if HOME_LABEL.match(low):
         return "home"
     if low.startswith("scratch"):

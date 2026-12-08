@@ -5,10 +5,16 @@ Copy Workflow Dependencies
 Standalone script to copy all required dependency scripts to a working directory.
 This ensures all workflow components can find their dependencies locally.
 
+Frozen; deprecated in 1.1.7, and will be removed in the MACE 1.2.0 full
+release. The Crystal_d12 and Crystal_d3 scripts import the mace package (a
+flat copy finds it through MACE_HOME).
+
 Usage:
   python copy_dependencies.py [target_directory]
   
-If no target directory is specified, uses current working directory.
+If no target directory is specified, uses current working directory. The
+target directory must exist; the script exits 1 when it does not or when a
+file is not copied.
 """
 
 import os
@@ -16,9 +22,20 @@ import sys
 import shutil
 from pathlib import Path
 
+DEPRECATION = ("copy_dependencies is deprecated and will be removed in the MACE 1.2.0 full release; "
+               "generators import the mace package")
+
+
 def copy_dependencies(target_dir: str = "."):
-    """Copy all workflow dependency scripts to target directory"""
+    """Copy all workflow dependency scripts to target directory.
+
+    Returns (copied, missing), missing being the files not copied for any
+    reason. Raises FileNotFoundError when the target directory does not exist.
+    """
+    print(DEPRECATION, file=sys.stderr)
     target_path = Path(target_dir).resolve()
+    if not target_path.exists():
+        raise FileNotFoundError(f"target folder {target_path} does not exist")
     print(f"Copying workflow dependencies to: {target_path}")
     
     # Get source directories
@@ -81,6 +98,14 @@ def copy_dependencies(target_dir: str = "."):
                 "deckscan.py",  # ion_charges reads its table of geometry edits
             ]
         },
+        "CRYSTAL readers": {
+            "source_dir": base_dir / "codes" / "crystal",
+            "files": [
+                # CRYSTAL's Fortran number tokens (ion_fragments, seekpath_interface);
+                # renamed so the copy does not hide the standard library's numbers
+                ("numbers.py", "crystal_numbers.py"),
+            ]
+        },
         "Recovery": {
             "source_dir": base_dir / "recovery",
             "files": [
@@ -116,6 +141,9 @@ def copy_dependencies(target_dir: str = "."):
                 "d12_constants.py",
                 "d12_interactive.py",
                 "d12_parsers.py",
+                "d12_deck_text.py",  # d12_parsers' module-level names (1.1.7 split)
+                "d12_output_parser.py",  # CrystalOutputParser (1.1.7 split)
+                "d12_input_parser.py",  # CrystalInputParser (1.1.7 split)
                 "d12_writer.py",
                 "menu_nav.py",
                 "spglib_compat.py",
@@ -123,7 +151,8 @@ def copy_dependencies(target_dir: str = "."):
                 "charge_records.py",
                 "ion_charges.py",
                 "basis_library.py",  # reads the bundled basis library files
-                "basis_file_check.py"  # basis_library refuses unreadable records
+                "basis_file_check.py",  # basis_library refuses unreadable records
+                "_mace_path.py",  # the entry scripts find mace through MACE_HOME (1.1.7, decision 24)
             ]
         },
         "Crystal_d3": {
@@ -140,6 +169,8 @@ def copy_dependencies(target_dir: str = "."):
                 "seekpath_interface.py",
                 "hpkot_static.py",
                 "d3_band_path.py",           # the k-path editor (1.1.6)
+                # _mace_path.py: the same file as Crystal_d12's, copied once with that group (a second
+                # entry would copy it over itself and count it twice)
             ]
         }
     }
@@ -151,8 +182,10 @@ def copy_dependencies(target_dir: str = "."):
         print(f"\n{group_name}:")
         source_dir = group_info["source_dir"]
         
-        for filename in group_info["files"]:
-            source_file = source_dir / filename
+        for entry in group_info["files"]:
+            # (source name, copied name) where the two differ
+            source_name, filename = entry if isinstance(entry, tuple) else (entry, entry)
+            source_file = source_dir / source_name
             dest_file = target_path / filename
             
             if source_file.exists():
@@ -167,6 +200,7 @@ def copy_dependencies(target_dir: str = "."):
                         
                 except Exception as e:
                     print(f"  ✗ Error copying {filename}: {e}")
+                    missing_count += 1
             else:
                 print(f"  ✗ Missing: {filename}")
                 missing_count += 1
@@ -180,10 +214,15 @@ def copy_dependencies(target_dir: str = "."):
         print(f"\nYou can now run workflow operations from {target_path}")
         print(f"  Example: python enhanced_queue_manager.py --callback-mode completion")
     else:
-        print(f"  ⚠ Some dependencies are missing from the source repository")
+        print(f"  ⚠ {missing_count} files were not copied (missing from the source or failed to copy)")
     
     return copied_count, missing_count
 
 if __name__ == "__main__":
     target_dir = sys.argv[1] if len(sys.argv) > 1 else "."
-    copy_dependencies(target_dir)
+    try:
+        _copied, _missing = copy_dependencies(target_dir)
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        sys.exit(1)
+    sys.exit(1 if _missing else 0)

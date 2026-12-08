@@ -147,9 +147,11 @@ _MARK = re.compile(r"\s*(\((?:default|D|L|[A-Za-z,]+)\)|<[A-Za-z,]+>)\s*$")
 
 def parse_avail(text: str, name: str) -> List[str]:
     """Module names from ``module -t avail <name>`` (terse) output: header
-    lines (ending in ':'), hidden modules and (default)-style markers dropped."""
+    lines (ending in ':'), hidden modules and (default)-style markers dropped.
+    ``name`` is a bare name (every ``name/<version>``) or a full module name
+    (that module itself, and anything below it)."""
     out: List[str] = []
-    want = name.lower() + "/"
+    want = name.lower()
     for raw in (text or "").splitlines():
         line = raw.strip()
         if not line or line.endswith(":"):
@@ -157,7 +159,8 @@ def parse_avail(text: str, name: str) -> List[str]:
         line = _MARK.sub("", line).strip()
         if not line or line.startswith(".") or "/." in line:
             continue
-        if not line.lower().startswith(want):
+        low = line.lower()
+        if low != want and not low.startswith(want + "/"):
             continue
         if line not in out:
             out.append(line)

@@ -145,7 +145,7 @@ class PropertyValidator:
         'formula': {
             'type': 'string',
             'constraints': {
-                'pattern': r'^[A-Z][a-z]?(\d*[A-Z][a-z]?\d*)*$',  # Chemical formula pattern
+                'pattern': r'^([A-Z][a-z]?\d*)+$',  # elements, each with its count (C2, O2, MgO)
                 'max_length': 100
             }
         },
@@ -203,6 +203,15 @@ class PropertyValidator:
         }
     }
     
+    # The unit texts MACE's extractors write for a rule's unit (the stored
+    # property_unit; mace.utils.property_keys)
+    UNIT_ALIASES = {
+        'angstrom': {'Å'},
+        'degree': {'degrees'},
+        'angstrom^3': {'Å³'},
+        'g/cm^3': {'g/cm³'},
+    }
+
     def __init__(self):
         """Initialize the validator."""
         self.validation_errors = []
@@ -232,8 +241,13 @@ class PropertyValidator:
             
         rules = self.PROPERTY_RULES[property_name]
         
-        # Type validation
+        # Type validation (a whole number or a yes/no is stored as REAL)
         expected_type = rules['type']
+        if isinstance(value, float) and not isinstance(value, bool):
+            if expected_type == 'int' and value.is_integer():
+                value = int(value)
+            elif expected_type == 'bool' and value in (0.0, 1.0):
+                value = bool(value)
         if not self._validate_type(value, expected_type):
             issues.append(f"Expected type {expected_type}, got {type(value).__name__}")
             return False, issues
@@ -285,7 +299,7 @@ class PropertyValidator:
         # Unit validation
         if unit and 'unit' in rules.get('constraints', {}):
             expected_unit = rules['constraints']['unit']
-            if unit != expected_unit:
+            if unit != expected_unit and unit not in self.UNIT_ALIASES.get(expected_unit, ()):
                 issues.append(f"Expected unit '{expected_unit}', got '{unit}'")
                 
         return len(issues) == 0, issues
@@ -501,8 +515,11 @@ class DatabaseValidator:
             # Get all properties for material
             properties = self.db.get_material_properties(mat_id)
             
-            # Convert to validation format
+            # Every stored value is checked (a material has one row of a
+            # property per run), and an issue names the run it came from;
+            # the cross checks read one value of each property
             mat_data = {'material_id': mat_id}
+            run_issues = {'errors': [], 'warnings': [], 'property_issues': {}}
             for prop in properties:
                 prop_name = prop['property_name']
                 prop_value = prop['property_value']
@@ -519,14 +536,31 @@ class DatabaseValidator:
                 else:
                     mat_data[prop_name] = prop_value
                     
-            # Add material metadata
-            if material.get('formula'):
-                mat_data['formula'] = material['formula']
+                ok, issues = self.property_validator.validate_property(prop_name, prop_value, prop_unit)
+                if not ok:
+                    where = f" (calculation {prop['calc_id']})" if prop.get('calc_id') else ""
+                    for issue in issues:
+                        kind = 'warnings' if issue.startswith('Warning:') else 'errors'
+                        run_issues[kind].append(f"{prop_name}: {issue}{where}")
+                    run_issues['property_issues'].setdefault(prop_name, []).extend(issues)
+
+            # Add material metadata ("Unknown": no formula known yet, the
+            # placeholder MACE writes for a material with no structure)
+            meta = {}
+            if material.get('formula') and material['formula'] != 'Unknown':
+                meta['formula'] = mat_data['formula'] = material['formula']
             if material.get('space_group'):
-                mat_data['space_group'] = material['space_group']
+                meta['space_group'] = mat_data['space_group'] = material['space_group']
                 
-            # Validate
-            validation_report = self.property_validator.validate_material_data(mat_data)
+            # Validate: the material's own columns, then each run's values
+            validation_report = self.property_validator.validate_material_data(meta)
+            validation_report['warnings'].extend(self.property_validator._validate_cross_properties(mat_data))
+            if run_issues['errors'] or run_issues['warnings']:
+                validation_report['valid'] = False
+                validation_report['errors'].extend(run_issues['errors'])
+                validation_report['warnings'].extend(run_issues['warnings'])
+                for name, issues in run_issues['property_issues'].items():
+                    validation_report['property_issues'].setdefault(name, []).extend(issues)
             
             if validation_report['valid']:
                 report['valid_materials'] += 1
@@ -553,7 +587,50 @@ class DatabaseValidator:
                 
         return report
         
-    def _fix_material_issues(self, material_id: str, 
+    def misfiled_materials(self, material_ids: List[str] = None) -> List[Dict[str, Any]]:
+        """The materials an earlier Batch Setup filed other materials under: decks of one name from several
+        folders were written as ``<folder>_<name>_...`` (``slab_NiO_...``, ``pbe_MgO_...``), whose material id is
+        the folder's name. A material is listed when its id is a word the material id rule cuts a name at
+        (``slab``, ``pbe``) and at least one of its calculations' inputs is named ``<id>_<token>_...`` with a
+        token that is not such a word (a material's name). Each entry: ``material_id``, ``stems`` (its runs'
+        input stems) and ``commands`` (the merge-materials commands that move each material out, in order).
+        Nothing is changed."""
+        from pathlib import Path
+        from mace.core import names
+
+        def cut(word):
+            return names.name(f"x_{word}") == "x"
+        out = []
+        with self.db._get_connection() as conn:
+            ids = [r[0] for r in conn.execute("SELECT material_id FROM materials ORDER BY material_id")]
+            for mid in ids:
+                if (material_ids and mid not in material_ids) or not cut(mid):
+                    continue
+                stems, tokens, n_calcs = [], {}, 0
+                for calc_id, inp in conn.execute("SELECT calc_id, input_file FROM calculations WHERE material_id = ? "
+                                                 "ORDER BY created_at, calc_id", (mid,)).fetchall():
+                    n_calcs += 1
+                    stem = Path(str(inp)).stem if inp else ""
+                    if stem and stem not in stems:
+                        stems.append(stem)
+                    token = stem[len(mid) + 1:].split("_")[0] if stem.startswith(mid + "_") else ""
+                    if token and not cut(token):
+                        tokens.setdefault(token, []).append(calc_id)
+                if not tokens:
+                    continue
+                commands = []
+                order = sorted(tokens)
+                whole = sum(len(v) for v in tokens.values()) == n_calcs      # the last one may move the rest
+                for k, token in enumerate(order):
+                    into = next((f for f in (f"{token}-{mid}", f"{token}_{mid}") if names.passes(f)), "NEW_ID")
+                    line = f"mace database --action merge-materials --from {mid} --into {into}"
+                    if k < len(order) - 1 or not whole:
+                        line += " --calc-ids " + ",".join(tokens[token])
+                    commands.append(line)
+                out.append({"material_id": mid, "stems": stems, "commands": commands})
+        return out
+
+    def _fix_material_issues(self, material_id: str,
                            validation_report: Dict[str, Any]) -> int:
         """Fix validation issues for a material."""
         fixed_count = 0

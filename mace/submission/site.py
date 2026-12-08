@@ -33,9 +33,9 @@ the cluster the built-ins come from keeps byte-identical scripts:
   the built-in numbers; ``[queue] max_jobs, reserve`` set them.
 
 Beyond these, every other part of the job script has an optional key
-(``[resources]`` job size, ``[mpi]`` launch, ``[crystal]`` bin_dir and
-executable names, ``[modules] purge``, ``[slurm] qos/constraint/extra``,
-``[paths] scratch``, ``[local_run] max_time``), each changing only its own
+(``[resources]`` job size, ``[mpi]`` launch, ``[crystal]`` bin_dir,
+executable names and node_features, ``[modules] purge``, ``[slurm] qos/constraint/extra``,
+``[paths] scratch`` and ``scratch_fallback``, ``[local_run] max_time``), each changing only its own
 lines and only when set. Group files (``/etc/mace/site.toml``,
 ``$XDG_CONFIG_DIRS/mace/site.toml`` or ``MACE_SITE_GROUP_CONFIG``) sit below
 the user's file; precedence per key: env > site.toml > group > built-in
@@ -62,6 +62,7 @@ on a cluster's module Python.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -101,12 +102,13 @@ TEMPLATES = {"scf": SUBMISSION_DIR / "submitcrystal23.sh", "prop": SUBMISSION_DI
 BINARIES = ("Pcrystal", "Pproperties")
 
 # The built-in values: MSU HPCC's, which the templates carry. The only
-# Python home of these literals (the templates hold them as text).
+# Python home of these literals (the templates hold them as text). No account is built in: a job script
+# names the one the user set or chose (resolve_account), else none.
 DEFAULTS: Dict[str, Any] = {
-    "account": "mendoza_q",
+    "account": None,
     "partition": None,
     "crystal": ["CRYSTAL/23-intel-2023a"],
-    "python": ["Python/3.11.3-GCCcore-12.3.0", "Python-bundle-PyPI/2023.06-GCCcore-12.3.0"],
+    "python": ["Python/3.11.3-GCCcore-12.3.0", "Python-bundle-PyPI/2023.06-GCCcore-12.3.0", "SciPy-bundle/2023.07-gfbf-2023a"],
     "gateway_message": ("This is a login node ({reason}): CRYSTAL cannot run here. Log in to an interactive "
                         "or development node first and rerun mace run."),
     "module_message": ("the {module} module cannot be loaded on {host}; run mace run on a node where it loads "
@@ -116,6 +118,9 @@ DEFAULTS: Dict[str, Any] = {
     "reserve": 50,
     "max_submit": 10,
 }
+# the scratch guard's fallback directory after $SCRATCH and [paths] scratch: MSU HPCC's, where its profile
+# script points $SCRATCH ([paths] scratch_fallback replaces it; "" tries none)
+DEFAULT_SCRATCH_FALLBACK = "/mnt/scratch/$USER"
 # The built-in messages name MSU's development nodes only where the host is
 # verifiably one of MSU HPCC's (msu_hpcc), as an example.
 MSU_EXAMPLES = {"gateway_message": " On MSU HPCC: ssh dev-amd20, dev-amd24 or dev-intel18.",
@@ -124,11 +129,15 @@ MSU_EXAMPLES = {"gateway_message": " On MSU HPCC: ssh dev-amd20, dev-amd24 or de
 # and its node names (development nodes, compute node families).
 MSU_PROFILE = "/etc/profile.d/hpcc.sh"
 MSU_HOST_RE = re.compile(r"^(dev-(amd|intel)\d+|(amr|nvf|agg|agx|nfh|neh|nel|acm|nal|nif|skl|nvl)-\d+)$")
-# the template lines the rewrite looks for (compared after rstrip())
-ACCOUNT_LINES = {"scf": "echo '#SBATCH -A mendoza_q # or general' >> $1.sh",
-                 "prop": "echo '#SBATCH -A mendoza_q' >> $1.sh"}
+# the four templates' account place (a comment: nothing reaches the job script); MACE writes the account line
+# after it when an account is set (scheduler/slurm.py, set_account_line)
+ACCOUNT_MARKER = "# MACE writes the account line here when an account is set (mace site)"
+ACCOUNT_LINES = {"scf": ACCOUNT_MARKER, "prop": ACCOUNT_MARKER}
+# an account line of a generator copied by MACE 1.1.4-1.1.6 (workflow_scripts/, a user's <job>.sh) or written
+# after the marker: any account name, with the optional trailing comment those versions had
+LEGACY_ACCOUNT_RE = re.compile(r"^echo '#SBATCH -A [A-Za-z0-9._-]{1,64}( #[^']*)?' >> \$1\.sh\s*$")
 CRYSTAL_LINE = "module load CRYSTAL/23-intel-2023a"
-PYTHON_LINES = ("module load Python/3.11.3-GCCcore-12.3.0", "module load Python-bundle-PyPI/2023.06-GCCcore-12.3.0")
+PYTHON_LINES = ("module load Python/3.11.3-GCCcore-12.3.0", "module load Python-bundle-PyPI/2023.06-GCCcore-12.3.0", "module load SciPy-bundle/2023.07-gfbf-2023a")
 QUEUE_TEXT = "--max-jobs 950 --reserve 50 --max-submit 10"
 PYTHON_FUNCTION = 'python() {{ "{exe}" "$@"; }}'
 PYTHON_COMMENT = ("# MACE: the built-in Python modules do not load here; the completion step runs the Python "
@@ -142,39 +151,65 @@ SLURM_CACHE_TTL_S = 24 * 3600
 SLURM_TIMEOUT_S = 10
 
 ACCOUNT_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+# a node name of [slurm] exclude_group (node_exclusion.py's rule for other clusters' names)
+NODE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
+MAX_LIST = 64
+# [scheduler] pbs_account_directive: account (#PBS -A), project (#PBS -P), group_list (#PBS -W group_list=)
+PBS_ACCOUNT_DIRECTIVES = ("account", "project", "group_list")
 PARTITION_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}(,[A-Za-z0-9._-]{1,64}){0,15}$")
 MODULE_RE = re.compile(r"^[A-Za-z0-9._+/-]{1,128}$")
 MAJOR_RE = re.compile(r"^[0-9]{1,3}$")
 PLACEHOLDERS = {"reason", "module", "host"}
-KNOWN = {"slurm": {"account", "partition", "qos", "constraint", "extra"},
-         "modules": {"crystal", "crystal_minimum", "crystal_maximum", "python", "purge"},
-         "queue": {"max_jobs", "reserve", "budget", "limit", "order", "followup_share", "sentinel"},
-         "local_run": {"gateway_message", "module_message", "max_time"},
-         "resources": {"ntasks", "nodes", "cpus_per_task", "mem", "mem_per_cpu", "walltime", "auto", "properties",
-                       "OPT", "SP", "FREQ", "ELASTIC", "EOS", "QHA", "CPHF",
-                       "BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS"},
-         "mpi": {"launcher", "srun_mpi", "env"},
-         "paths": {"scratch"},
-         "crystal": {"bin_dir", "scf", "properties"},
-         "folders": {"allow", "partitions", "max_ntasks", "max_walltime"}}
+# the site.toml keys no code adds; KNOWN (below) adds each code's site_tables()
+_CORE_KNOWN = {"slurm": {"account", "partition", "qos", "constraint", "extra", "general_accounts", "detect_account",
+                         "exclude_group", "exclude_group_partition"},
+               "modules": {"python", "purge"},
+               "queue": {"max_jobs", "reserve", "budget", "limit", "order", "followup_share", "sentinel",
+                         "accounting_max_age_days"},
+               "local_run": {"gateway_message", "module_message", "max_time"},
+               "resources": {"ntasks", "nodes", "cpus_per_task", "mem", "mem_per_cpu", "walltime", "auto",
+                             "properties"},
+               "database": {"arrays"},
+               "properties": {"dos_temperature_k"},
+               "mpi": {"launcher", "srun_mpi", "env"},
+               "paths": {"scratch", "scratch_fallback"},
+               "folders": {"allow", "partitions", "max_ntasks", "max_walltime"},
+               "workflow": {"parent_search"},
+               "scheduler": {"backend", "none", "pbs_variant", "pbs_account_directive", "pbs_account_default"}}
+# the order of KNOWN's sections (the order `mace site` writes them in)
+_KNOWN_ORDER = ("slurm", "modules", "queue", "local_run", "resources", "mpi", "paths", "database", "properties",
+                "crystal", "folders", "workflow", "scheduler")
 RESOURCE_KEYS = ("ntasks", "nodes", "cpus_per_task", "mem", "mem_per_cpu")
 # the keys of a [resources] level: the job size and the default walltime
 LEVEL_KEYS = RESOURCE_KEYS + ("walltime",)
 # a level may also turn size-aware suggestions on or off (resources_suggest.py)
 TABLE_KEYS = LEVEL_KEYS + ("auto",)
+# a level of a code other than CRYSTAL ([resources.<code>], [resources.<code>.<KIND>]) may also set the
+# GPUs of its jobs (contracts/LAMMPS.md LK33) when the code runs on GPUs (code_level_keys); [resources] and
+# CRYSTAL's levels do not
+CODE_TABLE_KEYS = TABLE_KEYS + ("gpus",)
+from mace.core.calc_types import base_kind as _base_kind, kinds as _kinds
+_ELECTRONIC = _kinds(domains={"electronic"})
 # the calculation types a [resources.<TYPE>] table names (mace.utils.calc_detection:
 # d12_calc_type, PROPERTY_CALC_TYPES); a properties type also takes [resources.properties]
-SCF_TYPES = ("OPT", "SP", "FREQ", "ELASTIC", "EOS", "QHA", "CPHF")
-PROP_TYPES = ("BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS")
+SCF_TYPES = tuple(k.name for k in _ELECTRONIC if k.stage in ("scf", "module"))
+PROP_TYPES = tuple(k.name for k in _ELECTRONIC if k.stage == "properties")
 RESOURCE_TYPES = SCF_TYPES + PROP_TYPES
+from mace.codes.crystal.site import CrystalSite as _CrystalSite
+# every site.toml key MACE reads: the core's plus the tables a code gives meaning to
+# (CODES §4: site_tables() merged into KNOWN); a code's own section goes after the others
+_CODE_TABLES = _CrystalSite().site_tables()
+KNOWN = {s: _CORE_KNOWN.get(s, set()) | _CODE_TABLES.get(s, set()) for s in _KNOWN_ORDER}
+KNOWN.update({s: set(v) for s, v in _CODE_TABLES.items() if s not in KNOWN})
 # a default walltime: D-HH:MM:SS, D-HH:MM, D-HH or HH:MM:SS (SLURM's forms without the
 # ambiguous MM and MM:SS); at most a year
 WALLTIME_RE = folder_settings.WALLTIME_RE      # D-HH:MM:SS, D-HH:MM, D-HH or HH:MM:SS (one rule for both files)
 MAX_WALLTIME_S = folder_settings.MAX_WALLTIME_S
 # the tables of the same file that `mace cluster` reads (mace/cluster/config.py),
-# [gui] (gateway: the login host `mace gui` names in its tunnel hint) and [plots] (backend: the
-# renderer of mace plotting's band/DOS figures, plotly or matplotlib)
-FOREIGN_TABLES = {"cluster", "quota", "scan", "devnodes", "gui", "plots"}
+# [gui] (gateway: the login host `mace gui` names in its tunnel hint), [plots] (backend: the
+# renderer of mace plotting's band/DOS figures, plotly or matplotlib) and [naming] (tokens:
+# mace/config/naming.py)
+FOREIGN_TABLES = {"cluster", "quota", "scan", "devnodes", "gui", "plots", "naming"}
 INVALID_ACCOUNT_TEXT = "Invalid account or account/partition combination"
 
 # ------------------------------------------------------------------ the layers
@@ -188,10 +223,17 @@ SYSTEM_FILE = Path("/etc/mace/site.toml")
 # Every value lands in a single-quoted `echo '...' >> $1.sh` block of a
 # template; the ones on an executed line of the job script use charsets with
 # no shell metacharacters, so bash can run nothing from them.
-INT_LIMITS = {"ntasks": (1, 4096), "nodes": (1, 64), "cpus_per_task": (1, 256)}
+INT_LIMITS = {"ntasks": (1, 4096), "nodes": (1, 64), "cpus_per_task": (1, 256), "gpus": (0, 64)}
 MEM_RE = re.compile(r"^[0-9]{1,7}[KMGT]?$")
 QOS_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 CONSTRAINT_RE = re.compile(r"^[A-Za-z0-9._&|\[\]*:,!()-]{1,200}$")
+# [crystal] node_features: the node types CRYSTAL jobs may run on, SLURM features joined by "|" (any of
+# them). Only that plain form: on MSU HPCC (SLURM 26.05.3, 2026-11-01) a negation ("!amd20") is refused
+# ("Invalid feature specification") and a bracket list ("[amd22|amd24]") was placed on a node with
+# neither feature
+NODE_FEATURES_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}(\|[A-Za-z0-9_-]{1,64}){0,31}$")
+# features SLURM itself refuses, with its reason
+REFUSED_FEATURES = {"intel16": "The intel16 cluster has been retired"}
 EXTRA_RE = re.compile(r"^--([a-z][a-z-]{1,30})(=[A-Za-z0-9._:,@%+\[\]-]{1,200})?$")
 # directives MACE writes itself (and the key that sets each)
 EXTRA_REFUSED = {"ntasks": "[resources] ntasks", "nodes": "[resources] nodes",
@@ -219,19 +261,17 @@ EXE_RE = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 SCRATCH_RE = re.compile(r"^(/|\$HOME/|\$\{HOME\}/)[A-Za-z0-9._+@/${}-]{0,250}$")
 # a bare $NAME token ends where a shell name ends: "$USERNAME" is not "$USER"
 SCRATCH_TOKEN_RE = re.compile(r"\$\{(?:SLURM_JOB_ID|USER|HOME)\}|\$(?:SLURM_JOB_ID|USER|HOME)(?![A-Za-z0-9_])")
-# the templates' job-size lines (compared after rstrip()) and their numbers
-RESOURCE_LINES = {
-    "scf": {"cpus_per_task": "echo '#SBATCH --cpus-per-task=1' >> $1.sh",
-            "ntasks": "echo '#SBATCH --ntasks=32' >> $1.sh",
-            "nodes": "echo '#SBATCH -N 1' >> $1.sh",
-            "memory": "echo '#SBATCH --mem-per-cpu=5G' >> $1.sh"},
-    "prop": {"cpus_per_task": "echo '#SBATCH --cpus-per-task=1' >> $1.sh",
-             "ntasks": f"echo '#SBATCH --ntasks={PROPERTIES_NTASKS}' >> $1.sh",
-             "nodes": "echo '#SBATCH -N 1' >> $1.sh",
-             "memory": f"echo '#SBATCH --mem={PROPERTIES_MEMORY}' >> $1.sh"}}
+# the templates' built-in job size and walltime: the one Python home of these numbers
 TEMPLATE_WALLTIME = {"scf": "7-00:00:00", "prop": "2:00:00"}
 TEMPLATE_RESOURCES = {"scf": {"ntasks": 32, "nodes": 1, "cpus_per_task": 1, "mem_form": "mem_per_cpu", "mem": "5G"},
                       "prop": {"ntasks": PROPERTIES_NTASKS, "nodes": 1, "cpus_per_task": 1, "mem_form": "mem", "mem": PROPERTIES_MEMORY}}
+# the templates' job-size lines (compared after rstrip()), from those numbers
+_MEM_FLAGS = {"mem": "--mem=", "mem_per_cpu": "--mem-per-cpu="}
+RESOURCE_LINES = {kind: {"cpus_per_task": f"echo '#SBATCH --cpus-per-task={r['cpus_per_task']}' >> $1.sh",
+                         "ntasks": f"echo '#SBATCH --ntasks={r['ntasks']}' >> $1.sh",
+                         "nodes": f"echo '#SBATCH -N {r['nodes']}' >> $1.sh",
+                         "memory": f"echo '#SBATCH {_MEM_FLAGS[r['mem_form']]}{r['mem']}' >> $1.sh"}
+                  for kind, r in TEMPLATE_RESOURCES.items()}
 # how the templates start CRYSTAL
 LAUNCH_LINES = {k: ('I_MPI_HYDRA_BOOTSTRAP="ssh" mpirun -n "$SLURM_NTASKS" "$EBROOTCRYSTAL/bin/' + exe
                     + '" 2>&1 >& "$DIR/${JOB}.out"') for k, exe in (("scf", "Pcrystal"), ("prop", "Pproperties"))}
@@ -245,7 +285,7 @@ LEGACY_LAUNCH_LINES = {k: l.replace('"$DIR/${JOB}.out"', "$DIR/${JOB}.out") for 
 OLDER_LAUNCH_LINES = {k: (_UNQUOTED_LAUNCH[k], LEGACY_LAUNCH_LINES[k]) for k in LAUNCH_LINES}
 PURGE_LINE = "module purge"
 PURGE_COMMENT = "# MACE: module purge skipped ([modules] purge = false)"
-# the scratch guard's /mnt/scratch candidate (the site's own goes before it)
+# the scratch guard's fallback candidate (DEFAULT_SCRATCH_FALLBACK; [paths] scratch goes before it)
 SCRATCH_LINES = ('if [ -n "$MACE_USER" ] && [ -d "/mnt/scratch/$MACE_USER" ]; then',
                  '  MACE_SCRATCH_TRY+=("$(readlink -f "/mnt/scratch/$MACE_USER")$MACE_SCRATCH_SUFFIX")')
 
@@ -255,14 +295,18 @@ INIT_TEXT = """\
 # (an account you are not in is left out, Python modules that do not load are replaced by
 # the Python that runs MACE), until you uncomment a line and set your own value.
 # Check the result with: mace site
-# MACE submits jobs with SLURM only (PBS, Torque and LSF: MACE 1.2 or later).
+# MACE submits jobs with SLURM, PBS Pro, OpenPBS or Torque (LSF and SGE/UGE arrive in MACE 1.2.1), or runs them in its local queue.
 # Before your first real job: mace site check
 [slurm]
-# account   = "my_account"                 # #SBATCH -A ...  (find yours with: sacctmgr show assoc user=$USER format=account)
+# account   = "my_account"                 # #SBATCH -A ...  (find yours with: sacctmgr show assoc user=$USER format=account); "" = no account line
 # partition = ""                           # #SBATCH -p ...  ("" = none; "a,b" = a list SLURM picks from)
 # qos        = "normal"                    # #SBATCH --qos=...
 # constraint = "epyc"                      # #SBATCH --constraint=...  (node features: sinfo -o "%P %f")
 # extra      = ["--exclusive"]             # more #SBATCH options, e.g. "--reservation=x", "--clusters=c2"
+# general_accounts = ["open_q"]           # the site's open accounts, listed so MACE can tell them from yours (default: none)
+# detect_account = true                    # read your SLURM accounts (sacctmgr) to offer a choice once and name the one used
+# exclude_group = ["node-001", "node-002"] # the nodes the "group nodes" exclusion choice avoids (built-in on MSU HPCC: five nodes; [] = no such choice)
+# exclude_group_partition = ""             # the partition those nodes are checked against ("" = the account your job uses)
 [resources]
 # ntasks        = 32                       # #SBATCH --ntasks=...   (MPI ranks; built-in: 32, properties @PROP_NTASKS@)
 # nodes         = 1                        # #SBATCH -N ...         (above 1 needs [paths] scratch shared by all nodes)
@@ -277,7 +321,7 @@ INIT_TEXT = """\
 # ntasks = @PROP_NTASKS_PADDED@# the same keys, for Pproperties jobs only
 # mem    = "@PROP_MEM@"
 # A table per calculation type wins over [resources.properties] and [resources] (OPT, SP, FREQ,
-# ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT, "CHARGE+POTENTIAL", ORBITALS), for example 16 cores for every job, 4 for properties
+# ELASTIC, EOS, QHA, CPHF, BAND, DOSS, TRANSPORT, "CHARGE+POTENTIAL", ORBITALS, COOP, XFAC, SPOLBP), for example 16 cores for every job, 4 for properties
 # jobs and 64 cores for 3 days for frequencies:
 #   [resources]            ntasks = 16
 #   [resources.properties] ntasks = 4
@@ -287,6 +331,8 @@ INIT_TEXT = """\
 # launcher = "mpirun"                      # or "srun" (srun reads the task count from SLURM)
 # srun_mpi = "pmix"                        # srun --mpi=...  (pmix, pmi2, pmix_v3, pmix_v4, none)
 # env = ["OMPI_MCA_btl=^openib"]           # exported before CRYSTAL starts (NAME=value, no spaces)
+[properties]
+# dos_temperature_k = 298.15               # the carrier temperature (K) of the DOS-derived properties (default 298.15)
 [modules]
 # crystal = "CRYSTAL/23-foss-2023a"        # tried first; or a list loaded in order for Lmod hierarchies:
 # crystal = ["foss/2023a", "CRYSTAL/23-foss-2023a"]
@@ -298,8 +344,13 @@ INIT_TEXT = """\
 # bin_dir    = "/opt/crystal23/bin"        # CRYSTAL without a module: Pcrystal and Pproperties are here
 # scf        = "Pcrystal"                  # or "MPPcrystal"
 # properties = "Pproperties"
+# node_features = "milan|genoa"            # applies to CRYSTAL jobs: #SBATCH --constraint=milan|genoa (any of
+#                                          # these node types: sinfo -N -o "%N %f"); not with [slurm] constraint
 [paths]
 # scratch = "/scratch/$USER"               # tried after $SCRATCH; only a directory every compute node shares
+# scratch_fallback = "/work/$USER"         # tried after scratch when it exists (built-in: /mnt/scratch/$USER); "" = none
+[database]
+# arrays = ["band", "dos"]                 # the arrays extraction stores in materials.db (default: all of band, dos, f25, coop, map, xfac, geometry, opt_history, transport, phonon, modes, spectra, scf, cube, trajectory; [] = none; cube is the one that matters for size)
 [queue]
 # reserve  = 100                           # queue slots MACE never uses (urgent jobs of your own); budget = limit - reserve
 # max_jobs = 950                           # older form: budget = max_jobs - reserve (use budget instead)
@@ -308,6 +359,7 @@ INIT_TEXT = """\
 # order    = "depth"                       # held jobs start: depth (next steps first), breadth (first steps first), mixed
 # followup_share = 0.75                    # order = "mixed": the share of free slots offered to next steps first
 # sentinel = true                          # false: no mace-drain job restarts held work when no MACE job is queued
+# accounting_max_age_days = 3              # days a failed run's job is asked about in the scheduler's accounting (default 3)
 [local_run]
 # max_time = "4h"                          # longest mace run per deck (default: the node's ulimit -t; 1h55m on MSU HPCC)
 # gateway_message = "This is a login node ({reason}): CRYSTAL cannot run here. Log in to a compute or dev node first and rerun mace run."
@@ -318,6 +370,16 @@ INIT_TEXT = """\
 # partitions = ["general"]                 # the partitions a folder may choose (default: none)
 # max_ntasks = 128                         # a folder's ntasks above this is ignored
 # max_walltime = "7-00:00:00"              # likewise its walltime
+[workflow]
+# parent_search = false                    # true: a folder above with workflow folders is a workflow root (1.1.6's search; MACE_WORKFLOW_PARENT_SEARCH=1/0 overrides)
+[scheduler]
+# backend = "auto"                         # the job scheduler MACE submits to: auto (the default: SLURM where it is found, then PBS, else MACE's local queue except on a login node), slurm, pbs (PBS Pro, OpenPBS, Torque), none (the local queue)
+# pbs_variant = "auto"                     # PBS only: auto (the default: what qstat --version says), openpbs (PBS Pro and OpenPBS) or torque
+# pbs_account_directive = "account"        # PBS only: account (#PBS -A, the default), project (#PBS -P, PBS Pro and OpenPBS only) or group_list (#PBS -W group_list=)
+# pbs_account_default = ""                 # PBS only: "" (no line: the site's default) or "env:NAME" (the name from that variable when the script is written)
+# [scheduler.none]
+# cores = 4                                # the local queue's core limit (default: half this machine's cores, never all)
+# keep_days = 7                            # how many days the local queue keeps finished jobs in its list (default 7)
 """.replace("@PROP_NTASKS_PADDED@", f"{PROPERTIES_NTASKS:<32}").replace("@PROP_NTASKS@", str(PROPERTIES_NTASKS)).replace("@PROP_MEM@", PROPERTIES_MEMORY)
 
 
@@ -344,6 +406,9 @@ class Site:
     queue_order: str = "depth"
     queue_followup_share: float = 0.75
     queue_sentinel: bool = True
+    # [queue] accounting_max_age_days: how long the completion sweep asks the scheduler's accounting about a failed
+    # run's job it has no record of (F456-64; manager._revisit_unknown_ends)
+    queue_accounting_max_age_days: float = 3.0
     path: Optional[Path] = None
     exists: bool = False
     sources: Dict[str, str] = field(default_factory=dict)
@@ -377,9 +442,16 @@ class Site:
     mpi_env: List[str] = field(default_factory=list)
     # [paths] scratch (None: the template's candidates only)
     scratch: Optional[str] = None
+    # [paths] scratch_fallback: the directory tried after it ("": none)
+    scratch_fallback: str = DEFAULT_SCRATCH_FALLBACK
+    # [database] arrays: the classes of arrays extraction stores in materials.db (None: every class;
+    # mace.database.arrays)
+    db_arrays: Optional[Tuple[str, ...]] = None
     # [crystal]
     crystal_bin_dir: Optional[str] = None
     crystal_exe: Dict[str, str] = field(default_factory=lambda: {"scf": "Pcrystal", "prop": "Pproperties"})
+    # [crystal] node_features: #SBATCH --constraint= of CRYSTAL jobs (None: no line)
+    node_features: Optional[str] = None
     # [slurm] qos, constraint, extra
     qos: Optional[str] = None
     constraint: Optional[str] = None
@@ -399,6 +471,85 @@ class Site:
     # the [resources] levels whose walltime a project folder set (Site.walltime caps those
     # at the partition's MaxTime, as folder_walltime does)
     folder_wall_levels: set = field(default_factory=set)
+    # [workflow] parent_search: a workflow root may be any folder above with workflow folders
+    # (1.1.6's search; mace.queue.manager.parent_search_enabled, MACE_WORKFLOW_PARENT_SEARCH)
+    workflow_parent_search: bool = False
+    # [properties] dos_temperature_k: the carrier temperature (K) of the DOS-derived properties (None: unset; the
+    # one DOS temperature setting gives 298.15 K; MACE_DOS_TEMPERATURE_K and mace analyze --dos-temperature win)
+    dos_temperature_k: Optional[float] = None
+    # [scheduler] backend: the job scheduler MACE submits to, "auto" or a registered backend's name
+    # (mace.submission.scheduler: for_site; "auto" picks SLURM where it is found, else the local queue except on a
+    # login or gateway node)
+    scheduler: str = "auto"
+    # [scheduler.none] keep_days: how many days the local queue keeps an ended job (None: 7; scheduler/local.py)
+    scheduler_none_keep_days: Optional[int] = None
+    # every key as the settings files write it: table ("scheduler.none") -> key -> {value, source, origin}, the
+    # last file to write a key winning (describe's "tables")
+    written: Dict[str, Dict[str, Dict[str, Any]]] = field(default_factory=dict)
+    # [scheduler.none] cores: the local queue's core limit (None: half this machine's cores; scheduler/local.py)
+    scheduler_none_cores: Optional[int] = None
+    # [scheduler] pbs_variant: the PBS dialect, "auto" (qstat --version tells), "openpbs" (PBS Pro, OpenPBS) or "torque"
+    # (mace.submission.scheduler.pbs)
+    scheduler_pbs_variant: str = "auto"
+    # [slurm] general_accounts: the site's open accounts (none built in), told apart from the user's own when MACE
+    # names or offers an account
+    general_accounts: List[str] = field(default_factory=list)
+    # [slurm] detect_account: read the user's SLURM associations for the offer, the note and the names in summaries
+    # (MACE_ACCOUNT_DETECT=0/1)
+    detect_account: bool = True
+    # [slurm] exclude_group: the nodes of the group-nodes exclusion choice (None: the built-in list where MSU
+    # HPCC's choices apply, mace.utils.node_exclusion.group_nodes; []: no such choice)
+    exclude_group: Optional[List[str]] = None
+    # [slurm] exclude_group_partition: the partition those nodes are checked against ("": the account a job uses)
+    exclude_group_partition: str = ""
+    # [scheduler] pbs_account_directive: the line naming the account on PBS (account: #PBS -A, project: #PBS -P,
+    # group_list: #PBS -W group_list=); [scheduler] pbs_account_default: "" or "env:NAME" (where a PBS account
+    # name comes from when none is set)
+    scheduler_pbs_account_directive: str = "account"
+    scheduler_pbs_account_default: str = ""
+    # the keys a registered code other than CRYSTAL gives meaning to (its site_tables(), CODES §4), as
+    # written: section -> {key: value} (e.g. [qe] and [modules] qe); the code validates them
+    # (its runtime(site)). Its [resources.<code>] and [resources.<code>.<TYPE>] tables are res_raw /
+    # wall_raw levels "<code>" and "<code>.<TYPE>" (code_resources).
+    code_values: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+
+    def code_resources(self, code: str, builtin: Dict[str, Any], calc_type: Optional[str] = None
+                       ) -> Dict[str, Any]:
+        """The job size and walltime of a ``code`` job (a code other than CRYSTAL, whose numbers are
+        its templates'): ``builtin`` (the code's own: ntasks, nodes, cpus_per_task, mem_form, mem,
+        walltime), then [resources], [resources.<TYPE>], [resources.<code>] and
+        [resources.<code>.<TYPE>] (contracts/QE.md Q15), each key from the highest level that sets it;
+        <TYPE> of the code's own level may be a kind of the code's own (MD). For a code with GPUs (``gpus``
+        in ``builtin``) the code's own levels may set ``gpus``; with one or more and neither of those levels
+        setting ``ntasks``, the job has one task per GPU (contracts/LAMMPS.md LK33), whatever [resources] or
+        [resources.<TYPE>] sets for CPU jobs. A walltime nobody set stays below the
+        partition's MaxTime (``walltime_cap``)."""
+        t = base_calc_type(calc_type)
+        own = t or (_base_kind(calc_type) if calc_type else None)
+        mine = [code] + ([f"{code}.{own}"] if own else [])          # the code's own levels
+        levels = [""] + ([t] if t in SCF_TYPES else []) + mine
+        out = dict(builtin)
+        wall_set = ntasks_set = False
+        keys = ("ntasks", "nodes", "cpus_per_task")
+        for level in levels:
+            layer = self.res_raw.get(level, {})
+            # gpus, and the ntasks that cancels one task per GPU, only from the code's own levels (LK33)
+            for k in keys + (("gpus",) if "gpus" in builtin and level in mine else ()):
+                if k in layer:
+                    out[k] = layer[k]
+            ntasks_set = ntasks_set or (level in mine and "ntasks" in layer)
+            if "mem" in layer:
+                out["mem_form"], out["mem"] = "mem", layer["mem"]
+            elif "mem_per_cpu" in layer:
+                out["mem_form"], out["mem"] = "mem_per_cpu", layer["mem_per_cpu"]
+            if level in self.wall_raw:
+                out["walltime"], wall_set = self.wall_raw[level], True
+        if out.get("gpus") and not ntasks_set:
+            out["ntasks"] = out["gpus"]
+        if not wall_set and out.get("walltime") and self.walltime_cap \
+                and walltime_seconds(out["walltime"]) > self.walltime_cap:
+            out["walltime"] = walltime_text(self.walltime_cap)
+        return out
 
     def is_set(self, key: str) -> bool:
         """The value is the user's (site.toml, a group file, the environment)."""
@@ -528,8 +679,9 @@ class Site:
 
 def base_calc_type(name: Optional[str]) -> Optional[str]:
     """'OPT', 'SP', ..., 'CHARGE+POTENTIAL' for a calculation type ('sp2',
-    'BAND3' included), else None."""
-    t = str(name or "").strip().upper().rstrip("0123456789")
+    'BAND3' included), else None. The view of mace.core.calc_types.base_kind
+    limited to the types with a [resources.<TYPE>] table, so TAU and MD give None."""
+    t = _base_kind(name)
     return t if t in RESOURCE_TYPES else None
 
 
@@ -912,6 +1064,12 @@ def load(env: Optional[Dict[str, str]] = None) -> Site:
         _apply_toml(site, data, path, tag)
     _apply_folder(site, env)
     _apply_env(site, env)
+    if site.node_features and site.constraint:
+        # one --constraint per job: which of the two was meant cannot be told
+        raise SiteConfigError(
+            f"[slurm] constraint = {site.constraint!r} ({site.origins.get('constraint', '?')}) and [crystal] "
+            f"node_features = {site.node_features!r} ({site.origins.get('node_features', '?')}) are both set, "
+            "and SLURM takes one --constraint per job: set only one of them; nothing was generated")
     if site.srun_mpi and site.launcher != "srun":
         site.warnings.append(f"[mpi] srun_mpi = \"{site.srun_mpi}\" is ignored: it applies only with "
                              f"[mpi] launcher = \"srun\" (the launcher is {site.launcher})")
@@ -1000,6 +1158,18 @@ def _valid_constraint(value: Any, source: str) -> str:
     return value
 
 
+def _valid_node_features(value: Any, source: str) -> str:
+    if not isinstance(value, str) or not NODE_FEATURES_RE.fullmatch(value):
+        raise _bad(source, 'node feature list (features of letters, digits, _ and - joined by | only, e.g. '
+                           '"amd22|amd24": SLURM refuses a negation with "Invalid feature specification", '
+                           'and &, commas and brackets are not taken)', value)
+    for feature in value.split("|"):
+        if feature in REFUSED_FEATURES:
+            raise SiteConfigError(f"{source} names {feature}, which SLURM refuses (\"{REFUSED_FEATURES[feature]}\"): "
+                                  f"{value!r}; nothing was generated")
+    return value
+
+
 def _valid_extra(value: Any, source: str) -> List[str]:
     items = [value] if isinstance(value, str) else value
     if not isinstance(items, list) or not all(isinstance(i, str) for i in items) or len(items) > MAX_EXTRA:
@@ -1022,7 +1192,7 @@ def _valid_launcher(value: Any, source: str) -> str:
     if value not in LAUNCHERS:
         if isinstance(value, str) and ("{" in value or " " in value):
             raise SiteConfigError(f"{source} is not a valid launcher: {value!r}; custom launchers are planned "
-                                  "for MACE 1.2; use mpirun or srun; nothing was generated")
+                                  "for a later release; use mpirun or srun; nothing was generated")
         raise _bad(source, "launcher (mpirun or srun)", value)
     return value
 
@@ -1106,10 +1276,49 @@ def level_name(level: str) -> str:
     """The table of a [resources] level as site.toml spells it."""
     if not level:
         return "[resources]"
-    return f'[resources."{level}"]' if not re.fullmatch(r"[A-Za-z0-9_-]+", level) else f"[resources.{level}]"
+    # a code's level is "<code>" or "<code>.<TYPE>" ([resources.qe.OPT])
+    return f'[resources."{level}"]' if not re.fullmatch(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?", level) \
+        else f"[resources.{level}]"
 
 
-def _apply_resources(site: Site, table: Dict[str, Any], level: str, src: str, tag: str, origin: str) -> None:
+# the code whose site keys are in KNOWN and whose literal tables (TEMPLATES, ACCOUNT_LINES, ...) these are;
+# every other registered code's keys come from its backend (code_site_tables), its job script lines from its
+# backend's runtime(), default_resources() and job_template() (customize_generator_text's code=)
+TABLES_CODE = "crystal"
+
+
+def code_site_tables() -> Dict[str, set]:
+    """The site keys the registered codes other than ``TABLES_CODE`` give meaning to (each backend's
+    ``site_tables()``, CODES §4), merged. Imports those backends: called only when a site file names a
+    section or key ``KNOWN`` lacks, so a default site file imports none of them."""
+    from mace import codes
+    out: Dict[str, set] = {}
+    for name in codes.names():
+        if name == TABLES_CODE:
+            continue
+        try:
+            tables = codes.get(name).site_tables()
+        except (codes.CodeUnavailable, NotImplementedError):
+            continue
+        for section, keys in tables.items():
+            out.setdefault(section, set()).update(keys)
+    return out
+
+
+def known_keys(section: str, key: Optional[str] = None) -> set:
+    """The keys MACE reads in ``section`` of a site file: ``KNOWN[section]``, plus the registered codes'
+    (``code_site_tables``) when ``section`` (or ``key`` in it) is not in ``KNOWN``. Empty: an unknown
+    section. ``KNOWN`` itself stays the core's and CRYSTAL's."""
+    have = KNOWN.get(section)
+    if have is not None and (key is None or key in have):
+        return set(have)
+    return set(have or ()) | code_site_tables().get(section, set())
+
+
+def _apply_resources(site: Site, table: Dict[str, Any], level: str, src: str, tag: str, origin: str,
+                     gpus: bool = False) -> None:
+    """One [resources] level of a site file; ``gpus``: the level takes ``gpus`` (a level of a code with GPUs,
+    ``code_level_keys``), else that key is left out (the caller warned it as unknown)."""
     name = level_name(level)
     if "auto" in table:
         site.auto_raw[level] = _valid_bool(table["auto"], f"{src}: {name} auto")
@@ -1123,7 +1332,7 @@ def _apply_resources(site: Site, table: Dict[str, Any], level: str, src: str, ta
         raise SiteConfigError(f"{src}: {name} sets mem and mem_per_cpu; set mem or mem_per_cpu, not both; "
                               "nothing was generated")
     raw = site.res_raw.setdefault(level, {})
-    for k in ("ntasks", "nodes", "cpus_per_task"):
+    for k in ("ntasks", "nodes", "cpus_per_task") + (("gpus",) if gpus else ()):
         if k in table:
             raw[k] = _valid_int(table[k], f"{src}: {name} {k}", k)
             site.sources[f"resources.{level + '.' if level else ''}{k}"] = tag
@@ -1138,16 +1347,41 @@ def _apply_resources(site: Site, table: Dict[str, Any], level: str, src: str, ta
             site.sources[key + k], site.origins[key + k] = tag, origin
 
 
+def code_calc_kinds(code: str) -> set:
+    """The calculation kinds ``code`` runs (the supported and experimental ``calc_kinds`` of its capability
+    record): the ``[resources.<code>.<KIND>]`` tables it takes besides ``RESOURCE_TYPES``. Imports the
+    backend: called only when a site file has such a table."""
+    from mace import codes
+    try:
+        kinds = codes.get(code).capabilities.calc_kinds
+    except (codes.UnknownCode, codes.CodeUnavailable):
+        return set()
+    return {k for k, v in kinds.items() if v and v[0] in ("supported", "experimental")}
+
+
+def code_level_keys(code: str) -> Tuple[str, ...]:
+    """The keys of ``code``'s ``[resources.<code>[.<KIND>]]`` tables: a level's, and ``gpus`` for a code that
+    runs on GPUs (its runtime has a GPU device; site_edit._level_keys' rule, so the loader and `mace site set`
+    agree). Imports the backend: called only when a site file has such a table."""
+    from mace import codes
+    try:
+        gpus = codes.get(code).runtime(Site()).gpu_device is not None
+    except (codes.UnknownCode, codes.CodeUnavailable, NotImplementedError):
+        gpus = False
+    return TABLE_KEYS + (("gpus",) if gpus else ())
+
+
 def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.toml") -> None:
     unknown = []
+    claimed: Dict[str, Dict[str, Any]] = {}     # the keys another code gives meaning to (known_keys)
     for section, keys in data.items():
         if section in FOREIGN_TABLES:
             continue
-        if section not in KNOWN or not isinstance(keys, dict):
+        if not isinstance(keys, dict) or not known_keys(section):
             unknown.append(section)
             continue
         for k in keys:
-            if k not in KNOWN[section]:
+            if k not in known_keys(section, k):
                 unknown.append(f"{section}.{k}")
             elif section == "resources" and (k == "properties" or k in RESOURCE_TYPES):
                 if not isinstance(keys[k], dict):
@@ -1156,8 +1390,45 @@ def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.t
                 for kk in keys[k]:
                     if kk not in TABLE_KEYS:
                         unknown.append(f"resources.{k}.{kk}")
+            elif section == "scheduler" and k == "none":
+                # [scheduler.none]: the local queue's sub-table (like [resources.properties])
+                if not isinstance(keys[k], dict):
+                    unknown.append("scheduler.none")
+                    continue
+                for kk in keys[k]:
+                    if kk not in SUB_TABLES["scheduler"]["none"]:
+                        unknown.append(f"scheduler.none.{kk}")
+            elif k not in KNOWN.get(section, ()):
+                if section == "resources":
+                    # [resources.<code>]: the level keys, and [resources.<code>.<TYPE>] tables of them
+                    if not isinstance(keys[k], dict):
+                        unknown.append(f"resources.{k}")
+                        continue
+                    level_keys = code_level_keys(k)
+                    for kk, vv in keys[k].items():
+                        if isinstance(vv, dict) and (kk in RESOURCE_TYPES or kk in code_calc_kinds(k)):
+                            bad = [x for x in vv if x not in level_keys]
+                            unknown.extend(f"resources.{k}.{kk}.{x}" for x in bad)
+                        elif kk not in level_keys:
+                            unknown.append(f"resources.{k}.{kk}")
+                claimed.setdefault(section, {})[k] = keys[k]
     if unknown:
         site.warnings.append(f"{path}: unknown keys ignored: {', '.join(sorted(unknown))}")
+    for section, items in claimed.items():
+        if section == "resources":
+            for code, table in items.items():
+                level_keys = code_level_keys(code)
+                gpus = "gpus" in level_keys
+                _apply_resources(site, {k: v for k, v in table.items() if k in level_keys}, code,
+                                 f"{path}", tag, str(path), gpus=gpus)
+                for kind, sub in table.items():
+                    if isinstance(sub, dict) and (kind in RESOURCE_TYPES or kind in code_calc_kinds(code)):
+                        _apply_resources(site, {k: v for k, v in sub.items() if k in level_keys},
+                                         f"{code}.{kind}", f"{path}", tag, str(path), gpus=gpus)
+            continue
+        site.code_values.setdefault(section, {}).update(items)
+        for k in items:
+            site.sources[f"{section}.{k}"], site.origins[f"{section}.{k}"] = tag, str(path)
 
     def table(name):
         return data.get(name) if isinstance(data.get(name), dict) else {}
@@ -1166,9 +1437,33 @@ def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.t
     origin = str(path)
     if "account" in slurm:
         v = slurm["account"]
-        if not isinstance(v, str) or not ACCOUNT_RE.fullmatch(v):
-            raise _bad(f"{src}: [slurm] account", "account (letters, digits, . _ - only)", v)
-        _set(site, "account", v, tag, origin)
+        if not isinstance(v, str) or (v and not ACCOUNT_RE.fullmatch(v)):
+            raise _bad(f"{src}: [slurm] account", "account (letters, digits, . _ - only; \"\" = no account line)", v)
+        # "": no account line, the user's own choice (SLURM charges the default account)
+        _set(site, "account", v or None, tag, origin)
+    if "general_accounts" in slurm:
+        v = slurm["general_accounts"]
+        if not isinstance(v, list) or not all(isinstance(a, str) and ACCOUNT_RE.fullmatch(a) for a in v) \
+                or len(v) > MAX_LIST:
+            raise _bad(f"{src}: [slurm] general_accounts", "list of account names (letters, digits, . _ - only; "
+                       f"at most {MAX_LIST}; [] = none)", v)
+        _set(site, "general_accounts", list(v), tag, origin)
+    if "detect_account" in slurm:
+        _set(site, "detect_account", _valid_bool(slurm["detect_account"], f"{src}: [slurm] detect_account"),
+             tag, origin)
+    if "exclude_group" in slurm:
+        v = slurm["exclude_group"]
+        if not isinstance(v, list) or not all(isinstance(n, str) and NODE_NAME_RE.fullmatch(n) for n in v) \
+                or len(v) > MAX_LIST:
+            raise _bad(f"{src}: [slurm] exclude_group", "list of node names (letters, digits, . _ -, starting "
+                       f"with a letter or digit; at most {MAX_LIST}; [] = no group-nodes choice)", v)
+        _set(site, "exclude_group", list(v), tag, origin)
+    if "exclude_group_partition" in slurm:
+        v = slurm["exclude_group_partition"]
+        if not isinstance(v, str) or (v and not ACCOUNT_RE.fullmatch(v)):
+            raise _bad(f"{src}: [slurm] exclude_group_partition", "partition (letters, digits, . _ - only; \"\" = "
+                       "the account a job uses)", v)
+        _set(site, "exclude_group_partition", v, tag, origin)
     if "partition" in slurm:
         v = slurm["partition"]
         if not isinstance(v, str) or (v and not PARTITION_RE.fullmatch(v)):
@@ -1225,6 +1520,11 @@ def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.t
         _set(site, "queue_followup_share", float(v), tag, origin)
     if "sentinel" in queue:
         _set(site, "queue_sentinel", _valid_bool(queue["sentinel"], f"{src}: [queue] sentinel"), tag, origin)
+    if "accounting_max_age_days" in queue:
+        v = queue["accounting_max_age_days"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < float(v) <= 3650:
+            raise _bad(f"{src}: [queue] accounting_max_age_days", "number of days above 0 (at most 3650)", v)
+        _set(site, "queue_accounting_max_age_days", float(v), tag, origin)
     for key in ("gateway_message", "module_message"):
         if key in local:
             _set(site, key, _check_message(local[key], f"{src}: [local_run] {key}"), tag, origin)
@@ -1244,10 +1544,37 @@ def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.t
         _set(site, "srun_mpi", _valid_srun_mpi(mpi["srun_mpi"], f"{src}: [mpi] srun_mpi"), tag, origin)
     if "env" in mpi:
         _set(site, "mpi_env", _valid_env(mpi["env"], f"{src}: [mpi] env"), tag, origin)
+    props = table("properties")
+    if "dos_temperature_k" in props:
+        v = props["dos_temperature_k"]
+        try:            # a number, or its text (mace site set properties.dos_temperature_k 350 writes "350")
+            kelvin = None if isinstance(v, bool) else float(v)
+        except (TypeError, ValueError):
+            kelvin = None
+        if kelvin is None or not 0 < kelvin < float("inf"):        # NaN fails the comparison too
+            raise SiteConfigError(f"{src}: [properties] dos_temperature_k must be a positive number of kelvin, "
+                                  f"not {v!r}")
+        _set(site, "dos_temperature_k", kelvin, tag, origin)
     paths = table("paths")
     if "scratch" in paths:
         v = paths["scratch"]
         _set(site, "scratch", _valid_scratch(v, f"{src}: [paths] scratch") if v != "" else None, tag, origin)
+    if "scratch_fallback" in paths:
+        v = paths["scratch_fallback"]
+        _set(site, "scratch_fallback", _valid_scratch(v, f"{src}: [paths] scratch_fallback") if v != "" else "",
+             tag, origin)
+    database = table("database")
+    if "arrays" in database:
+        # the fifteen classes of mace.database.arrays.CLASSES (a test keeps them equal; not imported here)
+        classes = ("band", "dos", "f25", "coop", "map", "xfac", "geometry", "opt_history", "transport", "phonon", "modes", "spectra", "scf",
+                   "cube", "trajectory")
+        v = names = database["arrays"]
+        if isinstance(v, str):          # "all", "none" or "band,dos" (mace site set database.arrays band,dos)
+            names = list(classes) if v.strip().lower() == "all" else [
+                x.strip() for x in v.split(",") if x.strip() and x.strip().lower() != "none"]
+        if not isinstance(names, list) or not all(isinstance(x, str) and x in classes for x in names):
+            raise _bad(f"{src}: [database] arrays", "list of " + ", ".join(classes) + ' (or "all", "none")', v)
+        _set(site, "db_arrays", tuple(c for c in classes if c in names), tag, origin)
     crys = table("crystal")
     if "bin_dir" in crys:
         v = crys["bin_dir"]
@@ -1257,6 +1584,10 @@ def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.t
         if key in crys:
             site.crystal_exe[kind] = _valid_exe(crys[key], f"{src}: [crystal] {key}")
             site.sources[f"crystal_exe.{kind}"], site.origins[f"crystal_exe.{kind}"] = tag, origin
+    if "node_features" in crys:
+        v = crys["node_features"]
+        _set(site, "node_features", _valid_node_features(v, f"{src}: [crystal] node_features") if v != "" else None,
+             tag, origin)
     folders = table("folders")
     if "allow" in folders:
         v = folders["allow"]
@@ -1279,6 +1610,60 @@ def _apply_toml(site: Site, data: Dict[str, Any], path: Path, tag: str = "site.t
             raise _bad(f"{src}: [folders] max_walltime", 'walltime (D-HH:MM:SS, D-HH or HH:MM:SS, e.g. '
                                                         '"2-00:00:00")', v)
         _set(site, "folder_max_walltime", secs, tag, origin)
+    workflow = table("workflow")
+    if "parent_search" in workflow:
+        _set(site, "workflow_parent_search",
+             _valid_bool(workflow["parent_search"], f"{src}: [workflow] parent_search"), tag, origin)
+    sched = table("scheduler")
+    if "backend" in sched:
+        from mace.submission import scheduler
+        v = sched["backend"]
+        if not isinstance(v, str) or v not in scheduler.choices():
+            raise _bad(f"{src}: [scheduler] backend", "scheduler backend (" + ", ".join(scheduler.choices()) + ")", v)
+        _set(site, "scheduler", v, tag, origin)
+    if "pbs_variant" in sched:
+        from mace.submission.scheduler.pbs import CHOICES as PBS_CHOICES
+        v = sched["pbs_variant"]
+        if not isinstance(v, str) or v not in PBS_CHOICES:
+            raise _bad(f"{src}: [scheduler] pbs_variant", "PBS variant (" + ", ".join(PBS_CHOICES) + ")", v)
+        _set(site, "scheduler_pbs_variant", v, tag, origin)
+    if "pbs_account_directive" in sched:
+        v = sched["pbs_account_directive"]
+        if not isinstance(v, str) or v not in PBS_ACCOUNT_DIRECTIVES:
+            raise _bad(f"{src}: [scheduler] pbs_account_directive", "PBS account line ("
+                       + ", ".join(PBS_ACCOUNT_DIRECTIVES) + ")", v)
+        _set(site, "scheduler_pbs_account_directive", v, tag, origin)
+    if "pbs_account_default" in sched:
+        v = sched["pbs_account_default"]
+        if not isinstance(v, str) or (v and not (v.startswith("env:") and ENV_NAME_RE.fullmatch(v[4:]))):
+            raise _bad(f"{src}: [scheduler] pbs_account_default", "PBS account source (\"\" = none, or "
+                       "\"env:NAME\" with NAME a variable name)", v)
+        _set(site, "scheduler_pbs_account_default", v, tag, origin)
+    none_t = sched.get("none") if isinstance(sched.get("none"), dict) else {}
+    if "cores" in none_t:
+        v = none_t["cores"]
+        if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+            raise _bad(f"{src}: [scheduler.none] cores", "number of cores (1 or more)", v)
+        _set(site, "scheduler_none_cores", v, tag, origin)
+    if "keep_days" in none_t:
+        v = none_t["keep_days"]
+        if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+            raise _bad(f"{src}: [scheduler.none] keep_days", "number of days (1 or more)", v)
+        _set(site, "scheduler_none_keep_days", v, tag, origin)
+    # every key as this file writes it, by table (describe's "tables"; a later file's key wins)
+    for section, keys in data.items():
+        if section in FOREIGN_TABLES or not isinstance(keys, dict):
+            continue
+        for k, v in keys.items():
+            items = [(f"{section}.{k}", kk, vv) for kk, vv in v.items()] if isinstance(v, dict) else [(section, k, v)]
+            for name, key, value in items:
+                if not isinstance(value, dict):
+                    site.written.setdefault(name, {})[key] = {"value": value, "source": tag, "origin": origin}
+
+
+# the sub-tables of a KNOWN section that describe lists with their keys ([scheduler.none] always; the
+# [resources] levels, each with TABLE_KEYS, when a file writes one)
+SUB_TABLES = {"scheduler": {"none": ("cores", "keep_days")}}
 
 
 FOLDER_ALLOWABLE = ("ntasks", "walltime", "partition")
@@ -1380,6 +1765,24 @@ def _apply_folder(site: Site, env: Dict[str, str]) -> None:
 ENV_RESOURCES = (("MACE_SLURM_NTASKS", "ntasks"), ("MACE_SLURM_NODES", "nodes"),
                  ("MACE_SLURM_CPUS_PER_TASK", "cpus_per_task"), ("MACE_SLURM_MEM_PER_CPU", "mem_per_cpu"),
                  ("MACE_SLURM_MEM", "mem"))
+# a workflow step's resources (workflow/spec.py RESOURCE_KEYS) as the variables this layer reads, for another code's
+# step (F456-164): its walltime and node exclusion go as mace submit's own options; the only names submit_code_inputs
+# takes from its caller (an allow-list: a plan sets nothing else in a submission's environment)
+STEP_ENV = (("ntasks", "MACE_SLURM_NTASKS"), ("memory", "MACE_SLURM_MEM"), ("memory_per_cpu", "MACE_SLURM_MEM_PER_CPU"),
+            ("partition", "MACE_SLURM_PARTITION"), ("constraint", "MACE_SLURM_CONSTRAINT"),
+            ("account", "MACE_SLURM_ACCOUNT"))
+STEP_ENV_NAMES = frozenset(name for _, name in STEP_ENV)
+
+
+def step_env(resources: Dict[str, Any]) -> Dict[str, str]:
+    """The ``MACE_SLURM_*`` values of a workflow step's ``resources`` (``STEP_ENV``), each checked where the
+    environment layer reads it (``_apply_env``), as for ``MACE_SLURM_*`` set by hand."""
+    return {name: str(resources[key]) for key, name in STEP_ENV if resources.get(key) not in (None, "")}
+
+
+def allowed_step_env(given: Optional[Dict[str, str]]) -> Dict[str, str]:
+    """``given`` without any name outside ``STEP_ENV_NAMES``."""
+    return {k: str(v) for k, v in (given or {}).items() if k in STEP_ENV_NAMES}
 
 
 def _apply_env(site: Site, env: Dict[str, str]) -> None:
@@ -1387,6 +1790,11 @@ def _apply_env(site: Site, env: Dict[str, str]) -> None:
     def get(name):
         v = env.get(name)
         return v if v is not None and v != "" else None
+    det = get("MACE_ACCOUNT_DETECT")
+    if det is not None:
+        if det.strip() not in ("0", "1"):
+            raise SiteConfigError(f"MACE_ACCOUNT_DETECT is not 0 or 1: {det!r}; nothing was generated")
+        _set(site, "detect_account", det.strip() == "1", "env MACE_ACCOUNT_DETECT", "MACE_ACCOUNT_DETECT")
     acct = get("MACE_SLURM_ACCOUNT")
     if acct is not None:
         if not ACCOUNT_RE.fullmatch(acct):
@@ -1411,6 +1819,7 @@ def _apply_env(site: Site, env: Dict[str, str]) -> None:
             site.pin = mods
     simple = (("MACE_SLURM_QOS", "qos", _valid_qos), ("MACE_SLURM_CONSTRAINT", "constraint", _valid_constraint),
               ("MACE_MPI_LAUNCHER", "launcher", _valid_launcher), ("MACE_SCRATCH_BASE", "scratch", _valid_scratch),
+              ("MACE_SCRATCH_FALLBACK", "scratch_fallback", _valid_scratch),
               ("MACE_CRYSTAL_BIN_DIR", "crystal_bin_dir", _valid_bin_dir),
               ("MACE_MODULE_PURGE", "module_purge", _valid_bool))
     for name, key, check in simple:
@@ -1497,11 +1906,15 @@ def overlay_resources(resources: Dict[str, Any], site: "Site", kind: str,
 def memory_line(line: str, resources: Dict[str, Any]) -> Optional[str]:
     """The memory directive an editor writes for a template line that holds
     either memory form: the form ``resources`` carries when the site chose one
-    (``mem_form``), else None (the editor's own rule: the line's form)."""
+    (``mem_form``), else the one memory key it holds (``memory`` or
+    ``memory_per_cpu``: a plan without ``mem_form``, older or edited by hand),
+    else None (both or neither: the editor's own rule, the line's form)."""
     s = line.rstrip()
     if not (s.startswith("echo '#SBATCH --mem=") or s.startswith("echo '#SBATCH --mem-per-cpu=")):
         return None
     form = resources.get("mem_form")
+    if form is None and bool(resources.get("memory")) != bool(resources.get("memory_per_cpu")):
+        form = "mem" if resources.get("memory") else "mem_per_cpu"
     if form == "mem" and resources.get("memory"):
         return f"echo '#SBATCH --mem={resources['memory']}' >> $1.sh"
     if form == "mem_per_cpu" and resources.get("memory_per_cpu"):
@@ -1536,7 +1949,11 @@ class Resolution:
 _MEMO: Dict[str, Resolution] = {}
 
 
-def _hostname() -> str:
+def _hostname(env: Optional[Dict[str, str]] = None) -> str:
+    """This host's short name for notices; MACE_HOSTNAME replaces it, as in host_names()."""
+    env = os.environ if env is None else env
+    if (env.get("MACE_HOSTNAME") or "").strip():
+        return host_names(env)[0]
     return socket.gethostname().split(".")[0] or "this host"
 
 
@@ -1581,12 +1998,45 @@ NO_ACCOUNT_TEXT = ("no account line (SLURM's default account); set yours with MA
                    "or site.toml")
 
 
-def keeps_builtin_account(env: Optional[Dict[str, str]] = None) -> bool:
-    """Where membership of a built-in (MSU HPCC) account cannot be checked,
-    it is still written: on MSU HPCC, and on a host with no SLURM at all (a
-    workstation, CI: its scripts are MSU HPCC's). Any other host with SLURM
-    gets no account line (SLURM's default account)."""
-    return msu_hpcc(env) or not any(slurm_here(t, env) for t in SLURM_CLIENTS)
+# a PBS site: no account line unless one is set (OpenPBS qsub(1B) gives -A no default; Torque's -A is "an undefined
+# string"; each site supplies its own default or requires the line: ALCF's qsub refuses a job without one)
+PBS_NO_ACCOUNT_NOTE = ("MACE: no account line in PBS job scripts ({why}the site's default applies; a site that "
+                       "requires one refuses the job at qsub). To name one: mace site set slurm.account <name>, or "
+                       "MACE_SLURM_ACCOUNT; scheduler.pbs_account_directive chooses the line.")
+# a SLURM user with several accounts and none chosen (brief section 8.3): printed once per command where nobody is
+# asked; {accounts} the user's accounts, {default} " (<the SLURM default>)" or ""
+NOTE_SEVERAL = ("MACE: you have several SLURM accounts here ({accounts}) and have not chosen one, so job scripts "
+                "carry no #SBATCH -A and SLURM charges your default account{default}. Choose once: mace site set "
+                "slurm.account <name> (or answer the question mace submit asks in a terminal, or in the GUI's "
+                "Submit dialog).")
+# the account record's section in site_detected.json (mace/codes/versions.py), keyed "<ClusterName>/<login>"
+ACCOUNTS_SECTION = "accounts"
+NOT_DETERMINED = "not determined yet: mace site check"
+# the #PBS option each [scheduler] pbs_account_directive writes (qsub(1B) -A, -P, -W group_list=)
+PBS_ACCOUNT_OPTIONS = {"account": "-A ", "project": "-P ", "group_list": "-W group_list="}
+
+
+def pbs_site(site: "Site", env: Optional[Dict[str, str]] = None) -> bool:
+    """``site``'s job scripts are PBS's (the backend scheduler.render_backend gives it, with ``env``'s PATH for
+    auto); a backend that cannot be named here reads as not PBS."""
+    return _backend_name(site, dict(os.environ if env is None else env)) == "pbs"
+
+
+def pbs_default_account(site: "Site", env: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str]:
+    """(the account [scheduler] pbs_account_default = "env:NAME" gives, "") when NAME holds one here, else (None,
+    the words for the note: "$NAME is not set here; " or ""). The variable is read when the script is written (a
+    #PBS line is not expanded by the shell). Raises SiteConfigError for a value that is not an account name."""
+    spec = getattr(site, "scheduler_pbs_account_default", "") or ""
+    if not spec.startswith("env:"):
+        return None, ""
+    var = spec[len("env:"):]
+    value = (os.environ if env is None else env).get(var, "")
+    if not value:
+        return None, f"${var} is not set here; "
+    if not ACCOUNT_RE.fullmatch(value):
+        raise SiteConfigError(f'[scheduler] pbs_account_default = "{spec}": ${var} = {value!r} is not an account '
+                              "name (letters, digits, '.', '_', '-', at most 64)")
+    return value, ""
 
 
 def msu_choices(env: Optional[Dict[str, str]] = None) -> bool:
@@ -1666,6 +2116,498 @@ def slurm_associations(env: Optional[Dict[str, str]] = None, refresh: bool = Fal
     return out
 
 
+def in_job(env: Optional[Dict[str, str]] = None) -> bool:
+    """Inside a running batch job (SLURM_JOB_ID or PBS_JOBID set): nothing is asked or recorded there."""
+    env = os.environ if env is None else env
+    return bool(env.get("SLURM_JOB_ID") or env.get("PBS_JOBID"))
+
+
+def slurm_cluster_name(env: Optional[Dict[str, str]] = None) -> str:
+    """``ClusterName`` from ``scontrol show config`` (cached a day), else the domain of this host, else "local":
+    the rule of mace.cluster.query.cluster_name, read here with ``env``'s PATH (the record's key)."""
+    import shutil
+    env = dict(os.environ if env is None else env)
+    exe = shutil.which("scontrol", path=env.get("PATH"))
+    key = json.dumps(["SLURM-cluster", exe or ""])
+    if key in _SLURM_MEMO:
+        return _SLURM_MEMO[key]
+    hit = _slurm_cached(key, env)
+    name = hit.get("cluster") if hit else None
+    if not name and exe:
+        r = _slurm_run([exe, "show", "config"], env)
+        for line in (r.stdout if r is not None and r.returncode == 0 else "").splitlines():
+            if line.strip().lower().startswith("clustername") and "=" in line:
+                name = line.split("=", 1)[1].strip() or None
+                break
+        if name and ACCOUNT_RE.fullmatch(name):
+            envmodules.cache_put(key, {"cluster": name, "name": "SLURM"}, env)
+        else:
+            name = None
+    if not name:
+        fq = host_names(env)[1]
+        name = fq.split(".", 1)[1] if "." in fq else "local"
+    _SLURM_MEMO[key] = name
+    return name
+
+
+def account_record_key(env: Optional[Dict[str, str]] = None) -> str:
+    """The account record's key: ``<ClusterName>/<login>`` (at MSU one home serves the gateway and every
+    development node, so the host cannot key it; CRT M4)."""
+    env = dict(os.environ if env is None else env)
+    return f"{slurm_cluster_name(env)}/{_user(env) or 'unknown'}"
+
+
+def _slurm_version(env: Dict[str, str]) -> Optional[str]:
+    """SLURM's version from ``sacctmgr --version`` (sacctmgr(1): "-V, --version Display version number."), or
+    None."""
+    import shutil
+    exe = shutil.which("sacctmgr", path=env.get("PATH"))
+    r = _slurm_run([exe, "--version"], env) if exe else None
+    found = re.findall(r"\b\d+(?:\.\d+)+\b", r.stdout) if r is not None and r.returncode == 0 else []
+    return found[-1] if found else None
+
+
+def detect_accounts(env: Optional[Dict[str, str]] = None, refresh: bool = False, version: bool = True) -> Dict[str, Any]:
+    """This user's SLURM accounts as the record keeps them: {accounts, default, readable, detected_at, command,
+    slurm}. sacctmgr(1) (slurm.schedmd.com/sacctmgr.html, read 2026-11-19): ``show assoc user=<login>
+    format=account`` lists the user's associations, ``show user <login> format=defaultaccount`` the
+    DefaultAccount ("the default account name to be used for a job if none is specified at submission time");
+    ``-n`` prints no header and ``-P`` delimits by '|' without one at the end (slurm_associations). sshare is not
+    used. ``readable`` is false when nothing can be read (no sacctmgr, no accounting, no association for the user)."""
+    env = dict(os.environ if env is None else env)
+    assoc = slurm_associations(env, refresh=refresh)
+    return {"accounts": list(assoc["accounts"]) if assoc else [], "default": assoc.get("default") if assoc else None,
+            "readable": assoc is not None,
+            "detected_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "command": "sacctmgr", "slurm": _slurm_version(env) if version else None}
+
+
+def _backend_name(site: "Site", env: Dict[str, str]) -> Optional[str]:
+    """The scheduler backend ``site``'s job scripts are written for here (scheduler.render_backend's choice), or
+    None when it cannot be named."""
+    from mace.submission import scheduler
+    name = getattr(site, "scheduler", scheduler.AUTO) or scheduler.AUTO
+    try:
+        backend = scheduler.for_site(site, env) if name == scheduler.AUTO else scheduler.get(name)
+    except (scheduler.SchedulerUnavailable, KeyError):
+        return None
+    return backend.name
+
+
+def account_detection_applies(site: "Site", env: Optional[Dict[str, str]] = None) -> bool:
+    """Accounts are detected for ``site`` here: [slurm] detect_account (MACE_ACCOUNT_DETECT) is on, SLURM is on
+    this host and is the backend in use. PBS keeps no record a user can read, Torque alone none (RESEARCH section
+    1; Torque with Moab is not read): nothing is detected there, nor for the local queue or on a workstation."""
+    env = dict(os.environ if env is None else env)
+    return bool(getattr(site, "detect_account", True)) and any(slurm_here(t, env) for t in SLURM_CLIENTS) \
+        and _backend_name(site, env) == "slurm"
+
+
+def scheduler_words(site: "Site", backend: Optional[str]) -> str:
+    """The scheduler in use as mace site and mace queue status name it: "SLURM", "PBS" (with the variant when
+    [scheduler] pbs_variant names one), "MACE's local queue: the jobs run on this machine", or "not found here"."""
+    from mace.submission.scheduler.pbs import LABELS
+    variant = LABELS.get(getattr(site, "scheduler_pbs_variant", "auto"))
+    return {"slurm": "SLURM", "pbs": f"PBS ({variant})" if variant else "PBS",
+            "none": "MACE's local queue: the jobs run on this machine"}.get(backend or "", "not found here")
+
+
+def slurm_in_use(site: Optional["Site"] = None, env: Optional[Dict[str, str]] = None) -> bool:
+    """SLURM is the scheduler backend in use here: False where [scheduler] backend (or auto's pick) is PBS or
+    MACE's local queue, so MACE runs no SLURM command and names no SLURM limit there (FIX-P456h decision 1);
+    True for SLURM and where the backend cannot be named (today's reads)."""
+    env = dict(os.environ if env is None else env)
+    if site is None:
+        try:
+            site = load(env)
+        except SiteConfigError:
+            site = Site()
+    return _backend_name(site, env) in ("slurm", None)
+
+
+def stored_accounts(env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """This cluster's and user's entry of the account record, or None."""
+    from mace.codes import versions
+    env = dict(os.environ if env is None else env)
+    part = versions.stored(env).get(ACCOUNTS_SECTION)
+    entry = part.get(account_record_key(env)) if isinstance(part, dict) else None
+    return dict(entry) if isinstance(entry, dict) and isinstance(entry.get("accounts"), list) else None
+
+
+def _entry_age_s(entry: Dict[str, Any]) -> float:
+    try:
+        when = datetime.datetime.fromisoformat(str(entry.get("detected_at", "")))
+        return time.time() - when.timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return float("inf")
+
+
+def update_account_record(site: "Site", env: Optional[Dict[str, str]] = None,
+                          force: bool = False) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """(the entry before, the entry now) after the writers' rule (round 133; brief section 8.2): ``mace site check``
+    (``force``: every run) and a submit route (when the entry is missing or older than a day) detect and store;
+    never inside a job, never where detection does not apply ((None, None)). The record is the one file
+    site_detected.json; ``MACE_SITE_CONFIG=none`` stores nothing (the entry now is this process's)."""
+    from mace.codes import versions
+    env = dict(os.environ if env is None else env)
+    if in_job(env) or not account_detection_applies(site, env):
+        return None, None
+    old = stored_accounts(env)
+    if not force and old is not None and _entry_age_s(old) < SLURM_CACHE_TTL_S:
+        return old, old
+    new = detect_accounts(env, refresh=force)
+    versions.store_section(ACCOUNTS_SECTION, account_record_key(env), new, env)
+    return old, new
+
+
+def account_entry(site: "Site", env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """What the readers (resolve, mace site, previews, MCP, the GUI) use: the stored entry with ``stored`` True,
+    else slurm_associations' answer (its own one-day cache) with ``stored`` False ("not determined yet: mace site
+    check"); None where detection does not apply. Readers never write the record (CRT M3)."""
+    env = dict(os.environ if env is None else env)
+    if not account_detection_applies(site, env):
+        return None
+    entry = stored_accounts(env)
+    if entry is not None:
+        return {**entry, "stored": True}
+    return {**detect_accounts(env, version=False), "stored": False}
+
+
+def account_source_words(entry: Optional[Dict[str, Any]]) -> str:
+    """Where the named SLURM default comes from: "detected <date>; mace site check updates it", or
+    "not determined yet: mace site check"."""
+    if not entry:
+        return ""
+    if not entry.get("stored"):
+        return NOT_DETERMINED
+    return f"detected {str(entry.get('detected_at', ''))[:10]}; mace site check updates it"
+
+
+# Ask once and remember (brief section 9): where a SLURM user has several accounts and none is chosen, a terminal
+# route asks once; the answer is the user's own [slurm] account (site_edit, as `mace site set` writes it)
+ASK_HEAD = "MACE: you have more than one SLURM account here. Which should your job scripts name?"
+ASK_NONE = "no account line (SLURM charges your default account)"
+ASK_SAVED = ('Saved in {path} ([slurm] account = "{value}"). '
+             "Change it with: mace site set slurm.account <name>")
+ASK_REMEMBER = "Remember this for every job here? [Y/n]: "
+
+
+def proposal(accounts: List[str], default: Optional[str], general: List[str]) -> Optional[str]:
+    """The account preselected when MACE asks (brief section 13 Q1, reading (b)): the one account of the user's
+    beyond the site's open ones ([slurm] general_accounts) when the SLURM default is open and exactly one account
+    is not; the SLURM default in every other case (the first account when no default was read)."""
+    if not accounts:
+        return None
+    beyond = [a for a in accounts if a not in general]
+    if general and default in general and len(beyond) == 1:
+        return beyond[0]
+    return default if default in accounts else accounts[0]
+
+
+def _writable(path: Optional[Path]) -> bool:
+    """The site file can be written: it exists and is writable, or its nearest existing folder is."""
+    if path is None:
+        return False
+    try:
+        if path.exists():
+            return os.access(path, os.W_OK)
+        q = path.parent
+        while not q.exists() and q != q.parent:
+            q = q.parent
+        return os.access(q, os.W_OK)
+    except OSError:
+        return False
+
+
+def account_choice(site: "Site", env: Optional[Dict[str, str]] = None,
+                   status: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The accounts a user can choose from here, for every route that offers them (the terminal question, the
+    -i and planner Account answers, Settings › Advanced, the Submit dialog): {accounts: [{name, default, open}]
+    (the proposal first, then the others sorted), proposal, none (the last choice's words), path (the site file
+    the answer goes to), ask}. ``ask`` is the rule of brief section 9: nothing set (resolve_account's "several":
+    SLURM, detection on, accounting read, more than one account), not inside a job, and a site file that can be
+    written (MACE_SITE_CONFIG=none: nothing to remember). None where no list is known (no SLURM, PBS, detection
+    off, accounting unreadable). ``status``: resolve_account's, when the caller has it."""
+    env = dict(os.environ if env is None else env)
+    if pbs_site(site, env):
+        return None
+    entry = account_entry(site, env)
+    if not entry or not entry.get("readable") or not entry.get("accounts"):
+        return None
+    names = sorted(set(entry["accounts"]))
+    default, general = entry.get("default"), list(getattr(site, "general_accounts", []) or [])
+    first = proposal(names, default, general)
+    names = [first] + [a for a in names if a != first]
+    if status is None:
+        status = resolve_account(site, env)[1]
+    path = config_path(env)
+    return {"accounts": [{"name": a, "default": a == default, "open": a in general} for a in names],
+            "proposal": first, "none": ASK_NONE, "path": str(path) if path else None,
+            "ask": status == "several" and not in_job(env) and _writable(path)}
+
+
+def _terminal() -> bool:
+    """stdin and stdout are terminals (a person can answer)."""
+    try:
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
+def account_question(site: "Site", env: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """account_choice when MACE asks here: its ``ask`` holds, stdin and stdout are terminals and this is no CI run
+    (CI set); else None (no prompt: the route prints NOTE_SEVERAL as before)."""
+    env = dict(os.environ if env is None else env)
+    if not _terminal() or (env.get("CI") or "").strip().lower() not in ("", "0", "false"):
+        return None
+    try:
+        choice = account_choice(site, env)
+    except SiteConfigError:
+        return None
+    return choice if choice and choice["ask"] else None
+
+
+def _shown_path(path: Optional[str], env: Dict[str, str]) -> str:
+    home = env.get("HOME") or ""
+    if path and home and (path == home or path.startswith(home.rstrip("/") + "/")):
+        return "~" + path[len(home.rstrip("/")):]
+    return path or "site.toml"
+
+
+def remember_account(value: str, env: Optional[Dict[str, str]] = None, out=print) -> bool:
+    """``value`` ("" = no account line) stored as the user's [slurm] account, through the editor `mace site set`
+    uses; the Saved line said. False (and why) when it cannot be written."""
+    from mace.submission import site_edit
+    env = dict(os.environ if env is None else env)
+    try:
+        path, lines = site_edit.edit("slurm.account", value, env=env)
+    except (site_edit.EditError, SiteConfigError, OSError) as exc:
+        out(f"MACE: the account was not saved: {exc}")
+        return False
+    for line in lines:
+        if line.startswith("Created "):
+            out(line)
+    out(ASK_SAVED.format(path=_shown_path(str(path), env), value=value))
+    return True
+
+
+def _choice_rows(choice: Dict[str, Any], indent: str) -> List[str]:
+    width = max(12, max(len(a["name"]) for a in choice["accounts"]) + 1)
+    rows = []
+    for i, a in enumerate(choice["accounts"], 1):
+        tags = [t for t, on in (("your SLURM default", a["default"]), ("open", a["open"])) if on]
+        rows.append(f"{indent}{i}) {a['name'].ljust(width)} ({', '.join(tags)})" if tags else f"{indent}{i}) {a['name']}")
+    return rows
+
+
+def ask_account(site: "Site", env: Optional[Dict[str, str]] = None, inp=None, out=print) -> Optional[str]:
+    """The terminal question of brief section 9 (``mace submit`` without -i), asked only where account_question
+    says so: the accounts, the proposal preselected (Enter), the last choice no account line. The answer is
+    stored (remember_account) and returned ("" = no line); None when nothing was asked or stored (end of input,
+    three answers that are no choice: the route then says NOTE_SEVERAL)."""
+    env = dict(os.environ if env is None else env)
+    inp = inp or input
+    choice = account_question(site, env)
+    if choice is None:
+        return None
+    names = [a["name"] for a in choice["accounts"]]
+    n = len(names) + 1
+    out(ASK_HEAD)
+    for row in _choice_rows(choice, "  "):
+        out(row)
+    out(f"  {n}) {ASK_NONE}")
+    for _ in range(3):
+        try:
+            answer = inp("Account [1]: ").strip()
+        except EOFError:
+            out("")
+            return None
+        if not answer:
+            value = names[0]
+        elif answer.isdigit() and 1 <= int(answer) <= n:
+            value = names[int(answer) - 1] if int(answer) < n else ""
+        elif answer in names:
+            value = answer
+        else:
+            out(f"Answer a number from 1 to {n}, or one of: {', '.join(names)}.")
+            continue
+        return value if remember_account(value, env, out) else None
+    return None
+
+
+# Notes about the account line that are true only of a script without one (resolve's "several" and PBS's "not
+# written"): said per job script by say_script_account. A script that already names an account (a hand-written or
+# edited <job>.sh, a 1.1.4-1.1.6 workflow copy's line) is used as written, as 1.1.6 did (brief section 8.5,
+# "Corrected 2026-11-20"); MACE says so in one line and never that it has none.
+DEFERRED_ACCOUNT_STATUS = ("several", "not written")
+_PENDING_ACCOUNT_NOTE: List[Any] = []
+# accounts MACE itself put into job scripts in this process (an -i answer, a plan's account through
+# set_account_line): a script naming one of them is MACE's own, not "its own"
+_CHOSEN_ACCOUNTS: set = set()
+OWN_ACCOUNT_TEXT = "MACE: {script} keeps the account line already in it or in its copy, {account}: used as written{setting}."
+OWN_ACCOUNT_SETTING = "; [slurm] account ({setting}) does not replace a line that is already there"
+# The account line of MACE's own 1.1.4-1.1.6 templates, by its exact form (no name in the product):
+# submitcrystal23.sh "echo '#SBATCH -A <name> # or general' >> $1.sh " (v1.1.4:12, v1.1.5:20, v1.1.6:20) and
+# submit_prop.sh "echo '#SBATCH -A <name>' >> $1.sh" (v1.1.4:13, v1.1.5:21, v1.1.6:21). A copy of either in a
+# 1.1.x workflow's workflow_scripts/ is MACE's line, not the user's: legacy_copy_account resolves it now. MACE 1.2.0
+# writes a plan's account into its own copies in the second form too (set_account_line), so the rule applies only to
+# a copy without ACCOUNT_MARKER whose plan records no account (every 1.1.x plan of a member: 1.1.x kept the built-in
+# account implicit).
+TEMPLATE_11X_ACCOUNT_RE = re.compile(r"^echo '#SBATCH -A [A-Za-z0-9._-]{1,64}( # or general)?' >> \$1\.sh *$")
+LEGACY_UNKNOWN_TEXT = ("MACE: {script} holds the account line of MACE 1.1.x's own template, which is MACE's and not "
+                       "yours; no account is set and your SLURM default account cannot be read here, so this step's "
+                       "job script carries no #SBATCH -A and SLURM charges your default account (to name one: mace "
+                       "site set slurm.account <name>).")
+
+
+def legacy_account(site: "Site", env: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str]:
+    """(account or None for no line, how) for a step of a workflow whose plan records no account (1.1.x), round 206
+    "25 a1": the account set (MACE_SLURM_ACCOUNT, [slurm] account; "" = no line): "set"; on a PBS site resolve's
+    rule: "pbs"; else the user's SLURM default account, read as account_label names it (account_entry: the record,
+    else sacctmgr): "default"; else None: "unknown". Never SLURM_JOB_ACCOUNT: inside such a workflow's callback
+    that is the parent job's charge, which the same 1.1.x line chose (V1-P456-late finding 1)."""
+    env = dict(os.environ if env is None else env)
+    if site.sources.get("account", "built-in") != "built-in" or site.account is not None:
+        return site.account, "set"
+    if pbs_site(site, env):
+        return resolve_account(site, env)[0], "pbs"
+    entry = account_entry(site, env)
+    dflt = entry.get("default") if entry and entry.get("readable") else None
+    if dflt and ACCOUNT_RE.fullmatch(dflt):
+        return dflt, "default"
+    return None, "unknown"
+
+
+def plan_records_account(plan: Optional[Dict[str, Any]]) -> bool:
+    """A workflow plan names its steps' account: a step's resources hold ``account_source`` (every 1.2.0 plan) or
+    an account name (a 1.1.x plan of a user who had set one). A 1.1.x plan of a member holds neither."""
+    def found(node: Any) -> bool:
+        if isinstance(node, dict):
+            if "account_source" in node or (isinstance(node.get("account"), str) and node.get("account")):
+                return True
+            return any(found(v) for v in node.values())
+        return isinstance(node, list) and any(found(v) for v in node)
+    return found((plan or {}).get("step_configurations") if isinstance(plan, dict) else None)
+
+
+def legacy_copy_account(text: str, env: Optional[Dict[str, str]] = None, out=print, plan: Any = None,
+                        script: str = "this workflow's job-script copy") -> str:
+    """A 1.1.4-1.1.6 generator copy (``workflow_scripts/``) as the workflow's callback uses it: its account line in
+    the 1.1.x template's own form (TEMPLATE_11X_ACCOUNT_RE) was written by MACE, so it is resolved now by
+    legacy_account (the account set, else the user's SLURM default account, never the parent job's charge; with
+    neither, no line and one sentence in the run log). Left as written: a copy carrying ACCOUNT_MARKER (made by
+    1.2.0), a copy whose workflow ``plan`` (the plan, or a callable that loads it when needed) records an account
+    (the plan wins), any other account line (a user's edit that changed its form, said by say_script_account), a
+    PBS site, settings that cannot be read."""
+    lines = text.split("\n")
+    hits = [i for i, l in enumerate(lines) if TEMPLATE_11X_ACCOUNT_RE.match(l)]
+    if not hits:
+        return text
+    if any(l.rstrip() == ACCOUNT_MARKER for l in lines) or plan_records_account(plan() if callable(plan) else plan):
+        for i in hits:                    # the plan's account, written into the copy by MACE: not "its own"
+            chosen_account(re.match(r"echo '#SBATCH -A ([A-Za-z0-9._-]+)", lines[i]).group(1))
+        return text
+    env = dict(os.environ if env is None else env)
+    try:
+        conf = load(env)
+        if pbs_site(conf, env):
+            return text
+        acct, how = legacy_account(conf, env)
+    except SiteConfigError:
+        return text
+    for i in reversed(hits):
+        del lines[i]
+    if acct:
+        lines.insert(hits[0], f"echo '#SBATCH -A {acct}' >> $1.sh")
+        chosen_account(acct)
+    elif how == "unknown":
+        say_once(LEGACY_UNKNOWN_TEXT.format(script=script), out)
+    return "\n".join(lines)
+_SCRIPT_ACCOUNT_RE = re.compile(r"^#(?:SBATCH\s+(?:-A\s*|--account[=\s]\s*)|PBS\s+(?:-A\s+|-P\s+|-W\s+group_list=))"
+                                r"([A-Za-z0-9._-]{1,64})\s*(?:#.*)?$")
+
+
+def chosen_account(name: Optional[str]) -> None:
+    """Record an account MACE itself writes into a job script in this process (see say_script_account)."""
+    if name:
+        _CHOSEN_ACCOUNTS.add(name)
+
+
+def script_account(text: str) -> Optional[str]:
+    """The account a job script's own header line names (#SBATCH -A / --account, #PBS -A / -P / -W group_list=),
+    or None."""
+    for line in text.splitlines():
+        m = _SCRIPT_ACCOUNT_RE.match(line.strip())
+        if m:
+            return m.group(1)
+    return None
+
+
+def say_script_account(script, env: Optional[Dict[str, str]] = None, out=print) -> None:
+    """The account words for one job script MACE uses (it wrote or reuses it, or submits it), once per process for
+    each text: a script naming an account that is neither the settings' nor one MACE chose here: "MACE: m.sh names
+    its own account, grp_z: used as written" (and that a set account applies only to scripts MACE writes); a
+    script without one: the pending note resolve left (NOTE_SEVERAL, PBS's "no account line"). A script that
+    cannot be read or is not text: no sentence (the submit goes on). Never raises."""
+    try:
+        path = Path(script)
+        data = path.read_bytes()
+        if b"\0" in data:
+            return
+        text = data.decode("utf-8")
+    except (OSError, UnicodeDecodeError, TypeError, ValueError):
+        return
+    try:
+        acct = script_account(text)
+        if acct is None:
+            if _PENDING_ACCOUNT_NOTE:
+                note, note_out = _PENDING_ACCOUNT_NOTE
+                say_once(note, note_out or out)
+            return
+        if acct in _CHOSEN_ACCOUNTS:
+            return
+        env = dict(os.environ if env is None else env)
+        try:
+            conf = load(env)
+            resolved, status, _ = resolve_account(conf, env)
+        except SiteConfigError:
+            resolved, status = None, ""
+        if acct == resolved:
+            return
+        setting = OWN_ACCOUNT_SETTING.format(setting=resolved) if resolved and status == "set" else ""
+        say_once(OWN_ACCOUNT_TEXT.format(script=path.name, account=acct, setting=setting), out)
+    except Exception:     # boundary: a note never stops a submit
+        return
+
+
+def tui_account_answer(choice: Dict[str, Any], default: Optional[str], indent: str = "  ", inp=None,
+                       out=print, env: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """The -i and planner Account answer where MACE asks (``choice``: account_question's): the accounts listed
+    above it, the proposal preselected, a number or a name chooses, none is no line; the answer is stored when the
+    user confirms "Remember this for every job here?" (Enter = yes). The account the job gets (None: no line)."""
+    inp = inp or input
+    names = [a["name"] for a in choice["accounts"]]
+    out(f"{indent}You have more than one SLURM account here:")
+    for row in _choice_rows(choice, indent + "  "):
+        out(row)
+    answer = inp(f"{indent}Account [{names[0]}] (a number, a name, or none: no account line): ").strip()
+    if not answer:
+        value = names[0]
+    elif answer.lower() == "none":
+        value = None
+    elif answer.isdigit() and 1 <= int(answer) <= len(names):
+        value = names[int(answer) - 1]
+    else:
+        value = answer
+    if value is not None and not ACCOUNT_RE.fullmatch(value):
+        out(f"{indent}{value!r} is not an account name; the job scripts get {account_label(default)}.")
+        return default
+    keep = inp(f"{indent}{ASK_REMEMBER}").strip().lower()
+    if keep in ("", "y", "yes"):
+        remember_account(value or "", env, lambda t: out(f"{indent}{t}"))
+    return value
+
+
 def _parse_submit_limit(text: str, user: str, account: Optional[str]) -> Optional[int]:
     try:
         from mace.submission.job_array import parse_submit_slots
@@ -1681,9 +2623,12 @@ def _parse_submit_limit(text: str, user: str, account: Optional[str]) -> Optiona
 
 def submit_limit(account: Optional[str], env: Optional[Dict[str, str]] = None, refresh: bool = False) -> Optional[int]:
     """This user's MaxSubmitJobs for ``account`` (its default association
-    when None) from ``scontrol show assoc_mgr`` (cached a day), or None."""
+    when None) from ``scontrol show assoc_mgr`` (cached a day), or None (also where SLURM is not the backend in
+    use: slurm_in_use)."""
     import shutil
     env = dict(os.environ if env is None else env)
+    if not slurm_in_use(env=env):
+        return None
     user = _user(env)
     exe = shutil.which("scontrol", path=env.get("PATH"))
     key = json.dumps(["SLURM-maxsubmit", user, account or "", exe or ""])
@@ -1709,31 +2654,43 @@ def submit_limit(account: Optional[str], env: Optional[Dict[str, str]] = None, r
 
 
 def resolve_account(site: Site, env: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str, str]:
-    """(account or None for no -A line, status, note). A user's own account
-    (env, site.toml) is used as given. The built-in one is kept for a member
-    of it, and where membership cannot be checked only on MSU HPCC or where
-    there is no SLURM (keeps_builtin_account); otherwise it is left out, so
-    SLURM charges the user's default account."""
+    """(account or None for no -A line, status, note): the first that exists of (brief section 8.3) the job's own
+    value (a caller's site.account), MACE_SLURM_ACCOUNT, [slurm] account (user file, group files, /etc/mace; ""
+    = no line): status "set"; inside a running job SLURM_JOB_ACCOUNT, the account the job is charged to: "job";
+    else no line. Detection never writes a name: it gives the note and the names in summaries. With nothing set
+    on SLURM: "several" (more than one account: NOTE_SEVERAL), "default" (one account, or detection off: SLURM
+    charges the default account), "unreadable" (accounting cannot be read here: its note), "no slurm" (a
+    workstation, the local queue). A PBS site: [scheduler] pbs_account_default's name, or no line."""
     env = dict(os.environ if env is None else env)
-    if site.sources.get("account", "built-in") != "built-in" or site.account != DEFAULTS["account"]:
+    if site.sources.get("account", "built-in") != "built-in" or site.account is not None:
         return site.account, "set", ""
-    if env.get("SLURM_JOB_ACCOUNT") == DEFAULTS["account"]:     # a callback in a job charged to it
-        return site.account, "member", ""
-    assoc = slurm_associations(env)
-    if assoc is None:
-        if keeps_builtin_account(env):
-            return site.account, "not checked", ""
+    if pbs_site(site, env):
+        # PBS: nothing built in is written; [scheduler] pbs_account_default may name one (an invalid value is
+        # refused where the script is written: scheduler/pbs.py)
+        try:
+            name, why = pbs_default_account(site, env)
+        except SiteConfigError:
+            name, why = None, ""
+        if name:
+            return name, "pbs_account_default", ""
+        return None, "not written", PBS_NO_ACCOUNT_NOTE.format(why=why)
+    job = env.get("SLURM_JOB_ACCOUNT") or ""
+    if env.get("SLURM_JOB_ID") and ACCOUNT_RE.fullmatch(job):     # a callback: the parent's own charge (CRT m4)
+        return job, "job", ""
+    if not any(slurm_here(t, env) for t in SLURM_CLIENTS) or _backend_name(site, env) != "slurm":
+        return None, "no slurm", ""
+    entry = account_entry(site, env)
+    if entry is None:                                              # detection off: nothing read, nothing said
+        return None, "default", ""
+    if not entry.get("readable"):
         where = config_path(env) or "~/.config/mace/site.toml"
         return None, "unreadable", (f"MACE: SLURM accounting cannot be read here, so job scripts get "
                                     f"{NO_ACCOUNT_TEXT} ([slurm] account in {where}).")
-    if site.account in assoc["accounts"]:
-        return site.account, "member", ""
-    dflt = assoc.get("default")
-    where = config_path(env) or "~/.config/mace/site.toml"
-    note = (f"MACE: no SLURM account set; job scripts carry no #SBATCH -A, so SLURM charges your default "
-            f"account{f' ({dflt})' if dflt else ''}. To choose one, set [slurm] account in {where} "
-            "or MACE_SLURM_ACCOUNT.")
-    return None, "default", note
+    if len(entry.get("accounts") or []) > 1:
+        dflt = entry.get("default")
+        return None, "several", NOTE_SEVERAL.format(accounts=", ".join(entry["accounts"]),
+                                                    default=f" ({dflt})" if dflt else "")
+    return None, "default", ""
 
 
 def _python_cache_key(mods: List[str], env: Dict[str, str]) -> str:
@@ -1870,9 +2827,11 @@ def partition_limit(partition: Optional[str], env: Optional[Dict[str, str]] = No
     """(MaxTime in seconds, partition name) of ``partition`` (a comma list:
     the longest of them) or, for None, of the cluster's default partition,
     from ``scontrol show partition`` (cached a day); (None, None) when SLURM
-    does not say or sets no limit."""
+    does not say or sets no limit, or SLURM is not the backend in use (slurm_in_use)."""
     import shutil
     env = dict(os.environ if env is None else env)
+    if not slurm_in_use(env=env):
+        return None, None
     exe = shutil.which("scontrol", path=env.get("PATH"))
     key = json.dumps(["SLURM-maxtime", partition or "", exe or ""])
     if not refresh:
@@ -1957,6 +2916,11 @@ def resolve(site: Site, env: Optional[Dict[str, str]] = None, out=print) -> Site
                    "walltime_cap": walltime_text(cap) if cap is not None else None}
     site.notes = [n for n in (a_note, p_note, w_note) if n]
     for n in site.notes:
+        if n == a_note and a_status in DEFERRED_ACCOUNT_STATUS:
+            # "no account line" is true only of a script without one: said by say_script_account when a job
+            # script is used (written or reused), not up front
+            _PENDING_ACCOUNT_NOTE[:] = [n, out]
+            continue
         say_once(n, out)
     return site
 
@@ -2042,7 +3006,7 @@ def crystal_module(env: Optional[Dict[str, str]] = None, site: Optional[Site] = 
                          hit.get("root"), bool(hit.get("root_from_path")), hit.get("probed_at"))
         _MEMO[memo_key] = res
         return res
-    host = _hostname()
+    host = _hostname(env)
     now = time.time()
     ok, root, from_path, why = envmodules.qualify(preferred, binaries, env)
     rejected: List[Tuple[str, str]] = []
@@ -2143,95 +3107,188 @@ def _scratch_shell(value: str) -> str:
     return value.replace("${USER}", "${MACE_USER}").replace("$USER", "$MACE_USER")
 
 
+NO_FALLBACK_LINE = '# MACE: no fallback scratch directory ([paths] scratch_fallback = "")'
+
+
+def fallback_guard(value: str) -> List[str]:
+    """[paths] scratch_fallback as the scratch guard's two lines (the template's own form, SCRATCH_LINES)."""
+    v = _scratch_shell(value)
+    test = '[ -n "$MACE_USER" ] && ' if "MACE_USER" in v else ""
+    return [f'if {test}[ -d "{v}" ]; then', f'  MACE_SCRATCH_TRY+=("$(readlink -f "{v}")$MACE_SCRATCH_SUFFIX")']
+
+
+def fallback_scratch(site: Optional["Site"] = None, env: Optional[Dict[str, str]] = None,
+                     user: Optional[str] = None) -> Optional[str]:
+    """The directory the job scripts try after $SCRATCH and [paths] scratch, for this user: [paths]
+    scratch_fallback (built-in DEFAULT_SCRATCH_FALLBACK) with $USER, $HOME and $SLURM_JOB_ID expanded; None
+    when it is "" or names $USER and there is no user. Whether it exists here is the caller's question (the
+    job script tries it only when it does). The one reader: mace run's claims, mace site check and the OPT
+    restart call it."""
+    env = dict(os.environ if env is None else env)
+    value = (safe_load(env) if site is None else site).scratch_fallback
+    if not value:
+        return None
+    user = _user(env) if user is None else user
+    if not user and re.search(r"\$\{?USER\b", value):
+        return None
+    home = env.get("HOME") or os.path.expanduser("~")
+    job = env.get("SLURM_JOB_ID", "")
+    for tok, val in (("${SLURM_JOB_ID}", job), ("$SLURM_JOB_ID", job), ("${USER}", user), ("$USER", user),
+                     ("${HOME}", home), ("$HOME", home)):
+        value = value.replace(tok, val)
+    return value
+
+
+def code_backend(code: str):
+    """The backend of a code other than ``TABLES_CODE`` (``mace.codes.get``): its job script lines come
+    from it, never from a table keyed by its name."""
+    from mace import codes
+    return codes.get(code)
+
+
+_CODE_SIZE_LINES = (("cpus_per_task", re.compile(r"^echo '#SBATCH --cpus-per-task=\d+' >> \$1\.sh$"),
+                     "echo '#SBATCH --cpus-per-task={}' >> $1.sh"),
+                    ("ntasks", re.compile(r"^echo '#SBATCH --ntasks=\d+' >> \$1\.sh$"),
+                     "echo '#SBATCH --ntasks={}' >> $1.sh"),
+                    ("nodes", re.compile(r"^echo '#SBATCH -N \d+' >> \$1\.sh$"), "echo '#SBATCH -N {}' >> $1.sh"))
+_CODE_MEM_LINE = re.compile(r"^echo '#SBATCH --mem(-per-cpu)?=[0-9]+[KMGT]?' >> \$1\.sh$")
+_CODE_TIME_LINE = re.compile(r"^time=(\S*)$")
+_CODE_WALL_LINE = re.compile(r"^wall=(\S*)$")
+
+
+def code_job_size(site: Site, backend, kind: str, calc_type: Optional[str] = None) -> Dict[str, Any]:
+    """The job size and walltime of a ``kind`` job of ``backend``'s code for ``calc_type``: its
+    ``default_resources`` (the CPUs per task from its ``OMP_NUM_THREADS``, e.g. [qe] threads), then
+    the site's [resources] levels (``Site.code_resources``). The one rule for the job script header and
+    the code's generation-time inputs."""
+    rt = backend.runtime(site)
+    b = backend.default_resources(kind, calc_type or "", None)
+    builtin = {"ntasks": b.ntasks, "nodes": b.nodes, "cpus_per_task": b.cpus_per_task, "mem_form": b.mem_form,
+               "mem": b.mem, "walltime": b.walltime}
+    if rt.gpu_device is not None:                # a code with GPUs: [resources.<code>...] gpus
+        builtin["gpus"] = b.gpus
+    threads = str(rt.env.get("OMP_NUM_THREADS", ""))
+    if threads.isdigit() and int(threads) >= 1:
+        builtin["cpus_per_task"] = int(threads)
+    return site.code_resources(rt.code, builtin, calc_type)
+
+
+def code_job_lines(lines: List[str], kind: str, site: Site, backend, calc_type: Optional[str],
+                   owned: Tuple[str, ...], changes: List[str], notes: List[str]) -> None:
+    """Rewrite, in place, the lines of a generator of ``backend``'s code (contracts/QE.md Q14 "Site-layer
+    changes") that depend on the site: its module lines (``runtime(site).modules`` for the built-in
+    ones), its exported variables (``runtime(site).env``), the job size and walltime
+    (``code_job_size``; ``owned`` lines left as written) and the launch line (``[mpi]``, the binary of
+    ``runtime(site).binaries``): `mpirun -n "$SLURM_NTASKS" <binary> <arguments>`, the arguments kept."""
+    rt, rt0 = backend.runtime(site), backend.runtime(Site())
+    # modules
+    if tuple(rt.modules) != tuple(rt0.modules):
+        old = [f"module load {m}" for m in rt0.modules]
+        new = [f"module load {m}" for m in rt.modules] \
+            or [f"# MACE: no {rt.code} module ({rt.code} from [{rt.code}] bin_dir of the site settings)"]
+        hits = [i for i in range(len(lines) - len(old) + 1)
+                if [l.rstrip() for l in lines[i:i + len(old)]] == old] if old else []
+        for i in reversed(hits):
+            lines[i:i + len(old)] = new
+        if hits:
+            changes.append(f"{rt.code} modules " + (" ".join(rt.modules) or "(none)"))
+        elif not all(any(l.rstrip() == n for l in lines) for n in new):
+            notes.append(f"the {rt.code} module lines were not found; left as written")
+    # exported variables (threads)
+    for name, value in rt.env.items():
+        before = rt0.env.get(name)
+        if before is not None and value != before:
+            hits = [i for i, l in enumerate(lines) if l.rstrip() == f"export {name}={before}"]
+            for i in hits:
+                lines[i] = f"export {name}={value}"
+            if hits:
+                changes.append(f"{name}={value}")
+    # job size
+    size = code_job_size(site, backend, kind, calc_type)
+    done = []
+    for key, pattern, fmt in _CODE_SIZE_LINES:
+        if key in owned:
+            continue
+        for i, l in enumerate(lines):
+            if pattern.match(l.rstrip()) and l.rstrip() != fmt.format(size[key]):
+                lines[i] = fmt.format(size[key])
+                done.append(fmt.format(size[key]).split("'")[1][len("#SBATCH "):])
+    if "memory" not in owned and size.get("mem"):
+        flag = "--mem" if size["mem_form"] == "mem" else "--mem-per-cpu"
+        new_line = f"echo '#SBATCH {flag}={size['mem']}' >> $1.sh"
+        for i, l in enumerate(lines):
+            if _CODE_MEM_LINE.match(l.rstrip()) and l.rstrip() != new_line:
+                lines[i] = new_line
+                done.append(f"{flag}={size['mem']}")
+    if done:
+        changes.append("resources " + " ".join(done))
+    # walltime: the generator's time=/wall= pair, as CRYSTAL's "as set" form
+    wall = size.get("walltime")
+    if wall and "walltime" not in owned:
+        for i in range(len(lines) - 1):
+            t, w = _CODE_TIME_LINE.match(lines[i].rstrip()), _CODE_WALL_LINE.match(lines[i + 1].rstrip())
+            if t and w:
+                if parse_walltime(t.group(1) + w.group(1)) != walltime_seconds(wall):
+                    lines[i], lines[i + 1] = f"time={wall}", "wall="
+                    changes.append(f"walltime {wall}")
+                break
+    # launch
+    comment = f"# MACE: {rt.code} started as the site settings say ([mpi], [{rt.code}])"
+    if comment in lines:
+        return
+    cpt = size.get("cpus_per_task", 1)
+    for key, exe0 in rt0.binaries.items():
+        prefix = f'mpirun -n "$SLURM_NTASKS" {exe0} '
+        hits = [i for i, l in enumerate(lines) if l.startswith(prefix)]
+        exe = rt.binaries.get(key, exe0)
+        if not hits or (site.launcher == "mpirun" and not site.mpi_env and exe == exe0):
+            continue
+        x = exe if exe == exe0 else f'"{exe}"'
+        for i in reversed(hits):
+            rest = lines[i][len(prefix):]
+            mpirun = f'mpirun -n "$SLURM_NTASKS" {x} {rest}'
+            block = [comment] + [f"export {item}" for item in site.mpi_env]
+            if site.launcher == "mpirun":
+                block.append(mpirun)
+            else:
+                srun = ("srun" + (f" --mpi={site.srun_mpi}" if site.srun_mpi else "")
+                        + (' -c "$SLURM_CPUS_PER_TASK"' if cpt > 1 else "") + f" {x} {rest}")
+                block += ['if [ -n "$MACE_LOCAL_RUN" ] && [ -z "$SLURM_JOB_ID" ]; then', "  " + mpirun,
+                          "else", "  " + srun, "fi"]
+            lines[i:i + 1] = block
+        changes.append(f"{rt.code} launch {site.launcher}"
+                       + (f" --mpi={site.srun_mpi}" if site.launcher == "srun" and site.srun_mpi else ""))
+
+
 def customize_generator_text(text: str, kind: str, site: Site, resolution: Optional[Resolution],
                              owned: Tuple[str, ...] = (), calc_type: Optional[str] = None,
-                             auto: Optional[Dict[str, Any]] = None) -> Tuple[str, List[str], List[str]]:
+                             auto: Optional[Dict[str, Any]] = None, *, code: str = TABLES_CODE
+                             ) -> Tuple[str, List[str], List[str]]:
     """(text, changes, notes): the template ``text`` with this site's values
     in place of the default literals. Idempotent; a default literal that is
     missing (an edited template) is left alone with a note. ``owned`` names
     the job-size lines an editor wrote itself (``ntasks``, ``memory``,
     ``walltime``): they are left as written. ``calc_type`` (OPT, BAND, ...)
     adds its [resources.<TYPE>] table; ``auto`` a size-aware suggestion
-    (resources_suggest.py) below the values someone set."""
+    (resources_suggest.py) below the values someone set. ``code``: the code
+    the generator belongs to; another code than CRYSTAL has its module,
+    thread, job-size, walltime and launch lines from its backend
+    (``code_job_lines``), the rest (account, partition, directives, purge,
+    Python, scratch, queue limits) as CRYSTAL's."""
     lines = text.split("\n")
     changes: List[str] = []
     notes: List[str] = []
-    # account
-    acct_line = ACCOUNT_LINES.get(kind)
-    dropped_at = None
-    if site.account is None and acct_line:
-        # no account: SLURM charges the user's default one (resolve_account)
-        hits = [i for i, l in enumerate(lines) if l.rstrip() == acct_line]
-        for i in reversed(hits):
-            del lines[i]
-        if hits:
-            dropped_at = hits[0]
-            changes.append("no account (the SLURM default account)")
-    elif site.account != DEFAULTS["account"] and acct_line:
-        hits = [i for i, l in enumerate(lines) if l.rstrip() == acct_line]
-        if hits:
-            for i in hits:
-                l = lines[i]
-                trail = l[len(l.rstrip()):]
-                lines[i] = f"echo '#SBATCH -A {site.account}' >> $1.sh" + trail
-            changes.append(f"account {site.account}")
-        elif not any(l.rstrip() == f"echo '#SBATCH -A {site.account}' >> $1.sh" for l in lines):
-            notes.append("the #SBATCH -A line was not found; left as written")
-    # partition
-    if site.partition:
-        p_line = f"echo '#SBATCH -p {site.partition}' >> $1.sh"
-        a_idx = next((i for i, l in enumerate(lines) if l.startswith("echo '#SBATCH -A ")), None)
-        if any(l.rstrip() == p_line for l in lines):
-            pass
-        elif a_idx is not None:
-            lines.insert(a_idx + 1, p_line)
-            changes.append(f"partition {site.partition}")
-        elif dropped_at is not None:
-            lines.insert(dropped_at, p_line)
-            changes.append(f"partition {site.partition}")
-        else:
-            notes.append("no #SBATCH -A line to put the partition after; left as written")
-    # [slurm] qos, constraint, extra: right after -p (or -A, or where -A was)
-    wanted = ([f"echo '#SBATCH --qos={site.qos}' >> $1.sh"] if site.qos else []) \
-        + ([f"echo '#SBATCH --constraint={site.constraint}' >> $1.sh"] if site.constraint else []) \
-        + [f"echo '#SBATCH {item}' >> $1.sh" for item in site.extra]
-    missing = [w for w in wanted if not any(l.rstrip() == w for l in lines)]
-    if missing:
-        anchor = None
-        for i, l in enumerate(lines):
-            if l.startswith("echo '#SBATCH -p ") or l.startswith("echo '#SBATCH -A ") or l.rstrip() in wanted:
-                anchor = i + 1
-        if anchor is None and dropped_at is not None:
-            anchor = dropped_at
-        if anchor is None:           # no -A line (an editor dropped it): where it would be, after --ntasks
-            anchor = next((i + 1 for i, l in enumerate(lines) if l.startswith("echo '#SBATCH --ntasks=")), None)
-        if anchor is None:
-            notes.append("no #SBATCH -A line to put qos/constraint/extra after; left as written")
-        else:
-            for w in missing:
-                lines.insert(anchor, w)
-                anchor += 1
-            changes.append("directives " + " ".join(w.split("'")[1][len("#SBATCH "):] for w in missing))
+    backend = None if code == TABLES_CODE else code_backend(code)
+    from mace.submission import scheduler
+    slurm = scheduler.get("slurm")
+    slurm.rewrite_directives(lines, kind=kind, site=site, node_features_on=backend is None, changes=changes,
+                             notes=notes)
     # [resources]: the job size (the lines an editor wrote are its own)
     rset = site.resources_set(kind, calc_type, auto)
-    lit = RESOURCE_LINES.get(kind, {})
-    done = []
-    for key, fmt in (("cpus_per_task", "echo '#SBATCH --cpus-per-task={}' >> $1.sh"),
-                     ("ntasks", "echo '#SBATCH --ntasks={}' >> $1.sh"), ("nodes", "echo '#SBATCH -N {}' >> $1.sh")):
-        if key in rset and key not in owned and key in lit:
-            for i, l in enumerate(lines):
-                if l.rstrip() == lit[key] and fmt.format(rset[key]) != lit[key]:
-                    lines[i] = fmt.format(rset[key])
-                    done.append(fmt.format(rset[key]).split("'")[1][len("#SBATCH "):])
-    if "mem_form" in rset and "memory" not in owned and "memory" in lit:
-        flag = "--mem" if rset["mem_form"] == "mem" else "--mem-per-cpu"
-        new_line = f"echo '#SBATCH {flag}={rset['mem']}' >> $1.sh"
-        for i, l in enumerate(lines):
-            if l.rstrip() == lit["memory"] and new_line != lit["memory"]:
-                lines[i] = new_line
-                done.append(f"{flag}={rset['mem']}")
-    if done:
-        changes.append("resources " + " ".join(done))
+    lit = RESOURCE_LINES.get(kind, {}) if backend is None else {}
+    if backend is not None:
+        code_job_lines(lines, kind, site, backend, calc_type, owned, changes, notes)
+    slurm.rewrite_job_size(lines, rset=rset, lit=lit, owned=owned, changes=changes)
     # [modules] purge = false
     if not site.module_purge:
         hits = [i for i, l in enumerate(lines) if l.rstrip() == PURGE_LINE]
@@ -2295,7 +3352,7 @@ def customize_generator_text(text: str, kind: str, site: Site, resolution: Optio
         elif func not in lines:
             notes.append("the Python module lines were not found; left as written")
     # [mpi] / [crystal] / cpus_per_task: how CRYSTAL is started
-    block = launch_block(kind, site) if kind in LAUNCH_LINES else None
+    block = launch_block(kind, site) if kind in LAUNCH_LINES and backend is None else None
     if block and LAUNCH_COMMENT not in lines:
         hits = [i for i, l in enumerate(lines) if l.rstrip() in (LAUNCH_LINES[kind], *OLDER_LAUNCH_LINES[kind])]
         for i in reversed(hits):
@@ -2315,8 +3372,42 @@ def customize_generator_text(text: str, kind: str, site: Site, resolution: Optio
                     lines[i:i] = guard
                     changes.append(f"scratch {site.scratch}")
                 break
+    # [paths] scratch_fallback: another directory in the template's fallback guard, or ("") no fallback
+    if site.scratch_fallback != DEFAULT_SCRATCH_FALLBACK:
+        for i in range(len(lines) - 2):
+            if lines[i].rstrip() == SCRATCH_LINES[0] and lines[i + 1].rstrip() == SCRATCH_LINES[1] \
+                    and lines[i + 2].rstrip() == "fi":
+                if site.scratch_fallback:
+                    lines[i:i + 2] = fallback_guard(site.scratch_fallback)
+                    changes.append(f"fallback scratch {site.scratch_fallback}")
+                else:
+                    lines[i:i + 3] = [NO_FALLBACK_LINE]
+                    changes.append("no fallback scratch")
+                # the template's comment list names, numbered from 1, the directories the written guard tries
+                # (F456-134): the built-in directory's item names the one set in its place, or ("") goes and the
+                # items after it move up (no apostrophe: the comment is inside the generator's echo '...')
+                head = f"#   1. {DEFAULT_SCRATCH_FALLBACK} resolved"
+                k = next((j for j in range(i) if lines[j].startswith(head)), None)
+                if k is not None:
+                    e = k + 1
+                    while e < i and lines[e].startswith("#      "):
+                        e += 1
+                    if site.scratch_fallback:
+                        lines[k:e] = [f"#   1. {site.scratch_fallback} resolved - the [paths] scratch_fallback "
+                                      "directory of this site;"]
+                    else:
+                        del lines[k:e]
+                        n = 1
+                        for j in range(k, len(lines)):
+                            if not lines[j].startswith("#"):
+                                break
+                            m = re.match(r"#   \d+\. ", lines[j])
+                            if m:
+                                lines[j] = f"#   {n}. " + lines[j][m.end():]
+                                n += 1
+                break
     # the default walltime someone set ([resources] walltime): written as set
-    wl = WALLTIME_LINES.get(kind)
+    wl = WALLTIME_LINES.get(kind) if backend is None else None
     wall = site.walltime(kind, calc_type, auto)
     if wall and wl and "walltime" not in owned and walltime_seconds(wall) != wl[2]:
         for i in range(len(lines) - 1):
@@ -2343,7 +3434,75 @@ def customize_generator_text(text: str, kind: str, site: Site, resolution: Optio
                 hit = True
         if hit:
             changes.append(f"queue limits {queue}")
+    # another backend's header (pbs: #PBS lines and the compatibility block), from the SLURM one written above
+    sched = scheduler.render_backend(site)
+    if sched.name != "slurm":
+        sched.render_header(lines, kind=kind, site=site, changes=changes, notes=notes)
     return "\n".join(lines), changes, notes
+
+
+PRELUDE_NAME = "prelude.sh"
+PRELUDE_MARKER = "# MACE PRELUDE "
+PRELUDE_SUB_RE = re.compile(r"@([A-Z_]+)@")
+
+
+def prelude_path(generator=None, env: Optional[Dict[str, str]] = None) -> Path:
+    """The shared prelude (contracts/QE.md Q14): next to ``generator``, else
+    ``$MACE_HOME/mace/submission/prelude.sh``, else this install's."""
+    env = os.environ if env is None else env
+    candidates = [Path(generator).parent / PRELUDE_NAME] if generator else []
+    if env.get("MACE_HOME"):
+        candidates.append(Path(env["MACE_HOME"]) / "mace" / "submission" / PRELUDE_NAME)
+    candidates.append(SUBMISSION_DIR / PRELUDE_NAME)
+    return next((p for p in candidates if p.is_file()), candidates[-1])
+
+
+def prelude_blocks(text: str) -> Dict[str, List[str]]:
+    """The blocks of a prelude ``text``: name -> the lines between ``# BEGIN <name>`` and ``# END <name>``."""
+    blocks: Dict[str, List[str]] = {}
+    name = None
+    for line in text.split("\n"):
+        if name is None and line.startswith("# BEGIN "):
+            name = line[len("# BEGIN "):].strip()
+            blocks[name] = []
+        elif name is not None and line == f"# END {name}":
+            name = None
+        elif name is not None:
+            blocks[name].append(line)
+    if name is not None:
+        raise ValueError(f"the prelude block {name} has no # END {name} line")
+    return blocks
+
+
+def expand_prelude(text: str, generator=None, env: Optional[Dict[str, str]] = None) -> str:
+    """The generator ``text`` with each ``# MACE PRELUDE <NAME> [KEY=value ...]`` line replaced by the
+    prelude block NAME, each ``@KEY@`` in it by its value (contracts/QE.md Q14, X7). Done before the site
+    settings are applied and before the generator runs; a text without marker lines (CRYSTAL's templates)
+    comes back unchanged. Raises ValueError for an unknown block or a placeholder left without a value."""
+    import shlex
+    lines = text.split("\n")
+    if not any(l.startswith(PRELUDE_MARKER) for l in lines):
+        return text
+    path = prelude_path(generator, env)
+    try:
+        blocks = prelude_blocks(path.read_text())
+    except OSError as exc:
+        raise ValueError(f"cannot read the job script prelude {path}: {exc}")
+    out: List[str] = []
+    for line in lines:
+        if not line.startswith(PRELUDE_MARKER):
+            out.append(line)
+            continue
+        words = shlex.split(line[len(PRELUDE_MARKER):])
+        name, subs = words[0], dict(w.split("=", 1) for w in words[1:] if "=" in w)
+        if name not in blocks:
+            raise ValueError(f"{path} has no block {name}")
+        block = [PRELUDE_SUB_RE.sub(lambda m: subs.get(m.group(1), m.group(0)), l) for l in blocks[name]]
+        left = sorted({m for l in block for m in PRELUDE_SUB_RE.findall(l)})
+        if left:
+            raise ValueError(f"the prelude block {name} needs a value for {', '.join(left)}")
+        out.extend(block)
+    return "\n".join(out)
 
 
 def is_shipped(path) -> Optional[str]:
@@ -2477,28 +3636,131 @@ def sbatch_hint(text: str, env: Optional[Dict[str, str]] = None) -> Optional[str
 
 
 def account(env: Optional[Dict[str, str]] = None) -> Optional[str]:
-    """The effective account (None: no -A line, SLURM's default account),
-    the built-in one when the settings are invalid."""
+    """The effective account (None: no -A line, SLURM's default account; also when the settings are
+    invalid)."""
     try:
         site = load(env)
     except SiteConfigError:
-        return DEFAULTS["account"]
+        return None
     return resolve_account(site, env)[0]
 
 
-def account_label(value: Optional[str]) -> str:
-    """How an account is shown: None is the SLURM default account."""
-    return value if value else "(your SLURM default account)"
+def account_label(value: Optional[str], site: Optional[Site] = None, env: Optional[Dict[str, str]] = None) -> str:
+    """How an account is shown: None is the SLURM default account, named when the record (or SLURM, where it is
+    not determined yet) knows it for ``site`` (the caller's loaded one); on a PBS ``site`` None is the site's
+    default, and a name carries its #PBS option when the directive is not -A."""
+    if site is not None and pbs_site(site, env):
+        if not value:
+            return "(none: the PBS site's default)"
+        d = site.scheduler_pbs_account_directive
+        return value if d == "account" else f"{value} (#PBS {PBS_ACCOUNT_OPTIONS[d].strip()})"
+    if site is not None and _backend_name(site, dict(os.environ if env is None else env)) == "none":
+        # MACE's local queue runs the jobs on this machine and charges no account (FIX-P456h h1b item 1)
+        return f"{value} (not used by MACE's local queue)" if value else "(none: MACE's local queue uses no account)"
+    if value:
+        return value
+    entry = account_entry(site, env) if site is not None else None
+    dflt = entry.get("default") if entry and entry.get("readable") else None
+    return f"(your SLURM default account, {dflt})" if dflt else "(your SLURM default account)"
 
 
-def account_usable(name: str, env: Optional[Dict[str, str]] = None) -> bool:
-    """``name`` (a built-in MSU HPCC account) may be written into a job
-    script: the user is a member of it, or membership cannot be checked and
-    the built-in account is kept here (keeps_builtin_account)."""
+def account_shown(value: Optional[str], site: Optional[Site] = None, env: Optional[Dict[str, str]] = None) -> str:
+    """A summary's Account words: account_label, and for no line on SLURM where the default is named, where it
+    comes from: "(your SLURM default account, lab_q)  (detected 2026-11-19; mace site check updates it)"."""
+    label = account_label(value, site, env)
+    if value or site is None or _backend_name(site, dict(os.environ if env is None else env)) in ("pbs", "none"):
+        return label
+    words = account_source_words(account_entry(site, env))
+    return f"{label}  ({words})" if words else label
+
+
+def account_summary(env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """The account line a job script gets here and the note ``mace submit`` says about it (describe()'s account
+    words without its other probes): {value, line, directive, note}; {error} for unreadable settings."""
+    env = dict(os.environ if env is None else env)
+    try:
+        s = load(env)
+    except SiteConfigError as exc:
+        return {"error": str(exc)}
+    acct, _status, note = resolve_account(s, env)
+    on_pbs = pbs_site(s, env)
+    return {"value": acct, "line": account_line(acct, s, on_pbs),
+            "directive": s.scheduler_pbs_account_directive if on_pbs else None, "note": note or None}
+
+
+def account_line(account: Optional[str], site: Site, on_pbs: bool) -> Optional[str]:
+    """The header line that names ``account`` (None: no line): #PBS by the site's directive, else #SBATCH -A."""
+    if not account:
+        return None
+    if on_pbs:
+        return f"#PBS {PBS_ACCOUNT_OPTIONS[site.scheduler_pbs_account_directive]}{account}"
+    return f"#SBATCH -A {account}"
+
+
+def is_member(name: str, env: Optional[Dict[str, str]] = None, site: Optional[Site] = None) -> Optional[bool]:
+    """``name`` is one of the user's SLURM accounts here (True / False), or None when that cannot be told (no
+    SLURM, accounting unreadable, detection off: [slurm] detect_account). Names no account itself."""
+    env = dict(os.environ if env is None else env)
+    site = site if site is not None else safe_load(env)
+    if not account_detection_applies(site, env):
+        return None
     assoc = slurm_associations(env)
-    if assoc is None:
-        return keeps_builtin_account(env)
-    return name in assoc["accounts"]
+    return None if assoc is None else name in assoc["accounts"]
+
+
+def set_account_line(lines: List[str], account: Optional[str]) -> Optional[str]:
+    """A generator's account line set to ``account`` in place, for scripts MACE made itself (a workflow's copies,
+    a plan's replay): every account line (LEGACY_ACCOUNT_RE: a 1.1.4-1.1.6 copy's or one written earlier) is
+    replaced by ``account``'s (None: deleted), else it goes right after the marker. The change for the notes, or
+    None when nothing changed; "not found" when there is no place for it."""
+    want = f"echo '#SBATCH -A {account}' >> $1.sh" if account else None
+    chosen_account(account)               # MACE's own for the scripts of this copy (say_script_account)
+    hits = [i for i, l in enumerate(lines) if LEGACY_ACCOUNT_RE.match(l)]
+    if [lines[i].rstrip() for i in hits] == ([want] if want else []):
+        return None
+    if hits:
+        at, trail = hits[0], lines[hits[0]][len(lines[hits[0]].rstrip()):]
+        for i in reversed(hits):
+            del lines[i]
+        if want:
+            lines.insert(at, want + trail)
+        return f"account {account}" if want else "no account (the SLURM default account)"
+    marker = next((i for i, l in enumerate(lines) if l.rstrip() == ACCOUNT_MARKER), None)
+    if marker is None:
+        return "not found"
+    lines.insert(marker + 1, want)
+    return f"account {account}"
+
+
+def plan_account(resources: Dict[str, Any], env: Optional[Dict[str, str]] = None, out=print) -> Optional[str]:
+    """The account a workflow plan's step gets (brief section 8.4). A plan with ``account_source`` (1.2.0): "set"
+    is its ``account``, "none" no line. A plan without it (1.1.4-1.1.6, legacy): no ``account`` key resolves now
+    (resolve_account; inside a job legacy_account, never the parent's charge); None is no line; a name is written on SLURM when it is one of the user's accounts or that
+    cannot be told here (1.1.6 kept a plan's account), dropped with a note when it is not one of them, and never
+    on a PBS site (no built-in account there: round 131 A)."""
+    src = resources.get("account_source")
+    if src == "set":
+        return resources.get("account") or None
+    if src == "none":
+        return None
+    if "account" not in resources:
+        if in_job(env):                   # a callback: never the parent's charge (round 206 "25 a1"; legacy_account)
+            return legacy_account(safe_load(env), env)[0]
+        return account(env)
+    name = resources.get("account")
+    if not name:
+        return None
+    s = safe_load(env)
+    if pbs_site(s, env):
+        say_once(f"MACE: this workflow plan (made before 1.2.0) names the account {name}; PBS job scripts carry "
+                 "no account line unless one is set (mace site set slurm.account <name>).", out)
+        return None
+    if is_member(name, env, s) is False:
+        say_once(f"MACE: this workflow plan (made before 1.2.0) names the SLURM account {name}, which is not one "
+                 "of your accounts here, so its job scripts carry no #SBATCH -A (SLURM charges your default "
+                 "account).", out)
+        return None
+    return name
 
 
 def safe_load(env: Optional[Dict[str, str]] = None) -> Site:
@@ -2526,16 +3788,31 @@ def describe(env: Optional[Dict[str, str]] = None, check_account: bool = False, 
     if refresh:
         forget_crystal_cache(env=env)
         forget_slurm_cache(env)
-    configured = site.account
     resolve(site, env, out=lambda t: None)
+    detected = account_entry(site, env) if site.account is None and not pbs_site(site, env) else None
     out["config"] = {"path": str(site.path) if site.path else None, "exists": site.exists,
                      "group": [{"path": str(g), "owner": site.group_owners.get(str(g))} for g in site.group_paths]}
     a_src = site.sources.get("account", "built-in")
-    if site.account is None:
-        a_src = ("built-in account left out: SLURM accounting cannot be read here"
-                 if site.checks.get("account") == "unreadable"
-                 else f"built-in {configured} left out: you are not a member")
-    out["account"] = {"value": site.account, "source": a_src, "check": site.checks.get("account")}
+    on_pbs = pbs_site(site, env)
+    if on_pbs and site.checks.get("account") == "not written":
+        a_src = "no account set"
+    elif on_pbs and site.checks.get("account") == "pbs_account_default":
+        a_src = f'[scheduler] pbs_account_default = "{site.scheduler_pbs_account_default}"'
+    elif site.checks.get("account") == "job":
+        a_src = "SLURM_JOB_ACCOUNT: the account this job is charged to"
+    elif site.account is None and site.checks.get("account") == "unreadable":
+        a_src = "no account set; SLURM accounting cannot be read here"
+    elif site.account is None and site.checks.get("account") != "set" and detected:   # "set": account = ""
+        a_src = account_source_words(detected)
+    # the line the job scripts get: #PBS by the site's directive on PBS, else #SBATCH -A
+    out["account"] = {"value": site.account, "source": a_src, "check": site.checks.get("account"),
+                      "directive": site.scheduler_pbs_account_directive if on_pbs else None,
+                      "line": account_line(site.account, site, on_pbs),
+                      "label": account_label(site.account, site, env),
+                      "detected": ({k: detected.get(k) for k in ("accounts", "default", "readable", "detected_at",
+                                                                 "stored")} if detected else None),
+                      # the list the GUI's chooser rows offer, and whether MACE asks (brief section 9)
+                      "choice": account_choice(site, env, site.checks.get("account"))}
     out["account"]["origin"] = site.origins.get("account")
     out["partition"] = {"value": site.partition, "source": site.sources.get("partition", "built-in"),
                         "origin": site.origins.get("partition")}
@@ -2558,7 +3835,19 @@ def describe(env: Optional[Dict[str, str]] = None, check_account: bool = False, 
     out["crystal"] = {**res.record(), "preferred": site.crystal, "window": list(site.window),
                       "preferred_source": site.sources.get("crystal", "built-in"),
                       "module_system": envmodules.module_system(env)}
-    out["account_check"] = check_account_membership(site.account, env) if check_account else {"status": "not checked"}
+    # the scheduler the job scripts go to (mace site check's names; F456-47 N4)
+    backend = _backend_name(site, env)
+    setting = getattr(site, "scheduler", "auto") or "auto"
+    on_slurm = slurm_in_use(site, env)
+    # shown off SLURM, or when the setting names one: a SLURM site's mace site reads as before
+    out["scheduler"] = {"backend": backend, "setting": setting, "label": scheduler_words(site, backend),
+                        "shown": not on_slurm or setting != "auto"}
+    # PBS keeps no account records MACE can read (its core does no check: the site does, at qsub); MACE's local
+    # queue names no account: neither reads SLURM (F456-35)
+    out["account_check"] = ({"status": "pbs"} if on_pbs else {"status": "local queue"} if not on_slurm
+                            else check_account_membership(site.account, env) if check_account
+                            else {"status": "not checked"})
+    out["tables"] = describe_tables(site)
     out.update(describe_g(site, env, refresh=refresh))
     out["warnings"] += out.pop("g_warnings")
     try:
@@ -2566,6 +3855,37 @@ def describe(env: Optional[Dict[str, str]] = None, check_account: bool = False, 
         out["monitoring_config"] = str(_cc.config_path())
     except Exception:
         out["monitoring_config"] = None
+    return out
+
+
+def describe_tables(site: Site) -> List[Dict[str, Any]]:
+    """Every settings table MACE reads: KNOWN's, in its order, then the registered codes' own
+    (``code_site_tables``: [qe], [lammps], their [modules] keys), with the sub-tables (SUB_TABLES; each code's
+    [resources.<code>]; a [resources] level when a file writes one): [{table, keys: [{key, set, value, source,
+    origin}]}], each key as the settings files write it, else built-in. No key is named here: a table's new
+    key is listed as it is added."""
+    out = []
+    code = code_site_tables()
+    sections: Dict[str, set] = {s: set(k) for s, k in KNOWN.items()}
+    for s, k in code.items():
+        sections.setdefault(s, set()).update(k)
+    code_levels = sorted(code.get("resources", ()))
+    for section, keys in sections.items():
+        subs = dict(SUB_TABLES.get(section, {}))
+        if section == "resources":
+            levels = {k: TABLE_KEYS for k in ("properties",) + RESOURCE_TYPES}
+            subs.update({k: v for k, v in levels.items() if f"resources.{k}" in site.written})
+            subs.update({c: code_level_keys(c) for c in code_levels})
+            plain = [k for k in keys if k not in levels and k not in code_levels]
+        else:
+            plain = [k for k in keys if k not in subs]
+        tables = [(section, sorted(plain))] + [(f"{section}.{sub}", list(sub_keys)) for sub, sub_keys in subs.items()]
+        for name, names in tables:
+            written = site.written.get(name, {})
+            out.append({"table": name, "keys": [
+                {"key": k, "set": k in written, "value": written.get(k, {}).get("value"),
+                 "source": written.get(k, {}).get("source", "built-in"), "origin": written.get(k, {}).get("origin")}
+                for k in names]})
     return out
 
 
@@ -2733,13 +4053,17 @@ def describe_g(site: Site, env: Dict[str, str], refresh: bool = False, check_fit
     src, origin = _source(site, "launcher", "srun_mpi", "mpi_env")
     out["mpi"] = {"launcher": site.launcher, "srun_mpi": site.srun_mpi, "env": list(site.mpi_env),
                   "source": src, "origin": origin}
-    src, origin = _source(site, "scratch")
-    out["scratch"] = {"value": site.scratch, "order": scratch_order(site), "source": src, "origin": origin}
+    src, origin = _source(site, "scratch", "scratch_fallback")
+    fsrc, forigin = _source(site, "scratch_fallback")
+    out["scratch"] = {"value": site.scratch, "order": scratch_order(site), "source": src, "origin": origin,
+                      "fallback": {"value": site.scratch_fallback, "source": fsrc, "origin": forigin}}
     src, origin = _source(site, "crystal_bin_dir", "crystal_exe.scf", "crystal_exe.prop")
     out["crystal_install"] = {"bin_dir": site.crystal_bin_dir, "scf": site.crystal_exe["scf"],
                               "properties": site.crystal_exe["prop"], "source": src, "origin": origin}
     out["slurm_extra"] = {k: {"value": v, "source": _source(site, k)[0], "origin": _source(site, k)[1]}
                           for k, v in (("qos", site.qos), ("constraint", site.constraint), ("extra", list(site.extra)))}
+    src, origin = _source(site, "node_features")     # [crystal] node_features: the --constraint of CRYSTAL jobs
+    out["node_features"] = {"value": site.node_features, "source": src, "origin": origin}
     src, origin = _source(site, "module_purge")
     out["modules_purge"] = {"value": site.module_purge, "source": src, "origin": origin}
     src, origin = _source(site, "run_max_time")
@@ -2786,14 +4110,19 @@ MULTI_NODE_WARNING = ("nodes > 1: the job needs a scratch directory shared by al
 
 def scratch_order(site: Site) -> List[str]:
     """Where a job script looks for its scratch directory, in order."""
-    return ["$SCRATCH"] + ([site.scratch] if site.scratch else []) + ["/mnt/scratch/$USER", "the submit directory",
-                                                                      "$TMPDIR"]
+    return (["$SCRATCH"] + ([site.scratch] if site.scratch else [])
+            + ([site.scratch_fallback] if site.scratch_fallback else []) + ["the submit directory", "$TMPDIR"])
 
 
 def forget_slurm_cache(env: Optional[Dict[str, str]] = None) -> int:
-    """Drop the cached SLURM answers and Python module checks (mace site --refresh)."""
+    """Drop the cached SLURM answers and Python module checks (mace site --refresh), and this cluster's and user's
+    entry of the account record, so the next submit or mace site check detects again."""
+    from mace.codes import versions
+    key = account_record_key(env)
     _SLURM_MEMO.clear()
-    return envmodules.cache_forget(lambda k, v: isinstance(v, dict) and v.get("name") in ("SLURM", "PYTHON"), env)
+    n = envmodules.cache_forget(lambda k, v: isinstance(v, dict) and v.get("name") in ("SLURM", "PYTHON"), env)
+    versions.store_section(ACCOUNTS_SECTION, key, None, env)
+    return n
 
 
 def check_account_membership(acct: Optional[str], env: Optional[Dict[str, str]] = None,
@@ -2863,7 +4192,12 @@ def plan_resources(env: Optional[Dict[str, str]] = None, calc_type: Optional[str
     site = load(env)
     res = crystal_module(env, site)
     resolve(site, env)
-    out: Dict[str, Any] = {"account": site.account}
+    if site.account is None and _PENDING_ACCOUNT_NOTE:
+        # the plan's steps get no account line (the plan stores "none"): the pending note is true of every job
+        # script it will write, so it is said here, before anything is submitted (as before row 79)
+        say_once(_PENDING_ACCOUNT_NOTE[0], _PENDING_ACCOUNT_NOTE[1] or print)
+    # "set": a name the user set or chose (or the job's own); "none": no line (brief section 8.4)
+    out: Dict[str, Any] = {"account": site.account, "account_source": "set" if site.account else "none"}
     if res.modules:                   # none: CRYSTAL from [crystal] bin_dir
         out["module"] = res.module
     if len(res.modules) > 1:
@@ -2884,8 +4218,9 @@ def plan_resources(env: Optional[Dict[str, str]] = None, calc_type: Optional[str
 
 def plan_site_keys(site: Site, calc_type: Optional[str] = None) -> Dict[str, Any]:
     """The [resources] (lines no workflow editor writes), [mpi], [paths],
-    [crystal], [modules] purge and [slurm] qos/constraint/extra values a plan
-    stores; only those that differ from the built-in ones."""
+    [crystal] (node_features too), [modules] purge, [slurm] qos/constraint/extra and [scheduler]
+    backend, pbs_variant and pbs_account_directive values a plan stores; only those that differ from the
+    built-in ones."""
     out: Dict[str, Any] = {}
     sr = {}
     for kind in ("scf", "prop"):
@@ -2898,6 +4233,8 @@ def plan_site_keys(site: Site, calc_type: Optional[str] = None) -> Dict[str, Any
         out["mpi"] = {"launcher": site.launcher, "srun_mpi": site.srun_mpi, "env": list(site.mpi_env)}
     if site.scratch:
         out["scratch"] = site.scratch
+    if site.scratch_fallback != DEFAULT_SCRATCH_FALLBACK:
+        out["scratch_fallback"] = site.scratch_fallback
     if site.crystal_bin_dir:
         out["crystal_bin_dir"] = site.crystal_bin_dir
     if site.binaries() != BINARIES:
@@ -2908,8 +4245,17 @@ def plan_site_keys(site: Site, calc_type: Optional[str] = None) -> Dict[str, Any
         out["slurm_qos"] = site.qos
     if site.constraint:
         out["slurm_constraint"] = site.constraint
+    if site.node_features:
+        out["node_features"] = site.node_features
     if site.extra:
         out["slurm_extra"] = list(site.extra)
+    if site.scheduler_pbs_account_directive != "account":
+        out["pbs_account_directive"] = site.scheduler_pbs_account_directive
+    # the scheduler the plan was made for (F456-104): a step is written for it, not for auto's pick where it runs
+    if (getattr(site, "scheduler", "auto") or "auto") != "auto":
+        out["scheduler_backend"] = site.scheduler
+    if site.scheduler_pbs_variant != "auto":
+        out["pbs_variant"] = site.scheduler_pbs_variant
     return out
 
 
@@ -2947,6 +4293,9 @@ def _replay_site_keys(site: Site, resources: Dict[str, Any]) -> None:
         site.mpi_env = _valid_env(env_items, f"{src} mpi.env")
     if resources.get("scratch") is not None:
         site.scratch = _valid_scratch(resources["scratch"], f"{src} scratch")
+    fb = resources.get("scratch_fallback")
+    if fb is not None:
+        site.scratch_fallback = _valid_scratch(fb, f"{src} scratch_fallback") if fb != "" else ""
     if resources.get("crystal_bin_dir") is not None:
         site.crystal_bin_dir = _valid_bin_dir(resources["crystal_bin_dir"], f"{src} crystal_bin_dir")
     exe = resources.get("crystal_exe")
@@ -2962,8 +4311,32 @@ def _replay_site_keys(site: Site, resources: Dict[str, Any]) -> None:
         site.qos = _valid_qos(resources["slurm_qos"], f"{src} slurm_qos")
     if resources.get("slurm_constraint") is not None:
         site.constraint = _valid_constraint(resources["slurm_constraint"], f"{src} slurm_constraint")
+    if resources.get("node_features") is not None:
+        site.node_features = _valid_node_features(resources["node_features"], f"{src} node_features")
     if resources.get("slurm_extra") is not None:
         site.extra = _valid_extra(resources["slurm_extra"], f"{src} slurm_extra")
+    if resources.get("pbs_account_directive") is not None:
+        v = resources["pbs_account_directive"]
+        if not isinstance(v, str) or v not in PBS_ACCOUNT_DIRECTIVES:
+            raise _bad(f"{src} pbs_account_directive", "PBS account line (" + ", ".join(PBS_ACCOUNT_DIRECTIVES) + ")", v)
+        site.scheduler_pbs_account_directive = v
+    if resources.get("scheduler_backend") is not None:
+        from mace.submission import scheduler
+        v = resources["scheduler_backend"]
+        if not isinstance(v, str) or v not in scheduler.choices():
+            raise _bad(f"{src} scheduler_backend", "scheduler backend (" + ", ".join(scheduler.choices()) + ")", v)
+        site.scheduler = v
+    if resources.get("pbs_variant") is not None:
+        from mace.submission.scheduler.pbs import CHOICES as PBS_CHOICES
+        v = resources["pbs_variant"]
+        if not isinstance(v, str) or v not in PBS_CHOICES:
+            raise _bad(f"{src} pbs_variant", "PBS variant (" + ", ".join(PBS_CHOICES) + ")", v)
+        site.scheduler_pbs_variant = v
+    if site.node_features and site.constraint:
+        # as load(): one --constraint per job
+        raise SiteConfigError(
+            f"{src} slurm_constraint = {site.constraint!r} and node_features = {site.node_features!r} are both set, "
+            "and SLURM takes one --constraint per job: set only one of them; nothing was generated")
 
 
 def customize_workflow_text(text: str, resources: Optional[Dict[str, Any]] = None) -> str:

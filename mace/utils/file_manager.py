@@ -172,10 +172,11 @@ class CrystalFileManager:
                 
                 # Update database file records if tracking enabled
                 if self.enable_tracking and self.db:
-                    # Find calculation record
-                    calcs = self.db.get_calculations_by_status(
+                    # Find calculation record (a run, not a machine-learned pre-screen)
+                    from mace.core.screen_rows import runs
+                    calcs = runs(self.db.get_calculations_by_status(
                         material_id=material_id, calc_type=calc_type.upper()
-                    )
+                    ))
                     if calcs:
                         calc_id = calcs[0]['calc_id']  # Use most recent
                         self.db.add_file_record(
@@ -259,21 +260,8 @@ class CrystalFileManager:
         
     def _infer_material_id_from_filename(self, file_path: Path) -> Optional[str]:
         """Infer material ID from filename patterns."""
-        name = file_path.stem
-        
-        # Remove common calculation type suffixes
-        for suffix in ['_opt', '_sp', '_band', '_doss', '_freq', '_transport', '_orbitals']:
-            name = name.replace(suffix, '')
-            
-        # Remove common functional suffixes  
-        for suffix in ['_pbe', '_hse06', '_b3lyp', '_pbe0']:
-            name = name.replace(suffix, '')
-            
-        # Remove basis set suffixes
-        for suffix in ['_dzvp', '_tzvp', '_pob']:
-            name = name.replace(suffix, '')
-            
-        return name if name else None
+        # the material id materials.db gives the file (one calc-type word table, F456-43)
+        return create_material_id_from_file(file_path) or None
         
     def check_file_integrity(self, file_path: Path) -> Dict[str, any]:
         """

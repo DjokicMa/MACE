@@ -5,80 +5,22 @@ This module contains shared constants used across multiple workflow components.
 Extracted during refactoring to avoid duplication and ensure consistency.
 """
 
-# Calculation types and their properties
-CALC_TYPES = {
-    "OPT": {
-        "name": "Geometry Optimization",
-        "depends_on": [],
-        "generates": ["optimized_geometry"],
-    },
-    "SP": {
-        "name": "Single Point Energy",
-        "depends_on": ["OPT"],
-        "generates": ["wavefunction"],
-    },
-    "FREQ": {
-        "name": "Frequency Calculation",
-        "depends_on": ["OPT"],
-        "generates": ["frequencies", "ir_intensities"],
-    },
-    "BAND": {
-        "name": "Band Structure",
-        "depends_on": ["SP", "OPT"],
-        "generates": ["band_structure"],
-    },
-    "DOSS": {
-        "name": "Density of States",
-        "depends_on": ["SP", "OPT"],
-        "generates": ["dos"],
-    },
-    "TRANSPORT": {
-        "name": "Transport Properties",
-        "depends_on": ["SP", "OPT"],
-        "generates": ["conductivity", "seebeck_coefficient"],
-    },
-    # the TRANSPORT step's relaxation time (RELAXTIM) from deformation
-    # potentials: strained single points of the SP, then a fit
-    # (mace/workflow/tau_step.py)
-    "TAU": {
-        "name": "Relaxation Time (deformation potentials)",
-        "depends_on": ["SP"],
-        "generates": ["relaxation_time"],
-    },
-    "CHARGE+POTENTIAL": {
-        "name": "Charge Density & Potential",
-        "depends_on": ["SP", "OPT"],
-        "generates": ["charge_density", "electrostatic_potential"],
-    },
-    # opt2d12's response-property modules (Crystal_d12/d12_calc_elastic.py):
-    # one deck each, at the geometry of the OPT before it (the SP's when the
-    # chain has no OPT), with that run's method; nothing is built from them
-    "ELASTIC": {
-        "name": "Elastic Constants (ELASTIC)",
-        "depends_on": ["OPT", "SP"],
-        "generates": ["elastic_constants"],
-    },
-    "EOS": {
-        "name": "Equation of State (EOS)",
-        "depends_on": ["OPT", "SP"],
-        "generates": ["equation_of_state"],
-    },
-    "QHA": {
-        "name": "Quasi-Harmonic Approximation (QHA)",
-        "depends_on": ["OPT", "SP"],
-        "generates": ["thermal_expansion"],
-    },
-    "CPHF": {
-        "name": "Dielectric Response (CPHF)",
-        "depends_on": ["OPT", "SP"],
-        "generates": ["polarizability", "dielectric_tensor"],
-    },
-    "ORBITALS": {
-        "name": "Orbitals (Molden files)",
-        "depends_on": ["SP", "OPT"],
-        "generates": ["orbitals"],
-    },
-}
+from mace.core.calc_types import kinds as _kinds
+
+_ELECTRONIC = _kinds(domains={"electronic"})
+
+# Calculation types and their properties, derived from the core table (mace.core.calc_types)
+# TAU: the TRANSPORT step's relaxation time (RELAXTIM) from deformation
+# potentials: strained single points of the SP, then a fit
+# (mace/workflow/tau_step.py)
+# ELASTIC/EOS/QHA/CPHF: opt2d12's response-property modules (Crystal_d12/d12_calc_elastic.py):
+# one deck each, at the geometry of the OPT before it (the SP's when the
+# chain has no OPT), with that run's method; nothing is built from them
+# CPHF keeps its 1.1.6 "generates" order (the table's "produces" is a set; the others are sorted)
+_GENERATES_ORDER = {"CPHF": ("polarizability", "dielectric_tensor")}
+CALC_TYPES = {k.name: {"name": k.title, "depends_on": list(k.depends_on),
+                       "generates": list(_GENERATES_ORDER.get(k.name) or sorted(k.produces))}
+              for k in _ELECTRONIC}
 
 # Predefined workflow templates
 WORKFLOW_TEMPLATES = {
@@ -120,7 +62,7 @@ WORKFLOW_TEMPLATE_DESCRIPTIONS = {
 }
 
 # The built-in MPI ranks of a properties job (BAND, DOSS, TRANSPORT,
-# CHARGE+POTENTIAL, ORBITALS; Pproperties): the one place this number lives. The job
+# CHARGE+POTENTIAL, ORBITALS, COOP; Pproperties): the one place this number lives. The job
 # scripts (submit_prop.sh), the site settings, the planner, quick start and
 # `mace submit` all take it from here. Measured on MSU HPCC: BAND and DOSS
 # runs on 28 ranks kept 0.4-0.9 cores busy (1-3 %), and a work-based sizing
@@ -143,21 +85,18 @@ SLURM_RESOURCE_DEFAULTS = {
         "nodes": 1,
         "walltime": "7-00:00:00",
         "memory_per_cpu": "5G",
-        "account": "mendoza_q",
     },
     "SP": {
         "ntasks": 32,
         "nodes": 1,
         "walltime": "3-00:00:00",
         "memory_per_cpu": "4G",
-        "account": "mendoza_q",
     },
     "FREQ": {
         "ntasks": 32,
         "nodes": 1,
         "walltime": "7-00:00:00",
         "memory_per_cpu": "7G",
-        "account": "mendoza_q",
     },
     # the strained single points: the SP's job, 1.5x its walltime (a strained
     # cell has less symmetry, so more k points)
@@ -166,7 +105,6 @@ SLURM_RESOURCE_DEFAULTS = {
         "nodes": 1,
         "walltime": "4-12:00:00",
         "memory_per_cpu": "4G",
-        "account": "mendoza_q",
     },
     # ELASTIC, EOS, QHA and CPHF: one job of many SCFs each (52x, 22x, 50x
     # and 19x the SP's work on the HPCC diamond runs, resources_suggest.py),
@@ -177,56 +115,48 @@ SLURM_RESOURCE_DEFAULTS = {
         "nodes": 1,
         "walltime": "7-00:00:00",
         "memory_per_cpu": "7G",
-        "account": "mendoza_q",
     },
     "EOS": {
         "ntasks": 32,
         "nodes": 1,
         "walltime": "7-00:00:00",
         "memory_per_cpu": "5G",
-        "account": "mendoza_q",
     },
     "QHA": {
         "ntasks": 32,
         "nodes": 1,
         "walltime": "7-00:00:00",
         "memory_per_cpu": "7G",
-        "account": "mendoza_q",
     },
     "CPHF": {
         "ntasks": 32,
         "nodes": 1,
         "walltime": "7-00:00:00",
         "memory_per_cpu": "5G",
-        "account": "mendoza_q",
     },
     "BAND": {
         "ntasks": PROPERTIES_NTASKS,
         "nodes": 1,
         "walltime": "2:00:00",
         "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
-        "account": "mendoza_q",
     },
     "DOSS": {
         "ntasks": PROPERTIES_NTASKS,
         "nodes": 1,
         "walltime": "2:00:00",
         "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
-        "account": "mendoza_q",
     },
     "TRANSPORT": {
         "ntasks": PROPERTIES_NTASKS,
         "nodes": 1,
         "walltime": "2:00:00",
         "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
-        "account": "mendoza_q",
     },
     "CHARGE+POTENTIAL": {
         "ntasks": PROPERTIES_NTASKS,
         "nodes": 1,
         "walltime": "2:00:00",
         "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
-        "account": "mendoza_q",
     },
     # ORBITALS itself takes under a second (HPCC, 7 systems); the NEWK before
     # it costs what any NEWK on that mesh costs. Γ or IS 2 by default.
@@ -235,15 +165,32 @@ SLURM_RESOURCE_DEFAULTS = {
         "nodes": 1,
         "walltime": "1:00:00",
         "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
-        "account": "mendoza_q",
+    },
+    # COOP/COHP takes 1-2 s after its NEWK (HPCC, diamond, hBN, polyacetylene): DOSS's
+    # cost, which is its NEWK too.
+    "COOP": {
+        "ntasks": PROPERTIES_NTASKS,
+        "nodes": 1,
+        "walltime": "2:00:00",
+        "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
+    },
+    # XFAC takes 1-2 s from the SCF's density matrix (HPCC, diamond, hBN, polyacetylene)
+    "XFAC": {
+        "ntasks": PROPERTIES_NTASKS,
+        "nodes": 1,
+        "walltime": "1:00:00",
+        "memory": PROPERTIES_MEMORY,  # Total memory, not per CPU
     },
 }
+# SPOLBP's three runs (two NEWK + POLARI, then SPOLBP) took seconds each on HPCC: XFAC's resources
+SLURM_RESOURCE_DEFAULTS["SPOLBP"] = dict(SLURM_RESOURCE_DEFAULTS["XFAC"])
 
 # Module and scratch directory settings
 MODULE_DEFAULTS = {
     "CRYSTAL23": "CRYSTAL/23-intel-2023a",
     "Python": "Python/3.11.3-GCCcore-12.3.0",
     "Python_bundle": "Python-bundle-PyPI/2023.06-GCCcore-12.3.0",
+    "SciPy_bundle": "SciPy-bundle/2023.07-gfbf-2023a",
 }
 
 SCRATCH_DIR_DEFAULTS = {
@@ -260,18 +207,21 @@ SCRATCH_DIR_DEFAULTS = {
     "CPHF": "$SCRATCH/crys23",
     "CHARGE+POTENTIAL": "$SCRATCH/crys23/prop",
     "ORBITALS": "$SCRATCH/crys23/prop",
+    "COOP": "$SCRATCH/crys23/prop",
+    "XFAC": "$SCRATCH/crys23/prop",
+    "SPOLBP": "$SCRATCH/crys23/prop",
 }
 
 # Calculation type categories
-D12_CALC_TYPES = ["OPT", "SP", "FREQ", "ELASTIC", "EOS", "QHA", "CPHF"]  # Use .d12 input files
+D12_CALC_TYPES = [k.name for k in _ELECTRONIC if k.stage in ("scf", "module")]  # Use .d12 input files
 # The opt2d12 module types a workflow step can be (written by CRYSTALOptToD12
 # with the step's "elastic_settings"); terminal: no step is built from them
-MODULE_STEP_TYPES = ("ELASTIC", "EOS", "QHA", "CPHF")
+MODULE_STEP_TYPES = tuple(k.name for k in _ELECTRONIC if k.stage == "module")
 
 #: a stand-in output's Fermi level (Hartree): previews place E_F-relative ranges (TRANSPORT's MURANGE and
 #: TDFRANGE, a DOSS window) around it; the real step places them around its parent's E_F
 STAND_IN_FERMI_AU = -0.2
-D3_CALC_TYPES = ["BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS"]  # Use .d3 input files
+D3_CALC_TYPES = [k.name for k in _ELECTRONIC if k.stage == "properties"]  # Use .d3 input files
 
 # Calculation Setup and the GUI's Calculation menu (1.1.6): every calculation type a file can be set
 # up for, in two groups numbered as the CLI's own menus number them. Regular calculations are the
@@ -290,7 +240,10 @@ SETUP_CALC_GROUPS = (
         ("TRANSPORT", 3, "Transport properties (TRANSPORT)"), ("CHARGE", 4, "Charge density (CHARGE)"),
         ("POTENTIAL", 5, "Electrostatic potential (POTENTIAL)"),
         ("CHARGE+POTENTIAL", 6, "Combined calculation (CHARGE+POTENTIAL)"),
-        ("ORBITALS", 7, "Orbitals as Molden files (ORBITALS)"))),
+        ("ORBITALS", 7, "Orbitals as Molden files (ORBITALS)"),
+        ("COOP", 8, "Bonding populations (COOP/COHP)"),
+        ("XFAC", 9, "X-ray structure factors and diffraction (XFAC)"),
+        ("SPOLBP", 10, "Spontaneous polarization, Berry phase (SPOLBP)"))),
 )
 # A follow-up that reads a computed run starts from a finished run of one of these
 # (mace opt2d12 refuses the others for choices 4-8: phonopy_bridge.parent.run_refusals)
@@ -309,8 +262,8 @@ def setup_requirement(calc_type: str) -> str:
     return "run" if "SP" in deps else "structure"
 
 # Optional calculation types (workflow continues if these fail)
-OPTIONAL_CALC_TYPES = ["BAND", "DOSS", "TRANSPORT", "CHARGE+POTENTIAL", "ORBITALS", "FREQ", "TAU",
-                       "ELASTIC", "EOS", "QHA", "CPHF"]
+OPTIONAL_CALC_TYPES = [k.name for stage in ("properties", "scf", "external", "module")
+                       for k in _ELECTRONIC if k.stage == stage and k.optional]
 
 # File extensions
 CRYSTAL_INPUT_EXTENSIONS = {
@@ -359,6 +312,30 @@ def opt2d3_default_doss_config():
         "npol": 14,
         "print_integrated": False,
     }
+
+
+def opt2d3_default_xfac_config():
+    """The XFAC configuration opt2d3 builds when every question is answered with Enter (the generated reflections
+    of the pattern's range at Cu Kα, the conventional cell, the SCF density, no XRDSPEC): the one default table,
+    ``d3_config.XFAC_DEFAULTS``. A fresh dict is returned on every call."""
+    from mace.codes.crystal.d3.d3_config import get_default_d3_config
+    return get_default_d3_config("XFAC")
+
+
+def opt2d3_default_spolbp_config():
+    """The SPOLBP configuration opt2d3 builds when every question is answered with Enter (the parents' NEWK mesh, no
+    reference: a plan step names its reference): the one default table, ``d3_config.SPOLBP_DEFAULTS``. A fresh dict is
+    returned on every call."""
+    from mace.codes.crystal.d3.d3_config import get_default_d3_config
+    return get_default_d3_config("SPOLBP")
+
+
+def opt2d3_default_coop_config():
+    """The COOP configuration opt2d3 builds when every question is answered with Enter (COOP and
+    COHP of the symmetry-distinct bonded pairs, the bands by index, DOSS's points and NPOL): the one
+    default table, ``d3_config.COOP_DEFAULTS``. A fresh dict is returned on every call."""
+    from mace.codes.crystal.d3.d3_config import get_default_d3_config
+    return get_default_d3_config("COOP")
 
 
 def opt2d3_default_band_config():

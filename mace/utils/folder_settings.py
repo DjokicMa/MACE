@@ -47,15 +47,16 @@ import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 FILENAME = "mace-folder.toml"
 ENV = "MACE_FOLDER_SETTINGS"
 MAX_BYTES = 64_000
 
-# the DB view's columns (mace/gui/static/js/docs/db.js COLS)
+# the DB view's columns (mace/gui/static/js/docs/db/table.js ALL_COLS): the shipped setting's eight, then the
+# explorer's codes, band gap and last finished run
 DB_COLUMNS = ("material_id", "formula", "space_group", "dimensionality", "n_calcs", "n_completed", "status",
-              "updated_at")
+              "updated_at", "codes", "band_gap", "finished_at")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ()+._/-]{0,59}$")
 FILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 PARTITION_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -78,7 +79,7 @@ KEYS: Dict[str, Dict[str, Any]] = {
     # a palette of a user's own lives in that user's ~/.config/mace/element_colors.json, not in a shared folder
     "viewer.color_scheme": _k("choice", "colorScheme", "Element colors (a preset palette)",
                               choices=("vesta", "jmol", "cvd", "legacy")),
-    "viewer.atom_scale": _k("number", "atomScale", "Atom scale (ball and stick)", range=(0.05, 1.5)),
+    "viewer.atom_scale": _k("number", "atomScale", "Atom size (ball and stick)", range=(0.05, 1.5)),
     "viewer.bond_radius": _k("number", "bondRadius", "Bond radius in Å", range=(0.01, 1.0)),
     "viewer.bond_tolerance": _k("number", "bondTolerance", "Drawn bonds: × the sum of covalent radii",
                                 range=(1.0, 1.4)),
@@ -154,9 +155,24 @@ KEYS: Dict[str, Dict[str, Any]] = {
     "setup.opt2d12_config": _k("path", None, "mace opt2d12: --config-file when none is given", cli=True),
     "setup.opt2d3_config": _k("path", None, "mace opt2d3: --config-file when none is given", cli=True),
     "setup.cif2d12_options": _k("path", None, "mace convert --batch: --options_file when none is given", cli=True),
+    "setup.qe_options": _k("path", None, "mace convert --code qe --batch: --options-file when none is given", cli=True),
+    "setup.lammps_options": _k("path", None, "mace convert --code lammps --batch: --options-file when none is given",
+                               cli=True),
+    "setup.qe_functional": _k("name", "qeFunctional", "Calculation Setup's and mace convert --code qe's functional for "
+                              "an input without a parent"),
+    "setup.lammps_force_field": _k("name", "lammpsForceField", "Calculation Setup's and mace convert --code lammps's "
+                                   "force field for an input without a parent"),
+    # what is joined across a cell boundary a molecule's or chain's run does not repeat (core.whole.rejoin_setting:
+    # a flag or an options file's key, then MACE_REJOIN / MACE_REJOIN_MARGIN, then these, then touching and 2.5 Å);
+    # a value that is not allowed is not ignored but refused by that reader, naming the key and this file
+    "setup.rejoin": _k("choice", "rejoin", "Atoms across a cell boundary of a molecule or chain: touching (joined "
+                       "only when in contact), nearest (always joined) or off (as the file places them)",
+                       choices=("", "touching", "nearest", "off"), refuse=True),     # "": MACE's own
+    "setup.rejoin_margin": _k("number", "rejoinMargin", "touching: in contact up to the two covalent radii plus "
+                              "this many Å", range=(0.0, 10.0), refuse=True),
     # [database]
-    "database.file": _k("path", "defaultDb", "What Database View opens"),
-    "database.columns": _k("columns", "database.columns", "Database View's columns, in order"),
+    "database.file": _k("path", "defaultDb", "What Database opens"),
+    "database.columns": _k("columns", "database.columns", "Database's columns, in order"),
     "database.refresh_seconds": _k("choice", "database.refreshSeconds", "Refresh the Database view (0 = off)",
                                    choices=(0, 15, 30, 60)),
     # [submit]: merged with site.toml's rules (its [folders] table says what a folder may set)
@@ -218,6 +234,12 @@ TEMPLATE = """\
 # opt2d12_config = "presets/sp.json"   # mace opt2d12 --config-file, when none is given
 # opt2d3_config = "presets/band.json"  # mace opt2d3 --config-file, when none is given
 # cif2d12_options = "presets/cif.json" # mace convert --batch --options_file, when none is given
+# qe_options = "presets/qe.json"       # mace convert --code qe --batch --options-file, when none is given
+# lammps_options = "presets/lammps.json"  # mace convert --code lammps --batch --options-file, when none is given
+# qe_functional = "PBESOL"             # the functional of a QE input without a parent
+# lammps_force_field = "UFF"           # the force field of a LAMMPS input without a parent
+# rejoin = "touching"                  # a molecule's or chain's atoms across a cell boundary: touching, nearest or off
+# rejoin_margin = 2.5                  # touching: in contact up to the covalent radii plus this many Å
 
 [database]
 # columns = ["material_id", "formula", "space_group", "status", "updated_at"]
@@ -395,6 +417,7 @@ class FolderSettings:
     values: Dict[str, Any] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
     refused: bool = False             # the whole file was ignored (see warnings)
+    bad: Dict[str, Any] = field(default_factory=dict)   # a "refuse" key's value that is not allowed
 
     @property
     def folder(self) -> Optional[Path]:
@@ -485,6 +508,9 @@ def parse(text: str, path: Path) -> FolderSettings:
         why = check_value(key, v)
         if why is None and KEYS[key]["type"] == "path":
             why = check_path(path.parent, v)
+        if why and KEYS[key].get("refuse"):
+            fs.bad[key] = v                  # refused where it is read (rejoin_values), never used as another value
+            continue
         if why:
             fs.warnings.append(f"{path}: {key} {why}; ignored")
             continue
@@ -570,19 +596,60 @@ def plot_defaults(fs: FolderSettings) -> Dict[str, Any]:
 def _given(argv: Iterable[str], *flags: str) -> bool:
     for a in argv:
         for f in flags:
-            if a == f or (f.startswith("--") and a.startswith(f + "=")):
-                return True
+            # either spelling, --options-file or --options_file (round 70 Q9 a)
+            same = (f, "--" + f[2:].replace("-", "_"), "--" + f[2:].replace("_", "-")) if f.startswith("--") else (f,)
+            for g in same:
+                if a == g or (g.startswith("--") and a.startswith(g + "=")):
+                    return True
     return False
 
 
-def preset_args(command: str, argv: List[str], fs: FolderSettings) -> Tuple[List[str], Optional[str]]:
+def both_spellings(parser: "argparse.ArgumentParser", only: Optional[Iterable[str]] = None
+                   ) -> "argparse.ArgumentParser":
+    """Round 70 Q9 a: a multi-word flag of ``parser`` reads in either spelling, ``--options-file`` or
+    ``--options_file`` (or an abbreviation of either), with help showing only the spelling defined. Done on the
+    command line before ``parser`` reads it, so an abbreviation such as ``--out`` stays unambiguous. ``only``: the
+    flags this applies to (default: every long flag). Returns ``parser`` (an ``argparse.ArgumentParser``)."""
+    plain = parser.parse_known_args
+
+    def parse_known_args(args=None, namespace=None):
+        argv = list(sys.argv[1:] if args is None else args)
+        known = [s for a in parser._actions for s in a.option_strings if s.startswith("--")]
+        if only is not None:
+            known = [s for s in known if s in set(only)]
+        out = []
+        for i, tok in enumerate(argv):
+            if tok == "--":
+                out += argv[i:]
+                break
+            name, eq, value = tok.partition("=")
+            if name.startswith("--") and name not in known:
+                for alt in ("--" + name[2:].replace("_", "-"), "--" + name[2:].replace("-", "_")):
+                    if alt != name and (alt in known or (parser.allow_abbrev
+                                                         and any(k.startswith(alt) for k in known))):
+                        tok = alt + eq + value
+                        break
+            out.append(tok)
+        return plain(out, namespace)
+
+    parser.parse_known_args = parse_known_args
+    return parser
+
+
+def preset_args(command: str, argv: List[str], fs: FolderSettings, code: Optional[str] = None
+                ) -> Tuple[List[str], Optional[str]]:
     """(argv with the folder's preset added, a note) for ``mace opt2d12``,
-    ``mace opt2d3`` and ``mace convert``; argv unchanged when the command
-    names its own file, saves one, or only asks for help."""
+    ``mace opt2d3`` and ``mace convert`` (``code``: ``mace convert --code
+    <code>``, whose preset is ``setup.<code>_options``); argv unchanged when
+    the command names its own file, saves one, or only asks for help."""
     if not fs.values or _given(argv, "-h", "--help"):
         return argv, None
     folder = fs.folder
-    if command == "opt2d12":
+    if code is not None:
+        key, flag = "setup.%s_options" % code, "--options-file"
+        if key not in KEYS or not _given(argv, "--batch") or _given(argv, "--options-file", "--save-options"):
+            return argv, None
+    elif command == "opt2d12":
         key, flag = "setup.opt2d12_config", "--config-file"
         if _given(argv, "--config-file", "--save-options"):
             return argv, None
@@ -612,6 +679,75 @@ def preset_args(command: str, argv: List[str], fs: FolderSettings) -> Tuple[List
 SETUP_ENV = {"setup.functional": "MACE_SETUP_FUNCTIONAL", "setup.basis_set": "MACE_SETUP_BASIS_SET"}
 
 
+from collections.abc import Mapping as _Mapping  # noqa: E402 (the base of the one map below)
+
+
+class _CodeSetupEnv(_Mapping):
+    """The Settings › Calculation defaults method of another code's input
+    without a parent (``mace convert --code``): code -> (folder key,
+    variable), each code's own ``SETTINGS_METHOD`` beside its capability
+    record (``mace/codes/<code>/capabilities.py``), read through the code
+    registry when asked, one code's module at a time (CODES L5: no per-code
+    table here). Its own map, beside SETUP_ENV (CRYSTAL's, unchanged): the
+    GUI's Setup pane sends its values in each request instead of setting
+    these variables."""
+
+    def __init__(self):
+        self._read: Dict[str, Optional[Tuple[str, str]]] = {}
+
+    def _entry(self, code: Any) -> Optional[Tuple[str, str]]:
+        if code not in self._read:
+            import importlib
+            from mace import codes
+            entry = None
+            if isinstance(code, str) and code in codes.names():
+                try:
+                    mod = importlib.import_module(f"mace.codes.{code}.capabilities")
+                except ImportError:               # a code without a capabilities module declares none
+                    mod = None
+                found = getattr(mod, "SETTINGS_METHOD", None)
+                entry = tuple(found) if found is not None else None
+            self._read[code] = entry
+        return self._read[code]
+
+    def __contains__(self, code: Any) -> bool:
+        return self._entry(code) is not None
+
+    def __getitem__(self, code: str) -> Tuple[str, str]:
+        entry = self._entry(code)
+        if entry is None:
+            raise KeyError(code)
+        return entry
+
+    def __iter__(self):
+        from mace import codes
+        return iter([n for n in codes.names() if self._entry(n) is not None])
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+
+CODE_SETUP_ENV: "_Mapping[str, Tuple[str, str]]" = _CodeSetupEnv()
+
+
+def code_setup_default(code: str, env: Optional[Dict[str, str]] = None, start: Optional[os.PathLike] = None
+                       ) -> Optional[Tuple[str, str]]:
+    """(value, where it comes from) of ``code``'s method default for an input
+    without a parent: its variable when set (even empty, which means MACE's
+    own default), else the folder file's key; None when neither gives one."""
+    if code not in CODE_SETUP_ENV:
+        return None
+    key, var = CODE_SETUP_ENV[code]
+    e = os.environ if env is None else env
+    if var in e:
+        v = (e.get(var) or "").strip()
+        return (v, f"{var}, your settings") if v and check_value(key, v) is None else None
+    fs = load(start, env)
+    warn_once(fs)
+    v = fs.get(key)
+    return (v, f"{key} in {fs.path}") if v else None
+
+
 def setup_defaults(env: Optional[Dict[str, str]] = None, start: Optional[os.PathLike] = None
                    ) -> Dict[str, Tuple[str, str]]:
     """{"functional"|"basis_set": (value, where it comes from)} for a deck
@@ -632,6 +768,36 @@ def setup_defaults(env: Optional[Dict[str, str]] = None, start: Optional[os.Path
         if v:
             out[key.split(".", 1)[1]] = (v, str(fs.path))
     return out
+
+
+REJOIN_KEYS = ("setup.rejoin", "setup.rejoin_margin")
+
+
+def rejoin_values(env: Optional[Mapping[str, str]] = None, start: Optional[os.PathLike] = None
+                  ) -> Dict[str, Tuple[Any, str]]:
+    """{"rejoin"|"rejoin_margin": (value, "setup.<key> in <path>")} of the folder file that applies in ``start``
+    (default: the working folder), a value that is not allowed included (``core.whole.rejoin_setting`` refuses it
+    with that name); {} when the file sets neither or cannot be read."""
+    try:
+        fs = load(start, dict(env) if env is not None else None)
+    except OSError:
+        return {}
+    out: Dict[str, Tuple[Any, str]] = {}
+    for key in REJOIN_KEYS:
+        v = fs.bad.get(key, fs.get(key))
+        if v is not None and v != "":
+            out[key.split(".", 1)[1]] = (v, f"{key} in {fs.path}")
+    return out
+
+
+def rejoin_setting(rejoin: Any = None, margin: Any = None, env: Optional[Mapping[str, str]] = None,
+                   names: Tuple[str, str] = ("rejoin", "rejoin_margin"), start: Optional[os.PathLike] = None
+                   ) -> Tuple[str, float]:
+    """``core.whole.rejoin_setting`` with the folder file's layer (``rejoin_values`` of ``start`` or the working
+    folder): the one reader every route that makes a CIF whole calls (a flag or an options file's key, then
+    MACE_REJOIN*, then [setup] rejoin*, then touching / 2.5; tests/test_rejoin_reader_guard.py keeps it the one)."""
+    from mace.core.whole import rejoin_setting as core
+    return core(rejoin, margin, env=env, names=names, folder=rejoin_values(env, start))
 
 
 # ---------------------------------------------------------------- the site layer (mace submit)

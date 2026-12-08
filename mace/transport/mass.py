@@ -68,8 +68,10 @@ shrinking and the energy grid. Band curvature is the better source.
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import math
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -81,7 +83,8 @@ from mace.constants import BOHR_TO_ANGSTROM as BOHR_A, HARTREE_TO_EV as HARTREE_
 K_B_EV = 8.617333262e-5
 # a band meets the edge when its extremum on a segment is this close (Ha; BAND.DAT prints 1e-5)
 EDGE_TOL = 5e-5
-# Ha above E_F up to which a band's maximum still counts as occupied (advanced_electronic_analyzer)
+# Ha above E_F up to which a band's maximum still counts as occupied when the electron count is not known
+# (occupied_counts; advanced_electronic_analyzer)
 OCCUPIED_TOL = 1e-3
 WINDOW_MEV = 40.0
 # a direction within this of the transport axis runs along it
@@ -298,7 +301,7 @@ def read_band(path, lattice_from: Iterable[Path] = ()) -> BandPath:
             _ev, _ec, k, E = an.read_band_data(path)
         lay = getattr(an, "_band_layout", None) or {}
         if E.ndim != 2 or not len(k):
-            from mace.utils import fermi_level
+            from mace.codes.crystal.properties import fermi_level
             fl = fermi_level.band_fermi(path)
             raise MassError(f"{path.name}: {fl.note}" if not fl.known and fl.note else f"{path.name}: no band energies read")
         nkpt, nspin = lay.get("nkpt") or len(k), lay.get("nspin") or 1
@@ -319,7 +322,7 @@ def read_band(path, lattice_from: Iterable[Path] = ()) -> BandPath:
         verts, title = _vertices(path, len(counts))
         if len(counts) == 1:
             notes.append(f"{path.name} names no path segments: the path is fitted as one line")
-    from mace.utils import fermi_level
+    from mace.codes.crystal.properties import fermi_level
     fl = fermi_level.band_fermi(path)
     if fl.derived:
         notes.append(fl.note)          # the energies are E - E_F with that E_F (both readers above)
@@ -363,10 +366,103 @@ def read_band(path, lattice_from: Iterable[Path] = ()) -> BandPath:
     return BandPath(path, blocks, segs, lat, notes)
 
 
-def _edge(blocks: List[np.ndarray], carrier: str) -> Optional[float]:
+def _count_blocks(path: Path) -> List[np.ndarray]:
+    """A BAND.DAT's or BAND fort.25's energies per spin block, (k, bands), any common reference."""
+    from mace.codes.crystal.properties import fermi_level
+    if path.name.lower().endswith((".f25", "fort.25")):
+        from mace.plotting import f25
+        bl = [b for b in f25.read_blocks(path, ("BAND",), fermi=False) if b.kind == "BAND"]
+        if not bl:
+            return []
+        bl, nspin, _ = f25.select_run(bl, -1, "electronic")
+        nseg = len(bl) // max(nspin, 1)
+        return [np.vstack([np.asarray(b.values, float).reshape(b.ncol, b.nrow) for b in bl[s * nseg:(s + 1) * nseg]])
+                for s in range(nspin)]
+    return fermi_level.read_band_dat(path)[1]
+
+
+@functools.lru_cache(maxsize=16)
+def _occupied_counts(path: str, size: int, mtime_ns: int) -> Optional[Tuple[int, ...]]:
+    return occupied_counts_of(path, None)
+
+
+def occupied_counts_of(path, blocks: Optional[Sequence[np.ndarray]]) -> Optional[Tuple[int, ...]]:
+    """occupied_counts of the band file ``path`` with its energies per spin block given (``blocks``: (k, bands), any
+    common reference), for a file that is gone whose bands materials.db stored (mace.gui.results): counted from the
+    run's .out where the file was. ``blocks`` None: read from the file."""
+    from mace.codes.crystal.properties import fermi_level
+    p = Path(path)
+    out = fermi_level._sibling_out(p)
+    if out is None:
+        return None
+    try:
+        content = out.read_text(errors="replace")
+    except OSError:
+        return None
+    occ = fermi_level.spin_occupations(content, out)
+    if occ is None:
+        return None
+    rng = fermi_level._BAND_RANGE.search(content)
+    below = (int(rng.group(1)) if rng else 1) - 1
+    try:
+        blocks = _count_blocks(p) if blocks is None else [np.asarray(b, float) for b in blocks]
+    except Exception:                   # boundary: an unreadable band file gives no count (the tolerance rule)
+        return None
+    if len(blocks) == 1:
+        if occ[0] != occ[1]:
+            return None
+        counts: Tuple[int, ...] = (occ[0] - below,)
+    elif len(blocks) == 2:
+        counts = (occ[0] - below, occ[1] - below)
+    else:
+        return None
+    tops, bottoms = [], []
+    for blk, n in zip(blocks, counts):
+        if n < 1 or n > blk.shape[1]:
+            return None
+        tops.append(float(blk[:, :n].max()))
+        if n < blk.shape[1]:
+            bottoms.append(float(blk[:, n:].min()))
+    if bottoms and max(tops) > min(bottoms):
+        return None                     # a metal by count: the tolerance rule, as before
+    return counts
+
+
+def occupied_counts(path) -> Optional[Tuple[int, ...]]:
+    """The number of occupied columns of each spin block of the band file ``path`` (a BAND.DAT or a BAND
+    fort.25): one integer for a closed shell, two (alpha, beta) for a spin-polarized run.
+
+    The run's electrons per spin (``fermi_level.spin_occupations`` of the run's .out beside the file, as
+    ``fermi_level._sibling_out`` finds it) less the bands below the file's first band ("FROM BAND n").
+    CRYSTAL puts E_F at the valence-band top of the SCF k mesh; a path through a k point off that mesh can
+    hold the valence top above it (hBN at K: 75 meV, beyond OCCUPIED_TOL), so a band is occupied by the
+    count, not by its height above E_F. None, and the callers keep the OCCUPIED_TOL rule, when: the .out
+    is not found; the counts are not whole numbers; a count is below 1 or above its block's bands; or the
+    highest occupied band's maximum is above the lowest empty band's minimum (a metal by count)."""
+    p = Path(path)
+    try:
+        st = os.stat(p)
+    except OSError:
+        return None
+    return _occupied_counts(os.path.abspath(p), st.st_size, st.st_mtime_ns)
+
+
+def occupied_masks(blocks: Sequence[np.ndarray], counts: Optional[Sequence[int]],
+                   tol: float = OCCUPIED_TOL) -> List[np.ndarray]:
+    """Per spin block, which bands are occupied: the first ``counts[i]`` (occupied_counts), else (no
+    counts, or counts that do not fit the blocks) the bands whose maximum is at most ``tol`` above E_F.
+    Two equal counts fit one block (a run whose alpha and beta bands are the same, fitted once)."""
+    if counts is not None and len(blocks) == 1 and len(counts) == 2 and counts[0] == counts[1]:
+        counts = counts[:1]
+    if counts is not None and len(counts) == len(blocks) and all(
+            1 <= n <= blk.shape[1] for blk, n in zip(blocks, counts)):
+        return [np.arange(blk.shape[1]) < n for blk, n in zip(blocks, counts)]
+    return [blk.max(axis=0) <= tol for blk in blocks]
+
+
+def _edge(blocks: List[np.ndarray], carrier: str, counts: Optional[Sequence[int]] = None) -> Optional[float]:
     best = None
-    for blk in blocks:
-        occ = blk.max(axis=0) <= OCCUPIED_TOL
+    for blk, occ in zip(blocks, occupied_masks(blocks, counts)):
         if carrier == "hole" and occ.any():
             v = float(blk[:, occ].max())
             best = v if best is None else max(best, v)
@@ -392,7 +488,7 @@ def band_masses(path, carrier: str, axis: Optional[str] = None, dim: int = 3, wi
     if len(blocks) == 2 and blocks[0].shape == blocks[1].shape and np.allclose(blocks[0], blocks[1], atol=2e-5):
         blocks, spin_names = blocks[:1], [None]
         warnings.append("the alpha and beta bands are the same (no net spin): one channel is fitted")
-    edge = _edge(blocks, carrier)
+    edge = _edge(blocks, carrier, occupied_counts(path))
     if edge is None:
         raise MassError(f"{Path(path).name}: no {'occupied' if carrier == 'hole' else 'empty'} band (a metal, "
                         "or not a band structure of this system)")

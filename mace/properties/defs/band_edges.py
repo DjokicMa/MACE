@@ -4,10 +4,13 @@ from its BAND.DAT (or BAND fort.25) as mace/transport/mass.py reads it
 hartree, and the path's segments with their labels and fractional k).
 
 Every value is along the computed k path, not over the whole Brillouin zone.
-A band is occupied when its maximum along the path is at most
+The occupied bands of each spin channel are counted from the run's
+electrons (``mass.occupied_counts``: CRYSTAL puts E_F at the valence-band
+top of the SCF k mesh, and a path point off that mesh can lie above it,
+75 meV at hBN's K). Without a count (no .out beside the file, or a metal
+by count) a band is occupied when its maximum along the path is at most
 ``mass.OCCUPIED_TOL`` (1 mHa) above E_F, the rule of mace tau's masses
-(CRYSTAL puts E_F at the valence-band top of the SCF k mesh, and a path
-point can lie a few meV above it). The gap is CBM - VBM over both spin
+for that case. The gap is CBM - VBM over both spin
 channels; a gap below property_keys.METAL_GAP_EV (or a band overlap) makes
 the run gapless along the path.
 
@@ -230,11 +233,10 @@ def _analyze(path: str, mtime: float, size: int, first_band: int) -> Dict[str, A
     identical = spin_polarized and blocks[0].shape == blocks[1].shape and bool(
         np.allclose(blocks[0], blocks[1], atol=2e-5))        # mass.band_masses' rule
     names = list(SPINS) if spin_polarized else [None]
-    tol = mass.OCCUPIED_TOL
+    masks = mass.occupied_masks(blocks, mass.occupied_counts(path))
     per: Dict[str, Dict[str, Any]] = {}
-    for name, blk in zip(names, blocks):
+    for name, blk, occ in zip(names, blocks, masks):
         mx, mn = blk.max(axis=0), blk.min(axis=0)
-        occ = mx <= tol
         rec: Dict[str, Any] = {"bands": int(blk.shape[1]), "occupied_bands": int(occ.sum())}
         if occ.any():
             # bands degenerate at the edge: the top one is the band at the VBM (its dispersion is stored)

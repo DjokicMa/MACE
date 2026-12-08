@@ -125,6 +125,7 @@ def query_material_input_settings(material_id: str, db_path: str = "materials.db
     print("=" * 60)
     
     db = MaterialDatabase(db_path)
+    material_id = db.resolve_material_id(material_id)
     
     # Get all calculations for this material with settings
     with db._get_connection() as conn:

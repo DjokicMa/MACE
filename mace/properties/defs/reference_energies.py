@@ -223,7 +223,41 @@ def _cohesive(ctx):
 
 
 # ------------------------------------------------------------------ surface energy
+NO_PARENT_BULK = "no bulk this slab was cut from is in the database (--reference bulk=FILE|CALC_ID)"
+#: how many build records are followed upward from a slab before giving up (a record names its source, so a
+#: chain longer than this is a loop)
+_MAX_LINEAGE = 32
+
+
+def _built_from(conn, db, material_id: str) -> Optional[str]:
+    """The material the build record of ``material_id`` names as its source (``BuildRecord.parent``, read through
+    ``mace.builder.record._material``, read-only): a material id directly, a structure fingerprint matched against
+    the fingerprint the build records of the database's materials store; None when there is no record, no
+    parent, or no material of that fingerprint."""
+    from mace.builder import record
+    try:
+        rec = record._material(db, material_id)[1]
+    except (ValueError, OSError):
+        return None
+    parent = getattr(rec, "parent", None)
+    if not parent:
+        return None
+    if conn.execute("SELECT 1 FROM materials WHERE material_id = ?", (parent,)).fetchone():
+        return parent
+    for (mid,) in conn.execute("SELECT material_id FROM materials WHERE metadata_json LIKE ?",
+                               ("%" + parent + "%",)).fetchall():
+        try:
+            other = db.get_build_record(mid)
+        except ValueError:
+            continue
+        if other is not None and ("fingerprint", parent) in tuple(tuple(x) for x in other.provenance):
+            return mid
+    return None
+
+
 def _find_bulk(ctx, conn):
+    """The bulk a slab was cut from: the first 3D material up its build records' sources (S-43), and that
+    material's run R.consistent allows with the lowest energy per atom; else Skip (name one with --reference)."""
     run = R.Part.of_run(ctx)
     if run.dim != 2:
         raise Skip("not a slab (2D) run")
@@ -231,20 +265,34 @@ def _find_bulk(ctx, conn):
         return []
     if not run.comp:
         raise Skip("the slab's composition is not known")
-    want = R.reduced(run.comp)
-    pool = R.candidates(conn, dims=("CRYSTAL",), formula_ok=lambda c: R.reduced(c) == want, role="bulk")
-    pool = [p for p in pool if p.dim == 3 and p.comp and R.ratio(run.comp, p.comp)]
-    best = _lowest(R.consistent(run, pool), lambda p: p.atoms)
-    if best is None:
-        raise Skip(f"no bulk (3D) run of {R.formula(want)} in the database with {R.describe_settings(run)} "
-                   "(--reference bulk=FILE|CALC_ID)")
-    return [best.as_ref()]
+    if not run.material_id:
+        raise Skip(NO_PARENT_BULK)
+    from mace.database.materials import MaterialDatabase
+    (_, _, path) = conn.execute("PRAGMA database_list").fetchone()
+    db = MaterialDatabase(path, auto_initialize=False)
+    seen, mid = {run.material_id}, run.material_id
+    for _ in range(_MAX_LINEAGE):
+        mid = _built_from(conn, db, mid)
+        if mid is None or mid in seen:
+            break
+        seen.add(mid)
+        row = conn.execute("SELECT dimensionality FROM materials WHERE material_id = ?", (mid,)).fetchone()
+        if not row or row[0] != "CRYSTAL":
+            continue                                  # a slab cut from a slab: on up to its source
+        pool = R.candidates(conn, dims=("CRYSTAL",), role="bulk", material_id=mid)
+        pool = [p for p in pool if p.dim == 3 and p.comp and R.ratio(run.comp, p.comp)]
+        best = _lowest(R.consistent(run, pool), lambda p: p.atoms)
+        if best is not None:
+            return [best.as_ref()]
+        break
+    raise Skip(NO_PARENT_BULK)
 
 
 @derived("surface_energy", calc_types=TYPES, category="energy", group=GROUP, version="1",
          references=(Reference("bulk", calc_types=TYPES, find=_find_bulk,
-                               description="a bulk (3D) run of the slab's composition (the lowest energy per atom "
-                                           "of the database's, same functional and basis)"),),
+                               description="the bulk (3D) run the slab was cut from: the first 3D material its "
+                                           "build records name as their source, that material's run of the same "
+                                           "functional and basis with the lowest energy per atom"),),
          outputs=_outputs("surface", "surf", (("j_m2", "J/m²"), ("ev_ang2", "eV/Å²")), "surface energy",
                           "surface energy: the bulk run, n (bulk cells in the slab), the slab area, warnings, "
                           "and why ΔH/ΔG are missing"),

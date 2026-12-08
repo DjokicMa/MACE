@@ -1,11 +1,13 @@
-"""``mace defects {build,potc,analyze}``.
+"""Point defects in a periodic cell.
 
-build    pristine supercell + one deck per charge state (+ calibration decks)
-         from a single-point host deck; submit them with ``mace submit DIR``
-potc     stage POTC (electrostatic potential at the atoms) property runs for
-         potential alignment into DIR/potc; submit with ``mace submit DIR/potc``
-analyze  checks, charged-cell offset and image-charge corrections, formation
-         energies and transition levels
+build    write a pristine supercell and one deck per charge state (and the
+         calibration decks) from a single-point host deck; submit them with
+         mace submit DIR
+potc     stage POTC runs (the electrostatic potential at the atoms) for the
+         potential alignment into DIR/potc; submit them with
+         mace submit DIR/potc
+analyze  check the runs, apply the charged-cell offset and the image-charge
+         corrections, and print the formation energies and transition levels
 """
 
 import argparse
@@ -19,6 +21,7 @@ from typing import Dict, List, Optional
 from mace.defects import DefectError, NeedsPristineOutput
 from mace.defects import deck_edit as de
 from mace.defects import outputs as out
+from mace.utils import helpfmt
 
 MANIFEST = "defects_manifest.json"
 MANIFEST_VERSION = 1
@@ -350,15 +353,22 @@ def potc(args) -> int:
     planar = args.planar
     if planar and manifest["dimensionality"] != 2:
         raise DefectError("--planar is for 2D sets")
+    from mace.codes import parent_run
     for j in jobs:
         base = f"{j['name']}_potc"
+        # each deck's parent record names the job's output, when there is one
+        out = d / f"{j['name']}.out"
         (pdir / f"{base}.d3").write_text("POTC\n0 0 0\nEND\n")
         shutil.copyfile(d / f"{j['name']}.f9", pdir / f"{base}.f9")
+        if out.is_file():
+            parent_run.write_record(pdir / f"{base}.d3", out)
         if planar:
             zm, zp = planar
             basez = f"{j['name']}_potcz"
             (pdir / f"{basez}.d3").write_text(f"POTC\n2 41 0\n{zm} {zp}\nEND\n")
             shutil.copyfile(d / f"{j['name']}.f9", pdir / f"{basez}.f9")
+            if out.is_file():
+                parent_run.write_record(pdir / f"{basez}.d3", out)
     _p(f"staged {len(jobs)} POTC run(s) in {pdir}/ (the job outputs and .f9 files in {d} are untouched)")
     _p(f"next: mace submit {pdir.resolve()}")
     _p(f"then: mace defects analyze {d}")
@@ -509,36 +519,37 @@ def _print_report(r: dict) -> None:
 
 def make_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mace defects", description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+                                 formatter_class=helpfmt.MaceHelpFormatter)
     sub = ap.add_subparsers(dest="action")
 
-    b = sub.add_parser("build", help="write the pristine and charge-state decks")
-    b.add_argument("host", nargs="?", help="single-point host deck (.d12)")
-    g = b.add_argument_group("defect (one of)")
+    b = sub.add_parser("build", help="write the pristine and charge-state decks",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    b.add_argument("host", nargs="?", metavar="HOST", help="single-point host deck (.d12)")
+    g = b.add_argument_group("Defect (one of)")
     g.add_argument("--vacancy", metavar="EL", help="remove an atom (ATOMREMO)")
     g.add_argument("--ghost", metavar="EL", help="vacancy keeping the basis functions (GHOSTS)")
     g.add_argument("--substitute", metavar="OLD=NEW", help="replace an atom (ATOMSUBS)")
     g.add_argument("--insert", metavar="EL@x,y,z", help="add an atom (ATOMINSE); fractional in the host "
                    "cell, or Cartesian Angstrom in the supercell frame with --cart")
     g.add_argument("--cart", action="store_true", help="--insert coordinates are Cartesian Angstrom")
-    s = b.add_argument_group("site")
+    s = b.add_argument_group("Site")
     s.add_argument("--site-label", type=int, metavar="N", help="supercell atom label (CRYSTAL numbering)")
     s.add_argument("--site-frac", metavar="x,y,z", help="site in the host deck's cell")
-    c = b.add_argument_group("supercell (one of)")
+    c = b.add_argument_group("Supercell (one of)")
     c.add_argument("--supercell", metavar="NxNxN", help="SUPERCEL, diagonal (primitive cell)")
     c.add_argument("--supercon", metavar="NxNxN", help="SUPERCON, diagonal (crystallographic cell, 3D)")
     c.add_argument("--supercell-matrix", metavar="'a b c d e f g h i'", help="SUPERCEL, full matrix")
     c.add_argument("--sizes", metavar="3,4,5,6", help="2D: one n x n set per size, for the A + B/L fit")
-    q = b.add_argument_group("charge and spin")
+    q = b.add_argument_group("Charge and spin")
     q.add_argument("--charges", default="0", metavar="0,1,2", help="charge states (default 0); "
                    "use --charges=-1,0,1 when the list starts with a minus")
     q.add_argument("--spin-state", action="append", metavar="q=NSPIN",
                    help="n_alpha - n_beta for one charge (repeatable); default 0 for even, 1 for odd")
-    q.add_argument("--spinlock-cycles", type=int, default=de.DEFAULT_SPINLOCK_CYCLES,
+    q.add_argument("--spinlock-cycles", type=int, default=de.DEFAULT_SPINLOCK_CYCLES, metavar="CYCLES",
                    help=f"SPINLOCK cycles (default {de.DEFAULT_SPINLOCK_CYCLES}, as measured)")
     q.add_argument("--host-spin", choices=("refuse", "keep"), default="refuse",
                    help="host SPINLOCK/ATOMSPIN/BETALOCK: refuse (default) or keep")
-    k = b.add_argument_group("calibration (3D)")
+    k = b.add_argument_group("Calibration (3D)")
     k.add_argument("--calibrate", nargs="?", const="0.5,1.0,1.5", metavar="LADDER",
                    help="fractional-DOPING calibration decks (default ladder 0.5,1.0,1.5 on the side of "
                         "the requested charges)")
@@ -546,7 +557,7 @@ def make_parser() -> argparse.ArgumentParser:
                    help="cell the calibration decks are built on (default defect; pristine untested)")
     k.add_argument("--calibrate-endpoints", action="store_true",
                    help="also write restricted endpoint decks (DOPING 0 and +-2)")
-    o = b.add_argument_group("other")
+    o = b.add_argument_group("Other")
     o.add_argument("--pristine-out", metavar="FILE", help="pristine supercell output (labels, electron count)")
     o.add_argument("--shrink", metavar="'IS [ISP]' | 'ka kb kc'", help="replace the host's SHRINK in every deck")
     o.add_argument("--name", metavar="PREFIX", help="job-name prefix (default: host file stem)")
@@ -554,14 +565,16 @@ def make_parser() -> argparse.ArgumentParser:
     o.add_argument("--force", action="store_true", help="overwrite different decks; allow GHOSTS on an ECP atom")
     o.add_argument("--resume", metavar="DIR", help="finish a set that was waiting for its pristine output")
 
-    p = sub.add_parser("potc", help="stage POTC runs for potential alignment into DIR/potc")
-    p.add_argument("dir")
+    p = sub.add_parser("potc", help="stage POTC runs for potential alignment into DIR/potc",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    p.add_argument("dir", metavar="DIR")
     p.add_argument("--jobs", metavar="a,b", help="only these jobs")
     p.add_argument("--planar", nargs=2, type=float, metavar=("ZM", "ZP"),
                    help="2D: also the planar-averaged potential between ZM and ZP (bohr)")
 
-    a = sub.add_parser("analyze", help="formation energies and transition levels")
-    a.add_argument("dir")
+    a = sub.add_parser("analyze", help="formation energies and transition levels",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    a.add_argument("dir", metavar="DIR")
     a.add_argument("--mu", action="append", metavar="EL=val[eV|Ha]", help="chemical potential (absolute)")
     a.add_argument("--mu-file", metavar="FILE", help='JSON {"O": "-75.1Ha"}')
     a.add_argument("--vbm", metavar="val[eV|Ha]", help="override the pristine VBM")
@@ -590,8 +603,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = make_parser()
     args = ap.parse_args(argv)
     if not args.action:
-        ap.print_help()
-        return 0
+        ap.print_help(sys.stderr)
+        print("mace defects: give an action: build, potc or analyze", file=sys.stderr)
+        return 2
+    if args.action == "build" and args.host and not args.resume and not Path(args.host).is_file():
+        print(f"mace defects: {args.host}: no such file", file=sys.stderr)
+        return 2
     try:
         return {"build": build, "potc": potc, "analyze": analyze}[args.action](args)
     except DefectError as exc:

@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
+from mace.utils import helpfmt
+
 INSTALL_HINT = ("phonopy is not installed. Install the optional dependency with\n"
                 "    pip install 'phonopy<5'\n"
                 "(see requirements-optional.txt).")
@@ -61,18 +63,18 @@ def suggest_walltime(n_kpoints: int, n_atoms: int):
 
 def add_collect_arguments(c: argparse.ArgumentParser) -> None:
     """The options of ``mace analyze phonopy`` (the collect step)."""
-    c.add_argument("directory", help="the displacement set opt2d12 wrote (--calc-type PHONOPY)")
+    c.add_argument("directory", metavar="DIR", help="the displacement set opt2d12 wrote (--calc-type PHONOPY)")
     c.add_argument("--check", action="store_true", help="only check the outputs")
     c.add_argument("--band", default="auto",
                    help='"auto" (SeeK-path, needs seekpath) or phonopy BAND points, e.g. '
                         '"0 0 0  1/2 0 1/2, 1/2 1/2 1/2  0 0 0"; "none" to skip')
-    c.add_argument("--band-labels", help="labels for --band points, space separated")
-    c.add_argument("--band-points", type=int, default=51)
+    c.add_argument("--band-labels", metavar="LABELS", help="labels for --band points, space separated")
+    c.add_argument("--band-points", type=int, default=51, metavar="POINTS")
     c.add_argument("--mesh", default="100.0", help='length (default 100.0) or "a b c"')
     c.add_argument("--tmin", type=float, default=0.0)
     c.add_argument("--tmax", type=float, default=1000.0)
     c.add_argument("--tstep", type=float, default=10.0)
-    c.add_argument("--nac-from", help="Gamma FREQCALC output with INTENS + INTCPHF")
+    c.add_argument("--nac-from", metavar="FILE", help="Gamma FREQCALC output with INTENS + INTCPHF")
     c.add_argument("--plot", action="store_true", help="write band_dos.pdf")
 
 
@@ -86,16 +88,10 @@ def _require_phonopy() -> bool:
 
 
 def _kpoints(lines: List[str]) -> Optional[List[int]]:
-    for i, ln in enumerate(lines):
-        if ln.strip().upper() == "SHRINK" and i + 1 < len(lines):
-            try:
-                first = [int(x) for x in lines[i + 1].split()[:2]]
-                if first[0] == 0:
-                    return [int(x) for x in lines[i + 2].split()[:3]]
-                return [first[0]] * 3
-            except (ValueError, IndexError):
-                return None
-    return None
+    """The three Monkhorst-Pack factors of a deck's SHRINK record (shrink.py); ``lines`` include the title."""
+    from mace.codes.crystal import shrink
+    mesh = shrink.mesh_factors(shrink.shrink_record("\n".join(lines)))
+    return list(mesh[0]) if mesh else None
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +210,7 @@ def analyze_when_complete(directory: Optional[str], job: Optional[str]) -> Optio
               f"job ends; run: mace analyze phonopy {d}")
         (d / AUTO_MARKER).unlink()
         return None
-    p = argparse.ArgumentParser(prog="mace analyze phonopy")
+    p = argparse.ArgumentParser(prog="mace analyze phonopy", formatter_class=helpfmt.MaceHelpFormatter)
     add_collect_arguments(p)
     try:
         import seekpath  # noqa: F401

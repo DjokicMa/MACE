@@ -25,7 +25,7 @@ CRYSTAL_D3_DIR = MACE_ROOT / "Crystal_d3"
 MACE_DIR = MACE_ROOT / "mace"
 
 # Basis set directories (located in Crystal_d12/basis_sets folder)
-BASIS_SETS_DIR = CRYSTAL_D12_DIR / "basis_sets"
+BASIS_SETS_DIR = MACE_ROOT / "mace" / "codes" / "crystal" / "d12" / "basis_sets"
 BASIS_DOUBLEZETA_DIR = BASIS_SETS_DIR / "full.basis.doublezeta"
 BASIS_TRIPLEZETA_DIR = BASIS_SETS_DIR / "full.basis.triplezeta"
 BASIS_STUTTGART_DIR = BASIS_SETS_DIR / "stuttgart"
@@ -34,17 +34,12 @@ BASIS_STUTTGART_DIR = BASIS_SETS_DIR / "stuttgart"
 BASIS_TZ_REV2022_DIR = BASIS_SETS_DIR / "full.basis.triplezeta.rev2022"
 
 # Data directories
-RCSR_DIR = CRYSTAL_D3_DIR / "RCSR"
+RCSR_DIR = MACE_ROOT / "mace" / "codes" / "crystal" / "d3" / "RCSR"
 RCSR_2P_DIR = RCSR_DIR / "2P"
 RCSR_3P_DIR = RCSR_DIR / "3P"
 
-# Template directories
-BAND_PLOT_DIR = CRYSTAL_D3_DIR / "Archived" / "band_plot"
-D3_INPUT_DIR = CRYSTAL_D3_DIR / "Archived" / "d3_input"
-PARAMETERS_DIR = CRYSTAL_D3_DIR / "Archived" / "parameters"
-
 # Configuration files
-EXAMPLE_CONFIGS_DIR = CRYSTAL_D3_DIR / "example_configs"
+EXAMPLE_CONFIGS_DIR = MACE_ROOT / "mace" / "codes" / "crystal" / "d3" / "example_configs"
 
 # Default paths for backward compatibility
 DEFAULT_DZ_PATH = str(BASIS_DOUBLEZETA_DIR) + "/"
@@ -73,28 +68,6 @@ def get_basis_path(basis_type="doublezeta"):
         "rev2022": BASIS_TZ_REV2022_DIR,
     }
     return basis_map.get(basis_type.lower(), BASIS_DOUBLEZETA_DIR)
-
-def get_template_path(template_type, filename=None):
-    """
-    Get the path to a template file.
-    
-    Args:
-        template_type: One of "band", "d3_input", or "parameters"
-        filename: Optional specific filename
-        
-    Returns:
-        Path object to the template directory or file
-    """
-    template_map = {
-        "band": BAND_PLOT_DIR,
-        "d3_input": D3_INPUT_DIR,
-        "parameters": PARAMETERS_DIR
-    }
-    
-    base_path = template_map.get(template_type.lower())
-    if base_path and filename:
-        return base_path / filename
-    return base_path
 
 def get_rcsr_path(dimension="2P", topology=None):
     """
@@ -135,7 +108,6 @@ def ensure_paths_exist():
         "Basis TZ": BASIS_SETS_DIR / "full.basis.triplezeta.lib",
         "Stuttgart": BASIS_SETS_DIR / "stuttgart.lib",
         "RCSR": RCSR_DIR,
-        "Templates": D3_INPUT_DIR
     }
     
     status = {}

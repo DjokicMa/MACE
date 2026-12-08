@@ -18,10 +18,7 @@ _SUFFIXES = (".DOSS.DAT", "_doss.dat")
 
 
 def _d3_config():
-    d3 = str(Path(__file__).resolve().parents[2] / "Crystal_d3")
-    if d3 not in sys.path:
-        sys.path.insert(0, d3)
-    import d3_config
+    from mace.codes.crystal.d3 import d3_config
     return d3_config
 
 

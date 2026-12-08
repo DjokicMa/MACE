@@ -30,6 +30,7 @@ from mace.database.materials import MaterialDatabase
 from mace.utils.property_extractor import CrystalPropertyExtractor
 from mace.utils.settings_extractor import extract_and_store_input_settings
 from mace.utils.formula_extractor import extract_formula_from_d12, extract_space_group_from_output
+from mace.codes.crystal.formula_extractor import deck_formula
 from mace.utils.calc_detection import d3_calc_type, deck_records
 
 
@@ -418,11 +419,17 @@ class WorkflowDatabaseCreator:
         if workflow_data['input_d12_files']:
             d12_file = workflow_data['input_d12_files'][0]
             try:
-                from formula_extractor import extract_formula_from_d12
-                formula = extract_formula_from_d12(d12_file)
-            except ImportError:
-                # Fallback to basic extraction
-                formula = self._extract_formula_basic(d12_file)
+                # the deck's formula where it can be read for certain; any other deck is read as before
+                formula = deck_formula(d12_file, certain=True)
+            except Exception:  # boundary: a deck no reader can read takes the fallback below, as before
+                formula = None
+            if not formula:
+                try:
+                    from formula_extractor import extract_formula_from_d12
+                    formula = extract_formula_from_d12(d12_file)
+                except ImportError:
+                    # Fallback to basic extraction
+                    formula = self._extract_formula_basic(d12_file)
         
         # Try to get space group from output file using enhanced extraction
         if workflow_data['output_files']:
@@ -780,7 +787,8 @@ class WorkflowDatabaseCreator:
             cursor = conn.execute("SELECT COUNT(*) FROM materials")
             materials_count = cursor.fetchone()[0]
             
-            cursor = conn.execute("SELECT COUNT(*) FROM calculations")
+            from mace.core.screen_rows import runs_sql      # calculation runs, not machine-learned pre-screens
+            cursor = conn.execute(f"SELECT COUNT(*) FROM calculations WHERE {runs_sql(conn)}")
             calculations_count = cursor.fetchone()[0]
             
             cursor = conn.execute("SELECT COUNT(*) FROM properties")
@@ -798,9 +806,10 @@ class WorkflowDatabaseCreator:
         # Show calculation type breakdown
         print(f"\n🔬 Calculation Types:")
         with self.db._get_connection() as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(f"""
                 SELECT calc_type, COUNT(*) as count 
                 FROM calculations 
+                WHERE {runs_sql(conn)}
                 GROUP BY calc_type 
                 ORDER BY count DESC
             """)

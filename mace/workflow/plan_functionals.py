@@ -13,10 +13,9 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "Crystal_d12"))
 try:
     # The rule lives with opt2d12, which applies it to --config-file configs
-    from d12_constants import (  # noqa: E402
+    from mace.codes.crystal.d12.d12_constants import (  # noqa: E402
         LEGACY_FUNCTIONAL_SPELLINGS as LEGACY_SPELLINGS, UnknownFunctionalError,
         normalize_functional,
     )

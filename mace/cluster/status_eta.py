@@ -180,7 +180,7 @@ def status_section(calcs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         return {"rows": [], "lines": [], "footer": []}
     from mace.cluster import reader
     try:
-        squeue_rows = reader.squeue_own().value or [] if reader.slurm_present() else []
+        squeue_rows = reader.squeue_own(fresh=True).value or [] if reader.own_jobs_readable() else []
     except Exception:
         squeue_rows = []
     now = time.time()

@@ -25,16 +25,20 @@ NEEDS_SLURM = {None, "overview", "nodes", "fit", "reservations", "limits", "job"
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from mace.utils import helpfmt                     # imported when the parser is built, not when mace.cluster.cli is
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="print JSON instead of tables")
     common.add_argument("--refresh", action="store_true",
                         help="ask the cluster again now (at most once per 15 s per query; the cache is shared)")
     ap = argparse.ArgumentParser(prog="mace cluster", parents=[common],
-                                 description="Cluster status, limits, quotas and job progress (SLURM). Read-only.")
+                                 description="Cluster status, limits, quotas and job progress (SLURM). Read-only.",
+                                 formatter_class=helpfmt.MaceHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", metavar="SUBCOMMAND")
     sub.add_parser("overview", parents=[common], help="usable partitions, your use vs limits, quota warnings, "
-                                                      "reservations soon (the default)")
-    n = sub.add_parser("nodes", parents=[common], help="nodes by CPU type or partition: free cores, memory, GPUs")
+                                                      "reservations soon (the default)",
+                   formatter_class=helpfmt.MaceHelpFormatter)
+    n = sub.add_parser("nodes", parents=[common], help="nodes by CPU type or partition: free cores, memory, GPUs",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     n.add_argument("--partition", metavar="P", help="only nodes of this partition")
     n.add_argument("--feature", metavar="F", help="only nodes with this feature")
     n.add_argument("--free", action="store_true", help="only nodes with free cores")
@@ -43,7 +47,8 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--group-by", choices=("feature", "partition"), default="feature",
                    help="group rows by CPU type (feature, the default) or partition")
     f = sub.add_parser("fit", parents=[common], help="which nodes could take a request now; --predict asks SLURM "
-                                                     "when it would start")
+                                                     "when it would start",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     f.add_argument("--cpus", type=int, metavar="N", help="cores (tasks) in total")
     f.add_argument("--nodes", type=int, default=1, metavar="N", help="nodes (default 1)")
     g = f.add_mutually_exclusive_group()
@@ -56,29 +61,37 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--predict", action="store_true",
                    help="also run sbatch --test-only (nothing is submitted) for the predicted start")
     f.add_argument("--script", metavar="JOB.sh", help="predict an existing job script instead of a request")
-    sub.add_parser("reservations", parents=[common], help="reservations and maintenance windows")
-    q = sub.add_parser("quota", parents=[common], help="storage and file-count quotas (80/90 %% warnings)")
+    sub.add_parser("reservations", parents=[common], help="reservations and maintenance windows",
+                   formatter_class=helpfmt.MaceHelpFormatter)
+    q = sub.add_parser("quota", parents=[common], help="storage and file-count quotas (80/90 %% warnings)",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     q.add_argument("--rediscover", action="store_true", help="look up the site's quota alias again now")
     fl = sub.add_parser("files", parents=[common], help="where are my files: a throttled scan with cleanup "
-                                                       "suggestions (never deletes)")
-    fl.add_argument("path", nargs="?", default=".", help="folder to scan (default: .)")
+                                                       "suggestions (never deletes)",
+                        formatter_class=helpfmt.MaceHelpFormatter)
+    fl.add_argument("path", nargs="?", default=".", metavar="DIR", help="folder to scan (default: .)")
     fl.add_argument("--top", type=int, default=20, metavar="N", help="folders to list (default 20)")
     fl.add_argument("--max-seconds", type=float, metavar="S", help="stop after S seconds (default from site.toml, 600)")
     fl.add_argument("--sizes", choices=("top", "all", "off"),
                     help="read sizes in the busiest folders only (top, default), everywhere (all) or not at all")
-    li = sub.add_parser("limits", parents=[common], help="account/QOS limits, your use and fairshare")
+    li = sub.add_parser("limits", parents=[common], help="account/QOS limits, your use and fairshare",
+                        formatter_class=helpfmt.MaceHelpFormatter)
     li.add_argument("--check-submit", type=int, metavar="N", help="warn about adding N jobs")
     li.add_argument("--cpus", type=int, metavar="C", default=1, help="cores per job for --check-submit")
-    j = sub.add_parser("job", parents=[common], help="one of your jobs: detail, progress, ETA, walltime risk")
-    j.add_argument("id", help="job id (N or N_T)")
+    j = sub.add_parser("job", parents=[common], help="one of your jobs: detail, progress, ETA, walltime risk",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    j.add_argument("id", metavar="ID", help="job id (N or N_T)")
     j.add_argument("--follow", action="store_true", help="refresh every 60 s from the shared cache; Ctrl+C stops")
     j.add_argument("--live", action="store_true", help="also ask sstat for live memory and CPU (one call)")
-    e = sub.add_parser("estimate", parents=[common], help="runtime estimate for a deck from similar finished runs")
-    e.add_argument("deck", help="the .d12 deck")
+    e = sub.add_parser("estimate", parents=[common], help="runtime estimate for a deck from similar finished runs",
+                       formatter_class=helpfmt.MaceHelpFormatter)
+    e.add_argument("deck", metavar="DECK", help="the .d12 deck")
     e.add_argument("--cores", type=int, metavar="N", help="cores (default: the deck's .sh --ntasks)")
     e.add_argument("--history", metavar="DIR", help="folder of finished runs (default: the deck's folder)")
     e.add_argument("--db", metavar="materials.db", help="a materials.db to include (read-only)")
-    d = sub.add_parser("devnodes", parents=[common], help="the least-loaded configured development node")
+    e.add_argument("--db-path", dest="db", help=argparse.SUPPRESS)   # the spelling of mace database
+    d = sub.add_parser("devnodes", parents=[common], help="the least-loaded configured development node",
+                       formatter_class=helpfmt.MaceHelpFormatter)
     d.add_argument("--pick", action="store_true", help="print only the chosen host name")
     return ap
 
@@ -107,6 +120,11 @@ def _meta_lines(data) -> List[str]:
 
 
 # ------------------------------------------------------------------ texts
+def _n(count, word: str) -> str:
+    """"1 core", "2 cores": a count with a real plural."""
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
 def nodes_text(v) -> str:
     head = (f"Cluster {v['cluster']} · updated {R.age(v.get('age'))} · usable partitions: "
             f"{', '.join(v['usable_partitions']) or '(unknown)'}")
@@ -132,7 +150,7 @@ def fit_text(v) -> str:
     if req:
         mem = (f"{req['mem_per_cpu_mb'] / 1024:g}G per core" if req.get("mem_per_cpu_mb")
                else f"{req['mem_per_node_mb'] / 1024:g}G per node" if req.get("mem_per_node_mb") else "default memory")
-        out.append(f"Request: {req['cpus']} cores on {req['nodes']} node(s), {mem}"
+        out.append(f"Request: {_n(req['cpus'], 'core')} on {_n(req['nodes'], 'node')}, {mem}"
                    + (f", {req['time_text']}" if req.get("time_text") else "")
                    + (f", constraint {req['constraint']}" if req.get("constraint") else ""))
         rows = [[p["name"], p.get("max_time") or "", f"fits now on {p['fits_now']} node{'s' if p['fits_now'] != 1 else ''}",
@@ -146,8 +164,10 @@ def fit_text(v) -> str:
     for r in v.get("reservations") or []:
         kind = "Maintenance" if r.get("maintenance") else "Reservation"
         from mace.cluster.reservations import human_duration
-        out.append(f"Warning: {kind} {r['name']} starts in {human_duration(r['starts_in_s'])} on nodes this job "
-                   f"could use; a job running past {r['start']} may not start before it.")
+        # a start in the repeated fall-back hour names two instants (SLURM prints no offset): "about"
+        about = "about " if r.get("approx_start") else ""
+        out.append(f"Warning: {kind} {r['name']} starts in {about}{human_duration(r['starts_in_s'])} on nodes this job "
+                   f"could use; a job running past {about}{r['start']} may not start before it.")
     p = v.get("predict")
     if p:
         if p.get("throttled"):
@@ -166,8 +186,10 @@ def reservations_text(v) -> str:
     if not v["reservations"]:
         return "\n".join(["No reservations scheduled."] + _meta_lines(v))
     from mace.cluster.reservations import human_duration
-    rows = [[r["name"], "maintenance" if r["maintenance"] else "reservation", r["start"], r["end"],
-             human_duration(r["starts_in_s"]) if r.get("starts_in_s") and r["starts_in_s"] > 0 else "now",
+    # a start in the repeated fall-back hour names two instants (SLURM prints no offset): "about"
+    about = lambda r: "about " if r.get("approx_start") else ""
+    rows = [[r["name"], "maintenance" if r["maintenance"] else "reservation", about(r) + r["start"], r["end"],
+             about(r) + human_duration(r["starts_in_s"]) if r.get("starts_in_s") and r["starts_in_s"] > 0 else "now",
              r["nodes"][:40]] for r in v["reservations"]]
     return "\n".join([R.table(["Name", "Kind", "Start", "End", "Starts in", "Nodes"], rows)] + _meta_lines(v))
 
@@ -327,22 +349,44 @@ def overview_text(v) -> str:
     t = v["totals"]
     out.append(f"Nodes: {t['nodes']} ({t['idle']} idle, {t['mixed']} mixed, {t['allocated']} allocated, "
                f"{t['down_drain']} down or drained); free cores {t['cpus_free']:,} of {t['cpus_total']:,}")
+    # SLURM's MaxJobs and MaxSubmit (limits, not a count of queued jobs)
+    limits = [f"{R.num(lim[k])} {w}" for k, w in (("max_jobs", "running"), ("max_submit", "submitted"))
+              if lim.get(k)]
     out.append(f"Your jobs: {u['running']} running · {u['pending']} pending"
-               + (f" (of {R.num(lim['max_jobs'])} / {R.num(lim['max_submit'])})" if lim.get("max_jobs") else ""))
+               + (f" (limits: {', '.join(limits)})" if limits else ""))
     if lim.get("max_cpus"):
         out.append(f"Cores in use: {u['running_cpus']} of {lim['max_cpus']} (QOS)")
-    for f in v["fairshare"]:
-        out.append(f"Fairshare: {f['fairshare']} ({f['account']})")
+    if v["fairshare"]:
+        out.append("Fairshare: " + ", ".join(f"{_two(f['fairshare'])} ({f['account']})" for f in v["fairshare"]))
     for w in v["quota_warnings"]:
         out.append("Warning: " + w)
     if v["reservations_soon"]:
         from mace.cluster.reservations import human_duration
         for r in v["reservations_soon"]:
             kind = "Maintenance" if r.get("maintenance") else "Reservation"
-            out.append(f"{kind} starts in {human_duration(r['starts_in_s'])} ({r['name']}, nodes {r['nodes'][:40]})")
+            # a start in the repeated fall-back hour names two instants (SLURM prints no offset): "about"
+            about = "about " if r.get("approx_start") else ""
+            out.append(f"{kind} starts in {about}{human_duration(r['starts_in_s'])} ({r['name']}, nodes {r['nodes'][:40]})")
     else:
         out.append("Maintenance: none scheduled")
-    return "\n".join(out + _meta_lines(v))
+    return "\n".join(_wrap(line) for line in out + _meta_lines(v))
+
+
+def _two(x) -> str:
+    """A fairshare factor to two decimals (as SLURM gives it when it is not a number)."""
+    try:
+        return f"{float(x):.2f}"
+    except (TypeError, ValueError):
+        return str(x)
+
+
+def _wrap(line: str) -> str:
+    """One line wrapped for the terminal (mace.utils.ui.wrap: unchanged on a pipe)."""
+    try:
+        from mace.utils import ui
+    except Exception:  # boundary: mace cluster runs on the standard library alone; the line is printed as is
+        return line
+    return ui.wrap(line, 2)
 
 
 # ------------------------------------------------------------------ main

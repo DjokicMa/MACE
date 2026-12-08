@@ -16,53 +16,73 @@ EPILOG = """\
 Examples:
   mace analyze elastic mat_opt_elastcon_PBE0_optimized.out
   mace analyze elastic run.out --json
-  mace analyze elastic run_elastcon.out --plot youngs               # E(n) as a 3D surface (png)
-  mace analyze elastic run_elastcon.out --plot compressibility --shape planes --format svg
-  mace analyze elastic run_elastcon.out --plot shear --plot poisson --plot sound
+  mace analyze elastic run_elastcon.out --plot youngs
+      # E(n) as a 3D surface (png)
+  mace analyze elastic run_elastcon.out --plot compressibility \\
+      --shape planes --format svg
+  mace analyze elastic run_elastcon.out --plot shear --plot poisson \\
+      --plot sound
   mace analyze elastic run_elapiezo.out --plot piezo --epsilon 6.8 --json
-  mace analyze elastic run_eos.out --plot all -o figures            # E(V) and P(V)
+  mace analyze elastic run_eos.out --plot all -o figures
+      # E(V) and P(V)
   mace analyze elastic run_qha.out --plot expansion
-  mace analyze elastic diamond_eos.out --compare lonsdaleite_eos.out --plot enthalpy
+  mace analyze elastic diamond_eos.out --compare lonsdaleite_eos.out \\
+      --plot enthalpy
 
-Plots (--plot; the GUI's results document draws the same, Copy CLI Command prints the line):
-  youngs, compressibility   ELASTIC: directional Young's modulus E(n) and linear
-                            compressibility beta(n) (--shape surface, or planes: the
-                            xy, xz and yz cuts; a slab: its in-plane polar plot)
-  shear, poisson            ELASTIC: shear modulus G(n, m) and Poisson's ratio nu(n, m), their
-                            minimum and maximum over m perpendicular to n (ELATE's envelopes;
-                            --shape surface or planes)
-  sound                     ELASTIC: Christoffel phase and group velocities of the quasi-
-                            longitudinal and two quasi-shear waves, xy, xz and yz cuts
-  piezo                     ELAPIEZO/PIEZOCON: the longitudinal piezoelectric coefficient
-                            d_L(n) (e_L(n) without d), signed (--shape surface or planes)
-  eos, pv                   EOS: E(V) points with the four fits, P(V) of the fits
-  bp, vp, residuals         EOS: B(P) and V/V0(P) of each fit, each fit's residuals (RMS)
-  enthalpy                  EOS: H(P) = E + PV per formula unit; with --compare, H - H_ref of the
-                            other phases and the transition pressures (--fit picks the fit)
+Plots (--plot; the GUI's results document draws the same, Copy CLI Command
+prints the line):
+  youngs, compressibility   ELASTIC: directional Young's modulus E(n) and
+                            linear compressibility beta(n) (--shape surface, or
+                            planes: the xy, xz and yz cuts; a slab: its
+                            in-plane polar plot)
+  shear, poisson            ELASTIC: shear modulus G(n, m) and Poisson's ratio
+                            nu(n, m), their minimum and maximum over m
+                            perpendicular to n (ELATE's envelopes; --shape
+                            surface or planes)
+  sound                     ELASTIC: Christoffel phase and group velocities of
+                            the quasi-longitudinal and two quasi-shear waves,
+                            xy, xz and yz cuts
+  piezo                     ELAPIEZO/PIEZOCON: the longitudinal piezoelectric
+                            coefficient d_L(n) (e_L(n) without d), signed
+                            (--shape surface or planes)
+  eos, pv                   EOS: E(V) points with the four fits, P(V) of the
+                            fits
+  bp, vp, residuals         EOS: B(P) and V/V0(P) of each fit, each fit's
+                            residuals (RMS)
+  enthalpy                  EOS: H(P) = E + PV per formula unit; with
+                            --compare, H - H_ref of the other phases and the
+                            transition pressures (--fit picks the fit)
   volume, vratio, expansion, bulk, heat
-                            QHA: V(T), V/V0 and a/a0, alpha(T), B_T and B_S, Cp - Cv (with
-                            Cp and Cv along V(T) and each volume's harmonic Cv when the
-                            output has them)
-  gamma, free, entropy, fv  QHA: the Grueneisen parameter (CRYSTAL's and alpha B V / Cv),
-                            F(T), S(T), and F(V) at several temperatures with the minima
-                            traced (each volume's harmonic blocks or the PVT table)
-  epsilon                   CPHF DYNAMIC: the dielectric tensor at each frequency
-  refractive, absorption    CPHF DYNAMIC: n(w) and kappa(w) of each diagonal component; the
-                            absorption coefficient 2 w kappa / c (with DAMPING)
+                            QHA: V(T), V/V0 and a/a0, alpha(T), B_T and B_S,
+                            Cp - Cv (with Cp and Cv along V(T) and each
+                            volume's harmonic Cv when the output has them)
+  gamma, free, entropy, fv  QHA: the Grueneisen parameter (CRYSTAL's and
+                            alpha B V / Cv), F(T), S(T), and F(V) at several
+                            temperatures with the minima traced (each volume's
+                            harmonic blocks or the PVT table)
+  epsilon                   CPHF DYNAMIC: the dielectric tensor at each
+                            frequency
+  refractive, absorption    CPHF DYNAMIC: n(w) and kappa(w) of each diagonal
+                            component; the absorption coefficient 2 w kappa / c
+                            (with DAMPING)
   indicatrix                CPHF: the refractive-index ellipsoid of eps_inf
-  shg                       CPHF with beta: |d_ijk n_j n_k| (--shape surface or planes)
+  shg                       CPHF with beta: |d_ijk n_j n_k| (--shape surface or
+                            planes)
 """
 
 
 def add_analyze_arguments(a) -> None:
     """The options of ``mace analyze elastic``."""
-    a.add_argument("outputs", nargs="+", help="CRYSTAL output files")
+    from mace.utils import helpfmt
+    a.add_argument("outputs", nargs="+", metavar="OUTPUT", help="CRYSTAL output files")
     a.add_argument("--json", action="store_true", help="one JSON object per file")
     a.add_argument("--compare", action="append", metavar="OUT",
                    help="EOS: another phase's EOS output (repeatable, same composition): --plot enthalpy draws H - H_ref "
                         "per formula unit and the transition pressures; --json adds them")
-    a.add_argument("--fit", choices=("murnaghan", "birch_murnaghan", "poirier_tarantola", "vinet"),
-                   help="EOS: the fit the enthalpy comparison uses (default birch_murnaghan)")
+    fits = ("murnaghan", "birch_murnaghan", "poirier_tarantola", "vinet")
+    a.add_argument("--fit", choices=fits, metavar="FIT",
+                   help=helpfmt.choices_help("EOS: the fit the enthalpy comparison uses (default birch_murnaghan)",
+                                             fits))
     a.add_argument("--epsilon", metavar='"E" | "EXX EYY EZZ"',
                    help="the static stress-free relative permittivity for the piezoelectric coupling k^2 (one, three or "
                         "nine values; default: the run's electronic eps_inf when it has one, an upper bound)")
@@ -74,9 +94,10 @@ def add_analyze_arguments(a) -> None:
                         "polar cuts in the xy, xz and yz planes (a slab draws its in-plane polar plot)")
     a.add_argument("--format", choices=("png", "svg", "pdf"), action="append",
                    help="figure format, repeatable (default: png)")
-    a.add_argument("-o", "--output-dir", dest="plot_dir", help="where the figures go (default: beside the output)")
+    a.add_argument("-o", "--output-dir", dest="plot_dir", metavar="DIR", help="where the figures go (default: beside the output)")
     from mace.plotting.presets import ORDER
-    a.add_argument("--style", choices=list(ORDER), help="plot style, as mace plotting --style (default: default)")
+    a.add_argument("--style", choices=list(ORDER), metavar="STYLE",
+                   help=helpfmt.choices_help("plot style, as mace plotting --style (default: default)", ORDER))
 
 
 def analyze(args) -> int:

@@ -222,13 +222,23 @@ def summary(text: str, data: Dict[str, Any]) -> Dict[str, Any]:
     if de:
         rows = dielectric_spectrum(text) or de["components"]
         f0 = frequencies(rows)[0]
-        eps = tensor3([r for r in rows if r["frequency_ev"] == f0], "epsilon")
-        pr = {"frequency_ev": f0, **principal(eps, lattice=lattice)}
-        out["principal"] = pr
+        first = [r for r in rows if r["frequency_ev"] == f0]
+        fill = T.cphf_fill(first, de.get("principal_epsilon"))
+        pr = {}
+        if fill is None:
+            shown = ", ".join(r["component"] for r in first if r["component"][0] == r["component"][1])
+            warnings.append(f"CRYSTAL printed only {shown} of this tensor, a form MACE does not complete: its tensor "
+                            "tables, principal indices and optical class are not shown or stored")
+        else:
+            eps = tensor3(first, "epsilon", fill)
+            pr = {"frequency_ev": f0, **principal(eps, lattice=lattice)}
+            out["principal"] = pr
+            if fill:
+                out["equal_by_symmetry"] = fill
         if pr.get("unphysical"):
             warnings.append(f"eps_inf has a non-positive principal value ({_fmt(pr['epsilon'])}): the CPHF tensor is "
                             "unphysical; its principal indices, optical class and 2V are not stored")
-        else:
+        elif pr:
             mm = symmetry_mismatch(eps, data.get("crystal_family"))
             if mm:
                 pr.update(symmetry_mismatch=True, expected_class=mm["expected"])

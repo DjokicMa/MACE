@@ -116,15 +116,11 @@ def job_name(job_script_text: str) -> Optional[str]:
     return m.group(1).strip('\'"') if m else None
 
 
-#: MSU HPCC sets $SCRATCH to this directory, resolved, in /etc/profile.d/hpcc.sh
-#: (`export SCRATCH=$(readlink -f /mnt/scratch/$USER)`). The job script's
-#: scratch guard falls back to it when $SCRATCH is empty, and so does this.
-HPCC_SCRATCH_ROOT = Path('/mnt/scratch')
-
-
 def default_scratch() -> Optional[str]:
-    """$SCRATCH as MSU HPCC would set it, for a process where it is empty:
-    /mnt/scratch/$USER resolved, when that exists here. None otherwise."""
+    """$SCRATCH as the job script's scratch guard falls back to it, for a
+    process where it is empty: the site's [paths] scratch_fallback for this
+    user (built-in: the directory MSU HPCC points $SCRATCH to), resolved,
+    when that exists here. None otherwise."""
     user = os.environ.get('USER')
     if not user:
         try:
@@ -132,7 +128,11 @@ def default_scratch() -> Optional[str]:
             user = getpass.getuser()
         except Exception:
             return None
-    root = HPCC_SCRATCH_ROOT / user
+    from mace.submission import site
+    fallback = site.fallback_scratch(user=user)
+    if not fallback:
+        return None
+    root = Path(fallback)
     return str(root.resolve()) if root.is_dir() else None
 
 
@@ -152,9 +152,9 @@ def job_scratch_dir(job_script_text: str, job_name: str,
     submit directory is known. Otherwise it is read from the script's own
     `export scratch=...` line (the template uses $SCRATCH/crys23) and expanded
     with this process's environment. $SCRATCH can be EMPTY on some nodes; it
-    is then rebuilt the way the job script's guard does it (/mnt/scratch/$USER
-    resolved, when it exists here). Any other unset or empty variable means
-    "unknown", never a guessed path.
+    is then rebuilt the way the job script's guard does it (the site's [paths]
+    scratch_fallback resolved, when it exists here). Any other unset or empty
+    variable means "unknown", never a guessed path.
     """
     if submit_dir is not None:
         try:
@@ -426,10 +426,7 @@ CRYSTAL_DEFAULT_TOLINTEG = (6, 6, 6, 6, 12)
 
 def _scf_tolinteg_levels() -> List[Tuple[str, Tuple[int, ...]]]:
     """(name, values) of opt2d12's SCF tolerance presets, loosest first."""
-    root = Path(__file__).resolve().parents[2] / 'Crystal_d12'
-    if root.is_dir() and str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-    from d12_constants import SCF_TOLERANCE_PRESETS
+    from mace.codes.crystal.d12.d12_constants import SCF_TOLERANCE_PRESETS
     return [(p['name'], tuple(int(v) for v in p['TOLINTEG'].split()))
             for _, p in sorted(SCF_TOLERANCE_PRESETS.items())]
 

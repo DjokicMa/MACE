@@ -21,7 +21,11 @@
 
 A line whose module or function does not exist (an optional area not
 installed) is skipped with a note on stderr; the other tools still load.
-List what loaded with ``mace mcp --list-tools``.
+List what loaded with ``mace mcp --list-tools``. The Builder adds its seven
+tools (``builder_list``, then ``mace.builder.mcp.plugin_specs()``'s
+``builder_describe``, ``builder_run`` and ``builder_report``, then
+``builder_show``, ``builder_rebuild`` and ``builder_save``) in one guarded
+block below; every kind is run by naming it.
 """
 from __future__ import annotations
 
@@ -42,3 +46,20 @@ PLUGINS = (
     plugin("calc_run", "mace.mcp_server.tools.wrappers:calc_run", writes=True, confirm="on_overwrite",
            title="Run a calculator", group="calc"),
 )
+
+# 1.1.7: the Builder - builder_list, builder_describe, builder_run and builder_report reach every kind, beside
+# builder_show/rebuild/save (BK97-BK99); a failure here leaves one line on stderr and every tool above loading
+try:
+    from mace.builder.mcp import plugin_specs as _builder_specs
+    PLUGINS = PLUGINS + (
+        plugin("builder_list", "mace.builder.mcp:builder_list", title="Builder kinds", group="builder"),
+    ) + tuple(_builder_specs()) + (
+        plugin("builder_show", "mace.builder.mcp:builder_show", title="Show a build record", group="builder"),
+        plugin("builder_rebuild", "mace.builder.mcp:builder_rebuild", title="Rebuild a build record",
+               group="builder"),
+        plugin("builder_save", "mace.builder.mcp:builder_save", writes=True, title="Save a build",
+               group="builder"),
+    )
+except Exception as _exc:  # boundary: the Builder's tools are optional here; the tools above still load (BK99)
+    import sys as _sys
+    _sys.stderr.write(f"mace mcp: the Builder tools not loaded - {type(_exc).__name__}: {_exc}\n")

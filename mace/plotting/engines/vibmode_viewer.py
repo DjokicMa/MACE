@@ -147,6 +147,14 @@ _OFF_GAMMA = re.compile(r"PHONON DISPERSION|DISPERSION K POINT|PHONON BANDS")
 # eigenvector-block parsers so imaginary (negative cm-1) and scientific-notation
 # values are captured (the old fixed patterns rejected leading '-' and 'E').
 _NUM = r'[-+]?\d*\.?\d+(?:[Ee][-+]?\d+)?'
+_NUM_RE = re.compile(_NUM)
+# Crystal23FreqParser's row patterns, compiled once (the same pattern text, flags 0)
+_COORD_ROW_RE = re.compile(r'\s*(\d+)\s+\d+\s+\d+\s+(\d+)\s+(\w+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)')
+_INPUT_ROW_RE = re.compile(r'\s*(\d+)\s+(\d+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)')
+_RAMAN_ROW_RE = re.compile(r'\s*(\d+)-\s*\d+\s+([\d.]+)\s+\(\w+\s*\)\s+([\d.]+)')
+_X_ROW_RE = re.compile(r'\s*AT\.\s*\d+\s+\w+\s+X\s+(.*)')
+_Y_ROW_RE = re.compile(r'\s+Y\s+(' + _NUM + r'.*)')
+_Z_ROW_RE = re.compile(r'\s+Z\s+(' + _NUM + r'.*)')
 
 
 class Crystal23FreqParser:
@@ -177,7 +185,7 @@ class Crystal23FreqParser:
             if in_coord_section:
                 if 'N. ATOM EQUIV' in line or line.strip() == '':
                     continue
-                match = re.match(r'\s*(\d+)\s+\d+\s+\d+\s+(\d+)\s+(\w+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)', line)
+                match = _COORD_ROW_RE.match(line)
                 if match:
                     element = match.group(3).upper()
                     x, y, z = float(match.group(4)), float(match.group(5)), float(match.group(6))
@@ -195,7 +203,7 @@ class Crystal23FreqParser:
                 if in_input_section and 'ATOM AT. N.' in line:
                     continue
                 if in_input_section:
-                    match = re.match(r'\s*(\d+)\s+(\d+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)', line)
+                    match = _INPUT_ROW_RE.match(line)
                     if match:
                         atomic_num = int(match.group(2))
                         element = ATOMIC_NUM_TO_ELEMENT.get(atomic_num, 'X')
@@ -263,7 +271,7 @@ class Crystal23FreqParser:
                 if '-----' in line:
                     continue
                 # Match: "   27-  27      330.7921 (A  )     30.21     22.63      7.58"
-                match = re.match(r'\s*(\d+)-\s*\d+\s+([\d.]+)\s+\(\w+\s*\)\s+([\d.]+)', line)
+                match = _RAMAN_ROW_RE.match(line)
                 if match:
                     mode_num = int(match.group(1))
                     raman_intens = float(match.group(3))
@@ -299,7 +307,7 @@ class Crystal23FreqParser:
                 if current_modes and current_displacements:
                     self._save_displacement_block(current_modes, current_displacements)
                 tail = line.split('FREQ(CM**-1)', 1)[-1]
-                freqs = [float(f) for f in re.findall(_NUM, tail)]
+                freqs = [float(f) for f in _NUM_RE.findall(tail)]
                 n = len(freqs)
                 current_modes = []
                 for k in range(n):
@@ -316,24 +324,24 @@ class Crystal23FreqParser:
             # Y/Z continuation rows do not. Tokenize 1-6 values dynamically so
             # the trailing block (fewer than 6 modes) is no longer dropped, and
             # E-notation is accepted.
-            x_match = re.match(r'\s*AT\.\s*\d+\s+\w+\s+X\s+(.*)', line)
+            x_match = _X_ROW_RE.match(line)
             if x_match:
-                x_vals = [float(v) for v in re.findall(_NUM, x_match.group(1))]
+                x_vals = [float(v) for v in _NUM_RE.findall(x_match.group(1))]
                 for k in range(min(len(x_vals), len(current_displacements))):
                     current_displacements[k].append([x_vals[k], 0.0, 0.0])
                 continue
 
-            y_match = re.match(r'\s+Y\s+(' + _NUM + r'.*)', line)
+            y_match = _Y_ROW_RE.match(line)
             if y_match:
-                y_vals = [float(v) for v in re.findall(_NUM, y_match.group(1))]
+                y_vals = [float(v) for v in _NUM_RE.findall(y_match.group(1))]
                 for k in range(min(len(y_vals), len(current_displacements))):
                     if current_displacements[k]:
                         current_displacements[k][-1][1] = y_vals[k]
                 continue
 
-            z_match = re.match(r'\s+Z\s+(' + _NUM + r'.*)', line)
+            z_match = _Z_ROW_RE.match(line)
             if z_match:
-                z_vals = [float(v) for v in re.findall(_NUM, z_match.group(1))]
+                z_vals = [float(v) for v in _NUM_RE.findall(z_match.group(1))]
                 for k in range(min(len(z_vals), len(current_displacements))):
                     if current_displacements[k]:
                         current_displacements[k][-1][2] = z_vals[k]

@@ -17,7 +17,7 @@ outfile=$out$file
 echo '#SBATCH -o '$outfile >> $1.sh
 echo '#SBATCH --cpus-per-task=1' >> $1.sh
 echo '#SBATCH --ntasks=32' >> $1.sh
-echo '#SBATCH -A mendoza_q # or general' >> $1.sh 
+# MACE writes the account line here when an account is set (mace site)
 #echo '#SBATCH --exclude=agg-[011-012],amr-[163,178-179]' >> $1.sh
 echo '#SBATCH -N 1' >> $1.sh
 time=7
@@ -45,6 +45,7 @@ module purge
 module load CRYSTAL/23-intel-2023a
 module load Python/3.11.3-GCCcore-12.3.0
 module load Python-bundle-PyPI/2023.06-GCCcore-12.3.0
+module load SciPy-bundle/2023.07-gfbf-2023a
 ' >> $1.sh
 # MACE INSTALL PIN (evaluated when the job script is generated). The job runs
 # under bash --login, which re-reads ~/.bashrc; a MACE_HOME/PYTHONPATH exported
@@ -410,9 +411,11 @@ fi
 # $JOB.ELASINFO.DAT / $JOB.EOSINFO.DAT (below), and a RESTART deck from mace
 # opt2d12 stages that of the parent run under the new deck name. A deck with
 # RESTART or RESTART2 gets it here, unless $scratch/$JOB holds a newer one (a
-# killed run of this job, which copied nothing back).
+# killed run of this job, which copied nothing back). A FREQCALC RESTART reads
+# FREQINFO.DAT, the part of the Hessian already computed (manual p. 219, 8.2),
+# staged the same way.
 if grep -qiE "^[[:space:]]*RESTART2?[[:space:]]*$" "$scratch/$JOB/INPUT" 2>/dev/null; then
-  for MACE_F in ELASINFO.DAT EOSINFO.DAT; do
+  for MACE_F in ELASINFO.DAT EOSINFO.DAT FREQINFO.DAT; do
     if [ -s "$DIR/$JOB.$MACE_F" ] && ! [ "$scratch/$JOB/$MACE_F" -nt "$DIR/$JOB.$MACE_F" ]; then
       cp "$DIR/$JOB.$MACE_F" "$scratch/$JOB/$MACE_F"
       echo "RESTART: staged $JOB.$MACE_F as $MACE_F"
@@ -434,8 +437,10 @@ I_MPI_HYDRA_BOOTSTRAP="ssh" mpirun -n "$SLURM_NTASKS" "$EBROOTCRYSTAL/bin/Pcryst
 # SCFOUT.LOG (the output says so); the copy this run wrote goes next to the output as
 # $JOB.SCFOUT.LOG, where the SCF timeline of the GUI and mace analyze --scf read it.
 [ -s SCFOUT.LOG ] && [ SCFOUT.LOG -nt .mace_run_start ] && cp SCFOUT.LOG "$DIR/$JOB.SCFOUT.LOG"
-# The restart file of an elastic or EOS/QHA run (staged above for RESTART/RESTART2).
-for MACE_F in ELASINFO.DAT EOSINFO.DAT; do
+# The restart file of an elastic or EOS/QHA run (staged above for RESTART/RESTART2),
+# and of a FREQ run: FREQINFO.DAT, "necessary to restart a frequency calculation",
+# and HESSFREQ.DAT, the Hessian in Cartesian coordinates (manual p. 214, 8.1.4).
+for MACE_F in ELASINFO.DAT EOSINFO.DAT FREQINFO.DAT HESSFREQ.DAT; do
   [ -s "$MACE_F" ] && [ "$MACE_F" -nt .mace_run_start ] && cp "$MACE_F" "$DIR/$JOB.$MACE_F"
 done
 # What a FREQ run writes beside its output: the IR and Raman spectra (INTENS
@@ -486,6 +491,15 @@ if [ -n "$MACE_LOCAL_RUN" ] && [ -z "$SLURM_JOB_ID" ]; then
   exit 0
 fi
 
+# CALLBACK PRE-CHECK. The completion step below runs MACE, which imports
+# numpy, under the Python modules this job loaded (site key [modules] python).
+# Where numpy does not import, the step is skipped with a message, and the job
+# ends as it does when no queue manager is found.
+MACE_NO_CALLBACK=
+if ! python -c "import numpy" 2>/dev/null; then
+    echo "mace: the completion step cannot import numpy with the Python modules this job loaded (site key [modules] python; loaded: $LOADEDMODULES), so it is skipped. The files of the run are in place: the next completion step in this database records the run, or run mace manager --callback-mode completion in $DIR"
+    MACE_NO_CALLBACK=1
+fi
 # First check if MACE_HOME is set and use it
 if [ ! -z "$MACE_HOME" ]; then
     if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
@@ -525,7 +539,9 @@ if [ -z "$QUEUE_MANAGER" ]; then
     fi
 fi
 
-if [ ! -z "$QUEUE_MANAGER" ]; then
+if [ -n "$MACE_NO_CALLBACK" ]; then
+    :   # the pre-check above said why
+elif [ ! -z "$QUEUE_MANAGER" ]; then
     echo "Found queue manager at: $QUEUE_MANAGER"
     # Check for workflow context database
     if [ ! -z "$MACE_CONTEXT_DIR" ] && [ -f "$MACE_CONTEXT_DIR/materials.db" ]; then

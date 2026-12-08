@@ -19,6 +19,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+# CRYSTAL prints a three-digit exponent without the E (-1.213352918592-100)
+from mace.codes.crystal.numbers import fortran_float
+
 from mace.defects import DefectError
 from mace.defects.deck_edit import HostInfo, element_number, element_symbol
 
@@ -96,7 +99,7 @@ def parse_geometry(text: str) -> Optional[Geometry]:
         if not m:
             break
         atoms.append(Atom(int(m.group(1)), int(m.group(2)), m.group(3),
-                          np.array([float(m.group(k)) for k in (4, 5, 6)])))
+                          np.array([fortran_float(m.group(k)) for k in (4, 5, 6)])))
     if not atoms:
         return None
     if asym_idx is not None:
@@ -108,18 +111,15 @@ def parse_geometry(text: str) -> Optional[Geometry]:
             m = _ASYM_ROW.match(line)
             if not m:
                 break
-            frac[int(m.group(1))] = (m.group(2) == "T", np.array([float(m.group(k)) for k in (5, 6, 7)]))
+            frac[int(m.group(1))] = (m.group(2) == "T",
+                                     np.array([fortran_float(m.group(k)) for k in (5, 6, 7)]))
         for a in atoms:
             if a.label in frac:
                 a.asym, a.frac = frac[a.label]
-    dim = 3
-    m = None
-    for m in re.finditer(r"DIMENSIONALITY OF THE SYSTEM\s+(\d)", text):
-        pass
-    if m:
-        dim = int(m.group(1))
-    elif abs(lat[2][2] - 500.0) < 1e-6:
-        dim = 2
+    from mace.codes.crystal.dimensionality import from_text
+    dim = from_text(text)[0]
+    if dim is None:
+        dim = 3
     n = None
     for n in re.finditer(r"N\. OF ELECTRONS PER CELL\s+(\d+)", text):
         pass

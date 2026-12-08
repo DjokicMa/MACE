@@ -82,10 +82,10 @@ mace submit --help
 mace monitor --help
 mace analyze --help
 
-# For conversion/generation commands, these pass through to the underlying scripts
-mace convert --help    # Shows NewCifToD12.py help
-mace opt2d12 --help   # Shows CRYSTALOptToD12.py help
-mace opt2d3 --help    # Shows CRYSTALOptToD3.py help
+# Conversion and deck commands
+mace convert --help
+mace opt2d12 --help
+mace opt2d3 --help
 ```
 
 #### 1. Interactive Workflow Planning
@@ -169,7 +169,7 @@ mace database --action properties --material-id diamond
 
 # Filter materials by properties
 mace database --action query --filter "band_gap > 3.0"
-mace database --action query --filter "total_energy < -1000" --filter "band_gap > 2" --logic AND
+mace database --action query --filter "total_energy_ev < -1000" --filter "band_gap > 2" --logic AND
 ```
 
 #### 5. Plot Results
@@ -199,6 +199,15 @@ The `MACE_THEME` environment variable also selects a theme, and
 `MACE_NO_BANNER=1` suppresses the banner. Precedence: `--theme` >
 `MACE_THEME` > saved config.
 
+`--name-tokens VALUE` (a global option, like `--theme`) sets which parts
+new file names write: `legacy` (the default: each code's own names, so
+CRYSTAL keeps its 1.1.6 names), `full`, `auto` or a comma list of slots
+such as `material,calc,method`. `MACE_NAME_TOKENS` carries the same value.
+Precedence: `--name-tokens` (or `MACE_NAME_TOKENS`) > the profile key
+`naming.tokens` > `[naming] tokens` in site.toml > `legacy`. In 1.2.0
+CRYSTAL keeps its 1.1.6 file names under every value (see docs/cli.md,
+"Site settings").
+
 ## Workflow Templates
 
 MACE includes predefined workflow templates:
@@ -225,13 +234,13 @@ MACE includes property-based filtering to find materials matching specific crite
 mace database --action query --filter "band_gap > 3.0"
 
 # Find materials with low total energy
-mace database --action query --filter "total_energy < -1000"
+mace database --action query --filter "total_energy_ev < -1000"
 
 # Combine multiple filters with AND logic (default)
 mace database --action query --filter "band_gap > 2" --filter "band_gap < 5"
 
 # Use OR logic for filters
-mace database --action query --filter "band_gap > 5.0" --filter "total_energy < -1000" --logic OR
+mace database --action query --filter "band_gap > 5.0" --filter "total_energy_ev < -1000" --logic OR
 ```
 
 #### Supported Operators
@@ -248,7 +257,7 @@ mace database --action query --filter "space_group == 227"
 mace database --action query --filter "formula != C"
 
 # Complex queries
-mace database --action query --filter "band_gap > 2.0" --filter "atoms_in_unit_cell < 10" --filter "total_energy < -500"
+mace database --action query --filter "band_gap > 2.0" --filter "atoms_in_unit_cell < 10" --filter "total_energy_ev < -500"
 ```
 
 #### Advanced SQL-like Filtering
@@ -256,7 +265,7 @@ MACE supports advanced SQL-like syntax for complex queries using parentheses, lo
 
 ```bash
 # Parentheses and logical operators
-mace database --action query --filter "(band_gap > 3 AND space_group = 227) OR total_energy < -1000"
+mace database --action query --filter "(band_gap > 3 AND space_group = 227) OR total_energy_ev < -1000"
 
 # LIKE operator for pattern matching
 mace database --action query --filter "formula LIKE 'C%'"           # Formulas starting with C
@@ -268,11 +277,11 @@ mace database --action query --filter "space_group IN (225, 227, 229)"
 mace database --action query --filter "electronic_classification IN ('insulator', 'semiconductor')"
 
 # IS NULL/IS NOT NULL checks
-mace database --action query --filter "transport_seebeck_300k IS NOT NULL"
+mace database --action query --filter "transport_seebeck_max_uv_per_k IS NOT NULL"
 mace database --action query --filter "band_gap IS NULL"
 
 # Complex combinations
-mace database --action query --filter "(formula LIKE 'C%' AND band_gap > 2) OR (space_group IN (227, 229) AND total_energy < -500)"
+mace database --action query --filter "(formula LIKE 'C%' AND band_gap > 2) OR (space_group IN (227, 229) AND total_energy_ev < -500)"
 mace database --action query --filter "(band_gap > 2 AND band_gap < 5) AND formula NOT LIKE '%O%'"
 ```
 
@@ -348,7 +357,7 @@ mace database --action export --format csv --filter "band_gap > 3" --output high
 mace database --action export --properties-only --format excel
 
 # Include specific properties with materials
-mace database --action export --include-property band_gap --include-property total_energy
+mace database --action export --include-property band_gap --include-property total_energy_ev
 
 # Include structure data (normally excluded)
 mace database --action export --include-structures --format json
@@ -375,7 +384,7 @@ Compare properties across multiple materials to identify trends and relationship
 mace database --action compare --materials "1_dia,2_dia2,3_dia3"
 
 # Compare specific properties only
-mace database --action compare --materials "1_dia,3_dia3" --properties "band_gap,total_energy"
+mace database --action compare --materials "1_dia,3_dia3" --properties "band_gap,total_energy_ev"
 
 # Output as JSON for further analysis
 mace database --action compare --materials "1_dia,2_dia2" --output-format json
@@ -476,7 +485,7 @@ Discover relationships between material properties through statistical correlati
 mace database --action correlate
 
 # Analyze specific property pairs
-mace database --action correlate --properties "band_gap,total_energy;density,band_gap"
+mace database --action correlate --properties "band_gap,total_energy_ev;density,band_gap"
 
 # Set minimum sample requirement
 mace database --action correlate --min-samples 5
@@ -521,7 +530,7 @@ Analyze property distributions to understand data spread, identify outliers, and
 mace database --action distribution
 
 # Analyze specific properties
-mace database --action distribution --properties "band_gap,density,total_energy"
+mace database --action distribution --properties "band_gap,density,total_energy_ev"
 
 # Customize histogram bins
 mace database --action distribution --bins 20
@@ -641,10 +650,10 @@ Convert property values between different units commonly used in materials scien
 mace database --action properties --all-units
 
 # Convert units during property display
-mace database --action properties --material-id 1_dia --units "band_gap:eV,total_energy:kcal/mol"
+mace database --action properties --material-id diamond --units "total_energy_au:eV,crystallographic_a:Bohr"
 
-# Multiple conversions
-mace database --action properties --units "a_lattice:angstrom,pressure:gpa,phonon_frequencies:cm^-1"
+# Another unit for one stored name (the units --all-units lists for it)
+mace database --action properties --material-id diamond --units "total_energy_ev:kcal/mol"
 ```
 
 #### Supported Unit Types
@@ -661,7 +670,7 @@ mace database --action properties --units "a_lattice:angstrom,pressure:gpa,phono
 Total Energy.......................... -76.213456 hartree
 
 # With unit conversion
-mace database --action properties --units "total_energy:eV"
+mace database --action properties --units "total_energy_ev:eV"
 Total Energy.......................... -2074.123456 eV
 ```
 
@@ -746,7 +755,7 @@ SQLite-based tracking system with ASE integration for complete calculation prove
     
     # Filter materials by properties
     materials = db.filter_materials_by_properties(
-        ["band_gap > 3.0", "total_energy < -1000"],
+        ["band_gap > 3.0", "total_energy_ev < -1000"],
         logic="AND"
     )
     ```
@@ -907,11 +916,6 @@ Complete workflow planning and execution system.
   - Automatic progression (OPT→SP→Properties)
   - State management
   - Recovery integration
-
-- **`monitor_workflow.py`** - Workflow monitoring
-  - Real-time status updates
-  - Progress visualization
-  - Performance metrics
 
 **Subdirectory:**
 - **`common/`** - Shared components

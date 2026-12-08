@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 ARRAY_TASK_RE = re.compile(r"^(\d+)_(\d+)$")
+# a plain job id or a task id A_T (cluster.reader and the GUI's Jobs panel use this one)
+JOB_ID_RE = re.compile(r"^\d+(_\d+)?$")
 _BRACKET_RE = re.compile(r"^(\d+)_\[([^\[\]]*)\]$")
 # Expanding more ids than this from one token is refused (treated as unknown).
 _MAX_EXPAND = 200000
@@ -96,6 +98,11 @@ def is_array_task_id(job_id) -> bool:
     return bool(ARRAY_TASK_RE.match(str(job_id or "").strip()))
 
 
+def valid_job_id(job_id) -> bool:
+    """A plain job id or a task id ``A_T`` (never a bracket token)."""
+    return bool(JOB_ID_RE.match(str(job_id or "")))
+
+
 def array_label(job_id) -> str:
     """'  [array A, task T]' for a job array task id, '' for anything else."""
     arr, task = split_job_id(job_id)
@@ -115,6 +122,57 @@ def array_summary(db) -> Optional[Tuple[int, int]]:
     if not tasks:
         return None
     return len({split_job_id(t)[0] for t in tasks}), len(tasks)
+
+
+# ------------------------------------------------------------------ sbatch --test-only
+# SLURM's accepted line: "sbatch: Job N to start at <time> [a] using N
+# processors on nodes <list> in partition <p>"
+START_RE = re.compile(r'\bJob\s+\d+\s+to start at\s+(\S+)')
+_NODES_RE = re.compile(r'\bon nodes\s+(\S+)')
+_PROCS_RE = re.compile(r'\busing\s+(\d+)\s+processors')
+
+
+def test_only(text: str, returncode: int) -> dict:
+    """What ``sbatch --test-only`` said, read from its output (stdout and
+    stderr together): the one rule every MACE ``--test-only`` reader uses.
+
+    ``accepted`` is True only for a zero exit with SLURM's ``Job N to start
+    at`` line, False for a refusal with a reason, None when neither can be
+    told. Site submit filters print their own lines first ("Replacing
+    '#!/bin/bash' with ...", an FAQ link); they are ignored. The " a " token
+    seen on one cluster is tolerated, never needed. A refusal keeps its
+    reason: the ``allocation failure:``/``error:`` line that is not filter
+    noise. ``refused`` is True when the text carries one of SLURM's refusal
+    markers (``Batch job submission failed``, ``allocation failure``,
+    ``invalid``).
+    """
+    text = text or ''
+    m_start = START_RE.search(text)
+    m_nodes = _NODES_RE.search(text)
+    m_part = re.search(r'\bin partition (\S+)', text)
+    m_procs = _PROCS_RE.search(text)
+    reason = None
+    if returncode != 0 or not m_start:
+        for line in text.splitlines():
+            low = line.lower()
+            if 'replacing' in low or 'for more information' in low or 'http' in low:
+                continue
+            if 'allocation failure' in low or 'error' in low or 'invalid' in low:
+                reason = line.split('allocation failure:', 1)[-1].split('error:', 1)[-1].strip()
+                if reason:
+                    break
+    accepted = bool(m_start) and returncode == 0
+    if not accepted and reason is None and returncode == 0:
+        reason = 'SLURM gave no start time'
+    refused = ('sbatch: error: Batch job submission failed' in text or 'invalid' in text.lower()
+               or 'allocation failure' in text.lower())
+    return {'accepted': accepted if (accepted or reason) else None,
+            'start': m_start.group(1) if m_start else None,
+            'nodes': m_nodes.group(1) if m_nodes else None,
+            'partition': m_part.group(1) if m_part else None,
+            'processors': int(m_procs.group(1)) if m_procs else None,
+            'reason': None if accepted else reason, 'message': text.strip(),
+            'refused': refused}
 
 
 def split_squeue_line(line: str, nfields: int) -> List[str]:
@@ -142,6 +200,22 @@ def split_squeue_line(line: str, nfields: int) -> List[str]:
             return [line[:cut + 3]] + line[cut + 4:].split(",", nfields - 2)
         return line.rsplit(",", nfields - 1)
     return parts
+
+
+def split_pipe_fields(line: str, names: Sequence[str], free: str = "name") -> Optional[Dict[str, str]]:
+    """One ``|``-separated squeue line as {name: value}, or None when it has
+    fewer fields than ``names``. A ``|`` inside the ``free`` field (a job
+    name) is kept: the extra pieces are joined back into that field at its
+    place in ``names``. Every value is stripped."""
+    parts = line.split("|")
+    n = len(names)
+    if len(parts) < n:
+        return None
+    if len(parts) > n:
+        at = list(names).index(free)
+        tail = n - at - 1
+        parts = parts[:at] + ["|".join(parts[at:len(parts) - tail])] + parts[len(parts) - tail:]
+    return {k: v.strip() for k, v in zip(names, parts)}
 
 
 def expand_queue_id(token: str) -> Union[List[str], Truncated]:
@@ -313,6 +387,20 @@ def _array_ids_in_submitted(search_dirs: Iterable) -> Set[str]:
     return ids
 
 
+def _cancel_how() -> str:
+    """How a refusal names the cancel: the site's scheduler's command (``scancel`` under SLURM, as before, and
+    when no backend can act here), or "canceling" for MACE's local queue, whose command is internal."""
+    try:
+        from mace.submission import scheduler
+        from mace.submission.scheduler.local import user_command
+        backend = scheduler.for_site()
+    except Exception:  # boundary: a refusal always has its words (SLURM's, as before)
+        return "scancel"
+    if backend.name == "slurm":
+        return "scancel"
+    return user_command(backend.cancel_argv([])) or "canceling"
+
+
 def scancel_refusal(job_id, db=None, search_dirs: Sequence = ()) -> Optional[str]:
     """Why ``scancel <job_id>`` must not run, or None.
 
@@ -341,13 +429,13 @@ def scancel_refusal(job_id, db=None, search_dirs: Sequence = ()) -> Optional[str
                     "ESCAPE '\\' LIMIT 1", (f"{text}\\_%",)).fetchone()
             if hit:
                 return (f"{text} is the id of job array {text} (task {hit[0]} is recorded): "
-                        f"scancel {text} would cancel every task; cancel {hit[0]} instead")
+                        f"{_cancel_how()} {text} would cancel every task; cancel {hit[0]} instead")
         except Exception as exc:
             # Fail closed: without the database, SLURM itself has to say
             # whether the id is an array before a bare id may go to scancel.
             db_error = str(exc).strip() or type(exc).__name__
     if text in _array_ids_in_submitted(search_dirs):
-        return (f"{text} is the id of a job array MACE submitted: scancel {text} would "
+        return (f"{text} is the id of a job array MACE submitted: {_cancel_how()} {text} would "
                 f"cancel every task; cancel single tasks ({text}_<task>) instead")
     if db_error is not None:
         is_array = slurm_says_array(text)

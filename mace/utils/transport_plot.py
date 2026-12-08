@@ -70,7 +70,8 @@ TAU_DEFAULT_FS = 10.0          # CRYSTAL23 manual, BOLTZTRA RELAXTIM: "default 1
 SIGMA_FLOOR = 1e-3             # the extractor's rule (zt_points, _pf_peak)
 _SEEBECK_SIGMA_KAPPA = ("SEEBECK", "SIGMA", "KAPPA")
 
-# key: label, short (the Quantity menu), unit (unit_name: its plot_labels.UNITS name, the CSV's spelling), factor
+# key: label, short (the Quantity menu), axis (the y axis's title where the label is longer than a plot's height at
+# 1280x800 holds: the label stays the plot's subtitle), unit (unit_name: its plot_labels.UNITS name, the CSV's spelling), factor
 # from SI, the run's files it needs, whether it needs the run's relaxation time, the CLI's --quantity name, and
 # the x axis. The labels are plot markup (mace.utils.plot_labels; plain() for the terminal)
 _K0, _KE, _KL, _S2 = L.SYMBOLS["kappa_0"], L.SYMBOLS["kappa_e"], L.SYMBOLS["kappa_L"], L.SYMBOLS["S2"]
@@ -79,14 +80,16 @@ QUANTITIES: Dict[str, Dict[str, Any]] = {
     "SEEBECK": {"label": "Seebeck coefficient S", "short": "S", "unit_name": "uV/K", "factor": 1e6, "needs": ("SEEBECK",)},
     "SIGMA": {"label": "Electrical conductivity σ", "short": "σ", "unit_name": "S/m", "factor": 1.0, "needs": ("SIGMA",)},
     "SIGMAS": {"label": f"σS (SIGMAS.dat: {_M}σ·S, CRYSTAL's sign)", "short": "σS", "unit_name": "A/(m K)", "factor": 1.0,
-               "needs": ("SIGMAS",)},
+               "axis": "σS (SIGMAS.dat)", "needs": ("SIGMAS",)},
     "KAPPA": {"label": f"Zero-field thermal coefficient {_K0} (KAPPA.dat, the manual's {_KE}, Eq. 14.3)", "short": _K0,
+              "axis": f"Thermal coefficient {_K0}",
               "unit_name": "W/(m K)", "factor": 1.0, "needs": ("KAPPA",)},
-    "TDF": {"label": "Transport distribution function", "short": "TDF", "unit_name": "1/hbar2 eV fs/A", "factor": 1.0,
+    "TDF": {"label": "Transport distribution function", "short": "TDF", "axis": "TDF", "unit_name": "1/hbar2 eV fs/A", "factor": 1.0,
             "needs": ("TDF",), "x": "energy"},
     "pf": {"label": f"Power factor {_S2}σ", "short": "PF", "unit_name": "uW/(cm K2)", "factor": 1e4,
            "needs": ("SEEBECK", "SIGMA")},
-    "kappa_e": {"label": f"Electronic thermal conductivity {_KE} = {_K0} {_M} Tσ{_S2}", "short": _KE, "unit_name": "W/(m K)",
+    "kappa_e": {"label": f"Electronic thermal conductivity {_KE} = {_K0} {_M} Tσ{_S2}", "short": _KE,
+                "axis": f"Thermal conductivity {_KE}", "unit_name": "W/(m K)",
                 "factor": 1.0, "needs": _SEEBECK_SIGMA_KAPPA},
     "zt": {"label": f"Figure of merit ZT = {_S2}σT/({_KE} + {_KL})", "short": "ZT", "unit_name": "", "factor": 1.0,
            "needs": _SEEBECK_SIGMA_KAPPA},
@@ -357,16 +360,18 @@ def tdf_has_rows(path: Path) -> bool:
 
 
 # ---------------------------------------------------------------- availability
-def availability(files: Dict[str, Path], tau: Dict[str, Any], opened: Path) -> Dict[str, Optional[str]]:
+def availability(files: Dict[str, Path], tau: Dict[str, Any], opened: Path,
+                 tdf_rows: Optional[bool] = None) -> Dict[str, Optional[str]]:
     """{quantity: None (it can be drawn) or why not} for every quantity, from the files beside
-    ``opened`` (no grids compared here: a mismatch is refused when the quantity is drawn)."""
+    ``opened`` (no grids compared here: a mismatch is refused when the quantity is drawn).
+    ``tdf_rows``: whether the TDF has rows (None: read from its file)."""
     out: Dict[str, Optional[str]] = {}
     for q, spec in QUANTITIES.items():
         missing = [k for k in spec["needs"] if k not in files]
         if missing:
             out[q] = (f"needs the run's {' and '.join(k + '.dat' for k in missing)}, which is not beside "
                       f"{Path(opened).name}")
-        elif q == "TDF" and not tdf_has_rows(files["TDF"]):
+        elif q == "TDF" and not (tdf_has_rows(files["TDF"]) if tdf_rows is None else tdf_rows):
             out[q] = f"{files['TDF'].name} has a header and no data rows (CRYSTAL wrote none)"
         elif spec.get("tau") and tau.get("tau_fs") is None:
             out[q] = f"needs the run's relaxation time: {tau['source']}"
@@ -498,16 +503,21 @@ def _derived_series(q: str, s_rows, g_rows, k_rows, kl, scale: float, tau_run_fs
 
 
 def quantity_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_fs=None,
-                  inside: Optional[Callable[[Path], bool]] = None) -> Dict[str, Any]:
+                  inside: Optional[Callable[[Path], bool]] = None, db=None) -> Dict[str, Any]:
     """Everything a transport plot draws for ``quantity`` (default: the opened file's own) of the run
     ``path`` belongs to, in the units of QUANTITIES:
 
-    {"name", "stem", "quantity", "file_quantity", "label", "short", "unit", "x" ("mu" or "energy"),
+    {"name", "stem", "quantity", "file_quantity", "label", "axis" (the y axis's title), "short", "unit", "x" ("mu" or "energy"),
      "axes", "components" (the file's diagonal), "avg_label", "dim" (3, 2 a slab, 1 a polymer),
      "blocks": [{"T", "mu", "carriers" (N per cell), "volume_cm3", "avg", "xx", ... and for ZT with
      κ_L "bound": {component: ZTₑ}}], "siblings": {kind: file name}, "available": {quantity: None or
      why not}, "tau_fs", "tau_run_fs", "tau_source", "kappa_l_label", "kappa_l_source", "upper_bound",
      "reference" (L₀ for L), "refused", "notes", "zt_e_max", "zt_total_max", "header"}.
+
+    A run whose files are gone is drawn from the arrays materials.db stored at extraction (``db``: that
+    database, None the nearest beside or above ``path``, "none" none; mace.database.arrays.stored_transport):
+    the same numbers, with "source" "database", the run's stored k-mesh note ("mesh_note") and no "header"; τ,
+    the periodic axes and the cell volume still come from the run's .out (or .d3) when it is there.
 
     Raises TransportError (a missing file, files on different grids, no relaxation time for σ/τ)
     and transport_zt.KappaLatticeError (a κ_L or τ MACE refuses)."""
@@ -515,19 +525,32 @@ def quantity_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_
     stem, own = split_name(path)
     q = quantity_key(quantity) if quantity else own
     spec = QUANTITIES[q]
-    files = run_files(path, inside)
+    stored = None
+    if not path.is_file() and not (isinstance(db, str) and db.lower() == "none"):
+        from mace.database import arrays
+        stored = arrays.stored_transport(path, db)
+    if stored is None:
+        files = run_files(path, inside)
+        tensor = read_tensor
+    else:
+        files = {k: path.with_name(n) for k, n in stored["files"].items()}
+        tensor = lambda p: stored["tensors"][split_name(p)[1]]  # noqa: E731
     tau = relaxation_time(path, inside)
-    avail = availability(files, tau, path)
+    avail = availability(files, tau, path, None if stored is None else stored["tdf"] is not None)
     siblings = {k: p.name for k, p in files.items()}
     base = {"name": path.name, "stem": stem, "quantity": q, "file_quantity": own, "label": spec["label"],
+            "axis": spec.get("axis", spec["label"]),
             "short": spec["short"], "unit": spec["unit"], "unit_name": spec["unit_name"], "x": spec.get("x", "mu"), "siblings": siblings,
             "available": avail, "tau_run_fs": tau["tau_fs"], "tau_source": tau["source"], "tau_fs": None,
             "kappa_l_label": None, "kappa_l_source": None, "upper_bound": False, "reference": None,
-            "refused": None, "notes": [], "zt_e_max": None, "zt_total_max": None, "header": _header(path)}
+            "refused": None, "notes": [], "zt_e_max": None, "zt_total_max": None,
+            "header": _header(path) if stored is None else None}
+    if stored is not None:
+        base.update(source="database", mesh_note=stored["mesh_note"])
     if avail[q] is not None and not (q == "TDF" and "TDF" in files):
         raise TransportError(f"{spec['short']}: {avail[q]}")
     if q == "TDF":
-        t = read_tdf(files["TDF"])
+        t = read_tdf(files["TDF"]) if stored is None else stored["tdf"]
         axes = list(t["axes"])
         avg = [sum(t["diag"][a][i] for a in axes) / len(axes) for i in range(len(t["energy"]))]
         block = {"T": None, "mu": t["energy"], "carriers": None, "volume_cm3": None, "avg": avg,
@@ -540,7 +563,7 @@ def quantity_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_
     from mace.utils.property_extractor import CrystalPropertyExtractor
     periodic = CrystalPropertyExtractor.periodic_axes(out.read_text(errors="ignore")) if out is not None else None
     need = spec["needs"]
-    tensors = {k: read_tensor(files[k]) for k in need}
+    tensors = {k: tensor(files[k]) for k in need}
     if len(tensors) > 1:
         check_grids(tensors, files)
     first = tensors[need[0]]
@@ -552,7 +575,7 @@ def quantity_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_
     carriers_src = first
     if "SIGMA" in files and need[0] != "SIGMA":
         try:
-            sig = read_tensor(files["SIGMA"])
+            sig = tensor(files["SIGMA"])
             if _grid(sig) == _grid(first):
                 carriers_src = sig
         except TransportError:
@@ -661,6 +684,19 @@ def quantity_data(path: Path, quantity: Optional[str] = None, kappa_l=None, tau_
     return res
 
 
+def with_mesh_note(data: Dict[str, Any], path: Path) -> Dict[str, Any]:
+    """quantity_data's result with the run's k-mesh note among its notes (and as "mesh_note"): from the run's
+    files (mace.utils.transport_mesh), or the one the database stored when the plot was drawn from it. The GUI's
+    transport plot and mace plotting --transport both call it."""
+    if data.get("source") != "database":
+        from mace.utils import transport_mesh
+        return transport_mesh.add_note(data, path)
+    note = data.get("mesh_note")
+    if note and note not in data["notes"]:
+        data["notes"].append(note)
+    return data
+
+
 def _header(path: Path) -> Optional[List[str]]:
     with Path(path).open(errors="ignore") as fh:
         for line in fh:
@@ -723,7 +759,7 @@ def x_title(data: Dict[str, Any], x: str = "mu") -> str:
 def y_title(data: Dict[str, Any]) -> str:
     if data["quantity"] == "zt":
         return "Figure of merit ZT" if not data["upper_bound"] else f"{L.SYMBOLS['ZT_e']} ({L.SYMBOLS['kappa_L']} = 0, an upper bound)"
-    return L.with_unit(data["label"], data["unit"])
+    return L.with_unit(data.get("axis") or data["label"], data["unit"])
 
 
 def y_range(data: Dict[str, Any], curves: List[Dict[str, Any]]) -> Optional[Tuple[float, float]]:

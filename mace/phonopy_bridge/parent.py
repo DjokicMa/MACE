@@ -266,21 +266,16 @@ def normal_termination(out_text: str) -> bool:
 
 
 def scf_converged(out_text: str) -> bool:
+    """True when the last line with SCF ENDED reports CONVERGENCE: the phonopy bridge's one
+    SCF-converged rule (B7; collect.scf_problem delegates here)."""
     ends = [ln for ln in out_text.splitlines() if "SCF ENDED" in ln]
     return bool(ends) and "CONVERGENCE" in ends[-1]
 
 
 def output_dimensionality(out_text: str) -> Optional[int]:
-    for marker, dim in ((" CRYSTAL CALCULATION", 3), (" SLAB CALCULATION", 2),
-                        (" POLYMER CALCULATION", 1), (" MOLECULAR CALCULATION", 0),
-                        (" HELIX CALCULATION", 1)):
-        # the literal first: a scan of the whole text per marker otherwise
-        if marker in out_text and re.search(r"^" + marker + r"\s*$", out_text, re.M):
-            return dim
-    m = re.search(r"^\s*([0-3])D - ", out_text, re.M) if "D - " in out_text else None
-    if m:
-        return int(m.group(1))
-    return None
+    """0-3 as the one reader reads the output (mace/codes/crystal/dimensionality.py), None when it shows none."""
+    from mace.codes.crystal.dimensionality import from_text
+    return from_text(out_text)[0]
 
 
 def final_mulliken_spins(out_text: str) -> Optional[List[Tuple[int, str, float]]]:
@@ -363,11 +358,7 @@ def refusal_reasons(deck: ParentDeck, out_text: str) -> List[Tuple[str, str]]:
     reasons += run_refusals(out_text, is_opt_parent(deck, out_text), is_freq_parent(deck, out_text))
 
     try:
-        import sys as _sys
-        _cd12 = str(Path(__file__).resolve().parents[2] / "Crystal_d12")
-        if _cd12 not in _sys.path:
-            _sys.path.insert(0, _cd12)
-        from charge_records import extract_charge_records
+        from mace.codes.crystal.d12.charge_records import extract_charge_records
         charge = extract_charge_records("\n".join(deck.lines))
         charged = [k for k, v in charge.items() if v]
     except ImportError:  # pragma: no cover - repo layout always has it

@@ -50,7 +50,6 @@ MAX_Z_GFNFF = 86
 ML_MAX_ATOMS_CPU = 300
 ML_MAX_ATOMS_CPU_LONG = 1500     # CLI, with an explicit --time-limit
 ML_MIN_RAM_GB = 2.0
-VACUUM_GAP = 5.0                 # Å: an axis with a gap this wide is a vacuum axis
 GFNFF_MIN_VACUUM = 10.0          # Å, atom center to center: thinner vacuum is refused for GFN-FF
 CONTACT_SCALE = 0.75
 DV_LIMIT = 0.10
@@ -123,6 +122,7 @@ def _gaps(atoms):
     """Per lattice vector: (the widest empty slab along the normal of the
     opposite cell face minus the covalent radii of the two atoms that bound
     it, the same slab measured between the atom centers)."""
+    from mace.core.dimensionality import free_gap
     from mace.gui.structures import _covalent
     cell = atoms.cell.array
     rad = _covalent(atoms.numbers)
@@ -137,14 +137,12 @@ def _gaps(atoms):
             out.append((d, d))
             continue
         x = (atoms.positions @ n) % d
-        order = np.argsort(x)
-        xs, rs = x[order], rad[order]
-        nxt = np.roll(np.arange(len(xs)), -1)
+        xs = np.sort(x)
         # the gap after the last atom wraps through the cell face; atoms at one height (a planar molecule
         # perpendicular to this axis) leave the whole height d there, not 0 (which (x0 - xn) % d gave)
         gaps = np.append(np.diff(xs), xs[0] + d - xs[-1])
-        free = gaps - rs - rs[nxt]
-        out.append((float(max(free.max(), 0.0)), float(gaps.max())))
+        # the free gap: each plane of atoms reaches out by its largest radius (F456-212, one rule with detect)
+        out.append((free_gap(x, rad, d), float(gaps.max())))
     return out
 
 
@@ -155,8 +153,25 @@ def vacuum_gaps(atoms) -> List[float]:
     return [g for g, _ in _gaps(atoms)]
 
 
-def vacuum_axes(atoms) -> List[int]:
-    return [i for i, g in enumerate(vacuum_gaps(atoms)) if g >= VACUUM_GAP]
+def vacuum_axes(atoms, vacuum_A: Optional[float] = None) -> List[int]:
+    """The lattice vectors with at least ``vacuum_A`` Å of empty space between atom surfaces (gap minus
+    covalent radii; None: ``mace.core.dimensionality.DIM_VACUUM_A``, 5): the axes the one detector,
+    ``core.dimensionality.detect``, marks non-periodic."""
+    from mace.core.dimensionality import detect
+    from mace.preopt.structure_util import _covalent
+    if vacuum_A is None:
+        from mace.core.dimensionality import DIM_VACUUM_A as vacuum_A
+    flags = detect(atoms.cell.array, atoms.positions, _covalent(atoms.numbers), vacuum_A)
+    return [i for i, periodic in enumerate(flags) if not periodic]
+
+
+def __getattr__(name):
+    # VACUUM_GAP, the old name of the vacuum threshold, is DIM_VACUUM_A (read lazily, so importing this
+    # module does not import mace.core)
+    if name == "VACUUM_GAP":
+        from mace.core.dimensionality import DIM_VACUUM_A
+        return DIM_VACUUM_A
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def close_contacts(start, after, scale: float = CONTACT_SCALE) -> List[str]:
@@ -456,7 +471,7 @@ def _gain_text(before, after, by="the pre-optimization") -> str:
 
 
 def refusal(tier: Tier, atoms, *, charge: int, auto: bool, relax_cell: bool, route: str,
-            device: str, explicit_time_limit: bool, leased: bool) -> Optional[str]:
+            device: str, explicit_time_limit: bool, leased: bool, vacuum_A: Optional[float] = None) -> Optional[str]:
     n = len(atoms)
     if n == 0:
         return "no atoms"
@@ -475,7 +490,7 @@ def refusal(tier: Tier, atoms, *, charge: int, auto: bool, relax_cell: bool, rou
         both, vac = [], []
     else:
         both = _gaps(atoms)
-        vac = [i for i, (g, _) in enumerate(both) if g >= VACUUM_GAP]
+        vac = vacuum_axes(atoms, vacuum_A)
     if tier.kind == "gfnff":
         thin = [i for i in vac if both[i][1] < GFNFF_MIN_VACUUM]
         if thin:
@@ -525,15 +540,22 @@ def preoptimize(atoms, method: str = "springs", *, charge: int = 0, uhf: int = 0
                 progress: Optional[Callable[[float, str], None]] = None, mlip_lease=None, fallback: bool = True,
                 route: str = "cli", explicit_time_limit: bool = False, nice: int = 0,
                 resolve: Optional[Callable[..., Tier]] = None,
-                bond_rule: Optional[Dict[str, Any]] = None, bonds_held: str = "shown") -> PreoptResult:
+                bond_rule: Optional[Dict[str, Any]] = None, bonds_held: str = "shown",
+                vacuum_A: Optional[float] = None) -> PreoptResult:
     """Pre-optimize a copy of ``atoms`` (see the module doc). Raises
     ``mace.gui.clean.NothingToClean`` for springs without bonds,
     ``proc.Canceled`` on a cancel, ``NoResult`` with ``fallback=False``.
     ``bond_rule`` (``mace.gui.structures.bond_rule``): the bonds the springs
     hold, as the document's viewer draws them (None: the default rule);
     ``bonds_held`` (``mace.gui.clean.BONDS_HELD``, ``--bonds``): that rule,
-    the lenient one (1.2 x) or none (the repulsion only)."""
+    the lenient one (1.2 x) or none (the repulsion only). ``vacuum_A``
+    (``--vacuum-threshold``): Å of empty space between atom surfaces that
+    makes an axis a vacuum axis (None: ``core.dimensionality.DIM_VACUUM_A``),
+    recorded in ``params``."""
     from mace.gui import clean as C
+    if vacuum_A is None:
+        from mace.core.dimensionality import DIM_VACUUM_A as vacuum_A
+    vacuum_A = float(vacuum_A)
     kind = method_kind(method)
     bonds_held = C.check_bonds_held(bonds_held)
     resolve = resolve or resolve_tier
@@ -580,12 +602,13 @@ def preoptimize(atoms, method: str = "springs", *, charge: int = 0, uhf: int = 0
 
     params = {"charge": int(charge), "uhf": int(uhf), "keep_symmetry": bool(keep_symmetry), "symprec": symprec,
               "symmetrize_tol": symmetrize_tol, "relax_cell": bool(relax_cell), "threads": threads,
-              "device": device, "pbc": [bool(x) for x in start.pbc], "bonds_held": bonds_held}
+              "device": device, "pbc": [bool(x) for x in start.pbc], "bonds_held": bonds_held,
+              "vacuum_A": vacuum_A}
     attempts: List[Dict[str, Any]] = []
 
     # 2. the springs baseline
     sd = TIER_DEFAULTS["springs"]
-    vac = vacuum_axes(start) if relax_cell and not low_dim else []
+    vac = vacuum_axes(start, vacuum_A) if relax_cell and not low_dim else []
     b_relax = relax_cell and (not low_dim or any(start.pbc))
     if vac and kind == "springs":
         warnings.append("the cell has vacuum (a slab or a molecule in a box): relaxing it with the spring model "
@@ -675,7 +698,8 @@ def preoptimize(atoms, method: str = "springs", *, charge: int = 0, uhf: int = 0
             reasons.append(attempts[-1]["reason"])
             continue
         why = refusal(tier, start, charge=charge, auto=kind == "auto", relax_cell=relax_cell, route=route,
-                      device=device, explicit_time_limit=explicit_time_limit, leased=mlip_lease is not None)
+                      device=device, explicit_time_limit=explicit_time_limit, leased=mlip_lease is not None,
+                      vacuum_A=vacuum_A)
         if why:
             attempts.append(_attempt(m, "refused", why))
             reasons.append(why)
@@ -790,7 +814,7 @@ def provenance(r: PreoptResult, *, input_name: Optional[str] = None, input_sha25
         "symmetrize": ({"before": sg_name(r.symmetrize["before"]), "after": sg_name(r.symmetrize["after"]),
                         "dV_pct": r.symmetrize["dV_pct"], "text": r.symmetrize.get("text")}
                        if r.symmetrize else None),
-        "pbc": p.get("pbc"),
+        "pbc": p.get("pbc"), "dimensionality_vacuum_A": p.get("vacuum_A"),
         "relax_cell": p["relax_cell"], "fmax": p.get("fmax"), "steps": p.get("steps"),
         "bonds_held": p.get("bonds_held"),
         "time_limit": p.get("time_limit"),
@@ -803,7 +827,32 @@ def provenance(r: PreoptResult, *, input_name: Optional[str] = None, input_sha25
     }
     if r.classification:
         out["auto"] = r.classification
+    out.update(_method_keys(r))
     return out
+
+
+def _method_keys(r: PreoptResult) -> Dict[str, Any]:
+    """The structured method record of a run (CORE CS2-CS3): ``method_descriptor``, ``method_fingerprint`` and
+    ``calculation``. Inert extras of the provenance: ``springs`` (a geometric tidy, not a method) and any
+    failure give ``{}``."""
+    try:
+        from mace.codes import code_for_backend
+        from mace import methods
+        from mace.core.calculation import CalculationSpec
+        ran = str(r.method_ran)
+        if ran == "gfnff":
+            desc, code = methods.descriptor("GFN-FF"), code_for_backend("xtb")
+        elif ran.startswith("mlip:"):
+            desc, code = methods.descriptor(ran.split(":", 1)[1]), code_for_backend("mlip")
+        else:
+            return {}
+        cs = CalculationSpec(method=desc, calc_type="OPT", code=code)
+        return {"method_descriptor": desc.to_dict(), "method_fingerprint": desc.fingerprint(),
+                "calculation": {"code": cs.code, "calc_type": cs.calc_type}}
+    except Exception:
+        import logging
+        logging.getLogger(__name__).debug("method record not written", exc_info=True)
+        return {}
 
 
 def citation_text(r: PreoptResult) -> str:

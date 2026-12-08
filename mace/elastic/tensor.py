@@ -459,6 +459,59 @@ def epsilon_tensor(eps) -> Optional[List[List[float]]]:
     raise ValueError("epsilon is one value, three (xx yy zz) or nine")
 
 
+def cphf_fill(rows: Sequence[Dict[str, Any]], principal_epsilon=None) -> Optional[Dict[str, str]]:
+    """Which diagonal components of a CPHF tensor CRYSTAL left out because symmetry makes them equal to a
+    printed one, read from the components printed (``rows``: one frequency's rows, as views.tensor3 takes them).
+
+    ==================================  ======================  =============================================
+    diagonal components printed         filled                  real output behind it
+    ==================================  ======================  =============================================
+    XX, YY, ZZ                          nothing: ``{}``         every FREQ run, CPHF with FOURTH, the
+                                                                polyacetylene and EC CPHF runs
+    XX only                             YY = XX, ZZ = XX        the suite's diamond CPHF (CRYSTAL's principal
+                                                                values: 5.387002 three times)
+    XX and ZZ                           YY = XX                 the suite's hBN slab CPHF (its FREQ run prints
+                                                                XX = YY = 30.5969); bulk hBN and MgO strained
+                                                                to c = 1.05 a (tests/data/uxr2_cphf)
+    any other set                       nothing: ``None``, the  none
+                                        tensor is not completed
+    ==================================  ======================  =============================================
+
+    CRYSTAL applies the field along X, then Y, then Z and leaves out a direction that symmetry relates to an
+    earlier one (diamond: X only; the hBN slab: X and Z). So XX and ZZ alone can only mean that Y is related
+    to X, and XX alone that all three are related; with a 3-, 4- or 6-fold axis along z the off-diagonal
+    components are zero. A chain whose rod group has such an axis along x (CRYSTAL's polymers are periodic
+    along x) would print XX and YY: that set is not completed.
+
+    An off-diagonal component that is not printed is 0 (CRYSTAL leaves out what is zero), and a printed
+    component is never overwritten. The crystal family is not used (a slab prints none). The run-time check:
+    when something is filled and ``principal_epsilon`` (CRYSTAL's own principal values, printed for a 3D run)
+    is given, the sorted eigenvalues of the filled epsilon must equal the sorted printed values within
+    1e-4 * max(1, |value|); otherwise nothing is filled and the result is ``None``. A slab, chain or molecule
+    prints no principal values: its fill rests on the order argument above alone (no command shows such a
+    completed tensor yet; the stored low-dimensional polarizability goes through this function).
+
+    Returns the map of filled component to its source (``{}``, ``{"YY": "XX"}``, ``{"YY": "XX", "ZZ": "XX"}``)
+    or ``None`` for a form that is not completed."""
+    diag = {r["component"] for r in rows if r["component"][0] == r["component"][1]}
+    if {"XX", "YY", "ZZ"} <= diag:
+        return {}
+    if diag == {"XX"}:
+        fill = {"YY": "XX", "ZZ": "XX"}
+    elif diag == {"XX", "ZZ"}:
+        fill = {"YY": "XX"}
+    else:
+        return None
+    if principal_epsilon is not None and all("epsilon" in r for r in rows):
+        import numpy as np
+        from .views import tensor3
+        got = sorted(float(x) for x in np.linalg.eigvalsh(np.array(tensor3(rows, "epsilon", fill))))
+        want = sorted(float(x) for x in principal_epsilon)
+        if len(want) != 3 or any(abs(g - w) > 1e-4 * max(1.0, abs(w)) for g, w in zip(got, want)):
+            return None
+    return fill
+
+
 def piezo(data: Dict[str, Any], St=None, epsilon=None) -> Dict[str, Any]:
     """The longitudinal piezoelectric coefficient's extremes and, with S and a permittivity, k^2."""
     import numpy as np
@@ -487,12 +540,11 @@ def piezo(data: Dict[str, Any], St=None, epsilon=None) -> Dict[str, Any]:
     else:
         de = data.get("dielectric")
         if de and de.get("components"):
-            m = np.zeros((3, 3))
-            for r in de["components"]:
-                if r["frequency_ev"] == de["components"][0]["frequency_ev"]:
-                    i, j = "XYZ".index(r["component"][0]), "XYZ".index(r["component"][1])
-                    m[i, j] = m[j, i] = r["epsilon"]
-            eps, source = m, "electronic"
+            from .views import tensor3
+            first = [r for r in de["components"] if r["frequency_ev"] == de["components"][0]["frequency_ev"]]
+            fill = cphf_fill(first, de.get("principal_epsilon"))
+            if fill is not None:
+                eps, source = np.array(tensor3(first, "epsilon", fill)), "electronic"
     if eps is None:
         out["coupling"] = {"available": False}
         return out
