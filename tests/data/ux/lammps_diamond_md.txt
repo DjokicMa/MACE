@@ -5,10 +5,10 @@ Type b to go back
   3: 1D (polymer)
   4: 0D (molecule)
 Select LAMMPS dimensionality (1-4) [3D (bulk) (detected)]: 
-  1: NVE (microcanonical) (not available: arrives in MACE 1.2.1)
+  1: NVE (microcanonical) (not available: arrives in the MACE 1.2.0 full release)
   2: NVT (canonical)
-  3: NPT (isothermal-isobaric) (not available: arrives in MACE 1.2.1)
-  4: NPH (isoenthalpic-isobaric) (not available: arrives in MACE 1.2.1)
+  3: NPT (isothermal-isobaric) (not available: arrives in the MACE 1.2.0 full release)
+  4: NPH (isoenthalpic-isobaric) (not available: arrives in the MACE 1.2.0 full release)
   5: μVT (grand canonical) (not available: later (GCMC or hybrid GCMC + MD))
   6: NμPT (osmotic) (not available: later)
 Select LAMMPS ensemble (1-6) [NVT (canonical)]: 

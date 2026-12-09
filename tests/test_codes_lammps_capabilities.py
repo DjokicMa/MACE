@@ -115,14 +115,14 @@ def test_record_is_lk36(lammps):
 
 
 def test_strings_are_lk38():
-    # the LK38 texts, verbatim (LAMMPS.md LK38 with the CON-FIX-1 RL1 note: xtb in 1.2.0; the ensembles in 1.2.1 by
-    # Marcus, round 206, question 11 "11c")
+    # the LK38 texts, verbatim (LAMMPS.md LK38 with the CON-FIX-1 RL1 note; xtb in 1.2.1 by rounds 330-332; the
+    # ensembles in the 1.2.0 full release by Marcus, round 342 (1))
     assert caps.RL1 == "MLIP support in LAMMPS arrives in the MACE 1.2.0 full release"
     assert caps.RL1_XTB == "xtb in LAMMPS arrives in MACE 1.2.1"
     assert caps.RL2 == "MACE runs UFF in LAMMPS without charges: EQeq charges run only through mace calc"
     assert caps.RL3 == "GFN-FF runs through xtb (mace calc), not through LAMMPS"
     assert caps.RL4 == "MACE runs LAMMPS on neutral cells only: UFF carries no charges here"
-    assert (caps.RL5, caps.RL6, caps.RL7) == tuple("%s in LAMMPS arrives in MACE 1.2.1" % e
+    assert (caps.RL5, caps.RL6, caps.RL7) == tuple("%s in LAMMPS arrives in the MACE 1.2.0 full release" % e
                                                    for e in ("NVE", "NPT", "NPH"))
     assert caps.rt1("UFF4MOF", 7, "Rf") == "UFF4MOF has no parameters for atom 7 (Rf): LAMMPS cannot type it"
     assert caps.rn1("boltzmann") == ("LAMMPS has no boltzmann velocity distribution "

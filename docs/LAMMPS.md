@@ -29,11 +29,11 @@ force field (`--method-forcefield`), on 3D, 2D, 1D and 0D structures:
 Refused, with the reason on every surface (the GUI's and MCP's menus gray
 them):
 
-> NVE in LAMMPS arrives in MACE 1.2.1
+> NVE in LAMMPS arrives in the MACE 1.2.0 full release
 
-> NPT in LAMMPS arrives in MACE 1.2.1
+> NPT in LAMMPS arrives in the MACE 1.2.0 full release
 
-> NPH in LAMMPS arrives in MACE 1.2.1
+> NPH in LAMMPS arrives in the MACE 1.2.0 full release
 
 > MLIP support in LAMMPS arrives in the MACE 1.2.0 full release
 

@@ -136,8 +136,24 @@ def test_a_recorded_submission_holds_the_lock_and_makes_no_backup(tmp_path):
         s.stop()
 
 
+def _until(look, timeout=120):
+    tick = threading.Event()
+    for _ in range(int(timeout * 10)):
+        if look():
+            return True
+        tick.wait(0.1)
+    return False
+
+
 def test_a_busy_database_the_submission_goes_on_unrecorded(tmp_path):
-    s = SU.Served(tmp_path, {"sacct": {}, "sbatch_delay": 8})
+    """Two submit tasks at once: each holds one slot of the GUI's CPU budget, a quarter of the cores by default,
+    one slot on GitHub's 4-core runner (round 400), where the later submit waited for the holder's slot and then
+    found the database free: two slots here. The holder's sbatch waits (fake_slurm's sbatch_hold) until the later
+    submit has decided: its mace submit writes b.sh before it waits for the queue budget the holder's sbatch holds.
+    No race with a sleep."""
+    release = tmp_path / "release-a"
+    s = SU.Served(tmp_path, {"sacct": {}, "sbatch_hold": {"script": "a.sh", "until": str(release)}},
+                  MACE_GUI_MAX_WORKERS="2")
     try:
         s.decks("bz/decks", ["a", "b"])
         st, later = s.preview(["bz/decks/b.d12"])              # the recorded one, previewed first
@@ -146,7 +162,12 @@ def test_a_busy_database_the_submission_goes_on_unrecorded(tmp_path):
         holder = s.req("api/submit/run", {"preview_id": prev["preview_id"]})
         assert holder[0] in (200, 202)
         _busy(s, "bz/decks/materials.db")
-        st, res = s.run(later["preview_id"])                   # never a 409
+        assert not (s.root / "bz" / "decks" / "b.sh").exists()
+        r = s.req("api/submit/run", {"preview_id": later["preview_id"]})
+        assert r[0] in (200, 202), r                            # never a 409
+        assert _until(lambda: (s.root / "bz" / "decks" / "b.sh").exists()), "the later mace submit never started"
+        release.touch()
+        st, res = s.task_result(r)
         assert st == 200 and res["code"] == 0 and len(res["job_ids"]) == 1, res
         said = ("mace submit: b.d12 is not recorded in materials.db: Submit (mace submit --track) is writing this "
                 "database; wait for it to finish.")
@@ -155,6 +176,7 @@ def test_a_busy_database_the_submission_goes_on_unrecorded(tmp_path):
         assert st == 200 and done["code"] == 0, done
         assert [r[0] for r in _rows(s.root / "bz/decks/materials.db")] == ["a.d12"]   # b went in unrecorded
     finally:
+        release.touch()
         s.stop()
 
 

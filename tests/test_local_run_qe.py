@@ -5,7 +5,9 @@ tests/test_mace_run_cli.py), the stub pw.x printing a PQ-H0 fixture output.
 The `mace_cli` children see the `qe` code through a `sitecustomize.py` the test writes into a tmp folder and
 puts on the child's PYTHONPATH only (FIX-BRF-W16b, CRT-W16b N3): a `sys.meta_path` finder that registers `qe`
 once `mace.codes` has executed, when it is not registered already (from PQ-H1a on it adds nothing). It
-imports no `mace` module at interpreter start.
+imports no `mace` module at interpreter start. A case that names ``STUB_CORES`` in the child's environment gets
+that many CPUs from ``os.sched_getaffinity`` there, so `mace run`'s check of the ranks against the cores this
+process may use (``local_run.available_cores``) does not depend on the machine (GitHub's runner has 4 cores).
 """
 import hashlib
 import json
@@ -34,7 +36,12 @@ UPF = '<UPF version="2.0.1">\n<PP_HEADER element="C" pseudo_type="NC" z_valence=
 SITECUSTOMIZE = r'''
 import importlib.abc
 import importlib.machinery
+import os
 import sys
+
+if os.environ.get("STUB_CORES"):
+    _CPUS = set(range(int(os.environ["STUB_CORES"])))
+    os.sched_getaffinity = lambda pid: set(_CPUS)
 
 
 class _RegisterQE(importlib.abc.MetaPathFinder):
@@ -185,14 +192,15 @@ def test_a_handwritten_input_runs_and_gets_its_sidecars(box):
 
 def test_a_mace_written_input_uses_its_sidecar(box):
     """diamond_sp's sidecar: n_irr 72, nspin 2, PBE; on 8 ranks nk = 2 (largest divisor of 8 with 8/nk >= 4);
-    --timeout 1h -> MACE_STOP_AFTER = 3600 - 600 = 3000."""
+    --timeout 1h -> MACE_STOP_AFTER = 3600 - 600 = 3000. The child sees 8 CPUs (STUB_CORES): mace run rightly
+    refuses more ranks than the cores this process may use, and GitHub's runner has 4."""
     for name in ("job.pwi", "job.mace.json"):
         shutil.copyfile(GOLDEN / name, box.work / name)
     (box.work / "pseudo").mkdir()
     (box.work / "pseudo" / "C_std.upf").write_text(UPF)
     sha = hashlib.sha256(UPF.encode()).hexdigest()
     (box.work / "job.pseudo.sha256").write_text(f"{sha}  C_std.upf\n")
-    r = box.run("job.pwi", "--timeout", "1h", "-n", "8")
+    r = box.run("job.pwi", "--timeout", "1h", "-n", "8", STUB_CORES="8")     # 8 ranks on any machine
     assert r.returncode == 0, r.text
     script = (box.work / ".mace_local" / "job.sh").read_text().split("\n")
     assert "MACE_NK=2" in script and "MACE_STOP_AFTER=3000" in script

@@ -1004,7 +1004,7 @@
    "rows": [
     {
      "label": "What to optimize",
-     "line": "Default 1 - Atoms only · hybrid stresses in QE do not match the energy",
+     "line": "Default 1 - Atoms only · hybrid stresses in Quantum ESPRESSO do not match the energy",
      "options": [
       [
        null,

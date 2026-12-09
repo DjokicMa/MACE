@@ -7,7 +7,8 @@ from here.
 
 What 1.1.7 runs (LC11, Marcus third round C7: "UFF for now xtb, MLIP, and other FF will be in 1.2.0"): UFF and
 UFF4MOF, SP, OPT and NVT MD on 0D-3D structures. MLIPs are refused with the 1.2.0 promise, xtb and the NVE, NPT
-and NPH ensembles with 1.2.1 (``NOT_YET``; Marcus, round 206, question 11 "11c"); the muVT and osmotic ensembles and
+and NPH ensembles with the 1.2.0 full release (``FULL_TEXT``; Marcus, round 342 question 1), xtb with 1.2.1 (``NOT_YET``;
+rounds 330-332); the muVT and osmotic ensembles and
 every other calc kind and method class are
 absent, so ``offer()`` gives ``NOT_RUN`` with the listing (LK36's bullet; no release is promised).
 
@@ -21,7 +22,9 @@ from mace.codes.base import NEEDS_BUILD, NO_SETTING, NOT_YET, CodeCapabilities, 
     VersionTable
 
 CODE = "LAMMPS"
-RELEASE = "1.2.1"                            # the release the NVE, NPT and NPH ensembles arrive in (round 206 "11c")
+RELEASE = "1.2.1"                            # the release xtb arrives in (rounds 330-332)
+FULL_RELEASE = "1.2.0"                       # the full release the NVE, NPT and NPH ensembles arrive in (round 342 (1))
+FULL_TEXT = "{what} in {code} arrives in the MACE {release} full release"
 _SUPPORTED = ("supported", "")
 #: Settings › Calculation defaults: the folder key and the variable of LAMMPS's force-field default for an input without a
 #: parent (``mace.utils.folder_settings.code_setup_default`` reads it through the registry)
@@ -36,9 +39,9 @@ RL1_XTB = NOT_YET.format(what="xtb", code=CODE, release=RELEASE)
 RL2 = "MACE runs UFF in LAMMPS without charges: EQeq charges run only through mace calc"
 RL3 = "GFN-FF runs through xtb (mace calc), not through LAMMPS"
 RL4 = "MACE runs LAMMPS on neutral cells only: UFF carries no charges here"
-RL5 = NOT_YET.format(what="NVE", code=CODE, release=RELEASE)
-RL6 = NOT_YET.format(what="NPT", code=CODE, release=RELEASE)
-RL7 = NOT_YET.format(what="NPH", code=CODE, release=RELEASE)
+RL5 = FULL_TEXT.format(what="NVE", code=CODE, release=FULL_RELEASE)
+RL6 = FULL_TEXT.format(what="NPT", code=CODE, release=FULL_RELEASE)
+RL7 = FULL_TEXT.format(what="NPH", code=CODE, release=FULL_RELEASE)
 #: one per untyped atom (``ModelPolicy.refusals``, ``assign_types``); ``n`` 1-based, ``label`` the force field
 RT1 = "{label} has no parameters for atom {n} ({El}): LAMMPS cannot type it"
 RS1 = "the supercell {n1} {n2} {n3} is too small for UFF's bonded terms in LAMMPS: use at least {m1} {m2} {m3}"

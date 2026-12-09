@@ -13,6 +13,7 @@ import * as plotPresets from "./plotpresets.js";
 // the plot presets for the classic views (app.js plotPreset, styleFigure): installed before any plot draws
 window.MACE_PRESETS = plotPresets;
 import { initMenubar, openMenuIndex, focusBar, closeAll as closeMenus, isOpen as menuOpen, openAt } from "./menus.js";
+import "./fitlist.js";            // a menu whose list would run past the window opens it in the page (round 403)
 import { initPalette, openPalette, openPick, isPaletteOpen, closePalette, paletteOpener, results as paletteResults, bench as paletteBench, domRows } from "./palette.js";
 import { THEMES, themeOf, groupLabel } from "./themes.js";
 import * as rank from "./rank.js";

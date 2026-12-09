@@ -31,7 +31,8 @@ def test_a_choice_of_a_later_release_says_later(client):
     axes = _ok(client.call("setup_code_options", {"code": "qe"}))["axes"]
     calc = {c["value"]: c for c in axes["calc_type"]}
     for kind in ("FREQ", "BAND", "DOSS"):
-        assert calc[kind]["reason"] == f"{kind} in Quantum ESPRESSO arrives in MACE 1.2.1"
+        assert calc[kind]["reason"] == (f"{kind} in Quantum ESPRESSO arrives in MACE 1.2.1" if kind == "FREQ" else
+                                        f"{kind} in Quantum ESPRESSO arrives in the MACE 1.2.0 full release")
         assert calc[kind]["offered"] is False and calc[kind]["status"] == "later" and calc[kind]["later"] is True
     assert calc["TRANSPORT"]["offered"] is False and calc["TRANSPORT"]["later"] is False
     assert calc["TRANSPORT"]["status"] == "supported"

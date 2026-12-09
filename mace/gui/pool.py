@@ -38,6 +38,7 @@ from typing import Any, Callable, Dict, List, Optional
 from . import childenv, pool_worker, resources
 
 IDLE_S = 60.0
+MANAGER_JOIN_S = 5.0     # a kill waits at most this long for the executors' manager threads (_join_managers)
 SLOTS = 64
 MAX_TASKS_PER_CHILD = 50
 _LAUNCH = threading.Lock()
@@ -168,6 +169,7 @@ class Pool:
         self.broken = 0
         self.limits: Dict[int, Optional[float]] = {}  # pid -> that worker's own CPU-time limit
         self._sampler: Optional[threading.Thread] = None
+        self._managers: List[threading.Thread] = []   # manager threads of the executors shut down (_retire)
 
     # -- the executor -------------------------------------------------------
     def _executor(self) -> ProcessPoolExecutor:
@@ -179,13 +181,13 @@ class Pool:
                 # idle and a worker past 60 % of the per-process CPU-time limit: a fresh executor
                 old, self.ex = self.ex, None
                 self.recycled += 1
-                old.shutdown(wait=False, cancel_futures=True)
+                self._retire(old)
             if self.ex is not None and getattr(self.ex, "_broken", False):
                 # broken with no task of ours to notice (a worker that died while idle) or after a
                 # resubmit: every later submit would fail at once, so the next job gets a fresh one
                 old, self.ex = self.ex, None
                 self.broken += 1
-                old.shutdown(wait=False, cancel_futures=True)
+                self._retire(old)
             if self.ex is None:
                 if self.cancel is None:
                     self.cancel = self.ctx.Array("b", SLOTS, lock=False)
@@ -347,11 +349,33 @@ class Pool:
                 return
             ex, self.ex = self.ex, None
             self._idle_timer = None
+        self._retire(ex)
+
+    def _retire(self, ex: ProcessPoolExecutor) -> None:
+        """``ex.shutdown`` without waiting, keeping its manager thread (the
+        shutdown drops the executor's own reference to it) for a kill to wait on."""
+        manager = getattr(ex, "_executor_manager_thread", None)
         ex.shutdown(wait=False, cancel_futures=True)
+        if manager is not None:
+            self._managers[:] = [t for t in self._managers if t.is_alive()] + [manager]
+
+    def _join_managers(self) -> None:
+        """Wait (at most MANAGER_JOIN_S) for the manager thread of every executor
+        shut down; their workers are gone, so each closes its wake-up pipe and
+        ends. Python 3.11's exit hook (concurrent.futures.process._python_exit)
+        writes to every executor's wake-up pipe without the lock its manager
+        thread closes it under (3.12 takes one): a server that exited while a
+        manager thread was closing its pipe printed "Exception ignored in:
+        <module 'threading'> ... OSError: [Errno 9] Bad file descriptor" (CI on
+        3.11, `mace gui` stopped by SIGTERM). A closed pipe is never written."""
+        deadline = time.monotonic() + MANAGER_JOIN_S
+        for t in list(self._managers):
+            t.join(max(0.0, deadline - time.monotonic()))
 
     def shutdown(self, kill: bool = False):
         """Stop the executor. ``kill`` (the server is stopping): also end the
-        workers at once, so a running job does not hold the server's exit.
+        workers at once, so a running job does not hold the server's exit,
+        and wait for the executors' manager threads (``_join_managers``).
         After a kill nothing more is submitted: a worker started while the
         server exits would die half started, with a traceback on stderr."""
         if kill:
@@ -363,12 +387,14 @@ class Pool:
                 self._idle_timer.cancel()
                 self._idle_timer = None
         if ex is None:
+            if kill:
+                self._join_managers()
             return
         procs = list((getattr(ex, "_processes", None) or {}).values())
         if kill and self.cancel is not None:
             for k in range(len(self.cancel)):
                 self.cancel[k] = 1
-        ex.shutdown(wait=False, cancel_futures=True)
+        self._retire(ex)
         if kill:
             for proc in procs:
                 try:
@@ -383,6 +409,7 @@ class Pool:
                         proc.kill()
                 except (OSError, AttributeError, ValueError, AssertionError):
                     pass
+            self._join_managers()
 
     # -- reports ------------------------------------------------------------
     def pids(self) -> List[int]:

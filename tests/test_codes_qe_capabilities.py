@@ -82,8 +82,9 @@ def test_record_validates(qe):
     assert dict(rec.charged_cells) == caps.CHARGED_CELLS == {3: (True, ""), 2: (False, caps.R8_2D),
                                                               1: (False, caps.R8_1D), 0: (True, "")}
     assert rec.calc_kinds["SP"] == rec.calc_kinds["OPT"] == ("supported", "")
-    for kind in ("FREQ", "BAND", "DOSS"):
-        assert rec.calc_kinds[kind] == ("unsupported", "%s in Quantum ESPRESSO arrives in MACE 1.2.1" % kind)
+    assert rec.calc_kinds["FREQ"] == ("unsupported", "FREQ in Quantum ESPRESSO arrives in MACE 1.2.1")
+    for kind in ("BAND", "DOSS"):           # Marcus, round 347
+        assert rec.calc_kinds[kind] == ("unsupported", "%s in Quantum ESPRESSO arrives in the MACE 1.2.0 full release" % kind)
     assert rec.calc_kinds["ELASTIC"] == ("unsupported", "Quantum ESPRESSO does not run ELASTIC (it runs: SP, OPT)")
     # D2, TS, MBD appended by PQ-B2c (V2: ~/scratch/mace-claude-scratch/pq-b2c/session.log:64-69, each a pw.x 7.4.1
     # PBE SCF on diamond and 2D hBN with "Dispersion Correction" and JOB DONE.; XDM failed, :70-71)

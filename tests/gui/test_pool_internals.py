@@ -5,7 +5,8 @@
 * the automatic worker count is at most a quarter of the cores, and within SLURM;
 * no worker outlives the server: SIGTERM, Ctrl+C (SIGINT to the process
   group, quietly), a hangup (SIGHUP to the group) and SIGKILL, each with a
-  pool job running.
+  pool job running; a kill waits for the executor's own cleanup, so Python's
+  exit hook prints nothing.
 """
 import inspect
 import os
@@ -13,6 +14,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -169,6 +171,31 @@ def test_nothing_is_submitted_once_the_pool_was_killed():
     with pytest.raises(RuntimeError, match="stopping"):
         p.submit("sleep", {}, 0)
     assert p.ex is None and p.started == 0
+
+
+def test_a_kill_returns_once_the_executor_closed_its_wakeup_pipe():
+    """GitHub's CI on Python 3.11.18 (round 400): `mace gui` stopped by SIGTERM printed "Exception ignored in:
+    <module 'threading'> ... concurrent/futures/process.py ... _python_exit ... thread_wakeup.wakeup() ... OSError:
+    [Errno 9] Bad file descriptor". 3.11's exit hook writes to each executor's wake-up pipe without the lock its
+    manager thread closes the pipe under (3.12 takes one), so a server that exits while that thread is still
+    closing the pipe races it. A kill returns only once the manager thread has closed the pipe and ended. Here
+    its close is held back 1 s, so a kill that does not wait for the thread returns first every time."""
+    p = pool.Pool(lambda: 1, lambda *a: None)
+    try:
+        slot = p.acquire_slot()
+        p.submit("sleep", {"seconds": 30, "steps": 60}, slot)
+        manager, wakeup = p.ex._executor_manager_thread, p.ex._executor_manager_thread_wakeup
+        close = wakeup.close
+
+        def held_close():
+            threading.Event().wait(1.0)
+            close()
+        wakeup.close = held_close
+        assert H._poll(lambda: p.slot_pids[slot] != 0, 60), "the worker never started the job"
+        p.shutdown(kill=True)
+        assert wakeup._closed and not manager.is_alive()
+    finally:
+        p.shutdown(kill=True)
 
 
 def _pool_server(tmp_path):

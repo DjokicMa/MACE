@@ -8,7 +8,8 @@ text exists per refusal. R10-R12 and R26 belong to the pseudopotential modules (
 reader (PQ-C), R31 to ``dft_names``.
 
 Whether a refusal promises a release follows QE_PARITY.md §5 Q2 (Marcus, round 27: "recc"): only FREQ,
-BAND and DOSS use ``NOT_YET`` ("arrives in MACE 1.2.1": Marcus, round 206, question 11 "11c"); every other refused axis
+BAND and DOSS use ``FULL_TEXT`` ("arrives in the MACE 1.2.0 full release": Marcus, round 347), FREQ ``NOT_YET``
+("arrives in MACE 1.2.1": round 206, question 11 "11c"); every other refused axis
 says "QE does not run".
 
 Imports: the standard library, ``mace.core`` and ``mace.codes.base`` at module level, and
@@ -22,7 +23,9 @@ from mace.core.calc_types import KINDS
 from mace.methods.dft import COMPOSITES_3C, QE_INPUT_DFT
 
 CODE = "Quantum ESPRESSO"
-RELEASE = "1.2.1"                            # the release FREQ, BAND and DOSS arrive in (round 206 "11c")
+RELEASE = "1.2.1"                            # the release FREQ arrives in (round 206 "11c"; round 347 keeps it)
+FULL_RELEASE = "1.2.0"                       # the full release BAND and DOSS arrive in (round 347)
+FULL_TEXT = "{what} in {code} arrives in the MACE {release} full release"
 RUNS = ("SP", "OPT")
 LATER = ("FREQ", "BAND", "DOSS")              # QE.md X15: the only kinds with a promised release
 # R28g's kinds and every other calc kind of mace.core.calc_types, plus CRYSTAL's setup-only PHONOPY
@@ -197,8 +200,10 @@ N_META_ATOMS_ONLY = "atoms only: pw.x computes no meta-GGA stress with spin pola
 
 
 def not_yet(kind: str) -> str:
-    """``NOT_YET`` for FREQ, BAND, DOSS: "FREQ in QE arrives in MACE 1.2.1"."""
-    return NOT_YET.format(what=kind, code=CODE, release=RELEASE)
+    """FREQ: ``NOT_YET`` ("FREQ in QE arrives in MACE 1.2.1"); BAND, DOSS: "BAND in QE arrives in the MACE 1.2.0 full release"."""
+    if kind == "FREQ":
+        return NOT_YET.format(what=kind, code=CODE, release=RELEASE)
+    return FULL_TEXT.format(what=kind, code=CODE, release=FULL_RELEASE)
 
 
 def not_run_kind(kind: str) -> str:

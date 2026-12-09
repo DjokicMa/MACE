@@ -39,9 +39,9 @@ Refused, with the reason on every surface (CLI, GUI, MCP, workflow plan):
 
 > FREQ in Quantum ESPRESSO arrives in MACE 1.2.1
 
-> BAND in Quantum ESPRESSO arrives in MACE 1.2.1
+> BAND in Quantum ESPRESSO arrives in the MACE 1.2.0 full release
 
-> DOSS in Quantum ESPRESSO arrives in MACE 1.2.1
+> DOSS in Quantum ESPRESSO arrives in the MACE 1.2.0 full release
 
 > Quantum ESPRESSO does not run MD (it runs: SP, OPT)
 

@@ -545,6 +545,69 @@ def test_a_worker_that_dies_mid_job_is_r_gen_4_with_its_last_line(replayed, tmp_
     assert exc.value.refusals[0].reason == R_GEN["R-gen-4"].replace("{last worker line}", replay_worker.DIED)
 
 
+@pytest.fixture
+def late_stderr(monkeypatch):
+    """The Worker's stderr reader hands its lines over only after Worker._why() has run, or after 1 s at most: on
+    a busy machine the stdout reader can see the worker's end before the stderr reader has its last line, and the
+    refusal said "exit code 1" in place of that line (seen with 4 pinned cores under load)."""
+    import collections
+    import threading
+    from mace.builder import envs
+    why_ran = threading.Event()
+    pump, why = envs.Worker._pump, envs.Worker._why
+
+    def late_pump(stream, put):
+        if isinstance(getattr(put, "__self__", None), collections.deque):    # the stderr reader
+            inner = put
+
+            def put(line):
+                if line is not None:
+                    why_ran.wait(1.0)
+                inner(line)
+        pump(stream, put)
+
+    def late_why(self):
+        try:
+            return why(self)
+        finally:
+            why_ran.set()
+    monkeypatch.setattr(envs.Worker, "_pump", staticmethod(late_pump))
+    monkeypatch.setattr(envs.Worker, "_why", late_why)
+
+
+def test_r_gen_4_keeps_the_last_line_when_the_stderr_reader_is_late(replayed, late_stderr, monkeypatch):
+    from mace.builder import generate
+    from mace.core.refusal import RefusedError
+    sys.path.insert(0, str(DATA))
+    try:
+        import replay_worker
+    finally:
+        sys.path.remove(str(DATA))
+    monkeypatch.setattr(generate, "WORKER_ARGV", [sys.executable, str(REPLAY), str(TRANSCRIPT), "--die-after", "0"])
+    with pytest.raises(RefusedError) as exc:
+        list(generate.mattergen(None, BASE[0], seed=BASE[1]))
+    assert exc.value.refusals[0].reason == R_GEN["R-gen-4"].replace("{last worker line}", replay_worker.DIED)
+
+
+_GONE = ("import json, sys; print(json.dumps({'op': 'hello'}), flush=True); "
+         "print('the last line of a worker that is gone', file=sys.stderr, flush=True); sys.exit(3)")
+
+
+def test_a_request_to_a_worker_that_is_gone_carries_its_last_line(late_stderr):
+    from mace.builder import envs
+    w = envs.Worker([sys.executable, "-c", _GONE], name="mattergen")
+    try:
+        w._proc.wait(timeout=60)                    # gone before the request: writing to it breaks the pipe
+        with pytest.raises(envs.WorkerError) as exc:
+            w.request({"op": "describe"})
+    finally:
+        try:
+            w._proc.stdin.close()
+        except OSError:
+            pass
+    assert str(exc.value) == envs.WORKER_FAILED.format(name="mattergen", why="the last line of a worker that is gone")
+
+
 def test_mattergen_estimate_is_exact_and_never_starts_the_worker(replayed, tmp_path, monkeypatch):
     from mace import builder
     from mace.builder import generate, jobs

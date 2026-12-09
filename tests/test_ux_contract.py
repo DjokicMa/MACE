@@ -421,7 +421,7 @@ def test_axis_choices_carry_captions():
     from mace.codes import base
     sel = PartialSelection(code="lammps", calc_type="MD", dimensionality=3, extra={"method_class": "forcefield"})
     by_value = {c.value: c for c in base.options(sel, ctx=OfferContext())["ensemble"]}
-    assert by_value["nve"].short == "arrives in MACE 1.2.1"
+    assert by_value["nve"].short == "arrives in the MACE 1.2.0 full release"
     assert by_value["muvt"].short == "later (GCMC or hybrid GCMC + MD)"
     assert by_value["osmotic"].short == "later"
     # later = Refusal.category == "not_yet" (UX-1 §1.8); at the base every qe/lammps axis refusal is "unsupported"
@@ -546,9 +546,9 @@ def test_lammps_md_axis_questions(tmp_path):
     # UX-1 §1.9, §1.10, §1.8 (captions), copied
     for line in ("  1: 3D (bulk)", "  2: 2D (slab) (detected)", "  3: 1D (polymer)", "  4: 0D (molecule)",
                  "Select LAMMPS dimensionality (1-4) [2D (slab) (detected)]: ",
-                 "  1: NVE (microcanonical) (not available: arrives in MACE 1.2.1)", "  2: NVT (canonical)",
-                 "  3: NPT (isothermal-isobaric) (not available: arrives in MACE 1.2.1)",
-                 "  4: NPH (isoenthalpic-isobaric) (not available: arrives in MACE 1.2.1)",
+                 "  1: NVE (microcanonical) (not available: arrives in the MACE 1.2.0 full release)", "  2: NVT (canonical)",
+                 "  3: NPT (isothermal-isobaric) (not available: arrives in the MACE 1.2.0 full release)",
+                 "  4: NPH (isoenthalpic-isobaric) (not available: arrives in the MACE 1.2.0 full release)",
                  "  5: μVT (grand canonical) (not available: later (GCMC or hybrid GCMC + MD))",
                  "  6: NμPT (osmotic) (not available: later)",
                  "Select LAMMPS ensemble (1-6) [NVT (canonical)]: ",

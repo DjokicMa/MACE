@@ -3251,6 +3251,12 @@ below; coming from 1.1.6, read Upgrading first.
   spans its row.
 - New Workflow: the review says in one sentence why the later steps could not be
   previewed, and Submit is grayed when it would send no job.
+- `mace gui` no longer prints a traceback when stopped with SIGTERM on
+  Python 3.11.
+- A long menu opens its list inside the window (Setup and the forms built the
+  same way).
+- A Builder job that crashes now reports its last error line instead of only an
+  exit code.
 
 ### Testing
 

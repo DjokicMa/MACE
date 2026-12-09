@@ -31,6 +31,8 @@ SHIPS = (1, 2, 0)
 #: (c), moved xtb in LAMMPS to 1.2.1)
 KEEP_120 = {"RL1": "MLIP support in LAMMPS arrives in the MACE 1.2.0 full release"}
 RELEASE_RE = re.compile(r"MACE (\d+)\.(\d+)\.(\d+)")
+#: Marcus, rounds 342 (1) and 347: the LAMMPS NVE/NPT/NPH ensembles and QE BAND/DOSS arrive in the 1.2.0 full release
+FULL_120 = "the MACE 1.2.0 full release"
 
 
 def _texts():
@@ -53,29 +55,35 @@ def _texts():
 
 
 def test_no_text_promises_the_release_that_ships_it():
-    """Every named release is later than 1.2.0, except the pinned 1.2.0 text (round 206, "11c")."""
+    """Every named release is later than 1.2.0, except the pinned 1.2.0 text (round 206, "11c") and the texts that name
+    the 1.2.0 full release, which this preview is not (rounds 342 and 347)."""
     early = []
     for where, text in _texts():
         for m in RELEASE_RE.finditer(text):
-            if tuple(int(x) for x in m.groups()) <= SHIPS and text not in KEEP_120.values():
+            if tuple(int(x) for x in m.groups()) <= SHIPS and text not in KEEP_120.values() and FULL_120 not in text:
                 early.append("%s: %r" % (where, text))
     assert early == []
 
 
 def test_the_split_of_round_206():
-    """QE BAND/DOSS/FREQ, the LAMMPS NVE/NPT/NPH ensembles and xtb in LAMMPS arrive in 1.2.1; MLIP keeps 1.2.0."""
+    """QE FREQ and xtb in LAMMPS arrive in 1.2.1; QE BAND/DOSS and the LAMMPS NVE/NPT/NPH ensembles in the 1.2.0 full
+    release (rounds 342 and 347); MLIP keeps 1.2.0."""
     assert qcaps.RELEASE == "1.2.1" and lcaps.RELEASE == "1.2.1"
+    assert qcaps.FULL_RELEASE == "1.2.0" and lcaps.FULL_RELEASE == "1.2.0"
     assert {k: getattr(lcaps, k) for k in KEEP_120} == KEEP_120
     assert lcaps.RL1_XTB == "xtb in LAMMPS arrives in MACE 1.2.1"
     assert NOT_YET == "{what} in {code} arrives in MACE {release}"
+    assert qcaps.not_yet("FREQ") == "FREQ in Quantum ESPRESSO arrives in MACE 1.2.1"
+    assert labels.SHORT_REASONS[("qe", "calc_type", "FREQ")] == "arrives in MACE " + qcaps.RELEASE
     for kind in ("BAND", "DOSS", "FREQ"):
-        assert qcaps.not_yet(kind) == "%s in Quantum ESPRESSO arrives in MACE 1.2.1" % kind
         assert qcaps.record("dft").calc_kinds[kind] == ("unsupported", qcaps.not_yet(kind))
+    for kind in ("BAND", "DOSS"):
+        assert qcaps.not_yet(kind) == "%s in Quantum ESPRESSO arrives in the MACE 1.2.0 full release" % kind
         # the caption and the full reason come from the one constant of the code
-        assert labels.SHORT_REASONS[("qe", "calc_type", kind)] == "arrives in MACE " + qcaps.RELEASE
+        assert labels.SHORT_REASONS[("qe", "calc_type", kind)] == "arrives in the MACE %s full release" % qcaps.FULL_RELEASE
     for name, e in (("RL5", "NVE"), ("RL6", "NPT"), ("RL7", "NPH")):
-        assert getattr(lcaps, name) == "%s in LAMMPS arrives in MACE 1.2.1" % e
-        assert labels.SHORT_REASONS[("lammps", "ensemble", e.lower())] == "arrives in MACE " + lcaps.RELEASE
+        assert getattr(lcaps, name) == "%s in LAMMPS arrives in the MACE 1.2.0 full release" % e
+        assert labels.SHORT_REASONS[("lammps", "ensemble", e.lower())] == "arrives in the MACE %s full release" % lcaps.FULL_RELEASE
 
 
 def test_the_cli_shows_the_new_texts(tmp_path):
@@ -89,14 +97,14 @@ def test_the_cli_shows_the_new_texts(tmp_path):
     md = mace(env, "convert", "--code", "lammps", "--calc-type", "MD", HBN_CIF.name, cwd=work,
               stdin="\n".join(["", "3", "2", "", "y", "n", ""]))
     assert md.returncode == 0, md.stdout[-3000:] + md.stderr[-3000:]
-    assert "  3: NPT (isothermal-isobaric) (not available: arrives in MACE 1.2.1)" in md.stdout
-    assert "NPT in LAMMPS arrives in MACE 1.2.1" in md.stdout and "arrives in MACE 1.2.0" not in md.stdout
+    assert "  3: NPT (isothermal-isobaric) (not available: arrives in the MACE 1.2.0 full release)" in md.stdout
+    assert "NPT in LAMMPS arrives in the MACE 1.2.0 full release" in md.stdout and "arrives in MACE 1.2.0" not in md.stdout
     band = mace(env, "convert", "--code", "qe", "--batch", "--calc-type", "BAND", DIAMOND_CIF.name, cwd=work)
-    assert band.returncode == 2 and "BAND in Quantum ESPRESSO arrives in MACE 1.2.1" in band.stderr, band.stderr[-2000:]
+    assert band.returncode == 2 and "BAND in Quantum ESPRESSO arrives in the MACE 1.2.0 full release" in band.stderr, band.stderr[-2000:]
 
 
-# FIX2-P456c row 5 (RF456-R2-8): the docs quote the refusals the code gives ("11c": 1.2.1 for the QE calculation
-# types and the LAMMPS ensembles, 1.2.0 kept for MLIP; xtb in LAMMPS 1.2.1 from round 330)
+# FIX2-P456c row 5 (RF456-R2-8): the docs quote the refusals the code gives (1.2.1 for QE FREQ, "11c", and xtb in
+# LAMMPS, round 330; the 1.2.0 full release for MLIP, QE BAND/DOSS and the LAMMPS ensembles, rounds 342 and 347)
 DOCS = ("docs/QE.md", "docs/LAMMPS.md", "docs/developer/code_integration.md")
 #: also "... arrives in the MACE 1.2.0 full release" (MLIP, rounds 224 and 227)
 QUOTED_RE = re.compile(r"([A-Za-z][\w ]*? in (?:QE|Quantum ESPRESSO|LAMMPS) arrives in (?:the )?MACE \d+\.\d+\.\d+(?: full release)?)")
@@ -106,7 +114,7 @@ def test_the_docs_quote_the_refusals_the_code_gives():
     from conftest import REPO_ROOT
     product = {m for _, text in _texts() for m in QUOTED_RE.findall(text)}
     product |= {qcaps.not_yet(k) for k in ("BAND", "DOSS", "FREQ")}
-    assert {"FREQ in Quantum ESPRESSO arrives in MACE 1.2.1", "NPT in LAMMPS arrives in MACE 1.2.1"} <= product
+    assert {"FREQ in Quantum ESPRESSO arrives in MACE 1.2.1", "NPT in LAMMPS arrives in the MACE 1.2.0 full release"} <= product
     found = []
     for rel in DOCS:
         for line in (REPO_ROOT / rel).read_text().splitlines():

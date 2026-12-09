@@ -97,6 +97,11 @@ class FakeSlurm:
       partitions                text printed by ``scontrol show partition``
                                 (no partition named; -a/-o ignored)
       sbatch_delay              seconds sbatch sleeps before it answers
+      sbatch_hold               {"script": file name, "until": path}: sbatch
+                                of a script with that file name waits until
+                                the path exists (at most "max_s", default
+                                120 s), so a test holds a submission for as
+                                long as it needs, with no race against a sleep
       fail_test_only_with       sbatch --test-only prints this to stderr and
                                 fails (an sbatch rejection text)
       reject_with               every real sbatch fails with this stderr text
@@ -328,6 +333,12 @@ def sbatch(argv):
     if early.get("sbatch_delay"):
         import time
         time.sleep(float(early["sbatch_delay"]))
+    hold = early.get("sbatch_hold")
+    if hold and script and Path(script).name == hold.get("script"):
+        import time
+        end = time.time() + float(hold.get("max_s", 120))
+        while not Path(hold["until"]).exists() and time.time() < end:
+            time.sleep(0.05)
     _log("sbatch", argv, extra)
     if "--test-only" in opts:
         if early.get("fail_test_only_with"):

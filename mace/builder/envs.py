@@ -125,6 +125,9 @@ SETUP_DECLINED = "Nothing was installed."
 THREADS = 1
 ANSWER_TIMEOUT = 900.0
 HELLO_TIMEOUT = 300.0
+#: seconds a refusal waits, once the worker is gone, for its stderr reader to hand over the last line (the two
+#: pipes have their own readers: on a busy machine the stdout reader can see the end first)
+DRAIN_TIMEOUT = 2.0
 
 
 def env_dir(name: str) -> Path:
@@ -216,7 +219,8 @@ class Worker:
             raise WorkerError(WORKER_FAILED.format(name=name, why=str(exc))) from None
         self._lines: "queue.Queue[Optional[str]]" = queue.Queue()
         threading.Thread(target=self._pump, args=(self._proc.stdout, self._lines.put), daemon=True).start()
-        threading.Thread(target=self._pump, args=(self._proc.stderr, self._log.append), daemon=True).start()
+        self._err = threading.Thread(target=self._pump, args=(self._proc.stderr, self._log.append), daemon=True)
+        self._err.start()
         self.hello = self._read(HELLO_TIMEOUT)
 
     @staticmethod
@@ -228,6 +232,16 @@ class Worker:
     def _why(self) -> str:
         tail = [x for x in self._log if x]
         return tail[-1][:300] if tail else f"exit code {self._proc.poll()}"
+
+    def _drain(self) -> None:
+        """Before ``_why()`` reads the log of a worker that is gone: wait for the process and for the stderr reader
+        to finish, DRAIN_TIMEOUT at most in all."""
+        end = time.monotonic() + DRAIN_TIMEOUT
+        try:
+            self._proc.wait(timeout=DRAIN_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            pass
+        self._err.join(max(0.0, end - time.monotonic()))
 
     def _read(self, timeout: float) -> Dict[str, Any]:
         end = time.monotonic() + timeout
@@ -242,6 +256,7 @@ class Worker:
                 continue
             if line is None:
                 self._proc.wait()
+                self._drain()
                 raise WorkerError(WORKER_FAILED.format(name=self.name, why=self._why()))
             if not line.strip():
                 continue
@@ -258,6 +273,7 @@ class Worker:
             self._proc.stdin.write(json.dumps(obj, sort_keys=True) + "\n")
             self._proc.stdin.flush()
         except (OSError, ValueError):
+            self._drain()
             raise WorkerError(WORKER_FAILED.format(name=self.name, why=self._why())) from None
         return self._read(self.timeout if timeout is None else timeout)
 

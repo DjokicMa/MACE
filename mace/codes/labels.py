@@ -150,19 +150,19 @@ BUILDER_NOT_SET: Dict[str, str] = {
 }
 #: (code, axis or key, value) -> the short caption of a value the code does not offer (``group:<id>`` for a group);
 #: a display text only, the full ``Refusal.reason`` stays what a refusal shows (README D6); an "arrives in MACE" caption
-#: names its code's ``capabilities.RELEASE`` (round 206 "11c"; ``tests/test_not_yet_release.py``)
+#: names its code's ``capabilities.RELEASE`` (FREQ; round 206 "11c") or ``FULL_RELEASE`` (the ensembles, BAND, DOSS; rounds 342, 347)
 SHORT_REASONS: Mapping[Tuple[str, str, Any], str] = MappingProxyType({
-    ("lammps", "ensemble", "nve"): "arrives in MACE 1.2.1",
-    ("lammps", "ensemble", "npt"): "arrives in MACE 1.2.1",
-    ("lammps", "ensemble", "nph"): "arrives in MACE 1.2.1",
+    ("lammps", "ensemble", "nve"): "arrives in the MACE 1.2.0 full release",
+    ("lammps", "ensemble", "npt"): "arrives in the MACE 1.2.0 full release",
+    ("lammps", "ensemble", "nph"): "arrives in the MACE 1.2.0 full release",
     ("lammps", "ensemble", "muvt"): "later (GCMC or hybrid GCMC + MD)",
     ("lammps", "ensemble", "osmotic"): "later",
     ("qe", "method_type", "HF"): "Quantum ESPRESSO runs DFT only in this release",
     ("qe", "method_type", "POSTHF"): "later",
     ("crystal", "method_type", "POSTHF"): "later",
     ("qe", "method.functional", "group:3C"): "none in Quantum ESPRESSO",
-    ("qe", "calc_type", "BAND"): "arrives in MACE 1.2.1",
-    ("qe", "calc_type", "DOSS"): "arrives in MACE 1.2.1",
+    ("qe", "calc_type", "BAND"): "arrives in the MACE 1.2.0 full release",
+    ("qe", "calc_type", "DOSS"): "arrives in the MACE 1.2.0 full release",
     ("qe", "calc_type", "FREQ"): "arrives in MACE 1.2.1",
     # each the value's full refusal reason shortened, its meaning kept
     **{("qe", "calc_type", k): "Quantum ESPRESSO does not run %s" % k

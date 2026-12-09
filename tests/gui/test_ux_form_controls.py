@@ -160,7 +160,7 @@ OUTLINE = """const host = document.querySelector(arguments[0]); if (!host) retur
       options: sel(r.querySelector(':scope > .sf-ctl > select')),
       switch: (() => { const s = r.querySelector(':scope > .sf-ctl .su-switch'); return s ? {checked: s.querySelector('input').checked, text: s.textContent} : null; })()});
     return [...host.querySelectorAll('.sf-sec')].map((s) => ({id: s.dataset.sec, tier: s.dataset.suTier || null,
-      heading: (s.querySelector(':scope > .sf-sec-h > h4') || {}).textContent || '',
+      heading: (s.querySelector(':scope > .sf-sec-h > :is(h3, h4)') || {}).textContent || '',
       switch: [...s.querySelectorAll(':scope > .sf-sec-h .su-tier button')].map((b) => [b.textContent, b.getAttribute('aria-checked')]),
       switchLabel: (s.querySelector(':scope > .sf-sec-h .su-tier') || {getAttribute: () => null}).getAttribute('aria-label'),
       more: (s.querySelector(':scope > .tier-more') || {}).textContent || null,

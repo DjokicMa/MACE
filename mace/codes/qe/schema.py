@@ -275,7 +275,8 @@ SPECS: Tuple[OptionSpec, ...] = (
           advanced=True, check_fn=_cf("check_use_all_frac")),
     # the axis mirror (not drawn or asked: MIRROR_SECTION is in no layout)
     _spec("calc_type", "choice", MIRROR_SECTION, "Calculation type",
-          "SP (single point) or OPT (geometry optimization); FREQ, BAND and DOSS arrive in MACE " + caps.RELEASE,
+          "SP (single point) or OPT (geometry optimization); BAND and DOSS arrive in the MACE " + caps.FULL_RELEASE
+          + " full release, FREQ in MACE " + caps.RELEASE,
           scope="builder", choices=caps.RUNS, record=False),
     # 3. Optimization (OPT selections only; every spec gates on axis:calc_type OPT)
     _spec("qe.cell_only", "bool", "optimization", "Cell only (every atom fixed)",

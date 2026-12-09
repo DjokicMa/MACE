@@ -128,8 +128,8 @@ const bannerHtml = (lines, esc) => lines.map((l, i) => (i ? `<br>${esc(String(l)
  * (grayed, their reason under the grid); a kind the code never runs is not drawn. */
 function calcGrid(c, axes, h) {
   const { esc } = h;
-  // a kind a later MACE brings: Choice.later, or the capability table's NOT_YET reason ("… arrives in MACE <release>")
-  const later = (x) => x.later || /arrives in MACE /.test(x.reason || "");
+  // a kind a later MACE brings: Choice.later, or the capability table's NOT_YET reason ("… arrives in MACE <release>" or "… arrives in the MACE <release> full release")
+  const later = (x) => x.later || /arrives in (the )?MACE /.test(x.reason || "");
   const groups = (h.groups || []).length ? h.groups : [{ key: "regular", label: "Regular Calculations", types: [] }];
   const flat = groups.flatMap((g) => (g.types || []).map((t) => t.calc));
   const at = (v) => (flat.includes(v) ? flat.indexOf(v) : flat.length);
