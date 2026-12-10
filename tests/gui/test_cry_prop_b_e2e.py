@@ -173,6 +173,7 @@ def test_the_pxrd_route_takes_the_computed_factors(app):
 
 def test_spolbp_takes_its_reference_in_a_row_and_refuses_without_one(app):
     (drv, base, root), _ = app[0][:3], app[1]
+    from selenium.common.exceptions import StaleElementReferenceException
     from selenium.webdriver.common.keys import Keys
     _open_setup(drv, "spolbp/KNbO3_l1_sp.out")
     H.wait(drv, "return !!document.querySelector(`#inspector .su-calc [data-calc='SPOLBP']`)", 120)
@@ -185,10 +186,21 @@ def test_spolbp_takes_its_reference_in_a_row_and_refuses_without_one(app):
     assert "choose it in the Reference structure row" in " ".join(st["refused"].split()), st
     assert "--reference" not in st["refused"], st
     assert ["spolbp_reference", "SPOLBP", "Reference structure"] in st["ids"], st["ids"]
-    inp = drv.find_element("css selector", '#inspector .sf-field[data-key="spolbp_reference"] .sf-ctl input')
-    drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", inp)
-    inp.click()
-    inp.send_keys("KNbO3_l0_sp.out", Keys.ENTER)                 # beside the structure
+    ref = '#inspector .sf-field[data-key="spolbp_reference"] .sf-ctl input'
+    # Setup draws its form again when an answer comes in (on a slow runner setup/codes can answer after the run),
+    # keeping the focus and the caret: the field is found again then. A stale field refuses the command before
+    # any key is sent, so nothing is typed twice; a click or a focus alone draws nothing, so this ends.
+    for attempt in range(5):
+        try:
+            inp = drv.find_element("css selector", ref)
+            drv.execute_script("arguments[0].scrollIntoView({block: 'center'})", inp)
+            inp.click()
+            inp.send_keys("KNbO3_l0_sp.out", Keys.ENTER)         # beside the structure
+            break
+        except StaleElementReferenceException:
+            H.wait(drv, f"return !!document.querySelector('{ref}')", 30)
+    else:
+        raise AssertionError("the Reference structure field was drawn again at each of 5 tries")
     H.wait(drv, "const s = window.__mace.setup.state(); return s.result && !s.busy && (s.result.decks || []).length === 3",
            180)
     names = drv.execute_script("return window.__mace.setup.state().result.decks.map((d) => d.name)")

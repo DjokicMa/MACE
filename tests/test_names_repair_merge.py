@@ -9,6 +9,7 @@ makes from two decks of NiO of other structures, and the MACE 1.1.6 database of 
 their rows) in one transaction after a backup; each refusal is one sentence with exit status 2 and writes nothing.
 Without ``--from`` the command is the automatic form as before.
 """
+import contextlib
 import hashlib
 import json
 import lzma
@@ -81,7 +82,10 @@ def batch(tmp_path):
 
 
 def rows(db, sql, *args):
-    with sqlite3.connect(str(db)) as conn:
+    # closed here: a connection only left (``with`` commits, it does not close) stays open until a garbage
+    # collection, and while it is open the database's last writes wait in its WAL; its close then copies them
+    # into materials.db, which changes the file's bytes during whatever command runs at that moment
+    with contextlib.closing(sqlite3.connect(str(db))) as conn:
         return [tuple(r) for r in conn.execute(sql, args)]
 
 
