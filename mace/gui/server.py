@@ -2687,9 +2687,7 @@ def _open_folder(st, raw: str) -> Dict[str, Any]:
     target = _check_folder(st, raw, for_open=True)
     # the file-details reading of the folder being left is canceled, not waited for: its answer goes to the old
     # page's request only (cached by absolute path), never to the new folder
-    canceled = {r["id"] for r in st.tasks.running() if r["kind"] == "details"}
-    for tid in canceled:
-        st.tasks.cancel(tid)
+    canceled = _cancel_details(st)
     busy = [r for r in st.tasks.running() if r["id"] not in canceled]
     if busy:
         titles = ", ".join(str(r.get("title") or r["kind"]) for r in busy[:3]) + \
@@ -2702,6 +2700,9 @@ def _open_folder(st, raw: str) -> Dict[str, Any]:
     if st.test_hooks and os.environ.get("MACE_GUI_TEST_OPEN_FAIL") == "1":
         raise RuntimeError("the test hook failed Open Folder")
     new = st.set_root(target)
+    # a chunk of the left folder submitted between the cancel above and the switch is canceled too; a later one is
+    # never submitted (_file_details looks at the served folder before each chunk)
+    _cancel_details(st, new.gen - 1)
     return {"root": str(new.root), "dir_hash": new.dir_hash, "gen": new.gen}
 
 
@@ -3157,6 +3158,38 @@ DETAIL_TASK_OVER = 200
 #: cache keeps 64 entries; a few hundred bytes each)
 DETAIL_KEEP = 20000
 _DETAIL_LOCK = threading.Lock()
+#: a details chunk is submitted, and the details chunks are canceled, under this lock: a chunk is either submitted
+#: before Open Folder's cancel (and canceled by it) or after (and sees that its folder is no longer served)
+_DETAIL_SUBMIT = threading.Lock()
+
+
+def _cancel_details(st, gen: Optional[int] = None) -> set:
+    """Cancel the file-details chunk tasks that are queued or running, the quiet ones (a listing of 200 or fewer
+    detail files) too; with ``gen``, only those that read the folder of that generation or an older one. The ids."""
+    with _DETAIL_SUBMIT:
+        with st.tasks.lock:
+            ids = {t.id for t in st.tasks.tasks.values() if t.kind == "details" and t.state in ("queued", "running")
+                   and (gen is None or (getattr(t, "details_gen", None) or 0) <= gen)}
+        for tid in ids:
+            st.tasks.cancel(tid)
+    return ids
+
+
+def _details_hold(st, n: int, gen) -> None:
+    """MACE_GUI_TEST_HOOKS=1 only: MACE_GUI_TEST_DETAILS_HOLD=<k> holds a file-details reading before its chunk k
+    (counted from 0) until Open Folder serves another folder, at most 30 s (a chunk then comes after the open);
+    the test log (``api/test/log``) gets {"route": "details-hold"} when the hold starts."""
+    if not getattr(st, "test_hooks", False) or gen is None:
+        return
+    try:
+        hold = int(os.environ.get("MACE_GUI_TEST_DETAILS_HOLD") or -1)
+    except ValueError:
+        return
+    if n == hold:
+        st.test_log.append({"route": "details-hold", "chunk": n, "arrived": time.time()})
+    end = time.monotonic() + 30.0
+    while n == hold and st.served.gen == gen and time.monotonic() < end:
+        time.sleep(0.02)
 
 
 def _file_details(st, files, client=None) -> Dict[str, Any]:
@@ -3189,11 +3222,19 @@ def _file_details(st, files, client=None) -> Dict[str, Any]:
         return out
     chunks = [todo[i:i + DETAIL_CHUNK] for i in range(0, len(todo), DETAIL_CHUNK)]
     shown = len(todo) > DETAIL_TASK_OVER
+    gen = getattr(st, "root_gen", None)          # the folder this request serves (its snapshot)
     tasks = []
     for n, ch in enumerate(chunks):
+        _details_hold(st, n, gen)
         title = f"Reading file details ({n + 1} of {len(chunks)})" if shown else "Reading file details"
-        tasks.append((ch, st.tasks.submit("details", title, "builders.file_details", {"paths": [x[1] for x in ch]},
-                                          client=client if shown else None, quiet=not shown)))
+        with _DETAIL_SUBMIT:
+            # Open Folder left this folder: none of its chunks is queued any more (those queued were canceled there)
+            if gen is not None and st.served.gen != gen:
+                break
+            t = st.tasks.submit("details", title, "builders.file_details", {"paths": [x[1] for x in ch]},
+                                client=client if shown else None, quiet=not shown)
+            t.details_gen = gen
+        tasks.append((ch, t))
     for ch, t in tasks:
         st.tasks.wait(t, 600)
         res = t.result if t.state == "done" and isinstance(t.result, dict) else {}
