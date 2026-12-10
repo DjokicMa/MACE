@@ -347,11 +347,13 @@ def test_cli_defaults_are_cached(served):
     body = {"source": {"path": "outputs/Si_sp.out"}, "calc_type": "SP", "wait": 120}
     st, _, a = U.post(base, "api/setup/run", body)
     assert st == 200, a
-    t0 = time.perf_counter()
+    before = U.req(base, "api/test/held")[2]["parse"]
     st, _, b = U.post(base, "api/setup/run", body)
-    ms = (time.perf_counter() - t0) * 1000
+    after = U.req(base, "api/test/held")[2]["parse"]
     assert st == 200 and b["json_text"] == a["json_text"] and b["deck"] == a["deck"]
-    assert ms <= 20 * 5, ms          # the bench row is <= 20 ms; a loaded test machine gets 5x
+    # the second run is answered from the cache: a hit and no miss. Counted, not timed (the bench row is <= 20 ms;
+    # a 100 ms bound here failed on a loaded 4-CPU node at 653 ms while the other worker ran)
+    assert after["hits"] > before["hits"] and after["misses"] == before["misses"], (before, after)
 
 
 def test_setup_run_is_a_cancelable_deck_task_with_stages(served):

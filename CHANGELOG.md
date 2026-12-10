@@ -844,6 +844,9 @@ below; coming from 1.1.6, read Upgrading first.
 - `mace analyze --extract-properties` without a folder, or with `--db-path` in
   a folder that does not exist, says so in one line and ends with 2; 1.1.6
   ended with 1 (and a traceback for the missing folder).
+- A d12 deck written from a CIF now writes 0.0000000000 for a coordinate on a
+  cell face where 1.1.6 could write 1.0000000000 or -0.0000000000: the same
+  position, and the deck is now the same on every computer.
 
 ### Added
 
@@ -3257,6 +3260,8 @@ below; coming from 1.1.6, read Upgrading first.
   same way).
 - A Builder job that crashes now reports its last error line instead of only an
   exit code.
+- A queue sweep no longer turns a completed job back to running.
+- The optional CI jobs use all four CPUs and three shards.
 
 ### Testing
 

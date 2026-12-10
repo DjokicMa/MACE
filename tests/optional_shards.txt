@@ -1,5 +1,6 @@
 # Shard 1 of CI's pytest-optional job (.github/workflows/tests.yml): these test paths, a folder or a file.
-# Shard 2 runs every other test of the tree, so a new test file runs there until it is listed here; a new
+# Shard 2 runs the paths of tests/optional_shards_2.txt and shard 3 every other test of the tree, so a new
+# test file runs in shard 3 until it is listed here or there; a new
 # Builder test file (test_bld_*) must be listed (tests/test_ci_workflow.py). One repo path per line; lines
 # starting with # are comments.
 # The job in one piece took 5,605 s of its 90 minutes on 2026-11-22 (an idle 3-worker node, 16,513 s of tests):

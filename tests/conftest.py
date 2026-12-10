@@ -398,6 +398,45 @@ def _real_site_record_unchanged():
         pytest.fail(f"tests wrote the real site record: {', '.join(moved)}", pytrace=False)
 
 
+def _examples_state():
+    """{path: bytes or None} of every file under examples/ that git reports changed, gone, untracked or ignored;
+    None when git or a checkout is not there (a source archive: nothing to compare)."""
+    import subprocess
+    try:
+        res = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--",
+                              "examples"], cwd=str(REPO_ROOT), capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0:
+        return None
+    state, skip = {}, False
+    for field in res.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        if skip or not field:          # a rename's or copy's second field is its old path
+            skip = False
+            continue
+        code, path = field[:2], field[3:]
+        skip = "R" in code or "C" in code
+        state[path] = _record_state(REPO_ROOT / path)
+    return state
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _examples_untouched():
+    """No test leaves examples/ changed (FIXCI2 row 4): a tracked file rewritten or removed, or a file added there
+    (an ignored one too), fails the run with its paths. Compared with what git reported when the session started, so
+    a developer's own uncommitted changes there are not reported unless their bytes change. Without git (a source
+    archive) nothing is checked."""
+    before = _examples_state()
+    yield
+    after = _examples_state() if before is not None else None
+    if after is None:
+        return
+    moved = sorted(p for p in set(before) | set(after) if before.get(p, 0) != after.get(p, 0))
+    if moved:
+        pytest.fail(f"tests left examples/ changed (by this session or by another process of this account): "
+                    f"{', '.join(moved)}", pytrace=False)
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _site_config_for_the_session(tmp_path_factory):
     """The same two rules for the whole session, before any module- or session-scoped fixture starts a server or a

@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "id": "FIXCI2-deck-face-zero",
+ "status": "listed",
+ "phase": "UXR2",
+ "wp": "FIXCI2",
+ "title": "A d12 deck from a CIF writes a fractional coordinate on a cell face as 0",
+ "what_changes": "`mace/codes/crystal/d12/NewCifToD12.py` `periodic_fraction_text`: a fractional coordinate along a periodic axis whose ten-decimal text is 1.0000000000 or -0.0000000000 is written 0.0000000000 (CRYSTAL x, y, z; SLAB x, y; POLYMER x). 1.1.6 wrote the text as it came, and for a value a few ulps from 0 or 1 that text depended on the CPU (the CrI3 example's iodine at x = -6e-17: 1.0000000000 on AMD, 0.0000000000 on Intel). Every other value, and every Cartesian column, is written as before.",
+ "upgrading": "A d12 deck written from a CIF now writes 0.0000000000 for a coordinate on a cell face where 1.1.6 could write 1.0000000000 or -0.0000000000: the same position, and the deck is now the same on every computer.",
+ "needs_approval": true,
+ "approval": {
+  "by": "Marcus Djokic",
+  "date": "2026-11-30",
+  "quote": "for 2 i couldnt care less about any upgrading sentences",
+  "answered_at": "2026-11-30T18:10:00Z",
+  "question": "Item 2 of round 292: who approves an Upgrading sentence he never ruled on",
+  "source": "Marcus Djokic, 2026-11-30 18:10Z, round 292 (MARCUS_RULINGS.md), item 2; the fix round authorized in round 422 (2026-12-09, \"you work on this now\"); the record, its case and the sentence ruled true by the non-author verifier (V1-UXR2.fixci.md Part F)"
+ },
+ "golden": {
+  "item_01": [
+   "suite__lammps__1-porous__SOD__OPT__SOD_ff_lmp_opt_UFF4MOF.final.cif@defaults",
+   "suite__qe__3-slab-2d__CrI3__MAGNETIC__CrI3__AFM-1__CrI3_dft_qe_sp_PBE_pdnc04_AFM-1.final.cif@defaults",
+   "suite__qe__3-slab-2d__CrI3__MAGNETIC__CrI3__FM__CrI3_dft_qe_sp_PBE_pdnc04_FM.final.cif@defaults"
+  ]
+ },
+ "cases": [
+  {
+   "id": "face-one",
+   "kind": "constructed",
+   "call": "mace.codes.crystal.d12.NewCifToD12:periodic_fraction_text",
+   "text": "0.99999999999998",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the iodine of examples/suite/qe/3-slab-2d/CrI3/MAGNETIC/CrI3/FM/CrI3_dft_qe_sp_PBE_pdnc04_FM.final.cif moved to x = 0.99999999999998 (machine-independent); `mace convert` (defaults) of that CIF writes this column: 1.1.6 1.0000000000, 1.2.0 0.0000000000 (tests/test_uxr2_fixci2_deck_wrap.py, which needs ase)",
+   "before": "1.0000000000",
+   "expect": "0.0000000000"
+  },
+  {
+   "id": "face-negative-zero",
+   "kind": "constructed",
+   "call": "mace.codes.crystal.d12.NewCifToD12:periodic_fraction_text",
+   "text": "-0.00000000000002",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "the other iodine of the same CIF moved to x = -2e-14",
+   "before": "-0.0000000000",
+   "expect": "0.0000000000"
+  },
+  {
+   "id": "inside-unchanged",
+   "kind": "constructed",
+   "call": "mace.codes.crystal.d12.NewCifToD12:periodic_fraction_text",
+   "text": "0.9999999999",
+   "text_file": null,
+   "args": [],
+   "kwargs": {},
+   "note": "a value inside the cell is written as before",
+   "before": "0.9999999999",
+   "expect": "0.9999999999"
+  }
+ ],
+ "not_changed": [
+  {
+   "site": "the Cartesian columns (SLAB z, POLYMER y and z, MOLECULE x, y and z)",
+   "why": "periodic_fraction_text is used only in the periodic fraction columns; a Cartesian 0 or 1 is a length, not a cell face"
+  },
+  {
+   "site": "every other fractional value, also one outside [0, 1) such as 1.25 or -0.25",
+   "why": "only a ten-decimal text of exactly 1.0000000000 or -0.0000000000 changes"
+  }
+ ],
+ "parity_pins_moved": [],
+ "evidence": {
+  "cause": "the CrI3 FM CIF holds I2 at fract_x = -6.467004657784516e-17; get_scaled_positions() gives 0.9999999999999999 on dev-amd20 (AMD EPYC 7H12) and 0.0 on dev-intel18 (Intel Xeon Gold 6148), every other coordinate equal (V1-UXR2.fixci.md Part F, s/j5.py); GitHub's runner wrote the Intel deck (round 420: deck.d12 e95859a03db4 -> defb8f0d1f7a)",
+  "test": "tests/test_uxr2_fixci2_deck_wrap.py: the table of periodic_fraction_text and the `mace convert` walk of the moved CIF",
+  "golden": "item_01: exactly the three deck.d12 cases above move (CrI3 AFM-1 and FM e95859a03db4 -> defb8f0d1f7a, SOD 14015967b3be -> d11586ea37d1); items 5, 9, 16 and 20 unchanged against the base (Part F)",
+  "1.1.6": "b2eb67b9e:Crystal_d12/NewCifToD12.py:2199, 2207, 2222 printed the same :.10f text"
+ }
+}

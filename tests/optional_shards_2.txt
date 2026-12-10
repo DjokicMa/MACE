@@ -1,0 +1,73 @@
+# Shard 2 of CI's pytest-optional job (.github/workflows/tests.yml): these test paths, a folder or a file.
+# Shard 1 runs the paths of tests/optional_shards.txt, shard 3 every other test of the tree, so a new test file
+# runs in shard 3 until it is listed here or there. One repo path per line; lines starting with # are comments.
+# Split on 2026-12-09 (FIXCI2): on GitHub's 4-CPU runner with 2 workers the job's shard 2 of two was cut by the
+# 90-minute timeout at 78 %. Times from one run of that shard on 2 workers (a dev node, 16,375 s of tests): the
+# gui folder (2,654 s) and the 65 slowest other files (from 492 s down to 53 s; 5,533 s) here, the rest
+# (8,187 s) in shard 3. Rebalance when a shard passes 72 minutes (80 % of the limit).
+tests/gui
+tests/test_array_submit_cli.py
+tests/test_backend_crystal_parity.py
+tests/test_cif_settings.py
+tests/test_cli_code_lammps.py
+tests/test_code_batch.py
+tests/test_codes_qe_recovery.py
+tests/test_cry_kw1_a.py
+tests/test_cry_kw1_b.py
+tests/test_cry_set1a.py
+tests/test_cry_set1b.py
+tests/test_database_flag_any_spelling.py
+tests/test_db_arrays.py
+tests/test_defaults_overridable.py
+tests/test_fix_p1c_queue.py
+tests/test_fix_p2b_submit.py
+tests/test_fix_p3a_queue_site.py
+tests/test_fix_p3d_rows.py
+tests/test_fix_p456a3_primary.py
+tests/test_fix_p456d_cli.py
+tests/test_fix_p456d_export.py
+tests/test_fix_p456h_scheduler.py
+tests/test_fix_p456k_symmetry.py
+tests/test_fix_p456l_props.py
+tests/test_fix_w12_amd20.py
+tests/test_gui_smoke_cli.py
+tests/test_low_dim_symmetry.py
+tests/test_mace_run_cli.py
+tests/test_mag_d_question.py
+tests/test_mag_m_branches.py
+tests/test_mag_m_fanout.py
+tests/test_mag_m_spec.py
+tests/test_mag_n1_gate.py
+tests/test_mag_n1_wait.py
+tests/test_mag_n2_status.py
+tests/test_magnetic_lock.py
+tests/test_names_core.py
+tests/test_names_join_measure.py
+tests/test_names_join_routes.py
+tests/test_names_manager_decks.py
+tests/test_names_tools_plotting.py
+tests/test_no_cross_contamination.py
+tests/test_property_parity.py
+tests/test_px_acct_own_line.py
+tests/test_queue_budget.py
+tests/test_queue_callback_codes.py
+tests/test_scheduler_local.py
+tests/test_sym_roundtrip.py
+tests/test_uxr2_LINB_record.py
+tests/test_uxr2_Q1_property.py
+tests/test_uxr2_a_setting_ops.py
+tests/test_uxr2_ag_help.py
+tests/test_uxr2_i1_compare_heads.py
+tests/test_uxr2_i1_compare_twins.py
+tests/test_uxr2_i1_gap.py
+tests/test_uxr2_i1_plot_docs.py
+tests/test_uxr2_i1_transport_note.py
+tests/test_uxr2_i1_type_label.py
+tests/test_uxr2_l_plotting.py
+tests/test_uxr2_t1_cli.py
+tests/test_uxr2_t1_listings.py
+tests/test_uxr2_t1_pages.py
+tests/test_uxr2_t2_rows.py
+tests/test_uxr2_t2_s37.py
+tests/test_value_parity_routes.py
+tests/test_workflow_first_step_folder.py

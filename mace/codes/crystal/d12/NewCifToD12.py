@@ -2491,6 +2491,17 @@ def rod_deck_refusal(cif_data, tolerance=1e-5):
     return None if got.positions is cart else ROD_OFF_AXIS
 
 
+def periodic_fraction_text(value):
+    """A fractional coordinate along a periodic axis as a deck writes it, ten
+    decimals. A value that prints as 1.0000000000 or -0.0000000000 is the same
+    position as 0 and is written 0.0000000000: which of the three a value a
+    few ulps from 0 or 1 prints as depends on the CPU's floating-point
+    arithmetic (an atom at x = -6e-17 in the CIF gave 1.0000000000 on AMD and
+    0.0000000000 on Intel). Every other value is written as before."""
+    text = f"{float(value):.10f}"
+    return "0.0000000000" if text in ("1.0000000000", "-0.0000000000") else text
+
+
 def slab_cartesian_z(z_fractions, c, z_reversing):
     """SLAB z records (Angstrom) for fractional z in a cell of height c.
 
@@ -3388,7 +3399,7 @@ def create_d12_file(cif_data, output_file, options, interactive=None, ask_group1
                 # For SLAB: fractional a,b coordinates and Cartesian z coordinate
                 z_cart = slab_z[i]
                 print(
-                    f"{atomic_number} {positions[i][0]:.10f} {positions[i][1]:.10f} {z_cart:.6f} Biso 1.000000 {symbols[i]}",
+                    f"{atomic_number} {periodic_fraction_text(positions[i][0])} {periodic_fraction_text(positions[i][1])} {z_cart:.6f} Biso 1.000000 {symbols[i]}",
                     file=f,
                 )
             elif dimensionality == "POLYMER":
@@ -3396,7 +3407,7 @@ def create_d12_file(cif_data, output_file, options, interactive=None, ask_group1
                 if rod_found_xyz is not None:   # the rod group found: CRYSTAL's axes, ten decimals
                     x_frac, y_cart, z_cart = rod_found_xyz[i]
                     print(
-                        f"{atomic_number} {x_frac:.10f} {y_cart:.10f} {z_cart:.10f} Biso 1.000000 {symbols[i]}",
+                        f"{atomic_number} {periodic_fraction_text(x_frac)} {y_cart:.10f} {z_cart:.10f} Biso 1.000000 {symbols[i]}",
                         file=f,
                     )
                     continue
@@ -3406,7 +3417,7 @@ def create_d12_file(cif_data, output_file, options, interactive=None, ask_group1
                     y_cart = positions[i][1] * b if whole_xyz is None else whole_xyz[i][1]
                     z_cart = positions[i][2] * c if whole_xyz is None else whole_xyz[i][2]
                 print(
-                    f"{atomic_number} {positions[i][0]:.10f} {y_cart:.6f} {z_cart:.6f} Biso 1.000000 {symbols[i]}",
+                    f"{atomic_number} {periodic_fraction_text(positions[i][0])} {y_cart:.6f} {z_cart:.6f} Biso 1.000000 {symbols[i]}",
                     file=f,
                 )
             elif dimensionality == "MOLECULE":
@@ -3426,7 +3437,7 @@ def create_d12_file(cif_data, output_file, options, interactive=None, ask_group1
             else:
                 # For CRYSTAL: all fractional coordinates
                 print(
-                    f"{atomic_number} {positions[i][0]:.10f} {positions[i][1]:.10f} {positions[i][2]:.10f} Biso 1.000000 {symbols[i]}",
+                    f"{atomic_number} {periodic_fraction_text(positions[i][0])} {periodic_fraction_text(positions[i][1])} {periodic_fraction_text(positions[i][2])} Biso 1.000000 {symbols[i]}",
                     file=f,
                 )
 

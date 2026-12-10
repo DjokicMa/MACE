@@ -17,7 +17,7 @@ import importlib.util
 from datetime import datetime, timedelta
 from pathlib import Path
 from contextlib import contextmanager
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, List, Optional, Sequence, Tuple, Any
 import tempfile
 import shutil
 
@@ -726,7 +726,7 @@ class MaterialDatabase:
     def update_calculation_status(self, calc_id: str, status: str, slurm_job_id: str = None,
                                  slurm_state: str = None, output_file: str = None,
                                  exit_code: int = None, error_type: str = None,
-                                 error_message: str = None):
+                                 error_message: str = None, only_from: Optional[Sequence[str]] = None):
         """
         Update calculation status and related information.
         
@@ -740,6 +740,13 @@ class MaterialDatabase:
             exit_code: Process exit code
             error_type: Type of error if failed
             error_message: Error message details
+            only_from: When given, the row is updated only while its status is
+                one of these (a caller that read the row earlier passes the
+                status it read, so a status another process wrote meanwhile,
+                e.g. a job array task's own 'completed', is not overwritten)
+
+        Returns:
+            With ``only_from``: whether the row was updated; else None.
         """
         now = datetime.now().isoformat()
         
@@ -793,7 +800,12 @@ class MaterialDatabase:
             update_values.append(calc_id)
             
             query = f"UPDATE calculations SET {', '.join(update_fields)} WHERE calc_id = ?"
-            conn.execute(query, update_values)
+            if only_from is not None:
+                only_from = list(only_from)
+                query += f" AND status IN ({', '.join('?' * len(only_from))})"
+                update_values.extend(only_from)
+            changed = conn.execute(query, update_values).rowcount
+        return changed > 0 if only_from is not None else None
             
     def update_calculation_settings(self, calc_id: str, settings: Dict[str, Any], merge: bool = False):
         """Update calculation settings."""

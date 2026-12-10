@@ -2,9 +2,10 @@
 jobs on ubuntu-24.04 running under pytest-xdist (one test file per worker), plus `gui-smoke`, which runs the browser smoke subset with
 headless Firefox and Chromium and fails (never skips) without a browser. `gui-smoke` is a matrix of two
 shards: shard 1 runs the files listed in tests/gui/smoke_shards.txt, shard 2 every other guismoke test.
-`pytest-optional` is a matrix of two shards the same way (F456-219): shard 1 runs the paths listed in
-tests/optional_shards.txt (the corpus golden items, every Builder file and the slowest other files), shard 2
-every other test."""
+`pytest-optional` is a matrix of three shards the same way (F456-219, FIXCI2): shard 1 runs the paths listed in
+tests/optional_shards.txt (the corpus golden items, every Builder file and the slowest other files), shard 2 those
+listed in tests/optional_shards_2.txt, shard 3 every other test; with `-n logical` (its psutil makes "auto" count
+physical cores)."""
 import ast
 import os
 import re
@@ -21,7 +22,7 @@ WF = REPO_ROOT / ".github" / "workflows" / "tests.yml"
 SHARDS = REPO_ROOT / "tests" / "gui" / "smoke_shards.txt"
 # what every shard's command starts with; the rest of the line selects the shard's files
 PREFIX = "xvfb-run -a python -m pytest -m guismoke -ra -p no:cacheprovider"
-OPTIONAL_PREFIX = "python -m pytest -ra -n auto --dist loadfile"
+OPTIONAL_PREFIX = "python -m pytest -ra -n logical --dist loadfile"
 
 
 def jobs():
@@ -99,7 +100,9 @@ def test_pytest_jobs_shape():
         runs = [s.get("run", "") for s in j[name]["steps"]]
         assert any("python -m pytest -ra" in r for r in runs), name
         run = next(r for r in runs if "python -m pytest" in r)
-        assert "-n auto" in run and "--dist loadfile" in run, name
+        # the optional job's psutil makes "auto" count physical cores: "logical" gives it the runner's CPUs
+        workers = "-n logical" if name == "pytest-optional" else "-n auto"
+        assert workers in run and "--dist loadfile" in run, name
         # the whole suite takes over 30 minutes on a runner (1.1.5 hit that cap)
         assert 60 <= j[name]["timeout-minutes"] <= 120, name
 
@@ -176,33 +179,41 @@ def test_every_guismoke_test_runs_in_exactly_one_shard():
 
 
 def test_every_test_file_runs_in_exactly_one_optional_shard():
-    """F456-219: the optional job in one piece ran past 80 % of its timeout, so it runs in two shards. Shard 1 runs
-    the paths of tests/optional_shards.txt, shard 2 the whole tree (testpaths) with each of them --ignore'd, so a
-    test file runs in exactly one shard and a new one runs in shard 2 until it is listed; the corpus golden items and
-    every Builder file (test_bld_*) are in shard 1, the split's rule (other files may be listed there to balance
-    the two shards' times)."""
+    """F456-219: the optional job in one piece ran past 80 % of its timeout, so it runs in shards; FIXCI2: three
+    (with two, shard 2 was cut by GitHub's timeout). Shard 1 runs the paths of tests/optional_shards.txt, shard 2
+    those of tests/optional_shards_2.txt with shard 1's paths --ignore'd (it lists folders that hold shard 1 files),
+    shard 3 the whole tree (testpaths) with both lists --ignore'd, so a test file runs in exactly one shard and a new
+    one runs in shard 3 until it is listed; the corpus golden items and every Builder file (test_bld_*) are in shard
+    1, the split's rule (other files may be listed in either list to balance the shards' times)."""
     j = jobs()["pytest-optional"]
-    assert j["strategy"]["matrix"]["shard"] == [1, 2] and j["strategy"]["fail-fast"] is False
+    assert j["strategy"]["matrix"]["shard"] == [1, 2, 3] and j["strategy"]["fail-fast"] is False
     steps = smoke_steps(j, marker="python -m pytest")
-    assert sorted(steps) == [1, 2]
+    assert sorted(steps) == [1, 2, 3]
     one = shard_args(steps[1]["run"], REPO_ROOT, OPTIONAL_PREFIX)
-    two = shard_args(steps[2]["run"], REPO_ROOT, OPTIONAL_PREFIX)
-    assert one and len(set(one)) == len(one), one
-    assert all(re.fullmatch(r"tests/\S+", a) and (REPO_ROOT / a).exists() for a in one), one
-    assert two and all(a.startswith("--ignore=") for a in two), two
-    assert {a[len("--ignore="):] for a in two} == set(one)
+    two_args = shard_args(steps[2]["run"], REPO_ROOT, OPTIONAL_PREFIX)
+    two = [a for a in two_args if not a.startswith("--ignore=")]
+    three = shard_args(steps[3]["run"], REPO_ROOT, OPTIONAL_PREFIX)
+    for paths in (one, two):
+        assert paths and len(set(paths)) == len(paths), paths
+        assert all(re.fullmatch(r"tests/\S+", a) and (REPO_ROOT / a).exists() for a in paths), paths
+    assert {a[len("--ignore="):] for a in two_args if a.startswith("--ignore=")} == set(one)
+    assert three and all(a.startswith("--ignore=") for a in three), three
+    assert {a[len("--ignore="):] for a in three} == set(one) | set(two)
     assert re.search(r"^testpaths\s*=\s*tests\s*$", (REPO_ROOT / "pytest.ini").read_text(), re.M)
     files = sorted(p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "tests").rglob("test_*.py"))
 
     def under(f, a):
         return f == a or f.startswith(a.rstrip("/") + "/")
-    # no listed path inside another (each file would run once anyway, but the list names each place once), and each
-    # listed path holds test files
-    assert not [(a, b) for a in one for b in one if a != b and under(b, a)], one
+    # no listed path inside another of its list (each file would run once anyway, but the list names each place
+    # once), and each listed path holds test files (shard 2's: test files that shard 1 does not run)
+    for paths in (one, two):
+        assert not [(a, b) for a in paths for b in paths if a != b and under(b, a)], paths
     assert all(any(under(f, a) for f in files) for a in one), one
     shard1 = {f for f in files if any(under(f, a) for a in one)}
-    shard2 = set(files) - shard1
-    assert shard1 and shard2
+    assert all(any(under(f, a) and f not in shard1 for f in files) for a in two), two
+    shard2 = {f for f in files if any(under(f, a) for a in two)} - shard1
+    shard3 = set(files) - shard1 - shard2
+    assert shard1 and shard2 and shard3
     builder = {f for f in files if f.rsplit("/", 1)[-1].startswith("test_bld_")}
     golden = {f for f in files if f.startswith("tests/corpus_golden/")}
     assert builder and golden and builder | golden <= shard1, sorted((builder | golden) - shard1)

@@ -1737,10 +1737,13 @@ class EnhancedCrystalQueueManager:
                     # Update database BEFORE invoking handlers so they see
                     # the final status (handlers previously ran first and
                     # their status-based lookups found nothing)
-                    if calc['status'] != status:
-                        self.db.update_calculation_status(
-                            calc['calc_id'], status, slurm_state=slurm_state
-                        )
+                    # only from the status read at the start of this sweep: a
+                    # job array task that waited out the lock may have recorded
+                    # its own 'completed' meanwhile (classify_own_row)
+                    if calc['status'] != status and self.db.update_calculation_status(
+                            calc['calc_id'], status, slurm_state=slurm_state,
+                            only_from=(calc['status'],)) is False:
+                        continue
 
                     if status == 'failed':
                         self.handle_failed_calculation(calc['calc_id'], slurm_state)
@@ -1758,7 +1761,8 @@ class EnhancedCrystalQueueManager:
                     if state in ('RUNNING', 'COMPLETING', 'SUSPENDED'):
                         if calc['status'] != 'running':
                             self.db.update_calculation_status(
-                                calc['calc_id'], 'running', slurm_state=state)
+                                calc['calc_id'], 'running', slurm_state=state,
+                                only_from=(calc['status'],))
                         continue
                     if state in ('PENDING', 'CONFIGURING', 'REQUEUED'):
                         continue
@@ -1852,7 +1856,8 @@ class EnhancedCrystalQueueManager:
             return
         if state in ('RUNNING', 'COMPLETING', 'SUSPENDED'):
             if calc['status'] != 'running':
-                self.db.update_calculation_status(calc['calc_id'], 'running', slurm_state=state)
+                self.db.update_calculation_status(calc['calc_id'], 'running', slurm_state=state,
+                                                  only_from=(calc['status'],))
             return
         if not state or state in ('PENDING', 'CONFIGURING', 'REQUEUED', 'RESIZING'):
             return

@@ -46,18 +46,24 @@ jobs:
     # tests that importorskip ase/spglib (CIF conversion, symmetry) run in CI
     # instead of skipping. seekpath, a required dependency, is installed by
     # requirements-test.txt in both jobs.
-    # In one piece the job passed its timeout, so it runs in two shards, two
-    # parallel jobs: shard 1 runs the test paths listed in
+    # In one piece the job passed its timeout, so it runs in three shards,
+    # three parallel jobs: shard 1 runs the test paths listed in
     # tests/optional_shards.txt (the corpus golden items and the Builder
-    # files), shard 2 every other test, so a new test file runs in shard 2
-    # until it is listed. tests/test_ci_workflow.py checks that every test
-    # file runs in exactly one shard and that every Builder file is listed.
+    # files), shard 2 those listed in tests/optional_shards_2.txt (without
+    # shard 1's), shard 3 every other test, so a new test file runs in shard 3
+    # until it is listed.
+    # tests/test_ci_workflow.py checks that every test file runs in exactly
+    # one shard and that every Builder file is listed.
+    # -n logical: requirements-optional.txt brings psutil, with which xdist's
+    # "auto" counts physical cores (2 on the 4-CPU runner: 2 workers, and
+    # shard 2 of two was cut by the timeout at 78 %); "logical" counts the
+    # runner's 4 CPUs, the 4 workers the pytest job gets from "auto".
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -77,11 +83,15 @@ jobs:
       # the list's comment and blank lines never reach pytest
       - name: Run regression suite, shard 1 (the paths in tests/optional_shards.txt)
         if: matrix.shard == 1
-        run: python -m pytest -ra -n auto --dist loadfile $(grep -Ev '^\s*(#|$)' tests/optional_shards.txt)
+        run: python -m pytest -ra -n logical --dist loadfile $(grep -Ev '^\s*(#|$)' tests/optional_shards.txt)
 
-      - name: Run regression suite, shard 2 (every other test)
+      - name: Run regression suite, shard 2 (the paths in tests/optional_shards_2.txt)
         if: matrix.shard == 2
-        run: python -m pytest -ra -n auto --dist loadfile $(grep -Ev '^\s*(#|$)' tests/optional_shards.txt | sed 's/^/--ignore=/')
+        run: python -m pytest -ra -n logical --dist loadfile $(grep -Ev '^\s*(#|$)' tests/optional_shards_2.txt) $(grep -Ev '^\s*(#|$)' tests/optional_shards.txt | sed 's/^/--ignore=/')
+
+      - name: Run regression suite, shard 3 (every other test)
+        if: matrix.shard == 3
+        run: python -m pytest -ra -n logical --dist loadfile $(cat tests/optional_shards.txt tests/optional_shards_2.txt | grep -Ev '^\s*(#|$)' | sed 's/^/--ignore=/')
 
   gui-smoke:
     # Headless Firefox and Chromium with software WebGL on the repo's own
