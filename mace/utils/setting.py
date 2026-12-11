@@ -66,13 +66,17 @@ def _entries(number):
     """[(hall, choice, own symbol, hall symbol, full symbol)] of one space-group type, the standard first."""
     if not _TABLE:
         import spglib
+        table = {}
         for hall in range(1, 531):
             t = spglib.get_spacegroup_type(hall)
             international = str(_field(t, "international"))
             own = international.split("=")[1] if "=" in international else international
-            _TABLE.setdefault(int(_field(t, "number")), []).append(
+            table.setdefault(int(_field(t, "number")), []).append(
                 (hall, str(_field(t, "choice")), _clean(own), str(_field(t, "hall_symbol")).strip(),
                  _clean(_field(t, "international_full"))))
+        # whole, in one step: a thread reading at the same time (two CIFs read at once by the GUI server's request
+        # threads) sees an empty table and builds its own, never a part of this one
+        _TABLE.update(table)
     return _TABLE.get(int(number), [])
 
 

@@ -22,6 +22,7 @@ import dataclasses
 import importlib
 import inspect
 import os
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -151,39 +152,44 @@ def _unregister(name: str) -> None:
 # names, entry, get, for_output or for_input (never at import, never by register or code_for_backend).
 _DEV_READ = False
 _DEV_REGISTERED: List[str] = []
+# held while the fakes register: another thread (a request thread of the GUI server) waits for the whole list; the
+# registering thread's own calls (register_all reads names()) take it again, so it is reentrant
+_DEV_LOCK = threading.RLock()
 
 
 def _dev_switch() -> None:
     global _DEV_READ
-    if _DEV_READ:
-        return
-    _DEV_READ = True                      # first: a re-entrant or concurrent call returns at once
-    if os.environ.get("MACE_DEV_FAKE_CODES") != "1":
-        return
-    try:
-        from mace.codes import devfakes
+    with _DEV_LOCK:
+        if _DEV_READ:
+            return
+        _DEV_READ = True                  # first: the registering thread's re-entrant calls return at once
+        if os.environ.get("MACE_DEV_FAKE_CODES") != "1":
+            return
+        try:
+            from mace.codes import devfakes
 
-        def _record(entry: CodeEntry) -> None:      # each name is remembered as it registers (G5 reset)
-            register(entry)
-            _DEV_REGISTERED.append(entry.name)
+            def _record(entry: CodeEntry) -> None:      # each name is remembered as it registers (G5 reset)
+                register(entry)
+                _DEV_REGISTERED.append(entry.name)
 
-        devfakes.register_all(_record)
-    except Exception as exc:              # a broken fake never breaks mace
-        import logging
-        logging.getLogger(__name__).warning("development fake codes not registered: %s", exc)
+            devfakes.register_all(_record)
+        except Exception as exc:          # a broken fake never breaks mace
+            import logging
+            logging.getLogger(__name__).warning("development fake codes not registered: %s", exc)
 
 
 def _reset_dev_switch() -> None:
     """Test-only (G5): unregister what the switch registered; the next registry access reads it again."""
     global _DEV_READ
     import sys
-    for name in _DEV_REGISTERED:
-        _unregister(name)
-    del _DEV_REGISTERED[:]
-    fakes = sys.modules.get("mace.codes.devfakes")      # loaded only when the switch or a test used it
-    if fakes is not None:
-        fakes.release_kinds()             # the test-only MC kind registered with fake_mc
-    _DEV_READ = False
+    with _DEV_LOCK:
+        for name in _DEV_REGISTERED:
+            _unregister(name)
+        del _DEV_REGISTERED[:]
+        fakes = sys.modules.get("mace.codes.devfakes")      # loaded only when the switch or a test used it
+        if fakes is not None:
+            fakes.release_kinds()         # the test-only MC kind registered with fake_mc
+        _DEV_READ = False
 
 
 def names(*, include_hidden: bool = False, include_dev: Optional[bool] = None) -> List[str]:

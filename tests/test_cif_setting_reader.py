@@ -556,3 +556,45 @@ def test_without_spglib_nothing_is_checked_and_the_symbol_is_named(monkeypatch):
     assert cif_symbols.notes() == ["P b n m: the setting was not checked (spglib is missing)"]
     assert len(cif_symbols.read_cif(DATA / "pnma_std_noops.cif")) == 20
     assert cif_symbols.notes() == []
+
+
+# ------------------------------------------------------------------ the space-group table read by two threads at once
+_TWO_THREADS = """
+import json, threading
+import spglib
+from mace.utils import setting
+first, release = threading.Event(), threading.Event()
+real = spglib.get_spacegroup_type
+holder = []
+
+def held(hall):                           # the first thread stops after its first entries
+    if threading.current_thread() is holder[0] and hall == 2:
+        first.set()
+        release.wait(60)
+    return real(hall)
+
+spglib.get_spacegroup_type = held
+got = {}
+a = threading.Thread(target=lambda: got.__setitem__("a", setting.hall_settings(225)))
+holder.append(a)
+a.start()
+first.wait(60)
+got["b"] = setting.hall_settings(225)     # a second thread (a request of the GUI server) reads meanwhile
+release.set()
+a.join(60)
+print(json.dumps(got))
+"""
+
+
+def test_a_second_thread_never_reads_a_part_of_the_space_group_table():
+    """Two CIFs read at once (the GUI server's request threads) build the space-group table at the same time: the
+    second never sees the first one's part of it (Fm-3m had no entry: IndexError, the route's 500)."""
+    import subprocess
+    import sys
+    from helpers import REPO_ROOT, minimal_env
+    p = subprocess.run([sys.executable, "-c", _TWO_THREADS], cwd=str(REPO_ROOT), env=minimal_env(),
+                       capture_output=True, text=True, timeout=300)
+    assert p.returncode == 0, p.stderr[-3000:]
+    got = json.loads(p.stdout.strip().splitlines()[-1])
+    # No. 225's standard setting: F m -3 m, Hall symbol -F 4 2 3 (International Tables A; Hall 1981)
+    assert got["b"] and got["b"] == got["a"] and got["a"][0][2:] == ["F m -3 m", "-F 4 2 3"], got

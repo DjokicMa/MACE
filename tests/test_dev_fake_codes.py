@@ -127,6 +127,40 @@ def test_switch_on_registers_at_first_access():
     assert all(v == [True, False] for v in got["entries"].values()), got
 
 
+_CONCURRENT = """
+import json, threading
+import mace.codes as c
+from mace.codes import devfakes
+inside, release = threading.Event(), threading.Event()
+register_all = devfakes.register_all
+
+def held(register, **kw):                 # the first access holds while it registers the fakes
+    inside.set()
+    release.wait(60)
+    return register_all(register, **kw)
+
+devfakes.register_all = held
+got = {}
+a = threading.Thread(target=lambda: got.__setitem__("a", c.names()))
+a.start()
+inside.wait(60)
+b = threading.Thread(target=lambda: got.__setitem__("b", c.names()))
+b.start()
+b.join(1.0)                               # a second thread asks while the first registers
+release.set()
+a.join(60)
+b.join(60)
+print(json.dumps(got))
+"""
+
+
+def test_a_second_thread_gets_every_fake_while_the_first_registers_them():
+    """Two request threads of a new GUI server can read the registry at once: the one that came second gets the
+    whole list, never the part registered so far (gui-smoke waited 30 s for fake_mc in the Code row)."""
+    got = _child(_CONCURRENT, "1")
+    assert got["b"] == got["a"] and set(devfakes.DEV_NAMES) <= set(got["b"]), got
+
+
 _RECOGNIZE = """
 import json, sys
 import mace.codes as c
