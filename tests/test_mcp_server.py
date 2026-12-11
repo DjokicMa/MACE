@@ -57,6 +57,7 @@ NACL_CIF = textwrap.dedent("""\
 
 PLUGIN_MODULE = textwrap.dedent('''\
     """Test plugins for mace mcp (MACE_MCP_PLUGINS)."""
+    import os
     import time
     from pathlib import Path
     from typing import Literal, Optional
@@ -73,7 +74,11 @@ PLUGIN_MODULE = textwrap.dedent('''\
         while time.time() - t0 < seconds:
             if ctx.canceled:
                 if marker is not None:
-                    marker.write_text("canceled")
+                    # whole or not at all: write_text creates the file before its text, and the test
+                    # reads the marker as soon as it exists
+                    part = marker.with_name(marker.name + ".part")
+                    part.write_text("canceled")
+                    os.replace(part, marker)
                 return {"canceled": True}
             ctx.progress((time.time() - t0) / seconds, "counting")
             time.sleep(0.05)
