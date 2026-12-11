@@ -1958,6 +1958,40 @@ def magnetic_rows(res: Dict[str, Any], answers: Dict[str, Any]) -> None:
     res["magnetic"] = {"rule": magnetic_rule(answers), **magnetic_info()}
 
 
+def units_to_code(st, inp: Inputs, draft: Dict[str, Any]) -> None:
+    """Another code's step holds a number typed in its field's display unit as the form posts it (``{value,
+    unit}``, schema_form.js): each such option is replaced, in ``draft``, by its value in the code's own unit, by GUI
+    Setup's own conversion (``code_setup.resolve`` on the body ``code_form`` asks with), so the spec holds only what
+    the CLI reads. A value that conversion refuses stays as posted: the CLI's check then gives its reason."""
+    from . import code_setup
+    steps = draft.get("steps")
+    if not isinstance(steps, dict):
+        return
+    try:
+        seq, _ = draft_sequence(draft)
+    except BuildError:
+        return                                   # spec_files refuses the draft with its reason
+    for i, name in enumerate(seq):
+        key = f"{name}_{i + 1}"
+        s = steps.get(key)
+        opts = s.get("options") if isinstance(s, dict) else None
+        if not isinstance(opts, dict) or not any(code_setup._unit_posted(v) for v in opts.values()):
+            continue
+        code = step_code(draft, key)
+        if code == DEFAULT_CODE_NAME:
+            continue
+        body = {"selection": {"code": code, "calc_type": base_type(name)}, "values": dict(opts)}
+        if inp.kind == "cif":
+            body["path"] = st.rel(inp.files[0])
+        try:
+            ans = code_setup.resolve(st, body)
+        except Exception:  # boundary: an unknown code or selection; the CLI's check refuses the step with its reason
+            continue
+        for k, v in opts.items():
+            if code_setup._unit_posted(v) and k in ans.canonical:
+                opts[k] = ans.canonical[k]
+
+
 def code_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int) -> Dict[str, Any]:
     """Another code's step: that code's form (``schema.to_form_json`` and ``code_setup.layout_json``, the JSON GUI
     Setup's code pane draws) for the step's options, on the first structure; after a step of another code, the

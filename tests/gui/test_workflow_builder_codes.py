@@ -118,6 +118,40 @@ def test_the_edges_carry_the_checks_status_reason_fix_and_inserts(srv):
     assert direct["verdicts"]["FREQ_2"]["inserts"] == [] and handoff.FREQ_DIRECT in direct["verdicts"]["FREQ_2"]["notes"]
 
 
+def _preview(srv, draft):
+    gen = srv.req("api/info")[2]["root_gen"]
+    st, p = _task(srv, "workflow/preview", {"root_gen": gen, "draft": draft})
+    assert st == 200, p
+    return p
+
+
+def test_a_number_typed_in_its_fields_unit_reaches_the_spec_in_the_codes_unit(srv):
+    """A QE or LAMMPS field with a unit posts a typed number as {value, unit} (schema_form.js), as GUI Setup's does;
+    the builder keeps that post in the step's options, and the preview's spec holds the number in the code's own
+    unit, so the CLI writes the plan (it refused the dict: 'must be a number', 0 jobs). Expected numbers:
+    1 Ry = 13.605693122994 eV (CODATA 2018); a Langevin damping time of 50 fs is the friction 1/50 fs = 0.02 fs⁻¹
+    (mace/codes/lammps/defaults.py's DISPLAY_UNITS: the damping time is 1/γ). A number posted in the code's own unit is
+    taken as it is, as GUI Setup takes it (code_setup._from_unit); a text is still refused by the CLI."""
+    _ase()
+    qe = _preview(srv, _draft("wf", ["MgO.cif"], ["SP"], {"SP_1": {"code": "qe", "options": {
+        "qe.ecutrho": {"value": 400, "unit": "Ry"}, "scf.smearing_width": {"value": 0.01, "unit": "Ry"}}}}))
+    assert not qe.get("code") and not qe.get("refused") and qe["n_jobs"] == 1, (qe.get("refused"), qe.get("cli_log"))
+    opts = json.loads(qe["spec"]["text"])["steps"]["SP_1"]["options"]
+    assert opts["qe.ecutrho"] == 400 and opts["scf.smearing_width"] == pytest.approx(0.01 * 13.605693122994), opts
+    md = _preview(srv, _draft("wf", ["MgO.cif"], ["MD"], {"MD_1": {"code": "lammps", "options": {
+        "md.timestep": {"value": 0.5, "unit": "fs"}, "md.temperature": {"value": 350, "unit": "K"},
+        "md.friction": {"value": 50, "unit": "fs"}}}}))
+    assert not md.get("code") and not md.get("refused") and md["n_jobs"] == 1, (md.get("refused"), md.get("cli_log"))
+    opts = json.loads(md["spec"]["text"])["steps"]["MD_1"]["options"]
+    assert opts == {"md.timestep": 0.5, "md.temperature": 350, "md.friction": pytest.approx(0.02)}, opts
+    own = _preview(srv, _draft("wf", ["MgO.cif"], ["SP"], {"SP_1": {"code": "qe", "options": {
+        "scf.smearing_width": {"value": 0.01, "unit": "eV"}}}}))
+    assert own["n_jobs"] == 1 and json.loads(own["spec"]["text"])["steps"]["SP_1"]["options"] == {"scf.smearing_width": 0.01}
+    text = _preview(srv, _draft("wf", ["MgO.cif"], ["SP"], {"SP_1": {"code": "qe", "options": {
+        "scf.smearing_width": {"value": "wide", "unit": "Ry"}}}}))
+    assert text["n_jobs"] == 0 and "'scf.smearing_width' must be a number" in str(text.get("refused")), text.get("refused")
+
+
 def test_a_magnetic_cif_is_a_cif_start(srv):
     """(6) server: the folder's .mcif is a structure of the start type "cif", alone and beside a .cif."""
     st, _, r = srv.req("api/workflow/inputs", {"targets": ["mag"]})

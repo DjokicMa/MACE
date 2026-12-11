@@ -146,7 +146,9 @@ def _inputs(st, draft):
     kind = inp.get("type")
     if kind not in ("cif", "d12"):
         raise wb.BuildError("Pick the structures first (CIF or .d12 files)")
-    return wb.scan_inputs(st, inp.get("files") or [], kind)
+    found = wb.scan_inputs(st, inp.get("files") or [], kind)
+    wb.units_to_code(st, found, draft)          # a number typed in its field's unit: in the code's own unit
+    return found
 
 
 def _cache(st):
