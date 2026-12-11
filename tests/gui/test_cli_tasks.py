@@ -79,11 +79,21 @@ def _group(pgid):
     return out
 
 
+def _in_nice(pid):
+    """The pid still runs nice(1): the task shows the child's pid as soon as Popen returns, which can be before nice(1)
+    has set its niceness; nice(1) sets it, then execs the CLI in place (the same pid)."""
+    try:
+        with open(f"/proc/{pid}/comm") as fh:
+            return fh.read().strip() == "nice"
+    except OSError:
+        return False                                 # gone: the caller's assertions say so
+
+
 def _wait_pid(base, tid, timeout=20):
     end = time.time() + timeout
     while time.time() < end:
         t = next((x for x in U.req(base, "api/tasks")[2]["tasks"] if x["id"] == tid), None)
-        if t and t.get("pid"):
+        if t and t.get("pid") and not _in_nice(t["pid"]):
             return t
         time.sleep(0.05)
     raise AssertionError("the CLI child never started")
