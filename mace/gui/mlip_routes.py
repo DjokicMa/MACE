@@ -201,7 +201,7 @@ def _record_route(handler, body: Dict[str, Any]):
                                        "(mace mlip setup --python PATH)"}, 403)
 
     def fn(log, canceled, progress):
-        log(f"Probing {py} (up to a minute on a cold start)…")
+        log(f"Probing {py} (up to 5 minutes on a cold start)…")
         r = MI.record_python(py.strip())
         for name, ver, stt in r["rows"]:
             log(f"  {name:11s} {ver:12s} {stt}")

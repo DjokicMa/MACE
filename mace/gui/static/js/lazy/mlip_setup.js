@@ -119,7 +119,7 @@ function setupDialog() {
       const qu = p.quota && p.quota.available ? `; quota ${p.quota.used_gb.toFixed(0)} of ${p.quota.quota_gb.toFixed(0)} GB, ${p.quota.files.toLocaleString("en-US")} of ${p.quota.files_quota.toLocaleString("en-US")} files` : "";
       q("#mlip-plan").className = "mlip-plan" + (p.problems.length ? " bad" : "");
       q("#mlip-plan").innerHTML = p.problems.length ? esc(p.problems.join("; "))
-        : `${p.state === "existing" ? "Repairs the environment in" : "Into"} <code>${esc(p.dir)}</code>, from ${esc(p.python)} (Python ${esc(p.python_version)}); ${p.torch === "gpu" ? "CUDA" : "CPU"} torch; about ${(p.estimate_mb / 1000).toFixed(1)} GB and ${p.estimate_files.toLocaleString("en-US")} files${free}${qu}.`;
+        : `${p.state === "existing" ? "Repairs the environment in" : "Into"} <code>${esc(p.dir)}</code>, from ${esc(p.python)} (Python ${esc(p.python_version)}); ${p.torch === "gpu" ? "CUDA" : "CPU"} torch${p.torch_note ? ` (${esc(p.torch_note)})` : ""}; about ${(p.estimate_mb / 1000).toFixed(1)} GB and ${p.estimate_files.toLocaleString("en-US")} files${free}${qu}.`;
       const w = q("#mlip-warn");
       w.hidden = !p.warnings.length;
       w.innerHTML = p.warnings.map((x) => `<li>${esc(x)}</li>`).join("");

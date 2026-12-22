@@ -73,6 +73,7 @@ XTB_HINT = ('install xtb 6.7 or newer: conda install -c conda-forge "xtb>=6.7", 
             "(on a cluster, a wrapper around its xtb module: see the HPCC notes in docs/preopt.md for an example)")
 XTB_TIMEOUT = 10.0
 PROBE_TIMEOUT_CLI = 60.0
+PROBE_TIMEOUT_FIRST = 300.0    # a new environment's first start: torch and its CUDA libraries read from a network disk
 PROBE_TIMEOUT_GUI = 20.0
 CACHE_TTL_S = 7 * 24 * 3600
 MIN_PYTHON = (3, 10)

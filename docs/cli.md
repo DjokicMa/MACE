@@ -2740,7 +2740,7 @@ mace mlip fetch ID [--yes] [--dir DIR] [--accept-academic-license]
 | `--accept-academic-license` | fetch, install: acknowledge academic, non-commercial use of an academic-only model (at a terminal you also type ACADEMIC); recorded with its date |
 | `--dir DIR` | install: where the venv goes (default `$XDG_DATA_HOME/mace-tool/mlip/venv`) |
 | `--backend LIST` | install: `mace-torch` (default), `chgnet`, `orb-models` (Python 3.12+), `mattersim`, comma-separated; or `fairchem-core` (UMA) alone, in its own environment `venv-fairchem` |
-| `--gpu` | install: torch with CUDA, when an NVIDIA GPU answers (else the CPU build) |
+| `--gpu` | install: torch with CUDA, when an NVIDIA GPU answers (else the CPU build): CUDA 13.0 when one is of compute capability 10 or higher, else CUDA 12.6 |
 | `--python PATH` | install: the Python 3.10+ to build from; setup: probe and record this interpreter (without it, print the steps to run by hand) |
 | `--fetch ID`, `--no-fetch` | install: the model whose weights follow (default MACE-MPA-0 with mace-torch); none |
 | `--yes`, `--dry-run` | install: do not ask (and accept the weights' license); show the plan and the commands only |
@@ -2755,7 +2755,10 @@ pip, installs the CPU build of torch and the pinned packages with PYTHONPATH
 unset, runs `pip check` and the probe, records the interpreter and fetches the
 default model's weights after showing their license. A failed or canceled run
 removes the folder it created; running it again repairs an environment in
-place. Exit codes: 0 ready, 1 failed, 2 refused, 3 ready without the weights.
+place and keeps a torch the packages work with (CPU or CUDA; `--gpu` replaces a
+CPU one); one that is installed but did not answer its first check in 5 minutes is
+kept, with the command that checks it again. Exit codes: 0 ready, 1 failed, 2
+refused, 3 ready without the weights.
 
 Only `mace mlip install` (packages) and `mace mlip fetch` (weights) download anything. An
 environment in the default place, `${XDG_DATA_HOME:-~/.local/share}/mace-tool/mlip/venv`,

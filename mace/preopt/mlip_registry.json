@@ -10,6 +10,7 @@
       "code": {
         "package": "mace-torch",
         "pin": "mace-torch==0.3.16",
+        "torch": "torch==2.14.1",
         "license": "MIT",
         "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"
       },
@@ -46,6 +47,7 @@
       "code": {
         "package": "chgnet",
         "pin": "chgnet==0.4.2",
+        "torch": "torch==2.14.1",
         "license": "BSD-3-Clause-LBNL",
         "license_text_url": "https://raw.githubusercontent.com/CederGroupHub/chgnet/fb289840fc81c28226a5f0e5d186d933ca6ad817/LICENSE"
       },
@@ -69,6 +71,7 @@
       "code": {
         "package": "mace-torch",
         "pin": "mace-torch==0.3.16",
+        "torch": "torch==2.14.1",
         "license": "MIT",
         "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"
       },
@@ -114,6 +117,7 @@
       "code": {
         "package": "orb-models",
         "pin": "orb-models==0.7.0",
+        "torch": "torch==2.14.1",
         "license": "Apache-2.0",
         "license_text_url": "https://raw.githubusercontent.com/orbital-materials/orb-models/1794f852543600d1611d2a3728a95142574f5dc2/LICENSE"
       },
@@ -166,6 +170,7 @@
       "code": {
         "package": "orb-models",
         "pin": "orb-models==0.7.0",
+        "torch": "torch==2.14.1",
         "license": "Apache-2.0",
         "license_text_url": "https://raw.githubusercontent.com/orbital-materials/orb-models/1794f852543600d1611d2a3728a95142574f5dc2/LICENSE"
       },
@@ -212,6 +217,8 @@
       "code": {
         "package": "mattersim",
         "pin": "mattersim==1.2.5",
+        "torch": "torch==2.14.1",
+        "torch_index": true,
         "license": "MIT",
         "license_text_url": "https://raw.githubusercontent.com/microsoft/mattersim/5c8477172ff2e0ad18ee822befa99aeb225697bc/LICENSE.txt"
       },
@@ -252,6 +259,8 @@
       "code": {
         "package": "mattersim",
         "pin": "mattersim==1.2.5",
+        "torch": "torch==2.14.1",
+        "torch_index": true,
         "license": "MIT",
         "license_text_url": "https://raw.githubusercontent.com/microsoft/mattersim/5c8477172ff2e0ad18ee822befa99aeb225697bc/LICENSE.txt"
       },
@@ -293,7 +302,7 @@
       "dims": [0, 3],
       "stress": false,
       "role": "molecules, ions, metal complexes and electrolytes (molecular chemistry); periodic 3D cells through Particle Mesh Ewald",
-      "code": {"package": "orb-models", "pin": "orb-models==0.7.0", "license": "Apache-2.0", "license_text_url": "https://raw.githubusercontent.com/orbital-materials/orb-models/1794f852543600d1611d2a3728a95142574f5dc2/LICENSE"},
+      "code": {"package": "orb-models", "pin": "orb-models==0.7.0", "license": "Apache-2.0", "torch": "torch==2.14.1", "license_text_url": "https://raw.githubusercontent.com/orbital-materials/orb-models/1794f852543600d1611d2a3728a95142574f5dc2/LICENSE"},
       "weights": {"license": "Apache-2.0", "license_text_url": "https://raw.githubusercontent.com/orbital-materials/orb-models/1794f852543600d1611d2a3728a95142574f5dc2/LICENSE", "url": "https://huggingface.co/Orbital-Materials/orbmol-v2/resolve/525a046f7959a6f61730c3ba9cd3afe24c4b1af9/orbmol-v2-teqabfhg-20260523.ckpt", "mirror_url": "https://orbitalmaterials-public-models.s3.us-west-1.amazonaws.com/forcefields/orbmol-v2-teqabfhg-20260523.ckpt", "sha256": "3dbef70b5fdc9124392181b0d8686c79f1c02bf5fefcb878a4eaa51d03e4f5e8", "size_bytes": 103552643, "filename": "orbmol-v2-teqabfhg-20260523.ckpt"},
       "training_data": ["OMol25 (ωB97M-V/def2-TZVPD, CC BY 4.0)", "OPoly26 (ωB97M-V/def2-TZVPD polymers; Meta, gated dataset)"],
       "citation": [
@@ -367,7 +376,7 @@
       "academic": true,
       "scopes": ["preopt", "calc"],
       "role": "organic molecules and molecular crystals (H, C, N, O, F, P, S, Cl, Br, I)",
-      "code": {"package": "mace-torch", "pin": "mace-torch==0.3.16", "license": "MIT", "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"},
+      "code": {"package": "mace-torch", "pin": "mace-torch==0.3.16", "license": "MIT", "torch": "torch==2.14.1", "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"},
       "training_data": ["SPICE-derived organic molecules and clusters at the ωB97M-D3(BJ)/def2-TZVPPD level (doi:10.17863/CAM.107498)"],
       "citation": [
         {"text": "D. P. Kovács et al., MACE-OFF: Short-Range Transferable Machine Learning Force Fields for Organic Molecules, arXiv:2312.15211", "doi": "10.48550/arXiv.2312.15211"},
@@ -387,7 +396,7 @@
       "academic": true,
       "scopes": ["preopt", "calc"],
       "role": "organic molecules and molecular crystals (H, C, N, O, F, P, S, Cl, Br, I)",
-      "code": {"package": "mace-torch", "pin": "mace-torch==0.3.16", "license": "MIT", "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"},
+      "code": {"package": "mace-torch", "pin": "mace-torch==0.3.16", "license": "MIT", "torch": "torch==2.14.1", "license_text_url": "https://raw.githubusercontent.com/ACEsuit/mace/849f7e505ae386ff433c9c37eae4a666494feb5f/LICENSE.md"},
       "training_data": ["SPICE-derived organic molecules and clusters at the ωB97M-D3(BJ)/def2-TZVPPD level (doi:10.17863/CAM.107498)"],
       "citation": [
         {"text": "D. P. Kovács et al., MACE-OFF: Short-Range Transferable Machine Learning Force Fields for Organic Molecules, arXiv:2312.15211", "doi": "10.48550/arXiv.2312.15211"},

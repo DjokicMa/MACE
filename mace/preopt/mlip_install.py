@@ -14,7 +14,9 @@ quota. ``install`` then runs the steps, each streamed line by line:
    repairs or upgrades it in place);
 2. ``DIR/bin/python -m pip install --upgrade pip`` (a module's pip 22.x
    fails on torch's current dependencies);
-3. torch from the CPU wheel index (or PyPI's CUDA build with ``gpu``);
+3. torch from PyTorch's CPU wheel index, or with ``gpu`` the CUDA build that
+   has kernels for the cards here (``torch_build``); a torch the environment
+   already has stays when the packages work with it (``installed_torch``);
 4. the backends' pinned packages;
 5. ``pip check``;
 6. the probe MACE runs before every use, then the record in mlip.json
@@ -33,6 +35,7 @@ was there before as it was.
 """
 from __future__ import annotations
 
+import json
 import os
 import queue
 import re
@@ -46,7 +49,15 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import detect, proc, registry
 
-CPU_INDEX = "https://download.pytorch.org/whl/cpu"
+WHEELS = "https://download.pytorch.org/whl/"
+CPU_INDEX = WHEELS + "cpu"
+#: the CUDA builds of torch 2.14.1 and the compute capabilities their kernels cover (read from the wheels,
+#: December 2026). PyPI's torch 2.14.1 is the CUDA 13.0 build
+CUDA_BUILDS = {"cu126": (5.0, 9.0), "cu130": (7.5, 12.0)}
+#: the torch versions each package works with: from its own requirement, up to 2.16 (which has no torch.jit.script)
+TORCH_FITS = {"mace-torch": ((1, 12), (2, 16)), "chgnet": ((2, 4, 1), (2, 16)), "orb-models": ((2, 8), (2, 16)),
+              "mattersim": ((2, 2), (2, 16)), "fairchem-core": ((2, 13), (2, 14))}
+SMI_TIMEOUT = 15.0
 #: (MB, files) measured on MSU HPCC (Python 3.11, October 2026); the
 #: dependencies the backends share (numpy, scipy, ase, matplotlib, ...)
 #: are counted once
@@ -62,6 +73,10 @@ DEFAULT_BACKENDS = ("mace-torch",)
 
 class InstallError(RuntimeError):
     pass
+
+
+class InstallUnchecked(InstallError):
+    """Installed, but its first start took too long to be checked: the environment stays."""
 
 
 class InstallCanceled(RuntimeError):
@@ -82,7 +97,8 @@ def packages(env: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
             continue
         rec = out.setdefault(c["package"], {"package": c["package"], "pin": c.get("pin") or c["package"],
                                             "license": c["license"], "license_url": c.get("license_text_url"),
-                                            "env": e, "models": [], "torch": c.get("torch"), "min_python": (3, 10)})
+                                            "env": e, "models": [], "torch": c.get("torch"), "torch_index": bool(c.get("torch_index")),
+                                            "min_python": (3, 10)})
         rp = str(m.get("requires_python") or "")
         if rp.startswith(">="):
             want = tuple(int(x) for x in rp[2:].split(".")[:2])
@@ -182,6 +198,85 @@ def gpu_present() -> bool:
     except (OSError, subprocess.SubprocessError):
         return False
     return r.returncode == 0 and "GPU" in r.stdout
+
+
+def gpus() -> List[Tuple[str, float]]:
+    """(name, compute capability) of the NVIDIA GPUs here; [] when there are none or nvidia-smi does not say."""
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return []
+    try:
+        r = subprocess.run([exe, "--query-gpu=compute_cap,name", "--format=csv,noheader"], capture_output=True,
+                           text=True, errors="replace", timeout=SMI_TIMEOUT, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    rows = [re.match(r"\s*(\d+\.\d+)\s*,\s*(.+?)\s*$", line) for line in r.stdout.splitlines()]
+    return [(m.group(2), float(m.group(1))) for m in rows if m] if r.returncode == 0 else []
+
+
+def torch_build(cards: List[Tuple[str, float]]) -> str:
+    """The CUDA build for ``cards``: cu130 when one is of compute capability 10 or higher, else cu126; "pypi"
+    (CUDA 13.0) when nvidia-smi lists cards but not what they are."""
+    if not cards:
+        return "pypi"
+    return "cu130" if any(cap >= 10 for _, cap in cards) else "cu126"
+
+
+def not_served(cards: List[Tuple[str, float]], build: str) -> List[str]:
+    low, high = CUDA_BUILDS.get(build, (0.0, 1e9))
+    return list(dict.fromkeys(name for name, cap in cards if not low <= cap < int(high) + 1))
+
+
+_TORCH_LOOK = """
+import importlib.util, json, os
+import importlib.metadata as md
+def has(name):
+    try: return md.version(name)
+    except Exception: return None
+s = importlib.util.find_spec("torch")
+if s is None or not s.origin: raise SystemExit("no torch")
+v = {}
+exec(open(os.path.join(os.path.dirname(s.origin), "version.py")).read(), v)
+print("MACE_TORCH " + json.dumps([str(v["__version__"]), v.get("cuda"), bool(has("torchvision") or has("torchaudio"))]), flush=True)
+import torch
+print("MACE_TORCH_IMPORTS " + str(getattr(torch._C, "_cuda_getArchFlags", str)()), flush=True)
+"""
+
+
+def installed_torch(directory: Path, backends) -> Optional[Dict[str, Any]]:
+    """The torch of an environment: {version, cuda, vision (torchvision or torchaudio beside it), works: it imports
+    and suits ``backends``, caps: the compute capabilities it has kernels for (None: not known)}; None without one.
+    A torch that is only slow to import counts as working."""
+    py = detect.venv_python(directory)
+    if not py:
+        return None
+    lib = detect.find_library_dirs(py)
+    try:
+        r = subprocess.run([py, "-I", "-c", _TORCH_LOOK], env=_env(lib["dirs"]), capture_output=True, text=True,
+                           timeout=detect.PROBE_TIMEOUT_CLI, stdin=subprocess.DEVNULL)
+        out, imports = r.stdout, r.returncode == 0
+    except subprocess.TimeoutExpired as exc:
+        out, imports = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else "", True
+    except OSError:
+        return None
+    m = re.search(r"^MACE_TORCH (.+)$", out, re.M)
+    if not m:
+        return None
+    version, cuda, vision = json.loads(m.group(1))
+    v = tuple(int(x) for x in re.findall(r"\d+", version.partition("+")[0])[:3])
+    flags = re.search(r"^MACE_TORCH_IMPORTS (.+)$", out, re.M)
+    return {"version": version, "cuda": cuda, "vision": vision,
+            "works": imports and all(low <= v < high for low, high in (TORCH_FITS[b] for b in backends)),
+            "caps": [int(x) / 10 for x in re.findall(r"sm_(\d+)", flags.group(1))] if flags else None}
+
+
+def _gpu_torch_stays(have: Dict[str, Any], cards: List[Tuple[str, float]], build: str) -> bool:
+    """With ``gpu``: a working CUDA torch stays when it has kernels for every card the build chosen here would serve."""
+    if not (have["works"] and have["cuda"]):
+        return False
+    left = not_served(cards, build)
+    return have["caps"] is None or all(any(int(c) == int(cap) and c <= cap for c in have["caps"])
+                                       for name, cap in cards if name not in left)
 
 
 def _existing_ancestor(path: Path) -> Path:
@@ -300,14 +395,36 @@ def estimate(backends, gpu: bool) -> Tuple[int, int]:
     return mb, files
 
 
+def torch_steps(plan: Dict[str, Any]) -> List[List[str]]:
+    """pip's arguments for torch, one list a step; none for a torch that stays. An installed torch that goes is
+    uninstalled first: pip takes 2.14.1+cpu for 2.14.1 and would leave it. Where a package needs torchvision and
+    torchaudio (``torch_index`` in the registry), or the environment had them, they come from where torch comes
+    from and nowhere else: PyPI's are a CUDA 13 build and newer, so pip would take them beside a cu126 torch."""
+    build, spec, out = plan["torch_build"], plan["torch_spec"], []
+    if plan["torch_replaces"]:
+        out.append(["uninstall", "-y", "torch", "torchvision", "torchaudio"])
+    if not plan["torch_keeps"]:
+        out.append(["install", spec] + ([] if build == "pypi" else ["--index-url", WHEELS + build])
+                   + (["--extra-index-url", "https://pypi.org/simple"] if build in CUDA_BUILDS else []))
+    if plan["torch_vision"]:
+        out.append(["install", spec, "torchvision", "torchaudio"] + ([] if build == "pypi" else ["--index-url", WHEELS + build]))
+    return out
+
+
+def _torch_files(directory: Path) -> List[str]:
+    """torch, torchvision and torchaudio with their versions, as installed in ``directory``."""
+    return sorted(p.name[:-len(".dist-info")] for site in detect._site_dirs(str(directory))
+                  for p in Path(site).glob("torch*.dist-info") if p.name.split("-")[0] in ("torch", "torchvision", "torchaudio"))
+
+
 def manual_commands(plan: Dict[str, Any]) -> List[str]:
     """The same steps as shell lines (``mace mlip setup`` prints these)."""
     d = plan["dir"]
     py = Path(d) / "bin" / "python"
-    spec = plan.get("torch_spec") or "torch"
-    torch = f"{py} -m pip install '{spec}'" if spec != "torch" else f"{py} -m pip install torch"
-    torch += "" if plan["torch"] == "gpu" else f" --index-url {CPU_INDEX}"
-    return ["unset PYTHONPATH", f"{plan['python']} -m venv {d}", f"{py} -m pip install --upgrade pip", torch,
+    spec = plan["torch_spec"]
+    torch = [f"{py} -m pip " + " ".join(f"'{a}'" if a == spec != "torch" else a for a in args)
+             for args in torch_steps(plan)]
+    return ["unset PYTHONPATH", f"{plan['python']} -m venv {d}", f"{py} -m pip install --upgrade pip", *torch,
             f"{py} -m pip install " + " ".join(plan["pins"]), f"{py} -m pip check",
             f"mace mlip setup --python {py}" + ("" if plan["env"] == detect.DEFAULT_ENV else f" --env {plan['env']}")]
 
@@ -337,12 +454,35 @@ def make_plan(directory: Optional[str] = None, backends=None, gpu: bool = False,
     torch_spec = next((avail[b]["torch"] for b in backends if avail[b].get("torch")), None) or "torch"
     if "error" in base:
         problems.append(base["error"])
-    has_gpu = gpu_present()
-    use_gpu = bool(gpu and has_gpu)
-    if gpu and not has_gpu:
+    cards = gpus() if gpu else []
+    has_gpu = bool(cards) or gpu_present()
+    unseen = gpu and not has_gpu
+    gpu = gpu and has_gpu
+    have = installed_torch(d, backends) if state == "existing" else None
+    build = torch_build(cards) if gpu else "cpu"
+    keeps = bool(have and (_gpu_torch_stays(have, cards, build) if gpu else have["works"]))
+    if unseen:
         warnings.append("a GPU build of torch was asked for, but no NVIDIA GPU answers here (nvidia-smi): "
-                        "installing the CPU build")
+                        + ("the installed torch stays" if keeps else "installing the CPU build")
+                        + "; for the GPU build run the same command on a node with a GPU")
+    note = ""
+    if have:
+        old = f"torch {have['version']} ({'CUDA' if have['cuda'] else 'CPU'} build)"
+        note = f"the environment's {old} works and stays" if keeps else f"replaces the environment's {old}"
+    if keeps:
+        build = "cu" + have["cuda"].replace(".", "") if have["cuda"] else "cpu"
+        torch_spec = "torch==" + have["version"].partition("+")[0]
+    elif gpu and not cards:
+        warnings.append("nvidia-smi does not say which GPU this is: this build is for newer cards (RTX 20 and later), "
+                        "not for a V100 or older")
+    if gpu and cards and not keeps:
+        left = not_served(cards, build)
+        if left:
+            warnings.append(f"this build ({build}) does not run on the {' and the '.join(left)} here")
+    use_gpu = build != "cpu"
     mb, files = estimate(backends, use_gpu)
+    if keeps:
+        mb, files = mb - EST_TORCH["gpu" if use_gpu else "cpu"][0], files - EST_TORCH["gpu" if use_gpu else "cpu"][1]
     free = free_bytes(d)
     if free is not None and free < mb * 1e6 * SPACE_MARGIN and state != "existing":
         problems.append(f"only {free / 1e9:.1f} GB free under {_existing_ancestor(d)}; about {mb / 1000:.1f} GB "
@@ -362,7 +502,10 @@ def make_plan(directory: Optional[str] = None, backends=None, gpu: bool = False,
             "python_version": base.get("version"), "python_why": base.get("why"), "backends": backends,
             "library_dirs": base.get("library_dirs") or [],
             "pins": [avail[b]["pin"] for b in backends], "licenses": lic, "torch": "gpu" if use_gpu else "cpu",
-            "torch_spec": torch_spec, "min_python": ".".join(map(str, minimum)),
+            "torch_spec": torch_spec, "torch_build": build, "torch_keeps": keeps, "torch_replaces": bool(have) and not keeps,
+            "torch_note": note, "torch_vision": any(avail[b]["torch_index"] for b in backends)
+            or bool(have and have["vision"] and not keeps),
+            "min_python": ".".join(map(str, minimum)),
             "gpu_present": has_gpu, "estimate_mb": mb, "estimate_files": files, "free_bytes": free,
             "quota": q, "problems": problems, "warnings": warnings, "default_dir": str(detect.default_env_dir(env))}
     plan["commands"] = manual_commands(plan) if plan["python"] else []
@@ -379,7 +522,7 @@ def record_python(python: str, env: str = detect.DEFAULT_ENV) -> Dict[str, Any]:
     (``mace mlip setup --python`` and the GUI's Use an existing Python):
     {ok, rows: [(package, version, status)], reason, path, override}."""
     py = os.path.abspath(os.path.expanduser(python))
-    pr = detect.probe(py, timeout=detect.PROBE_TIMEOUT_CLI, recheck=True)
+    pr = detect.probe(py, timeout=detect.PROBE_TIMEOUT_FIRST, recheck=True)
     if pr["status"] != "ok":
         return {"ok": False, "python": py, "rows": [], "reason": pr["reason"]}
     pk = pr["data"].get("packages", {})
@@ -526,21 +669,28 @@ def install(plan: Dict[str, Any], *, log: Callable[[str], None] = print,
                 "whenever it starts this interpreter")
         step(0.08, "Upgrading pip (an older pip fails on torch's dependencies)")
         check(run_step([py, "-m", "pip", "install", "--upgrade", "pip"], say, canceled, dirs=dirs), "the pip upgrade")
-        spec = plan.get("torch_spec") or "torch"
-        if plan["torch"] == "gpu":
-            step(0.12, f"Installing {spec} with CUDA (several GB)")
-            check(run_step([py, "-m", "pip", "install", spec], say, canceled, dirs=dirs), "the torch install")
-        else:
-            step(0.12, f"Installing the CPU build of {spec} (about 0.9 GB)")
-            check(run_step([py, "-m", "pip", "install", spec, "--index-url", CPU_INDEX], say, canceled, dirs=dirs),
-                  "the torch install")
+        spec = plan["torch_spec"]
+        step(0.12, f"Keeping the installed {spec}" if plan["torch_keeps"] else f"Installing {spec} with CUDA (several GB)"
+             if plan["torch"] == "gpu" else f"Installing the CPU build of {spec} (about 0.9 GB)")
+        for args in torch_steps(plan):
+            check(run_step([py, "-m", "pip", *args], say, canceled, dirs=dirs), "the torch install")
+        torch_files = _torch_files(d)
         step(0.55, "Installing " + ", ".join(plan["pins"]))
         check(run_step([py, "-m", "pip", "install", *plan["pins"]], say, canceled, dirs=dirs), "the package install")
+        now = _torch_files(d)
+        if not set(torch_files) <= set(now):
+            raise InstallError(f"the package install replaced {', '.join(torch_files)} by {', '.join(now)}")
         step(0.85, "Checking the installed packages (pip check)")
         if run_step([py, "-m", "pip", "check"], say, canceled, timeout=300, dirs=dirs) != 0:
             say("warning: pip check found a conflict (above); the probe below decides whether MACE can use it")
         step(0.9, "Probing the environment as MACE does before every use")
-        pr = detect.probe(py, timeout=detect.PROBE_TIMEOUT_CLI, recheck=True)
+        pr = detect.probe(py, timeout=detect.PROBE_TIMEOUT_FIRST, recheck=True)
+        if pr["status"] == "timeout":
+            raise InstallUnchecked(f"everything is installed, but the environment did not answer within "
+                                   f"{detect.PROBE_TIMEOUT_FIRST:g} s; {d} was kept. Check and record it with: "
+                                   f"mace mlip setup --python {py}"
+                                   + ("" if env == detect.DEFAULT_ENV else f" --env {env}")
+                                   + (f"; then fetch the weights: mace mlip fetch {fetch_id}" if fetch_id else ""))
         if pr["status"] != "ok":
             raise InstallError(f"the probe failed: {pr['reason']}")
         pk = pr["data"].get("packages", {})
@@ -555,6 +705,10 @@ def install(plan: Dict[str, Any], *, log: Callable[[str], None] = print,
         exc = InstallCanceled("canceled" + ("; the half-built environment was removed" if rolled else ""))
         exc.log = lines                                   # type: ignore[attr-defined]
         raise exc
+    except InstallUnchecked as exc:                       # slow, not broken: a finished install is not thrown away
+        say(f"Not checked: {exc}")
+        exc.log = lines                                   # type: ignore[attr-defined]
+        raise
     except Exception as exc:
         say(f"Failed: {exc}")
         rolled = _rollback(d, state, say)

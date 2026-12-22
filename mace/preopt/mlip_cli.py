@@ -44,14 +44,15 @@ An environment anywhere else works too: record it with
    For `mace calc`, the same environment can also hold ORB-v3 and MatterSim
    (they need torch 2.8 or newer and numpy 2):
 
-     DIR/bin/pip install {orb_pin} {ms_pin}
+     DIR/bin/pip install {orb_pin}
+     DIR/bin/pip install {ms_pin} --extra-index-url https://download.pytorch.org/whl/cpu   (beside a CPU-only torch)
 
 2. No torch available: install a CPU-only torch first (several hundred MB;
    a plain `pip install torch` pulls a CUDA build of several GB):
 
      python3 -m venv DIR
      DIR/bin/python -m pip install --upgrade pip
-     DIR/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+     DIR/bin/pip install '{torch_pin}' --index-url https://download.pytorch.org/whl/cpu
      DIR/bin/pip install {mace_pin} {chgnet_pin}
 
    In all about 1.5 GB and 46,000 files (half of each is torch): check a
@@ -105,7 +106,7 @@ def _parser() -> argparse.ArgumentParser:
     it.add_argument("--dir", metavar="DIR", help="where (default: $XDG_DATA_HOME/mace-tool/mlip/venv)")
     it.add_argument("--backend", default="mace-torch", metavar="LIST",
                     help="comma-separated packages: mace-torch (default), chgnet, orb-models, mattersim")
-    it.add_argument("--gpu", action="store_true", help="torch with CUDA (only when an NVIDIA GPU answers)")
+    it.add_argument("--gpu", action="store_true", help="torch with CUDA (only when an NVIDIA GPU answers): the build for the GPUs seen here")
     it.add_argument("--python", metavar="PATH", help="the Python 3.10+ to build from (default: the one running MACE, "
                                                      "else the newest python3.1x on PATH)")
     g = it.add_mutually_exclusive_group()
@@ -180,14 +181,15 @@ def cmd_setup(args) -> int:
         mpa, chg = registry.get(registry.default_id()), registry.get(registry.fallback_id())
         orb = next((m for m in registry.load(scope=None) if m["backend"] == "orb"), None)
         ms = next((m for m in registry.load(scope=None) if m["backend"] == "mattersim"), None)
-        print(SETUP_TEXT.format(mace_pin=mpa["code"]["pin"], chgnet_pin=chg["code"]["pin"],
+        print(SETUP_TEXT.format(torch_pin=mpa["code"]["torch"], mace_pin=mpa["code"]["pin"],
+                                chgnet_pin=chg["code"]["pin"],
                                 default_id=mpa["id"], default_dir=detect.default_env_dir(),
                                 orb_pin=orb["code"]["pin"] if orb else "orb-models",
                                 ms_pin=ms["code"]["pin"] if ms else "mattersim"))
         return 0
     from . import mlip_install as MI
     py = os.path.abspath(os.path.expanduser(args.python))
-    print(f"Probing {py} (up to {detect.PROBE_TIMEOUT_CLI:g} s on a cold start)...")
+    print(f"Probing {py} (up to {detect.PROBE_TIMEOUT_FIRST:g} s on a cold start)...")
     r = MI.record_python(py, env=args.env)
     for name, ver, status in r["rows"]:
         print(f"  {name:11s} {ver:12s} {status}")
@@ -211,7 +213,8 @@ def _print_plan(plan) -> None:
     if plan["python"]:
         print(f"Built from:   {plan['python']} (Python {plan['python_version']}, {plan['python_why']})")
     print(f"torch:        {'CUDA build' if plan['torch'] == 'gpu' else 'CPU build'}"
-          + (" (an NVIDIA GPU answers here: --gpu for the CUDA build)" if plan["torch"] == "cpu" and plan["gpu_present"] else ""))
+          + (" (an NVIDIA GPU answers here: --gpu for the CUDA build)" if plan["torch"] == "cpu" and plan["gpu_present"] else "")
+          + (f"; {plan['torch_note']}" if plan["torch_note"] else ""))
     print("Packages:")
     for lic in plan["licenses"]:
         print(f"  {lic['pin']:24s} code {lic['license']}")

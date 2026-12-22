@@ -261,7 +261,7 @@ def test_install_from_a_module_python_runs_every_step_with_its_folder_and_record
     res = MI.install(plan, log=lines.append)
     py = str(tmp_path / "env" / "bin" / "python")
     calls = [json.loads(x) for x in (tmp_path / "pip.log").read_text().splitlines()]
-    assert [c["argv"][:2] for c in calls] == [["install", "--upgrade"], ["install", "torch"],
+    assert [c["argv"][:2] for c in calls] == [["install", "--upgrade"], ["install", "torch==2.14.1"],
                                               ["install", "chgnet==0.4.2"], ["check"]]
     assert res["ok"] and record() == {"python": py, "library_path": {py: {"dirs": [str(libdir)]}}}
     assert any("Recorded its library folder" in x for x in lines), lines

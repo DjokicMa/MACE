@@ -126,6 +126,13 @@ VENV_PY = r'''#!{exe}
 import json, os, sys, time
 args = sys.argv[1:]
 log = os.environ.get("FAKE_LOG")
+if "-c" in args and "MACE_TORCH" in args[-1] and os.environ.get("FAKE_TORCH"):      # mlip_install.installed_torch
+    first, flags, rc, nap = json.loads(os.environ["FAKE_TORCH"])
+    print("MACE_TORCH " + json.dumps(first), flush=True)
+    time.sleep(nap)
+    if rc == 0:
+        print("MACE_TORCH_IMPORTS " + flags)
+    sys.exit(rc)
 if "-c" in args:
     ok = {{"ok": True, "version": "1.0-fake"}}
     print("MACE_PROBE_JSON " + json.dumps({{"python": "3.12.2", "prefix": sys.prefix, "packages": {{

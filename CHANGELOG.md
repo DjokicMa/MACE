@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `mace mlip install` works again: it installs PyTorch versions that the
+  potentials support. `--gpu` takes the build for the NVIDIA cards it sees,
+  older ones included. A second run keeps a PyTorch that works, and a finished
+  installation is no longer deleted when its first start is slow.
+
 ## [1.2.0] - 2026-12-08
 
 This is the 1.2.0 preview, tagged `v1.2.0-preview`. The final 1.2.0 will be

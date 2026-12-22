@@ -271,7 +271,8 @@ DIR/bin/pip install mace-torch==0.3.16 chgnet==0.4.2   # about 80 MB
 # no torch yet: a CPU-only torch first (several hundred MB; a plain
 # `pip install torch` pulls a CUDA build of several GB); with mace-torch
 # and chgnet about 1.5 GB and 46,000 files in all
-DIR/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+# (this torch version: mace-torch 0.3.16 does not import with torch 2.16)
+DIR/bin/pip install 'torch==2.14.1' --index-url https://download.pytorch.org/whl/cpu
 df -h DIR                                            # check there is room
 mace mlip setup --python DIR/bin/python               # probe and record it (optional in the default place)
 mace mlip fetch acesuit-mace-mpa-0-medium            # shows the license, then downloads 79 MB
