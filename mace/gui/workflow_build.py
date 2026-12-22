@@ -2435,6 +2435,7 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
     penv["PATH"] = f"{shim_dir}{os.pathsep}{env.get('PATH', '')}"
     # the preview never queues a job for real, as Submit's (the same variables: sub.preview_env)
     penv.update(sub.preview_env(env, work, penv["PATH"], log_file))
+    penv = clirun.folder_env(root, penv, copy=mirror)
     before = sub.listing(mirror)
     logs: List[str] = []
     code = 0
@@ -2702,7 +2703,7 @@ def run(session: sub.Store, p: WfPreview, root: Path, ctx=None, on_output=None) 
     environment ``mace gui`` was started with (no time limit, no cancel).
     ``session`` is Submit's store: this session's job ids, and the count of
     launches a server shutdown waits for."""
-    env = cli_env()
+    env = clirun.folder_env(root, cli_env())
     t0 = time.time()
     folder = p.folder
     session.running += 1

@@ -197,6 +197,7 @@ def followup_names(out: Path, calc: str) -> List[str]:
 
 def earlier_batches(folder: Path, root: Path) -> Dict[str, List[Dict[str, Any]]]:
     """{parent rel: [{calc, batch, deck_rel, state}]} from batch_*/batch.json below ``folder``."""
+    from . import roots as gui_roots
     out: Dict[str, List[Dict[str, Any]]] = {}
     for bj in list(folder.glob("batch_*/batch.json")) + list(folder.glob("*/batch_*/batch.json"))[:200]:
         try:
@@ -204,7 +205,9 @@ def earlier_batches(folder: Path, root: Path) -> Dict[str, List[Dict[str, Any]]]
         except (OSError, ValueError):
             continue
         for parent, deck in (data.get("parents") or {}).items():
-            deck_p = root / deck
+            deck_p = root / str(deck)
+            if gui_roots.recorded(root.resolve(), deck_p.with_suffix(".out"))[0] is None:
+                continue                         # a deck the batch.json names outside the open folder, or hidden
             state = "written" if deck_p.exists() else "missing"
             if deck_p.with_suffix(".out").exists():
                 state = "completed" if bucket(deck_p.with_suffix(".out")).startswith("complete") else "has an output"

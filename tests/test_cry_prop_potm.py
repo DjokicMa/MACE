@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -293,12 +294,13 @@ def test_the_calculation_page_draws_the_stored_map_when_the_file_is_gone(tmp_pat
     """The GUI's Database Calculation page (db/x/plot, kind "map") gives the map payload of the run's fort.25 from
     the file, and from the map arrays once the file is gone: the same maps."""
     from mace.gui import db_routes
+    served = SimpleNamespace(root=tmp_path.resolve())       # the folder the GUI has open
     run, db = _extracted(tmp_path, "diamond_potential")
     with sqlite3.connect(db) as conn:
         (calc_id,) = conn.execute("SELECT calc_id FROM calculations").fetchone()
-    there = db_routes.plot_doc(None, db, calc_id, "map")
+    there = db_routes.plot_doc(served, db, calc_id, "map")
     assert there["source"] == "file" and there["file"] == "diamond_potential.f25"
     (run / "diamond_potential.f25").unlink()
-    gone = db_routes.plot_doc(None, db, calc_id, "map")
+    gone = db_routes.plot_doc(served, db, calc_id, "map")
     assert gone.pop("source") == "database" and there.pop("source") == "file"
     assert gone == there and [m["label"] for m in gone["maps"]] == ["Electrostatic potential"]

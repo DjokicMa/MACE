@@ -340,6 +340,12 @@ _PROP_ATOMS = re.compile(r"^\s+ATOM N\.AT\.\s+SHELL\s+X\(A\)\s+Y\(A\)\s+Z\(A\).*
                          r"\d+\s+-?\d+\.\d+\s+-?\d+\.\d+\s+-?\d+\.\d+.*\n)+)", re.M)
 
 
+def _may(path) -> bool:
+    """Whether a recorded file may be opened (MACE GUI opens none outside its folder; ``reference.may_compare``)."""
+    from mace.properties.reference import may_compare
+    return may_compare(path)
+
+
 def _printed_geometry(out) -> Optional[Dict[str, Any]]:
     """The geometry a CRYSTAL properties output prints (the wavefunction's): {cell: (a, b, c, alpha, beta, gamma),
     numbers, positions (Å)}; None when it prints none."""
@@ -402,7 +408,7 @@ def _structure_geometry(row, default: str) -> Optional[Dict[str, Any]]:
     positions}); None when it cannot be read."""
     from mace import codes
     out = row.get("output_file")
-    if not out or not Path(out).is_file():
+    if not out or not Path(out).is_file() or not _may(out):
         return None
     try:
         s = codes.get(row.get("code") or default).final_structure(Path(out))
@@ -509,6 +515,8 @@ def _staged_matrix(row) -> Optional[Path]:
     if not inp:
         return None
     deck = Path(inp)
+    if not _may(deck):
+        return None
     try:
         lines = deck.read_text(errors="replace").splitlines()
     except OSError:
@@ -519,7 +527,7 @@ def _staged_matrix(row) -> Optional[Path]:
     if row.get("work_dir"):
         places.append(Path(row["work_dir"]) / f"{deck.stem}.f20")
     for f in places:
-        if f.is_file() and f.stat().st_size > 0:
+        if f.is_file() and f.stat().st_size > 0 and _may(f):
             return f
     return None
 
@@ -534,7 +542,7 @@ def _matrix_left(row) -> Optional[Path]:
     if row.get("work_dir"):
         places.append(Path(row["work_dir"]) / f"{out.stem}.f9")
     for f in places:
-        if f.is_file() and f.stat().st_size > 0:
+        if f.is_file() and f.stat().st_size > 0 and _may(f):
             return f
     return None
 
@@ -565,7 +573,7 @@ def _restart_source(conn, row, others: List[Dict[str, Any]], geometry) -> Option
             # no stored starting positions (the extractor keeps them for 3D runs): the first geometry the
             # restart's output prints, against the run's final one
             if not first:
-                first.append(_first_geometry(row["output_file"]) if row["output_file"] else None)
+                first.append(_first_geometry(row["output_file"]) if row["output_file"] and _may(row["output_file"]) else None)
             same = _same_cartesian(first[0], geometry(c))
         if same:
             cands.append(c)
@@ -577,7 +585,7 @@ def _record_of(row, default: str) -> Optional[Dict[str, Any]]:
     (``parent_run.load_record``), another code's input the ``run`` of its sidecar ``<stem>.mace.json``; None
     without one."""
     inp = row.get("input_file")
-    if not inp:
+    if not inp or not _may(inp):
         return None
     from mace.codes import parent_run
     if _is_default(row, default):
@@ -660,7 +668,7 @@ def infer_lineage(db, calc_ids: Iterable[str]) -> int:
             elif _is_properties_run(row, props):
                 if row["prerequisite_calc_id"] and not inferred:
                     continue          # a recorded edge
-                printed = _printed_geometry(row["output_file"]) if row["output_file"] else None
+                printed = _printed_geometry(row["output_file"]) if row["output_file"] and _may(row["output_file"]) else None
                 parent = None
                 for kind in ("SP", "OPT"):
                     cands = [c for c in others if _base(c["calc_type"]) == kind and not _is_properties_run(c, props)
@@ -843,7 +851,7 @@ def finish_build(db, calc_ids: Iterable[str]) -> Dict[str, int]:
         rows = _calcs(conn, "calc_id IN (%s)" % ",".join("?" * len(ids)), ids)
     for r in rows:
         out = r["output_file"]
-        if not out or not Path(out).is_file():
+        if not out or not Path(out).is_file() or not _may(out):
             continue
         if r["started_at"] is None and r["submitted_at"] is None and not _flags(r).get("dates"):
             if any(store_dates(db, r["calc_id"], out).get(k) for k in ("started_at", "completed_at")):

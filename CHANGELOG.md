@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrading
+
+- In MACE GUI, open the folder that holds all runs of your database. A new run
+  may be filed as a second material when the earlier runs of its material lie
+  outside the open folder; MACE GUI then says so.
+
 ### Fixed
 
 - `mace mlip install` works again: it installs PyTorch versions that the
@@ -28,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CPHF iterations and tolerance, and the planner's temperatures, reach the
   frequency input; they were asked for and not written. Enter keeps CRYSTAL's
   own values.
+- MACE GUI no longer shows or copies what is in a file that a database names
+  outside the open folder or in a hidden or credential folder. Such a run's
+  plots come from the database, and the GUI does not link it as another run's
+  parent; recover it, continue its workflow or link it with `mace` in a
+  terminal.
 
 ## [1.2.0] - 2026-12-08
 

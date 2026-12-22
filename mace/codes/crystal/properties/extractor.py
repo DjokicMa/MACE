@@ -5414,7 +5414,10 @@ def _json_line(stream, obj) -> None:
 
 def main():
     """Main function."""
-    from mace.utils import helpfmt
+    from mace.properties import reference
+    from mace.utils import helpfmt, recorded_files
+    # started by MACE GUI: the database's reference runs are read in its folder only (the runs extracted are asked for)
+    reference.RULE = recorded_files.of_environment()
     # named as the user types it (a wrong argument printed "usage: property_extractor.py")
     parser = helpfmt.parser("analyze --extract-properties", "Extract properties from CRYSTAL output files")
     parser.add_argument("--output-file", help="Single output file to process")

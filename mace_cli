@@ -3476,6 +3476,9 @@ def _main():
         run_mace_main()
         
     elif args.command == 'submit':
+        # started by MACE GUI: an earlier recorded row is settled by files of its folder only; no job inherits this
+        from mace.utils import recorded_files
+        recorded_files.from_environment()
         # Parse submit command arguments
         submit_parser = argparse.ArgumentParser(prog='mace submit')
         submit_parser.add_argument('target', nargs='?', default='.',

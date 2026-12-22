@@ -295,6 +295,7 @@ def _same_study_fm(inp: Optional[Path], st: Dict[str, Any]) -> Optional[Dict[str
 
 
 def _fm_from_database(ctx, conn, st, o) -> List[RunRef]:
+    from mace.properties import reference
     if conn is None or not ctx.material_id:
         return []
     folder = _db_folder(conn)
@@ -305,7 +306,7 @@ def _fm_from_database(ctx, conn, st, o) -> List[RunRef]:
         out = Path(ref.output_file)
         if not out.is_absolute() and folder is not None:
             out = folder / out
-        fm = _same_study_fm(input_beside(out), st)
+        fm = _same_study_fm(input_beside(out), st) if reference.may_read(out) else None
         if fm is None:
             continue
         ref.output_file = out

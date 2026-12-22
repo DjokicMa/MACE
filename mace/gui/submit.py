@@ -1187,6 +1187,7 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
     from mace.utils import folder_settings
     ff = folder_file(sel.cwd, env)
     penv[folder_settings.ENV] = str(ff) if ff is not None else "none"
+    penv = clirun.folder_env(root, penv, copy=mirror)
     before = listing(mirror)
     logs, codes = [], []
     for c in real_cmds:
@@ -1561,7 +1562,7 @@ def local_runs(root: Path, marks, t0: float) -> List[Dict[str, Any]]:
 
 def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output=None) -> Dict[str, Any]:
     """The real run of a checked preview (submit: no cancel, no time limit)."""
-    env = submit_env()
+    env = clirun.folder_env(root, submit_env())      # it settles an earlier recorded row of the same input
     t0 = time.time()
     if p.where == "local":
         from mace.submission import local_run
@@ -1577,7 +1578,8 @@ def run(store: Store, p: Preview, root: Path, ctx=None, problems=None, on_output
             tmo = local_run.DEFAULT_TIMEOUT
         marks = run_marks(p.decks)
         try:
-            r = clirun.run(mace_argv(*p.cmds[0].argv), p.cmds[0].cwd, ctx, timeout=n * tmo + 300, env=local_env(),
+            r = clirun.run(mace_argv(*p.cmds[0].argv), p.cmds[0].cwd, ctx, timeout=n * tmo + 300,
+                           env=clirun.folder_env(root, local_env()),
                            nice=False, stopper=stopper, on_output=on_output)
         finally:
             if killed and problems:

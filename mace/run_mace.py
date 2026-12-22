@@ -55,7 +55,8 @@ except ImportError as e:
 
 def main():
     """Main entry point"""
-    from mace.utils import helpfmt
+    from mace.utils import helpfmt, recorded_files
+    recorded_files.from_environment()
     parser = helpfmt.parser(
         "workflow", "Plan and run multi-step workflows",
         epilog="""

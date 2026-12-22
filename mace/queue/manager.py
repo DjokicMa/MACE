@@ -2174,6 +2174,9 @@ class EnhancedCrystalQueueManager:
 
     def _live_output_file(self, calc: Dict) -> Optional[str]:
         """The .out a submitted or running calculation is writing, or None."""
+        from mace.recovery.resubmit import files_may_open
+        if not files_may_open(calc):
+            return None             # MACE GUI, as check_completed_or_failed_job
         if self._other_code(calc):
             out = self._own_output(calc)
             return str(out) if out else None
@@ -2325,6 +2328,9 @@ class EnhancedCrystalQueueManager:
 
         if not calc:
             return
+        from mace.recovery.resubmit import files_may_open
+        if not files_may_open(calc):
+            return                  # MACE GUI, as check_completed_or_failed_job
         if self._other_code(calc):
             self._finish_code_row(calc, slurm_state=slurm_state)
             return
@@ -3256,6 +3262,9 @@ class EnhancedCrystalQueueManager:
         of the directory, which with `mace submit DIR --array` holds the
         outputs of every other task.
         """
+        from mace.recovery.resubmit import files_may_open
+        if not files_may_open(calc):
+            return                  # MACE GUI: a file it records is outside the open folder or hidden (left as it is)
         if self._other_code(calc):
             # ended: this job's own callback, a SLURM end state, or no accounting record ('' or None) once
             # the job left the queue, which is how the sweep calls this (CRYSTAL's branch below accepts the
@@ -4586,6 +4595,7 @@ def _copy_source(db, target, digest) -> Optional[str]:
     whose calculations record the copy, the source file or listed input that holds those bytes now, or did when
     it was listed; None when none does (a copy no record explains)."""
     from mace.database.populate_completed_jobs import _recorded_forms, _recorded_path
+    from mace.properties.reference import may_compare
     forms = _recorded_forms(db, target)
     with db._get_connection() as conn:
         found = [r[0] for r in conn.execute("SELECT DISTINCT material_id FROM calculations WHERE input_file IN (%s)"
@@ -4604,7 +4614,7 @@ def _copy_source(db, target, digest) -> Optional[str]:
         listed += [(e['path'], e.get('sha256')) for e in entries if isinstance(e, dict) and e.get('path')]
         for path, recorded in listed:
             real = _recorded_path(db, path)
-            if recorded == digest or (real and os.path.isfile(real) and _file_sha256(real) == digest):
+            if recorded == digest or (real and os.path.isfile(real) and may_compare(real) and _file_sha256(real) == digest):
                 return real or path
     return None
 

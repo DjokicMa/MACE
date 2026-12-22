@@ -1052,7 +1052,8 @@ def _on_disk(path, base: Optional[Path]) -> Optional[Path]:
     p = Path(str(path))
     if not p.is_absolute() and base is not None:
         p = base / p
-    return p if p.is_file() else None
+    from mace.utils.recorded_files import may_open
+    return p if may_open(p) and p.is_file() else None
 
 
 def _study_entry(c: Dict[str, Any], base: Optional[Path]) -> Optional[Tuple[Dict[str, Any], Dict[str, Any]]]:

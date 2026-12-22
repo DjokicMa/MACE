@@ -288,7 +288,9 @@ def _check_job_id(db, calc_info: Dict) -> Optional[str]:
         return None
     if _same_path(db, owner.get('work_dir'), calc_info.get('work_dir')):
         return None      # the same folder: the usual record matching below decides
-    if same_output(Path(_recorded_path(db, owner['output_file'])), Path(out)):
+    from mace.properties.reference import may_compare
+    theirs = Path(_recorded_path(db, owner['output_file']))
+    if may_compare(theirs) and same_output(theirs, Path(out)):
         print(f"  {out} is the same run as {owner['output_file']} (SLURM job {job}): not registered again")
         return 'copy'
     print(f"  ⚠️  SLURM job {job} is already recorded for {owner['output_file']}; "
@@ -651,6 +653,8 @@ def _note(db, info: Dict, first, new: str, clock) -> str:
     first_id, runs = first
     m = _runs_as_material(db, runs) if runs else J._Material(db, first_id)
     theirs = next(m.ends(), None) or next(m.others(), None)
+    if theirs is None and m.not_opened():
+        return J.note_not_opened(path, first_id, new)
     if mine is None or theirs is None or clock.timed_out:
         return J.note_not_compared(path, first_id, new, clock)
     return J.note_differs(path, first_id, theirs, mine, new)

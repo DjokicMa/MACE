@@ -189,6 +189,7 @@ export async function open(H, opts = {}) {
       for (const f of res.failed || []) {
         S.problem({ severity: "warning", source: "Database build", message: `${f}: no properties were extracted`, action: { label: "Show File", run: () => H.openPath(f) } });
       }
+      for (const n of res.notes || []) S.problem({ severity: "warning", source: "Database build", message: n });
       if (opts.afterBuild) opts.afterBuild(res);
     } catch (e) {
       st.running = false;

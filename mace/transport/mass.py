@@ -386,6 +386,12 @@ def _occupied_counts(path: str, size: int, mtime_ns: int) -> Optional[Tuple[int,
     return occupied_counts_of(path, None)
 
 
+def has_output(path) -> bool:
+    """Whether the run's output, the source of its electron count, is beside the band file ``path``."""
+    from mace.codes.crystal.properties import fermi_level
+    return fermi_level._sibling_out(Path(path)) is not None
+
+
 def occupied_counts_of(path, blocks: Optional[Sequence[np.ndarray]]) -> Optional[Tuple[int, ...]]:
     """occupied_counts of the band file ``path`` with its energies per spin block given (``blocks``: (k, bands), any
     common reference), for a file that is gone whose bands materials.db stored (mace.gui.results): counted from the
@@ -416,6 +422,28 @@ def occupied_counts_of(path, blocks: Optional[Sequence[np.ndarray]]) -> Optional
         counts = (occ[0] - below, occ[1] - below)
     else:
         return None
+    return _checked_counts(blocks, counts)
+
+
+def counts_of_bands(blocks: Sequence[np.ndarray], n: int) -> Optional[Tuple[int, ...]]:
+    """occupied_counts of the bands ``blocks`` of a run whose output is not here, from the occupied bands per spin ``n``
+    that materials.db stored (half the electrons). Two spin blocks share the 2n electrons: the split that leaves
+    every occupied band below every empty one (a gap is at one split only; equal first), else None (a metal)."""
+    blocks = [np.asarray(b, float) for b in blocks]
+    if len(blocks) == 1:
+        return _checked_counts(blocks, (n,))
+    if len(blocks) != 2:
+        return None
+    for d in range(0, max(1, min(n, blocks[0].shape[1] - n + 1))):
+        for counts in ((n + d, n - d), (n - d, n + d)):
+            got = _checked_counts(blocks, counts)
+            if got is not None:
+                return got
+    return None
+
+
+def _checked_counts(blocks: Sequence[np.ndarray], counts: Tuple[int, ...]) -> Optional[Tuple[int, ...]]:
+    """``counts`` when they fit the blocks and no occupied band reaches above an empty one, else None."""
     tops, bottoms = [], []
     for blk, n in zip(blocks, counts):
         if n < 1 or n > blk.shape[1]:

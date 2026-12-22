@@ -303,7 +303,7 @@ def export_job(st, body: Dict[str, Any], ctx) -> Dict[str, Any]:
     # the child reads the served folder's mace-folder.toml: with one, every value is passed, the
     # defaults too, so its [plots] values do not replace what the grid shows
     from . import folderprefs
-    env = folderprefs.cli_env(st.root)
+    env = clirun.folder_env(st.root, folderprefs.cli_env(st.root))
     look["explicit"] = env.get(folderprefs.F.ENV, "none") != "none"
     stamp = "|".join(f"{p}:{p.stat().st_mtime_ns}:{p.stat().st_size}" for p in paths)
     key = hashlib.sha1(f"gallery|{kind}|{cols}|{shared}|{ewin}|{fmt}|{sorted(look.items())}|{stamp}".encode()).hexdigest()[:16]

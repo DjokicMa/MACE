@@ -149,7 +149,8 @@ class _Result:
 
 
 def _fake_run(lines, code=0, cpu_limit=False):
-    def run(argv, cwd, ctx=None, timeout=None, on_line=None):
+    def run(argv, cwd, ctx=None, timeout=None, on_line=None, env=None):
+        assert env["MACE_RECORDED_ROOT"] == str(cwd)        # the open folder: no reference run outside it is read
         for x in lines:
             on_line(json.dumps(x))
         return _Result(code, cpu_limit)

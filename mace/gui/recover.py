@@ -86,6 +86,14 @@ def run_argv_of(p: Dict[str, Any], include_stale: bool) -> List[str]:
     return argv
 
 
+def recover_env(root: Path) -> Dict[str, str]:
+    """The environment of a ``mace recover`` the GUI starts: the user's own, with the open folder, so that a run whose
+    recorded files lie outside it or are hidden is left out (``recorded_files.from_environment``)."""
+    from .clirun import folder_env
+    from .submit import submit_env
+    return folder_env(root, submit_env())
+
+
 def base_argv(root: Path, ids: Optional[List[str]], everything: bool) -> List[str]:
     """`mace recover` arguments (without the mode flags) for these job ids,
     or for every failed calculation in the folder."""
@@ -129,7 +137,7 @@ def post(handler, route: str, body: Dict[str, Any], gen_check, network: bool):
 
         def job(ctx):
             from . import clirun
-            r = clirun.run(sub.mace_argv(*argv), st.root, ctx, timeout=900, env=sub.submit_env())
+            r = clirun.run(sub.mace_argv(*argv), st.root, ctx, timeout=900, env=recover_env(st.root))
             try:
                 doc = json_tail(r.stdout)
             except ValueError:
@@ -156,7 +164,7 @@ def post(handler, route: str, body: Dict[str, Any], gen_check, network: bool):
 
         def job(ctx):
             from . import clirun
-            r = clirun.run(sub.mace_argv(*argv), st.root, ctx, timeout=None, env=sub.submit_env(),
+            r = clirun.run(sub.mace_argv(*argv), st.root, ctx, timeout=None, env=recover_env(st.root),
                            cancelable=False)
             try:
                 doc = json_tail(r.stdout)

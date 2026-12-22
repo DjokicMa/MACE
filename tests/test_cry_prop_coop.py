@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -663,6 +664,7 @@ def test_the_plot_route_gives_each_run_its_own_curves(tmp_path):
     import sqlite3
     from mace.database import arrays
     from mace.gui import db_routes, results
+    served = SimpleNamespace(root=tmp_path.resolve())       # the folder the GUI has open
     runs = tmp_path / "runs"
     _hydrated(runs / "DOSS", "2-dense-3d/diamond/DOSS")
     _hydrated(runs / "PHONON_DOS", "2-dense-3d/diamond/PHONON_DOS")
@@ -679,11 +681,11 @@ def test_the_plot_route_gives_each_run_its_own_curves(tmp_path):
     doss, phonon, coop = calc["diamond_doss.out"], calc["diamond_phonon_dos.out"], calc["diamond_coop.out"]
     assert "dos" in classes[doss] and "phonon" in classes[phonon] and "coop" in classes[coop]
     assert "coop" not in classes[doss] | classes[phonon] and not {"dos", "f25", "phonon"} & classes[coop]
-    d = db_routes.plot_doc(None, db, doss, "dos")
+    d = db_routes.plot_doc(served, db, doss, "dos")
     assert d["file"] == "diamond_doss.DOSS.DAT" and "coop" not in d and d["domain"] == "electronic"
-    p = db_routes.plot_doc(None, db, phonon, "dos")
+    p = db_routes.plot_doc(served, db, phonon, "dos")
     assert p["file"] == "diamond_phonon_dos.f25" and p["domain"] == "phonon" and "coop" not in p
-    c = db_routes.plot_doc(None, db, coop, "dos")
+    c = db_routes.plot_doc(served, db, coop, "dos")
     assert (c["file"], c["coop"], c["source"]) == ("diamond_coop.f25", "COOP", "file")
     assert c["axis_title"] == "COOP (1/eV)" and [x["label"] for x in c["projections"]] == ["C1-C2", "C1(s)-C2(p)"]
     # a calculation with both: the DOS view keeps the DOS; the fort.25's reader gives the COOP curves
@@ -691,12 +693,12 @@ def test_the_plot_route_gives_each_run_its_own_curves(tmp_path):
         mid = conn.execute("SELECT material_id FROM calculations WHERE calc_id = ?", (doss,)).fetchone()[0]
         entries = arrays._collect_coop(runs / "COOP" / "diamond_coop.out", (runs / "COOP" / "diamond_coop.out").read_text())
         arrays.store_entries(conn, mid, doss, entries)
-    both = db_routes.plot_doc(None, db, doss, "dos")
+    both = db_routes.plot_doc(served, db, doss, "dos")
     assert both["file"] == "diamond_doss.DOSS.DAT" and "coop" not in both and both["projections"] == d["projections"]
     assert results.dos_data(runs / "COOP" / "diamond_coop.f25")["coop"] == "COOP"
     # the fort.25 gone: the same curves from the database, value for value
     (runs / "COOP" / "diamond_coop.f25").unlink()
-    gone = db_routes.plot_doc(None, db, coop, "dos")
+    gone = db_routes.plot_doc(served, db, coop, "dos")
     assert gone["source"] == "database"
     for key in ("energy", "projections", "axis_title", "notes", "spin_polarized", "coop", "quantities"):
         assert gone[key] == c[key], key

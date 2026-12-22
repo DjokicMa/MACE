@@ -110,14 +110,26 @@ def _job_state(outdir: Path, name: str) -> Dict[str, Any]:
     return rec
 
 
+def _manifest(st, mf: Path) -> Dict[str, Any]:
+    """The set's manifest. Its jobs are names in the set's own folder: one that leads elsewhere is refused,
+    and so is an output that is a link out of the open folder."""
+    man = json.loads(mf.read_text())
+    if not isinstance(man, dict) or not isinstance(man.get("jobs", []), list) or \
+            any(Path(str(n)).name != str(n) or str(n) in (".", "..") for n in man.get("jobs", [])):
+        raise PhonopyRouteError(f"{st.rel(mf)} is not the manifest of a phonopy displacement set")
+    from mace.utils.recorded_files import may_open
+    for name in man.get("jobs", []):
+        if not may_open(mf.parent / f"{name}.out"):
+            raise PhonopyRouteError(f"{name}.out is a link to a file that is not in the open folder")
+    return man
+
+
 def status(st, outdir: Path) -> Dict[str, Any]:
     mf = outdir / MANIFEST
     if not mf.is_file():
         raise FileNotFoundError(f"{st.rel(outdir) or '.'} has no {MANIFEST} (not a displacement set of "
                                 "mace opt2d12 --calc-type PHONOPY)")
-    man = json.loads(mf.read_text())
-    if not isinstance(man, dict) or not isinstance(man.get("jobs", []), list):
-        raise PhonopyRouteError(f"{st.rel(mf)} is not the manifest of a phonopy displacement set")
+    man = _manifest(st, mf)
     jobs = [_job_state(outdir, str(n)) for n in man.get("jobs", [])]
     counts: Dict[str, int] = {}
     for j in jobs:
@@ -306,6 +318,7 @@ def collect_argv(st, body) -> (List[str], Path):
     outdir = st.resolve(str(body.get("dir") or ""))
     if not (outdir / MANIFEST).is_file():
         raise PhonopyRouteError(f"{body.get('dir')} has no {MANIFEST}")
+    _manifest(st, outdir / MANIFEST)
     argv = ["--no-banner", "analyze", "phonopy", str(outdir)]
     if body.get("check"):
         argv.append("--check")

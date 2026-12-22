@@ -17,6 +17,7 @@ when it is full).
 """
 from __future__ import annotations
 
+import contextvars
 import itertools
 import queue as _stdlib_queue
 import secrets
@@ -324,7 +325,9 @@ class TaskManager:
             o.message = "superseded"
             self.cancel(o.id)
         self._publish(t, force=True)
-        threading.Thread(target=self._dispatch, args=(t,), name=f"mace-task-{t.id}", daemon=True).start()
+        # in a copy of the request's context: the rule of the paths a database names holds in the task too
+        threading.Thread(target=contextvars.copy_context().run, args=(self._dispatch, t), name=f"mace-task-{t.id}",
+                         daemon=True).start()
         if t.query:
             # still running after LISTED_AFTER_S: one record more, now listed (a CLI child sends no progress)
             timer = threading.Timer(LISTED_AFTER_S, lambda: t.state in ("queued", "running") and self._publish(t, force=True))

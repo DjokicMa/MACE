@@ -22,7 +22,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 SCRATCH_VARS = ("SCRATCH", "WORK", "PSCRATCH")
 SCRATCH_PATTERNS = ("/scratch/{user}", "/mnt/scratch/{user}", "/global/scratch/{user}", "/work/{user}")
@@ -254,6 +254,29 @@ def mace_entry(root: Path, parts: Sequence[str]) -> bool:
     if parts in _example_db_parts(Path(root)):
         return _sqlite_file(path)
     return False
+
+
+#: why ``recorded`` refuses a path, as the Calculation page's Files table says it
+OUTSIDE_WHY, HIDDEN_WHY = "outside the folder MACE has open", "a hidden folder or file"
+
+
+def recorded(root: Path, path) -> Tuple[Optional[Path], str]:
+    """A path that a database, not the user, names (a calculation's output, a file it lists): ``(the path with its
+    links followed, "")`` when it passes the rules of a path the page asks for (``State.resolve``: inside the served
+    folder, no credential, nothing hidden but MACE's own entries), else ``(None, why)``. The file need not exist, and
+    ``why`` does not say whether it does."""
+    try:
+        target, asked = Path(path).resolve(), Path(os.path.normpath(str(path)))
+    except (OSError, RuntimeError, ValueError):
+        return None, OUTSIDE_WHY
+    if target != root and root not in target.parents:
+        return None, OUTSIDE_WHY
+    sides = [target.relative_to(root).parts]
+    if asked == root or root in asked.parents:
+        sides.append(asked.relative_to(root).parts)
+    if any(credential_component(s) for s in sides) or hidden_read(root, *sides):
+        return None, HIDDEN_WHY
+    return target, ""
 
 
 def hidden_read(root: Path, *sides: Sequence[str]) -> Optional[str]:

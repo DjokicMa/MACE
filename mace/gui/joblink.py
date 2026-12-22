@@ -13,6 +13,7 @@ immutable read (a database a callback is writing could be read half-written).
 """
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 import time
@@ -110,13 +111,9 @@ def _db_files(root: Path, log: Path) -> List[Path]:
 
 
 def _confined(root: Path, p: Path) -> Optional[Path]:
-    try:
-        r = p.resolve()
-    except OSError:
-        return None
-    if r != root and root not in r.parents:
-        return None
-    return r if r.is_file() else None
+    from .roots import recorded
+    r, _why = recorded(root, p)
+    return r if r is not None and os.path.isfile(r) else None
 
 
 def link(root: Path, log: Path) -> Dict[str, Any]:

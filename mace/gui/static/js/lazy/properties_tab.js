@@ -577,8 +577,9 @@ async function extract(c) {
   if (!data.db || !data.run) return;
   c.setBusy(`Extracting ${base(data.run)} into ${base(data.db)}…`);
   try {
-    await task(H, "properties/extract", { path: data.run, db: data.db, wait: 0 });
+    const res = await task(H, "properties/extract", { path: data.run, db: data.db, wait: 0 });
     H.toast(`Extracted ${base(data.run)} into ${base(data.db)}`, "success");
+    for (const n of (res && res.notes) || []) H.toast(n, "warning");          // filed as a second material: why, and what to do
     document.dispatchEvent(new CustomEvent("mace-db-changed", { detail: { db: data.db } }));
   } catch (err) {
     if (!(err && (err.state === "canceled" || (err.data && err.data.canceled)))) H.toast(`Extract: ${err.message}`, "error");

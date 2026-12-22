@@ -225,6 +225,13 @@ def _inside(root: Path, p: Path) -> bool:
     return r == root or root in r.parents
 
 
+def _readable(root: Path, p: Path) -> bool:
+    """Whether ``p``, a file a database names, is there and may be opened (``roots.recorded``)."""
+    from .roots import recorded
+    r, _why = recorded(root, p)
+    return r is not None and os.path.isfile(r)
+
+
 def candidate_dbs(st, run: Path, hint: Optional[str]) -> List[Path]:
     """The databases to look in, in order (existing materials databases only)."""
     from .dbbuild import context_db
@@ -329,7 +336,7 @@ def _run_strip(st, run: Path, code: Optional[str], calc: Dict[str, Any]) -> Opti
     notes = own.get("notes") if isinstance(own, dict) else None
     per = next((v.get("value") for k, v in opts.items() if k.endswith(".periodicity") and isinstance(v, dict)), None)
     finals = [run.with_suffix(t) for t in (_FINAL_TAILS if per in (None, 3) else _FINAL_TAILS[::-1])]
-    final = next((f for f in finals if f.is_file() and _inside(st.root, f)), None)
+    final = next((f for f in finals if _readable(st.root, f)), None)
     out = {"code": code, "label": codes.entry(code).label, "version": cols.get("code_version"), "method": method,
            "charge": charge, "notes": list(notes or []), "final": st.rel(final) if final is not None else None}
     if lines:
@@ -466,7 +473,7 @@ def _recorded_run(st, db: Path, calc_id: str) -> Optional[Path]:
     if rec is None:
         return None
     p = MaterialDatabase(str(db), auto_initialize=False).resolve_path(dict(rec), "output_file")
-    return p if p is not None and p.is_file() and _inside(st.root, p) else None
+    return p if p is not None and _readable(st.root, p) else None
 
 
 def _stored_code(conn, calc_id: str) -> Optional[str]:
@@ -757,7 +764,7 @@ def _trajectory_of(st, path: Path, run: Path, hint: Optional[str]) -> Path:
                                 (calc_id,)).fetchall()
         for (fp,) in gui_db.read(db, rows_of):
             p = Path(str(fp or ""))
-            if p.name.lower().endswith("_traj.extxyz") and p.is_file() and _inside(st.root, p):
+            if p.name.lower().endswith("_traj.extxyz") and _readable(st.root, p):
                 return p.resolve()
     if beside.is_file() or _frames_source(run) != "dump":
         return beside
@@ -765,7 +772,7 @@ def _trajectory_of(st, path: Path, run: Path, hint: Optional[str]) -> Path:
     if db is not None and lmp_read.Run(run).kind == "MD":
         return beside
     dumps = [run.with_name(run.stem + t) for t in (".lammpstrj", "_final.lammpstrj")]
-    return next((d for d in dumps if d.is_file() and _inside(st.root, d)), dumps[0])
+    return next((d for d in dumps if _readable(st.root, d)), dumps[0])
 
 
 #: about this many frames are read when the player asks for its default stride (``every=auto``: every
@@ -1486,7 +1493,7 @@ def get(handler, route: str, query):
 
 
 def _extract(handler, body, extra: Optional[List[str]] = None, title: Optional[str] = None):
-    from .dbbuild import OUTSIDE, rel_or_abs
+    from .dbbuild import OUTSIDE, material_notes, rel_or_abs
     from .mechanics_routes import _gen
     from .server import cli_task
     st = handler.state
@@ -1511,7 +1518,8 @@ def _extract(handler, body, extra: Optional[List[str]] = None, title: Optional[s
         def job(ctx):
             ctx.progress(0.1, f"Extracting {run.name}")
             try:
-                r = clirun.run(clirun.mace_argv("--no-banner", *argv), st.root, ctx, timeout=1800)
+                r = clirun.run(clirun.mace_argv("--no-banner", *argv), st.root, ctx, timeout=1800,
+                               env=clirun.folder_env(st.root))
             finally:
                 # given back before the task is done: the tab's next read must not find the database busy
                 # (release_when_done below covers a task canceled before it ran)
@@ -1520,7 +1528,7 @@ def _extract(handler, body, extra: Optional[List[str]] = None, title: Optional[s
             if r.returncode != 0:
                 raise RuntimeError("The extraction failed: " + ((r.stderr or log).strip().splitlines() or ["no output"])[-1][-500:])
             return {"code": r.returncode, "log": log[-8000:], "command": "mace " + " ".join(argv), "db": st.rel(db),
-                    "run": st.rel(run)}
+                    "run": st.rel(run), "notes": material_notes(st.root, r.log)}
         t = cli_task(st, "propextract", title or f"Extract {run.name} into {db.name}", job,
                      client=handler.headers.get("X-Mace-Client"), supersede=("propextract", st.rel(run)))
     except BaseException:

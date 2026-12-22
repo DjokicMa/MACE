@@ -5535,6 +5535,23 @@ fi'''
         parent = Path(path).parent.name
         return parent == f".mace_context_{workflow_id}" or parent.startswith(f"{workflow_id}_")
 
+    @staticmethod
+    def _refused(calcs: List[Dict]) -> Set[str]:
+        """The materials with a completed run whose files may not be read (``files_may_open``: started by MACE GUI, a
+        file outside the open folder or hidden): a next step reads the runs before it. None on the command line."""
+        from mace.recovery.resubmit import files_may_open
+        return {c['material_id'] for c in calcs if not files_may_open(c)}
+
+    refused: Set[str] = frozenset()
+
+    def leave_out(self, material_id: str) -> bool:
+        """Whether this pass starts no step of ``material_id`` (``_refused``); it is then named in ``left_out``."""
+        if material_id not in self.refused:
+            return False
+        if material_id not in self.left_out:
+            self.left_out.append(material_id)
+        return True
+
     def process_completed_calculations(self, workflow_id: Optional[str] = None) -> int:
         """
         Process all recently completed calculations and trigger workflow steps.
@@ -5555,6 +5572,7 @@ fi'''
                                  key=lambda c: (c.get('completed_at') or c.get('created_at') or '',
                                                 c.get('created_at') or ''))
         own_db = bool(workflow_id) and self._is_own_database(workflow_id)
+        self.refused, self.left_out = self._refused(completed_calcs), []
 
         new_steps = 0
         for calc in completed_calcs:
@@ -5601,6 +5619,8 @@ fi'''
             if workflow_id and not self.get_workflow_sequence(held_id or workflow_id):
                 print(f"No workflow plan of {held_id or workflow_id} for {calc['calc_type']} "
                       f"{calc['calc_id']}: left unprocessed.")
+                continue
+            if self.leave_out(calc['material_id']):
                 continue
 
             # Execute workflow step
@@ -5663,7 +5683,7 @@ fi'''
             if self._held_by_control(wid, f"{tau_type} of {material_id}") or self._auto_progression_off(wid):
                 continue
             sequence = self.get_workflow_sequence(wid)
-            if not sequence:
+            if not sequence or self.leave_out(material_id):
                 continue
             try:
                 if tau_step.try_fit(self, material_id, wid, tau_type, sequence) is None:

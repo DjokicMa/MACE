@@ -327,6 +327,7 @@ export function createWorkflowView(host, H) {
     const r = await control("resume");
     if (!r.ok) { toast(r.error || "Resume failed", "error"); return; }
     toast(r.steps_started ? `Resumed: ${r.steps_started} held step${r.steps_started === 1 ? "" : "s"} submitted` : "Resumed", "success");
+    if (r.left_out_text) toast(r.left_out_text, "warning");
   }
   async function cancel() {
     const l = await control("cancel");
@@ -365,6 +366,7 @@ export function createWorkflowView(host, H) {
     const r = await H.apiTask("workflow/process", where());
     if (!r.ok) { toast(r.error || "Process Now failed", "error"); return; }
     toast(r.steps_started ? `${r.steps_started} step${r.steps_started === 1 ? "" : "s"} submitted` : "Nothing to submit: the step was started meanwhile, or its completion was already handled", r.steps_started ? "success" : "warning");
+    if (r.left_out_text) toast(r.left_out_text, "warning");
   }
   async function cloneIt() {
     const r = await api(`workflow/clone?id=${encodeURIComponent(where().id)}&folder=${encodeURIComponent(where().folder)}`);

@@ -62,13 +62,14 @@ def held(folder: Path, wid: str) -> Optional[str]:
     return state if state in wf_control.HOLD_STATES else None
 
 
-def run_cli(folder: Path, argv: List[str], ctx=None) -> Tuple[int, Dict[str, Any], str]:
+def run_cli(st, folder: Path, argv: List[str], ctx=None) -> Tuple[int, Dict[str, Any], str]:
     """``mace ARGV`` in ``folder`` (no time limit, not stopped halfway):
-    (exit code, the JSON document it printed, its log)."""
+    (exit code, the JSON document it printed, its log). A file its database names outside the open folder is not read
+    (``recover_env``)."""
     from . import clirun
-    from .recover import json_tail
-    r = clirun.run(sub.mace_argv(*argv), folder, ctx, timeout=None, env=sub.submit_env(), nice=False,
-                   cancelable=False)
+    from .recover import json_tail, recover_env
+    r = clirun.run(sub.mace_argv(*argv), folder, ctx, timeout=None, env=recover_env(st.root),
+                   nice=False, cancelable=False)
     try:
         doc = json_tail(r.stdout)
     except ValueError:
@@ -101,7 +102,7 @@ def after_change(st) -> None:
 def control(st, folder: Path, wid: str, action: str, body: Dict[str, Any], network: bool, ctx=None) -> Dict[str, Any]:
     if action in ("pause", "resume"):
         argv = ["workflow", f"--{action}", wid, "--json"]
-        _rc, doc, log = run_cli(folder, argv, ctx)
+        _rc, doc, log = run_cli(st, folder, argv, ctx)
         if action == "resume":
             after_change(st)
         else:
@@ -110,7 +111,7 @@ def control(st, folder: Path, wid: str, action: str, body: Dict[str, Any], netwo
     # cancel: the list the CLI would scancel, then exactly that list
     list_argv = ["workflow", "--cancel", wid, "--json"]
     run_argv = ["workflow", "--cancel", wid, "--yes", "--json"]
-    _rc, listed, _log = run_cli(folder, list_argv, ctx)
+    _rc, listed, _log = run_cli(st, folder, list_argv, ctx)
     if not listed.get("confirm"):
         return {**listed, "argv": ["mace", *list_argv]}
     jobs = listed.get("jobs") or []
@@ -124,7 +125,7 @@ def control(st, folder: Path, wid: str, action: str, body: Dict[str, Any], netwo
         return {"ok": False, "changed": True, "workflow_id": wid, "jobs": jobs, "squeue": bool(listed.get("squeue")),
                 "error": "The workflow's jobs changed since you looked: check the list again.",
                 "run_argv": ["mace", *run_argv]}
-    _rc, doc, _log = run_cli(folder, run_argv, ctx)
+    _rc, doc, _log = run_cli(st, folder, run_argv, ctx)
     after_change(st)
     return {**doc, "argv": ["mace", *run_argv]}
 
@@ -141,7 +142,7 @@ def after_change_light(st) -> None:
 
 def process(st, folder: Path, wid: str, ctx=None) -> Dict[str, Any]:
     argv = ["workflow", "--process", wid, "--json"]
-    _rc, doc, _log = run_cli(folder, argv, ctx)
+    _rc, doc, _log = run_cli(st, folder, argv, ctx)
     if doc.get("steps_started"):
         after_change(st)
     return {**doc, "argv": ["mace", *argv]}
@@ -177,10 +178,10 @@ def recover_argv(folder: Path, wid: str, plan: Dict[str, Any], calc_id: Any) -> 
 def recover_preview(st, folder: Path, wid: str, base: List[str], gen: Any, network: bool, ctx=None) -> Dict[str, Any]:
     argv = base + ["--dry-run", "--json"]
     run_argv = base + ["--yes", "--json"]
-    _rc, doc, log = run_cli(folder, argv, ctx)
+    from .recover import remember_preview          # the Jobs panel's Recover answers the same way
+    _rc, doc, log = run_cli(st, folder, argv, ctx)
     if "entries" not in doc:
         raise sub.SubmitError("mace recover gave no plan: " + str(doc.get("error") or log[-600:]))
-    from .recover import remember_preview          # the Jobs panel's Recover answers the same way
     return remember_preview(_store(st), "wfrec-", gen, doc, argv, run_argv, network, folder=str(folder), wid=wid)
 
 
@@ -200,7 +201,7 @@ def take_recover(st, pid: str, gen: Any) -> Dict[str, Any]:
 def recover_run(st, p: Dict[str, Any], include_stale: bool, ctx=None) -> Dict[str, Any]:
     from .recover import run_argv_of
     argv = run_argv_of(p, include_stale)
-    rc, doc, log = run_cli(Path(p["folder"]), argv, ctx)
+    rc, doc, log = run_cli(st, Path(p["folder"]), argv, ctx)
     res = doc.get("results", [])
     if any(x.get("status") == "submitted" for x in res):
         after_change(st)
@@ -250,7 +251,9 @@ def clone(root: Path, folder: Path, wid: str, plan: Dict[str, Any], with_draft: 
     from mace.workflow.spec import spec_dir
     root = Path(root).resolve()
     seq = list(plan.get("workflow_sequence") or [])
-    launched = _read_json(spec_dir(folder, wid) / "spec.json")
+    from mace.utils.recorded_files import may_open
+    spec = spec_dir(folder, wid) / "spec.json"
+    launched = _read_json(spec) if may_open(spec) else None
     meta = plan.get("spec") if isinstance(plan.get("spec"), dict) else {}
     src = _inside(root, meta.get("source")) if meta.get("source") else None
     saved = _read_json(src.parent / DRAFT_NAME) if src is not None else None

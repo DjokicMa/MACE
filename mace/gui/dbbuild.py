@@ -14,6 +14,7 @@ listings.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -203,7 +204,7 @@ def preview(root: Path, folder_arg: str, db_arg: str, opts: Dict[str, Any], ctx:
     output (new, changed, unchanged, not tracked, unreadable, incomplete)."""
     args = cli_args(folder_arg, db_arg, opts["register"], False, False, opts["keep"], dry_run=True,
                     include_hidden=opts.get("include_hidden", False))
-    r = clirun.run(clirun.mace_argv("--no-banner", *args), root, ctx, timeout=600)
+    r = clirun.run(clirun.mace_argv("--no-banner", *args), root, ctx, timeout=600, env=clirun.folder_env(root))
     doc = None
     for line in r.stdout.splitlines():
         line = line.strip()
@@ -259,7 +260,8 @@ def build(root: Path, folder_arg: str, db_arg: str, opts: Dict[str, Any], ctx: A
         progress(min(1.0, int(rec.get("i") or 0) / n), f"{rec.get('i')}/{n} {Path(f or '').name}")
 
     try:
-        r = clirun.run(clirun.mace_argv("--no-banner", *args), root, ctx, timeout=24 * 3600, on_line=on_line)
+        r = clirun.run(clirun.mace_argv("--no-banner", *args), root, ctx, timeout=24 * 3600, on_line=on_line,
+                       env=clirun.folder_env(root))
     except clirun.CliCanceled:
         written = [x["rel"] for x in state["files"] if x.get("status") == "extracted"]
         raise BuildCanceled(written, state["backup"])
@@ -271,7 +273,14 @@ def build(root: Path, folder_arg: str, db_arg: str, opts: Dict[str, Any], ctx: A
     if r.returncode != 0 and state["done"] is None:
         tail = (r.stderr.strip().splitlines() or ["no output"])[-1][-500:]
         raise RuntimeError(f"The database build failed: {tail}")
-    return summary(state, args)
+    return {**summary(state, args), "notes": material_notes(root, r.stderr)}
+
+
+def material_notes(root: Path, text: str) -> List[str]:
+    """What the CLI said of a run filed as a second material (``names_join``'s Note lines), paths from ``root``."""
+    head = "Note: "
+    lines = [ln.strip() for ln in text.replace(str(root) + os.sep, "").splitlines()]
+    return list(dict.fromkeys(ln[len(head):] for ln in lines if ln.startswith(head) and ": recorded as " in ln))
 
 
 def summary(state: Dict[str, Any], args: List[str]) -> Dict[str, Any]:

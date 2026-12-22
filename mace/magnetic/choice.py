@@ -284,7 +284,8 @@ def write(folder, decision: Mapping[str, Any]) -> Path:
 
 def load(folder) -> Optional[Dict[str, Any]]:
     """The decision in ``folder/magnetic_choice.json``, or None when there is none or it is not a decision file."""
-    if folder is None:
+    from mace.utils.recorded_files import may_open
+    if folder is None or not may_open(path(folder)):
         return None
     try:
         data = json.loads(path(folder).read_text(encoding="utf-8"))
@@ -676,7 +677,7 @@ def sweep(engine, only_workflow: Optional[str] = None) -> int:
             continue
         sequence = engine.get_workflow_sequence(wid) or []
         if engine._held_by_control(wid, f"the choice among the orderings of {r.get('material_id')}") \
-                or engine._auto_progression_off(wid):
+                or engine._auto_progression_off(wid) or engine.leave_out(r["material_id"]):
             continue
         try:
             started += len(gate(engine, wid, r["material_id"], plan, sequence))

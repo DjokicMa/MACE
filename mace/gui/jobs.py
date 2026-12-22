@@ -31,6 +31,7 @@ below are this module's own format, kept for the MCP job tools.
 """
 from __future__ import annotations
 
+import contextlib
 import getpass
 import os
 import sqlite3
@@ -41,6 +42,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from mace.queue.slurm_ids import JOB_ID_RE, split_pipe_fields
+from mace.utils import recorded_files
 
 from .childenv import login_env
 
@@ -505,7 +507,7 @@ class Jobs:
 
                 from . import dbwriters
                 try:
-                    with dbwriters.holding(db, "Settle"):
+                    with dbwriters.holding(db, "Settle"), recorded_files.only(recorded_files.InFolder(db.parent)):
                         lines = run_record.settle_left_queue(db, snapshot=snap, out=lambda line: None)
                 except dbwriters.WriterBusy:
                     return
@@ -569,7 +571,8 @@ class Jobs:
                 continue
             due = time.time() - self.own.at >= self.interval()
             if due and (time.time() < self.visible_until or self.session_active()):
-                try:
+                # the Workflows view's hook reads the steps' recorded outputs
+                with recorded_files.only(recorded_files.InFolder(self.root)), contextlib.suppress(Exception):
                     rows, at = self.own.get(max_age=self.interval())
                     from mace.queue.slurm_ids import own_job_ids
                     folder = describe(self.root, rows, "folder", sorted(own_job_ids(login_env())),
@@ -577,8 +580,6 @@ class Jobs:
                     self.last_rows.update({r["id"]: r for r in folder})
                     if self.own.ok:
                         self.watcher.update(self.root, folder)
-                except Exception:
-                    pass
 
     def _active_rows(self) -> List[Dict[str, Any]]:
         """This folder's queued and running jobs, from the shared own-jobs answer

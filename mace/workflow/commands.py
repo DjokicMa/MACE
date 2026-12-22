@@ -217,11 +217,15 @@ def cmd_resume(folder: Path, workflow_id: str, as_json: bool) -> int:
     except QueueBusy as e:
         return _err(f"{workflow_id} is active again, but no held step was started: {e} (mace workflow "
                     f"--process {workflow_id} starts them)", as_json, state="active")
+    if LEFT_OUT and not started:
+        return _err(f"{workflow_id} is active again, but no held step was started; {_left_out_words()}", as_json,
+                    state="active")
     _emit({"ok": True, "workflow_id": workflow_id, "state": "active", "steps_started": started,
-           "database": str(db) if db else None, "shared_database": shared,
+           "database": str(db) if db else None, "shared_database": shared, **_left_out_fields(),
            **({"completion_pass": passed} if passed is not None else {})}, as_json,
           f"{workflow_id} is active again; {started} held step(s) started."
-          + (f" Completion pass: {passed}." if passed is not None else ""))
+          + (f" Completion pass: {passed}." if passed is not None else "")
+          + (f" {_left_out_words(True)}." if LEFT_OUT else ""))
     return 0
 
 
@@ -313,6 +317,7 @@ def _process(folder: Path, workflow_id: str, as_json: bool):
             # the [queue] order (with the held work of every workflow this install registered)
             with budget.deferred():
                 n = engine.process_completed_calculations(workflow_id=workflow_id)
+                LEFT_OUT[:] = engine.left_out
             try:
                 rep = budget.drain(dbs=[str(db)], out=print)
             except Exception as e:
@@ -327,6 +332,20 @@ def _process(folder: Path, workflow_id: str, as_json: bool):
             raise QueueBusy(f"another MACE process (a job's completion step or a sweep) held the queue "
                             f"lock for {LOCK_WAIT_S} s")
     return started, db, shared
+
+
+# the materials the last _process left out (MACE GUI: a file they record is outside the open folder or hidden)
+LEFT_OUT: List[str] = []
+
+
+def _left_out_words(sentence: bool = False) -> str:
+    return (f"{'Left' if sentence else 'left'} out: {', '.join(LEFT_OUT)}: a file of its runs is outside the folder MACE "
+            "has open, or hidden. To go on, run mace workflow --process in a terminal")
+
+
+def _left_out_fields() -> Dict[str, Any]:
+    """The answer's fields when some steps were started and other materials were left out."""
+    return {"left_out": list(LEFT_OUT), "left_out_text": _left_out_words(True) + "."} if LEFT_OUT else {}
 
 
 # the queue drain report of the last _process (released, held by reason)
@@ -354,15 +373,18 @@ def cmd_process(folder: Path, workflow_id: str, as_json: bool) -> int:
         started, db, shared = _process(folder, workflow_id, as_json)
     except QueueBusy as e:
         return _err(f"{workflow_id}: nothing was started: {e}; run it again", as_json)
+    if LEFT_OUT and not started:
+        return _err(f"{workflow_id}: nothing was started; {_left_out_words()}", as_json)
     d = _drain_fields()
     held_n = sum(d["held"].values())
     _emit({"ok": True, "workflow_id": workflow_id, "steps_started": started,
-           "database": str(db) if db else None, "shared_database": shared, **d,
+           "database": str(db) if db else None, "shared_database": shared, **d, **_left_out_fields(),
            **({"completion_pass": passed} if passed is not None else {})}, as_json,
           f"{workflow_id}: {started} step(s) started."
           + (f" {d['released']} held job(s) submitted." if d["released"] else "")
           + (f" {held_n} job(s) held (they start as queue slots free up)." if held_n else "")
-          + (f" Completion pass: {passed}." if passed is not None else ""))
+          + (f" Completion pass: {passed}." if passed is not None else "")
+          + (f" {_left_out_words(True)}." if LEFT_OUT else ""))
     return 0
 
 

@@ -64,6 +64,8 @@ The rows are invisible to every reader of the properties and property_blobs tabl
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import json
 import lzma
@@ -507,6 +509,34 @@ def _insert(conn, material_id: str, calc_id: Optional[str], row: Tuple) -> None:
                  (material_id, calc_id, name, dtype, shape, CODEC, precision, cls, sha, sqlite3.Binary(blob)))
 
 
+#: the calculation ``only`` names, for this thread and request
+_ONLY: contextvars.ContextVar = contextvars.ContextVar("mace_arrays_only", default=None)
+
+
+@contextlib.contextmanager
+def only(calc_id: str):
+    """Within it the readers of stored data (``reader_data``, ``stored_transport``, ``stored_modes``...) read the
+    calculation ``calc_id``, whatever folder the path they are given names, and a stored file name counts by its last
+    part: for a run whose recorded path may not be opened (the GUI's ``db/x/plot``)."""
+    token = _ONLY.set(calc_id)
+    try:
+        yield
+    finally:
+        _ONLY.reset(token)
+
+
+def bare_name(name) -> str:
+    """The last part of a stored file name (a file of the run's folder has no other)."""
+    last = str(name).replace("\\", "/").rsplit("/", 1)[-1].replace("\0", "")
+    return last if last not in ("", ".", "..") else "data"
+
+
+def _calc_for(conn, out: Path, base: Path) -> Optional[str]:
+    """The calculation whose output is ``out``, or the one ``only`` names."""
+    from mace.utils import db_build
+    return _ONLY.get() or db_build.calc_for_output(conn, out, base)
+
+
 def load(conn, calc_id: Optional[str], name: str, material_id: Optional[str] = None) -> Optional[Stored]:
     """One stored array of a calculation (``calc_id`` None: the untracked row of ``material_id``),
     checked against its sha256; None when there is none."""
@@ -523,7 +553,10 @@ def load(conn, calc_id: Optional[str], name: str, material_id: Optional[str] = N
     values = decode(blob)
     if sha and sha256_of(values) != sha:
         raise ValueError(f"the stored {name} array of {calc_id or material_id} does not match its checksum")
-    return Stored(values, header(blob).get("attrs") or {}, precision, bound)
+    attrs = header(blob).get("attrs") or {}
+    if _ONLY.get() and attrs.get("file"):
+        attrs["file"] = bare_name(attrs["file"])
+    return Stored(values, attrs, precision, bound)
 
 
 def stored_names(conn, calc_id: str) -> List[str]:
@@ -1037,7 +1070,7 @@ def reader_data(path, kind: str, db=None) -> Optional[Dict[str, Any]]:
     try:
         if not has_table(conn):
             return None
-        calc_id = db_build.calc_for_output(conn, path.parent / f"{_run_stem(path, kind)}.out", dbp.parent)
+        calc_id = _calc_for(conn, path.parent / f"{_run_stem(path, kind)}.out", dbp.parent)
         if calc_id is None:
             return None
         is_f25 = F.is_f25_name(path.name)
@@ -1055,7 +1088,8 @@ def reader_data(path, kind: str, db=None) -> Optional[Dict[str, Any]]:
                        "Eb": k[:, 1] if beta else np.zeros(len(k)), "Bb": e[:, 1] if beta else np.zeros(e[:, 0].shape),
                        "ticks": load(conn, calc_id, f"{prefix}_ticks").values, "maxV": a["maxV"],
                        "labels": list(a["labels"]), "domain": a["domain"], "vacuum": a["vacuum"],
-                       "has_potc": a["has_potc"], "homo": a["homo"], "fermi_note": a["fermi_note"]}
+                       "has_potc": a["has_potc"], "homo": a["homo"], "fermi_note": a["fermi_note"],
+                       "occupied_bands": None if a["domain"] == "phonon" else _occupied_bands(conn, calc_id)}
             else:
                 energy = load(conn, calc_id, f"{prefix}_energy").values
                 raw = {"name": path.name, "nspin": a["nspin"], "labels": list(a["labels"]), "maxV": a["maxV"],
@@ -1067,6 +1101,17 @@ def reader_data(path, kind: str, db=None) -> Optional[Dict[str, Any]]:
         return None
     finally:
         conn.close()
+
+
+def _occupied_bands(conn, calc_id: str) -> Optional[int]:
+    """The occupied bands among the bands of a BAND run's file, half its electrons (the extractor's ``band_structure``
+    row, less the bands below the file's first): for a run whose output is not here. None without the row."""
+    props = _text_props(conn, calc_id, ("band_structure", "band_start"))
+    try:
+        n = json.loads(props["band_structure"])["occupied_bands"]
+        return int(n) - (int(float(props.get("band_start") or 1)) - 1)
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def stored_partner(path, kind: str = "band", db=None) -> Optional[Path]:
@@ -1083,7 +1128,7 @@ def stored_partner(path, kind: str = "band", db=None) -> Optional[Path]:
     try:
         if not has_table(conn):
             return None
-        calc_id = db_build.calc_for_output(conn, path.parent / f"{_run_stem(path, kind)}.out", dbp.parent)
+        calc_id = _calc_for(conn, path.parent / f"{_run_stem(path, kind)}.out", dbp.parent)
         row = conn.execute("SELECT material_id FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone() \
             if calc_id else None
         if row is None:
@@ -1135,8 +1180,10 @@ def lineage_partners(path, kind: str, domain: str, db=None) -> List[Path]:
     parent (``prerequisite_calc_id``, else ``geometry_source_calc_id``, recorded or inferred), wherever its folder
     is: a BAND with a DOSS (``domain`` "electronic"), a phonon dispersion with a phonon DOS ("phonon"). The file is
     the one its stored arrays name, else ``<stem>.DOSS.DAT``/``<stem>.BAND.DAT``/``<stem>.f25`` beside the output;
-    only files that exist. ``db``: the database (None: the nearest beside or above ``path``; "none": no rule)."""
+    only files that exist and may be opened. ``db``: the database (None: the nearest beside or above ``path``;
+    "none": no rule)."""
     from mace.utils import db_build
+    from mace.utils.recorded_files import may_open
     path = Path(path)
     if isinstance(db, str) and db.lower() == "none":
         return []
@@ -1145,7 +1192,7 @@ def lineage_partners(path, kind: str, domain: str, db=None) -> List[Path]:
     if conn is None:
         return []
     try:
-        calc_id = db_build.calc_for_output(conn, path.parent / f"{_run_stem(path, kind)}.out", dbp.parent)
+        calc_id = _calc_for(conn, path.parent / f"{_run_stem(path, kind)}.out", dbp.parent)
         parent = _parent(conn, calc_id) if calc_id else None
         if parent is None:
             return []
@@ -1170,7 +1217,7 @@ def lineage_partners(path, kind: str, domain: str, db=None) -> List[Path]:
             names += [f"{o.stem}.{'DOSS' if other == 'dos' else 'BAND'}.DAT", f"{o.stem}.f25"]
             for name in dict.fromkeys(names):
                 c = o.parent / name
-                if c.is_file() and c not in out:
+                if c.is_file() and may_open(c) and c not in out:
                     out.append(c)
                     break
         return out
@@ -1198,7 +1245,7 @@ def stored_spectrum(path, db=None) -> Optional[np.ndarray]:
     try:
         if not has_table(conn):
             return None
-        calc_id = db_build.calc_for_output(conn, path.parent / f"{path.name[:-len(tail)]}.out", dbp.parent)
+        calc_id = _calc_for(conn, path.parent / f"{path.name[:-len(tail)]}.out", dbp.parent)
         got = load(conn, calc_id, name) if calc_id else None
         return got.values if got is not None and got.attrs.get("file") == path.name else None
     finally:
@@ -1215,7 +1262,7 @@ def _run_conn(out: Path, db):
     conn = db_build.open_ro(dbp) if dbp is not None else None
     if conn is None:
         return None, None
-    calc_id = db_build.calc_for_output(conn, out, dbp.parent) if has_table(conn) else None
+    calc_id = _calc_for(conn, out, dbp.parent) if has_table(conn) else None
     if calc_id is None:
         conn.close()
         return None, None

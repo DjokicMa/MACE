@@ -14,6 +14,7 @@ flags, one per task slot.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import pickle
 import signal
@@ -262,6 +263,16 @@ def _burn(ctx: Ctx, seconds: float = 1.0, **_):
     return {"pid": os.getpid(), "cpu": time.process_time()}
 
 
+def _recorded(ctx: Ctx, path: str = "", **_):
+    """Test hook: the text of a path a database names, when the rule lets it be read."""
+    from mace.utils.recorded_files import may_open
+    with contextlib.suppress(OSError):
+        if may_open(path):
+            with open(path, encoding="utf-8") as fh:
+                return fh.read()
+    return None
+
+
 class _TwoArgError(RuntimeError):
     """Test hook: an error class that cannot be rebuilt from its pickled args (two required arguments)."""
 
@@ -288,7 +299,8 @@ def _exit(ctx: Ctx, **_):
 JOBS: Dict[str, Callable] = {"sleep": _sleep, "probe": _probe, "freq.parse": _freq, "out.meta": _out_meta,
                              "out.track": _out_track, "properties.compute": _props_compute}
 if os.environ.get("MACE_GUI_TEST_HOOKS") == "1":
-    JOBS.update({"test.burn": _burn, "test.refuse": _refuse, "test.unpicklable": _unpicklable, "test.exit": _exit})
+    JOBS.update({"test.burn": _burn, "test.refuse": _refuse, "test.unpicklable": _unpicklable, "test.exit": _exit,
+                 "test.recorded": _recorded})
 # jobs that must never run twice: never resubmitted after a broken pool (all pure today)
 NOT_IDEMPOTENT: set = set()
 
@@ -297,8 +309,10 @@ def register(kind: str, fn: Callable) -> None:
     JOBS[kind] = fn
 
 
-def run(kind: str, payload: Dict[str, Any], slot: int):
-    """The function the pool executes: one job, its result or its exception."""
+def run(kind: str, payload: Dict[str, Any], slot: int, rule: Any = None):
+    """The function the pool executes: one job, its result or its exception. ``rule``: the request's rule of the paths
+    a database names (``recorded_files.rule``)."""
+    from mace.utils import recorded_files
     fn = JOBS.get(kind)
     if fn is None:
         if kind.startswith("builders."):
@@ -319,7 +333,8 @@ def run(kind: str, payload: Dict[str, Any], slot: int):
         _PIDS[slot] = os.getpid()
     ctx = Ctx(slot, (payload or {}).get("out"))
     try:
-        return fn(ctx, **(payload or {}))
+        with recorded_files.only(rule):
+            return fn(ctx, **(payload or {}))
     except JobCanceled:
         raise
     except Exception as exc:

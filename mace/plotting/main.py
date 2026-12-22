@@ -796,6 +796,8 @@ def _unknown_option(parser, unknown: List[str]) -> int:
 
 
 def _main(argv: Optional[List[str]] = None) -> int:
+    from mace.utils import recorded_files
+    recorded_files.from_environment()          # MACE GUI: a file a database names opens by the open folder's rule
     parser = create_parser()
 
     if argv is None:

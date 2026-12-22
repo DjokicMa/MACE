@@ -220,7 +220,11 @@ def _occupied_counts(path: Path, stored: Optional[Dict[str, Any]] = None) -> Opt
             return mass.occupied_counts(path)
         # a beta block is stored when the file has one (mace.database.arrays._band_entries)
         beta = bool(np.any(stored["Eb"]) or np.any(stored["Bb"]))
-        return mass.occupied_counts_of(path, [stored["B"], stored["Bb"]] if beta else [stored["B"]])
+        blocks = [stored["B"], stored["Bb"]] if beta else [stored["B"]]
+        n = stored.get("occupied_bands")
+        if n is not None and not mass.has_output(path):         # the run's output is gone too: the stored count
+            return mass.counts_of_bands(blocks, n)
+        return mass.occupied_counts_of(path, blocks)
     except Exception:   # boundary: the band plot never fails for its count (the old metal rule draws it)
         return None
 

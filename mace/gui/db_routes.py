@@ -30,8 +30,10 @@ calculation, 503 {busy} while the database is written.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -62,17 +64,49 @@ def _resolver(db: Path):
     return MaterialDatabase(str(db), auto_initialize=False)
 
 
+def _here(st, p: Optional[Path]):
+    """``(there, why)`` of a file the database names: whether it is there and may be opened, and why it may not
+    (``roots.recorded``; "" when it may). A refused file is never looked at: ``there`` is False either way."""
+    from .roots import recorded
+    if p is None:
+        return False, ""
+    r, why = recorded(st.root, p)
+    return r is not None and os.path.isfile(r), why
+
+
+def _data_file(out: Optional[Path], name) -> Optional[Path]:
+    """The data file ``name`` a stored array was read from, beside the output ``out``; None without an output, or for
+    a name that is not a plain file name (a folder, "..", an absolute path)."""
+    from mace.database.arrays import bare_name
+    return out.parent / name if out is not None and isinstance(name, str) and bare_name(name) == name else None
+
+
+#: the endings (any case) of the files a plot's reader opens beside the plot's own: the run's output, its decks and its
+#: data (BAND.DAT, DOSS.DAT, fort.25). A link of any other name (a scratch folder's, a wavefunction's) is never opened.
+READ_ENDINGS = (".out", ".d3", ".d12", ".dat", ".f25", ".25")
+
+
+def _may_read(st, path: Optional[Path]) -> bool:
+    """Whether a plot may be read from ``path``: a file (or nothing: it is gone) that passes ``roots.recorded``, as does
+    every link in its folder that a reader could open beside it (``READ_ENDINGS``)."""
+    from .roots import recorded
+    target = None if path is None else recorded(st.root, path)[0]
+    if target is None or (os.path.exists(target) and not os.path.isfile(target)):       # a pipe would never answer
+        return False
+    try:
+        with os.scandir(path.parent) as entries:
+            return all(recorded(st.root, e.path)[0] is not None for e in entries
+                       if e.is_symlink() and e.name.lower().endswith(READ_ENDINGS))
+    except OSError:                     # the folder is gone: there is nothing to read
+        return True
+
+
 def _served(st, db: Path, row: Dict[str, Any], key: str) -> Optional[str]:
     """A calculation's recorded file as a path in the served folder (``MaterialDatabase.resolve_path``; a moved
     project's old absolute path is found under the database's folder as the Inspector finds it), else None."""
     p = _resolver(db).resolve_path(row, key)
-    if p is not None and p.is_file():
-        try:
-            r = p.resolve()
-            if r == st.root or st.root in r.parents:
-                return st.rel(r)
-        except (OSError, RuntimeError):
-            pass
+    if p is not None and _here(st, p)[0]:
+        return st.rel(p)
     from .server import _db_file
     return _db_file(st, db, row.get(key), row.get("work_dir"))
 
@@ -366,6 +400,8 @@ def calc_doc(st, db: Path, calc_id: str) -> Dict[str, Any]:
     out_rel = _served(st, db, row, "output_file")
     in_rel = _served(st, db, row, "input_file")
     out_path = _resolver(db).resolve_path(row, "output_file")
+    in_why = "" if in_rel else _here(st, _resolver(db).resolve_path(row, "input_file"))[1]
+    out_why = "" if out_rel else _here(st, out_path)[1]
     from mace.database import arrays as A
     stored_files = {}
     classes = []
@@ -376,29 +412,31 @@ def calc_doc(st, db: Path, calc_id: str) -> Dict[str, Any]:
         cls = (A.NAMES.get(name) or ("other",))[0]
         if cls not in classes:
             classes.append(cls)
-        if fname:
+        if fname and isinstance(fname, str):
             stored_files.setdefault(fname, []).append(name)
     data_files = []
     seen = set()
     for f in files:
         seen.add(f["file_name"])
-        p = _resolver(db).resolve_path({"p": f["file_path"]}, "p")
-        data_files.append({"name": f["file_name"], "kind": f["file_type"], "present": bool(p and p.is_file()),
-                           "rel": _served(st, db, {"p": f["file_path"], "work_dir": row.get("work_dir")}, "p"),
+        here, why = _here(st, _resolver(db).resolve_path({"p": f["file_path"]}, "p"))
+        rel = _served(st, db, {"p": f["file_path"], "work_dir": row.get("work_dir")}, "p")
+        data_files.append({"name": f["file_name"], "kind": f["file_type"], "present": here, "rel": rel,
+                           "why": "" if rel else why,
                            "stored": stored_files.get(f["file_name"], []), "checksum": f.get("checksum")})
     for fname, names in stored_files.items():
         if fname in seen:
             continue
-        p = out_path.parent / fname if out_path is not None else None
-        here = p is not None and p.is_file()
-        data_files.append({"name": fname, "kind": "data", "present": here,
+        p = _data_file(out_path, fname)
+        here, why = _here(st, p)
+        data_files.append({"name": fname, "kind": "data", "present": here, "why": why,
                            "rel": _served(st, db, {"p": str(p)}, "p") if here else None, "stored": names,
                            "checksum": None})
     for key, kind in (("input_file", "input"), ("output_file", "output")):
         name = Path(str(row.get(key) or "")).name
         if name and name not in seen and name not in stored_files:
-            p = _resolver(db).resolve_path(row, key)
-            data_files.insert(0, {"name": name, "kind": kind, "present": bool(p and p.is_file()),
+            data_files.insert(0, {"name": name, "kind": kind,
+                                  "present": _here(st, _resolver(db).resolve_path(row, key))[0],
+                                  "why": in_why if kind == "input" else out_why,
                                   "rel": in_rel if kind == "input" else out_rel, "stored": [], "checksum": None})
     try:
         settings = json.loads(row.get("input_settings_json") or "null") if row.get("input_settings_json") else None
@@ -475,6 +513,10 @@ XFAC_TABLE_NOTE = "A powder pattern needs a 3D crystal; these are the stored str
 PHONON_HEADINGS = {"band": "Phonon bands", "dos": "Phonon DOS"}
 
 
+#: what a plot that could not be read says: never the reader's own error, which can quote the file
+UNREADABLE = "The {what} of this calculation cannot be drawn: MACE could not read its data."
+
+
 def plot_kinds(names) -> List[str]:
     """The plot kinds the stored arrays ``names`` can draw (``PLOT_ARRAYS``), in its order: a phonon run lists
     only the one of band and DOS it has."""
@@ -490,8 +532,9 @@ def plot_doc(st, db: Path, calc_id: str, kind: str, coop: Optional[str] = None) 
     its normal modes (``freq.read_modes``: the mode table)."""
     if kind not in PLOT_ARRAYS:
         raise ValueError(f"kind is one of {', '.join(PLOT_ARRAYS)}")
+    if coop and str(coop).upper() not in ("COOP", "COHP"):
+        raise ValueError("coop is COOP or COHP")
     from mace.database import arrays as A
-    from . import results
 
     def look(conn):
         row = conn.execute("SELECT c.output_file, c.work_dir, m.dimensionality FROM calculations c LEFT JOIN "
@@ -507,7 +550,32 @@ def plot_doc(st, db: Path, calc_id: str, kind: str, coop: Optional[str] = None) 
     out = _resolver(db).resolve_path(row, "output_file")
     if fname is None or out is None:
         raise FileNotFoundError(f"{calc_id}: no {PLOT_WHAT[kind]} is stored")
-    path = out.parent / fname
+    path, name = _data_file(out, fname), A.bare_name(fname)
+    readable = _may_read(st, path)
+    try:
+        if readable:
+            data = _drawn(db, calc_id, row, path, kind, array, coop)
+        else:
+            # not a file this server opens: the stored arrays, as when it is gone. The readers get a name under a
+            # file (the database), where nothing can be, so they have nothing to open.
+            nowhere = db / hashlib.sha256(calc_id.encode()).hexdigest()[:16] / name
+            with A.only(calc_id):
+                data = _drawn(db, calc_id, row, nowhere, kind, array, coop)
+    except (gui_db.DbBusy, sqlite3.Error):
+        raise
+    except FileNotFoundError:
+        raise FileNotFoundError(f"{calc_id}: no {PLOT_WHAT[kind]} is stored") from None
+    except Exception:       # boundary: a reader's error can quote the file's text, which is never sent
+        raise ValueError(UNREADABLE.format(what=PLOT_WHAT[kind])) from None
+    data["file"] = name
+    return data
+
+
+def _drawn(db: Path, calc_id: str, row: Dict[str, Any], path: Path, kind: str, array: Optional[str],
+           coop: Optional[str]) -> Dict[str, Any]:
+    """``plot_doc``'s data of the file ``path``, or of the stored arrays when it is not there."""
+    from mace.database import arrays as A
+    from . import results
     if kind == "transport":
         from mace.utils import transport_plot as TP
         data = results.transport_data(path, db=str(db))
@@ -545,7 +613,6 @@ def plot_doc(st, db: Path, calc_id: str, kind: str, coop: Optional[str] = None) 
         if phonon:
             data["heading"] = PHONON_HEADINGS[kind]
     data.setdefault("source", "file" if path.is_file() else "database")
-    data["file"] = fname
     return data
 
 

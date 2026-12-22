@@ -226,3 +226,36 @@ def test_bad_input_is_a_400_not_a_500(tmp_path):
     for bad in ("1e400", "-1e400", "inf", "nan"):
         with pytest.raises(ValueError, match="whole numbers"):
             V._plane_ints([bad, 0, 1])
+
+
+@pytest.mark.parametrize("name", ["absolute", "above", ".", ".."])
+def test_a_set_naming_a_run_elsewhere_is_not_read(tmp_path, name):
+    """The jobs of a manifest are names in its own folder: another folder's output is neither shown nor collected."""
+    root = tmp_path / "proj"
+    root.mkdir()
+    d = _set(root)
+    (tmp_path / "far.out").write_text(" ERROR **** FAR **** what the other file says\n")
+    man = json.loads((d / R.MANIFEST).read_text())
+    man["jobs"].append({"absolute": str(tmp_path / "far"), "above": "../../far"}.get(name, name))
+    (d / R.MANIFEST).write_text(json.dumps(man))
+    code, body = R.handle(_Handler(root), "GET", "phonopy/status", {"dir": [d.name]})
+    assert code == 400 and "what the other file says" not in json.dumps(body), body
+    with pytest.raises(R.PhonopyRouteError):
+        R.collect_argv(St(root), {"dir": d.name})
+
+
+def test_a_set_whose_output_is_a_link_out_of_the_folder_is_not_read(tmp_path):
+    """The server's rule for recorded paths follows a link: phonopy would open the file it leads to."""
+    from mace.utils import recorded_files
+    root = tmp_path / "proj"
+    root.mkdir()
+    d = _set(root)
+    job = json.loads((d / R.MANIFEST).read_text())["jobs"][0]
+    shutil.move(d / f"{job}.out", tmp_path / "far.out")
+    with recorded_files.only(recorded_files.InFolder(root)):
+        assert R.collect_argv(St(root), {"dir": d.name})
+        (d / f"{job}.out").symlink_to(tmp_path / "far.out")
+        code, body = R.handle(_Handler(root), "GET", "phonopy/status", {"dir": [d.name]})
+        assert code == 400 and "not in the open folder" in body["error"], body
+        with pytest.raises(R.PhonopyRouteError):
+            R.collect_argv(St(root), {"dir": d.name})

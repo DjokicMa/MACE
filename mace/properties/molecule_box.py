@@ -103,6 +103,9 @@ def molecule_in_output(path) -> Optional[bool]:
     """True: the structure of the output at ``path`` has vacuum along all three lattice vectors (a
     molecule in a periodic box); False: it has a periodic axis; None: unknown (no structure, no ASE).
     Cached by (real path, mtime, size)."""
+    from mace.utils.recorded_files import may_open
+    if not may_open(path):
+        return None
     try:
         st = os.stat(path)
         key = (os.path.realpath(path), st.st_mtime_ns, st.st_size)

@@ -122,8 +122,14 @@ def load_plan(folder: Union[str, Path], workflow_id: str) -> Optional[Dict[str, 
 # ------------------------------------------------------------------ database
 def database_of(folder: Union[str, Path], workflow_id: str, plan: Optional[Dict[str, Any]] = None
                 ) -> Optional[Path]:
-    """The database holding the workflow's calculations, or None."""
-    folder = Path(folder)
+    """The database holding the workflow's calculations, or None. A plan can name any file, and a link lead to one: MACE
+    GUI opens a database in its folder only (``recorded_files.may_open``), and one it does not open counts as gone."""
+    db = _database_of(Path(folder), workflow_id, plan)
+    from mace.utils.recorded_files import may_open
+    return db if db is not None and may_open(db) else None
+
+
+def _database_of(folder: Path, workflow_id: str, plan: Optional[Dict[str, Any]]) -> Optional[Path]:
     own = folder / f".mace_context_{workflow_id}" / "materials.db"
     if own.is_file():
         return own
@@ -332,8 +338,9 @@ def _tau_node(row_list: List[Dict[str, Any]], sq: Optional[List[Dict[str, Any]]]
     """A TAU step's node: its strained runs as one group (tau_step.py)."""
     from mace.workflow import tau_step
     work = next((Path(r["work_dir"]) for r in row_list if r.get("work_dir")), None)
-    manifest = tau_step.read_json(work / tau_step.MANIFEST) if work else None
-    summary = tau_step.read_json(work / tau_step.SUMMARY) if work else None
+    from mace.utils.recorded_files import may_open
+    manifest, summary = (tau_step.read_json(work / f) if work and may_open(work / f) else None
+                         for f in (tau_step.MANIFEST, tau_step.SUMMARY))
     names = {m["member"]: Path(m["deck"]).stem for m in (manifest or {}).get("members") or []}
     by: Dict[str, List[Dict[str, Any]]] = {}
     for r in row_list:
@@ -531,9 +538,10 @@ def plot_note(output, db=None) -> Optional[str]:
     reader of the mode viewer, the spectra and ``mace plotting`` (GUI and CLI). The flag is read from the hand-off
     record beside the output (``<job>.handoff/handoff.json``, ``codes.next.record_crystal``), which wins, else from
     the run's materials.db row (``db``, else the nearest beside or above it; "none": no database)."""
-    from mace.codes.parent_run import load_record
+    from mace.codes.parent_run import load_record, record_path
+    from mace.utils.recorded_files import may_open
     out = Path(output)
-    rec = load_record(out)
+    rec = load_record(out) if may_open(record_path(out)) else None
     flags = rec.get("flags") if rec is not None else None
     if not isinstance(flags, dict):
         from mace.database import arrays
@@ -1024,12 +1032,13 @@ def _ordering_text(e: Dict[str, Any], workflow_id: Optional[str]):
 def output_of(node: Dict[str, Any]) -> Optional[Path]:
     """The node's CRYSTAL output: the row's output_file, else the .out next
     to its input deck."""
+    from mace.utils.recorded_files import may_open
     for key, swap in (("output_file", False), ("input_file", True)):
         val = node.get(key)
         if not val:
             continue
         path = Path(val).with_suffix(".out") if swap else Path(val)
-        if path.is_file():
+        if path.is_file() and may_open(path):
             return path
     return None
 

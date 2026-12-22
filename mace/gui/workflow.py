@@ -20,6 +20,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from mace.utils import recorded_files
 from mace.workflow import status as wf_status
 from mace.workflow.control import WORKFLOW_ID_RE
 
@@ -322,7 +323,8 @@ class WorkflowWatcher:
         changed = []
         for folder in workflow_folders(root):
             for wid in sorted(wf_status.plan_files(folder)):
-                st = wf_status.workflow_status(folder, wid, squeue=sq, use_squeue=False)
+                with recorded_files.only(recorded_files.InFolder(root)):       # the poll's thread is no request's
+                    st = wf_status.workflow_status(folder, wid, squeue=sq, use_squeue=False)
                 if st is None:
                     continue
                 key = f"{_rel(root, folder) or ''}::{wid}"

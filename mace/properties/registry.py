@@ -560,7 +560,8 @@ def _load_ref(ref: RunRef, conn) -> RunRef:
         ref.properties = stored_values(conn, ref.calc_id)
         if ref.properties:
             return ref
-    if ref.output_file and Path(ref.output_file).is_file():
+    from mace.properties import reference
+    if ref.output_file and reference.may_read(ref.output_file) and Path(ref.output_file).is_file():
         import contextlib
         import io
         from mace.utils.property_extractor import CrystalPropertyExtractor

@@ -364,6 +364,21 @@ def _inside(path: Optional[str], folder: Path) -> bool:
         return False
 
 
+def files_may_open(calc: Dict) -> bool:
+    """Whether every file of the run that a recovery reads may be opened (``recorded_files.may_open``): always on the
+    command line; from MACE GUI those in the folder it has open, none hidden."""
+    from mace.utils.recorded_files import may_open
+    files = [Path(calc[k]) for k in ('work_dir', 'input_file', 'output_file', 'job_script') if calc.get(k)]
+    if calc.get('input_file'):
+        files += [Path(calc['input_file']).with_suffix(s) for s in ('.out', '.sh')]
+    return all(may_open(f) for f in files)
+
+
+#: what a recovery started by MACE GUI says of a run it leaves out
+LEFT_OUT = ("Left out: {ids}: a file it records is outside the folder MACE has open, or hidden. "
+            "To recover it, run mace recover --calc-id in a terminal.")
+
+
 def _shown(path) -> str:
     """A path as the user reads it: relative to the working folder when it lies in it (the shell's spelling of
     the folder or the resolved one), else as stored."""
@@ -468,7 +483,8 @@ class Planner:
             folder = Path(self.args.dir).expanduser()
             rows = [r for r in rows if _inside(r.get('work_dir') or (
                 str(Path(r['input_file']).parent) if r.get('input_file') else None), folder)]
-        return rows
+        self.left_out = [r['calc_id'] for r in rows if not files_may_open(r)]
+        return [r for r in rows if r['calc_id'] not in self.left_out]
 
     def classify(self, calc: Dict) -> Tuple[str, str]:
         """The error as the queue manager's handle_failed_calculation decides
@@ -926,6 +942,8 @@ JSON_NEEDS_ANSWER = ("--json asks no questions: add --yes (apply the fixes and r
 
 
 def run_recover(args) -> int:
+    from mace.utils import recorded_files
+    recorded_files.from_environment()
     json_mode = bool(getattr(args, 'json', False))
     if json_mode and not args.yes and not args.dry_run:
         # the y/N question would vanish into the JSON (the command looks hung)
@@ -972,7 +990,7 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
         from mace.submission import site as site_mod
         print(("squeue is not available" if site_mod.slurm_in_use() else "the scheduler's job list cannot be read")
               + ": the queue is checked again (and the database) before each resubmission")
-    entries, calcs = [], {}
+    entries, calcs, left_out = [], {}, []
     unreadable = 0
     for db in dbs:
         try:
@@ -987,6 +1005,7 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
             print(f"Cannot open {db} for writing ({why}); nothing to recover there.")
             payload.setdefault('unreadable', []).append({'db': str(db), 'why': why})
             continue
+        left_out += planner.left_out
         for calc in rows_:
             e = planner.plan(calc, queue)
             if errors and e['error_type'] not in errors and e['error_class'] not in errors:
@@ -1005,6 +1024,8 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
                 if not e['preview'].get('ok'):
                     e['state'], e['why'] = 'no_fix', no_fix_why(e['preview'])
     print(render_table(entries))
+    if left_out:
+        print(LEFT_OUT.format(ids=", ".join(left_out)))
     if not entries:
         return (1 if unreadable else 0), payload
     print(render_summary(entries))

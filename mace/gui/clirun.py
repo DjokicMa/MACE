@@ -61,6 +61,15 @@ def cli_env() -> Dict[str, str]:
     return env
 
 
+def folder_env(root, env: Optional[Dict[str, str]] = None, copy=None) -> Dict[str, str]:
+    """``env`` (default ``cli_env()``) with the open folder, for a command that reads paths a database names: it opens
+    none outside that folder or hidden (``mace.utils.recorded_files``). ``copy``: a preview's private copy of the folder,
+    where the command runs. ``tests/gui/test_recorded_paths_every_route_api.py`` calls every route and sees each file
+    that a command opens."""
+    from mace.utils.recorded_files import ROOT_ENV
+    return {**(cli_env() if env is None else env), ROOT_ENV: str(root) if copy is None else f"{root}\n{copy}"}
+
+
 def _niced(argv: List[str]) -> List[str]:
     """argv run at nice 10 (or this server's own niceness, if that is lower
     priority already): through nice(1), not a preexec function, which is not

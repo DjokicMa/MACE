@@ -186,13 +186,14 @@ def index(folder, db_path: Optional[Path] = None, use_sacct: bool = True,
     db_path = db_path or (folder / "materials.db")
     jobs_by_out = {}
     if db_path and Path(db_path).is_file():
+        from mace.utils.recorded_files import may_open
         for r in _db_records(Path(db_path)):
             if r.get("output_file"):
                 p = Path(r["output_file"])
                 if not p.is_absolute() and r.get("work_dir"):
                     p = Path(r["work_dir"]) / p
                 jobs_by_out[str(p.resolve())] = r.get("job_id")
-                if p.is_file() and p not in outs and len(outs) < max_files:
+                if p.is_file() and may_open(p) and p not in outs and len(outs) < max_files:
                     outs.append(p)
     records, new = [], {}
     for out in outs:

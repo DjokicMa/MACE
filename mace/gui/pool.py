@@ -36,6 +36,7 @@ from multiprocessing import context, popen_spawn_posix, spawn
 from typing import Any, Callable, Dict, List, Optional
 
 from . import childenv, pool_worker, resources
+from mace.utils import recorded_files
 
 IDLE_S = 60.0
 MANAGER_JOIN_S = 5.0     # a kill waits at most this long for the executors' manager threads (_join_managers)
@@ -266,7 +267,7 @@ class Pool:
                 self.slot_pids[slot] = 0
             with no_hangup():       # 3.12 starts workers (and the manager thread) here
                 try:
-                    fut = ex.submit(pool_worker.run, kind, payload, slot)
+                    fut = ex.submit(pool_worker.run, kind, payload, slot, recorded_files.rule())
                 except BaseException:
                     with self.lock:
                         self.busy -= 1

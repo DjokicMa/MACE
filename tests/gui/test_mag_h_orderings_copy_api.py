@@ -6,6 +6,7 @@ outside the served folder or hidden, a destination that exists and is not empty,
 A run the rule leaves out comes back as its line in the answer.
 """
 import filecmp
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -107,3 +108,30 @@ def test_a_file_that_is_not_a_database_is_refused(served):
     st, _, got = _copy(base, path="notadb/materials.db", id="NiO", dest="nodb", rule="lowest")
     assert st == 400 and "is not a MACE materials database" in str(got), got
     assert not (root / "nodb").exists()
+
+
+def test_a_study_cannot_have_a_file_outside_the_folder_copied(served):
+    """A study file that names a "magnetic CIF" outside the served folder, hidden, or a link that leads out: nothing of
+    it lands in the copy, and the line says so."""
+    root, base, tmp = served
+    study = root / "x" / R.QE_NIO / "magnetic_orderings.json"
+    was = study.read_text(encoding="utf-8")
+    (tmp / "secret.txt").write_text("DUMMYsecret\n", encoding="utf-8")
+    (root / ".hid").mkdir()
+    (root / ".hid" / "secret.txt").write_text("DUMMYsecret\n", encoding="utf-8")
+    link = study.parent / "link.mcif"
+    link.symlink_to(tmp / "secret.txt")
+    try:
+        for i, named in enumerate((tmp / "secret.txt", root / ".hid" / "secret.txt", "link.mcif")):
+            doc = json.loads(was)
+            for o in doc["orderings"]:
+                if o.get("structure"):
+                    o["structure"] = str(named)
+            study.write_text(json.dumps(doc), encoding="utf-8")
+            st, _, got = _copy(base, path=XDB, id="NiO", dest=f"stolen{i}", rule="all")
+            assert st == 200 and got["written"] == {}, got
+            assert any("its magnetic CIF is outside the open folder or hidden: not copied" in x for x in got["lines"])
+            assert not (root / f"stolen{i}").exists()
+    finally:
+        study.write_text(was, encoding="utf-8")
+        link.unlink()

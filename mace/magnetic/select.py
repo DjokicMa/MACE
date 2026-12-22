@@ -62,13 +62,14 @@ def _study_file(inp: Path) -> Optional[Path]:
     found = study.find(inp)
     if found is None:
         return None
-    if up.is_file() and json.loads(up.read_text(encoding="utf-8")).get("study") == found[0].get("study"):
+    from mace.utils.recorded_files import may_open
+    if up.is_file() and may_open(up) and json.loads(up.read_text(encoding="utf-8")).get("study") == found[0].get("study"):
         return up
     pointer = inp.parent / study.POINTER_FILE
     if pointer.is_file():
         entry = (json.loads(pointer.read_text(encoding="utf-8")).get("inputs") or {})
         entry = entry.get(inp.name) or entry.get("*") or {}
-        if entry.get("study_file") and (inp.parent / entry["study_file"]).is_file():
+        if entry.get("study_file") and (inp.parent / entry["study_file"]).is_file() and may_open(inp.parent / entry["study_file"]):
             return (inp.parent / entry["study_file"]).resolve()
     return None
 
@@ -120,6 +121,7 @@ def copy(conn, materials: Sequence[str], rule: str, dest: Any, *, sequence: Opti
     closing lines, in order. SelectError for a ``dest`` that is not empty; ValueError for a rule that is not one."""
     from mace.magnetic import study
     from mace.properties import rows
+    from mace.utils.recorded_files import may_open
     dest = Path(dest)
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
         raise SelectError(NOT_EMPTY.format(dest=dest))
@@ -159,6 +161,9 @@ def copy(conn, materials: Sequence[str], rule: str, dest: Any, *, sequence: Opti
                 continue
             if entry is None or not entry.get("structure"):
                 lines.append(f"{mid}: {x['label']}: its study lists no magnetic CIF for {x['ordering']}: not copied")
+                continue
+            if not may_open(sf.parent / entry["structure"]):
+                lines.append(f"{mid}: {x['label']}: its magnetic CIF is outside the open folder or hidden: not copied")
                 continue
             items.append((x, sf, data, entry))
         if not items:

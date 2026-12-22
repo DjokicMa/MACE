@@ -255,8 +255,9 @@ def _same_digest(out: Path, digest: Any) -> bool:
     if not digest:
         return True
     from mace.core.trajectory import sha256_file
+    from mace.properties.reference import may_compare
     try:
-        return sha256_file(out) == digest
+        return not may_compare(out) or sha256_file(out) == digest
     except OSError:
         return True
 
@@ -272,7 +273,8 @@ def usable(record: Any, base: Path, conn, *, exclude: Optional[str] = None, chil
     if parent is None:
         return False
     out = _output_of(parent, base)
-    if not out.is_file():
+    from mace.properties.reference import may_compare
+    if not out.is_file() or not may_compare(out):
         return False
     digest = parent.get("sha256")
     if not digest:

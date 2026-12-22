@@ -189,6 +189,21 @@ def supercell_multiple(text: str, dim: Optional[int]) -> int:
     return n if n >= 1 and abs(abs(det) - n) < 1e-6 else 1
 
 
+#: an extraction MACE GUI started: whether a database's reference run may be read (``recorded_files.InFolder``)
+RULE: Optional[Callable[[object], bool]] = None
+
+
+def may_compare(path) -> bool:
+    """Whether a file of a database's other run may be opened: a reference's, or one a run is compared with."""
+    from mace.utils.recorded_files import may_open
+    return (RULE or may_open)(path)
+
+
+def may_read(output_file) -> bool:
+    """Whether a reference run's output, and the deck beside it, may be opened."""
+    return may_compare(output_file) and may_compare(Path(output_file).with_suffix(".d12"))
+
+
 # ------------------------------------------------------------------ a run taking part
 class Part:
     """One run of a reference energy: the run itself (``of_run``) or a
@@ -200,6 +215,8 @@ class Part:
                  dim: Optional[int] = None, calc_type: Optional[str] = None, code: Optional[str] = None):
         self.label, self.props, self.role = label, props or {}, role
         self._code = code
+        if output_file is not None and via != "the run" and not may_read(output_file):   # (its functional, basis set)
+            output_file = None
         self.calc_id, self.material_id, self.output_file = calc_id, material_id, output_file
         self.weight, self.via, self._text, self._dim = weight, via, text, dim
         self.calc_type = calc_type or self.props.get("calculation_type")

@@ -1642,6 +1642,9 @@ def main(argv=None) -> int:
 
 
 def _main(argv, started) -> int:
+    # started by MACE GUI: the folder it has open; no program run here inherits the variable
+    from mace.utils import recorded_files
+    folder_rule = recorded_files.of_environment()
     given = list(sys.argv[1:] if argv is None else argv)
     if any(a in ("--array", "--max-running") or a.startswith(("--array=", "--max-running="))
            for a in given):
@@ -1727,6 +1730,11 @@ def _main(argv, started) -> int:
         # records to its database and let a completion progress the workflow.
         for key in WORKFLOW_ENV:
             os.environ.pop(key, None)
+        if folder_rule is not None:
+            # a reference energy reads the database's reference runs in that folder only, as an extraction does (the
+            # run itself is asked for)
+            from mace.properties import reference
+            reference.RULE = folder_rule
         try:
             tracker = Tracker(host)
         except Exception as exc:

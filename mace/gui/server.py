@@ -84,6 +84,7 @@ from . import jobs as gui_jobs
 from . import submit_routes
 from . import folderprefs as gui_folderprefs
 from mace.utils import folder_settings as _folder_settings
+from mace.utils import recorded_files
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE_PREFIX = "mace_gui_"  # + port: browsers share cookies across ports
@@ -1034,15 +1035,18 @@ class GuiHandler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
-        self._dispatch("GET")
+        self.state.snapshot()          # one served folder for the whole request, and for its rule
+        with recorded_files.only(recorded_files.InFolder(self.state.root)):
+            self._dispatch("GET")
 
     def do_POST(self):
-        self._dispatch("POST")
+        self.state.snapshot()          # one served folder for the whole request, and for its rule
+        with recorded_files.only(recorded_files.InFolder(self.state.root)):
+            self._dispatch("POST")
 
     def _dispatch(self, method: str):
         self._t0 = time.perf_counter()
         self._body_read = False        # a reply before the body was read closes the connection (_send)
-        self.state.snapshot()          # one served folder for the whole request
         try:
             if not self._host_ok():
                 return self._send(421, b"Misdirected request: unexpected Host header\n",
@@ -2266,7 +2270,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                     return self._json(compute.GATE.stats())
                 if route == "test/task":
                     # a slow job in the pool (or inline in the dispatcher thread), with progress
-                    payload = {k: body[k] for k in ("seconds", "steps", "fail") if k in body}
+                    payload = {k: body[k] for k in ("seconds", "steps", "fail", "path") if k in body}
                     t = st.tasks.submit("test", str(body.get("title") or "Test task"), str(body.get("job") or "sleep"),
                                         payload, client=self.headers.get("X-Mace-Client"))
                     return gui_tasks.answer(self, st.tasks, t, float(body.get("wait", gui_tasks.WAIT_S)))
@@ -4391,12 +4395,10 @@ def _db_file(st, db_path: Path, name, work_dir) -> Optional[str]:
     if not name:
         return None
     from mace.utils.db_build import file_candidates
+    from .roots import recorded
     for c in file_candidates(name, db_path.parent, work_dir):
-        try:
-            r = c.resolve()
-        except (OSError, RuntimeError):
-            continue
-        if (r == st.root or st.root in r.parents) and r.is_file():
+        r, _why = recorded(st.root, c)              # a hidden or credential file is not named either
+        if r is not None and os.path.isfile(r):
             return st.rel(r)
     return None
 

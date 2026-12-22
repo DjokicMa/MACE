@@ -557,6 +557,9 @@ def _write_atomic(path: Path, text: str) -> None:
 
 
 def _read_json(path: Path, schema: str) -> Optional[Dict[str, Any]]:
+    from mace.utils.recorded_files import may_open
+    if not may_open(path):
+        return None
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, UnicodeDecodeError):
@@ -962,7 +965,9 @@ def rebase_pointer(stage: Any, dest: Any) -> None:
     same file. Nothing when ``stage`` has no pointer; a pointer that cannot be read is left as it is."""
     stage, dest = Path(os.path.abspath(stage)), Path(os.path.abspath(dest))
     path = stage / POINTER_FILE
-    data = _read_json(path, POINTER_SCHEMA) if path.is_file() else None
+    from mace.utils.recorded_files import only
+    with only(None):                    # MACE's own private folder, which is hidden: no path a file names
+        data = _read_json(path, POINTER_SCHEMA) if path.is_file() else None
     if data is None:
         return
     changed = False

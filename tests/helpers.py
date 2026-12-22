@@ -110,3 +110,14 @@ def crystal_out(*, scf_energy_au: float = -76.194112686625, scf_cycles: int = 6,
     if terminated:
         lines.append(" EEEEEEEEEE TERMINATION  DATE 21 12 2023 TIME 15:02:22.0")
     return "\n".join(lines) + "\n"
+
+
+def copy_database(src, dst):
+    """A copy of the SQLite database ``src`` as ``dst`` by SQLite's own backup: with what its write-ahead log holds, and
+    also over a database that a server has open (a file copy over one leaves its old log beside the new file, and the
+    next connection finds a "malformed" image)."""
+    import sqlite3
+    with sqlite3.connect(src, timeout=60) as a, sqlite3.connect(dst, timeout=60) as b:
+        a.backup(b)
+    a.close()
+    b.close()

@@ -38,7 +38,7 @@ from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 __all__ = ["Join", "Proof", "NotCompared", "material_for", "same_material", "same_structure", "geometry",
            "GIVEN_MAX", "FULL_MAX", "TRIALS_MAX", "FULL_RUN_MAX", "TRIALS_RUN_MAX", "COMPARE_RUN_MAX",
-           "NOTE_DIFFERS", "NOTE_DIFFERS_SAME", "NOTE_DIFFERS_PLACED", "NOTE_NOT_COMPARED", "NOTE_NOT_COMPARED_WHY",
+           "NOTE_DIFFERS", "NOTE_DIFFERS_SAME", "NOTE_DIFFERS_PLACED", "NOTE_NOT_COMPARED", "NOTE_NOT_COMPARED_WHY", "NOTE_NOT_OPENED",
            "WHY_DIFFERS", "WHY_NOT_COMPARED", "WHY_NOT_READ", "note_differs", "note_not_compared",
            "not_compared_reason", "not_compared_of"]
 
@@ -77,6 +77,10 @@ NOTE_DIFFERS_PLACED = ("Note: {path} is not the structure of the material {name}
 NOTE_NOT_COMPARED = "Note: {path} could not be compared with the material {name}: recorded as {new}"
 # ... when the comparison stopped at a count: why (``not_compared_reason``)
 NOTE_NOT_COMPARED_WHY = "Note: {path} could not be compared with the material {name} ({reason}): recorded as {new}"
+# ... when MACE GUI asked and the material's runs lie where it opens no recorded file (reference.may_compare)
+NOTE_NOT_OPENED = ("Note: {path} could not be compared with the material {name}, whose runs lie outside the folder that "
+                   "MACE has open: recorded as {new} (to keep one material, add a run with mace in a terminal, or open "
+                   "the folder that holds all runs first)")
 # same_material's why_not
 WHY_DIFFERS = "the structures differ and neither run continues the other"
 WHY_NOT_COMPARED = "the structures could not be compared: {reason}"
@@ -141,6 +145,11 @@ def not_compared_of(proof: Proof) -> Optional[str]:
     head = WHY_NOT_COMPARED.split("{reason}")[0]
     why = proof.why_not or ""
     return why[len(head):] if why.startswith(head) else None
+
+
+def note_not_opened(path, name: str, new: str) -> str:
+    """The note for a run not joined because MACE GUI opens none of the material's files (``_Material.not_opened``)."""
+    return NOTE_NOT_OPENED.format(path=path, name=name, new=new)
 
 
 def note_not_compared(path, name: str, new: str, clock=None) -> str:
@@ -586,8 +595,11 @@ def _sha256(path) -> Optional[str]:
 
 
 def _resolve(db, path) -> Optional[str]:
+    """A recorded file's path; None for one that MACE GUI does not open (``reference.may_compare``): it counts as gone."""
     from mace.database.populate_completed_jobs import _recorded_path
-    return _recorded_path(db, path)
+    from mace.properties.reference import may_compare
+    found = _recorded_path(db, path)
+    return found if found and may_compare(found) else None
 
 
 class _Material:
@@ -611,6 +623,12 @@ class _Material:
         self.calcs = [c for c in self.calcs if c["calc_id"] not in skip]
         if not isinstance(self.metadata, dict):
             self.metadata = {}
+
+    def not_opened(self) -> bool:
+        """A file of the material is one that MACE GUI does not open."""
+        from mace.database.populate_completed_jobs import _recorded_path
+        return any(p and _resolve(self.db, p) is None and _recorded_path(self.db, p)
+                   for p in [self.source, *(c.get(k) for c in self.calcs for k in ("input_file", "output_file"))])
 
     def recorded_inputs(self) -> List[Optional[str]]:
         return [self.source] + [c.get("input_file") for c in self.calcs]
@@ -1032,7 +1050,9 @@ def _join(db, name: str, input_path, *, output_path=None, parent=None, material=
     mine = start()
     first = asked[0]
     theirs = next(first.ends(), None) or next(first.others(), None)
-    if mine is None or theirs is None or clock.timed_out:
+    if theirs is None and first.not_opened():
+        line = note_not_opened(input_path, first.id, new)
+    elif mine is None or theirs is None or clock.timed_out:
         line = note_not_compared(input_path, first.id, new, clock)
     else:
         line = note_differs(input_path, first.id, theirs, mine, new)

@@ -564,7 +564,7 @@ export function createCalc(host, H) {
   }
   function files() {
     return `<table class="an-table dbc-files" aria-label="Files"><thead><tr><th>File</th><th>Kind</th><th>Here</th><th>In the database</th><th></th></tr></thead><tbody>${doc.files.map((f) =>
-      `<tr><td>${esc(f.name)}</td><td>${esc(fileKind(f.kind))}</td><td>${f.present ? "present" : `<span class="muted">missing</span>`}</td><td>${f.stored.length ? esc(f.stored.join(", ")) : "—"}</td>
+      `<tr><td>${esc(f.name)}</td><td>${esc(fileKind(f.kind))}</td><td>${f.present ? "present" : `<span class="muted">${f.why ? `not opened: ${esc(f.why)}` : "missing"}</span>`}</td><td>${f.stored.length ? esc(f.stored.join(", ")) : "—"}</td>
       <td>${f.rel ? `<button class="link-btn" data-open="${esc(f.rel)}">Open</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
   }
   root.addEventListener("click", (e) => {
