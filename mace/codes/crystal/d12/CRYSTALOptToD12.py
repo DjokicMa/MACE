@@ -1806,26 +1806,10 @@ def _write_d12_file(output_file, geometry_data, settings, external_basis_data=No
         elif settings["calculation_type"] == "FREQ":
             # Check if this is ANHARM or FREQCALC
             if settings.get("freq_mode") == "ANHARM":
-                # For ANHARM: Goes outside geometry block
-                # First close the geometry section
-                f.write("END\n")
-                # Then write ANHARM section
-                anharm_settings = settings.get("anharm_settings", {})
-                # Convert format from UI to d12creation
-                converted_anharm = {
-                    "atom_label": anharm_settings.get("h_atom", 1),
-                    "keepsymm": anharm_settings.get("keep_symmetry", False),
-                    "points": 26 if anharm_settings.get("points26", False) else 7
-                }
-                # Handle isotopes format conversion
-                if "isotopes" in anharm_settings:
-                    isotope_dict = {}
-                    for atom_label, mass in anharm_settings["isotopes"]:
-                        isotope_dict[atom_label] = mass
-                    converted_anharm["isotopes"] = isotope_dict
-                    
-                from .d12_calc_freq import write_anharm_section
-                write_anharm_section(f, converted_anharm)
+                # ANHARM follows directly after the coordinates, as FREQCALC does: it is a
+                # geometry input keyword (manual p. 40), refused after the geometry's END
+                from .d12_calc_freq import write_frequency_calculation
+                write_frequency_calculation(f, settings)
             else:
                 # For FREQCALC: FREQCALC follows directly after coordinates, no END needed
                 # Determine crystal system from space group

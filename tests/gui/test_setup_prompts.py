@@ -204,7 +204,7 @@ def _flows():
     more += [
         ("cif2d12", "FREQ", {**fq, "freq_template": "IR spectrum", "q:Customize spectral range?": "y"}),
         ("cif2d12", "FREQ", {**fq, "freq_template": "Thermodynamic properties", "q:Customize temperature range?": "y"}),
-        # the band path's crystal system and template ("Select template (1-3)" is not the FREQ template menu)
+        # the band path's crystal system and template ("Select template (0-3)" is not the FREQ template menu)
         ("cif2d12", "FREQ", {**fq, "freq_template": "Phonon band structure", "q:Customize supercell size?": "y",
                              "q:Select method (1-4) [1]": "2"}),
         ("cif2d12", "FREQ", {**fq, "freq_template": "Phonon band structure", "q:Select format (1-4) [1]": "2",
@@ -533,6 +533,43 @@ def test_setup_ppan_is_a_row_in_both_d12_modes(staged):
     r = S.ask(st, work, S.survey_rules("opt2d12"), "ppan_survey")
     q = next(S.Question(x) for x in r["questions"] if f.re.search(x["question"]))
     assert S._value_label(f, q, None) == (False, "No")
+
+
+# ------------------------------------------------------------ the phonon band path's template
+@pytest.mark.parametrize("mode", ["cif2d12", "opt2d12"])
+def test_the_phonon_template_rows(staged, mode):
+    """Silicon (face-centered): the two rows left alone are the automatic path; another lattice's template keeps
+    its path and is a warning in Setup's Problems, once."""
+    pytest.importorskip("ase")
+    st, work = staged(mode, "FREQ")
+    base = {"freq_template": "Phonon band structure", "phonon_band_path": "Template selection"}
+    if mode == "cif2d12":
+        base["calc_type"] = "FREQ"
+
+    def run(**more):
+        answers = {**base, **more}
+        r = S.ask(st, work, S.answer_rules(mode, answers), "ptpl_" + mode + str(len(more)) + str("Simple" in str(more)))
+        assert r["error"] is None and r["deck"], r["error"] or r["log"][-2000:]
+        lines = r["deck"].splitlines()
+        said = [p["message"] for p in S.problems_from(r["log"]) if "phonon band path is the template" in p["message"]]
+        return lines[lines.index("BANDS"):lines.index("ENDFREQ")], said, r
+
+    fcc = ["BANDS", "16 100", "4", "8 0 8 0 0 0", "0 0 0 8 8 8", "8 8 8 8 4 12", "8 4 12 0 0 0"]
+    records, said, r = run()
+    assert (records, said) == (fcc, [])
+    rows = {x["id"]: x for x in S.build_form(mode, "FREQ", r["questions"], r["questions"],
+                                             S.loads_ordered(r["json_text"]), S.loads_ordered(r["json_text"]),
+                                             base, {}, S.schema())}
+    row = rows["phonon_crystal_system"]
+    assert [o["num"] for o in row["options"]] == list("0123456")
+    assert row["options"][0]["head"].startswith("Automatic path") and row["options"][6]["head"] == "Triclinic"
+    records, said, r = run(phonon_crystal_system="Cubic")
+    assert (records, said) == (fcc, [])
+    records, said, r = run(phonon_crystal_system="Cubic", phonon_path_template="Face-centered cubic (fcc)")
+    assert (records, said) == (fcc, [])
+    records, said, r = run(phonon_crystal_system="Cubic", phonon_path_template="Simple cubic (sc)")
+    assert records[3:] == ["8 8 0 0 0 0", "0 0 0 8 8 8", "8 8 8 0 8 0", "0 8 0 0 0 0"]
+    assert len(said) == 1 and "this structure's lattice is face-centered cubic (fcc) (space group " in said[0]
 
 
 # ------------------------------------------------------------ UX-CRY: the Method type row and the Functional groups

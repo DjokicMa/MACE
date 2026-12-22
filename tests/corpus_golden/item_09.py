@@ -140,7 +140,7 @@ def _flows():
     more += [
         ("cif2d12", "FREQ", {**fq, "freq_template": "IR spectrum", "q:Customize spectral range?": "y"}),
         ("cif2d12", "FREQ", {**fq, "freq_template": "Thermodynamic properties", "q:Customize temperature range?": "y"}),
-        # the band path's crystal system and template ("Select template (1-3)" is not the FREQ template menu)
+        # the band path's crystal system and template ("Select template (0-3)" is not the FREQ template menu)
         ("cif2d12", "FREQ", {**fq, "freq_template": "Phonon band structure", "q:Customize supercell size?": "y",
                              "q:Select method (1-4) [1]": "2"}),
         ("cif2d12", "FREQ", {**fq, "freq_template": "Phonon band structure", "q:Select format (1-4) [1]": "2",

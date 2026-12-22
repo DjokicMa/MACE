@@ -3322,10 +3322,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
                     
                     # CPHF settings if selected
                     if config["frequency_settings"]["ir_method"] == "CPHF":
-                        config["frequency_settings"]["cphf_max_iter"] = self.get_safe_integer_input(
-                            "  CPHF max iterations [30]: ", 30)
-                        config["frequency_settings"]["cphf_tolerance"] = self.get_safe_integer_input(
-                            "  CPHF convergence (10^-x) [6]: ", 6)
+                        self._ask_cphf(config["frequency_settings"])
                     
                     # Ask about minimal IR
                     ui.info("\n  Spectrum plot generation:")
@@ -3352,10 +3349,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
                     ui.info("        CPHF will be used (required for Raman)")
                     
                     # CPHF settings
-                    config["frequency_settings"]["cphf_max_iter"] = self.get_safe_integer_input(
-                        "\n  CPHF max iterations [30]: ", 30)
-                    config["frequency_settings"]["cphf_tolerance"] = self.get_safe_integer_input(
-                        "  CPHF convergence (10^-x) [6]: ", 6)
+                    self._ask_cphf(config["frequency_settings"])
                     
                     # Ask about minimal Raman
                     ui.info("\n  Spectrum plot generation:")
@@ -3382,10 +3376,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
                     ui.info("        CPHF will be used (required for Raman)")
                     
                     # CPHF settings
-                    config["frequency_settings"]["cphf_max_iter"] = self.get_safe_integer_input(
-                        "\n  CPHF max iterations [30]: ", 30)
-                    config["frequency_settings"]["cphf_tolerance"] = self.get_safe_integer_input(
-                        "  CPHF convergence (10^-x) [6]: ", 6)
+                    self._ask_cphf(config["frequency_settings"])
                     
                     # Ask about minimal options
                     ui.info("\n  Spectrum plot generation options:")
@@ -3480,23 +3471,6 @@ class WorkflowPlanner(PlannerResourcesMixin):
                 config["frequency_settings"]["intensities"] = False
                 config["frequency_settings"]["raman"] = False
 
-            # Vibrational mode calculation selection
-            if config["frequency_settings"].get("mode") == "GAMMA":
-                ui.info("\n  Vibrational mode calculation:")
-                ui.info("    1. IRRAMAN - Both IR and Raman modes (default)")
-                ui.info("    2. IR - Only IR active modes")
-                ui.info("    3. RAMAN - Only Raman active modes")
-                ui.info("    4. ALL - All vibrational modes")
-                mode_choice = input("  Select mode type [1]: ").strip() or "1"
-                mode_map = {"1": "IRRAMAN", "2": "IR", "3": "RAMAN", "4": "ALL"}
-                config["frequency_settings"]["mode_selection"] = mode_map.get(mode_choice, "IRRAMAN")
-
-                if mode_choice != "1":
-                    mode_name = mode_map[mode_choice]
-                    ui.ok(f"  Mode selection: {mode_name}")
-                else:
-                    ui.ok("  Using default mode (IRRAMAN)")
-
             # Anharmonic calculations
             calc_anharm = (
                 input("\n  Include anharmonic corrections? [y/N]: ").strip().lower()
@@ -3529,6 +3503,10 @@ class WorkflowPlanner(PlannerResourcesMixin):
                 config["frequency_settings"]["temperatures"] = self.get_safe_float_list_input(
                     "\n  Temperatures (K) space-separated [298.15]: ", [298.15]
                 )
+                from mace.codes.crystal.d12.d12_calc_freq import planner_temperatures
+                note = planner_temperatures(config["frequency_settings"]["temperatures"])[1]
+                if note:
+                    ui.info(f"  Note: {note}")
 
             # No tolerances in the plan: opt2d12's FREQ default applies
             ui.info(f"\n  SCF tolerances: opt2d12's FREQ default ({describe_scf_preset(FREQ_SCF_LEVEL)},")
@@ -4910,6 +4888,16 @@ class WorkflowPlanner(PlannerResourcesMixin):
         return {"energy_resolution": "points",
                 "n_points": self.get_safe_integer_input("  Number of energy points [1000]: ", 1000, min_val=2,
                                                         max_val=C.DOSS_MAX_NPTS)}
+
+    def _ask_cphf(self, freq):
+        """The two CPHF questions; a typed answer is written (cphf_settings), Enter keeps CRYSTAL's own."""
+        from mace.codes.crystal.d12.d12_calc_freq import (CPHF_MAXCYCLE_DEFAULT, CPHF_TOLALPHA_DEFAULT,
+                                                             cphf_answers)
+        cphf = cphf_answers(
+            self.get_safe_integer_input(f"\n  CPHF max iterations [{CPHF_MAXCYCLE_DEFAULT}]: ", 0),
+            self.get_safe_integer_input(f"  CPHF convergence (10^-x) [{CPHF_TOLALPHA_DEFAULT}]: ", 0))
+        if cphf:
+            freq["cphf_settings"] = cphf
 
     def get_safe_integer_input(
         self, prompt: str, default: int, min_val: int = 1, max_val: int = None

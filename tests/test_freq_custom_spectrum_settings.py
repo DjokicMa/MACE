@@ -109,17 +109,17 @@ def test_custom_raman_answers_become_ramspec_and_ramanexp(answers):
     # Gaussian is VOIGT 0 for the pseudo-Voigt Raman line shape; DAMPFAC is its FWHM
     assert _block(lines, "RAMSPEC") == ["RAMSPEC", "RANGE", "100.0 3000.0", "VOIGT", "0.0",
                                         "DAMPFAC", "12", "END"]
-    # the Raman temperature is RAMANEXP's: no THERMO TEMP from it
+    # the Raman temperature is RAMANEXP's: no TEMPERAT from it
     assert "temperature" not in settings
-    assert "THERMO" not in lines
+    assert "TEMPERAT" not in lines
 
 
 def test_raman_temperature_does_not_reach_thermo(answers):
     answers({**RAMAN, "Use RAMANEXP": "y", "Temperature (K)": "300",
              "Calculate thermodynamic properties?": "y"})
     lines = _freqcalc(d12_calc_freq.get_advanced_frequency_settings())
-    thermo = _block(lines, "THERMO")
-    assert "TEMP" not in thermo, thermo
+    assert [float(v) for v in lines[lines.index("TEMPERAT") + 1].split()] == [20, 0, 400]
+    assert "THERMO" not in lines
 
 
 def test_custom_ir_and_raman_write_both_spectra(answers):
@@ -147,7 +147,7 @@ GOLDEN = {
           "ENDFREQ"],
     "4": ["FREQCALC", "INTENS", "INTRAMAN", "INTCPHF", "ENDCPHF", "IRSPEC", "RANGE", "0 4000", "END",
           "RAMSPEC", "RANGE", "0 4000", "END", "ENDFREQ"],
-    "5": ["FREQCALC", "TEMPERAT", "20 0 400", "NOINTENS", "THERMO", "END", "ENDFREQ"],
+    "5": ["FREQCALC", "TEMPERAT", "20 0 400", "NOINTENS", "ENDFREQ"],
     # X-GAMMA-L-W-GAMMA as integer records: CRYSTAL23 stops label records with "INPFREQ **** FORMAT
     # ERROR IN FREQCALC INPUT DECK" (measured on diamond for the 1.1.6 example suite)
     "6": ["FREQCALC", "NOINTENS", "DISPERSION", "BANDS", "16 100", "4", "8 0 8 0 0 0", "0 0 0 8 8 8",

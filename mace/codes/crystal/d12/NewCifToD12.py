@@ -128,6 +128,7 @@ from .d12_calc_freq import (
     get_advanced_frequency_settings,
     write_frequency_section,
     phonon_dispersion_refusal,
+    PhononDispersionRefused,
     gamma_only_phonon_dos,
     crystal_system_with_lattice,
 )
@@ -3498,7 +3499,12 @@ def create_d12_file(cif_data, output_file, options, interactive=None, ask_group1
             freq_settings, said = point_group_derivative(freq_settings, dimensionality, point_group)
             if said:
                 ui.print(said)
-            write_frequency_section(f, freq_settings, crystal_system, spacegroup)
+            try:
+                write_frequency_section(f, freq_settings, crystal_system, spacegroup)
+            except PhononDispersionRefused as exc:      # a label of the band path this structure does not have
+                ui.err(f"Not writing {os.path.basename(output_file)}: {exc}")
+                f.discard()
+                return False
         # For single point calculations, no additional sections needed
 
         # Handle HF and DFT methods differently

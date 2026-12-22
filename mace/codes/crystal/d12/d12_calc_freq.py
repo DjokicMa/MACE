@@ -20,6 +20,7 @@ from typing import Dict, Any, Tuple, Optional, List
 import contextlib
 import copy
 import functools
+import math
 import os
 import sys
 import tempfile
@@ -95,6 +96,76 @@ def _read_choice(prompt, choices, default):
         print(f"Please enter one of: {', '.join(choices)}.")
 
 
+
+
+#: the phonon band path templates: the menu's crystal systems, each with its templates (a d3_kpoints.BAND_PATHS
+#: key and the menu's words). The points are those of CRYSTAL23's Tables 14.1 and 14.2 (manual pp. 311-312).
+BAND_TEMPLATES = (
+    ("Cubic", (("cubic_simple", "Simple cubic (sc)"), ("cubic_fc", "Face-centered cubic (fcc)"),
+               ("cubic_bc", "Body-centered cubic (bcc)"))),
+    ("Hexagonal", (("hexagonal", "Hexagonal"),)),
+    ("Tetragonal", (("tetragonal_simple", "Simple tetragonal"), ("tetragonal_bc", "Body-centered tetragonal"))),
+    ("Orthorhombic", (("orthorhombic_simple", "Simple orthorhombic"),
+                      ("orthorhombic_ab", "Base-centered orthorhombic (ab)"),
+                      ("orthorhombic_bc", "Body-centered orthorhombic (bc)"),
+                      ("orthorhombic_fc", "Face-centered orthorhombic"))),
+    ("Monoclinic", (("monoclinic_simple", "Simple monoclinic"), ("monoclinic_ac", "Base-centered monoclinic"))),
+    ("Triclinic", (("triclinic", "Triclinic"),)),
+)
+_BAND_TEMPLATE_WORDS = {key: (system, words) for system, rows in BAND_TEMPLATES for key, words in rows}
+#: how the template warning starts (the workflow engine passes these lines on)
+BAND_TEMPLATE_WARNING = "Warning: the phonon band path is the template "
+
+
+def _choose_band_template(bands):
+    """The two template questions of a phonon band path. Enter at either names no lattice: the path is the
+    automatic one, the template of the structure's own lattice."""
+    template = None
+    print("\nSelect crystal system (Enter: the automatic path):")
+    print("0: Automatic path (the template of the structure's own lattice)")
+    for i, (system, _rows) in enumerate(BAND_TEMPLATES, 1):
+        print(f"{i}: {system}")
+    # (the numbers written out: Setup's prompt scan reads the literal)
+    system = _read_choice("Select system (0-6) [0]: ", tuple("0123456"), "0")
+    if system != "0":
+        name, rows = BAND_TEMPLATES[int(system) - 1]
+        choice = "1"
+        if len(rows) > 1:
+            print(f"\n{name} templates (Enter: the automatic path):")
+            print("0: Automatic path (the template of the structure's own lattice)")
+            for i, (_key, words) in enumerate(rows, 1):
+                print(f"{i}: {words}")
+            choice = _read_choice(f"Select template (0-{len(rows)}) [0]: ", tuple("01234"[:len(rows) + 1]), "0")
+        if choice != "0":
+            template = rows[int(choice) - 1][0]
+    bands["shrink"] = 0  # Labels mode
+    if template is None:
+        bands.update(auto_path=True, path_method="labels", format="labels")
+        print("\n✓ Will use the automatic path")
+        return
+    from mace.codes.crystal.d3.d3_kpoints import BAND_PATHS
+    labels = BAND_PATHS[template]
+    bands.update(path=[f"{a} {b}" for a, b in zip(labels, labels[1:])], template=template, kpath_source="template")
+    print(f"\n✓ Using {template} template path")
+
+
+def band_template_warning(band_settings, space_group, lattice_type):
+    """The line for a phonon band path chosen as the template of another lattice than the structure's, or None.
+    The chosen path is written all the same."""
+    template = (band_settings or {}).get("template")
+    if (template not in _BAND_TEMPLATE_WORDS or not space_group or band_settings.get("auto_path")
+            or band_settings.get("path") in ("AUTO", "auto") or get_crystal_system_from_space_group is None):
+        return None
+    own = get_crystal_system_from_space_group(int(space_group), lattice_type)
+    if own == template:
+        return None
+    # (a rhombohedral lattice has no template in the menu)
+    system, words = _BAND_TEMPLATE_WORDS.get(own, (None, own.replace("_", " ").capitalize()))
+    instead = "" if not system else f", or the template {words}" if system == words else (
+        f", or the template {system}: {words}")
+    return (f"{BAND_TEMPLATE_WARNING}{_BAND_TEMPLATE_WORDS[template][1]}, but this structure's lattice is "
+            f"{words[0].lower()}{words[1:]} (space group {space_group}). Its points are those of the other lattice's "
+            f"cell and can be wrong here. Choose the automatic path (\"auto_path\": true in a settings file){instead}.")
 
 
 try:
@@ -215,6 +286,39 @@ FREQ_TEMPLATES = {
         },
     },
 }
+
+
+# ANHAPES: the scheme and step the manual recommends (pp. 242-243)
+ANHAPES_SCHEME = 3
+ANHAPES_STEP = 0.9
+
+
+# The two CPHF questions of the FREQ menus and the planner. Enter writes no keyword and CRYSTAL23 uses its own
+# values: 200 cycles and 10^-3 ("MAX NUMBER OF CPHF/CPKS CYCLES 200", "CONVERGENCE ON ALPHA: 10** -3" in the
+# output of a DFT and of a Hartree-Fock frequency run; the manual, pp. 224 and 272, has 100 for Hartree-Fock).
+CPHF_MAXCYCLE_DEFAULT = "200"
+CPHF_TOLALPHA_DEFAULT = "3"
+
+
+def cphf_answers(maxcycle, tolalpha):
+    """The cphf_settings of the two CPHF answers. 0 is Enter: no keyword. Any number typed is written, also
+    one that is CRYSTAL's own."""
+    return {k: v for k, v in (("maxcycle", maxcycle), ("tolalpha", tolalpha)) if v > 0}
+
+
+def planner_temperatures(temperatures):
+    """(NT, T1, T2 of TEMPERAT, a note or None) for the planner's list of temperatures. CRYSTAL takes only
+    evenly spaced ones; None for 298.15 K alone, its own temperature, which needs no keyword."""
+    temps = sorted({float(t) for t in temperatures or []})
+    if temps in ([], [298.15]):
+        return None, None
+    n, first, last = len(temps), temps[0], temps[-1]
+    even = [first + (last - first) * k / max(n - 1, 1) for k in range(n)]
+    note = None
+    if any(abs(a - b) > 0.01 for a, b in zip(temps, even)):
+        note = (f"CRYSTAL takes evenly spaced temperatures: {', '.join(f'{t:.6g}' for t in even)} K are "
+                f"written for the list given")
+    return (n, format_crystal_float(first), format_crystal_float(last)), note
 
 
 # FREQCALC settings that ask for IR/Raman intensities or spectra (the keys
@@ -499,6 +603,8 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
             print("3: Custom labels - Specify path using labels (G, X, M, etc.)")
             print("4: Fractional coordinates - Specify path using k-point vectors")
             path_choice = _nav_read("Select method (1-4) [1]: ", valid_set={"_choice_"}).strip() or "1"
+            # the template's automatic path gives way to the path chosen here
+            freq_settings["bands"]["auto_path"] = path_choice == "1"
             
             if path_choice == "1":
                 # Automatic path with format options
@@ -535,80 +641,8 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
                     print("\n✓ Will use SeeK-path full k-path with extended Bravais lattice notation")
                     
             elif path_choice == "2":
-                # Template selection
-                print("\nSelect crystal system:")
-                print("1: Cubic")
-                print("2: Hexagonal")
-                print("3: Tetragonal")
-                print("4: Orthorhombic")
-                print("5: Monoclinic")
-                print("6: Triclinic")
-                
-                system_choice = _read_choice("Select system (1-6) [1]: ", ("1", "2", "3", "4", "5", "6"), "1")
-                
-                if system_choice == "1":
-                    print("\nCubic templates:")
-                    print("1: Simple cubic (sc)")
-                    print("2: Face-centered cubic (fcc)")
-                    print("3: Body-centered cubic (bcc)")
-                    template_idx = _read_choice("Select template (1-3) [1]: ", ("1", "2", "3"), "1")
-                    template_map = {"1": "cubic_simple", "2": "cubic_fc", "3": "cubic_bc"}
-                    template_name = template_map.get(template_idx, "cubic_simple")
-                elif system_choice == "2":
-                    template_name = "hexagonal"
-                elif system_choice == "3":
-                    print("\nTetragonal templates:")
-                    print("1: Simple tetragonal")
-                    print("2: Body-centered tetragonal")
-                    template_idx = _read_choice("Select template (1-2) [1]: ", ("1", "2"), "1")
-                    template_map = {"1": "tetragonal_simple", "2": "tetragonal_bc"}
-                    template_name = template_map.get(template_idx, "tetragonal_simple")
-                elif system_choice == "4":
-                    print("\nOrthorhombic templates:")
-                    print("1: Simple orthorhombic")
-                    print("2: Base-centered orthorhombic (ab)")
-                    print("3: Base-centered orthorhombic (bc)")
-                    print("4: Face-centered orthorhombic")
-                    template_idx = _read_choice("Select template (1-4) [1]: ", ("1", "2", "3", "4"), "1")
-                    template_map = {"1": "orthorhombic_simple", "2": "orthorhombic_ab", 
-                                  "3": "orthorhombic_bc", "4": "orthorhombic_fc"}
-                    template_name = template_map.get(template_idx, "orthorhombic_simple")
-                elif system_choice == "5":
-                    print("\nMonoclinic templates:")
-                    print("1: Simple monoclinic")
-                    print("2: Base-centered monoclinic")
-                    template_idx = _read_choice("Select template (1-2) [1]: ", ("1", "2"), "1")
-                    template_map = {"1": "monoclinic_simple", "2": "monoclinic_ac"}
-                    template_name = template_map.get(template_idx, "monoclinic_simple")
-                else:
-                    template_name = "triclinic"
-                
-                # Import BAND_PATHS from d3_kpoints
-                import sys
-                from pathlib import Path
+                _choose_band_template(freq_settings["bands"])
 
-                try:
-                    from mace.codes.crystal.d3.d3_kpoints import BAND_PATHS
-                    if template_name in BAND_PATHS:
-                        path_labels = BAND_PATHS[template_name]
-                        # Convert to segment format
-                        path = []
-                        for i in range(len(path_labels) - 1):
-                            path.append(f"{path_labels[i]} {path_labels[i+1]}")
-                        freq_settings["bands"]["path"] = path
-                        freq_settings["bands"]["shrink"] = 0  # Labels mode
-                        freq_settings["bands"]["template"] = template_name
-                        freq_settings["bands"]["kpath_source"] = "template"
-                        print(f"\n✓ Using {template_name} template path")
-                    else:
-                        print(f"\nTemplate {template_name} not found, using default")
-                        freq_settings["bands"]["path"] = ["G X", "X M", "M G"]
-                        freq_settings["bands"]["shrink"] = 0
-                except ImportError:
-                    print("\nCould not import templates, using default path")
-                    freq_settings["bands"]["path"] = ["G X", "X M", "M G"]
-                    freq_settings["bands"]["shrink"] = 0
-                    
             elif path_choice == "3":
                 # Custom labels
                 freq_settings["bands"]["shrink"] = 0  # Use labels mode
@@ -631,7 +665,9 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
                 print("Note: Use G for Gamma point. Labels are case-sensitive.")
                 print("      Use | for discontinuous paths (e.g., G X M G | R X)")
                 print("      This creates separate segments without connecting G to R.")
+                print("      Enter: the automatic path.")
                 path_str = input("Path: ").strip()
+                freq_settings["bands"]["auto_path"] = not path_str
                 labels = path_str.split() if path_str else ["G", "X", "M", "G"]
                 
                 # Convert to segments - handle discontinuous paths correctly
@@ -935,85 +971,16 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
                             print("\n✓ Will use SeeK-path full k-path with extended Bravais lattice notation")
                     
                     elif path_choice == "2":
-                        # Template selection
-                        print("\nSelect crystal system:")
-                        print("1: Cubic")
-                        print("2: Hexagonal")
-                        print("3: Tetragonal")
-                        print("4: Orthorhombic")
-                        print("5: Monoclinic")
-                        print("6: Triclinic")
-                        
-                        system_choice = _read_choice("Select system (1-6) [1]: ", ("1", "2", "3", "4", "5", "6"), "1")
-                        
-                        if system_choice == "1":
-                            print("\nCubic templates:")
-                            print("1: Simple cubic (sc)")
-                            print("2: Face-centered cubic (fcc)")
-                            print("3: Body-centered cubic (bcc)")
-                            template_idx = _read_choice("Select template (1-3) [1]: ", ("1", "2", "3"), "1")
-                            template_map = {"1": "cubic_simple", "2": "cubic_fc", "3": "cubic_bc"}
-                            template_name = template_map.get(template_idx, "cubic_simple")
-                        elif system_choice == "2":
-                            template_name = "hexagonal"
-                        elif system_choice == "3":
-                            print("\nTetragonal templates:")
-                            print("1: Simple tetragonal")
-                            print("2: Body-centered tetragonal")
-                            template_idx = _read_choice("Select template (1-2) [1]: ", ("1", "2"), "1")
-                            template_map = {"1": "tetragonal_simple", "2": "tetragonal_bc"}
-                            template_name = template_map.get(template_idx, "tetragonal_simple")
-                        elif system_choice == "4":
-                            print("\nOrthorhombic templates:")
-                            print("1: Simple orthorhombic")
-                            print("2: Base-centered orthorhombic (ab)")
-                            print("3: Base-centered orthorhombic (bc)")
-                            print("4: Face-centered orthorhombic")
-                            template_idx = _read_choice("Select template (1-4) [1]: ", ("1", "2", "3", "4"), "1")
-                            template_map = {"1": "orthorhombic_simple", "2": "orthorhombic_ab", 
-                                          "3": "orthorhombic_bc", "4": "orthorhombic_fc"}
-                            template_name = template_map.get(template_idx, "orthorhombic_simple")
-                        elif system_choice == "5":
-                            print("\nMonoclinic templates:")
-                            print("1: Simple monoclinic")
-                            print("2: Base-centered monoclinic")
-                            template_idx = _read_choice("Select template (1-2) [1]: ", ("1", "2"), "1")
-                            template_map = {"1": "monoclinic_simple", "2": "monoclinic_ac"}
-                            template_name = template_map.get(template_idx, "monoclinic_simple")
-                        else:
-                            template_name = "triclinic"
-                        
-                        # Import BAND_PATHS from d3_kpoints
-                        import sys
-                        from pathlib import Path
-
-                        try:
-                            from mace.codes.crystal.d3.d3_kpoints import BAND_PATHS
-                            if template_name in BAND_PATHS:
-                                path_labels = BAND_PATHS[template_name]
-                                # Convert to segment format
-                                path = []
-                                for i in range(len(path_labels) - 1):
-                                    path.append(f"{path_labels[i]} {path_labels[i+1]}")
-                                freq_settings["bands"]["path"] = path
-                                freq_settings["bands"]["shrink"] = 0  # Labels mode
-                                freq_settings["bands"]["template"] = template_name
-                                print(f"\n✓ Using {template_name} template path")
-                            else:
-                                print(f"\nTemplate {template_name} not found, using default")
-                                freq_settings["bands"]["path"] = ["G X", "X M", "M G"]
-                                freq_settings["bands"]["shrink"] = 0
-                        except ImportError:
-                            print("\nCould not import templates, using default path")
-                            freq_settings["bands"]["path"] = ["G X", "X M", "M G"]
-                            freq_settings["bands"]["shrink"] = 0
+                        _choose_band_template(freq_settings["bands"])
                     
                     elif path_choice == "3":
                         # Custom labels
                         freq_settings["bands"]["shrink"] = 0  # Use labels mode
                         print("\nEnter band path as space-separated labels (e.g., G X M G):")
                         print("Note: Use G for Gamma point")
+                        print("Enter: the automatic path")
                         path_str = input("Path: ").strip()
+                        freq_settings["bands"]["auto_path"] = not path_str
                         labels = path_str.split() if path_str else ["G", "X", "M", "G"]
                         
                         # Convert to segments
@@ -1157,23 +1124,11 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
                 elif freq_settings["ir_method"] == "CPHF":
                     # CPHF specific options
                     print("\nCPHF calculation options:")
-                    try:
-                        max_iter_input = _nav_read("Maximum CPHF iterations [30]: ", valid_set={"_choice_"}).strip()
-                        max_iter = int(max_iter_input) if max_iter_input else 30
-                    except ValueError:
-                        _note_refused()      # kept as refused with no terminal: the run writes nothing
-                        print("Invalid input, using default value of 30")
-                        max_iter = 30
-                    freq_settings["cphf_max_iter"] = max_iter
-                    
-                    try:
-                        tol_input = _nav_read("CPHF convergence tolerance (10^-x) [6]: ", valid_set={"_choice_"}).strip()
-                        tol = float(tol_input) if tol_input else 6
-                    except ValueError:
-                        _note_refused()      # kept as refused with no terminal: the run writes nothing
-                        print("Invalid input, using default value of 6")
-                        tol = 6
-                    freq_settings["cphf_tolerance"] = tol
+                    cphf = cphf_answers(
+                        _nav_int(f"Maximum CPHF iterations [{CPHF_MAXCYCLE_DEFAULT}]: ", default=0),
+                        _nav_int(f"CPHF convergence tolerance (10^-x) [{CPHF_TOLALPHA_DEFAULT}]: ", default=0))
+                    if cphf:
+                        freq_settings["cphf_settings"] = cphf
             
             # IR intensities asked for (Raman sets "intensities" too: INTRAMAN needs INTENS)
             ir_chosen = bool(freq_settings.get("intensities"))
@@ -1186,12 +1141,6 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
                     freq_settings["raman"] = True
                     freq_settings["intensities"] = True  # IR is required for Raman
                     freq_settings["ir_method"] = "CPHF"  # Force CPHF for Raman
-                    
-                    # Set CPHF parameters if not already set
-                    if "cphf_max_iter" not in freq_settings:
-                        freq_settings["cphf_max_iter"] = 30
-                    if "cphf_tolerance" not in freq_settings:
-                        freq_settings["cphf_tolerance"] = 6
             
             
             # Spectral generation
@@ -1343,33 +1292,32 @@ def get_advanced_frequency_settings(parent_numderiv=None, parent_freq=None, pare
                 print("\nAnharmonic correction methods:")
                 print("1: ANHARM - X-H stretching modes only")
                 print("2: ANHAPES - Selected modes with PES scan")
-                print("3: VSCF - Vibrational SCF (all modes)")
-                print("4: VCI - Vibrational CI (most accurate)")
+                print("3: VSCF - Vibrational SCF of selected modes")
+                print("4: VCI - Vibrational CI of selected modes (most accurate)")
                 
                 anharm_choice = _nav_read("Select method (1-4): ", valid_set={"_choice_"}).strip()
                 
                 if anharm_choice == "1":
-                    freq_settings["anharm"] = True
-                    # ANHARM specific settings handled elsewhere
-                elif anharm_choice == "2":
-                    freq_settings["anhapes"] = True
+                    print("ANHARM is a calculation of its own: choose 2 at \"Frequency calculation type\".")
+                    print("This input computes the harmonic frequencies only.")
+                elif anharm_choice in ("2", "3", "4"):
+                    print("\nThe modes to treat, by their numbers in a finished frequency run's output.")
+                    print("Leave out the translations (1-3) and a molecule's rotations (4-6).")
                     n_modes = _nav_int("Number of modes to scan [3]: ", default=3)
-                    freq_settings["anhapes_modes"] = []
-                    for i in range(n_modes):
-                        mode = _nav_int(f"Mode number {i+1}: ")
-                        freq_settings["anhapes_modes"].append(mode)
-                elif anharm_choice == "3":
-                    freq_settings["vscf"] = True
+                    freq_settings["anhapes"] = {
+                        "modes": [_nav_int(f"Mode number {i+1}: ") for i in range(n_modes)],
+                        "scheme": ANHAPES_SCHEME, "step": ANHAPES_STEP}
+                if anharm_choice == "3":
                     print("\nVSCF settings:")
-                    vscf_level = _nav_int("VSCF level (1-4) [2]: ", default=2)
-                    freq_settings["vscf_level"] = vscf_level
+                    freq_settings["vscf"] = {
+                        "tolerance": _nav_int("VSCF convergence (10^-x cm⁻¹) [3]: ", default=3),
+                        "mixing": _nav_int("VSCF mixing (%) [25]: ", default=25)}
                 elif anharm_choice == "4":
-                    freq_settings["vci"] = True
                     print("\nVCI settings:")
-                    vci_level = _nav_int("VCI level (1-4) [2]: ", default=2)
-                    freq_settings["vci_level"] = vci_level
-                    max_quanta = _nav_int("Maximum quanta sum [4]: ", default=4)
-                    freq_settings["vci_max_quanta"] = max_quanta
+                    freq_settings["vci"] = {
+                        "quanta": _nav_int("Maximum quanta sum [4]: ", default=4),
+                        "modes": _nav_int("Maximum number of modes excited together [3]: ", default=3),
+                        "guess": 1}
         
         # Print level
         print("\n=== OUTPUT CONTROL ===")
@@ -1547,31 +1495,13 @@ def write_frequency_calculation(f, calc_settings: Dict[str, Any], geometry_ended
     Args:
         f: File handle
         calc_settings: Dictionary containing all calculation settings
-        geometry_ended: Whether the geometry section has been closed with END
+        geometry_ended: Not used: FREQCALC and ANHARM both go before the geometry's END
     """
     freq_mode = calc_settings.get("freq_mode", "FREQCALC")
     
     if freq_mode == "ANHARM":
-        # ANHARM goes outside geometry block
-        if not geometry_ended:
-            f.write("END\n")
-        
-        # Convert format from UI to d12creation
-        anharm_settings = calc_settings.get("anharm_settings", {})
-        converted_anharm = {
-            "atom_label": anharm_settings.get("h_atom", 1),
-            "keepsymm": anharm_settings.get("keep_symmetry", False),
-            "points": 26 if anharm_settings.get("points26", False) else 7
-        }
-        
-        # Handle isotopes format conversion
-        if "isotopes" in anharm_settings:
-            isotope_dict = {}
-            for atom_label, mass in anharm_settings["isotopes"]:
-                isotope_dict[atom_label] = mass
-            converted_anharm["isotopes"] = isotope_dict
-        
-        write_anharm_section(f, converted_anharm)
+        # ANHARM goes inside the geometry block, as FREQCALC does
+        _write_chosen_anharm(f, calc_settings.get("anharm_settings"))
         
     else:  # freq_mode == "FREQCALC" (default)
         # FREQCALC goes inside geometry block
@@ -1581,6 +1511,19 @@ def write_frequency_calculation(f, calc_settings: Dict[str, Any], geometry_ended
         optimization_section = calc_settings.get("optimization_section", None)
         write_frequency_section(f, calc_settings.get("freq_settings", {}), 
                               crystal_system, space_group, optimization_section)
+
+
+def _write_chosen_anharm(f, anharm_settings):
+    """The ANHARM block of the questions' answers (_get_anharm_configuration)."""
+    anharm_settings = anharm_settings or {}
+    chosen = {
+        "atom_label": anharm_settings.get("h_atom", 1),
+        "keepsymm": anharm_settings.get("keep_symmetry", False),
+        "points": 26 if anharm_settings.get("points26", False) else 7
+    }
+    if "isotopes" in anharm_settings:
+        chosen["isotopes"] = {atom_label: mass for atom_label, mass in anharm_settings["isotopes"]}
+    write_anharm_section(f, chosen)
 
 
 def write_minimal_raman_section(f):
@@ -2061,6 +2004,58 @@ def _write_phonon_dos(f, freq_settings):
         print(ins_settings.get("neutron_type", 2), file=f)  # 0=coherent, 1=incoherent, 2=both
 
 
+def _whole(values):
+    return all(float(v).is_integer() for v in values)
+
+
+def _integer_band_records(path, shrink, space_group, lattice_type, template=None):
+    """(6-integer records, ISS) of a crystal's phonon BANDS path.
+
+    FREQCALC's BANDS takes no labels: CRYSTAL23 stops an ISS 0 path ("X W") with "FORMAT ERROR IN
+    FREQCALC INPUT DECK", though the manual describes one (p. 234). So a label becomes its point, and
+    a fractional coordinate a multiple of 1/ISS (_fractional_band_path)."""
+    if shrink and all(not isinstance(s, str) and len(s) == 6 and _whole(s) for s in path):
+        return [[int(c) for c in s] for s in path], shrink
+    return scale_kpoint_segments(_fractional_band_path(path, shrink, space_group, lattice_type, template),
+                                 shrink or 16)
+
+
+def _fractional_band_path(path, shrink, space_group, lattice_type, template=None):
+    """The segments (6 fractions each) of a phonon band path given as label pairs, start and end points,
+    or records of 6 numbers (4 for a slab). ``template`` names the crystal system of a path chosen from
+    the templates; otherwise the labels are the structure's own system's."""
+    from mace.codes.crystal.d3.d3_kpoints import KPOINT_COORDINATES, get_crystal_system_from_space_group
+
+    # records of whole numbers are multiples of 1/ISS; one fraction in them makes them all fractions
+    records = [s for s in path if not isinstance(s, str) and len(s) in (4, 6)]
+    in_shrink = bool(shrink) and all(_whole(s) for s in records)
+    system = template if template in KPOINT_COORDINATES else (
+        get_crystal_system_from_space_group(space_group or 1, lattice_type))
+    points = KPOINT_COORDINATES.get(system, {})
+    segments = []
+    for segment in path:
+        if isinstance(segment, str):
+            labels = ["GAMMA" if t.upper() in ("G", "GM", "Γ") else t.upper() for t in segment.split()]
+            if "|" in labels:
+                continue        # a break in the path
+            unknown = [t for t in labels if t not in points]
+            if unknown or len(labels) != 2:
+                raise PhononDispersionRefused(
+                    f"the phonon band path's '{segment}' is not a pair of k points of the {system} system "
+                    f"({', '.join(['G'] + sorted(k for k in points if k != 'GAMMA'))}); give that part of the "
+                    f"path as fractional coordinates")
+            segments.append(points[labels[0]] + points[labels[1]])
+        elif len(segment) == 2:
+            # a start and an end point: fractions, or multiples of 1/ISS written as whole numbers
+            ends = [*segment[0], *segment[1]]
+            scaled = shrink and all(isinstance(c, int) for c in ends)
+            segments.append([c / shrink if scaled else float(c) for c in ends])
+        else:
+            record = [*segment[:2], 0, *segment[2:], 0] if len(segment) == 4 else segment
+            segments.append([c / shrink if in_shrink else float(c) for c in record])
+    return segments
+
+
 def polymer_phonon_band_path(band_settings):
     """(records I1 J1, ISS, labels) of a polymer's BANDS path: Gamma-X along the
     chain, as opt2d3 writes a polymer's BAND path (ISS 2, Gamma to 1/2)."""
@@ -2091,13 +2086,14 @@ def _slab_band_path(band_settings, space_group, lattice_type, shrink,
     auto = path in ("AUTO", "auto") or band_settings.get("auto_path", False)
     labels = None
     if not auto and isinstance(path, list) and path:
-        frac = []
-        for seg in path:
-            if isinstance(seg, str) and len(seg.split()) == 2:
-                frac += label_coords(seg.split())
-            elif isinstance(seg, (list, tuple)) and len(seg) == 6:
-                frac.append([float(c) / shrink for c in seg])
-        frac, _ = in_plane_path(frac)
+        chosen = _fractional_band_path(path, shrink, space_group, lattice_type, band_settings.get("template"))
+        frac, _ = in_plane_path(chosen)
+        if not frac:
+            raise PhononDispersionRefused("no part of the phonon band path that was chosen lies in the slab's "
+                                          "plane (the third coordinate 0)")
+        if len(frac) < len(chosen):
+            print(f"Note: {len(chosen) - len(frac)} of the {len(chosen)} parts of the phonon band path lie outside "
+                  f"the slab's plane and are not written")
     elif band_settings.get("seekpath_full") and get_seekpath_full_kpath:
         with _output_as_file(optimization_section) as out_file:
             result = get_seekpath_full_kpath(space_group, lattice_type, out_file, cell="primitive")
@@ -2177,6 +2173,11 @@ def write_frequency_section(f, freq_settings, crystal_system: str = None,
         space_group: Space group number for AUTO path generation
         optimization_section: Optimization output text for structure extraction
     """
+    # "2: ANHARM" at the first frequency question
+    if freq_settings.get("freq_mode") == "ANHARM":
+        _write_chosen_anharm(f, freq_settings.get("anharm_settings"))
+        return
+
     # Check for minimal Raman mode
     if freq_settings.get("minimal_raman", False):
         write_minimal_raman_section(f)
@@ -2304,17 +2305,10 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
     if not freq_settings.get("eckart", True):
         print("NOECKART", file=f)
 
-    # Mode calculation selection (IR, RAMAN, IRRAMAN, ALL)
-    # This determines which vibrational modes are calculated (separate from intensity calculations)
-    # Note: IRRAMAN (both IR and Raman modes) is the default in CRYSTAL23
-    mode_selection = freq_settings.get("mode_selection", "default")
-    if mode_selection and mode_selection != "default":
-        mode_selection = mode_selection.upper()
-        if mode_selection in ["IR", "RAMAN", "ALL"]:
-            print(mode_selection, file=f)
-        # Don't print IRRAMAN explicitly since it's the default
-        elif mode_selection == "IRRAMAN":
-            pass  # Default behavior, no keyword needed
+    # FREQCALC has no keyword that picks the modes to compute: IR, RAMAN and ALL are COMBMODE's
+    # (manual p. 215), and CRYSTAL23 stops on them here ("KEYWORD IR NOT ALLOWED").
+    if str(freq_settings.get("mode_selection") or "").upper() in ("IR", "RAMAN", "ALL"):
+        print("Note: mode_selection is not written: CRYSTAL computes all modes and marks each as IR or Raman active")
 
     # Fragment calculation
     if "fragment" in freq_settings:
@@ -2360,6 +2354,18 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
                 n_temps, t_min, t_max = 20, 0, 400
         print("TEMPERAT", file=f)
         print(f"{n_temps} {t_min} {t_max}", file=f)
+    elif freq_settings.get("thermo", False) and freq_settings.get("temperature") is not None:
+        # one temperature: a range of one point (manual p. 218: NT,T1,T2)
+        t = freq_settings["temperature"]
+        print("TEMPERAT", file=f)
+        print(f"1 {t} {t}", file=f)
+    else:
+        temperat, note = planner_temperatures(freq_settings.get("temperatures"))
+        if note:
+            print(f"Note: {note}")
+        if temperat:
+            print("TEMPERAT", file=f)
+            print(*temperat, file=f)
     
     # Pressure range
     if "pressrange" in freq_settings:
@@ -2378,6 +2384,11 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
                 n_press, p_min, p_max = 20, 0, 10
         print("PRESSURE", file=f)
         print(f"{n_press} {p_min} {p_max}", file=f)
+    elif freq_settings.get("thermo", False) and freq_settings.get("pressure") is not None:
+        # one pressure, in MPa (manual p. 218: NP,P1,P2)
+        p = freq_settings["pressure"]
+        print("PRESSURE", file=f)
+        print(f"1 {p} {p}", file=f)
     
     # Neglect lowest frequencies
     if "neglectfreq" in freq_settings:
@@ -2554,8 +2565,9 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
         if "wang" in freq_settings:
             wang_tensor = freq_settings["wang"]
             print("WANG", file=f)
-            tensor_str = " ".join(format_crystal_float(v) for v in wang_tensor[:9])
-            print(tensor_str, file=f)
+            # one record per row: CRYSTAL23 stops on nine values in one
+            for row in (0, 3, 6):
+                print(" ".join(format_crystal_float(v) for v in wang_tensor[row:row + 3]), file=f)
         
         # Band structure
         if "bands" in freq_settings:
@@ -2576,6 +2588,10 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
                          polymer_phonon_band_path(band_settings)
                          if str(dimensionality).upper() == "POLYMER" else None)
             if slab_path is not None:
+                if str(dimensionality).upper() == "SLAB":
+                    warning = band_template_warning(band_settings, *slab_corresponding_group(optimization_section))
+                    if warning:
+                        print(warning)
                 records, iss, labels = slab_path
                 band_settings["path_labels"] = labels
                 print("BANDS", file=f)
@@ -2587,31 +2603,40 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
                 # Get path
                 path = band_settings.get("path", [])
             
+                # Initialize default lattice type
+                lattice_type = "P"  # Default
+                centering_known = False
+            
+                # Extract space group and lattice type from optimization section if available
+                import re
+                if optimization_section:
+                    # Find space group number
+                    sg_match = re.search(r'SPACE GROUP.*?NUMBER:\s*(\d+)', optimization_section)
+                    if sg_match:
+                        space_group = int(sg_match.group(1))
+                
+                    # Find lattice type from space group symbol
+                    sg_symbol_match = re.search(r'SPACE GROUP.*?:\s+([A-Z]\s*[\-/0-9\s]*[A-Z0-9]*)', optimization_section)
+                    if sg_symbol_match:
+                        symbol = sg_symbol_match.group(1).strip()
+                        if symbol:
+                            lattice_type = symbol[0]
+                            centering_known = True
+                else:
+                    # Try to extract from crystal_system if available
+                    if crystal_system and "-" in crystal_system:
+                        centering_known = True
+                        # Extract lattice type from crystal_system like "cubic-F"
+                        lattice_type = crystal_system.split("-")[1]
+
+                # the centering is known from the output, or as "cubic-F" for a deck made from a CIF
+                if centering_known:
+                    warning = band_template_warning(band_settings, space_group, lattice_type)
+                    if warning:
+                        print(warning)
+
                 # Handle AUTO path generation or path == "auto"
                 if path == "AUTO" or path == "auto" or band_settings.get("auto_path", False):
-                    # Initialize default lattice type
-                    lattice_type = "P"  # Default
-                
-                    # Extract space group and lattice type from optimization section if available
-                    import re
-                    if optimization_section:
-                        # Find space group number
-                        sg_match = re.search(r'SPACE GROUP.*?NUMBER:\s*(\d+)', optimization_section)
-                        if sg_match:
-                            space_group = int(sg_match.group(1))
-                    
-                        # Find lattice type from space group symbol
-                        sg_symbol_match = re.search(r'SPACE GROUP.*?:\s+([A-Z]\s*[\-/0-9\s]*[A-Z0-9]*)', optimization_section)
-                        if sg_symbol_match:
-                            symbol = sg_symbol_match.group(1).strip()
-                            if symbol:
-                                lattice_type = symbol[0]
-                    else:
-                        # Try to extract from crystal_system if available
-                        if crystal_system and "-" in crystal_system:
-                            # Extract lattice type from crystal_system like "cubic-F"
-                            lattice_type = crystal_system.split("-")[1]
-                
                     # Get format type from band settings
                     format_type = band_settings.get("format", "labels")
                     path_method = band_settings.get("path_method", "labels")
@@ -2734,64 +2759,16 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
             
                 # Path and final shrink (ISS) are now resolved — write the BANDS
                 # header (keyword, then "ISS NSUB") before the segment count.
+                path, shrink = _integer_band_records(path if isinstance(path, (list, tuple)) else ["G X"], shrink,
+                                                     space_group, lattice_type, band_settings.get("template"))
                 print("BANDS", file=f)
                 print(f"{shrink} {npoints}", file=f)
 
-                # Second line: NLINE (number of lines/segments)
-                if isinstance(path, list):
-                    print(len(path), file=f)
-                else:
-                    # Fallback for unexpected path type
-                    print(1, file=f)
-                    path = [[0, 0, 0, 1, 0, 0]]  # Default segment
-            
-                # Then the path segments
-                if band_settings.get("mixed_path", False):
-                    # Handle mixed label/coordinate segments
-                    for segment in path:
-                        if isinstance(segment, str):
-                            # Label segment
-                            print(segment, file=f)
-                        elif isinstance(segment, (list, tuple)) and len(segment) == 2:
-                            # Coordinate segment - scale by shrink if needed
-                            if all(isinstance(coord, (list, tuple)) for coord in segment):
-                                # Format: [[x1,y1,z1], [x2,y2,z2]]
-                                start, end = segment
-                                if shrink > 0:
-                                    # Scale fractional to integer coordinates
-                                    print(f"{int(start[0]*shrink)} {int(start[1]*shrink)} {int(start[2]*shrink)} "
-                                          f"{int(end[0]*shrink)} {int(end[1]*shrink)} {int(end[2]*shrink)}", file=f)
-                                else:
-                                    # Keep as fractional
-                                    print(f"{start[0]} {start[1]} {start[2]} {end[0]} {end[1]} {end[2]}", file=f)
-                            else:
-                                # Direct coordinate list
-                                print(" ".join(str(coord) for coord in segment), file=f)
-                        else:
-                            # Fallback
-                            print("G X", file=f)
-                elif shrink == 0:
-                    # ISS=0: Use high-symmetry labels
-                    for segment in path:
-                        if isinstance(segment, str) and len(segment) >= 2:
-                            # Labels like "G X" or "GM"
-                            print(segment, file=f)
-                        else:
-                            print("G X", file=f)  # Default fallback
-                else:
-                    # ISS>0: Use integer coordinates
-                    for segment in path:
-                        if isinstance(segment, (list, tuple)) and len(segment) == 6:
-                            # Direct format: 6 coordinates on one line
-                            print(" ".join(str(coord) for coord in segment), file=f)
-                        elif isinstance(segment, (list, tuple)) and len(segment) == 2:
-                            # Tuple format: ((x1,y1,z1), (x2,y2,z2))
-                            start, end = segment
-                            print(f"{start[0]} {start[1]} {start[2]} {end[0]} {end[1]} {end[2]}", file=f)
-                        else:
-                            # Default path segment
-                            print("0 0 0 1 0 0", file=f)
-        
+                # NLINE (number of lines/segments), then the segments
+                print(len(path), file=f)
+                for segment in path:
+                    print(" ".join(str(c) for c in segment), file=f)
+
         _write_phonon_dos(f, freq_settings)
     elif "pdos" in freq_settings or "ins" in freq_settings:
         # a Gamma-only phonon DOS (manual p.236), as gamma_only_phonon_dos makes it for a molecule
@@ -2873,55 +2850,11 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
         
         print("END", file=f)
     
-    # Thermodynamic calculations
-    if freq_settings.get("thermo", False):
-        print("THERMO", file=f)
-        
-        # Thermodynamic settings
-        if "thermo_type" in freq_settings:
-            # Options: MOLECULE, LINEAR, CRYSTAL
-            print(freq_settings["thermo_type"], file=f)
-        
-        # Temperature for calculation
-        if "temperature" in freq_settings and "temprange" not in freq_settings:
-            print("TEMP", file=f)
-            print(format_crystal_float(freq_settings["temperature"]), file=f)
-        
-        # Pressure for calculation
-        if "pressure" in freq_settings and "pressrange" not in freq_settings:
-            print("PRES", file=f)
-            print(format_crystal_float(freq_settings["pressure"]), file=f)
-        
-        print("END", file=f)
-    
-    # Anharmonic options
-    if "anhapes" in freq_settings:
-        anhapes = freq_settings["anhapes"]
-        print("ANHAPES", file=f)
-        print(len(anhapes["modes"]), file=f)
-        print(" ".join(str(m) for m in anhapes["modes"]), file=f)
-        print(anhapes.get("scheme", 0), file=f)
-        if "step" in anhapes:
-            print(format_crystal_float(anhapes["step"]), file=f)
-    
-    if "vscf" in freq_settings:
-        vscf = freq_settings["vscf"]
-        print("VSCF", file=f)
-        if "tolerance" in vscf:
-            print("TOLSCF", file=f)
-            print(format_crystal_float(vscf["tolerance"]), file=f)
-        if "mixing" in vscf:
-            print("MIXING", file=f)
-            print(format_crystal_float(vscf["mixing"]), file=f)
-        print("END", file=f)
-    
-    if "vci" in freq_settings:
-        vci = freq_settings["vci"]
-        print("VCI", file=f)
-        print(vci.get("quanta", 4), file=f)
-        print(vci.get("modes", 10), file=f)
-        print(vci.get("guess", 0), file=f)
-    
+    # The thermodynamic functions have no block of their own: CRYSTAL prints them after every
+    # frequency run, at the TEMPERAT and PRESSURE points written above.
+
+    _write_anharmonic_states(f, freq_settings)
+
     # High-symmetry only or special modes
     if freq_settings.get("nomodes", False):
         print("NOMODES", file=f)
@@ -2930,9 +2863,60 @@ def _write_freqcalc_block(f, freq_settings, crystal_system, space_group, optimiz
     print("ENDFREQ", file=f)
 
 
+def _anhapes_settings(freq_settings):
+    """The ANHAPES settings as a dict, or None. ``anhapes: true`` with ``anhapes_modes`` is how the
+    settings of MACE 1.2.0-preview and older name the modes."""
+    anhapes = freq_settings.get("anhapes")
+    if isinstance(anhapes, dict):
+        return anhapes if anhapes.get("modes") else None
+    modes = freq_settings.get("anhapes_modes")
+    return {"modes": list(modes)} if anhapes and modes else None
+
+
+def _write_anharmonic_states(f, freq_settings):
+    """ANHAPES, VSCF and VCI (manual sec. 8.12, pp. 242-247). None of them opens a block: an END
+    after VSCF would close FREQCALC."""
+    anhapes = _anhapes_settings(freq_settings)
+    vscf, vci = freq_settings.get("vscf"), freq_settings.get("vci")
+    vscf_on = isinstance(vscf, dict) or bool(vscf)
+    vci_on = isinstance(vci, dict) or bool(vci)
+    if anhapes is None:
+        if freq_settings.get("anhapes") or vscf_on or vci_on:
+            print("Warning: ANHAPES, VSCF and VCI need the numbers of the modes to treat (anhapes: modes); "
+                  "none given, so only the harmonic frequencies are computed")
+        return
+    print("ANHAPES", file=f)
+    print(len(anhapes["modes"]), file=f)
+    print(" ".join(str(m) for m in anhapes["modes"]), file=f)
+    # both numbers are read (p. 243); without the step CRYSTAL23 stops with a format error
+    print(f"{anhapes.get('scheme', ANHAPES_SCHEME)} {anhapes.get('step', ANHAPES_STEP)}", file=f)
+
+    if vscf_on:
+        vscf = vscf if isinstance(vscf, dict) else {}
+        print("VSCF", file=f)
+        if vscf.get("tolerance") is not None:
+            # N for 10^-N cm-1 (p. 246); a threshold below 1 is written as its N
+            tol = float(vscf["tolerance"])
+            print("VSCFTOL", file=f)
+            print(max(1, round(-math.log10(tol))) if 0 < tol < 1 else int(round(tol)), file=f)
+        if vscf.get("mixing") is not None:
+            # a percentage (p. 246); a fraction below 1 is written as one
+            mix = float(vscf["mixing"])
+            print("VSCFMIX", file=f)
+            print(int(round(mix * 100 if 0 < mix < 1 else mix)), file=f)
+
+    if vci_on:
+        vci = vci if isinstance(vci, dict) else {}
+        print("VCI", file=f)
+        print(f"{vci.get('quanta', freq_settings.get('vci_max_quanta', 4))} {vci.get('modes', 3)}", file=f)
+        print(vci.get("guess", 1), file=f)
+
+
 def write_anharm_section(f, anharm_settings):
     """
-    Write anharmonic X-H stretching section (outside FREQCALC)
+    Write anharmonic X-H stretching section. ANHARM is a geometry input keyword
+    with its own END (manual pp. 40, 237), like FREQCALC: it follows the
+    coordinates, before the END of the geometry input.
     
     Args:
         f: File handle

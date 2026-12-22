@@ -4616,6 +4616,20 @@ class CrystalPropertyExtractor:
     def _extract_thermodynamic_properties(self, content: str) -> Dict[str, Any]:
         """Extract thermodynamic properties from FREQ calculations."""
         props = {}
+
+        # The values are those of the printed temperature nearest to 298.15 K (the first pressure printed
+        # at it); a run of one temperature has just that. At 0 K CRYSTAL prints NaN for ET, TS, G, S and Cv.
+        blocks = [m.start() for m in re.finditer(
+            r'THERMODYNAMIC FUNCTIONS (?:WITH VIBRATIONAL CONTRIBUTIONS|TAKING INTO ACCOUNT MOLECULAR)', content)]
+        nearest = None
+        for start, end in zip(blocks, blocks[1:] + [len(content)]):
+            at = re.search(r'AT \(T =\s*([\d.]+)\s*K', content[start:end])
+            if at and not re.search(r'^\s*ET\+PV-TS\s*:\s*NaN', content[start:end], re.MULTILINE):
+                off = abs(float(at.group(1)) - 298.15)
+                if nearest is None or off < nearest[0]:
+                    nearest = (off, start)
+        if nearest and nearest[1] != blocks[0]:
+            content = content[:blocks[0]] + content[nearest[1]:]
         
         # Temperature and pressure conditions
         conditions_match = re.search(r'AT \(T =\s*([\d.]+)\s*K,\s*P =\s*([\d.E+-]+)\s*MPA\)', content)

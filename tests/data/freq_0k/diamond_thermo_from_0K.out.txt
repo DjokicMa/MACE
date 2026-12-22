@@ -1,0 +1,59 @@
+
+ HARMONIC VIBRATIONAL CONTRIBUTIONS TO THERMODYNAMIC FUNCTIONS AT GIVEN
+ TEMPERATURE AND PRESSURE:
+
+ (EL = ELECTRONIC ENERGY
+  E0 = ZERO-POINT ENERGY
+  ET = THERMAL CONTRIBUTION TO THE VIBRATIONAL ENERGY
+  PV = PRESSURE * VOLUME
+  TS = TEMPERATURE * ENTROPY)
+
+                          AU/CELL             EV/CELL                 KJ/MOL
+ EL            :     -75.240906907849   -2047.409165233180     -197544.97324742
+ E0            :       0.010066403265       0.273920758716          26.42933805
+
+
+ *******************************************************************************
+
+ THERMODYNAMIC FUNCTIONS WITH VIBRATIONAL CONTRIBUTIONS
+
+ AT (T =    0.00 K, P =   0.10132500E+00 MPA):
+
+                          AU/CELL             EV/CELL                 KJ/MOL
+ ET            :                  NaN                  NaN                  NaN
+ PV            :       0.000000271084       0.000007376558           0.00071173
+ TS            :                  NaN                  NaN                  NaN
+ ET+PV-TS      :                  NaN                  NaN                  NaN
+ EL+E0+ET+PV-TS:                  NaN                  NaN                  NaN
+
+ OTHER THERMODYNAMIC FUNCTIONS:
+
+                      mHARTREE/(CELL*K)     mEV/(CELL*K)              J/(MOL*K)
+ ENTROPY       :                  NaN                  NaN                  NaN
+ HEAT CAPACITY :                  NaN                  NaN                  NaN
+
+ *******************************************************************************
+
+ *******************************************************************************
+
+ THERMODYNAMIC FUNCTIONS WITH VIBRATIONAL CONTRIBUTIONS
+
+ AT (T =   21.05 K, P =   0.10132500E+00 MPA):
+
+                          AU/CELL             EV/CELL                 KJ/MOL
+ ET            :       0.000000000000       0.000000000000           0.00000000
+ PV            :       0.000000271084       0.000007376558           0.00071173
+ TS            :       0.000000000000       0.000000000000           0.00000000
+ ET+PV-TS      :       0.000000271084       0.000007376558           0.00071173
+ EL+E0+ET+PV-TS:     -75.230840233500   -2047.135237097906     -197518.54319764
+
+ OTHER THERMODYNAMIC FUNCTIONS:
+
+                      mHARTREE/(CELL*K)     mEV/(CELL*K)              J/(MOL*K)
+ ENTROPY       :       0.000000000000       0.000000000000           0.00000000
+ HEAT CAPACITY :       0.000000000000       0.000000000000           0.00000000
+
+ *******************************************************************************
+
+ *******************************************************************************
+

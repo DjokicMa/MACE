@@ -2,8 +2,9 @@
 
 The extractor's scalar keys (thermal_energy_*, entropy_term_*,
 gibbs_free_energy_*, enthalpy_*, entropy_*, heat_capacity_*,
-thermodynamic_temperature_k) are those of the FIRST "AT (T = ..., P = ...)"
-block of the output. A FREQCALC with TEMPERAT (or PRESSURE) prints one block
+thermodynamic_temperature_k) are those of the "AT (T = ..., P = ...)" block
+nearest to 298.15 K (at 0 K CRYSTAL prints NaN, and such a value is left out
+of its point here). A FREQCALC with TEMPERAT (or PRESSURE) prints one block
 per temperature (and pressure); this property keeps all of them as one curve,
 with the same names per point, so G(T), H(T), S(T) and Cv(T) are in the
 database. A run that printed one block gets nothing here (its scalars say it
@@ -76,7 +77,7 @@ def points(text: str) -> List[Dict[str, Any]]:
                          label="G, H, S, C<sub>v</sub> vs T",
                          description="every temperature (and pressure) the FREQ run printed (TEMPERAT, PRESSURE): "
                                      "ET, PV, TS, ET+PV-TS, G, H = G + TS, S and Cv per point, in each of "
-                                     "CRYSTAL's units; the scalar keys are the first point's"),
+                                     "CRYSTAL's units; the scalar keys are those of the point nearest to 298.15 K"),
                   Output("thermodynamic_n_points", "dimensionless", "int", label="Temperatures printed",
                          precision=6,
                          description="(T, P) points of thermodynamics_vs_temperature")),

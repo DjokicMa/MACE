@@ -155,7 +155,7 @@ def test_cphf_settings_ask_again(planner, monkeypatch):
                         "CPHF max iterations": ["0", "x", "40"],
                         "CPHF convergence": ["tight", "8"]})
     settings = freq(planner)
-    assert settings["cphf_max_iter"] == 40 and settings["cphf_tolerance"] == 8
+    assert settings["cphf_settings"] == {"maxcycle": 40, "tolalpha": 8}      # MAXCYCLE and TOLALPHA in the input
 
 
 def test_ir_spectrum_width_and_dielectric_ask_again(planner, monkeypatch):
@@ -180,7 +180,7 @@ def test_freq_blank_answers_keep_the_defaults(planner, monkeypatch):
                         "Select method [1]": ["3"],
                         "Skip IR spectrum plot": ["n"], "Generate IR spectrum plot": ["y"]})
     settings = freq(planner)
-    assert settings["cphf_max_iter"] == 30 and settings["cphf_tolerance"] == 6
+    assert "cphf_settings" not in settings       # CRYSTAL's own values
     assert type(settings["spec_dampfac"]) is int and settings["spec_dampfac"] == 10
     assert settings["dielectric_constant"] == 2.5
     assert settings["temperatures"] == [298.15]

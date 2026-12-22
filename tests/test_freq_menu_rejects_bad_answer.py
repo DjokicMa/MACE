@@ -60,11 +60,11 @@ def test_bad_frequency_type_is_asked_again(answers):
 
 
 def test_bad_cubic_template_answer_is_asked_again(answers):
-    """Phonon bands -> template path -> cubic: "5" is not one of 1-3."""
+    """Phonon bands -> template path -> cubic: "5" is not one of 0-3."""
     a = answers({"Select template (1-8) [1]: ": ["6"],
                  "Select method (1-4) [1]: ": ["2"],
-                 "Select system (1-6) [1]: ": ["1"],
-                 "Select template (1-3) [1]: ": ["5", "2"]})
+                 "Select system (0-6) [0]: ": ["1"],
+                 "Select template (0-3) [0]: ": ["5", "2"]})
     settings = d12_calc_freq.get_advanced_frequency_settings()
-    assert a.count("Select template (1-3) [1]: ") == 2
+    assert a.count("Select template (0-3) [0]: ") == 2
     assert settings["bands"]["template"] == "cubic_fc"

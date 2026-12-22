@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   potentials support. `--gpu` takes the build for the NVIDIA cards it sees,
   older ones included. A second run keeps a PyTorch that works, and a finished
   installation is no longer deleted when its first start is slow.
+- Frequency inputs no longer hold keywords that CRYSTAL23 refuses. These runs
+  stopped at once and now work: the thermodynamics template, VSCF and VCI,
+  phonon bands along k-point labels, phonon bands of polar materials (WANG),
+  and the ANHARM calculation. An older input is still read, and is written
+  without the wrong lines.
+- The phonon band template uses the path you choose, for crystals and slabs;
+  it always used the automatic one. Enter is the path of the structure's own
+  lattice, and the template of another lattice gives a warning.
+- A frequency run over a range of temperatures now has the Gibbs energy,
+  entropy and heat capacity of the printed temperature nearest to 298.15 K in
+  the database. It had those of the first temperature, or none when that was
+  0 K.
+- The CPHF iterations and tolerance, and the planner's temperatures, reach the
+  frequency input; they were asked for and not written. Enter keeps CRYSTAL's
+  own values.
 
 ## [1.2.0] - 2026-12-08
 

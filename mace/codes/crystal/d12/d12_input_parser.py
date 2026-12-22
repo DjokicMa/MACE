@@ -587,8 +587,7 @@ class CrystalInputParser:
 
     # FREQCALC sub-blocks closed by their own END (manual ch. 8): the END that
     # closes one of these is not the END of FREQCALC.
-    _FREQ_SUBBLOCKS = ("PREOPTGEOM", "IRSPEC", "RAMSPEC", "DIPOMOME", "COMBMODE", "THERMO",
-                       "VSCF")
+    _FREQ_SUBBLOCKS = ("PREOPTGEOM", "IRSPEC", "RAMSPEC", "DIPOMOME", "COMBMODE")
 
     @staticmethod
     def _number(token: str):
@@ -679,7 +678,17 @@ class CrystalInputParser:
                 elif word == "NOECKART":
                     fs["eckart"] = False
                 elif word in ("IR", "RAMAN", "ALL"):
-                    fs["mode_selection"] = word
+                    pass  # MACE 1.2.0-preview and older wrote it; CRYSTAL23 refuses it
+                elif word == "THERMO":
+                    # A block of MACE 1.2.0-preview and older; CRYSTAL23 has none. Its one
+                    # temperature or pressure becomes the range the writer writes.
+                    k += 1
+                    while records[k].upper() != "END":
+                        if records[k].upper() in ("TEMP", "PRES"):
+                            key = "temprange" if records[k].upper() == "TEMP" else "pressrange"
+                            (value,), k = values(k, 1)
+                            fs.setdefault(key, (1, value, value))
+                        k += 1
                 elif word == "FRAGMENT":
                     (n,), k = values(k, 1)
                     fs["fragment"], k = values(k, n)
@@ -771,6 +780,32 @@ class CrystalInputParser:
                         else:
                             path.append([num(t) for t in records[k].split()[:6]])
                     fs["bands"] = {"shrink": shrink, "npoints": npoints, "path": path}
+                elif word == "ANHAPES":
+                    (n,), k = values(k, 1)
+                    modes, k = values(k, n)
+                    # the scheme and the step, on one record or two (older MACE: the step may be missing)
+                    pair = [num(t) for t in records[k + 1].split()]
+                    k += 1
+                    if len(pair) == 1 and k + 1 < len(records) and re.match(r"[\d.]", records[k + 1]):
+                        k += 1
+                        pair.append(num(records[k].split()[0]))
+                    fs["anhapes"] = dict(zip(("modes", "scheme", "step"), [modes] + pair))
+                elif word == "VSCF":
+                    # TOLSCF, MIXING and an END of its own: MACE 1.2.0-preview and older
+                    vscf: Dict[str, Any] = {}
+                    old = False
+                    while records[k + 1].upper() in ("VSCFTOL", "VSCFMIX", "TOLSCF", "MIXING"):
+                        sub = records[k + 1].upper()
+                        old = old or not sub.startswith("VSCF")
+                        (value,), k = values(k + 1, 1)
+                        vscf["mixing" if "MIX" in sub else "tolerance"] = value
+                    if records[k + 1].upper() == "END" and (
+                            old or records[k + 2:k + 3] and records[k + 2].upper() in ("VCI", "NOMODES", "ENDFREQ")):
+                        k += 1
+                    fs["vscf"] = vscf
+                elif word == "VCI":
+                    (quanta, modes, guess), k = values(k, 3)
+                    fs["vci"] = {"quanta": quanta, "modes": modes, "guess": guess}
                 elif word in ("PDOS", "INS"):
                     (top, nbins), k = values(k, 2)
                     (flag,), k = values(k, 1)
@@ -809,8 +844,8 @@ class CrystalInputParser:
                         k += 1
                 else:
                     # A record the writer never emits (e.g. NOUSESYMM), or a
-                    # block this reader does not take apart (ANHAPES, VSCF,
-                    # VCI, COMBMODE, SCANMODE, ADP, THERMO).
+                    # block this reader does not take apart (COMBMODE,
+                    # SCANMODE, ADP).
                     unparsed.append(rec)
                     if word in self._FREQ_SUBBLOCKS:
                         while records[k].upper() != "END":

@@ -2533,7 +2533,7 @@ masses (`effective_mass_{electron,hole}_{mc,md}`, `effective_masses`: the
 automatic masses of `mace tau`); and a FREQ run's thermodynamics at every
 temperature it printed (`thermodynamics_vs_temperature`, in
 `property_blobs`, when TEMPERAT or PRESSURE gave more than one point: the
-scalar thermodynamics keys are the first point's). Each run's
+scalar thermodynamics keys are those of the point nearest to 298.15 K). Each run's
 `extraction_provenance` row names the derived properties that ran, their
 version, the files they read, and why the others were skipped. The GUI's
 **Save to Database** (the Relaxation Time dialog) writes rows with

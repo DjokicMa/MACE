@@ -280,7 +280,7 @@ def display_current_settings(settings: Dict[str, Any], extracted: bool = False, 
                 if freq.get('pressrange'):
                     press = freq['pressrange']
                     if isinstance(press, tuple) and len(press) == 3:
-                        print(f"Pressure range: {press[1]}-{press[2]} GPa ({press[0]} points)")
+                        print(f"Pressure range: {press[1]}-{press[2]} MPa ({press[0]} points)")
                 
                 # Phonon bands
                 if freq.get('bands'):

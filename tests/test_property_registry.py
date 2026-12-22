@@ -332,12 +332,12 @@ def test_freq_thermodynamics_at_every_temperature(tmp_path, suite):
     curve = many["thermodynamics_vs_temperature"]
     assert many["thermodynamic_n_points"] == 3
     assert [p["temperature_k"] for p in curve["points"]] == [100.0, 298.15, 600.0]
-    # the scalar keys are the first block's, unchanged; the curve's first point is that block
-    assert many["thermodynamic_temperature_k"] == 100.0
-    first = curve["points"][0]
+    # the scalar keys are those of the block nearest to 298.15 K, not the first
+    assert many["thermodynamic_temperature_k"] == 298.15
+    room = curve["points"][1]
     for k in ("gibbs_free_energy_au", "enthalpy_ev", "entropy_term_kj_mol", "entropy_j_mol_k", "heat_capacity_j_mol_k"):
-        assert first[k] == pytest.approx(many[k]), k
-    assert curve["points"][2]["heat_capacity_j_mol_k"] == pytest.approx(6 * first["heat_capacity_j_mol_k"])
+        assert room[k] == pytest.approx(many[k]), k
+    assert curve["points"][2]["heat_capacity_j_mol_k"] == pytest.approx(6 * curve["points"][0]["heat_capacity_j_mol_k"])
     assert curve["units"]["gibbs_free_energy_kj_mol"] == "kJ/mol" and curve["units"]["entropy_j_mol_k"] == "J/(mol·K)"
     assert curve["zero_point_energy_au"] == many["zero_point_energy_au"]
 

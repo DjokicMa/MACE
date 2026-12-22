@@ -4946,6 +4946,11 @@ fi'''
                 print(f"CRYSTALOptToD12.py failed: {stderr}")
                 return None
             
+            from mace.codes.crystal.d12.d12_calc_freq import BAND_TEMPLATE_WARNING
+            for line in stdout.splitlines():
+                if line.startswith(BAND_TEMPLATE_WARNING):
+                    print(f"  {line}")
+
             # Debug: show some output to verify config was applied
             if expert_config_file and expert_config_file.exists():
                 print(f"  CRYSTALOptToD12.py output (last 10 lines):")
