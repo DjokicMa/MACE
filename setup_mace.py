@@ -11,10 +11,16 @@ Institution: Michigan State University, Mendoza Group
 
 import os
 import sys
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 import platform
 import argparse
+
+# no ":" at the end when PYTHONPATH was empty: Python reads an empty entry as the folder it is started in
+PYTHONPATH_LINE = 'export PYTHONPATH="$MACE_HOME${PYTHONPATH:+:$PYTHONPATH}"'
+OLD_PYTHONPATH_LINE = 'export PYTHONPATH="$MACE_HOME:$PYTHONPATH"'
 
 class MACESetup:
     def __init__(self, shell=None):
@@ -108,12 +114,43 @@ class MACESetup:
                 return False
         return True
     
+    def repair_pythonpath_line(self):
+        """Replace the PYTHONPATH line an earlier setup wrote. With PYTHONPATH empty it ended in ":", so Python
+        loaded files of the folder it was started in. Nothing else in the file changes."""
+        for shell_file in self.shell_rc if isinstance(self.shell_rc, list) else [self.shell_rc]:
+            if not shell_file.is_file():
+                continue
+            with open(shell_file, encoding='utf-8', errors='surrogateescape', newline='') as f:
+                lines = f.read().splitlines(keepends=True)
+            fixed = [PYTHONPATH_LINE + ln[len(OLD_PYTHONPATH_LINE):] if ln.rstrip('\r\n') == OLD_PYTHONPATH_LINE else ln
+                     for ln in lines]
+            if fixed == lines:
+                continue
+            # a whole new file takes the old one's place, so a failed write (a full quota) leaves the old one as it is
+            target, new = shell_file.resolve(), None
+            try:
+                with tempfile.NamedTemporaryFile('w', dir=target.parent, prefix=target.name + '.mace-', delete=False,
+                                                 encoding='utf-8', errors='surrogateescape', newline='') as f:
+                    new = f.name
+                    f.writelines(fixed)
+                    f.flush()
+                    os.fsync(f.fileno())
+                shutil.copymode(target, new)
+                os.replace(new, target)
+            except OSError as exc:
+                if new is not None and os.path.exists(new):
+                    os.unlink(new)
+                print(f"\n⚠  Could not change {shell_file} ({exc.strerror}). Change this line in it yourself:")
+                print(f"  {OLD_PYTHONPATH_LINE}\n  to\n  {PYTHONPATH_LINE}")
+                continue
+            print(f"\n✓ Corrected the PYTHONPATH line in {shell_file}; open a new terminal to use it")
+
     def update_shell_config(self, add_to_path=True):
         """Update shell configuration file(s)"""
         # The user's shell rc gets the ABSOLUTE repo path (self-locating
         # $BASH_SOURCE would resolve to the rc file's own directory there).
         export_line = f'export MACE_HOME="{self.repo_root}"'
-        pythonpath_line = 'export PYTHONPATH="$MACE_HOME:$PYTHONPATH"'
+        pythonpath_line = PYTHONPATH_LINE
         # Add all script directories to PATH
         # Using new structure - reorganized paths
         path_lines = [
@@ -353,6 +390,9 @@ echo "  All script directories are in PATH"
         shell_file_str = ', '.join(str(f) for f in self.shell_rc) if isinstance(self.shell_rc, list) else str(self.shell_rc)
         print(f"Shell config file: {shell_file_str}")
         
+        if not args.no_shell:
+            self.repair_pythonpath_line()
+
         # Check existing setup
         if not args.force and not self.check_existing_setup():
             print("\nSetup already complete. Use --force to reconfigure.")

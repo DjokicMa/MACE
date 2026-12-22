@@ -14,8 +14,16 @@ Advisor: Prof. Jose Luis Mendoza-Cortes
 Institution: Michigan State University, Mendoza Group
 """
 
-import sys
 import os
+import sys
+
+# An empty PYTHONPATH entry (a ":" at an end) is the folder at hand, whose files Python would import before its own.
+if __name__ == "__main__" and "" in (os.environ.get("PYTHONPATH") or "-").split(os.pathsep):
+    _kept = [p for p in os.environ["PYTHONPATH"].split(os.pathsep) if p]
+    os.environ["PYTHONPATH"] = os.pathsep.join(_kept)
+    if os.getcwd() not in [os.path.dirname(os.path.realpath(__file__)), *map(os.path.abspath, _kept)]:
+        sys.path[:] = [p for p in sys.path if p != os.getcwd()]
+
 import argparse
 from pathlib import Path
 
@@ -2922,10 +2930,30 @@ _INPUT_ENDED_STATUS = 2
 _ANALYZE_REFUSED_STATUS = 2
 
 
+def _say_empty_pythonpath():
+    """In a terminal, once a day: the shell's own PYTHONPATH line lets Python load files of the folder at hand (this
+    process dropped that entry; Python itself starts before MACE can)."""
+    if "_kept" not in globals() or not sys.stderr.isatty():
+        return
+    import time
+    try:
+        seen = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "mace" / "pythonpath_note"
+        if seen.is_file() and time.time() - seen.stat().st_mtime < 86400:
+            return
+        seen.parent.mkdir(parents=True, exist_ok=True)
+        seen.touch()
+    except (OSError, RuntimeError):
+        return
+    print('mace: your PYTHONPATH has an empty entry, so Python can load files of the folder you are in. In your '
+          'shell\'s startup file (such as ~/.bashrc), change export PYTHONPATH="$MACE_HOME:$PYTHONPATH" to export '
+          'PYTHONPATH="$MACE_HOME${PYTHONPATH:+:$PYTHONPATH}", or run setup_mace.py again.', file=sys.stderr)
+
+
 def main():
     """Main entry point (_main), with the dry run's record flag scoped to this call. Ctrl-C and the end of
     the input at a question end the run with one line, never a traceback."""
     prev = os.environ.get(_RECORD_READ_ONLY)
+    _say_empty_pythonpath()
     try:
         return _main()
     except KeyboardInterrupt:

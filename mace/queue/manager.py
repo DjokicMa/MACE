@@ -20,6 +20,14 @@ Author: Based on implementation plan for material tracking system
 
 import os
 import sys
+
+# An empty PYTHONPATH entry (a ":" at an end) is the folder at hand, whose files Python would import before its own.
+if __name__ == "__main__" and "" in (os.environ.get("PYTHONPATH") or "-").split(os.pathsep):
+    _kept = [p for p in os.environ["PYTHONPATH"].split(os.pathsep) if p]
+    os.environ["PYTHONPATH"] = os.pathsep.join(_kept)
+    if os.getcwd() not in [os.path.dirname(os.path.realpath(__file__)), *map(os.path.abspath, _kept)]:
+        sys.path[:] = [p for p in sys.path if p != os.getcwd()]
+
 import subprocess
 import time
 import argparse

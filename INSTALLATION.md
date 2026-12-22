@@ -344,7 +344,12 @@ The `setup_mace.py` script handles environment configuration:
 #### What it configures:
 1. **MACE_HOME**: Environment variable pointing to the repository
 2. **PYTHONPATH**: `$MACE_HOME` in front, so a script run directly imports the
-   `mace` package
+   `mace` package. The line is
+   `export PYTHONPATH="$MACE_HOME${PYTHONPATH:+:$PYTHONPATH}"`; an older one
+   that ends in `:$PYTHONPATH"` alone lets Python load files of the folder you
+   are in, and running `setup_mace.py` again corrects it. `mace` drops that
+   entry when it starts; what Python loads before that, and a script you start
+   by its own name, rely on the corrected line
 3. **PATH** (with --add-to-path): Adds these directories:
    - `$MACE_HOME` (for mace_cli command)
    - `$MACE_HOME/mace/submission`, `mace/queue`, `mace/database`,

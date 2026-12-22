@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In MACE GUI, open the folder that holds all runs of your database. A new run
   may be filed as a second material when the earlier runs of its material lie
   outside the open folder; MACE GUI then says so.
+- If you ran `setup_mace.py`, run it again, or change its line in your shell's
+  startup file to `export PYTHONPATH="$MACE_HOME${PYTHONPATH:+:$PYTHONPATH}"`.
 
 ### Fixed
 
@@ -39,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plots come from the database, and the GUI does not link it as another run's
   parent; recover it, continue its workflow or link it with `mace` in a
   terminal.
+- The `PYTHONPATH` line that `setup_mace.py` writes no longer adds the folder
+  you are in to the places Python loads files from. With an old line, `mace`
+  drops that folder when it starts; Python itself can load a file from it
+  before that.
 
 ## [1.2.0] - 2026-12-08
 
