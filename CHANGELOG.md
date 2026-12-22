@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   outside the open folder; MACE GUI then says so.
 - If you ran `setup_mace.py`, run it again, or change its line in your shell's
   startup file to `export PYTHONPATH="$MACE_HOME${PYTHONPATH:+:$PYTHONPATH}"`.
+- A frequency run over a range of temperatures that is already in your database
+  keeps its old Gibbs energy, entropy and heat capacity until you extract it
+  again: `mace analyze --extract-properties FOLDER`, without
+  `--skip-unchanged`.
 
 ### Fixed
 
@@ -33,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entropy and heat capacity of the printed temperature nearest to 298.15 K in
   the database. It had those of the first temperature, or none when that was
   0 K.
+- The planner no longer asks which vibrational modes to compute: CRYSTAL has no
+  such choice in a frequency run.
 - The CPHF iterations and tolerance, and the planner's temperatures, reach the
   frequency input; they were asked for and not written. Enter keeps CRYSTAL's
   own values.

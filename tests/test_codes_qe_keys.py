@@ -295,9 +295,12 @@ def test_answer_rules_drive_the_loop():
 #: Then UXR2-y: cif2d12 gains "Write it in layer group 1 \(every atom\)\?" and its save question becomes "Save
 #: these options to .+\? Later --batch runs .+ use them\."; opt2d12 and opt2d3 unchanged.
 #: Then MAG-c and FIX7: cif2d12 gains "Select\ Magnetic\ order\ \(1\-6\)\ \[1\]:" at its end; the others unchanged.
+#: Then the phonon band prompts (f53551cbd, 0 is the automatic path): in cif2d12 and opt2d12 "Select system \(1-6\) \["
+#: becomes "(0-6)" and "Select template \(1-[234]\) \[" becomes "(0-[2-4X])" (9b7a74dcb: never the frequency menu's
+#: "(0-8)"); nothing else changes, opt2d3 unchanged.
 BASE_CRYSTAL_VALIDATE = "CRYSTAL keeps its own Setup path; generated forms are only for codes with option specs"
-BASE_SETUP_KNOWN = {"cif2d12": "e0e6f8062c95199ff2b3f31437d71825412fd15dbeb3a55f92f4da0dd58cc7b2",
-                    "opt2d12": "073ced15292f6b754e0f0002002fe01fa3deb6baec7abdf83dc0ba43786a48d1",
+BASE_SETUP_KNOWN = {"cif2d12": "f5ccc3289c6291a0d04ebf5538aced039e5a93fa0af4f2b6848558214bfb75c0",
+                    "opt2d12": "8c13c330d9c55861e886d9a3c673d96cb3a723ccb17d55b58845b7011a74bf42",
                     "opt2d3": "7a3b30b80d75824a5e447aca8fb81d00c89dae709afb3a2c004757b81305bf82"}
 BASE_FAKE_UNKNOWN = ["unknown setting 'fake.no_such_key' for FAKEPW (known: scf.tier, scf.energy_tol, scf.max_cycles, "
                      "spin.polarized, kmesh.grid, kmesh.spacing, fake.cutoff)",

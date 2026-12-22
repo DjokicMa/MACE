@@ -109,14 +109,14 @@ def test_a_tau_step_reads_no_summary_of_a_refused_folder(tmp_path):
                             None)["state"] == "completed"           # the command line reads it
 
 
-def test_the_poll_of_the_workflows_has_the_open_folders_rule(tmp_path, monkeypatch):
+def test_the_poll_of_the_workflows_has_the_open_folders_rule(isolated_dir, monkeypatch):
     from mace.gui import workflow
     seen = []
     monkeypatch.setattr(workflow, "workflow_folders", lambda root: [root])
     monkeypatch.setattr(workflow.wf_status, "plan_files", lambda folder: {"w1": None})
     monkeypatch.setattr(workflow.wf_status, "workflow_status", lambda *a, **k: seen.append(
-        [recorded_files.may_open(p) for p in (tmp_path / "x.out", tmp_path.parent / "x.out")]))
-    workflow.WorkflowWatcher(lambda: tmp_path, lambda *a: None, lambda: []).check(force=True)
+        [recorded_files.may_open(p) for p in (isolated_dir / "x.out", isolated_dir.parent / "x.out")]))
+    workflow.WorkflowWatcher(lambda: isolated_dir, lambda *a: None, lambda: []).check(force=True)
     assert seen == [[True, False]]
 
 

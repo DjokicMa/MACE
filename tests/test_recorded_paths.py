@@ -845,6 +845,7 @@ def test_a_saved_reference_file_of_a_refused_folder_gives_no_energy(carbon):
 
 def test_an_extraction_from_the_page_reads_no_refused_reference(carbon):
     """The Extract button and a database build run ``mace analyze`` with the open folder (``clirun.folder_env``)."""
+    pytest.importorskip("ase", reason="the note on a second structure names its formula with ASE")
     from mace.gui import clirun
     root = carbon["root"]
 

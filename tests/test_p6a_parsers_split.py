@@ -70,9 +70,11 @@ SOURCE_SHA256 = {
     # and GCPAUTO records kept as written; 28ff8dc5... at P1's merge), one comment's words (the FRAGMENT read
     # cites decision M6 alone; 82f418b4...), MULPOPAN read as PPAN (manual p. 122; 632eb363...), then CRY-SET1a's
     # NODIRECT reads (38f05b4f, manual p. 123; pin CRY-SET1a-scf-direct; 8200cebc... at P2's merge):
-    # FIX8's SCELPHONO rows read as the deck holds them (row 7, fc0f93e0a; cf771a16...):
+    # FIX8's SCELPHONO rows read as the deck holds them (row 7, fc0f93e0a; cf771a16...), then
+    # CRYSTAL23's FREQCALC keywords (f53551cbd): ANHAPES, VSCF and VCI are read; an older deck's THERMO block becomes
+    # its temperature or pressure range, and its IR, RAMAN or ALL record is skipped:
     # inspect.getsource now
-    "CrystalInputParser": "cf771a1691e1f0bc1ace841811ca4e98a7d6ab114034fb5a66f8bcee06725266",
+    "CrystalInputParser": "8c76d423f27fbaa52591906a89382ff1a1b9df078a35e9e592f2099c10d6b9eb",
     "rotation_matrix_to_xyz": "eecfb067ad11cf2a7bf27638f0d5f31680ba6084936c0e364101daebaaaa6e43",
 }
 

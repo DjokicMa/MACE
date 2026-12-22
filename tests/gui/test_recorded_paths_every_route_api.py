@@ -549,6 +549,7 @@ def _orderings(app):
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
+    pytest.importorskip("ase", reason="the walk builds, edits and converts structures with ASE")
     return R.extracted(tmp_path_factory.mktemp("made"))
 
 

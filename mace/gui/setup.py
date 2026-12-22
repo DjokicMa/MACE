@@ -1102,7 +1102,9 @@ CLI_ROWS = [
      [N], "adv", "MACE", "the automatic path's labels or coordinates"),
     ("phonon_crystal_system", "Crystal system", _FREQ_SEC, "menu", r"Select system \(0-6\) \[", _D12, _FREQ, [N], "adv",
      "MACE", "the path template's crystal system"),
-    ("phonon_path_template", "Path template", _FREQ_SEC, "menu", r"Select template \(0-\w\) \[", _D12, _FREQ, [N],
+    # 2 to 4 templates (d12_calc_freq.BAND_TEMPLATES); X: the count as the tests' prompt scan writes it. Never the
+    # frequency template menu, "(0-8)" after a frequency run
+    ("phonon_path_template", "Path template", _FREQ_SEC, "menu", r"Select template \(0-[2-4X]\) \[", _D12, _FREQ, [N],
      "adv", "MACE", "the crystal system's path"),
     ("phonon_mixed_segments", "Mixed path segments", _FREQ_SEC, "yesno", r"Use mixed label/coordinate segments\?", _D12,
      _FREQ, [N], "adv", "MACE", "labels and coordinates in one path"),

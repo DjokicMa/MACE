@@ -262,13 +262,13 @@ def test_a_run_on_this_node_hands_the_folder_to_no_program(tmp_path):
     assert "STUB_DIR=" in seen and "MACE_RECORDED_ROOT" not in seen
 
 
-def test_a_run_on_this_node_reads_reference_runs_in_the_folder_only(tmp_path, monkeypatch):
+def test_a_run_on_this_node_reads_reference_runs_in_the_folder_only(isolated_dir, monkeypatch):
     import os
     from mace.properties import reference
     from mace.submission import local_run
     seen = []
     monkeypatch.setattr(reference, "RULE", None)
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(isolated_dir)
     for name in ("collect_decks", "plan", "check_node", "check_gpus", "check_slurm_jobs", "prepare_inputs", "summarize"):
         monkeypatch.setattr(local_run, name, lambda *a, **k: [])
     monkeypatch.setattr(local_run, "acquire_locks", lambda *a: [])
@@ -276,11 +276,11 @@ def test_a_run_on_this_node_reads_reference_runs_in_the_folder_only(tmp_path, mo
     monkeypatch.setattr(local_run, "Tracker", lambda *a: seen.append((reference.RULE, "MACE_RECORDED_ROOT" in os.environ)))
     monkeypatch.setattr(local_run, "run_all", lambda *a: None)
     local_run._main(["x.d12"], [])
-    monkeypatch.setenv("MACE_RECORDED_ROOT", str(tmp_path))
+    monkeypatch.setenv("MACE_RECORDED_ROOT", str(isolated_dir))
     local_run._main(["x.d12"], [])
     (alone, _), (rule, inherited) = seen
     assert alone is None and inherited is False
-    assert rule(tmp_path / "ref.out") and not rule(tmp_path.parent / "ref.out") and not rule(tmp_path / ".ssh" / "config")
+    assert rule(isolated_dir / "ref.out") and not rule(isolated_dir.parent / "ref.out") and not rule(isolated_dir / ".ssh" / "config")
 
 
 def test_the_background_poll_of_the_jobs_has_the_rule(tmp_path):

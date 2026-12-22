@@ -14,6 +14,7 @@ rule or by the list: a changed prompt in the CLI fails here first.
 """
 import importlib.util
 import json
+import lzma
 import re
 import shutil
 import subprocess
@@ -570,6 +571,32 @@ def test_the_phonon_template_rows(staged, mode):
     records, said, r = run(phonon_crystal_system="Cubic", phonon_path_template="Simple cubic (sc)")
     assert records[3:] == ["8 8 0 0 0 0", "0 0 0 8 8 8", "8 8 8 0 8 0", "0 8 0 0 0 0"]
     assert len(said) == 1 and "this structure's lattice is face-centered cubic (fcc) (space group " in said[0]
+
+
+def test_the_path_template_row_is_not_the_frequency_template_menu(tmp_path):
+    """After a frequency run the menu reads "Select template (0-8) [0]" too: that is the Template row's question. The
+    Path template row belongs to the band path's question only, with every number of templates it can offer."""
+    from mace.codes.crystal.d12.d12_calc_freq import BAND_TEMPLATES
+    counts = {len(rows) for _system, rows in BAND_TEMPLATES if len(rows) > 1}       # one template: not asked
+    asks = S.FIELD["phonon_path_template"].re.search
+    assert counts and all(asks(f"Select template (0-{n}) [0]: ") for n in counts)
+    assert not any(asks(f"Select template ({a}-{n}) [{a}]: ") for a in (0, 1) for n in range(1, 10)
+                   if (a, n) not in {(0, c) for c in counts})
+    src = H.REPO_ROOT / "tests" / "data" / "crystal17" / "2-dense-3d" / "diamond" / "FREQ"
+    (tmp_path / "src").mkdir()
+    out = tmp_path / "src" / "diamond_freq.out"
+    out.write_bytes(lzma.decompress((src / "diamond_freq.out.xz").read_bytes()))
+    shutil.copy2(src / "diamond_freq.d12", out.parent)
+    st = S.stage("opt2d12", "FREQ", tmp_path / "work", out, out.name, None, None)
+    survey = S.ask(st, tmp_path / "work", S.survey_rules("opt2d12"), "kept_survey")["questions"]
+    assert any("Select template (0-8) [0]" in q["question"] for q in survey)
+    for answers in ({}, {"phonon_path_template": "Face-centered cubic (fcc)"}):
+        r = S.ask(st, tmp_path / "work", S.answer_rules("opt2d12", answers), "kept" + str(len(answers)))
+        assert r["error"] is None, r["error"]
+        obj = S.loads_ordered(r["json_text"])
+        rows = {x["id"] for x in S.build_form("opt2d12", "FREQ", survey, r["questions"], obj, obj, answers, {},
+                                              S.schema())}
+        assert "freq_template" in rows and "phonon_path_template" not in rows
 
 
 # ------------------------------------------------------------ UX-CRY: the Method type row and the Functional groups
