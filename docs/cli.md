@@ -569,6 +569,26 @@ is never more than one. When squeue cannot be read (it is tried twice), the
 job is submitted anyway, at most once an hour. `[queue] sentinel = false`
 turns it off.
 
+**Trusted databases.** By itself, MACE submits held jobs, submits failed ones
+again and runs the next workflow steps only in the databases on your list of
+trusted databases. Your MACE puts a database on it when it makes one, or when
+you start a workflow in a new folder. A `materials.db` that came with a folder,
+or lies in a moved or copied one, is not on it: your own jobs there are
+submitted and recorded as always, nothing else happens, and MACE says so. In a
+terminal it asks once, at your first `mace submit`, `mace run`, `mace workflow`
+or `mace recover` there. `mace queue trust DIR` allows a folder without the
+question. A no is kept for the folder. A database that is a link to a file
+elsewhere is not trusted because that file is, and another database copied over
+a trusted one is not trusted either (MACE writes a random number into each
+trusted database, its `application_id`, and keeps it on the list). A workflow plan your MACE did not
+write, or that was edited since, starts only after a yes, wherever the file lies:
+allow the folder, or a plan file elsewhere with `mace queue trust PLAN` (asked
+again when the file changes). `--list` shows the list and `--remove` takes a
+folder off it. The scripts in a folder's
+`workflow_scripts/` are used only where you started a workflow; MACE uses its
+own templates elsewhere. The list is
+`trusted_databases.json` in `~/.config/mace`, which only you can read or write.
+
 The order (`[queue] order`): `depth` (default) submits the next steps of
 materials already started first, then the oldest first steps; `breadth` the
 first steps first; `mixed` offers `followup_share` of the free slots to next
@@ -588,6 +608,7 @@ after which a failed job is no longer resubmitted automatically.
 ```
 mace queue drain [--dry-run] [--json] [--db DB] [--quiet]
 mace queue status [--json]
+mace queue trust [DIR | PLAN] [--list | --remove] [--json]
 ```
 
 | Option | What it does |
@@ -1527,6 +1548,24 @@ input they exit 2.
 `NiO.d12` has finished, or rename it. An existing `<name>.sh` is used only for
 the input it copies.
 
+**Job scripts beside your inputs.** `mace submit` uses the `<input>.sh` that lies
+beside an input. In your own folders it does so as always. When nothing marks a
+folder (no database, no workflow files, there or in a folder above it), a script
+your MACE did not write is submitted as it is, and MACE names it in one line
+first, once per folder and content. When the database or workflow files of the
+folder, or of the project it lies in, are not known as yours, the question of
+[mace queue](#mace-queue) also decides about its job scripts: without a yes (a
+no, or no terminal) nothing is submitted, and the message gives the two ways on,
+`--overwrite-sh` (MACE writes its own scripts) and `mace queue trust DIR`, which
+also takes your own folder inside a project that is not yours. MACE GUI's
+Submit dialog and the MCP tool `job_submit` do the same. A CRYSTAL job script
+that MACE wrote before it kept this record, unchanged and with the default
+resources, is written again without a question. A job script
+beside an input never runs on the machine you submit from. Outside your own
+folders, MACE does not submit an input when a file its job writes is a symbolic
+link, and it writes no job script or template through one anywhere; the message
+names the file.
+
 ```bash
 mace submit my_calculations/
 mace submit --track --walltime 4:00:00 mat_opt.d12
@@ -1779,7 +1818,8 @@ mace analyze elastic diamond_eos.out --compare lonsdaleite_eos.out --plot enthal
 force row per atom, the printed geometry is its displaced cell) and stops on
 any problem, then writes FORCE_SETS, phonopy_params.yaml, band.yaml,
 mesh.yaml, total_dos.dat and thermal_properties.yaml (needs phonopy). The
-completion callback of the set's last job runs it with these defaults.
+completion callback of the set's last job runs it with these defaults. A
+`phonopy_disp.yaml` that is not plain data, as phonopy writes it, is refused.
 
 | Option | What it does |
 |---|---|
@@ -2392,14 +2432,14 @@ mace database [--action ACTION] [options]
 | `--calc-id ID` | properties: one calculation's rows, with the labels and units of the GUI's Properties tab |
 | `--tree` | calculations: the material's calculations as their lineage tree (a parent a deck's record names is recorded; one inferred by a folder build is marked "(inferred)"); needs `--material-id` |
 | `--summary` | calculations: the material's Key results (energy, gap, lattice, moduli, ...), each from the newest finished calculation of its primary method with that calculation named; other methods' values apart (the GUI's Material page) |
-| `--json` | One JSON document: properties `--calc-id` (the Properties tab's rows), calculations (with `--summary` the Key results), orderings, compare `--calcs`, merge-materials |
+| `--json` | One JSON document: properties `--calc-id` (the Properties tab's rows), calculations (with `--summary` the Key results, each `value` in its `unit_text`), orderings, compare `--calcs`, merge-materials |
 | `--dry-run` | merge-materials: list the merges (old id -> new id, counts) and write nothing |
 | `--filter "EXPR"` | Property filter for query/export, e.g. `"band_gap > 3.0"` (repeatable) |
 | `--logic AND\|OR` | How filters combine (default AND) |
 | `--format FORMAT` | Export format: CSV, JSON, Excel, LaTeX or HTML |
 | `--output FILE` | Export file |
 | `--materials LIST` | compare: two or more material ids, comma-separated; without `--properties` their Key results side by side |
-| `--calcs LIST` | compare: calculations side by side; energies only between runs of one method (equal method fingerprints), else "—" and the reason |
+| `--calcs LIST` | compare: calculations side by side; energies only between runs of one method ([the rule](properties.md#runs-that-may-not-be-combined)), else "—" and the reason |
 | `--material-ids LIST` | Material ids for missing/workflow/validate |
 | `--category NAME` | properties: one category (e.g. electronic) |
 | `--detail-level LEVEL` | missing: how much to show (e.g. full) |
@@ -2920,6 +2960,13 @@ mace tau fit OUT ... --carrier electron|hole [--m-star M|auto] [--band FILE] [--
 | `--carrier electron\|hole`, `--c-from FILE` | fit (and estimate with auto): the carrier; fit: C from an ELASTCON output |
 | `--json`, `--save FILE` | The result as JSON on stdout; saved with its provenance |
 
+C is fitted to the total energy with the D3, gCP and SRB terms (E0 with SMEAR);
+outputs that hold different terms are not fitted together. The numerical noise of
+CRYSTAL's integrals can exceed the strain energy of a soft direction, and the
+correction terms: the fit then warns that C is uncertain. Give the parent deck
+TOLINTEG 12 12 12 14 40, then write and run the whole set again (3 to 6 times the
+time), or take C from an ELASTCON run (`--c-from`).
+
 Then: `RELAXTIM <tau fs>` in the TRANSPORT deck, or rescale a finished run
 with `mace analyze --extract-properties DIR --kappa-lattice K --tau-fs <tau fs>`.
 
@@ -2962,7 +3009,8 @@ OPT → SP ─┬─ BAND ─┐
 2. **Fit.** When every strained run has finished (completed, or failed with
    no recovery left), in any order, and the BAND and DOSS runs are no longer
    running, the engine fits:
-   - E1 and C, for both carriers along every axis;
+   - E1 and C, for both carriers along every axis (with a warning in the
+     summary when numerical noise makes C uncertain, see above);
    - the masses from the workflow's BAND and DOSS outputs (or the step's
      `m_star`);
    - τ (`dpt.estimate`).
@@ -2990,9 +3038,18 @@ TRANSPORT is never held, except by `strict`. In these cases it runs with 10 fs
 | The SP deck cannot be strained (a molecule, a two-component deck) | the strained decks could not be written |
 
 A poor E1 fit (R² < 0.9, for example diamond's conduction band along x,
-where the strain splits the valleys) is used and flagged "low confidence".
-With `strict`, a fallback or a low-confidence τ holds TRANSPORT (status
-`held`).
+where the strain splits the valleys) or a C the fit warns about (numerical noise)
+is used and flagged "low confidence". With `strict`, a fallback or a
+low-confidence τ holds TRANSPORT (status `held`). For a C uncertain by noise, start
+a new workflow with larger strains in the TAU step (`strains`: -0.02, -0.01, 0.01,
+0.02), or without a TAU step and with your own τ as TRANSPORT's `relaxation_time`
+(`mace tau fit --c-from` takes C from an ELASTCON run). The warning always comes when
+the fitted C times the volume of the primitive cell is below about 4700 GPa Å³ (at
+strains of 1 and 2 %: about 1200); noisier energies raise both limits. To run
+TRANSPORT all the same with a
+low-confidence τ, set `"strict": false` in the group's `tau_group.json`, delete its
+`tau_summary.json`, and run the command that the held step's status gives with the
+folder.
 
 | Option (spec `overrides` of the TAU step) | Default | What it does |
 |---|---|---|
@@ -3000,7 +3057,7 @@ With `strict`, a fallback or a low-confidence τ holds TRANSPORT (status
 | `strains` | `[-0.01, -0.005, 0.005, 0.01]` | 2 to 8 non-zero strains within ±0.05 |
 | `carrier` | `auto` | `electron`, `hole` or `auto` (electrons): the τ RELAXTIM takes |
 | `m_star` | `auto` | `auto` (BAND/DOSS of the workflow) or a mass in m_e |
-| `strict` | `false` | hold TRANSPORT when τ falls back or the fit is poor |
+| `strict` | `false` | hold TRANSPORT when τ falls back or is of low confidence (a poor E1 fit, or a C uncertain by noise) |
 | `fallback_fs` | `10` | the RELAXTIM of a fallback |
 | `temperature` | `300` | K, for τ |
 

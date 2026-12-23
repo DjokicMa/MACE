@@ -566,8 +566,8 @@ mace submit .                                                # run the five deck
 mace tau fit mat_sp_dp_x_*.out --carrier electron --c-from mat_elastcon.out --save tau.json   # m* from BAND/DOSS beside them
 ```
 - **E1** is the slope of the band edge (CBM for electrons, VBM for holes) against
-  strain; **C** the curvature of the total energy (clamped ions), or the
-  relaxed-ion C_ii of an ELASTCON run (`--c-from`). **m*** is given (`--m-star`) or,
+  strain; **C** the curvature of the total energy (clamped ions; with the D3, gCP and
+  SRB terms, and E0 with SMEAR), or the relaxed-ion C_ii of an ELASTCON run (`--c-from`). **m*** is given (`--m-star`) or,
   by default, fitted from the BAND and DOSS outputs beside the series (or `--band`,
   `--dos`): tau takes the density-of-states mass m_d, the mobility the band mass m_c
   along the axis. m_c is a parabola fitted within 40 meV of the band edge along the
@@ -578,6 +578,10 @@ mace tau fit mat_sp_dp_x_*.out --carrier electron --c-from mat_elastcon.out --sa
   A DOS mass depends on CRYSTAL's Fourier-Legendre smoothing (NPOL) and the k mesh;
   band curvature is preferred. Diamond (B3LYP-D3): electrons m_l 1.62 (literature
   1.4-1.56), per-valley m_d 0.55 (0.50-0.57); holes along [100] 0.30/0.48 (0.29/0.54).
+- The fit warns when the scatter of the energies (taken as 5e-6 Ha at least) can put C
+  off by a tenth or more: CRYSTAL's integral noise (1e-6 to 1.5e-5 Ha in our runs) can exceed the strain energy of a soft
+  direction, and the correction terms. Then write and run the set again from a
+  parent deck with TOLINTEG 12 12 12 14 40 (3 to 6 times the time), or use `--c-from`.
 - The fit flags a non-linear edge (a degenerate edge that splits under the
   strain, or an edge that moves to another k point): use another strain axis or
   give `--e1`. In a 3D crystal the printed eigenvalues move with the cell's

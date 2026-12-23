@@ -3013,7 +3013,12 @@ Enter never submits.
   next step, and *Regenerate job scripts* and *Overwrite finished results*
   do not apply), *Walltime* (`--walltime`, checked by the CLI),
   *Exclude* none, these nodes or a node type (`--exclude-nodes` /
-  `--exclude-type`), and *Regenerate job scripts* (`--overwrite-sh`). Up to
+  `--exclude-type`), and *Regenerate job scripts* (`--overwrite-sh`; not
+  remembered for the next Submit). The dialog's first line names job scripts
+  in the folder that your MACE did not write: they are submitted as they are,
+  or, in a folder with someone else's database or workflow files that you have
+  not allowed, Submit stays off until you regenerate them or allow the folder
+  with the command shown ([mace submit](cli.md)). Up to
   20 decks the preview updates as you change them; above that, **Update
   preview**.
 - **Conflicts need their own tick.** A finished `<deck>.out` or a `<deck>.f9`
@@ -3272,7 +3277,7 @@ Alt+Right, or Backspace outside a text field) walk the views you opened:
 - **Compare** (two to six calculations): their values side by side under
   heads naming each run, its code, its method and its kind of cell; the
   energies only between runs of one method (otherwise one line says the runs
-  use different methods, as `mace database --action compare --calcs` prints
+  use different methods, or for which run the D3 version is not recorded, as `mace database --action compare --calcs` prints
   it); their band structures and DOS overlaid, one color per run, each panel
   with its own axes, bands over DOS in a narrow window, phonons in cm⁻¹; their
   lattices.
@@ -3690,7 +3695,7 @@ column per step; each cell is the step's state in plain words:
 | Starting | The step it is built from finished; its job's completion step submits this one |
 | Not submitted | The step it is built from finished a while ago (30 min) and this one was not submitted: the completion step did not run (**Process Now** continues it) |
 | Held | Waiting for a free slot of your queue budget (`mace queue`): the budget is full, the workflow's own *Keep at most N* is reached, or SLURM refused it at your submit limit (the reason shows on hover). MACE submits it as slots free up |
-| On hold | The plan has automatic progression off |
+| On hold | The plan has automatic progression off, or a strict TAU step holds its TRANSPORT (the step says why) |
 | Paused / Canceled | **Pause** / **Cancel Workflow…** (`mace workflow --pause` / `--cancel`); **Resume** lifts either |
 | Queued / Running | Submitted; SLURM has not started it yet / is running it. A running step shows its time left and a progress bar, from the same estimate as the Job details |
 | Finishing | The job left the queue; its completion step has not recorded the result yet |
@@ -3755,7 +3760,9 @@ docs/cli.md). A job that does not fit is held, not lost: the list shows a
 grid show **Held** (the reasons on hover), and a note says how many are held
 and why. Held jobs start after each job's completion step, from **Process
 Now**, and while the GUI is open (at most every two minutes it submits what
-fits, the way `mace queue drain` does).
+fits, the way `mace queue drain` does). In a folder whose database is not on
+your list of trusted databases ([mace queue](cli.md)) they stay held; the view
+and the Jobs tab show the command that allows it, with a **Copy** button.
 
 The view follows your jobs: each poll of your jobs (Settings › Cluster › Job
 poll interval) that changes a step updates it at once, and while it is shown it
@@ -3961,7 +3968,7 @@ list on the left, move between the sections.
      - **Strains**.
      - **m\***: Auto takes it from the workflow's BAND and DOSS.
      - **Fallback τ**.
-     - **Hold TRANSPORT** when τ falls back or the fit is poor.
+     - **Hold TRANSPORT** when τ falls back or is of low confidence.
 
      Without BAND or DOSS in the chain, a note offers **Add BAND and DOSS**.
      The strained runs get the SP's resources with 1.5× its time limit
@@ -4037,10 +4044,13 @@ with that link refused. A spec that names a structure or a settings file
 outside the served folder is refused, and that file is never read. The
 builder then holds the spec's structures, steps (each with its code and
 its links' answers), settings, resources and name, under "Opened from
-<file>". What the forms do not hold (a step's own overrides or settings
-file, the spec's description, `execution.walltime`) is written back as the
-spec has it until you change that step's settings here; Review then says
-what was not copied. If you changed the workflow you were building, MACE
+<file>". Each step's form shows the spec's settings, marked "from the spec"; a
+note at the top of the step lists them, with buttons to bring them back after
+a change or to leave them out. A value that no menu has (a TOLINTEG of your
+own, for example) is the menu's entry "From the spec". A workflow you do not
+change is written back as the spec has it, and a setting you change leaves the
+others as they are. The settings file of an SP, OPT or FREQ step is shown as
+the input it gives, without fields. If you changed the workflow you were building, MACE
 asks before it replaces it.
 
 ## Plots: band, DOS, IR, Raman and FREQ modes

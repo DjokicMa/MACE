@@ -190,6 +190,18 @@ use half of that GPU's memory (`--gpu-mem-fraction`).
 | `md` | NVE (Velocity Verlet), NVT (Langevin, `--friction`), NPT (Berendsen, `--pressure` bar, coupling times `--taut` 100 fs and `--taup` 1000 fs); Maxwell-Boltzmann start at `--temperature`, `--seed` | the report, `_md.traj`, `_md.extxyz`, `_md_log.csv` (energies, temperature, volume, pressure) |
 | `charges` | EQeq, or the xTB/DFTB+ charges | the report, `<stem>_<backend>-<method>_charges.cif` |
 
+In `md` the center of mass stays where it is, so the trajectory does not
+drift. The temperature shown counts the 3N - 3 degrees of freedom that move
+(3N - 6 for a molecule in NVE, whose rotation is taken out at the start; 3N - 5
+if it is linear); the report gives the number as `degrees_of_freedom`. ASE's
+`get_temperature()` on a written frame counts all 3N and reads lower for a few
+atoms. Atoms held by the input file (selective dynamics) stay and are not
+counted.
+
+The default time step is 1 fs. With hydrogen use `--timestep 0.5`: at 1 fs its
+fast stretches lower the temperature shown by about 2% (ethylene carbonate: 292
+instead of 298 K).
+
 Exit codes: 0 done; 3 done but not converged, or stopped by `--time-limit`
 (the partial result is written); 1 could not run or failed; 2 usage error.
 When the backend itself fails (xtb's SCF does not converge, DFTB+ stops, the

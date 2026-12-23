@@ -241,9 +241,11 @@ there is **no vacuum level** in a charged 2D cell.
 * mu_i are **absolute** energies with units (`--mu O=-75.0Ha`, `--mu O=-2040.8eV`
   or `--mu-file`), from the **same method and basis**. Without mu, E_f is
   reported relative to q = 0.
-* Every E is the cell's total energy **including D3 dispersion and gCP**
-  where the method has them (-D3 functionals, 3c methods such as HSEsol-3c):
-  SCF + D3 + gCP, which is CRYSTAL's `TOTAL ENERGY + DISP (+ GCP) (AU)` line,
+* Every E is the cell's total energy **including D3 dispersion, gCP and SRB**
+  where the method has them (-D3 functionals, 3c methods such as HSEsol-3c;
+  SRB, the short-range basis term, for HF-3c and HFsol-3c):
+  SCF + D3 + gCP + SRB, which is CRYSTAL's `TOTAL ENERGY + DISP (+ GCP) (AU)`
+  line (`TOTAL ENERGY + HF-3c(v) (AU)` or `TOTAL ENERGY + HFsol-3c (AU)`),
   not the bare `== SCF ENDED ... E(AU)` value. The terms do not cancel when
   the defect cell has an atom fewer or more than the pristine cell, so mu_i
   must be total energies on the same footing. They do cancel between charge
@@ -252,7 +254,16 @@ there is **no vacuum level** in a charged 2D cell.
 * E_VBM is the top of the valence bands on the pristine cell's SCF k-mesh;
   its band and k index are printed; `--vbm` overrides it.
 * eps(q/q') = (E_f(q'; 0) - E_f(q; 0)) / (q - q'), flagged when outside [0, gap].
-* All results are **unrelaxed** (ions at the pristine positions).
+* The built decks are **unrelaxed** (ions at the pristine positions). When you
+  optimize a cell of the set, its energy is the final geometry's (CRYSTAL's
+  `OPT END` line) and the report names it as optimized. An optimization that
+  did not converge, or has no `OPT END` line, is excluded. CRYSTAL prints
+  `EXT EL-SPHEROPOLE` (the charged-cell offset) and the valence band top for
+  the starting geometry only. For charged states, or when the pristine cell is
+  optimized, run a single point at the final geometry and put its output in the
+  set in place of the optimization's; the report warns when this is needed.
+  With a fixed cell the offset changes little (0.01 to 0.02 eV per charge for a
+  vacancy in MgO); with an optimized cell it can change by some 0.1 eV.
 
 ## Potential alignment (POTC)
 

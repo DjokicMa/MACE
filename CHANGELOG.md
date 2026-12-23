@@ -18,6 +18,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps its old Gibbs energy, entropy and heat capacity until you extract it
   again: `mace analyze --extract-properties FOLDER`, without
   `--skip-unchanged`.
+- Check the CRYSTAL decks that the 1.2.0 preview wrote with a magnetic order (in
+  the terminal, the GUI, MCP or with `--magnetic-order`) from a CIF of a slab
+  whose vacuum is not along c, or of a chain that does not run along a. If a cell
+  length on the deck's fourth line is the vacuum's, the deck holds another
+  structure and its results are wrong: write it and run it again.
+- `--magnetic-supercell` counts along the CIF's own a, b and c. For such a CIF,
+  also with `--code qe`, give the multipliers in that order: a chain along c
+  takes `1,1,2`, where the preview took `2,1,1`.
+- Look again at the magnetic orderings of slabs, chains and molecules that the
+  1.2.0 preview made in cells larger than the CIF's. A workflow (CRYSTAL or
+  Quantum ESPRESSO) ran some states twice, and others with two layers, chains or
+  molecules that have the vacuum between them: in such an input the atoms lie a
+  vacuum's width apart. Do not use those results, or the steps that followed from
+  them. An ordering picked in the terminal can be another than the one chosen
+  (`magnetic_orderings.json` beside it describes the one written). Write the plan
+  files of such workflows again.
+- LAMMPS runs of molecules and chains with the Nosé-Hoover thermostat now hold
+  the temperature you set. Before, a small molecule ran hotter than its log
+  showed (10 atoms: 335 K at 298 K); repeat such runs.
+- Formation energies from `mace defects analyze` for HF-3c and HFsol-3c sets now
+  include CRYSTAL's SRB term. Run the command again on finished sets, with
+  chemical potentials that include SRB; transition levels do not change.
+- `mace defects analyze` now excludes a geometry optimization that did not
+  converge or was cut, and gives a converged one its final energy. Run it again
+  on sets with optimized cells.
+- Check defect results of 1.1.6 and the 1.2.0 preview that you stored or
+  published: formation energies with HF-3c or HFsol-3c, and formation energies
+  and transition levels of sets with an optimized cell, for any method. The
+  charged-cell offset of an optimized cell is still that of its starting
+  geometry: for charged states, run a single point at the final geometry and
+  use its output.
+- `mace defects analyze` now uses the energy extrapolated to zero temperature
+  (E0) for runs with SMEAR, as CRYSTAL does for the final energy of an
+  optimization. Run it again on such sets.
+- Energy differences read from the GUI's Compare lacked the D3, gCP and SRB
+  terms. Compare the runs again.
+- Repeat the `mace calc md` runs (and MD in the GUI's Calculators) of structures
+  below about 100 atoms, or 400 for NVT with hydrogen. They were too hot, by
+  about 100% for 2 atoms, 14% for 8 and 1% for 100; NVT with hydrogen more, 45%
+  for 10 atoms, 4% for 100 and 1% for 400. The temperature shown could still
+  look right.
+- `mace tau fit` and the TAU step now include the D3, gCP and SRB terms in C, so
+  C, the mobility and the relaxation time change for these methods (by 0.4 to
+  19 % in our tests). Run `mace tau fit` again on the same outputs, also in the
+  folder of a finished TAU step. A TAU step with `strict` now also holds
+  TRANSPORT when numerical noise makes C uncertain.
+- Strain decks of slabs and polymers that MACE wrote before stop in CRYSTAL.
+  Write them again: `mace tau strain --force`, or a new TAU step.
+- MACE goes on by itself only with the jobs of trusted databases: the ones your
+  MACE makes, and the ones with held, queued or running jobs when you upgrade.
+  For any other (a moved or copied folder, one from someone else, one where you
+  only submitted without `--track`, a workflow that had only failed or finished
+  jobs, a plan written earlier and not started) it asks once in a terminal;
+  `mace queue trust DIR` says yes at any time.
+- In such a folder and the folders in it, a job script (`<input>.sh`) that your
+  MACE did not write is submitted only after that yes; without a terminal,
+  `mace submit` stops and says so. One that MACE wrote earlier and nobody
+  changed is written again instead. In a folder with no database or workflow
+  files, there or above it, it is submitted as before, and MACE names it once.
+- A workflow plan that your MACE did not write, or that was edited since, asks
+  before it starts, wherever the file lies.
+- MACE writes no job script or template through a symbolic link. A folder whose
+  `workflow_outputs`, `workflow_scripts` or `workflow_configs` is a link asks
+  once.
+- Your own edited copy of a converter in a project folder is no longer used; a
+  workflow step names it.
+- Only job scripts written from now on have the new ending (see Fixed); an
+  older one keeps its own. `mace submit --overwrite-sh` writes it again.
+- Extract the runs again (`mace analyze --extract-properties FOLDER`, without
+  `--skip-unchanged`) if some CRYSTAL inputs have a `DFTD3` block, a `TWOCOMPON`
+  block, or a functional with a `HYBRID`, `NONLOCAL` or `SR-OMEGA` line. Their
+  stored formation, cohesive, surface, adsorption and reaction energies, and
+  magnetic energies against the ferromagnetic run, may combine two methods:
+  D3(zero), three-body D3 or own D3 parameters with plain D3. Such an energy is
+  removed; choose references of one method for it.
 
 ### Fixed
 
@@ -51,6 +126,169 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you are in to the places Python loads files from. With an old line, `mace`
   drops that folder when it starts; Python itself can load a file from it
   before that.
+- A CIF or other structure file with an infinite or NaN cell or position no
+  longer ends the GUI server, `mace preopt`, `mace convert` or another command
+  with a crash: MACE says what is wrong with the file, also for a CIF whose
+  angles form no cell. A run's output with such a number no longer ends
+  `mace opt2d3` or `mace opt2cif --verify` with a crash.
+- Open Structure on the Calculation page gives the stored slab, chain or
+  molecule of Quantum ESPRESSO and LAMMPS a real cell; it held "nan" vectors,
+  which could stop the GUI.
+- `mace convert` writes the input of the CIF as it is when the questions end. A
+  CIF replaced while they were open could give an input with the old atoms, or
+  a slab written as a 3D crystal, without a message. If an answer does not fit
+  the new structure, that file is refused.
+- `mace convert`: a CIF without readable atoms is named and left out, and the
+  other files are written; with a magnetic order it stopped the whole folder.
+- `mace convert`: `--magnetic-moment` for a site or an element the structure does
+  not have is said; it was ignored.
+- The help lines of the pw.x keys, in Setup and `mace convert --code qe --help`,
+  are short sentences in MACE's own words; many were cut off or unclear.
+- The help of the pw.x keys ecfixed, qcutz and w_1 gives their defaults (0, 0
+  and 0.01); it named another key instead.
+- The Fermi energy among the Key results in JSON (`mace database --action
+  calculations --summary --json`, and the GUI's material routes) now has its
+  `value` in eV, as its `unit_text` says. It was the stored number in Hartree,
+  so a script that reads `value` as Hartree must change; the stored number is
+  still `fermi_energy_au` in the properties.
+- `mace database --action distribution` names the unit of each property. The
+  plotting script `autoDOS.py` converts the Fermi energy of an old database to
+  eV; it printed the number in Hartree as eV.
+- The GUI and MCP no longer write over the Quantum ESPRESSO or LAMMPS input of
+  a queued or running job, as already for CRYSTAL. When a folder holds several
+  inputs of the job's name, all of them are kept until it ends.
+- Writing many inputs with a long job queue no longer takes minutes in the GUI.
+- The isosurface browser of the cube plotting script drew some files with the
+  atoms of an earlier file when one run made several, as with "ALL files".
+  `mace plotting --cube` and the GUI were right.
+- `mace plotting --cube` refuses the engine's output flags in `--engine-args`
+  also when they are shortened or written with `=`.
+- Without ASE or SciPy, `mace analyze`, the GUI's analysis tasks and the MCP
+  tools name the missing Python package and the command that installs it,
+  instead of ending in a traceback, a server error or a bare import error.
+- `mace convert --magnetic-order` no longer writes a wrong structure for a CIF of
+  a slab with its vacuum along a or b, or of a chain along b or c: the CRYSTAL
+  deck repeated the vacuum and left out a real period, without a warning.
+  `--magnetic-supercell` now counts along the CIF's own a, b and c (also for
+  Quantum ESPRESSO).
+- Workflows, the "Magnetic order" question of `mace convert`, Batch Setup's
+  preview and Calculation Setup search the magnetic orderings of a slab or chain
+  along its periodic vectors only. They searched it as a 3D crystal: a slab with
+  one iron atom ran 7 antiferromagnetic orderings up to 2x where 3 exist, one of
+  them two layers apart across the vacuum. For a molecule, larger cells and
+  Custom moments no longer end in an error.
+- LAMMPS molecular dynamics of a molecule or a chain with the Nosé-Hoover
+  thermostat counts only the degrees of freedom that move. It also counted the
+  rotation that such a run never starts and gave its heat to the vibrations; a
+  chain also kept a random spin about its axis. Langevin, the default, and slabs
+  and crystals were right.
+- Calculation Setup: the 3D view keeps the arrows of the magnetic ordering you
+  picked. After a change in the form, a late answer to an earlier request could
+  show the first ordering's arrows again, or none.
+- `mace defects analyze` left the SRB term out of the energies of HF-3c and
+  HFsol-3c runs, so their formation energies were wrong.
+- `mace defects analyze` gave an optimized cell the energy of its starting
+  geometry; it now gives the energy of the final one.
+- The GUI's Compare Convergence, Compare With Active and Compare with Input use
+  energies with the D3, gCP and SRB terms. The plot drew the first geometry of
+  an optimization without them, so too high; the energy difference of two runs
+  lacked them, and was missing for a converged optimization. The energy chart
+  of a molecule has them too, and its final energy. So have the energy shown
+  beside a structure, the labels of an exported animation and the MCP structure
+  tool.
+- An output that stops in the middle of a line, just after a geometry, no longer
+  keeps the GUI and `mace animate` busy without end. A run that was killed, or
+  wrote nothing for ten minutes, could do this.
+- New Workflow › Open Workflow Spec… and Clone… show each step's settings as the
+  spec has them, spin-orbit coupling included; a form could show the inherited
+  value while the spec's was written. Changing one setting no longer drops the
+  step's others, and the spec's Magnetic order is kept.
+- New Workflow: a setting changed just before Review opens is in the preview, and
+  a basis set you picked stays when spin-orbit coupling is switched off.
+- A functional written in another letter case ("uhf", "pbesol", "hse3c") gives the
+  same input as MACE's own spelling, in `mace opt2d12`, `mace convert` and
+  workflows. CRYSTAL refused some of the old inputs (UHF inside a DFT block,
+  PBESOL instead of PBESOLXC). Others ran with other settings: no D3 although
+  dispersion was on ("pbe" gave PBE, not PBE-D3), or a 3c method on the parent's
+  basis set or without its grid. Run those calculations again.
+- On a calculation's page in the Database, picking another unit for a value
+  converts it; the pick did nothing.
+- Compare converts values that two runs store in different units to the first
+  run's unit; it printed both numbers under one unit. Where no conversion
+  exists, each value has its own unit and is not marked as a difference.
+- The Fermi energy in a database that MACE 1.0.0 wrote is labeled Hartree, the
+  unit of its number. The label said eV.
+- `mace calc md` and the GUI's Calculators run at the temperature you ask for.
+  With ASE 3.23 or newer, NVT ran small structures too hot: 10 atoms of ethylene
+  carbonate at over 400 K for 298 K. NPT ran too hot and NVE started too hot
+  with every ASE. The temperature shown could look right; it now counts the
+  atoms' own motion only.
+- `mace convert` and the GUI: a CIF with an incomplete row in its atom list is
+  not read; `mace convert` wrote an input with the atoms that were left. A CIF
+  with fewer atoms than its own formula and Z state is read with a warning, one
+  that lacks only hydrogen with a note.
+- `mace convert`: a CIF whose cell has a letter in it, a missing value or a
+  length of 0 is refused, and the next files are written; the first ended the
+  command with a crash, the others gave an input.
+- `mace convert`: a file refused while its input is written no longer stops a
+  folder with a magnetic order.
+- `--magnetic-moment ni=2` is nickel for CRYSTAL too, as for Quantum ESPRESSO.
+- `mace tau fit`, the TAU step and the GUI's Transport Relaxation Time left the
+  D3, gCP and SRB terms out of the energies that give C. With SMEAR they now
+  use E0, as `mace defects analyze` does.
+- `mace tau strain` and the TAU step wrote decks for slabs and polymers that
+  CRYSTAL refuses, and the fit could not read a slab's or a polymer's strained
+  outputs. Both work now.
+- The fit warns when CRYSTAL's numerical noise makes C uncertain, or when the
+  runs used different TOLINTEG, and says what to do; R² alone did not show it.
+- In the TAU step such a C is of low confidence, so `strict` holds TRANSPORT for
+  it. A step held for low confidence now says why and how to go on.
+- The single points of phonopy's displaced supercells no longer give a material
+  Key results, its method, a reference energy or a magnetic ordering, and "Open
+  Structure" and "Continue With…" do not take them. They stay in the list of
+  its runs.
+- The single points of phonopy's displaced supercells are no step of a workflow.
+  With a set in the workflow's database, MACE could leave out the planned SP
+  and start BAND and DOSS from a displaced cell. The progress tables counted
+  such a run as the material's SP.
+- In a folder from someone else MACE no longer submits held or failed jobs or
+  continues a workflow by itself. Your own jobs there are submitted and recorded
+  as before. A workflow plan that came with the folder starts only once you allow
+  the folder.
+- The analysis of a phonopy displacement set reads the set's `phonopy_disp.yaml`
+  as plain data; phonopy itself would run Python code that the file names. A set
+  that holds anything else is refused. The set's files are written through no
+  symbolic link.
+- MACE cancels a running job by itself only when the queue lists it as yours in
+  the folder of its record.
+- A workflow with hybrid isolation starts in a folder that has a `materials.db`;
+  it stopped with a database error.
+- Neither a submission nor the GUI's Submit preview runs job script generators
+  that came with a folder. The Submit dialog says when a folder holds job
+  scripts that your MACE did not write.
+- The Submit dialog no longer remembers *Regenerate job scripts* for the next
+  submit.
+- MACE no longer runs a converter such as `CRYSTALOptToD12.py`, or a Python
+  module, that lies in a project folder in place of its own.
+- The end of a job script no longer runs a `numpy.py` or a queue manager that
+  lies in the job's folder. When it finds no MACE install, the log says which
+  command records the run.
+- One rule now says whether two CRYSTAL runs used the same method, for the
+  Database's compare and the reference energies. It reads the input's `DFTD3`
+  block. Reference energies combined runs with D3(zero) or three-body D3 with
+  plain D3 runs, and refused HSE06-D3 with HSE06 and `DFTD3` VERSION 4, which
+  are one method. The Database stored all of them as HSE06; it now stores the
+  D3 version, and says "D3 version not recorded" for a run that has none and
+  whose files are gone.
+- PBEXC and the PBE pair are PBE, and the PBE pair with HYBRID 25 is PBE0,
+  also in the Database, which stored no method for them. A keyword with a
+  `HYBRID`, `NONLOCAL`, `SR-OMEGA`, `MR-OMEGA`, `LR-OMEGA` or `SR-HYB` line is
+  no longer taken as the functional without it, nor two `LSRSH-PBE` inputs with
+  other values as one. With D3, PBE0 and PBE with HYBRID 25 stay two methods:
+  CRYSTAL gives the second one PBE's D3 parameters.
+- Reference energies and the Database's compare no longer combine a run with
+  spin-orbit coupling (CRYSTAL's `TWOCOMPON`, Quantum ESPRESSO's `lspinorb`)
+  with a run without it.
 
 ## [1.2.0] - 2026-12-08
 

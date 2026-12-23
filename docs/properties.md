@@ -416,10 +416,24 @@ reason in the run's `extraction_provenance` (and the picker's mark).
 | Refused (nothing stored) | Warned (stored; the JSON's `warnings`) |
 |---|---|
 | another functional (both named by their deck keyword, or both by CRYSTAL's energy expression); a deck's `EXCHANGE`/`CORRELAT` pair is named `X/C` (`PBE/PBE`, `LDA/VWN`, with ` HYBRID n` for n % exact exchange) | a functional named by its keyword in one run and by the energy expression in the other (no deck beside one output) |
+| another dispersion correction: D3(BJ), D3(zero), D2, or the three-body term (`ABC`) in one run only; other D3 parameters | a D3 version that is not recorded ("extract again"); D3 parameters of the deck's own, when an output does not print the values used |
 | another named basis set (BASISSET) | a basis set written in the deck (`custom (in the deck)`): not compared |
 | another CRYSTAL version (CRYSTAL17 against CRYSTAL23) | another release of the same version |
 | D3 or gCP in one run only (both printing their energy terms) | a functional, basis set or version a run does not say |
 | a run with no energy | a spin-polarized run combined with a closed-shell one (valid only when the closed-shell run has no unpaired electrons) |
+
+The functional, dispersion, basis set, gCP and SRB rows are one rule,
+`mace.properties.same_method`; the Database's compare uses it too, and hides
+the energies where the D3 version is not recorded. One functional or
+dispersion correction written in two ways is one method: HSE06-D3 and HSE06
+with a `DFTD3` block of VERSION 4; PBE, PBEXC and the pair PBE/PBE; PBE0 and
+that pair with HYBRID 25 (not with D3: the pair gets PBE's D3 parameters). A
+two-component (spin-orbit) run and one without it are two methods, also with
+Quantum ESPRESSO (`lspinorb`; `noncolin` alone changes no energy). The deck beside the output says the D3 version, else
+the output, else the database. MACE 1.1.6 and the 1.2.0 preview stored a run
+with a `DFTD3` block without its version: while its files are there they are
+read, and extracting it again records the version. Opening a database changes
+no row.
 
 **Not covered**: basis-set superposition error (BSSE, counterpoise)
 corrections of adsorption and binding energies, charged-defect corrections
