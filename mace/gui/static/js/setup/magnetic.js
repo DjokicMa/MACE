@@ -167,13 +167,15 @@ function ask(host, st, f, req, key) {
   st.said = "";
   const box = host.querySelector(".sf-mag-host");
   if (box) draw(host, box, f, st);
+  // an answer nobody waits for: a newer request, or a form drawn again into a new element, which asked for itself
+  const late = () => st.key !== key || (LIVE !== st && !st.ctx.batch);
   st.timer = setTimeout(() => {
     const path = endpoint(st.ctx, f);
     if (!path) return;
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     st.ctrl = ctrl;
     post(path, req, ctrl ? ctrl.signal : undefined).then((a) => {
-      if (st.key !== key) return;
+      if (late()) return;
       st.answer = a; st.error = ""; st.busy = false; st.active = 0;
       if (a && a.custom) customRows(host, st, "custom");
       const b = host.querySelector(".sf-mag-host");
@@ -188,7 +190,7 @@ function ask(host, st, f, req, key) {
       paintActions();
     }, (e) => {
       if (e && e.name === "AbortError") return;
-      if (st.key !== key) return;
+      if (late()) return;
       st.answer = null; st.busy = false; st.error = (e && e.message) || "The orderings could not be listed";
       const b = host.querySelector(".sf-mag-host");
       if (b) draw(host, b, f, st);

@@ -41,7 +41,7 @@ DRAFT_NAME = "builder_draft.json"
 DRAFT_MAX = 2_000_000
 CLONE_RESOURCES = ("ntasks", "walltime", "memory", "memory_per_cpu", "constraint", "exclude")
 # a draft's keys of the spec it was opened or cloned from (workflow_build.spec_files writes them back)
-DRAFT_SPEC_KEYS = ("description", "version", "inputs_directory")
+DRAFT_SPEC_KEYS = ("description", "version", "inputs_directory", "magnetic_spec")
 NETWORK = "is turned off while MACE GUI is open to the network"
 _LOCK = threading.Lock()
 
@@ -267,23 +267,28 @@ def clone(root: Path, folder: Path, wid: str, plan: Dict[str, Any], with_draft: 
         files = list(((plan.get("input_files") or {}).get(kind)) or [])
     if not files or not seq:
         return {"available": False, "reason": "The plan names no structures or no steps."}
-    targets, missing = [], []
+    targets, missing, given = [], [], {}
     for f in files:
+        f, name = (f.get("file"), f.get("name")) if isinstance(f, dict) else (f, None)      # a CIF named in the spec
         p = _inside(root, f if Path(str(f)).is_absolute() else folder / str(f))   # a 1.1.5 plan: relative
         if p is None or not p.is_file():
             missing.append(Path(str(f)).name)
         else:
             targets.append(p.relative_to(root).as_posix())
+            if name:
+                given[targets[-1]] = name
     if missing:
         return {"available": False, "reason": f"Its structures are not in this folder any more: "
                                               f"{', '.join(missing[:5])}{'…' if len(missing) > 5 else ''}"}
     label = (launched or {}).get("label") or plan.get("label")
-    out: Dict[str, Any] = {"available": True, "kind": kind, "targets": targets, "notes": []}
+    out: Dict[str, Any] = {"available": True, "kind": kind, "targets": targets, "notes": [],
+                           **({"names": given} if given else {})}
     if saved is not None and isinstance(saved.get("sequence"), list) and list(saved["sequence"]) == seq:
         out["source"] = "builder"
         if not with_draft:
             return out
         draft = {k: saved[k] for k in ("template", "sequence", "steps", "execution", *DRAFT_SPEC_KEYS) if k in saved}
+        _seed_saved(draft, kind)
         out["draft"] = {**draft, "label": _copy_label(saved.get("label") or label), "labelAuto": False}
         return out
     if launched:
@@ -319,6 +324,8 @@ def clone(root: Path, folder: Path, wid: str, plan: Dict[str, Any], with_draft: 
 
 SPEC_MAX = 2_000_000
 OUTSIDE_FILE = "the spec names a file outside the served folder: {name}"
+STUDY_INPUTS = ("the spec starts from magnetic studies MACE wrote, which New Workflow does not show; run it with "
+                "mace workflow --spec")
 OUTSIDE_INPUTS = "the spec's structures are outside the served folder: {names}"
 
 
@@ -347,6 +354,10 @@ def open_spec(root: Path, path: Path) -> Dict[str, Any]:
         named = inputs.get("files") if isinstance(inputs.get("files"), list) else []
         if inputs.get("directory") is not None and inputs.get("files") is None:
             named = [inputs["directory"]]
+        named = [f.get("file") if isinstance(f, dict) else f for f in named]
+        rule = inputs.get("magnetic")
+        studies = rule.get("studies") if isinstance(rule, dict) else None
+        named += studies if isinstance(studies, list) else []
         out_in = [str(f) for f in named if _inside(root, base / str(f)) is None]
         if out_in:
             return {"available": False, "reason": OUTSIDE_INPUTS.format(names=", ".join(out_in[:5]))}
@@ -359,17 +370,28 @@ def open_spec(root: Path, path: Path) -> Dict[str, Any]:
     except S.SpecError as e:
         # the CLI's words, its paths named inside the served folder (as the GUI names every file)
         return {"available": False, "reason": str(e).replace(f"{root}/", "")}
-    targets = []
+    if not spec["inputs"]["files"] or "studies" in (spec["inputs"].get("magnetic") or {}):
+        return {"available": False, "reason": STUDY_INPUTS}
+    targets, given = [], {}
     for f in spec["inputs"]["files"]:
         p = _inside(root, f)
         if p is None:          # a link inside the folder that leads out of it
             return {"available": False, "reason": OUTSIDE_INPUTS.format(names=Path(f).name)}
         targets.append(p.relative_to(root).as_posix())
+        name = (spec.get("_given") or {}).get(str(f))
+        if name:
+            given[targets[-1]] = name
     seq = raw.get("sequence") if isinstance(raw.get("sequence"), list) else None
     seq = [str(x) for x in (seq or WORKFLOW_TEMPLATES[raw["template"]])]
+    if set(raw.get("steps") or {}) - {f"{t}_{i + 1}" for i, t in enumerate(seq)}:
+        # the spec sets a step MACE puts in itself (a TAU before a TRANSPORT, an OPT before a FREQ of another code):
+        # the builder's chain names that step, so its settings stay
+        seq, given_steps = list(spec["sequence"]), S.named_steps(raw)
+        raw = {**{k: v for k, v in raw.items() if k != "template"}, "sequence": seq, "steps": given_steps}
     draft, notes = _draft_of_spec(root, raw, seq, base, None, raw.get("label"), spec_base=base, opened=True)
     return {"available": True, "source": "file", "kind": spec["inputs"]["type"], "targets": targets,
-            "draft": draft, "notes": notes, "file": path.relative_to(root).as_posix()}
+            "draft": draft, "notes": notes, "file": path.relative_to(root).as_posix(),
+            **({"names": given} if given else {})}
 
 
 def _template_of(seq: List[str]) -> Optional[str]:
@@ -377,39 +399,22 @@ def _template_of(seq: List[str]) -> Optional[str]:
     return next((n for n, s in WORKFLOW_TEMPLATES.items() if list(s) == list(seq)), None)
 
 
-# the Hartree-Fock methods a later step may name (the CLI's table, d12_constants FUNCTIONAL_CATEGORIES["HF"])
-_HF_METHODS = ("RHF", "UHF", "HF3C", "HFSOL3C")
-
-
-def _native_method(mm: Dict[str, Any]) -> bool:
-    """Whether a later step's method_modifications is exactly what the builder writes back from its method
-    (workflow_build.spec_files: the functional's name, and use_dispersion when the spec gave it)."""
-    import re
-    fn = mm.get("new_functional")
-    if set(mm) - {"new_functional", "use_dispersion"} or not isinstance(fn, str):
-        return False
-    if mm.get("use_dispersion") is not None and not isinstance(mm["use_dispersion"], bool):
-        return False
-    if fn.upper() in _HF_METHODS:
-        return fn == fn.upper() and "use_dispersion" not in mm
-    return not re.search(r"-D3$", fn, flags=re.I)
-
-
 def _draft_of_spec(root: Path, spec: Dict[str, Any], seq: List[str], folder: Path, wid: Optional[str],
                    label: Any, spec_base: Optional[Path] = None,
                    opened: bool = False) -> Tuple[Dict[str, Any], List[str]]:
     """The builder's draft of a spec: the one conversion Clone (a launched spec's copy) and Open Workflow Spec…
-    (``opened``: a spec file, ``spec_base`` its folder, its label as written) share. What the builder's forms hold becomes
-    their fields (resources, a later step's method, a code step's code, options and edge answers, a BAND or DOSS
-    settings file's text); every other key of a step (its overrides, its settings file, its note) is the step's
-    ``kept`` entry, which ``workflow_build.spec_files`` writes back unchanged until that step's Settings are changed
-    (then the step's ``kept.note`` says what was not copied). The spec's description, ``execution.walltime``, its
-    version 2 and an inputs ``directory`` are kept where the spec put them."""
+    (``opened``: a spec file, ``spec_base`` its folder, its label as written) share. Each step's settings become its
+    form's fields (``spec_step``), so the form shows what is written; its overrides, settings file and note are also the
+    step's ``kept`` entry, which ``workflow_build.spec_files`` writes back unchanged until one of those fields is
+    changed, and then only the changed field's keys are new. The spec's description, ``execution.walltime``, its
+    version 2, its Magnetic order rule and an inputs ``directory`` are kept where the spec put them."""
     from mace.workflow.spec import spec_dir
     notes: List[str] = []
     steps: Dict[str, Any] = {}
     names: Dict[str, str] = {}             # settings file name -> its text (one name per text in the draft)
     ex_in = spec.get("execution") or {}
+    inputs = spec.get("inputs") if isinstance(spec.get("inputs"), dict) else {}
+    kind = "d12" if inputs.get("type") == "d12" else "cif"
     for i, t in enumerate(seq):
         key = f"{t}_{i + 1}"
         e = (spec.get("steps") or {}).get(key) or {}
@@ -427,30 +432,6 @@ def _draft_of_spec(root: Path, spec: Dict[str, Any], seq: List[str], folder: Pat
         kept = {k: json.loads(json.dumps(e[k])) for k in ("overrides", "settings_file", "note")
                 if e.get(k) not in (None, "", {})}
         files: Dict[str, str] = {}
-        lost = ""                          # what the step's form does not hold: said when its Settings change
-        ov = e.get("overrides") if isinstance(e.get("overrides"), dict) else {}
-        mm = ov.get("method_modifications") or {}
-        base = t.rstrip("0123456789")
-        if i > 0 and base in ("OPT", "SP", "FREQ") and isinstance(mm, dict) and mm.get("new_functional"):
-            fn = str(mm["new_functional"])
-            # no use_dispersion: the step keeps its parent's D3 (the engine and opt2d12 do the same)
-            if fn.upper() in _HF_METHODS:
-                # a Hartree-Fock method: the Method type row's Hartree-Fock list holds it
-                s["method"] = {"functional": fn}
-                s["answers"] = {"method": "Hartree-Fock (HF)", "functional": fn}
-            elif mm.get("use_dispersion") is None:
-                s["method"] = {"functional": fn}
-                s["answers"] = {"functional": fn}
-            else:
-                disp = bool(mm.get("use_dispersion"))
-                s["method"] = {"functional": fn, "dispersion": disp}
-                s["answers"] = {"functional": fn, "dispersion": "Yes" if disp else "No"}
-            if set(ov) - {"method_modifications"} or set(mm) - {"new_functional", "use_dispersion"}:
-                lost = f"{key}: settings beyond the functional and dispersion are not copied."
-            elif _native_method(mm):
-                kept.pop("overrides", None)         # the method writes these overrides back as they are
-        elif ov:
-            lost = f"{key}: its changed settings are not copied; set them again in Settings."
         if e.get("settings_file"):
             text = None
             sf = Path(str(e["settings_file"]))
@@ -473,25 +454,18 @@ def _draft_of_spec(root: Path, spec: Dict[str, Any], seq: List[str], folder: Pat
                 names[name] = text
                 kept["settings_file"] = name
                 files[name] = text
-                if i > 0 and base in ("BAND", "DOSS"):
-                    s["settings_text"] = text
-                    s["from_clone"] = True
-                else:
-                    lost = f"{key}: its settings file is not copied; set its settings again in Settings."
             else:
                 kept.pop("settings_file", None)
                 notes.append(f"{key}: its settings file is not copied; set its settings again in Settings.")
         if kept:
-            s["kept"] = {"entry": kept, "files": files, "note": lost}
-        elif lost:
-            notes.append(lost)
+            s.update(spec_step(kept, files, t, i, kind))
         if s:
             steps[key] = s
     ex: Dict[str, Any] = {}
     # an opened spec's own cap; a launched spec's copy from before 1.2.0 wrote 200 for "not set"
     if isinstance(ex_in.get("max_jobs"), int) and (opened or ex_in["max_jobs"] != 200):
         ex["max_jobs"] = str(ex_in["max_jobs"])
-    if ex_in.get("job_arrays"):
+    if ex_in.get("job_arrays") and ex_in["job_arrays"].get("first_step", True):
         ex["array"] = True
         if (ex_in["job_arrays"] or {}).get("max_running"):
             ex["max_running"] = str(ex_in["job_arrays"]["max_running"])
@@ -512,7 +486,66 @@ def _draft_of_spec(root: Path, spec: Dict[str, Any], seq: List[str], folder: Pat
     if isinstance(spec.get("inputs"), dict) and spec["inputs"].get("directory") is not None \
             and spec["inputs"].get("files") is None:
         draft["inputs_directory"] = True
+    _magnetic_of_spec(inputs, (spec.get("steps") or {}).get(f"{seq[0]}_1") or {}, draft, f"{seq[0]}_1")
     return draft, notes
+
+
+def _magnetic_of_spec(inputs: Dict[str, Any], entry: Dict[str, Any], draft: Dict[str, Any], key: str) -> None:
+    """The spec's Magnetic order rule (``inputs.magnetic``) as the first step's Magnetic order rows, with its
+    ``magnetic_choice`` ("Continue with"); ``magnetic_spec`` holds both as the spec has them, written back unchanged
+    while those rows are (``workflow_build.spec_files``)."""
+    rule = inputs.get("magnetic")
+    if not isinstance(rule, dict) or not rule:
+        return
+    answers = {f"magnetic.{k}": v for k, v in rule.items()}
+    draft["magnetic_spec"] = {"rule": rule, "answers": answers}
+    choice = entry.get("magnetic_choice")
+    if entry.get("code"):                       # another code's form has no such rows: the rule goes along as it is
+        if isinstance(choice, dict):
+            draft["magnetic_spec"]["choice"] = choice
+        return
+    s = draft["steps"].setdefault(key, {})
+    s["answers"] = {**(s.get("answers") or {}), **answers}
+    if isinstance(choice, dict):
+        shown = {"rule": "within", "within_mev": choice["within_mev"]} if choice.get("within_mev") is not None \
+            else {"rule": choice.get("rule")}
+        s["magnetic_choice"] = shown
+        draft["magnetic_spec"].update(choice=choice, shown=shown)
+
+
+def spec_step(entry: Dict[str, Any], files: Dict[str, str], calc_type: str, i: int, kind: str) -> Dict[str, Any]:
+    """The draft fields of a step whose spec entry (its overrides, settings file and note) is ``entry``: the settings
+    its form shows (``workflow_spec_step.of_entry``) and ``kept``, the entry itself with those settings as ``seed``."""
+    from . import workflow_build as wb
+    from . import workflow_spec_step as ss
+    base = wb.base_type(calc_type)
+    form = "tau" if base == "TAU" else "module" if base in wb.MODULE_STEP_TYPES else wb.calc_kind(calc_type)
+    fields = ss.of_entry(entry, base, form, first_cif=i == 0 and kind == "cif")
+    out = json.loads(json.dumps(fields))
+    fn = (fields.get("answers") or {}).get("functional")
+    if fn:
+        # no use_dispersion: the step keeps its parent's D3 (the engine and opt2d12 do the same)
+        out["method"] = {"functional": fn}
+        if "dispersion" in fields["answers"]:
+            out["method"]["dispersion"] = fields["answers"]["dispersion"] == "Yes"
+    more = ss.not_in_form(entry) if form == "d12" and i > 0 else {}
+    out["kept"] = {"entry": entry, "files": files, "seed": fields, "labels": ss.labels(entry, fields),
+                   **({"more": more} if more else {})}
+    return out
+
+
+def _seed_saved(draft: Dict[str, Any], kind: str) -> None:
+    """A builder draft saved before a spec's settings were the form's own: its ``kept`` steps get them (their Settings
+    were never changed there, or ``kept`` would be gone)."""
+    seq = draft.get("sequence") or []
+    steps = draft.get("steps") if isinstance(draft.get("steps"), dict) else {}
+    for i, t in enumerate(seq):
+        s = steps.get(f"{t}_{i + 1}")
+        k = s.get("kept") if isinstance(s, dict) else None
+        if isinstance(k, dict) and isinstance(k.get("entry"), dict) and "seed" not in k:
+            for x in ("settings_text", "from_clone", "answers", "method"):
+                s.pop(x, None)
+            s.update(spec_step(k["entry"], k.get("files") or {}, t, i, kind))
 
 
 def clone_info(root: Path, folder: Path, wid: str) -> Dict[str, Any]:

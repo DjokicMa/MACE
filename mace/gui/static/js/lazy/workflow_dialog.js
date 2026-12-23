@@ -85,7 +85,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
   // Clone (the Workflows view: GET workflow/clone) and Open Workflow Spec… (GET workflow/open-spec): the structures,
   // steps and settings of an existing workflow or of a spec file, one seed for both
   const fresh = !!clone || !last || (targets && targets.length);
-  const seedOf = (c) => ({ targets: c.targets || [], clone: { source: c.source, notes: c.notes || [], kind: c.kind, file: c.file || "" },
+  const seedOf = (c) => ({ targets: c.targets || [], clone: { source: c.source, notes: c.notes || [], kind: c.kind, file: c.file || "", names: c.names || null },
     draft: { inputs: null, steps: {}, execution: {}, ...JSON.parse(JSON.stringify(c.draft || {})) } });
   const seed = clone ? seedOf(clone) : null;
   const state = {
@@ -145,7 +145,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
         if (s.options && Object.keys(s.options).length) o.options = JSON.parse(JSON.stringify(s.options));
       }
       if (s.handoff && Object.keys(s.handoff).length) o.handoff = { ...s.handoff };
-      // an opened or cloned spec's own settings of this step, written back as they were until its Settings change
+      // an opened or cloned spec's own entry of this step: written back as it is while the settings are the spec's,
+      // and with the changed settings' keys only once one is changed (workflow_spec_step.py)
       if (s.kept) o.kept = JSON.parse(JSON.stringify(s.kept));
       if (o.code) {
         const res = {};
@@ -159,7 +160,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
         if (Object.keys(s.answers || {}).length) o.answers = { ...s.answers };
         if (Object.keys(s.patches || {}).length) o.patches = { ...s.patches };
         // what continues after the first step when the rule gives a structure several orderings
-        if (s.magnetic_choice && magSeveral()) o.magnetic_choice = { ...s.magnetic_choice };
+        if (s.magnetic_choice && (state.draft.magnetic_spec || magSeveral())) o.magnetic_choice = { ...s.magnetic_choice };
       } else if (k !== keys()[0] && D12_STEPS.includes(baseOf(seq()[keys().indexOf(k)])) && Object.keys(s.answers || {}).length) {
         // a later SCF step: the form's answers (basis set, SCF convergence, ...); the server asks the CLI what they change
         o.answers = { ...s.answers };
@@ -189,17 +190,44 @@ export async function open(H, { targets = [], clone = null } = {}) {
     const out = { inputs: state.inputs ? { type: state.inputs.type, files: inputEntries(state.inputs.files) } : null,
       label: state.draft.label || "", template: state.draft.template, sequence: seq(), steps, execution: ex };
     // the spec's own keys the forms do not hold (kept as the spec had them)
-    for (const x of ["description", "version", "inputs_directory"]) if (state.draft[x] !== undefined && state.draft[x] !== null) out[x] = state.draft[x];
+    for (const x of ["description", "version", "inputs_directory", "magnetic_spec"]) if (state.draft[x] !== undefined && state.draft[x] !== null) out[x] = state.draft[x];
     return out;
   }
-  /** A step's own settings (the forms', not its resources) were changed: an opened spec's kept entry for it is
-   * no longer written back; its note (what the forms do not hold) goes to Review. */
-  function dropKept(k) {
-    const s = state.draft.steps[k];
-    if (!s || !s.kept) return;
-    if (s.kept.note) state.draft.lost = [...new Set([...(state.draft.lost || []), s.kept.note])];
-    delete s.kept;
+  // the settings of a step its form holds; an opened spec's step keeps them as they were read in kept.seed
+  const SPEC_FIELDS = ["answers", "patches", "method", "settings_text", "from_clone", "tau", "module", "relaxation_time", "soc", "socAutoBasis"];
+  /** Whether a step opened from a spec was changed here (its settings are no longer the seed's). */
+  function specChanged(s) {
+    const seed = s.kept && s.kept.seed;
+    if (!seed) return false;
+    const plain = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v !== null && v !== undefined && v !== "" && !k.startsWith(MAG)).sort());
+    const mine = (x) => JSON.stringify([plain(x.answers), plain(x.patches), socOn(x) ? plain(x.soc) : {}, plain(x.module), plain(x.tau), x.relaxation_time ?? "default"]);
+    return mine(s) !== mine(seed);
   }
+  /** The spec's own settings of a step again (``back``), or none of them: the step starts as a new one. */
+  function specSettings(k, back) {
+    const s = stepOf(k), magnetic = magneticOf(s.answers);
+    for (const x of SPEC_FIELDS) delete s[x];
+    if (back) Object.assign(s, JSON.parse(JSON.stringify(s.kept.seed)));
+    else delete s.kept;
+    if (Object.keys(magnetic).length) s.answers = { ...(s.answers || {}), ...magnetic };
+  }
+  const NOT_TAKEN = { k_points_for_all_files: "k-point mesh", basis_set: "Basis set", tolerance: "SCF tolerances", dispersion_form: "D3 form",
+    gcp: "gCP correction", scf_method: "SCF mixing", opt_type: "Optimization type", opt_convergence: "Convergence" };
+  /** A later step that is now the first one: the structures' conversion reads its settings, so the opened spec's entry
+   * (a follow-up's settings), a value only the spec names and the later steps' k-point mesh do not go along. */
+  function becomesFirst(s, k) {
+    if (s.code && s.code !== DEFAULT_CODE) return;
+    const gone = (f, v) => f === "k_points_for_all_files" || v === "From the spec";
+    const kept = Object.entries(s.answers || {}).filter(([f, v]) => !gone(f, v));
+    if (!s.kept && kept.length === Object.keys(s.answers || {}).length) return;
+    const own = s.kept || {}, entry = own.entry || {};
+    const lost = [...Object.entries(s.answers || {}).filter(([f, v]) => gone(f, v)).map(([f]) => NOT_TAKEN[f] || f), ...Object.keys(own.more || {}),
+      ...(entry.settings_file ? ["the settings file"] : []), ...(entry.note ? ["the spec's note"] : [])];
+    for (const x of ["kept", "method", "from_clone"]) delete s[x];
+    s.answers = Object.fromEntries(kept);
+    state.firstNote = `${stepName(k)} now starts from your structures: check its settings.${lost.length ? ` Not taken along: ${lost.join(", ")}.` : ""}`;
+  }
+  const firstNote = () => (state.firstNote ? `<p class="sub-line warn" role="status" data-part="first-note">${esc(state.firstNote)}</p>` : "");
   /** The chain with a step put in or taken out: the other steps keep their settings under their new keys
    * (SP_3 -> SP_2). ``to(j)`` is old step j's new index, or null when it goes. */
   function rechain(s, old, to) {
@@ -213,12 +241,14 @@ export async function open(H, { targets = [], clone = null } = {}) {
     });
     state.draft.sequence = s; state.draft.template = null; state.draft.steps = steps; state.forms = {};
     state.formStep = moved[state.formStep] || null;
+    state.firstNote = "";
+    const first = old.findIndex((t, j) => to(j) === 0);
+    if (first > 0 && steps[stepKey(s, 0)]) becomesFirst(steps[stepKey(s, 0)], stepKey(s, 0));
   }
   function insertStep(i, type) { const old = [...seq()], s = [...old]; s.splice(i, 0, type); rechain(s, old, (j) => (j < i ? j : j + 1)); }
   function removeStep(i) { const old = [...seq()], s = [...old]; s.splice(i, 1); rechain(s, old, (j) => (j === i ? null : j < i ? j : j - 1)); }
   function changed(what) {
     state.edited = true;
-    if (what === "settings" && state.formStep) dropKept(state.formStep);
     if (what === "inputs" || what === "chain") autoLabel();
     if (what === "inputs" || what === "chain" || what === "code") state.verdicts = {};
     state.stale = true;
@@ -283,6 +313,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
   /* ------------------------------------------------------------ server calls */
   /** The names typed in "Runs as" ({file: name}; a CIF start's own, kept while the file stays picked). */
   function givenNames() {
+    if (!state.inputs && state.clone && state.clone.names) return { ...state.clone.names };      // the opened spec's own
     return Object.fromEntries(((state.inputs && state.inputs.names) || []).filter((x) => x.given).map((x) => [x.file, x.runs_as]));
   }
   /** The picked files as the workflow file lists them: a path, or {file, name} for a name typed in "Runs as". */
@@ -361,6 +392,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
       const changedAny = Object.keys(s.answers || {}).length || Object.keys(s.patches || {}).length;
       if (r.mode === "opt2d12") s.method = methodOf(r, s);
       // a cloned step keeps the settings file it was copied with until a field here is changed
+      else if (r.mode === "opt2d3" && s.kept) s.settings_text = changedAny ? r.file_text || r.json_text : null;
       else if (r.mode === "opt2d3") s.settings_text = changedAny && r.json_text ? r.json_text : (s.from_clone ? s.settings_text : null);
       if (changedAny && r.mode === "opt2d3") s.from_clone = false;
     } catch (e) {
@@ -397,6 +429,11 @@ export async function open(H, { targets = [], clone = null } = {}) {
     state.previewing = true; state.previewError = ""; state.ticks = {};
     render();
     try {
+      // a setting just changed: its form's answer holds the settings file the spec gets
+      while (Object.values(state.formBusy).some(Boolean)) {
+        await new Promise((ok) => setTimeout(ok, 60));
+        if (my !== state.prevSeq) return;
+      }
       // ui_draft: the builder's own draft, saved next to the spec so Clone reopens it exactly (the CLI never reads it)
       const r = await S.apiTask("workflow/preview", { root_gen: rootGen(), draft: draftForServer(), ui_draft: uiDraft(), doc: "wfbuilder" });
       if (my !== state.prevSeq) return;
@@ -568,7 +605,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
       // the link into a step stays on the step's line: a wrapped chain never leaves a chip at the end of the line above
       return `<li class="wfb-link">${i ? edgeChip(k, stepKey(cur, i - 1)) : ""}${node}</li>`;
     }).join("")}</ol>`;
-    html += edgeList(cur);
+    html += edgeList(cur) + firstNote();
     const next = nextTypes(cur);
     // steps these structures cannot have (ORBITALS from two-component decks): grayed out, the reason as tooltip
     const refused = (state.inputs && state.inputs.refused) || {};
@@ -720,8 +757,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
   /** A step's code changed: that step's own settings (options, the CRYSTAL form's answers) start again. */
   function setCode(k, code) {
     const s = stepOf(k);
-    dropKept(k);
-    for (const x of ["options", "answers", "patches", "method", "settings_text", "tau", "module", "relaxation_time", "soc", "from_clone"]) delete s[x];
+    for (const x of ["options", "kept", ...SPEC_FIELDS]) delete s[x];
     if (code === DEFAULT_CODE) delete s.code; else s.code = code;
     delete state.forms[k];
   }
@@ -736,17 +772,22 @@ export async function open(H, { targets = [], clone = null } = {}) {
     // (a list's own role: an explicit role="list" here is one axe does not allow on these lists, FR-A-27)
     html += `<div class="wfb-split"><ul class="wfb-steplist">${ks.map((x) => {
       const s = state.draft.steps[x] || {};
-      const ch = !!(s.settings_text || s.method || socOn(s) || Object.keys(s.answers || {}).length || Object.keys(s.tau || {}).length
+      // an opened spec's Magnetic order rule is the spec's until one of its rows is changed
+      const rule = x === ks[0] && stepCode(x) === DEFAULT_CODE ? (state.draft.magnetic_spec || {}).answers : null, mag = magneticOf(s.answers);
+      const sorted = (y) => JSON.stringify(Object.entries(y || {}).sort());
+      const magChanged = sorted(mag) !== sorted(rule);
+      const ch = magChanged || (s.kept ? specChanged(s) : !!(s.settings_text || s.method || socOn(s) || Object.keys(s.answers || {}).length > Object.keys(mag).length || Object.keys(s.tau || {}).length
         || Object.keys(s.module || {}).length || Object.keys(s.options || {}).length
-        || (s.relaxation_time !== undefined && s.relaxation_time !== null && s.relaxation_time !== "default"));
+        || (s.relaxation_time !== undefined && s.relaxation_time !== null && s.relaxation_time !== "default")));
       const o = defs[x] ? defs[x].settings_origin : "";
-      const word = ch ? "changed" : s.kept ? "from the spec" : x === ks[0] ? (state.inputs && state.inputs.type === "d12" ? "your decks" : "defaults") : (/opt2d3|TAU/.test(o) ? "defaults" : "inherited");
+      const word = ch ? "changed" : s.kept || rule ? "from the spec" : x === ks[0] ? (state.inputs && state.inputs.type === "d12" ? "your decks" : "defaults") : (/opt2d3|TAU/.test(o) ? "defaults" : "inherited");
       const code = stepCode(x) !== DEFAULT_CODE ? ` · ${codeOf(stepCode(x)).label}` : "";
       return `<li><button type="button" class="wfb-stepbtn${x === k ? " on" : ""}" data-form="${esc(x)}" aria-current="${x === k}">
         <b>${esc(stepName(x))}${esc(code)}</b><span class="su-badge ${ch ? "changed" : "default"}">${esc(word)}</span></button></li>`;
     }).join("")}</ul><div class="wfb-form" data-step="${esc(k)}">`;
     const r = state.forms[k];
     const s = stepOf(k);
+    if (s.kept) html += specNote(k, s, r);
     if (state.formError[k]) html += `<p class="sub-line bad" role="alert">${esc(state.formError[k])}</p>`;
     if (!r && state.formError[k] && !state.formBusy[k]) {
       // the CLI refused (the alert above says why): no spinner; Try Again asks once more
@@ -762,6 +803,10 @@ export async function open(H, { targets = [], clone = null } = {}) {
         html += tauForm(k, r);
       } else if (r.mode === "module") {
         html += moduleForm(k, r);
+      } else if (r.mode === "spec") {
+        // the spec's settings of this step are not the form's to show: what runs is the entry above
+        if (r.refusal) html += `<p class="sub-line bad" role="alert">${esc(r.refusal)}</p>`;
+        if (r.deck) html += `<details class="wfb-det" open><summary>Projected ${esc(stepName(k))} deck for ${esc(r.material_id || "the first structure")}</summary><pre class="wfb-pre mono">${esc(r.deck)}</pre></details>`;
       } else if (r.mode === "deck") {
         html += `<p class="wfb-note2">${icon("info")}<span>${esc(r.note || "")} Change a deck in Calculation Setup or in the editor before starting the workflow.</span></p>
           <details class="wfb-det"><summary>${esc(r.deck_name)}</summary><pre class="wfb-pre mono">${esc(r.deck || "")}</pre></details>`;
@@ -775,28 +820,38 @@ export async function open(H, { targets = [], clone = null } = {}) {
         else if (r.standin) html += `<p class="wfb-note2">${icon("info")}<span>Shown for ${esc(r.material_id)}, from a stand-in of its ${esc(stepName(r.parent))} output (no step has run yet).
           The same settings apply to every structure.${r.static_kpath_note ? " " + esc(r.static_kpath_note) : ""}</span></p>`;
         else html += `<p class="wfb-note2">${icon("info")}<span>The settings the workflow converts every CIF with (${esc(cmd)}), shown for ${esc(r.material_id)}.
-          They start from the workflow's defaults; what you change here is all that differs.</span></p>`;
+          They start from the workflow's defaults${s.kept ? " with the spec's settings" : ""}; what you change here is all that differs.</span></p>`;
         html += relaxGroup(k, r);
         // the step's form document (PX-F2: Setup's, adapted for this step by the server), drawn after the section's HTML
         if (r.optionform) html += `<div class="wfb-cryform" data-cry-form="${esc(k)}"></div>`;
         html += magChoice(k, r);
         html += socNotes(k, r);
         const n = Object.keys(s.answers || {}).length;
-        html += `<div class="wfb-row">${n ? `<button type="button" class="tb-btn-text sm" data-reset-all="1">Reset ${plural(n, "change")}</button>` : ""}
+        html += `<div class="wfb-row">${n && !s.kept ? `<button type="button" class="tb-btn-text sm" data-reset-all="1">Reset ${plural(n, "change")}</button>` : ""}
           ${state.formBusy[k] ? `<span class="spinner sm"></span><span class="muted small">Updating…</span>` : ""}</div>`;
         if (r.deck) html += `<details class="wfb-det"><summary>${r.standin ? "Projected" : "The"} ${esc(stepName(k))} deck for ${esc(r.material_id || "the first structure")}</summary><pre class="wfb-pre mono">${esc(r.deck)}</pre></details>`;
       }
     }
-    // an opened (or cloned) spec's own settings of this step: written back as they are until this step is changed here
-    if (s.kept) {
-      const e = s.kept.entry || {};
-      html += `<div class="wfb-kept" data-part="kept"><p class="wfb-note2">${icon("info")}<span>From the spec: ${esc(Object.keys(e).join(", "))} of ${esc(stepName(k))} ${Object.keys(e).length === 1 ? "is" : "are"} written back as the spec has ${Object.keys(e).length === 1 ? "it" : "them"} until you change a setting of this step here.
-        ${s.kept.note ? esc(s.kept.note.replace(/^[^:]+: /, "Then ")) : ""}</span></p>
-        <details class="wfb-det"><summary>The spec's settings of ${esc(stepName(k))}</summary><pre class="wfb-pre mono">${esc(JSON.stringify(e, null, 2))}</pre>
-        ${Object.entries(s.kept.files || {}).map(([n, t]) => `<div class="wfb-label sm mono">${esc(n)}</div><pre class="wfb-pre mono">${esc(t)}</pre>`).join("")}</details></div>`;
-    }
     html += `</div></div>`;
     return html;
+  }
+
+  /** A step opened from a spec: what the spec sets on it, at the top of its settings (they are the step's own, each
+   * marked "from the spec" on its row), and the two ways back: the spec's settings, or none of them. */
+  function specNote(k, s, r) {
+    const e = s.kept.entry || {}, names = s.kept.labels || Object.keys(e), more = s.kept.more || {}, closed = r && r.mode === "spec";
+    const changed = specChanged(s), set = names.length > 0;
+    const first = k === keys()[0];
+    const own = first || (r && r.mode === "opt2d3") ? "MACE's defaults" : "the inherited settings";
+    let html = `<div class="wfb-kept" data-part="kept"><p class="wfb-note2">${icon("info")}<span>${set ? `<b>Set by the spec:</b> ${esc(names.join(", "))}. ` : ""}${closed
+      ? `${esc(stepName(k))} runs with them as the spec has them; this form cannot change them.`
+      : !set ? "The spec's note of this step is written back with it."
+        : changed ? "You changed a setting of this step; the spec's other settings stay." : "Change any setting below; the spec's other settings stay."}</span></p>`;
+    for (const [n, v] of Object.entries(more)) html += `<p class="sub-line" data-part="kept-more">Not in this form, written as the spec has it: <span class="mono">${esc(n)}: ${esc(JSON.stringify(v))}</span></p>`;
+    if (set) html += `<div class="wfb-row">${changed ? `<button type="button" class="tb-btn-text sm" data-spec-back="1">Back to the Spec's Settings</button>` : ""}
+      <button type="button" class="tb-btn-text sm" data-spec-drop="1" title="Leave out what the spec sets on this step">Use ${esc(own === "MACE's defaults" ? "MACE's Defaults" : "the Inherited Settings")}</button></div>`;
+    return `${html}<details class="wfb-det"><summary>The spec's settings of ${esc(stepName(k))}</summary><pre class="wfb-pre mono">${esc(JSON.stringify(e, null, 2))}</pre>
+        ${Object.entries(s.kept.files || {}).map(([n, t]) => `<div class="wfb-label sm mono">${esc(n)}</div><pre class="wfb-pre mono">${esc(t)}</pre>`).join("")}</details></div>`;
   }
 
   /** Another code's step (D-2): that code's form as GUI Setup draws it (schema_form.js, mounted after the section is
@@ -956,11 +1011,13 @@ export async function open(H, { targets = [], clone = null } = {}) {
       s.answers = s.answers || {};
       const v = v0 === undefined || v0 === null ? "" : f.kind === "yesno" ? ([true, "y", "Yes", "yes"].includes(v0) ? "Yes" : "No") : String(v0).trim();
       // back to the value the step has with nothing changed (or Reset, or an emptied box): no answer at all
-      const plain = v === "" || (first ? String((r.base_values || {})[f.id] ?? "") === v : M.isDefault(f, v));
+      // (a value the opened spec sets itself stays one, whatever the step before has)
+      const spec = v !== "" && String((((s.kept || {}).seed || {}).answers || {})[f.id] ?? "") === v;
+      const plain = !spec && (v === "" || (first ? String((r.base_values || {})[f.id] ?? "") === v : M.isDefault(f, v)));
       if (plain) delete s.answers[f.id]; else s.answers[f.id] = v;
       settings = true;
     }
-    if (!Object.keys(s.answers || {}).length) { s.method = null; s.settings_text = null; }
+    if (!Object.keys(s.answers || {}).length) { s.method = null; if (!s.kept) s.settings_text = null; }
     changed(settings ? "settings" : "resources"); loadForm(k);
   }
   /** One SOC key of a step's form: the switch (on: a basis the server works out for the SOC deck, as before), the ECP
@@ -968,6 +1025,8 @@ export async function open(H, { targets = [], clone = null } = {}) {
   function socKey(k, key, v) {
     const s = stepOf(k);
     if (key === "soc") { socEdit({ dataset: { soc: "soc" }, checked: v === true }, false); return; }
+    // the switch is off: its rows hold no choice (the same change's switch to Off cleared them)
+    if (!socOn(s)) return;
     const x = s.soc = s.soc || {};
     if (key === "soc_ecp") { delete x.soc_basis; if (v === "stutsc") x.soc_ecp = "stutsc"; else delete x.soc_ecp; }
     else if (key === "soc_basis") { if (v) { x.soc_basis = v; delete x.soc_ecp; } else delete x.soc_basis; }
@@ -1057,7 +1116,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
     html += row("m_star", "m*", txt("m_star", o.m_star), "auto: from the workflow's BAND and DOSS runs, or a mass in mₑ");
     html += row("fallback_fs", "Fallback τ", `${txt("fallback_fs", o.fallback_fs)}<span class="su-unit">fs</span>`, "used when τ cannot be computed, with the reason recorded");
     html += row("strict", "Hold TRANSPORT", `<span class="su-switch"><input type="checkbox" role="switch" id="${id("strict")}" data-tau="strict" aria-checked="${!!o.strict}"${o.strict ? " checked" : ""}><span aria-hidden="true">${o.strict ? "Yes" : "No"}</span></span>`,
-      "when τ falls back or the E1 fit is poor (R² < 0.9), TRANSPORT is not run");
+      "when τ falls back, the E1 fit is poor (R² < 0.9) or numerical noise makes C uncertain, TRANSPORT is not run");
     return html + `</div></div>`;
   }
 
@@ -1155,12 +1214,18 @@ export async function open(H, { targets = [], clone = null } = {}) {
         // the SOC deck's basis, as the server works it out from the step's (inherited) basis: an internal set
         // becomes its external library, and the heavy atoms take the official SOC set when it covers them
         s.answers = s.answers || {};
-        if (gb && gb.basis_set && !s.answers.basis_set) { s.answers.basis_set = gb.basis_set; s.socAuto = true; }
+        // (the step keeps the basis SOC wrote, so Off can tell it from one picked afterwards)
+        if (gb && gb.basis_set && !s.answers.basis_set) { s.answers.basis_set = gb.basis_set; s.socAutoBasis = gb.basis_set; }
+        else delete s.socAutoBasis;
         if (gb && gb.soc_basis && !v.soc_ecp && !v.soc_basis) v.soc_basis = gb.soc_basis;
       } else {
         s.soc = null;
-        if (s.socAuto && s.answers) delete s.answers.basis_set;
-        s.socAuto = false;
+        // a step opened from a spec: its basis is the one SOC writes by itself, or the spec's own choice
+        const seeded = ((s.kept && s.kept.seed) || {}).answers || {};
+        if (gb && gb.basis_set && !s.socAutoBasis && seeded.basis_set === gb.basis_set) s.socAutoBasis = gb.basis_set;
+        // the basis SOC wrote goes back to the parent's; one picked after On stays
+        if (s.socAutoBasis && s.answers && s.answers.basis_set === s.socAutoBasis) delete s.answers.basis_set;
+        delete s.socAutoBasis;
       }
     }
     else if (t.dataset.soc === "route") {
@@ -1363,8 +1428,7 @@ export async function open(H, { targets = [], clone = null } = {}) {
     state.edited = false;
   }
 
-  /** Review: each step's code and each link's verdict (a mixed-code chain), and what an opened spec lost when a
-   * step's settings were changed here. Nothing for a CRYSTAL-only chain without an opened spec. */
+  /** Review: each step's code and each link's verdict (a mixed-code chain). Nothing for a CRYSTAL-only chain. */
   function reviewSteps() {
     const ks = keys();
     const mixed = ks.some((k) => stepCode(k) !== DEFAULT_CODE) || Object.keys(state.verdicts).length;
@@ -1378,7 +1442,6 @@ export async function open(H, { targets = [], clone = null } = {}) {
     }
     const refused = ks.filter((k) => state.verdicts[k] && state.verdicts[k].status === "refused");
     if (refused.length) html += `<p class="sub-line bad" role="alert" data-part="edge-refused">Submit is off: the link into ${esc(refused.map(stepName).join(", "))} is refused (${esc(state.verdicts[refused[0]].refusals.map((r) => r.reason).join("; "))}). Change the step, or insert the step it asks for, under Steps.</p>`;
-    for (const n of state.draft.lost || []) html += `<p class="sub-line warn" data-part="spec-lost">${esc(n)}</p>`;
     return html;
   }
   /** A clone says where it was copied from, and what could not be copied. */
@@ -1471,6 +1534,10 @@ export async function open(H, { targets = [], clone = null } = {}) {
     } else if (b.dataset.socReset) {
       const k = state.formStep, s = stepOf(k), v = s.soc || {};
       if (b.dataset.socReset === "route") { delete v.soc_ecp; delete v.soc_basis; } else delete v[b.dataset.socReset];
+      changed("settings"); loadForm(k);
+    } else if (b.dataset.specBack || b.dataset.specDrop) {
+      const k = state.formStep;
+      specSettings(k, !!b.dataset.specBack);
       changed("settings"); loadForm(k);
     } else if (b.dataset.resetAll) {
       const k = state.formStep, s = stepOf(k);

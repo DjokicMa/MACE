@@ -461,6 +461,11 @@ class TaskManager:
             if isinstance(exc, TaskFailed):
                 t.failure = {"error": str(exc).strip() or line, "hint": exc.hint, "kind": exc.kind}
                 tb = None
+            else:
+                from mace.core.missing import missing_module
+                why = missing_module(exc, t.title.partition(":")[0] or "This task")
+                if why is not None:         # a package that is not installed: no fault of the server
+                    t.failure, line, tb = {"error": why, "hint": "", "kind": "failed"}, why, None
             refusals = getattr(exc, "refusals", None)
             if refusals and all(hasattr(r, "to_dict") for r in refusals):   # a RefusedError from the job
                 t.refusals = [r.to_dict() for r in refusals]

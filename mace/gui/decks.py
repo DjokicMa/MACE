@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -84,9 +85,10 @@ def _run(cmd: List[str], cwd: Path, timeout: int = 180) -> subprocess.CompletedP
 
 def command_line(mode: str, json_name: str, structure: Path) -> str:
     """The CLI line that turns ``structure`` + the saved JSON into a deck."""
+    json_name, folder, structure = (shlex.quote(str(x)) for x in (json_name, structure.parent, structure))
     if mode == "cif2d12":
         return (f"mace convert --batch --options_file {json_name} "
-                f"--cif_dir {structure.parent} --output_dir decks/")
+                f"--cif_dir {folder} --output_dir decks/")
     return (f"mace opt2d12 --out-file {structure} --config-file {json_name} "
             f"--yes --output-dir decks/")
 

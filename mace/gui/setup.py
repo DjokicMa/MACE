@@ -2505,7 +2505,10 @@ def _plain_warning(line: str) -> str:
 _SETTING_LINES = ("Setting: this CIF is ", "Read as ", "The cell is ", "Point group ", "Point group: ", "Rod group ", "Rod group: ",
                   "Coordinates and tensor components in the output refer to these axes.",
                   "Frequencies: NUMDERIV 2 (central differences) for a molecule in its point group",
-                  "Frequencies: written in rod group ")
+                  "Frequencies: written in rod group ",
+                  # what an options file's Hartree-Fock name was read as (d12_config.config_to_cif_options)
+                  *(f"Note: {m} is a Hartree-Fock method" for m in ("RHF", "UHF", "HF3C", "HFSOL3C")),
+                  "Note: the options file names HF without RHF or UHF")
 
 
 #: the converter's keys its symmetry lines name in backticks, as Setup's rows name them (a line shown in Setup names
@@ -2531,18 +2534,21 @@ def in_row_words(msg: str) -> str:
 def problems_from(log: str, source: str = "Setup", limit: int = 400, row_words: bool = False) -> List[Dict[str, Any]]:
     """The CLI's warnings and the converter's setting lines of ``log``; ``row_words``: in Setup's words
     (``in_row_words``), for Setup's own Problems (MCP's notes keep the command line's keys)."""
+    from mace.utils.cif_symbols import HYDROGEN_LEFT, MISSING_ATOMS
     words = in_row_words if row_words else (lambda m: m)
     out = []
     for line in log.splitlines():
         s = line.strip()
         if s.startswith("[i] ") and s[4:].startswith(_SETTING_LINES):
             s = s[4:]                               # opt2d12 prints the converter's lines as information
-        if s.startswith("[WARN]") or s.startswith("WARNING") or s.startswith("Warning:"):
-            msg = _plain_warning(s)
+        missing = s.startswith("MACE: ") and MISSING_ATOMS in s          # the CIF holds fewer atoms than it states
+        if missing or s.startswith("[WARN]") or s.startswith("WARNING") or s.startswith("Warning:"):
+            msg = s[6:] if missing else _plain_warning(s)
             if msg:
                 out.append({"severity": "warning", "source": source, "message": words(msg)[:limit]})
-        elif (s.startswith(_SETTING_LINES) and not s.startswith("Rod group (Appendix A.3)")) or (s.startswith("MACE: ") and ": read as " in s + " "):
-            # what the converter did with the setting of the CIF's space group, and how a CIF was read
+        elif (s.startswith(_SETTING_LINES) and not s.startswith("Rod group (Appendix A.3)")) or (
+                s.startswith("MACE: ") and (": read as " in s + " " or HYDROGEN_LEFT in s)):
+            # what the converter did with the setting of the CIF's space group, how a CIF was read, missing hydrogen
             msg = s[6:] if s.startswith("MACE: ") else s
             if msg.startswith("Read as "):         # Read as…: the value in the GUI's words (the row's, not the key)
                 msg = msg.replace("(cif_setting ", "(", 1)
@@ -3977,7 +3983,7 @@ def _magnetic_plan(req: "Request", cif: Path):
     """The study of the staged CIF for the request (MAG-SPEC §6.3), or the sentence that refuses it."""
     from mace.magnetic import cli as magnetic_cli, study
     try:
-        structure = magnetic_cli.read_structure(cif)
+        structure = magnetic_cli.searched_structure(cif, req.answers.get("dimensionality"))
         request = study.Request.from_mapping(dict(req.magnetic))
         return study.plan(structure, request, code=_default_code(), source=cif)
     except ValueError as exc:

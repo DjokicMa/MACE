@@ -260,7 +260,8 @@ export function createWorkflowView(host, H) {
     if (first) sources.push(`m_c: ${first.m_c_source}`, `m_d: ${first.m_d_source}`);
     return `<div class="wfv-tau" data-part="tau-card"><h4>Relaxation time</h4>
       <p class="${t.fallback ? "sub-line warn" : ""}">${t.fallback ? `TRANSPORT ${t.held ? "is held (strict)" : `uses RELAXTIM ${esc(t.used_fs)} fs`}: fell back, ${esc(t.reason || "")}`
-        : `TRANSPORT ${t.held ? "is held (strict: the fit is poor)" : `uses RELAXTIM ${esc(t.used_fs)} fs`}: ${esc(t.carrier)}s along ${esc(t.axis)}${t.low_confidence ? " (low confidence)" : ""}`}</p>
+        : `TRANSPORT ${t.held ? "is held (strict: low confidence)" : `uses RELAXTIM ${esc(t.used_fs)} fs`}: ${esc(t.carrier)}s along ${esc(t.axis)}${t.low_confidence ? " (low confidence)" : ""}`}</p>
+      ${t.held && t.to_go_on ? `<p class="wfv-go-on small" data-part="tau-go-on">${esc(t.to_go_on)}</p>` : ""}
       ${t.carrier_reason ? `<p class="muted small">Carrier: ${esc(t.carrier_reason)}. Axes: ${esc(t.axes_reason || "")}.</p>` : ""}
       ${res.length ? `<table class="wfv-kv"><tr><th></th><th scope="col">E1</th><th scope="col">C</th><th scope="col">m_c</th><th scope="col">m_d</th><th scope="col">τ</th></tr>${res.join("")}</table>` : ""}
       ${sources.length ? `<p class="muted small">${sources.map(esc).join("<br>")}</p>` : ""}
@@ -389,7 +390,9 @@ export function createWorkflowView(host, H) {
   const DB_KIND = { own: "Database: this workflow's own", archived: "Database: archived with the workflow (read-only)",
     shared: "Database: this folder's materials.db" };
   const HELD_WORDS = { budget: "queue budget full", workflow_cap: "the workflow's max_jobs reached",
-    slurm_limit: "SLURM refused it (submit limit)" };
+    slurm_limit: "SLURM refused it (submit limit)", untrusted: "its database is not on your list of trusted databases" };
+  // a database MACE does not continue by itself: the sentence and the command that allows it, ready to copy
+  const trustNote = (t) => { const at = t.line.lastIndexOf(t.command); return `${esc(at < 0 ? t.line : t.line.slice(0, at))}${at < 0 ? "" : `<code>${esc(t.command)}</code> <button type="button" class="tb-btn-text sm" data-copy="${esc(t.command)}">Copy</button>`}`; };
   function heldText(held) {
     return Object.keys(held || {}).sort().map((k) => `${held[k]} ${HELD_WORDS[k] || k}`).join(", ");
   }
@@ -401,7 +404,7 @@ export function createWorkflowView(host, H) {
     }).join("");
   }
   function heldNote(st) {
-    const h = st.held || {}, n = Object.values(h).reduce((a, b) => a + b, 0);
+    const { untrusted = 0, ...h } = st.held || {}, n = Object.values(h).reduce((a, b) => a + b, 0);
     if (!n) return "";
     return `<div class="wfv-note">${icon("pause")}<div>${n} job${n === 1 ? " is" : "s are"} held (${esc(heldText(h))}): MACE submits ${n === 1 ? "it" : "them"} as slots of your queue budget free up. <span class="muted">mace queue status shows the budget; mace queue drain submits what fits now.</span></div></div>`;
   }
@@ -438,6 +441,7 @@ export function createWorkflowView(host, H) {
       <div class="wfv-meta">${meta.join("")}</div>
       ${controlNote(st)}
       <div class="wfv-counts">${counts(st)}</div>
+      ${st.trust && !st.trust.trusted ? `<div class="wfv-note warn" data-part="untrusted">${icon("pause")}<div>${trustNote(st.trust)}</div></div>` : ""}
       ${heldNote(st)}
       <div class="wfv-grid-wrap"><table class="wfv-grid"><caption class="sr-only">Steps of every material</caption>
         <thead><tr><th scope="col">Material</th>${head}</tr></thead><tbody>${body}</tbody></table></div>

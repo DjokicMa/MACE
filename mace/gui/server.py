@@ -1336,7 +1336,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                 k = int(self._q(query, "step", "-1"))
                 if not -idx.n_steps <= k < idx.n_steps:
                     raise ValueError(f"steps run from 0 to {idx.n_steps - 1}")
-                out = idx.payload(k, {"kind": "out", "path": st.rel(p)})
+                out = _corrected_payload(idx, k, st.rel(p))
                 out["path"] = st.rel(p)
                 out["step"] = range(idx.n_steps)[k]
                 return self._json(out)
@@ -1497,7 +1497,7 @@ class GuiHandler(BaseHTTPRequestHandler):
                     if not idx.n_steps:
                         raise filekind.NoGeometry()
                     n = len(idx.block_structure(-1)["numbers"])
-                    runs.append({"path": st.rel(p), "name": p.name, "energies": idx.energies(), "labels": idx.labels,
+                    runs.append({"path": st.rel(p), "name": p.name, "energies": idx.opt_energies(), "labels": idx.labels,
                                  "n_atoms": n, "status": idx.status, "dim": idx.dim})
                 return self._json({"runs": runs})
             if route == "map":
@@ -4767,7 +4767,7 @@ def _compare_input_route(handler, query):
             except structures.MatchError:
                 # a centered .d12 (R, F, I…) that CRYSTAL ran in its primitive cell: the
                 # output's first frame is that deck as CRYSTAL read it, if the two agree
-                f0 = idx.payload(0, {"kind": "out", "path": st.rel(p)})
+                f0 = _corrected_payload(idx, 0, st.rel(p))
                 if kind != "d12" or not structures.same_crystal(before, f0):
                     raise
                 via, before = "frame0", f0
@@ -4784,7 +4784,7 @@ def _compare_input_route(handler, query):
             info["via"] = via
             info["note"] = f"{path.name} is a centered cell ({len(_read_structure(st, path)['numbers'])} atoms); CRYSTAL ran its primitive cell, as its first frame shows"
         return handler._json({"a": before, "b": after, "comparison": cmp, "input": info, "tried": tried})
-    before = idx.payload(0, {"kind": "out", "path": st.rel(p)})
+    before = _corrected_payload(idx, 0, st.rel(p))
     cmp = structures.compare_payloads(before, after, match="index")
     cmp["symmetry_change"] = structures.symmetry_change(before, after)
     return handler._json({"a": before, "b": after, "comparison": cmp, "input": {"kind": "frame0", "path": st.rel(p)},
@@ -4938,8 +4938,14 @@ def _read_structure(st, path: Path, frame: int = -1) -> Dict[str, Any]:
         idx = _out_index(st, path)
         if not idx.n_steps:
             raise filekind.NoGeometry()
-        return idx.payload(frame, {"kind": "out", "path": str(path)})
+        return _corrected_payload(idx, frame, str(path))
     return structures.read_structure(path, frame)
+
+
+def _corrected_payload(idx: "outindex.OutIndex", k: int, path: str) -> Dict[str, Any]:
+    """Frame ``k`` with the D3, gCP and SRB terms in its ``energy_au`` (``OutIndex.opt_energies``): the
+    "TOTAL ENERGY(DFT)" line lacks them in a single point and in an optimization's first point."""
+    return {**idx.payload(k, {"kind": "out", "path": path}), "energy_au": idx.opt_energies()[k]}
 
 
 def _related(st, path: Path, pick: Optional[str] = None) -> Dict[str, Any]:

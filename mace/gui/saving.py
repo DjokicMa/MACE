@@ -34,7 +34,7 @@ import time
 import warnings
 from pathlib import Path
 from urllib.parse import quote
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 FORMATS = ("cif", "poscar", "xyz")
 _POSCAR_NAME = re.compile(r"^(POSCAR|CONTCAR)([._-].*)?$")
@@ -78,8 +78,27 @@ def is_job_script(path: Path) -> bool:
             and "--callback-mode completion" in head)
 
 
+def job_input_suffixes() -> Tuple[str, ...]:
+    """The suffixes of the files a job reads: a CRYSTAL deck's, then the other registered codes' inputs
+    (``capabilities.input_suffixes``: .pwi, .lmp), as the Jobs panel finds them (``jobs.describe``)."""
+    from mace import codes
+    out = [".d12", ".d3"]
+    for name in codes.names():
+        try:
+            out += codes.get(name).capabilities.input_suffixes.values()
+        except codes.CodeUnavailable:
+            continue
+    return tuple(dict.fromkeys(out))
+
+
+def _is_job_input(path: Path) -> bool:
+    """Whether ``path`` has the name of a file a job reads."""
+    suffix = path.suffix.lower()
+    return suffix in (".d12", ".d3") or bool(suffix) and suffix in job_input_suffixes()
+
+
 def _queued_job_reason(path: Path) -> Optional[str]:
-    if path.suffix.lower() not in (".d12", ".d3"):
+    if not _is_job_input(path):
         return None
     if JOB_STATE_PROVIDER is not None:
         try:

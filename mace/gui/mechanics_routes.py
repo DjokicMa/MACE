@@ -222,7 +222,7 @@ def fit(st, body) -> Dict[str, Any]:
     ft = strain.fit(points, carrier)
     sources = {"E1": f"linear fit of the {'CBM' if carrier == 'electron' else 'VBM'} over {len(ft['strains'])} "
                      f"strained SP runs ({ft['axis']})",
-               "C": "quadratic fit of the total energy over the same runs (clamped ions)"}
+               "C": ft["C_source"]}
     e1, c = ft["E1_eV"], ft["C"]
     if body.get("e1") not in (None, ""):
         e1, sources["E1"] = float(body["e1"]), "given"
@@ -235,7 +235,10 @@ def fit(st, body) -> Dict[str, Any]:
         if not el or not str(el.get("unit", "")).upper().startswith("GPA"):
             raise ValueError(f"{cf.name} has no 3D elastic constants in GPa")
         k = "xyz".index(ft["axis"])
+        ft = strain.with_given_c(ft)
         c, sources["C"] = float(el["matrix"][k][k]), f"C_{ft['axis'] * 2} of {cf.name} (ELASTCON)"
+    else:
+        strain.check_c(ft)
     # m_star: a number, or "auto"/empty: from band_dat/dos_file or the BAND/DOSS outputs beside the series
     band = st.resolve(str(body["band_dat"])) if body.get("band_dat") else None
     dos = st.resolve(str(body["dos_file"])) if body.get("dos_file") else None
@@ -329,7 +332,7 @@ def post(handler, route: str, body):
                                           check=st.check_write)
         return handler._json({"written": [st.rel(p) for p in written],
                               "command": f"mace tau strain {shlex.quote(st.rel(parent))} --axis {body.get('axis') or 'x'} "
-                                         f"--strains {','.join(str(s) for s in strains)}"})
+                                         f"--strains={','.join(str(s) for s in strains)}"})
     if route == "elastic/generate":
         from .server import cli_task
         argv, cwd = generate_argv(st, body)

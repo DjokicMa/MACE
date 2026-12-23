@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 __all__ = ["orderings", "custom_of", "route", "stamp", "seed", "move", "refusal_of", "study_of", "ordered"]
 
@@ -53,25 +53,41 @@ def refusal_of(code: Optional[str]) -> Optional[str]:
 def _structure(st, body: Mapping[str, Any]) -> Tuple[Any, Optional[Path]]:
     """(the structure, its file or None) of the posted document: ``path`` inside the root (read by the command
     line's reader with its detected periodic directions), or ``session`` (an edited document's atoms)."""
-    from mace.core.structure import Structure
     if body.get("session") is not None and st is not None:
         sess = st.sessions.get(str(body["session"]))
         atoms = sess.atoms
         pbc = tuple(bool(x) for x in atoms.pbc) if hasattr(atoms, "pbc") else (True, True, True)
-        return Structure.from_ase(atoms, pbc=pbc), None
+        if all(pbc):
+            from mace.codes import cli
+            pbc = cli.detected_pbc(atoms)
+        return _as_written(atoms, pbc, body.get("code")), None
     rel = body.get("path")
     if not rel or st is None:
         raise ValueError(NO_STRUCTURE)
     p = st.resolve(str(rel), must_exist=False)
     if not p.is_file() or p.suffix.lower() not in (".cif", ".mcif"):
         raise ValueError(NO_STRUCTURE)
-    from mace.codes import cli
     from mace.magnetic import cli as magnetic_cli
-    atoms = cli._read_cif(p)
-    pbc = tuple(bool(x) for x in cli.detected_pbc(atoms))
-    if all(pbc):                                     # a crystal: as both codes' converters read it
-        return magnetic_cli.read_structure(p), p
-    return Structure.from_ase(cli._whole(atoms, pbc, name=p.name), pbc=pbc), p
+    return magnetic_cli.searched_structure(p), p
+
+
+def _as_written(atoms: Any, pbc: Sequence[bool], code: Optional[str]) -> Any:
+    """The structure of an edited document's atoms, whose orderings are numbered as Write Input's run numbers them:
+    CRYSTAL's Setup hands the run a slab or chain in the cell ``standardize_for_dim`` turns it to, with its a and b
+    in the order of that cell (``server._setup_low_dim``)."""
+    from mace import codes
+    from mace.core.dimensionality import DIM_LABELS, pbc_for
+    from mace.core.structure import Structure
+    n = sum(pbc)
+    turned = n in (1, 2) and tuple(pbc) != pbc_for(n)
+    if turned and codes.get(codes.code_or_default(code)).capabilities.schema == "legacy":
+        from .structures import standardize_for_dim
+        got = standardize_for_dim(atoms.numbers, atoms.positions, atoms.cell.array, list(atoms.pbc), DIM_LABELS[n])
+        atoms = atoms.copy()
+        atoms.set_cell(got["cell"])
+        atoms.set_positions(got["cart"])
+        pbc = pbc_for(n)
+    return Structure.from_ase(atoms, pbc=pbc)
 
 
 def orderings(st, body: Mapping[str, Any]) -> Dict[str, Any]:

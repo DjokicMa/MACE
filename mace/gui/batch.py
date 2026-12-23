@@ -458,7 +458,8 @@ def plan_magnetic(root: Path, b: "Batch", items: List[Dict[str, Any]], code: Opt
     rows = []
     for request, group in rules.values():
         try:
-            plan = cli.plan_folder([root / it["rel"] for it in group], request, code=code)
+            typed = {root / it["rel"]: json.loads(it["json_text"] or "{}").get("dimensionality") for it in group}
+            plan = cli.plan_folder(list(typed), request, code=code, read=lambda p: cli.searched_structure(p, typed[p]))
         except study.Refused as exc:
             raise BatchError(str(exc))
         for it, r in zip(group, plan.rows):

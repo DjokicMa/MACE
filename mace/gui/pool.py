@@ -32,7 +32,7 @@ import sys
 import threading
 import time
 from concurrent.futures import Future, ProcessPoolExecutor
-from multiprocessing import context, popen_spawn_posix, spawn
+from multiprocessing import context, popen_spawn_posix, resource_tracker, spawn, util
 from typing import Any, Callable, Dict, List, Optional
 
 from . import childenv, pool_worker, resources
@@ -76,11 +76,24 @@ def _clean_prep(orig: Callable[[str], Dict[str, Any]]) -> Callable[[str], Dict[s
     return prep
 
 
+@contextlib.contextmanager
+def _own_modules():
+    """Children started meanwhile get -P: a worker and the resource tracker start as `python -c` in the folder `mace
+    gui` was run in, and would import that folder's multiprocessing.py or pickle.py first."""
+    flags = util._args_from_interpreter_flags
+    if sys.version_info >= (3, 11):
+        util._args_from_interpreter_flags = lambda: [*(a for a in flags() if a != "-P"), "-P"]
+    try:
+        yield
+    finally:
+        util._args_from_interpreter_flags = flags
+
+
 class _CleanPopen(popen_spawn_posix.Popen):
     def _launch(self, process_obj):
         # popen_spawn_posix reads spawn.get_preparation_data at launch: swapped
         # for this launch only, under a lock (the pool's processes start one by one)
-        with _LAUNCH, no_hangup():
+        with _LAUNCH, no_hangup(), _own_modules():
             orig = spawn.get_preparation_data
             spawn.get_preparation_data = _clean_prep(orig)
             try:
@@ -109,7 +122,8 @@ def internals_ok() -> bool:
         prep = inspect.signature(spawn.get_preparation_data)
     except (AttributeError, TypeError, ValueError):
         return False
-    return list(launch.parameters) == ["self", "process_obj"] and list(prep.parameters) == ["name"]
+    return (list(launch.parameters) == ["self", "process_obj"] and list(prep.parameters) == ["name"]
+            and callable(getattr(util, "_args_from_interpreter_flags", None)))
 
 
 _WARNED = False
@@ -121,6 +135,8 @@ def make_context():
     imports mace_cli again), but never a failed request."""
     global _WARNED
     if internals_ok():
+        with _LAUNCH, no_hangup(), _own_modules():
+            resource_tracker.ensure_running()      # else the pool's first queue starts it
         return CleanSpawnContext()
     if not _WARNED:
         _WARNED = True

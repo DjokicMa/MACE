@@ -254,15 +254,19 @@ def describe(root: Path, rows: List[Dict[str, str]], scope: str, own_ids: Sequen
     return out
 
 
+ACTIVE_TTL_S = 1.0              # how long Jobs keeps the described active rows for the deck checks
 MANIFEST_TTL_S = 120.0
 _MANIFESTS: Dict[str, Tuple[float, Dict[str, Dict[str, Dict[str, str]]]]] = {}
 _MANIFESTS_LOCK = threading.Lock()
+_MANIFESTS_FORGOTTEN = 0        # how often forget_manifests ran: rows described before a submit are not reused
 
 
 def forget_manifests() -> None:
     """A submit wrote new arrays: the next read walks the folder again."""
+    global _MANIFESTS_FORGOTTEN
     with _MANIFESTS_LOCK:
         _MANIFESTS.clear()
+        _MANIFESTS_FORGOTTEN += 1
 
 
 def manifests_in(root: Path, workdirs: Optional[Sequence[Any]] = None, max_files: int = 400,
@@ -468,6 +472,23 @@ class Watcher:
         return events
 
 
+def _inputs_of(folder: Path, name: str) -> List[Path]:
+    """The input files of a job's name that are in its folder: ``<name>.d12``, ``.d3``, ``.pwi``, ``.lmp``. With more
+    than one the queue does not say which the job reads, so each of them is kept."""
+    from . import saving
+    return [p for p in (folder / f"{name}{s}" for s in saving.job_input_suffixes()) if p.is_file()]
+
+
+def _kept_reason(stem: str, r: Dict[str, Any], sure: bool) -> str:
+    """Why the input ``stem`` of the queued or running job ``r`` is not written; ``sure``: its name has no other input."""
+    end = "Save As a new name, or cancel the job first."
+    if r["state"] == "RUNNING":
+        return (f"{stem} is running with this deck (job {r['id']}). {end}" if sure else
+                f"A job named {r['name']} is running (job {r['id']}) and may read this file. {end}")
+    return (f"{stem} is queued (job {r['id']}); it reads this deck when it starts. {end}" if sure else
+            f"A job named {r['name']} is queued (job {r['id']}) and may read this file when it starts. {end}")
+
+
 class Jobs:
     """The server's jobs state: the own-jobs cache, the watcher and the poll thread."""
 
@@ -487,6 +508,9 @@ class Jobs:
         self.settling = threading.Lock()                # one settle read at a time
         self.settled: List[str] = []                    # its lines ("Settled <id>: ...")
         self.watcher.hooks.append(self.settle)
+        self.active_lock = threading.Lock()
+        self.active_at = 0.0                            # when the queue answer _active_rows read was made
+        self.active_kept: Optional[Tuple[float, Any, Dict[str, Dict[str, Dict[str, Any]]]]] = None   # _active_files
 
     def settle(self, root: Path, rows: List[Dict[str, Any]]) -> None:
         """The Watcher hook of the recorded runs: after a poll that succeeded, the rows `mace submit` recorded in
@@ -584,23 +608,42 @@ class Jobs:
     def _active_rows(self) -> List[Dict[str, Any]]:
         """This folder's queued and running jobs, from the shared own-jobs answer
         (one squeue a minute at most; none on a machine without squeue)."""
+        self.active_at = self.own.at
         if not self.own.available():
             return []
-        rows, _ = self.own.get(max_age=POLL_DEFAULT_S)
+        rows, self.active_at = self.own.get(max_age=POLL_DEFAULT_S)
         return [r for r in describe(self.root, rows, "folder", [], manifests_in(self.root, [x.get("workdir") for x in rows]))
                 if r["state"] in ACTIVE]
+
+    def _active_files(self) -> Dict[str, Dict[str, Dict[str, Any]]]:
+        """``{"deck": {real path: row}, "out": {real path: row}}`` of ``_active_rows``, kept ``ACTIVE_TTL_S``
+        seconds: a plan over many decks asks once per deck, and describing every job each time grew with decks
+        times jobs. A newer queue answer (a submit and a cancel force one) or ``forget_manifests`` ends it sooner."""
+        with self.active_lock:
+            kept = self.active_kept
+            if kept is not None and time.monotonic() - kept[0] < ACTIVE_TTL_S and \
+                    kept[1] == (self.own.at, _MANIFESTS_FORGOTTEN):
+                return kept[2]
+            forgotten = _MANIFESTS_FORGOTTEN
+            rows = self._active_rows()
+            files: Dict[str, Dict[str, Dict[str, Any]]] = {"deck": {}, "out": {}}
+            for r in rows:
+                if r.get("out_rel"):
+                    files["out"].setdefault(os.path.realpath(str(self.root / r["out_rel"])), r)
+                if r.get("workdir_rel") is not None:
+                    inputs = _inputs_of(self.root / r["workdir_rel"], r["name"])
+                    for p in inputs:
+                        files["deck"].setdefault(os.path.realpath(str(p)), {**r, "sure": len(inputs) < 2})
+            self.active_kept = (time.monotonic(), (self.active_at, forgotten), files)
+            return files
 
     def deck_reason(self, path: Path) -> Optional[str]:
         """saving.JOB_STATE_PROVIDER (C19-b): why a deck of a queued or running job is not written."""
         try:
             real = os.path.realpath(str(path))
-            for r in self._active_rows():
-                if r.get("deck_rel") and os.path.realpath(str(self.root / r["deck_rel"])) == real:
-                    stem = Path(path).stem
-                    if r["state"] == "RUNNING":
-                        return f"{stem} is running with this deck (job {r['id']}). Save As a new name, or cancel the job first."
-                    return (f"{stem} is queued (job {r['id']}); it reads this deck when it starts. Save As a new name, "
-                            "or cancel the job first.")
+            r = self._active_files()["deck"].get(real)
+            if r is not None:
+                return _kept_reason(Path(path).stem, r, r["sure"])
         except Exception:
             return None
         return None
@@ -609,12 +652,10 @@ class Jobs:
         """setup.JOB_STATE_PROVIDER (C18.7): the SLURM state of the job writing ``out_path``, or None."""
         try:
             real = os.path.realpath(str(out_path))
-            for r in self._active_rows():
-                if r.get("out_rel") and os.path.realpath(str(self.root / r["out_rel"])) == real:
-                    return r["state"]
+            r = self._active_files()["out"].get(real)
+            return r["state"] if r is not None else None
         except Exception:
             return None
-        return None
 
     def queued_decks(self) -> Dict[str, str]:
         """{real path of a queued deck: job id} from the cached rows (C19-b)."""
@@ -628,7 +669,8 @@ class Jobs:
 
 # ------------------------------------------------------------------ cancel
 HELD_WORDS = {"budget": "queue budget full", "workflow_cap": "the workflow's max_jobs reached",
-              "slurm_limit": "SLURM refused it (submit limit)"}
+              "slurm_limit": "SLURM refused it (submit limit)",
+              "untrusted": "its database is not on your list of trusted databases"}
 _DRAIN_PATHS: Dict[str, Any] = {}           # _drain_paths' last answer: its registry key, time and paths
 
 
@@ -660,7 +702,7 @@ def queue_budget_view(root: Path, rows: List[Dict[str, Any]], scope: str = "fold
     commands are internal), and, when no backend can act here, why (the
     pane's no-scheduler note). The budget is SLURM's submit budget: only
     under SLURM (or when no backend can act, as before)."""
-    out: Dict[str, Any] = {"budget": None, "limit": None, "used": None, "held": [], "held_counts": {},
+    out: Dict[str, Any] = {"budget": None, "limit": None, "used": None, "held": [], "held_counts": {}, "untrusted": [],
                            "backend": None, "commands": {"cancel": "scancel", "release": "scontrol release"},
                            "note": None}
     try:
@@ -675,7 +717,7 @@ def queue_budget_view(root: Path, rows: List[Dict[str, Any]], scope: str = "fold
     except Exception:  # boundary: the Jobs poll never fails on a backend read (SLURM's words, as before)
         backend = None
     try:
-        from mace.queue import budget
+        from mace.queue import budget, trust
         if backend is None or backend.name == "slurm":
             cfg = budget.resolve(quiet=True)
             out.update(budget=cfg.budget, limit=cfg.limit, reserve=cfg.reserve, source=cfg.source)
@@ -684,8 +726,10 @@ def queue_budget_view(root: Path, rows: List[Dict[str, Any]], scope: str = "fold
         for db in _drain_paths(budget):
             if scope == "folder" and not _inside(db, root):
                 continue
+            if Path(db).is_file() and not trust.trusted(db):
+                out["untrusted"].append({"line": trust.line(db), "command": trust.command(db)})
             for c in budget.held_rows(db):
-                cwd = (c.submit or {}).get("cwd") or ""
+                cwd = str((c.submit or {}).get("cwd") or "")
                 out["held"].append({"calc_id": c.calc_id, "material_id": c.material_id, "calc_type": c.calc_type,
                                     "reason": c.reason, "reason_text": HELD_WORDS.get(c.reason, c.reason),
                                     "held_since": c.held_since, "workflow_id": c.workflow_id,

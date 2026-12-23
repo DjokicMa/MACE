@@ -216,7 +216,7 @@ def _key_of(stored: Dict, c: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 
 def material_doc(st, db: Path, mid: str) -> Dict[str, Any]:
-    from mace.core import screen_rows
+    from mace.core import displaced_rows, screen_rows
     from mace.properties import rows as prop_rows
 
     def look(conn):
@@ -256,8 +256,9 @@ def material_doc(st, db: Path, mid: str) -> Dict[str, Any]:
         c["wall_time_s"] = wall[0] if wall else None
         c["parent_here"] = c["parent"] in ids
         c["children"] = [x["calc_id"] for x in calcs if x["parent"] == c["calc_id"]]
-    # the structure and the next step come from the calculation runs (a pre-screen's output is its index.jsonl)
-    done = [c for c in screen_rows.runs(calcs)
+    # the structure and the next step come from the material's own runs (a pre-screen's output is its index.jsonl, a
+    # displaced supercell is a sample of a phonon calculation)
+    done = [c for c in displaced_rows.own_runs(calcs)
             if str(c.get("status") or "").lower() == "completed" and (c["output_rel"] or c["input_rel"])]
     opt = [c for c in done if c["calc_type"] == "OPT"]
     structure = (opt or done or [None])[-1]
@@ -324,20 +325,17 @@ def array_doc(st, db: Path, calc_id: str, name: str) -> Dict[str, Any]:
         if conn.execute("SELECT 1 FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone() is None:
             raise KeyError(calc_id)
         if name == "structure":
-            return {k: A.load(conn, calc_id, k) for k in ("geometry_cell", "geometry_cart", "geometry_numbers")}
+            return A.final_atoms(conn, calc_id)
         if name not in A.NAMES or A.NAMES[name][0] not in NO_VIEW:
             raise ValueError(f"{name} is not an array the Results tab shows")
         return A.load(conn, calc_id, name)
     got = gui_db.read(db, look)
     if name == "structure":
-        if any(v is None for v in got.values()):
+        if got is None:
             raise FileNotFoundError(f"{calc_id}: no final structure is stored")
         import io
-        from ase import Atoms
         from ase.io import write
-        cell, attrs = got["geometry_cell"].values, got["geometry_cell"].attrs
-        atoms = Atoms(numbers=[int(z) for z in got["geometry_numbers"].values], positions=got["geometry_cart"].values,
-                      cell=cell, pbc=attrs.get("pbc") or [True, True, True])
+        atoms, attrs = got
         buf = io.StringIO()
         write(buf, atoms, format="extxyz")
         return {"name": f"{calc_id}_final.xyz", "text": buf.getvalue(), "label": attrs.get("label"),

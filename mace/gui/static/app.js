@@ -1846,6 +1846,8 @@ function renderStructureInfo(s, kind) {
   if (!prov) { prov = document.createElement("div"); prov.id = "s-prov"; prov.className = "prov muted small"; $("#s-badges").after(prov); }
   const meta = s.doc_meta || {}, p = meta.provenance || {}, charge = meta.hints && meta.hints.charge;
   const lines = [];
+  if (src.warning) lines.push(`<div class="unsaved" id="s-source-warning">${esc(src.warning)}</div>`);
+  if (src.note) lines.push(`<div id="s-source-note">${esc(src.note)}</div>`);
   if (p.label) lines.push(`<div title="${esc(p.parent || "")}">${esc(p.label)}</div>`);
   if (charge !== undefined && charge !== null && charge !== 0) lines.push(`<div>Defect charge for Setup: ${charge > 0 ? "+" : ""}${esc(charge)}</div>`);
   if (window.MACE.untitledHint && window.MACE.untitledHint(s)) lines.push(`<div class="unsaved">${esc(window.MACE.untitledHint(s))}</div>`);
@@ -1906,7 +1908,10 @@ function expandSummary(r) {
   const t = { ...r, frames, labels };
   if (r.opt_energies_at) {           // outindex v3: the optimizer's surface, sent where it differs
     t.opt_energies_au = (r.energies_au || []).slice();
-    for (const [k, e] of Object.entries(r.opt_energies_at)) t.opt_energies_au[Number(k)] = e;
+    for (const [k, e] of Object.entries(r.opt_energies_at)) {
+      t.opt_energies_au[Number(k)] = e;
+      if (frames[k]) frames[k].energy_au = e;        // the "E = …" badge
+    }
   }
   delete t.frames_at; delete t.label_runs; delete t.opt_energies_at;
   t.pending = new Map();

@@ -28,7 +28,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-PARSER_VERSION = 1
+PARSER_VERSION = 2       # 2: energies with the D3, gCP and SRB terms (the browser keeps bodies by this ETag)
 MAX_ENTRIES = 64
 ENTRY_OVERHEAD = 2048
 LEASE_GRACE_S = 30.0

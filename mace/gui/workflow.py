@@ -246,8 +246,12 @@ def status_view(root: Path, folder_rel: Optional[str], workflow_id: str,
                 # held under the user-wide queue budget (mace queue status)
                 n["help"] = (f"Held: {n.get('reason') or n['held_reason']}. MACE submits it when a slot "
                              f"of your queue budget frees up (mace queue drain).")
+                if n["held_reason"] == "untrusted":
+                    n["help"] = "Held. " + (st.get("trust") or {}).get("line", "")
             elif n["state"] == "held":
-                n["label"], n["help"] = "On hold", "The plan has automatic progression off: start it by hand."
+                strict = " step is strict: " in str(n.get("reason") or "")        # held by its TAU step (status.py)
+                n["label"], n["help"] = "On hold", ("Held by its TAU step: see why." if strict else
+                                                    "The plan has automatic progression off: start it by hand.")
             deck = n.get("input_file")
             n["deck_rel"] = _rel(root, deck)
             out = wf_status.output_of(n)

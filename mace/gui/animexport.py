@@ -310,7 +310,7 @@ def frames_from_path(path, mode: Optional[int] = None, frames: int = 24, amplitu
             for k in kept:
                 f = idx.frame(k)
                 s = f["structure"]
-                e = f.get("energy_au")
+                e = idx.opt_energies()[k]        # with the D3, gCP and SRB terms, as the Timeline
                 out.append(_frame(s["numbers"], s["cart"], s["cell"], s["pbc"], s.get("origin"),
                                   f"{frame_label(k, idx.n_steps, 1, 'Step')} ({f['label']})"
                                   + (f" · E = {e:.8f} Ha" if e is not None else "")))

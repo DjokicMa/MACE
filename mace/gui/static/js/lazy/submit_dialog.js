@@ -21,10 +21,10 @@ function lastOptions() {
 }
 // a route's remembered options without `track`, the one box before Record and the queue manager's resubmission had
 // their own: read no more and never written again (a cleared old box would drop the record; a ticked one is not
-// the queue manager's resubmission)
+// the queue manager's resubmission) and without Regenerate job scripts, an answer about one folder's scripts
 function recalled(o) {
   if (!o || typeof o !== "object") return {};
-  const { track: _old, ...rest } = o;
+  const { track: _old, overwrite_sh: _here, ...rest } = o;
   return rest;
 }
 function rememberOptions(H, where, options) {
@@ -157,9 +157,10 @@ export async function open(H, { targets, where = "slurm", note = "", preset = nu
     if (!p) return [];
     return Object.entries(p.needs || {}).filter(([, v]) => v).map(([k]) => k);
   }
+  const scriptsHeld = () => state.where === "slurm" && !state.opts.slurm.overwrite_sh && (state.preview || {}).scripts_refused;
   function canSubmit() {
     if (!state.preview || state.stale || state.previewing || state.running) return false;
-    if (state.preview.code) return false;
+    if (state.preview.code || scriptsHeld()) return false;
     if (state.where === "slurm" && (caps.network || !queue.can_submit)) return false;
     return needs().every((k) => state.ticks[k]);
   }
@@ -167,6 +168,7 @@ export async function open(H, { targets, where = "slurm", note = "", preset = nu
   function footWhy() {
     if (state.running) return "Running now.";
     if (state.previewing || !state.preview || state.stale) return "Wait for the preview of what runs.";
+    if (scriptsHeld()) return "Write new job scripts, or allow this folder first.";
     if (state.preview.code) return "The CLI refused these inputs: its reason is above.";
     if (state.where === "slurm" && caps.network) return "Submitting is turned off while MACE GUI is open to the network.";
     if (!needs().every((k) => state.ticks[k])) return "Tick the boxes above first.";
@@ -465,6 +467,15 @@ export async function open(H, { targets, where = "slurm", note = "", preset = nu
     if (caps.network && state.where === "slurm") html += `<p class="sub-line bad">Submitting is turned off while MACE GUI is open to the network</p>`;
     if (caps.in_slurm_job && state.where === "slurm") html += `<p class="sub-line muted">MACE GUI runs inside job ${H.esc(caps.slurm_job_id)}; the jobs you submit do not inherit its SLURM settings.</p>`;
     if (note) html += `<p class="sub-line muted">${H.esc(note)}</p>`;
+    // job scripts beside the inputs that the user's MACE did not write: in a folder the user has not allowed they do
+    // not go out; elsewhere they go out as they are, said once per folder and content
+    const stay = state.where === "slurm" && !state.opts.slurm.overwrite_sh && p;
+    const held = scriptsHeld(), came = stay && !held && p.scripts_came, one = (held || came) === 1;
+    const regen = `<button type="button" class="tb-btn-text sm" data-act="regenerate">Regenerate job scripts</button>`;
+    if (held) html += `<p class="sub-line bad" data-part="scripts-refused">MACE does not submit ${plural(held, "job script")} already in this folder: your MACE did not write ${one ? "it" : "them"}, and you have not allowed this folder. Write ${one ? "a new one" : "new ones"}, or allow the folder in a terminal: <code class="mono">${H.esc(p.scripts_allow)}</code>
+      ${regen}</p>`;
+    if (came) html += `<p class="sub-line warn" data-part="scripts-came">Your MACE did not write ${plural(came, "job script")} already in this folder: submitted as ${one ? "it is" : "they are"}.
+      ${regen}</p>`;
     html += `<div class="sub-row"><span class="sub-k">Inputs (${decks.length})</span><div class="sub-v mono small" data-part="decks">${decks.slice(0, 8).map((x) => H.esc(base(x))).join("  ")}${decks.length > 8 ? ` <span class="muted">… and ${decks.length - 8} more</span>` : ""}</div></div>`;
     html += `<div class="sub-row"><span class="sub-k">Run on</span><div class="sub-v" role="radiogroup" aria-label="Run on">
       <label class="tog"${queue.can_submit ? "" : ` title="${H.esc(queue.reason || "No SLURM on this machine")}"`}><input type="radio" name="sub-where" value="slurm"${state.where === "slurm" ? " checked" : ""}${queue.can_submit ? "" : ` disabled title="${H.esc(queue.reason || "No SLURM on this machine")}" aria-describedby="sub-queue-why"`}><span>${H.esc(queue.choice)}</span></label>
@@ -497,7 +508,7 @@ export async function open(H, { targets, where = "slurm", note = "", preset = nu
       if (warns.length) html += `<div class="sub-row"><span class="sub-k">Warnings</span><div class="sub-v" data-part="warnings">${warns.map((w) => `<p class="sub-line warn">${H.esc(w)}</p>`).join("")}</div></div>`;
       // a refusal: the command's own words are the row (no label of the dialog's); not when every input it did not
       // submit has a script written for another scheduler (the sentence under Regenerate says so)
-      if (p.code && state.where === "slurm" && !p.foreign_only) html += `<pre class="sub-log" data-part="log">${H.esc((p.cli_log || "").split("\n").slice(-25).join("\n"))}</pre>`;
+      if (p.code && state.where === "slurm" && !p.foreign_only && !held) html += `<pre class="sub-log" data-part="log">${H.esc((p.cli_log || "").split("\n").slice(-25).join("\n"))}</pre>`;
     }
     if (state.previewing) html += `<p class="sub-line muted" data-part="previewing">Previewing…</p>`;
     // many decks: every preview is explicit; a refused Submit (409): the preview no longer holds
@@ -706,6 +717,7 @@ export async function open(H, { targets, where = "slurm", note = "", preset = nu
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.act === "update") preview();
+    else if (b.dataset.act === "regenerate") { state.opts.slurm.overwrite_sh = true; render(); changed(); }
     else if (b.dataset.act === "site-check") siteCheck();
     else if (b.dataset.act === "account-change" && acctAsk((state.preview && state.preview.site) || caps.site)) {
       // several accounts: the chooser (with its Remember for this cluster line)

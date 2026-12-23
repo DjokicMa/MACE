@@ -95,6 +95,7 @@
 .wfv-kv th, .wfv-kv td { padding: 2px var(--s-3) 2px 0; text-align: left; vertical-align: top; }
 .wfv-kv th { color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .wfv-handoff { margin: 0; padding-left: var(--s-3); }
+.wfv-go-on { overflow-wrap: anywhere; }
 .wfv-tau { margin: var(--s-3) 0; }
 .wfv-tau h4 { margin: 0 0 var(--s-2); font-size: var(--fs-sm); }
 .wfv-tau p { margin: var(--s-1) 0; }

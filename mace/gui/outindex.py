@@ -378,7 +378,10 @@ def _assemble(path: Path, scan: _Scan, tail: bytes, size: int, mtime_ns: int, li
                 want = ctx_lines + PROBE_LINES + 1
                 limit = complete_end
                 while window.count(b"\n") < want and fh.tell() < limit:
-                    window += fh.read(min(16384, limit - fh.tell()))
+                    more = fh.read(min(16384, limit - fh.tell()))
+                    if not more:               # a last line without a newline counts one byte past the file's end
+                        break
+                    window += more
                 lines = [x.decode("utf-8", "replace") for x in window.split(b"\n")[:want]]
                 probe = _is_real_block(lines, ctx_lines, idx.dim)
                 if window.count(b"\n") >= want or not live:
@@ -407,7 +410,8 @@ def _assemble(path: Path, scan: _Scan, tail: bytes, size: int, mtime_ns: int, li
             idx.labels.append("final" if final else "OPT point" if opt_point else "initial")
     if not idx.blocks and scan.mol_starts:
         # a molecule: its Angstrom tables, read from complete lines only while the run writes
-        _molecule_frames(idx, path, complete_end if live else size, scan.mol_starts, energies, line_no, should_stop)
+        _molecule_frames(idx, path, complete_end if live else size, scan.mol_starts, energies, line_no, should_stop,
+                         corrected, scan.opt_end_e)
     idx._scan = keep
     try:
         # what this index read: the size it stopped at, and the head of those bytes
@@ -428,11 +432,13 @@ def opt_energies_at(idx: OutIndex) -> Dict[str, float]:
     return {str(k): o for k, (e, o) in enumerate(zip(idx.energies(), idx.opt_energies())) if o != e}
 
 
-def _molecule_frames(idx: OutIndex, path: Path, size: int, mol_starts, energies, n_lines: int, should_stop=None):
+def _molecule_frames(idx: OutIndex, path: Path, size: int, mol_starts, energies, n_lines: int, should_stop=None,
+                     corrected=(), opt_end_e: Optional[float] = None):
     """The frames of a molecule output: each whole Angstrom table (initial and
     final; CRYSTAL prints no per-point geometry for a molecule), read from a
     window that grows until the table has ended. A table cut by the end of the
-    file (a run still writing it) is left out."""
+    file (a run still writing it) is left out. Each frame's ``opt_energy`` is set
+    as a crystal's is (``OutIndex.opt_energies``)."""
     ei = 0
     with open(path, "rb") as fh:
         for n, (line, off) in enumerate(mol_starts):
@@ -458,7 +464,14 @@ def _molecule_frames(idx: OutIndex, path: Path, size: int, mol_starts, energies,
             while ei < len(energies) and energies[ei][0] < line:
                 ei += 1
             energy = energies[ei][1] if ei < len(energies) and energies[ei][0] < nxt else None
-            idx.blocks.append(Block(line, off, 0, off, min(end, size), energy))
+            opt_energy = None
+            if b["final"] and opt_end_e is not None:
+                opt_energy = opt_end_e
+            elif energy is not None:
+                # this energy's own corrected total: printed before the next point's energy
+                until = min(nxt, energies[ei + 1][0] if ei + 1 < len(energies) else n_lines)
+                opt_energy = next((e for at, e in corrected if energies[ei][0] < at < until), None)
+            idx.blocks.append(Block(line, off, 0, off, min(end, size), energy, opt_energy))
             idx.labels.append("final" if b["final"] else "initial")
     if idx.blocks:
         idx.dim = 0

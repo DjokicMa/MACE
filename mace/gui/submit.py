@@ -47,6 +47,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from mace.queue import trust
+
 from . import clirun
 from . import slurm_preview_shim as shim
 from .childenv import login_env
@@ -1082,6 +1084,18 @@ def _cli_warnings(log: str) -> List[str]:
     return out[:20]
 
 
+def scripts_came(cwd: Path, decks: Sequence[Path]) -> Dict[str, Any]:
+    """The job scripts beside the inputs that the user's MACE did not write, as ``mace submit`` treats them without a
+    terminal: ``scripts_came`` go out as they are (counted once per folder and content), ``scripts_refused`` do not, in
+    a folder that the user has not allowed (``scripts_allow``: the command that allows it)."""
+    from mace.submission.job_script_age import lost_nothing_written_again
+    found = trust.unwritten_scripts([sh for d in decks for sh in [d.with_suffix(".sh")]
+                                     if sh.exists() and not lost_nothing_written_again(sh)], cwd)
+    held = {**found["ask"], **found["refused"]}
+    return {"scripts_came": len(found["named"]), "scripts_refused": sum(map(len, held.values())),
+            "scripts_allow": next((trust.shown(trust.command(f / "materials.db")) for f in held), "")}
+
+
 def foreign_scripts(root: Path, decks: Sequence[Path], options: Dict[str, Any],
                     env: Dict[str, str]) -> List[Dict[str, str]]:
     """The job scripts a submit here would reuse that were written for another scheduler (U-048): ``[{script,
@@ -1149,6 +1163,9 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
                               if where == "slurm" and not sel.code else [],
                               "existing_scripts": [] if progress else [_rel(root, d.with_suffix(".sh")) for d in decks
                                                                        if d.with_suffix(".sh").exists()],
+                              # job scripts that came with the folder and go out as they are: said at the dialog's top
+                              **scripts_came(sel.cwd, [] if progress or options.get("overwrite_sh") or where == "local"
+                                             else decks),
                               "n_decks": len(decks), **code_texts(sel), "code_modules": code_modules(sel, env),
                               # the codes of the inputs (the Site row's Check: mace site check --code, U-044); "code"
                               # itself becomes the command's exit status below
@@ -1182,7 +1199,7 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
     penv["PATH"] = f"{shim_dir}{os.pathsep}{env.get('PATH', '')}"
     # the preview never queues a job for real (preview_env: the local queue's folder unwritable, and a site that
     # names the local queue itself previewed through a copy of its site.toml that says auto)
-    penv.update(preview_env(env, work, penv["PATH"], log_file))
+    penv.update(preview_env(env, work, penv["PATH"], log_file), **trust.preview_list(root, mirror, work / "trust.json"))
     # the staged copy reads the real folder's mace-folder.toml, as the real run will (or none)
     from mace.utils import folder_settings
     ff = folder_file(sel.cwd, env)
@@ -1263,6 +1280,9 @@ def preview(root: Path, root_gen: Any, where: str, sel: Selection, options: Dict
     names = [Path(f["script"]).name for f in foreign]
     warnings += [w for w in _cli_warnings(log) if w not in warnings
                  and not (foreign_only and any(n in w for n in names))]
+    own_templates = trust.TEMPLATES_LINE.split("{")[0]      # (workflow_scripts/ of the folder: not run, here or later)
+    warnings += list(dict.fromkeys(normalize(s.strip(), mirror, root) for s in log.splitlines()
+                                   if s.strip().startswith(own_templates)))
     # the queue manager's route (backup and lock as before); the default route records the jobs and only locks
     tracked = bool(managed(options) or options.get("progress"))
     recorded = not tracked and options.get("record") is not False
@@ -1345,6 +1365,9 @@ def check_run(store: Store, pid: str, root: Path, root_gen: Any, ticks: Dict[str
         raise SubmitConflict("Tick “Submit with this account anyway”, or set your account first", need="account")
     if p.needs.get("limits") and not ticks.get("confirm_limits"):
         raise SubmitConflict("Tick “Submit anyway” (SLURM will refuse some jobs)", need="limits")
+    if p.result.get("scripts_refused") and scripts_came(sel_cwd, p.decks)["scripts_refused"]:
+        raise SubmitConflict("Job scripts in this folder were not written by your MACE, and you have not allowed the folder: "
+                             "regenerate them, or allow it with " + p.result["scripts_allow"], need="scripts")
     if p.result.get("code"):
         raise SubmitConflict("The preview failed; nothing can be submitted (see its log)")
     return p

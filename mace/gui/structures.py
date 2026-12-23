@@ -65,7 +65,11 @@ def symmetry(cell, frac, numbers, pbc=(True, True, True),
     """Space group from spglib (3D only; low-dimensional cells are reported
     as such, since a layer/rod group needs CRYSTAL's own tables), with the
     rows of the setting tool (PB-SYM §3.4: ``setting_rows``; a slab's layer
-    group, a chain's rod group, a molecule's point group: ``low_dim_rows``)."""
+    group, a chain's rod group, a molecule's point group: ``low_dim_rows``).
+    ValueError for a cell or a position that is not finite: spglib ends the
+    whole process on one."""
+    from mace.utils.spg import check_cell
+    check_cell(cell, frac)
     if not all(pbc):
         out = {"available": False,
                "note": "Space groups apply to 3D cells. A slab has a layer group, a chain a rod group, a molecule a "
@@ -340,6 +344,8 @@ def _payload(cell, frac_or_none, cart, numbers, pbc, source, extra=None, symmetr
         frac = np.linalg.solve(cell.T, cart.T).T
     else:
         frac = np.asarray(frac_or_none, float)
+    from mace.utils.spg import check_cell
+    check_cell(cell, (cart, frac))               # also when the symmetry is not computed here (a large frame)
     sym = _symbols()
     out = {
         "source": source,
@@ -542,15 +548,17 @@ def _formula(numbers: Sequence[int]) -> str:
 # readers
 # --------------------------------------------------------------------------
 
-def _p1_cif_atoms(path: Path):
+def _p1_cif_atoms(path: Path, warn=None):
     """A P1 CIF with full occupancies, read without ase's symmetry expansion:
     ase.io.read checks every atom against every other one for duplicates,
     which takes minutes for a few thousand atoms (8000: 190 s), and with one
     operation and no partial sites it gives the very same atoms. None for
-    anything else, which then takes ase's own path."""
+    anything else, which then takes ase's own path. ``warn`` gets the line
+    about missing atoms (``cif_symbols.missing_atoms``)."""
     try:
         from ase.io.cif import parse_cif
-        from mace.utils.cif_symbols import normalize_block   # "BI" is bismuth, not boron
+        from mace.utils.cif_symbols import _check_cell_tags, _missing, check_rows, normalize_block
+        check_rows(path)
         blocks = [b for b in map(normalize_block, parse_cif(str(path))) if b.has_structure()]
         if not blocks:
             return None
@@ -560,7 +568,12 @@ def _p1_cif_atoms(path: Path):
         occ = b.get("_atom_site_occupancy")
         if occ is not None and any(abs(float(x) - 1.0) > 1e-6 for x in occ):
             return None
-        return b.get_unsymmetrized_structure()
+        _check_cell_tags(b)
+        atoms = b.get_unsymmetrized_structure()
+        line = _missing(path, b, atoms)
+        if line and warn:
+            warn(line)
+        return atoms
     except Exception:
         return None
 
@@ -613,6 +626,7 @@ def read_cif(path: Path, setting: Optional[str] = None) -> Dict[str, Any]:
     is in, instead of the one it names (``mace.utils.read_as``; the source then carries ``read_as``)."""
     import warnings
     from mace.utils.cif_symbols import read_cif as _read_cif
+    from mace.utils.spg import check_cellpar
     source = {"kind": "cif", "path": str(path)}
     if setting is not None:
         from mace.utils import read_as
@@ -621,9 +635,14 @@ def read_cif(path: Path, setting: Optional[str] = None) -> Dict[str, Any]:
     else:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            atoms = _p1_cif_atoms(path)
+            missing: List[str] = []
+            atoms = _p1_cif_atoms(path, missing.append)
             if atoms is None:
-                atoms = cif_deck_origin(path, _read_cif(path))
+                atoms = cif_deck_origin(path, _read_cif(path, warn=missing.append))
+            if missing:
+                from mace.utils.cif_symbols import HYDROGEN_LEFT
+                source["note" if HYDROGEN_LEFT in missing[-1] else "warning"] = missing[-1]
+            check_cellpar(atoms.cell.cellpar())
     from mace.utils.mcif import site_labels     # the file's site labels, by the rule `mace convert` reads them with
     labels = site_labels(path, atoms)
     return _payload(atoms.cell.array, atoms.get_scaled_positions(wrap=False),
@@ -1981,6 +2000,9 @@ def _read_any(path: Path, fmt: str, box: bool = True) -> Dict[str, Any]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         atoms = ase.io.read(source, format=ase_fmt)
+    # before the box or the open directions are made: they hide such a cell
+    from mace.utils.spg import check_cell
+    check_cell(atoms.cell.array, atoms.positions)
     numbers = [int(n) for n in atoms.numbers]
     # an extended XYZ saved with chain and residue names (Save As of a protein document) keeps them
     named = residues_of(atoms) if fmt in ("xyz", "extxyz") else None

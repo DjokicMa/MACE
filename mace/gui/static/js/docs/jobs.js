@@ -13,6 +13,8 @@
 import { recoverFlow } from "./recover_flow.js";
 
 export function createJobsPanel(host, h) {
+  // a database MACE does not continue by itself: the sentence and the command that allows it, ready to copy
+  const trustNote = (t) => { const at = t.line.lastIndexOf(t.command); return `${esc(at < 0 ? t.line : t.line.slice(0, at))}${at < 0 ? "" : `<code>${esc(t.command)}</code> <button type="button" class="tb-btn-text sm" data-copy="${esc(t.command)}">Copy</button>`}`; };
   const { esc, icon, api, toast } = h;
   let scope = "folder", data = null, timer = 0, shown = false, selected = new Set(), recentOpen = false, recent = null;
   let loading = false, recovering = false, shownHtml = null, follow = false;
@@ -120,11 +122,13 @@ export function createJobsPanel(host, h) {
     const q = (data && data.queue) || {};
     const heldList = q.held || [];
     if (q.budget) {
-      const hc = q.held_counts || {}, parts = Object.keys(hc).sort().map((k) => `${hc[k]} ${k === "budget" ? "queue budget full" : k === "workflow_cap" ? "workflow max_jobs" : "SLURM refused"}`);
+      const hc = q.held_counts || {}, parts = Object.keys(hc).sort().map((k) => `${hc[k]} ${k === "budget" ? "queue budget full" : k === "workflow_cap" ? "workflow max_jobs" : k === "untrusted" ? "not continued by MACE" : "SLURM refused"}`);
       html += `<p class="sub-line muted" data-part="budget">Queue budget: ${esc(String(q.used ?? "?"))} of ${esc(String(q.budget))} in use${q.limit ? ` (limit ${esc(String(q.limit))}, reserve ${esc(String(q.reserve))})` : ""}${heldList.length ? ` · ${heldList.length} held${parts.length ? ` (${esc(parts.join(", "))})` : ""}` : ""}</p>`;
     }
+    for (const t of q.untrusted || []) html += `<p class="sub-line" data-part="untrusted">${trustNote(t)}</p>`;
     if (heldList.length) {
-      html += `<details class="jobs-held" open><summary>Held (${heldList.length}): MACE submits them as queue slots free up</summary>
+      const own = heldList.some((x) => x.reason !== "untrusted");
+      html += `<details class="jobs-held" open><summary>Held (${heldList.length})${own ? ": MACE submits them as queue slots free up" : ""}</summary>
         <table class="jobs-table"><thead><tr><th>Calculation</th><th>Material</th><th>Reason</th><th>Held since</th><th>Folder</th></tr></thead><tbody>${heldList.map((x) =>
         `<tr><td>${esc(x.calc_type)}</td><td class="mono">${esc(x.material_id)}</td><td>${esc(x.reason_text || x.reason)}</td><td class="mono">${esc((x.held_since || "").replace("T", " "))}</td><td class="mono">${esc(x.workdir_rel || "")}</td></tr>`).join("")}</tbody></table></details>`;
     }

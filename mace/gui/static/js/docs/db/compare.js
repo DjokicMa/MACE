@@ -42,7 +42,9 @@ export function createCompare(host, H) {
     <div class="muted small dbcmp-method">${esc(c.method_name || c.method || "method not recorded")}${acadChip(esc, c)}</div>${c.cell_kind ? `<div class="muted small dbcmp-cell">${esc(c.cell_kind)}</div>` : ""}</th>`).join("")}</tr>`;
   function values() {
     let rows = doc.rows;
-    if (diffOnly) rows = rows.filter((r) => new Set(r.values.map((v) => v ?? "")).size > 1);
+    // values in units without a conversion are neither equal nor different: never marked, and kept in both lists
+    const differ = (r) => !r.mixed_units && new Set(r.values.map((v) => v ?? "")).size > 1;
+    if (diffOnly) rows = rows.filter((r) => differ(r) || r.mixed_units);
     const span = doc.calcs.length + 1;
     let html = "", group = null;
     if (doc.energy_note) {        // runs of different methods: one line where the energies would be
@@ -51,8 +53,7 @@ export function createCompare(host, H) {
     }
     for (const r of rows) {
       if (r.group !== group) { group = r.group; html += `<tr class="prp-gh"><th colspan="${span}" scope="rowgroup">${esc(group)}</th></tr>`; }
-      const differs = new Set(r.values.map((v) => v ?? "")).size > 1;
-      html += `<tr data-name="${esc(r.name)}"${differs ? ' class="differs"' : ""}><th scope="row">${r.label ? labelHtml(esc, r.label) : esc(r.label_plain)}${r.unit_text ? ` <span class="muted">(${esc(r.unit_text)})</span>` : ""}</th>` +
+      html += `<tr data-name="${esc(r.name)}"${differ(r) ? ' class="differs"' : ""}${r.mixed_units ? ' title="These runs store the value in units that MACE cannot convert into each other"' : ""}><th scope="row">${r.label ? labelHtml(esc, r.label) : esc(r.label_plain)}${r.unit_text ? ` <span class="muted">(${esc(r.unit_text)})</span>` : ""}</th>` +
         r.values.map((v) => `<td class="num">${v === null || v === undefined || v === "" ? "—" : esc(v)}</td>`).join("") + "</tr>";
     }
     return `${doc.reason ? `<p class="muted small dbcmp-reason">${esc(doc.reason.charAt(0).toUpperCase() + doc.reason.slice(1))}.</p>` : ""}

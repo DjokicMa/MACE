@@ -599,8 +599,7 @@ export function createCalc(host, H) {
     const u = e.target.closest("select.prp-usel");
     if (u) {
       const tr = u.closest("tr[data-i]"), r = shown[Number(tr.dataset.i)];
-      const [unit, norm] = u.value.split("|");
-      units.over[r.name] = { unit, norm };
+      units.over[r.name] = u.value;                 // "unit|norm", as prop_units.js chosen() reads it
       T.updateRow(tr, r, res.units, units);
     }
   });

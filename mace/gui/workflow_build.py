@@ -47,9 +47,12 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import clirun
 from . import submit as sub
 from . import slurm_preview_shim as shim
+from . import workflow_spec_step as spec_step
 # opt2d12's modules (Crystal_d12/d12_calc_elastic.py): steps after an OPT or SP, nothing built from them
 from mace.constants import HARTREE_TO_EV
 from mace.core.calc_types import kinds as _kinds
+from mace.queue import trust
+from mace.utils.own_programs import module_argv
 from mace.workflow.common.constants import MODULE_STEP_TYPES, STAND_IN_FERMI_AU
 
 SPEC_DIR = "workflow_configs/gui_specs"
@@ -91,7 +94,8 @@ LATER_FIELDS = {
 # written), "1 1 1" (Γ only) or "n1 n2 n3" (rounds 27, 28; decision 58). Unset, the template's own.
 PHONON_SUPERCELL = "phonon_supercell"
 PHONON_TEMPLATES = ("Phonon band structure", "6")
-RESOURCE_KEYS = ("ntasks", "walltime", "memory", "memory_per_cpu", "account", "constraint", "partition", "exclude")
+RESOURCE_KEYS = ("ntasks", "walltime", "memory", "memory_per_cpu", "account", "account_source", "constraint",
+                 "partition", "exclude")
 NO_TEMPLATES = ("custom", "interactive")
 LABEL_RE = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 STEP_KEY_RE = re.compile(r"^([A-Z+]+[0-9]*)_(\d+)$")
@@ -687,12 +691,15 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
     the opt2d3 settings file its form made (``settings_text``).
 
     A draft opened from a spec file (Open Workflow Spec…) or cloned from a
-    launched spec carries what the builder's forms do not hold, written back
-    as it was (``workflow_actions._draft_of_spec``): a step's ``kept`` entry
-    (its overrides, settings file and note, until that step's Settings are
-    changed), the spec's ``description``, ``execution.walltime``, its
-    version 2, and ``inputs_directory`` (the structures named by their folder,
-    while they are all of that folder's files of their kind)."""
+    launched spec (``workflow_actions._draft_of_spec``) carries the spec's own
+    entries: a step's ``kept`` (its overrides, settings file and note) is
+    written back unchanged while the step's settings are the spec's, and with
+    only the changed settings' keys replaced once one is changed
+    (``workflow_spec_step``). The spec's ``description``,
+    ``execution.walltime``, its version 2, its Magnetic order rule
+    (``magnetic_spec``) and ``inputs_directory`` (the structures named by
+    their folder, while they are all of that folder's files of their kind)
+    are kept too."""
     if not isinstance(draft, dict):
         raise BuildError("draft is an object")
     seq, tmpl = draft_sequence(draft)
@@ -741,9 +748,12 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
             raise BuildError(f"{key}: settings are an object")
         entry: Dict[str, Any] = {}
         kept = _kept_entry(key, s.get("kept"))
-        if kept is not None:
+        changed, full = None, s
+        if kept is not None and spec_step.untouched(s, base_type(seq[i])):
             # the spec's own settings of this step, written back as they were: the forms' keys are not read
             s = {k: v for k, v in s.items() if k in ("code", "options", "handoff", "resources")}
+        elif kept is not None:
+            changed, kept = kept, None                  # a setting changed here: the others stay the spec's (below)
         code = step_code(draft, key)
         if code != DEFAULT_CODE_NAME:
             # another code's step: its code, its options (the code's form) and its edge's answers
@@ -879,6 +889,8 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
         if kept is not None:
             entry.update(copy.deepcopy(kept[0]))
             out.update(kept[1])
+        if changed is not None:
+            _keep_the_rest(entry, out, changed, full, i, seq[i], inp.kind)
         if entry:
             steps[key] = entry
     # the first step's Magnetic order rows: the rule of every structure (inputs.magnetic, a version 2 spec) and, when
@@ -886,7 +898,16 @@ def spec_files(inp: Inputs, draft: Dict[str, Any], spec_dir: Optional[Path] = No
     first = steps_in.get(keys[0]) or {}
     rule = magnetic_rule(first.get("answers") or {}) if inp.kind == "cif" and isinstance(first, dict) \
         and step_code(draft, keys[0]) == DEFAULT_CODE_NAME else None
-    if rule is not None:
+    was = draft.get("magnetic_spec") if inp.kind == "cif" and isinstance(draft.get("magnetic_spec"), dict) else None
+    if was is not None and isinstance(was.get("rule"), dict) and (step_code(draft, keys[0]) != DEFAULT_CODE_NAME or (
+            {k: v for k, v in (first.get("answers") or {}).items() if str(k).startswith("magnetic.")}
+            == was.get("answers") and first.get("magnetic_choice") in (None, was.get("shown")))):
+        # the spec's own rule and choice, unchanged here
+        spec["inputs"]["magnetic"] = copy.deepcopy(was["rule"])
+        version2 = True
+        if was.get("choice") is not None:
+            steps.setdefault(keys[0], {})["magnetic_choice"] = copy.deepcopy(was["choice"])
+    elif rule is not None:
         spec["inputs"]["magnetic"] = rule
         version2 = True
         choice = magnetic_choice(inp, draft, seq, rule, step_code(draft, keys[0]))
@@ -958,6 +979,37 @@ def _kept_entry(key: str, kept: Any) -> Optional[Tuple[Dict[str, Any], Dict[str,
             raise BuildError(f"{key}: kept names its settings file and holds its text")
         texts[name] = text
     return entry, texts
+
+
+def _keep_the_rest(entry: Dict[str, Any], out: Dict[str, str], kept: Tuple[Dict[str, Any], Dict[str, str]],
+                   s: Dict[str, Any], i: int, calc_type: str, kind: str) -> None:
+    """A step opened from a spec with a setting changed here: ``entry``, what its form writes, gets every other setting
+    from the spec's own entry ``kept``."""
+    was, files = kept
+    calc = base_type(calc_type)
+    ov, seed = was.get("overrides") or {}, spec_step.seed_of(s) or {}
+    if i == 0 and kind == "cif":
+        # the form's changes are over the spec's (Builder.step1_overrides gives both; a draft checked without the CLI
+        # has the spec's alone)
+        entry.setdefault("overrides", spec_step.first_overrides(ov, s, None))
+    elif calc == "TAU" or calc in MODULE_STEP_TYPES:
+        form = set(ov) if calc == "TAU" else {"elastic_settings"}
+        for k, v in ov.items():
+            if k not in form:
+                entry.setdefault("overrides", {})[k] = copy.deepcopy(v)
+    elif calc_kind(calc_type) == "d12":
+        entry["overrides"] = spec_step.merged(ov, seed, s, entry.get("overrides") or {})
+    else:
+        for k, v in ov.items():
+            if k != "relaxation_time":
+                entry.setdefault("overrides", {})[k] = copy.deepcopy(v)
+    if not entry.get("overrides"):
+        entry.pop("overrides", None)
+    if was.get("settings_file") and "settings_file" not in entry:
+        entry["settings_file"] = was["settings_file"]
+        out.update(files)
+    if was.get("note") is not None:
+        entry["note"] = was["note"]
 
 
 def spec_folder_name(draft: Dict[str, Any]) -> str:
@@ -1228,6 +1280,20 @@ class Builder:
                                    self.get, self.put, self.ctx, schema_info=setup_schema() if schema else None)
 
     # ---- a CIF start's first step: the workflow's own conversion settings
+    def spec_base(self) -> Dict[str, Any]:
+        """The first step's conversion settings with nothing changed here: the chain's (cif_base), with the settings
+        file and overrides of the spec it was opened from over them, as ``mace workflow --spec`` merges them."""
+        cfg = self.cif_base()
+        s = (self.draft.get("steps") or {}).get(f"{self.seq[0]}_1") or {}
+        kept = _kept_entry(f"{self.seq[0]}_1", s.get("kept"))
+        if kept is None:
+            return cfg
+        from mace.workflow.spec import _merge
+        if kept[0].get("settings_file"):
+            cfg = json.loads(kept[1][kept[0]["settings_file"]])
+        _merge(cfg, spec_step.first_overrides(kept[0].get("overrides") or {}, s, None))
+        return cfg
+
     def cif_base(self) -> Dict[str, Any]:
         """The conversion settings a workflow gives its CIFs when nothing is
         changed (the plan's cif_conversion_config), from the CLI itself."""
@@ -1266,12 +1332,36 @@ class Builder:
         keys -= {"calculation_type", "dimensionality"}
         return {k: a[k] for k in sorted(keys) if k in a}
 
+    def first_changes(self, answers: Dict[str, Any], patches: Dict[str, Any]) -> Dict[str, Any]:
+        """What the first step's answers change (cif_overrides); on a step opened from a spec, over the spec's values:
+        the keys that differ between ``mace convert`` answered with these and with the spec's values of the same
+        fields, so a change of one field never carries the chain's value of another."""
+        from . import setup as gui_setup
+        s = (self.draft.get("steps") or {}).get(f"{self.seq[0]}_1") or {}
+        if not s.get("kept") or not answers and not patches:
+            return self.cif_overrides(answers, patches)
+        first = self.inp.files[0]
+        rel, src, calc = self.st.rel(first), gui_setup.source_key("cif2d12", first), base_type(self.seq[0])
+        form = self.setup({"json_text": json.dumps(self.spec_base(), indent=2), "preview": False}, "cif2d12", calc,
+                          "ovs", first, rel, src)
+        out, _, new = spec_answers_change(self, form, answers, patches, "cif2d12", calc, first, rel, src)
+        shown, new = {f["id"]: f.get("value") for f in form.get("form") or []}, json.loads(new)
+        for fid in set(spec_step.first_values(self.spec_base(), shown, calc)) & set(answers):
+            for path in spec_step.FIRST_KEYS[fid]:                # every key of the menu, not only those that differ
+                has, value = spec_step._get(new, path)
+                if has:
+                    spec_step._put(out, path, value)
+        return out
+
     def step1_overrides(self) -> Optional[Dict[str, Any]]:
         if self.inp.kind != "cif":
             return None
         s = (self.draft.get("steps") or {}).get(f"{self.seq[0]}_1") or {}
-        return self.cif_overrides(plain_answers(s.get("answers") or {}),
-                                  {**(s.get("patches") or {}), **soc_patches(s)}) or None
+        patches = {**(s.get("patches") or {}), **soc_patches(s)}
+        ov = self.first_changes(plain_answers(s.get("answers") or {}), patches)
+        if s.get("kept"):
+            ov = spec_step.first_overrides(spec_step.spec_overrides(s), s, ov)
+        return ov or None
 
     # ---- a later SCF step's answers and what they change
     def phonon_supercell(self, key: str) -> Optional[str]:
@@ -1288,7 +1378,7 @@ class Builder:
         s = (self.draft.get("steps") or {}).get(key) or {}
         base = base_type(key.rsplit("_", 1)[0])
         allowed = LATER_FIELDS.get(base, METHOD_FIELDS)
-        ans = {k: v for k, v in (s.get("answers") or {}).items() if k in allowed}
+        ans = {k: v for k, v in spec_step.cli_answers(s.get("answers") or {}, s).items() if k in allowed}
         if soc_patches(s):
             ans.pop("spin", None)        # a two-component step treats spin itself
         if ans.get("basis_set") in (None, "", "Keep the parent's basis set"):
@@ -1339,6 +1429,9 @@ class Builder:
         for i in range(1, len(self.seq)):
             if calc_kind(self.seq[i]) != "d12" or step_code(self.draft, f"{self.seq[i]}_{i + 1}") != DEFAULT_CODE_NAME:
                 continue
+            if spec_step.untouched((self.draft.get("steps") or {}).get(f"{self.seq[i]}_{i + 1}") or {},
+                                   base_type(self.seq[i])):
+                continue                             # its spec entry is written back as it is
             why = self.soc_basis_problem(i)
             if why:
                 raise BuildError(why)
@@ -1402,6 +1495,9 @@ class Builder:
         if i > 0 and calc_kind(self.seq[i]) == "d12":
             ans = ((self.draft.get("steps") or {}).get(key) or {}).get("answers") or {}
             b = ans.get("basis_set")
+            if b == spec_step.SPEC_VALUE:
+                s = (self.draft.get("steps") or {}).get(key) or {}
+                return "EXTERNAL", (spec_step.spec_overrides(s).get("basis_modifications") or {}).get("new_basis")
             if b not in (None, "", "Keep the parent's basis set"):
                 from . import setup as gui_setup
                 _, BL, _ = _soc_tables()
@@ -1438,7 +1534,7 @@ class Builder:
 
     def cif_effective(self) -> Dict[str, Any]:
         from mace.workflow.spec import _merge
-        cfg = self.cif_base()
+        cfg = self.spec_base()
         _merge(cfg, self.step1_overrides() or {})
         return cfg
 
@@ -1472,9 +1568,36 @@ class Builder:
                              "opt2d12", base_type(seq[i]),
                              f"p{i}", out_path, f"projected/{out_path.name}",
                              ("wf-standin", hashlib.sha256(pdeck.encode()).hexdigest(), "opt2d12"), schema=False)
+            if calc_kind(seq[i]) == "d12":
+                res = self.with_spec_values(key, s.get("answers") or {}, res, base_type(seq[i]), f"p{i}sp", out_path,
+                                            pdeck)
         if not res.get("deck"):
             raise BuildError(f"No {key} deck to build the next step's form from: " + refusal_line(res))
         return res["deck"]
+
+    def with_spec_values(self, key: str, answers: Dict[str, Any], res: Dict[str, Any], calc: str, tag: str,
+                         out_path: Path, pdeck: str) -> Dict[str, Any]:
+        """``res`` (opt2d12 asked with a later step's answers) with the deck of the settings its spec sets and no menu
+        names too (``workflow_spec_step.left``), or of the spec's own settings file."""
+        s = (self.draft.get("steps") or {}).get(key) or {}
+        kept = _kept_entry(key, s.get("kept"))
+        if kept is None:
+            return res
+        if kept[0].get("settings_file"):
+            text = kept[1][kept[0]["settings_file"]]
+        else:
+            keys = spec_step.left(kept[0].get("overrides") or {}, answers, bool(soc_patches(s)))
+            if not keys or not res.get("json_text"):
+                return res
+            text = json.dumps(spec_step.applied(json.loads(res["json_text"]), keys), indent=2)
+        got = self.setup({"json_text": text, "form": False, "preview": True}, "opt2d12", calc, tag, out_path,
+                         f"projected/{out_path.name}",
+                         ("wf-standin", hashlib.sha256(pdeck.encode()).hexdigest(), "opt2d12", "spec"), schema=False)
+        out = {**res, "json_text": text, "deck": got.get("deck")}
+        if not got.get("deck"):
+            out.update(refused=got.get("refused"), log=got.get("log"),
+                       problems=(got.get("problems") or []) + (res.get("problems") or []))
+        return out
 
 
 def basis_modifications(key: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -1834,10 +1957,12 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
         if bad:
             raise BuildError(f"{', '.join(bad)} is set by the chain and the structures, not here")
         src = gui_setup.source_key("cif2d12", first)
-        base = b.cif_base()
+        base = b.spec_base()
+        chain = b.cif_base()
         mag_answers = {k: v for k, v in answers.items() if str(k).startswith("magnetic.")}
         answers = plain_answers(answers)
-        ov = b.cif_overrides(answers, patches)
+        ov = b.first_changes(answers, patches)
+        s = (draft.get("steps") or {}).get(key) or {}
         from mace.workflow.spec import _merge
         eff = copy.deepcopy(base)
         _merge(eff, ov)
@@ -1852,6 +1977,31 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
                              and not str(f["id"]).startswith("q:") and f.get("how") != "patch"],
                    soc_group=soc_group(inp, seq, i))
         workflow_form(res, True)
+        for fid, value in ((draft.get("magnetic_spec") or {}).get("answers") or {}).items():
+            d = (_doc_field(res, fid) or {}).get("default") or {}
+            if d.get("line") and mag_answers.get(fid) == value:         # the spec's Magnetic order rule, as it was read
+                d["line"] = d["line"].replace(" · yours", f" · {SPEC_SOURCE}")
+        if s.get("kept"):
+            chain_res = b.setup({"json_text": json.dumps(chain, indent=2), "preview": False}, "cif2d12", calc, "s0c",
+                                first, st.rel(first), src)
+            was = {f["id"]: f.get("value") for f in chain_res.get("form") or []}
+            mark_base(res, {k: v for k, v in res["base_values"].items() if v != was.get(k)}, answers)
+            mark_soc(res, s, patches)
+            for fid, words in spec_step.first_values(base, res["base_values"], calc).items():
+                res["base_values"][fid] = spec_step.SPEC_VALUE
+                fld = _doc_field(res, fid)
+                if fld is None or fld.get("grayed"):
+                    continue
+                spec_choice(fld, words)
+                d, line = fld.setdefault("default", {}), f"{words} · {SPEC_SOURCE}"
+                d["initial"] = line
+                if fid not in answers:
+                    d.update(line=line, value=spec_step.SPEC_VALUE, display=words)
+                    row = next((f for f in res.get("form") or [] if f.get("id") == fid), {})
+                    row["value"] = spec_step.SPEC_VALUE
+                elif answers[fid] != spec_step.SPEC_VALUE:
+                    d["line"] = f"Default {_row_words(res, fid, answers[fid])} · yours"
+                fld["spec"] = True
         return res
     pkey = parent_key(seq, i)
     pdeck = b.parent_deck(int(pkey.rsplit("_", 1)[1]) - 1)
@@ -1861,8 +2011,15 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
         return module_form(inp, draft, seq, i, pkey, pdeck, work, ctx, cache_get, cache_put)
     out_path = stand_in(work / f"standin_{i}", inp.materials[0], pdeck)
     mode = "opt2d3" if calc_kind(seq[i]) == "d3" else "opt2d12"
+    s = (draft.get("steps") or {}).get(key) or {}
+    kept = _kept_entry(key, s.get("kept"))
+    file_text = kept[1][kept[0]["settings_file"]] if kept is not None and kept[0].get("settings_file") else None
+    if file_text is not None and mode == "opt2d12" or kept is not None and mode == "opt2d3" \
+            and set(kept[0].get("overrides") or {}) - {"relaxation_time"}:
+        return closed_form(b, key, calc, mode, kept, file_text, pkey, out_path, pdeck, seq, i)
     # a stand-in output has no real structure for SeeK-path: its BAND form shows the static table path
-    answers, kp = split_kmesh(body.get("answers") or {}) if mode == "opt2d12" else (body.get("answers") or {}, {})
+    given = spec_step.cli_answers(body.get("answers") or {}, s)
+    answers, kp = split_kmesh(given) if mode == "opt2d12" else (given, {})
     # the phonon supercell is the builder's own row (the spec's frequency_settings), not a CLI answer
     answers = {k: v for k, v in answers.items() if k != PHONON_SUPERCELL}
     # a parent step without PPAN: this step's deck has none either unless its row says Yes (the follow-up rule)
@@ -1871,10 +2028,16 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
         and not ppan_parent
     if ppan_inherited:
         answers = {**answers, "ppan": "No"}
-    res = b.setup({"answers": answers, "patches": {**(body.get("patches") or {}), **kp},
-                   "json_text": body.get("json_text"), "preview": preview_deck, "stand_in_kpath": mode == "opt2d3"},
-                  mode, calc, f"s{i}", out_path,
-                  f"projected/{out_path.name}", ("wf-standin", hashlib.sha256(pdeck.encode()).hexdigest(), mode))
+    src = ("wf-standin", hashlib.sha256(pdeck.encode()).hexdigest(), mode)
+    rel = f"projected/{out_path.name}"
+    if file_text is not None:
+        res = file_form(b, calc, file_text, answers, body.get("patches") or {}, preview_deck, out_path, rel, src)
+    else:
+        res = b.setup({"answers": answers, "patches": {**(body.get("patches") or {}), **kp},
+                       "json_text": body.get("json_text"), "preview": preview_deck, "stand_in_kpath": mode == "opt2d3"},
+                      mode, calc, f"s{i}", out_path, rel, src)
+    if kept is not None and mode == "opt2d12" and preview_deck:
+        res = b.with_spec_values(key, body.get("answers") or {}, res, calc, f"s{i}sp", out_path, pdeck)
     if mode == "opt2d3" and calc == "TRANSPORT":
         res["stand_in_fermi_note"] = STAND_IN_FERMI_NOTE.format(STAND_IN_FERMI_AU * HARTREE_TO_EV)
     if mode == "opt2d3" and calc == "BAND":
@@ -1929,8 +2092,207 @@ def step_form(st, inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, bo
         rt = ((draft.get("steps") or {}).get(key) or {}).get("relaxation_time")
         res["relaxation"] = {"value": "auto" if tau else (rt if rt not in (None, "") else "default"),
                              "tau_step": f"{tau}_{seq.index(tau) + 1}" if tau else None, "default_fs": 10}
+        text_now = res.get("file_text") or res.get("json_text")
+        if preview_deck and res.get("deck") and text_now and not tau and rt not in (None, "", "default", "auto"):
+            # the projected deck with this step's relaxation time (the spec's override, not in the settings file)
+            data = json.loads(text_now)
+            conf = data["configuration"] if isinstance(data.get("configuration"), dict) else data
+            from mace.workflow.tau_step import check_relaxation_time
+            conf["relaxation_time"] = check_relaxation_time(rt, key)
+            got = b.setup({"json_text": json.dumps(data, indent=2), "form": False, "preview": True}, mode, calc,
+                          f"s{i}rt", out_path, rel, src + (str(rt),), schema=False)
+            res["deck"] = got.get("deck") or res["deck"]
     workflow_form(res, False, (body.get("patches") or {}).get("soc") is True)
+    if kept is not None and mode == "opt2d12":
+        mark_answers(res, s, body.get("answers") or {})
+        mark_soc(res, s, body.get("patches") or {})
+    elif file_text is not None:
+        mark_base(res, res.pop("spec_values"), answers)
     return res
+
+
+# ------------------------------------------------------------------ a step opened from a spec: what its form says
+SPEC_SOURCE = "from the spec"
+
+
+def _own_keys(answers: Dict[str, Any]) -> Tuple[str, ...]:
+    from . import setup as gui_setup
+    return tuple(k for f in answers if f in gui_setup.FIELD for k in gui_setup.FIELD[f].keys)
+
+
+def spec_answers_change(b: "Builder", form: Dict[str, Any], answers: Dict[str, Any], patches: Dict[str, Any],
+                        mode: str, calc: str, source: Path, rel: str, src: Any) -> Tuple[Dict[str, Any], str, str]:
+    """(the settings' keys that these answers change from the values ``form`` shows for the same fields, the CLI's
+    settings for those values, its settings for the answers). A value of the form the CLI does not take as an answer
+    counts as unanswered."""
+    from . import setup as gui_setup
+
+    def ask(ans, pat, tag):
+        try:
+            return b.setup({"answers": ans, "patches": pat, "form": False, "preview": False,
+                            "stand_in_kpath": mode == "opt2d3"}, mode, calc, tag, source, rel, src, schema=False)
+        except gui_setup.SetupError as e:
+            return {"refused": str(e)}
+    rows = [f for f in form.get("form") or [] if f.get("value") not in (None, "") and f.get("how") == "cli"]
+    was = {f["id"]: f["value"] for f in rows if f["id"] in answers}
+    # the spec's other values too: a question can hang on one (the DOSS points on a Custom resolution)
+    rest = {f["id"]: f["value"] for f in rows if f["id"] not in answers and f.get("value") != f.get("default")}
+    old = new = None
+    for n, more in enumerate((rest, {})):
+        old, new = (ask({**more, **x}, y, f"sa{n}{z}") for x, y, z in ((was, {}, "o"), (answers, patches, "n")))
+        if old.get("json_text") and new.get("json_text"):
+            break
+    if not new.get("json_text"):
+        raise BuildError("the CLI wrote no settings for these answers: " + refusal_line(new))
+    old = old.get("json_text") or ask({}, {}, "sap").get("json_text") or "{}"
+    diff = spec_step.difference(json.loads(new["json_text"]), json.loads(old), _own_keys(answers))
+    for k in ("calculation_type", "dimensionality"):
+        diff.pop(k, None)
+    return diff, old, new["json_text"]
+
+
+def file_form(b: "Builder", calc: str, text: str, answers: Dict[str, Any], patches: Dict[str, Any], preview: bool,
+              out_path: Path, rel: str, src: Any) -> Dict[str, Any]:
+    """A properties step with the spec's settings file: opt2d3's form of that file, the form's changes made in it.
+    ``file_text``: the file as it is written then; ``spec_values``: the rows the file sets to another value than
+    MACE's default, each row's default being the file's value."""
+    def run(body, tag):
+        return b.setup({"stand_in_kpath": True, **body}, "opt2d3", calc, tag, out_path, rel, src)
+    base = run({"json_text": text, "preview": False}, "sf0")
+    now = text
+    if answers or patches:
+        _, old, new = spec_answers_change(b, base, answers, patches, "opt2d3", calc, out_path, rel, src)
+        now = spec_step.merged_file(text, old, new, _own_keys(answers))
+    res = run({"json_text": now, "answers": answers, "preview": preview}, "sf3")
+    was = {f["id"]: f for f in base.get("form") or []}
+    values = {}
+    for f in res.get("form") or []:
+        w = was.get(f["id"])
+        if w is None:
+            continue
+        if w.get("value") != w.get("default"):
+            values[f["id"]] = w.get("value")
+        f["default"] = w.get("value")                    # Reset, and a value typed back, is the file's
+    res.update(file_text=now, spec_values=values)
+    return res
+
+
+def closed_form(b: "Builder", key: str, calc: str, mode: str, kept: Tuple[Dict[str, Any], Dict[str, str]],
+                text: Optional[str], pkey: str, out_path: Path, pdeck: str, seq: List[str], i: int) -> Dict[str, Any]:
+    """A step whose spec settings the form cannot hold (an SCF step's settings file, a properties step's raw
+    configuration): what the spec runs, with the projected deck of a settings file, and no fields."""
+    out = {"mode": "spec", "step": key, "calc_type": seq[i], "parent": pkey, "material_id": b.inp.materials[0],
+           "form": [], "soc_group": None, "standin": True, "deck": None}
+    if text is not None and mode == "opt2d12":
+        res = b.with_spec_values(key, {}, {}, calc, f"s{i}sp", out_path, pdeck)
+        out["deck"] = res.get("deck")
+        if not res.get("deck"):
+            out["refusal"] = f"No {key} deck for {b.inp.materials[0]}: {refusal_line(res)}"
+    return out
+
+
+def _doc_field(res: Dict[str, Any], key: str) -> Optional[Dict[str, Any]]:
+    return next((f for f in ((res.get("optionform") or {}).get("fields") or []) if f.get("key") == key), None)
+
+
+def _row_words(res: Dict[str, Any], fid: str, value: Any) -> str:
+    row = next((f for f in res.get("form") or [] if f.get("id") == fid), {})
+    return str(_step_display(row, value)[1] if value not in (None, "") else "Not set")
+
+
+def mark_base(res: Dict[str, Any], values: Dict[str, Any], answers: Dict[str, Any]) -> None:
+    """The rows the spec sets (``values``) on a form that starts from the spec's settings: their default is the spec's
+    value and says so."""
+    for fid, value in values.items():
+        fld = _doc_field(res, fid)
+        if fld is None or fld.get("grayed"):
+            continue
+        d = fld.setdefault("default", {})
+        line = f"{_row_words(res, fid, value)} · {SPEC_SOURCE}"
+        if fid in answers:
+            d["initial"] = line
+        else:
+            d.update(line=line, initial=line)
+            row = next((f for f in res.get("form") or [] if f.get("id") == fid), {})
+            shown = _step_display(row, value)[0]
+            if fld.get("choices"):
+                shown = _choice_value(fld, row, shown)
+            if shown is not None:
+                d["value"] = shown
+        fld["spec"] = True
+
+
+def spec_choice(fld: Dict[str, Any], words: str) -> None:
+    """The menu entry of a spec's value the menu cannot name, first."""
+    fld.setdefault("choices", []).insert(0, {"value": spec_step.SPEC_VALUE, "label": words, "offered": True})
+    if fld.get("groups"):
+        fld["groups"].insert(0, {"label": spec_step.SPEC_VALUE, "values": [spec_step.SPEC_VALUE]})
+
+
+def mark_answers(res: Dict[str, Any], s: Dict[str, Any], answers: Dict[str, Any]) -> None:
+    """A later SCF step's rows still at the spec's value say so beside the value they replace; a menu that cannot name
+    the spec's value gets it as an entry of its own, first."""
+    seed = spec_step.seed_of(s) or {}
+    was = seed.get("answers") or {}
+    named = spec_step.values_shown(spec_step.spec_overrides(s), seed)
+    for fid, value in was.items():
+        fld = _doc_field(res, fid)
+        if fld is None:
+            continue
+        words = named.get(fid)
+        row = next((f for f in res.get("form") or [] if f.get("id") == fid), {})
+        if words is None and str(answers.get(fid)) == str(value):
+            row["value"] = value
+        if words is not None:
+            spec_choice(fld, words)
+            if str(answers.get(fid)) == spec_step.SPEC_VALUE:
+                row.update(value=spec_step.SPEC_VALUE, answered=True)
+        if str(answers.get(fid)) != str(value):
+            continue
+        d = fld.setdefault("default", {})
+        if "initial" not in d or not str(d.get("initial") or "").count("inherited"):
+            d["initial"] = d.get("line")
+        shown = words if words is not None else _row_words(res, fid, value)
+        unit = f" {fld['units']}" if fld.get("units") else ""
+        d["line"] = f"Default {shown}{unit} · {SPEC_SOURCE}"
+        fld["spec"] = True
+
+
+def mark_module(res: Dict[str, Any], seed: Dict[str, Any], module: Dict[str, Any]) -> None:
+    """The module rows still at the spec's value."""
+    for k, v in (seed.get("module") or {}).items():
+        fld = _doc_field(res, k)
+        if fld is None or isinstance(v, (dict, list)) or k == "print" and not v or module.get(k) != v:
+            continue
+        shown = next((c.get("label") for c in fld.get("choices") or [] if c.get("value") == v),
+                     "Yes" if v is True else "No" if v is False else v)
+        d = fld.setdefault("default", {})
+        d["initial"] = d.get("initial") or d.get("line")
+        d["line"] = f"Default {shown} · {SPEC_SOURCE}"
+        fld["spec"] = True
+
+
+def mark_soc(res: Dict[str, Any], s: Dict[str, Any], patches: Dict[str, Any]) -> None:
+    """The spin-orbit rows still at the spec's value; a restart guess, which the builder does not offer, as its row's
+    value."""
+    seed = (spec_step.seed_of(s) or {}).get("soc") or {}
+    for k, v in seed.items():
+        fld = _doc_field(res, k)
+        if fld is None or patches.get(k) != v:
+            continue
+        shown = SOC_SWITCH_WORDS[0] if v is True else next(
+            (c.get("label") for c in fld.get("choices") or [] if c.get("value") == v), v)
+        d = fld.setdefault("default", {})
+        d["initial"] = d.get("initial") or d.get("line")
+        d["line"] = f"Default {shown} · {SPEC_SOURCE}"
+        fld["spec"] = True
+    guess = spec_step.spec_overrides(s).get(spec_step.SOC_GUESS)
+    fld = _doc_field(res, spec_step.SOC_GUESS)
+    if guess and fld is not None and patches.get("soc") is True:
+        label = next((c.get("label") for c in fld.get("choices") or [] if c.get("value") == guess), str(guess))
+        fld.setdefault("default", {}).update(value=guess, display=label, line=f"{label} · {SPEC_SOURCE}",
+                                             initial=f"{label} · {SPEC_SOURCE}")
+        fld["spec"] = True
 
 
 def magnetic_rows(res: Dict[str, Any], answers: Dict[str, Any]) -> None:
@@ -2231,6 +2593,7 @@ def module_form(inp: Inputs, draft: Dict[str, Any], seq: List[str], i: int, pkey
     doc["host"] = WORKFLOW_HOST
     doc["fields"] = [f for f in doc.get("fields") or [] if f.get("key") not in ("restart", "output_dir")]
     out["optionform"] = doc
+    mark_module(out, spec_step.seed_of((draft.get("steps") or {}).get(key) or {}) or {}, raw)
     ck = ("wf-module", hashlib.sha256(pdeck.encode()).hexdigest(), calc, json.dumps(raw, sort_keys=True),
           clirun.cli_hash())
     hit = cache_get(ck)
@@ -2405,6 +2768,9 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
     warnings: List[str] = []
     if network:
         warnings.append("Submitting is turned off while MACE GUI is open to the network")
+    linked = trust.linked_folders(folder, ask=None, env=env)       # before the lock and the draft are written there
+    if linked:
+        raise BuildError(linked)
     blocked_rows = active_rows(folder, inp)
     blocked = sorted({r["material_id"] for r in blocked_rows})
     # the staged copy: the structures, the folder's workflow state and databases
@@ -2425,6 +2791,9 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
                 staged += out.stat().st_size
     (mirror / MIRROR_MARKER).write_text("a MACE GUI workflow preview copy\n")
     mfolder = mirror / folder_rel if folder_rel else mirror
+    # (this preview's list first: the draft's files would look like a workflow that came with the folder)
+    trust_env = trust.preview_list(root, mirror, work / "trust.json")
+    trust.planned(mfolder, env=dict(env, **trust_env))
     write_files(mfolder / spec_rel, files)
     shim_dir, log_file = work / "shim", work / "shim.log"
     real = {t: sub.which(t, env) for t in shim.TOOLS}
@@ -2434,7 +2803,7 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
     penv = dict(env)
     penv["PATH"] = f"{shim_dir}{os.pathsep}{env.get('PATH', '')}"
     # the preview never queues a job for real, as Submit's (the same variables: sub.preview_env)
-    penv.update(sub.preview_env(env, work, penv["PATH"], log_file))
+    penv.update(sub.preview_env(env, work, penv["PATH"], log_file), **trust_env)
     penv = clirun.folder_env(root, penv, copy=mirror)
     before = sub.listing(mirror)
     logs: List[str] = []
@@ -2541,8 +2910,8 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
             result["workflow_scripts"].append({"rel": rel, "text": _unmirror(text, mirror, root)})
     # 3. the later steps of one structure, as the engine writes them from stand-in parents
     if code == 0 and wid and len(seq) > 1:
-        pr = clirun.run([sys.executable, "-m", "mace.workflow.projection", "--folder", str(mfolder),
-                         "--workflow-id", wid, "--json"], mfolder, ctx, timeout=sub.PREVIEW_TIMEOUT_S,
+        pr = clirun.run(module_argv("mace.workflow.projection", "--folder", str(mfolder), "--workflow-id", wid,
+                                    "--json"), mfolder, ctx, timeout=sub.PREVIEW_TIMEOUT_S,
                         env=dict(penv, PYTHONPATH=str(clirun.REPO)))
         pj = parse_json(pr.stdout)
         if isinstance(pj, dict) and pj.get("ok"):
@@ -2556,6 +2925,10 @@ def preview(st, root: Path, root_gen: Any, inp: Inputs, draft: Dict[str, Any], w
                     "script_text": _unmirror(sh.read_text(), mirror, root) if sh and sh.is_file() else None,
                     "resources": sub._resources(sh.read_text()) if sh and sh.is_file() else {}})
             result["not_projected"] = pj.get("not_projected") or []
+            if not result["projected"] and not trust.own_workflow_folder(folder, env):
+                warnings.append("The later steps are not previewed, and MACE does not start them by itself: this folder "
+                                "holds files of a workflow you did not start. To allow both: "
+                                + trust.shown(trust.command(folder / "materials.db")))
             if any(base_type(str(x.get("calc_type"))) == "BAND" for x in result["projected"]):
                 result["projected_notes"] = ["The BAND k-path shown is the static table path of the deck's space group: "
                                              "the real step computes SeeK-path's path from the finished output."]
@@ -2708,6 +3081,10 @@ def run(session: sub.Store, p: WfPreview, root: Path, ctx=None, on_output=None) 
     folder = p.folder
     session.running += 1
     try:
+        linked = trust.linked_folders(folder, ask=None, env=env)
+        if linked:
+            raise BuildError(linked)
+        trust.planned(folder, env=env)          # before the lock and the draft: files in workflow_configs/
         with LaunchLock(folder):
             write_files(folder / p.spec_rel, p.files, exclusive=True)
             write_argv = ["workflow", "--spec", f"{p.spec_rel}/spec.json", "--write-plan", "--json"]

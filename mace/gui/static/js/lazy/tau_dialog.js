@@ -74,7 +74,8 @@ export async function open(H, opts = {}) {
           <label></label><label class="mx-check"><input type="checkbox" data-k="force"> Replace decks that exist</label>
         </div>
         <p class="note">Each deck is the parent with CRYSTAL's ELASTIC strain (manual p. 47) after the atoms, plus the unstrained one at the same TOLDEE.
-          Run them all (Submit), then fit them on the Strained Runs tab.</p>
+          Run them all (Submit), then fit them on the Strained Runs tab.
+          In a soft direction CRYSTAL's numerical noise can exceed the strain energy: give the SP deck TOLINTEG 12 12 12 14 40 first (3 to 6 times the time).</p>
         <div class="mx-actions"><button class="tb-btn-text primary" data-act="write">Write Strain Decks</button><button class="tb-btn-text" data-act="submit">Submit…</button></div>
         <p class="note" data-k="w-state" aria-live="polite"></p><div class="mx-cmd" data-k="w-cmd"></div>`],
     ],

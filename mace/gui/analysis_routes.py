@@ -50,7 +50,8 @@ def info(st) -> Dict[str, Any]:
     try:
         rs = rcsr.status()
     except Exception as exc:               # pragma: no cover - a broken import file is reported
-        rs = {"error": str(exc)}
+        from mace.core.missing import missing_module
+        rs = {"error": missing_module(exc, "The list of reference nets") or str(exc)}
     return {"tools": list(TOOLS),
             "probes": {k: {"radius": v["kinetic_diameter"] / 2, "label": v["label"]} for k, v in porosity.PROBES.items()},
             "sources": {k: {"wavelength": v[0], "ka2": v[1]} for k, v in pxrd.SOURCES.items()},

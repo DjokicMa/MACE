@@ -622,10 +622,10 @@ def after_stop(state, argv: List[str], port: int, stops: List[Any]) -> None:
         argv2 = [sys.executable, "-c", HELPER, json.dumps(cfg)]
         try:
             if in_job:               # the job would end a detached helper with it
-                subprocess.run(argv2, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                subprocess.run(argv2, cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=UPDATE_TIMEOUT_S + 30)
             else:
-                subprocess.Popen(argv2, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                subprocess.Popen(argv2, cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
             print(f"mace gui: updating MACE to {d.get('version')} now that the server has stopped; the result "
                   "shows at the next start.", file=sys.stderr, flush=True)
