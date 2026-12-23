@@ -20,6 +20,11 @@ and the GUI's watcher. When work is held and no MACE job is queued, the
 drain submits one small sentinel job (``mace-drain``) that runs ``mace queue
 drain`` again 15 minutes later.
 
+A database can come from anyone, so a drain releases the held rows of the
+databases on the user's own list only (``mace.queue.trust``), and runs nothing
+but ``sbatch`` with MACE's options and a job script. The held rows of another
+database stay held (``untrusted``), and every view and log says so.
+
 A SLURM per-user limit refusal (QOSMaxSubmitJobPerUserLimit,
 AssocMaxSubmitJobLimit, "job submit limit") holds the job (slurm_limit),
 stops submitting for the rest of that pass and remembers the observed limit
@@ -50,7 +55,9 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 HELD = "held"
 REASONS = ("budget", "workflow_cap", "slurm_limit")
 REASON_WORDS = {"budget": "queue budget full", "workflow_cap": "the workflow's max_jobs reached",
-                "slurm_limit": "SLURM refused it (submit limit)"}
+                "slurm_limit": "SLURM refused it (submit limit)",
+                "untrusted": "its database is not on your list of trusted databases"}
+UNTRUSTED = "untrusted"        # never stored in a row: what a reader of the row finds (held_rows)
 LIVE_ROW_STATUSES = ("submitted", "pending", "queued", "running")
 # squeue states SLURM counts against MaxSubmitJobs
 LIVE_SLURM_STATES = {"PENDING", "RUNNING", "CONFIGURING", "COMPLETING", "SUSPENDED", "REQUEUED",
@@ -695,6 +702,21 @@ def row(db_path, calc_id, **on_release):
         _ROW.reset(tok)
 
 
+def current_row() -> Optional[RowRef]:
+    return _ROW.get()
+
+
+def workflow_of(ref: RowRef) -> Optional[str]:
+    """The workflow a row names, or None."""
+    try:
+        with contextlib.closing(_connect(ref.db_path)) as conn:
+            r = conn.execute("SELECT settings_json FROM calculations WHERE calc_id=?", (ref.calc_id,)).fetchone()
+    except sqlite3.Error:
+        return None
+    wid = _settings(r["settings_json"]).get("workflow_id") if r else None
+    return wid if isinstance(wid, str) else None
+
+
 _DEFER = [0]
 
 
@@ -896,6 +918,10 @@ def sbatch(argv: Sequence[str], cwd=None, *, n: Optional[int] = None, env=None, 
     Never raises for a refusal; SLURM's message is printed and returned."""
     argv = list(argv)
     cwd = str(Path(cwd).resolve()) if cwd else os.getcwd()
+    from mace.queue import trust
+    no = trust.refusal(env)
+    if no:
+        return _set_last(Outcome("failed", message=no, returncode=1))
     try:      # the account words for the script submitted (its own line, or the pending note): PX-ACCT, row 79
         from mace.submission import site as _site
         _site.say_script_account(Path(cwd) / argv[-1], env, out)
@@ -932,7 +958,7 @@ def sbatch(argv: Sequence[str], cwd=None, *, n: Optional[int] = None, env=None, 
 def _run_sbatch(argv, cwd, n, s: Session, ref: Optional[RowRef], name: str, quiet: bool, out) -> Outcome:
     try:
         res = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
-    except OSError as e:
+    except (OSError, ValueError) as e:      # (a NUL byte in a recorded name)
         return Outcome("failed", message=f"sbatch could not be run: {e}", returncode=127)
     if res.returncode == 0:
         m = SUBMITTED_RE.search(res.stdout or "") or re.match(r"^\s*(\d+)", res.stdout or "")
@@ -1310,19 +1336,47 @@ def _step_of(r, st) -> int:
     return 2 if r["prerequisite_calc_id"] else 1
 
 
-def held_rows(db_path) -> List[Candidate]:
+def held_rows(db_path, env=None) -> List[Candidate]:
+    """The held rows of a database; their reason is ``untrusted`` in one MACE does not continue by itself. A row with
+    a value of the wrong kind is listed too, and stops no other (``release`` refuses it)."""
+    from mace.queue import trust
     out = []
     try:
         with contextlib.closing(_connect(db_path)) as conn:
-            for r in conn.execute("SELECT * FROM calculations WHERE status=?", (HELD,)):
-                st = _settings(r["settings_json"])
-                out.append(Candidate(str(Path(db_path).resolve()), r["calc_id"], r["material_id"],
-                                     r["calc_type"], _step_of(r, st), st.get("held_since") or r["created_at"] or "",
-                                     st.get("workflow_id"), st.get("held_reason") or "budget",
-                                     st.get("held_submit") or {}))
+            rows = conn.execute("SELECT * FROM calculations WHERE status=?", (HELD,)).fetchall()
     except sqlite3.Error:
-        pass
+        return out
+    own = not rows or trust.trusted(db_path, env=env)
+    for r in rows:
+        st = _settings(r["settings_json"])
+        try:
+            step = int(_step_of(r, st))
+        except (TypeError, ValueError, OverflowError):
+            step = 1
+        wid, sub, why = st.get("workflow_id"), st.get("held_submit"), st.get("held_reason")
+        out.append(Candidate(str(Path(db_path).resolve()), str(r["calc_id"]), str(r["material_id"]),
+                             str(r["calc_type"]), step, str(st.get("held_since") or r["created_at"] or ""),
+                             wid if isinstance(wid, str) else None,
+                             UNTRUSTED if not own else why if why in REASONS else "budget",
+                             sub if isinstance(sub, dict) else {}))
     return out
+
+
+#: the options MACE itself gives sbatch before a job script it holds
+_SBATCH_OPTION = re.compile(r"--(hold|parsable|array=[0-9,:%-]+|dependency=[a-z]+(:[0-9_]+)+)")
+
+
+def submits_a_script(submit: Dict[str, Any]) -> bool:
+    """Whether a held row's recorded command is ``sbatch [options] SCRIPT``: a drain runs nothing else a database
+    names, neither another program nor ``sbatch --wrap``."""
+    argv = (submit or {}).get("argv")
+    return (isinstance(argv, list) and len(argv) > 1 and all(isinstance(a, str) for a in argv) and argv[0] == "sbatch"
+            and not argv[-1].startswith("-") and all(_SBATCH_OPTION.fullmatch(a) for a in argv[1:-1]))
+
+
+def _tasks(submit: Dict[str, Any]) -> int:
+    n = (submit or {}).get("n")
+    return n if isinstance(n, int) and n > 0 else 1
 
 
 def order_candidates(cands: List[Candidate], order: str, free: int, share: float = 0.75) -> List[Candidate]:
@@ -1347,12 +1401,14 @@ def order_candidates(cands: List[Candidate], order: str, free: int, share: float
 def release(c: Candidate, s: Session, out=print, quiet: bool = False) -> Outcome:
     """Submit a held row with its recorded sbatch (the lock held)."""
     sub = c.submit or {}
-    argv = list(sub.get("argv") or [])
-    cwd = sub.get("cwd")
-    n = int(sub.get("n") or 1)
-    if not argv or not cwd or not Path(cwd).is_dir():
+    argv, cwd, n, after = sub.get("argv"), sub.get("cwd"), _tasks(sub), sub.get("on_release")
+    if not argv or not isinstance(cwd, str) or not cwd or not Path(cwd).is_dir():
         return Outcome("failed", message="nothing recorded to submit it with (its folder is gone)")
-    ref = RowRef(c.db_path, c.calc_id, dict(sub.get("on_release") or {}))
+    if not submits_a_script(sub):
+        return Outcome("failed", message="its recorded command is not sbatch and a job script; submit it again")
+    if c.reason == UNTRUSTED:
+        return Outcome("skipped", message=REASON_WORDS[UNTRUSTED])
+    ref = RowRef(c.db_path, c.calc_id, dict(after) if isinstance(after, dict) else {})
     # the drain read its candidates a while ago: mace workflow --cancel (or
     # --pause) may have run since. Read the row again (under the lock, which
     # cancel_held takes too) and submit only a row that is still held.
@@ -1537,14 +1593,17 @@ def drain(env=None, dry_run: bool = False, dbs: Iterable = (), out=print, quiet:
     """Release held rows of this install's registered databases (plus
     ``dbs``, drain_paths) into the budget's free slots in the [queue] order;
     then, when work is still held and no MACE job is queued, make sure one
-    sentinel job exists. Returns a report (``--json``)."""
+    sentinel job exists. The held rows of a database that is not on the
+    user's list (``mace.queue.trust``) stay held; the report's ``untrusted``
+    counts them per database. Returns a report (``--json``)."""
+    from mace.queue import trust
     env = dict(os.environ if env is None else env)
     cfg = resolve(env, _LEGACY_CAP[0], out=out, quiet=quiet)
     paths, _ = drain_paths(dbs, env, stamp=not dry_run)
     report: Dict[str, Any] = {"budget": cfg.budget, "limit": cfg.limit, "reserve": cfg.reserve,
                               "source": cfg.source, "order": cfg.order, "released": [], "failed": [],
                               "converted": 0, "held": {}, "used": None, "free": None, "dry_run": dry_run,
-                              "sentinel": None, "lock": True}
+                              "sentinel": None, "lock": True, "untrusted": {}}
     with session(cfg, env, timeout) as s:
         if not s.locked:
             report["lock"] = False
@@ -1563,9 +1622,15 @@ def drain(env=None, dry_run: bool = False, dbs: Iterable = (), out=print, quiet:
             alive.append(p)
             # without a queue listing, "no job of its name queued" cannot be
             # checked: a pending row whose job is queued would be submitted twice
-            if migrate and not dry_run and not s.unknown and s.snapshot is not None:
+            if migrate and not dry_run and not s.unknown and s.snapshot is not None and trust.trusted(p, env=env):
                 report["converted"] += migrate_db(p, s.snapshot)
-        cands = [c for p in alive for c in held_rows(p)]
+        cands = [c for p in alive for c in held_rows(p, env)]
+        for c in cands:
+            if c.reason == UNTRUSTED:
+                report["untrusted"][c.db_path] = report["untrusted"].get(c.db_path, 0) + 1
+        for p, k in report["untrusted"].items():       # (also when quiet: no queue stands still unsaid)
+            out(f"  {untrusted_line(p, k, env)}")
+        cands = [c for c in cands if c.reason != UNTRUSTED]
         report["used"], report["free"] = s.used, s.free()
         ordered = order_candidates(cands, cfg.order, s.free(), cfg.followup_share)
         caps: Dict[Tuple[str, str], Optional[int]] = {}
@@ -1575,7 +1640,7 @@ def drain(env=None, dry_run: bool = False, dbs: Iterable = (), out=print, quiet:
         for c in ordered:
             if s.stopped:
                 break
-            n = int((c.submit or {}).get("n") or 1)
+            n = _tasks(c.submit)
             if c.workflow_id:
                 hk = (c.db_path, c.workflow_id)
                 if hk not in on_hold:
@@ -1621,7 +1686,7 @@ def drain(env=None, dry_run: bool = False, dbs: Iterable = (), out=print, quiet:
                 report["failed"].append(dict(_cand_dict(c), message=o.message))
                 if not quiet:
                     out(f"  {c.calc_type} {c.material_id} could not be submitted: {o.message}")
-        remaining = [c for p in alive for c in held_rows(p)]
+        remaining = [c for p in alive for c in held_rows(p, env)]
         held: Dict[str, int] = {}
         for c in remaining:
             held[c.reason] = held.get(c.reason, 0) + 1
@@ -1632,11 +1697,19 @@ def drain(env=None, dry_run: bool = False, dbs: Iterable = (), out=print, quiet:
             if not _db_active(p):
                 unregister(p, env)
         if sentinel and not dry_run:
-            report["sentinel"] = ensure_sentinel(s, cfg, remaining, alive, env, out=out, quiet=quiet,
-                                                 from_sentinel=from_sentinel)
+            # (for the work it can release: a row MACE leaves alone would bring it back for ever)
+            report["sentinel"] = ensure_sentinel(s, cfg, [c for c in remaining if c.reason != UNTRUSTED], alive, env,
+                                                 out=out, quiet=quiet, from_sentinel=from_sentinel)
         elif dry_run and remaining:
             report["sentinel"] = {"would_check": True}
     return report
+
+
+def untrusted_line(db, held: int = 0, env=None) -> str:
+    """``trust.line`` with the count of the held jobs that wait there."""
+    from mace.queue import trust
+    return (f"{held} held job{'' if held == 1 else 's'} stay{'s' if held == 1 else ''} held. " if held else "") \
+        + trust.line(db, env)
 
 
 def _set_reason(c: Candidate, reason: str) -> None:
@@ -1785,8 +1858,11 @@ def sentinel_script(cfg: Budget, env=None) -> Path:
               "# releases it (mace queue drain) and comes back only while that is still so.",
               "# [queue] sentinel = false in site.toml turns it off.",
               f"export MACE_HOME={shlex.quote(str(home))}",
+              # an empty entry of PYTHONPATH is the job's folder (the job script templates drop it the same way)
+              'while [[ "${PYTHONPATH:-}" == *::* ]]; do PYTHONPATH="${PYTHONPATH//::/:}"; done',
+              'PYTHONPATH="${PYTHONPATH:-}"; PYTHONPATH="${PYTHONPATH#:}"; PYTHONPATH="${PYTHONPATH%:}"',
               f'export PYTHONPATH={shlex.quote(str(home))}${{PYTHONPATH:+:$PYTHONPATH}}']
-    for k in ("MACE_SITE_CONFIG", "MACE_QUEUE_STATE_DIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
+    for k in ("MACE_SITE_CONFIG", "MACE_QUEUE_STATE_DIR", "MACE_CONFIG_DIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
         if env.get(k):
             lines.append(f"export {k}={shlex.quote(env[k])}")
     py = sys.executable or "python3"
@@ -1960,10 +2036,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     d.add_argument("--sentinel", action="store_true", help=argparse.SUPPRESS)
     st = sub.add_parser("status", help="the budget, your queued jobs and held work")
     st.add_argument("--json", action="store_true", help="print it as JSON")
+    trust_text = "let MACE continue the jobs of a folder's database by itself"
+    tr = sub.add_parser("trust", help=trust_text, description=trust_text[0].upper() + trust_text[1:] + ": submit held "
+                        "jobs, submit failed ones again and run the next workflow steps, with the job scripts there. "
+                        "Databases your own MACE makes are trusted databases already.")
+    tr.add_argument("dir", nargs="?", default=".", metavar="DIR",
+                    help="the folder, a database, or a workflow plan's file (default: this folder)")
+    tr.add_argument("--list", action="store_true", help="show your list of trusted databases")
+    tr.add_argument("--remove", action="store_true", help="take the folder off the list")
+    tr.add_argument("--json", action="store_true", help="print it as JSON")
     args = p.parse_args(list(argv) if argv is not None else None)
+    if args.action == "trust":
+        from mace.queue import trust
+        return trust.run(args)
+    if not (args.json or getattr(args, "quiet", False)):
+        from mace.queue import trust
+        trust.say_taken_over()
     if args.action == "drain":
         if args.sentinel:
             job_is_ending()
+        elif not (args.dry_run or args.json or args.quiet):
+            from mace.queue import trust
+            for db in args.db:
+                if Path(db).is_file() and trust.ask_first():
+                    trust.consent(db)
         say = (lambda *a, **k: None) if (args.json or args.quiet) else print
         rep = drain(dry_run=args.dry_run, dbs=args.db, out=say, quiet=args.json or args.quiet,
                     from_sentinel=args.sentinel)
@@ -1992,6 +2088,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 1
         return 0
     if args.action == "status":
+        from mace.queue import trust
         cfg = resolve(quiet=True)
         on_slurm = slurm_in_use()
         snap = squeue_snapshot() if on_slurm else None
@@ -2018,6 +2115,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"Your queued jobs: {used if used is not None else unread}")
         for line in held_lines(held, held_elsewhere()):
             print(line)
+        for db in dbs:
+            if Path(db).is_file() and not trust.trusted(db):
+                print(untrusted_line(db, held_summary(db).get(UNTRUSTED, 0)))
         print(f"Order: {cfg.order}; sentinel: {'on' if cfg.sentinel else 'off'}"
               + (f" (job {sen} queued)" if sen else ""))
         return 0

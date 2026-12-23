@@ -29,7 +29,9 @@ from datetime import datetime
 import threading
 
 from mace.queue.slurm_ids import note_submission as _note_submission
-from mace.queue import budget
+from mace.queue import budget, trust
+from mace.utils import links
+from mace.utils.own_programs import own_program
 from mace.workflow.common.constants import PROPERTIES_MEMORY
 
 # The job-script generators (submitcrystal23.sh, submit_prop.sh): one copy, in
@@ -183,6 +185,10 @@ class WorkflowExecutor:
         self.configs_dir = self.work_dir / "workflow_configs"
         self.outputs_dir = self.work_dir / "workflow_outputs"
         self.temp_dir = self.work_dir / "workflow_temp"
+        trust.planned(self.work_dir)
+        why = trust.linked_folders(self.work_dir, out=ui.info)
+        if why:
+            raise PlanInputMissing(why)
         
         for dir_path in [self.configs_dir, self.outputs_dir, self.temp_dir]:
             dir_path.mkdir(parents=True, exist_ok=True)
@@ -212,6 +218,14 @@ class WorkflowExecutor:
         self.active_workflows = {}
         self.execution_lock = threading.RLock()
         
+    @classmethod
+    def for_plan(cls, plan_file, work_dir: str = ".", db_path: str = "materials.db") -> "WorkflowExecutor":
+        """The executor that starts ``plan_file``, made once the plan may start: a refused one leaves nothing behind."""
+        why = trust.plan_problem(plan_file, work_dir, db_path, out=ui.info)
+        if why:
+            raise PlanInputMissing(why)
+        return cls(work_dir, db_path)
+
     def recreate_workflow_scripts(self, plan: Dict[str, Any]):
         """Recreate workflow_scripts directory from JSON configuration"""
         ui.rule("Phase 0: Recreating workflow scripts from configuration...")
@@ -263,6 +277,8 @@ class WorkflowExecutor:
                         content = self.apply_script_customizations(content, script_config)
                         
                         # Write customized script
+                        if links.refusal(target_script):
+                            raise PlanInputMissing(links.refusal(target_script))
                         with open(target_script, 'w') as f:
                             f.write(content)
                         
@@ -279,6 +295,7 @@ class WorkflowExecutor:
         if getattr(self, 'isolation_mode', None) in ('isolated', 'hybrid'):
             keep_workflow_scripts(self.work_dir, workflow_id, written)
 
+        trust.wrote([scripts_dir / name for name in written])      # (of a plan that is the user's, or allowed)
         print("")
         
     def apply_script_customizations(self, content: str, script_config: Dict[str, Any]) -> str:
@@ -426,6 +443,8 @@ class WorkflowExecutor:
             if not dest.exists():
                 with open(dest, 'w') as f:
                     json.dump(plan, f, indent=2)
+                if getattr(self, '_my_plan', False):
+                    trust.wrote([dest], self.work_dir)
                 ui.info(f"Plan persisted for callbacks: {dest}")
         except Exception as e:
             ui.warn(f"Could not persist plan into {self.configs_dir}: {e}")
@@ -435,10 +454,13 @@ class WorkflowExecutor:
         is only written by _persist_plan_for_callbacks when new)."""
         dest = self.configs_dir / f"workflow_plan_{workflow_id.replace('workflow_', '')}.json"
         try:
+            mine = trust.written_here(dest)
             data = json.loads(dest.read_text())
             if data.get('job_arrays') != plan.get('job_arrays'):
                 data['job_arrays'] = plan.get('job_arrays')
                 dest.write_text(json.dumps(data, indent=2))
+                if mine:
+                    trust.wrote([dest], self.work_dir)
         except (OSError, ValueError) as e:
             ui.warn(f"Could not record the job array setting in {dest}: {e}")
 
@@ -460,7 +482,7 @@ class WorkflowExecutor:
         # Also save the CIF conversion config if present
         if plan.get('cif_conversion_config'):
             cif_config_file = self.configs_dir / "cif_conversion_config.json"
-            if not cif_config_file.exists():
+            if not cif_config_file.exists() and not cif_config_file.is_symlink():
                 with open(cif_config_file, 'w') as f:
                     json.dump(plan['cif_conversion_config'], f, indent=2)
                 ui.ok("  Saved cif_conversion_config.json")
@@ -472,8 +494,12 @@ class WorkflowExecutor:
         self.not_started: List[Tuple[str, str]] = []
         WorkflowExecutor.last_not_started = []
         
-        with open(plan_file, 'r') as f:
-            plan = json.load(f)
+        raw = Path(plan_file).read_bytes()
+        why = trust.plan_problem(plan_file, self.work_dir, self.db_path, raw, out=ui.info)
+        if why:
+            raise PlanInputMissing(why)
+        self._my_plan = True
+        plan = json.loads(raw)
         # 1.1.1 plans hold prose functional spellings CRYSTAL23 rejects
         fn_msgs, fn_errs = normalize_plan_functionals(plan)
         for msg in fn_msgs:
@@ -864,6 +890,12 @@ class WorkflowExecutor:
     def execute_workflow_steps(self, plan: Dict[str, Any], workflow_id: str):
         """Execute the complete workflow with proper calculation folder structure"""
         ui.info("Phase 2: Executing workflow calculations...")
+        trust.consent(getattr(self, 'db_path', ''), out=ui.info)
+        trust.started(getattr(self, 'db_path', ''), workflow_id)
+        with trust.user_asked():
+            return self._execute_workflow_steps(plan, workflow_id)
+
+    def _execute_workflow_steps(self, plan: Dict[str, Any], workflow_id: str):
         
         workflow_dir = self.outputs_dir / workflow_id
         workflow_sequence = plan['workflow_sequence']
@@ -1309,7 +1341,8 @@ class WorkflowExecutor:
         if request is not None and src.name != study.STUDY_FILE:
             mapping = {"magnetic_" + k: v for k, v in request.items()}
             mapping["magnetic_with_nm"] = "NM" in ids
-            planned = study.plan(mag_cli.read_structure(src), study.Request.from_mapping(mapping), code=code,
+            typed = (plan.get('cif_conversion_config') or {}).get('dimensionality')
+            planned = study.plan(mag_cli.searched_structure(src, typed), study.Request.from_mapping(mapping), code=code,
                                  source=src)
             picked = study.pick(planned)
             now = ["NM" if o.get("cls") == "nonmagnetic" else str(o["id"]) for o in picked]
@@ -1346,9 +1379,7 @@ class WorkflowExecutor:
         if spin_off:
             cfg.update(is_spin_polarized=False, spin_polarized=False)
         (stage / "cif_config.json").write_text(json.dumps(cfg, indent=2))
-        local_script_path = self.work_dir / "NewCifToD12.py"
-        script_path = local_script_path if local_script_path.exists() else \
-            Path(__file__).parent.parent.parent / "Crystal_d12" / "NewCifToD12.py"
+        script_path = own_program("NewCifToD12.py", self.work_dir)
         cmd = [sys.executable, str(script_path), "--batch", "--options_file", str(stage / "cif_config.json"),
                "--cif_dir", str(stage / "in"), "--output_dir", str(stage / "out")]
         try:
@@ -1586,8 +1617,9 @@ class WorkflowExecutor:
                 ui.info(f"  Held {material_id}: submitted as queue slots free up")
 
         try:
-            subs = job_array.submit_prepared(prepared, record_rows, on_overflow=hold_overflow) \
-                if prepared else []
+            with trust.acting_for(self.db_path):
+                subs = job_array.submit_prepared(prepared, record_rows, on_overflow=hold_overflow) \
+                    if prepared else []
         except (job_array.ArrayRefusal, job_array.ArraySubmitError) as e:
             ui.err(f"Error: {e}")
             fail([m.data['prep'] for m in members] + singles_pre, str(e))
@@ -1791,7 +1823,7 @@ class WorkflowExecutor:
         # First try specific template in workflow_scripts
         if scripts_dir.exists():
             specific_path = scripts_dir / specific_template
-            if specific_path.exists():
+            if specific_path.exists() and trust.may_run(specific_path, getattr(self, 'db_path', '')):
                 template_script = specific_path
         
         # If not found, try generic template in Job_Scripts
@@ -1815,8 +1847,10 @@ class WorkflowExecutor:
         
         # Write individual script
         script_file = calc_dir / f"{job_name or material_id}.sh"
+        links.stop(script_file)
         with open(script_file, 'w') as f:
             f.write(script_content)
+        trust.wrote([script_file])
             
         script_file.chmod(0o755)
         return script_file
@@ -1974,115 +2008,6 @@ export MACE_ISOLATION_MODE="{getattr(self, 'isolation_mode', 'isolated')}"
         # Find the line with "module load CRYSTAL" and add Python module after it
         # Note: Python module loading is already in the base template, no need to add it again
         
-        # Fix callback mechanism - check multiple possible locations for queue managers
-        enhanced_callback = '''# ADDED: Auto-submit new jobs when this one completes
-# Check multiple possible locations for queue managers
-cd $DIR
-
-# First check if MACE_HOME is set and use it
-if [ ! -z "$MACE_HOME" ]; then
-    if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
-        QUEUE_MANAGER="$MACE_HOME/mace/queue/manager.py"
-    elif [ -f "$MACE_HOME/enhanced_queue_manager.py" ]; then
-        QUEUE_MANAGER="$MACE_HOME/enhanced_queue_manager.py"
-    fi
-else
-    # MACE_HOME not set, try to find in PATH or relative locations
-    # Try using which to find mace_cli (which we know works)
-    MACE_CLI=$(which mace_cli 2>/dev/null)
-    if [ ! -z "$MACE_CLI" ]; then
-        # Found mace_cli, derive MACE_HOME from it
-        MACE_HOME=$(dirname "$MACE_CLI")
-        if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
-            QUEUE_MANAGER="$MACE_HOME/mace/queue/manager.py"
-        fi
-    fi
-fi
-
-# If still not found, check standard relative locations
-if [ -z "$QUEUE_MANAGER" ]; then
-    if [ -f $DIR/mace/queue/manager.py ]; then
-        QUEUE_MANAGER="$DIR/mace/queue/manager.py"
-    elif [ -f $DIR/../../../../mace/queue/manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../mace/queue/manager.py"
-    elif [ -f $DIR/../../../../../mace/queue/manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../../mace/queue/manager.py"
-    elif [ -f $DIR/enhanced_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/enhanced_queue_manager.py"
-    elif [ -f $DIR/../../../../enhanced_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../enhanced_queue_manager.py"
-    elif [ -f $DIR/crystal_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/crystal_queue_manager.py"
-    elif [ -f $DIR/../../../../crystal_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../crystal_queue_manager.py"
-    fi
-fi
-
-if [ ! -z "$QUEUE_MANAGER" ]; then
-    echo "Found queue manager at: $QUEUE_MANAGER"
-    
-    # Check if we're in a workflow context by looking for the context directory
-    if [ ! -z "$MACE_CONTEXT_DIR" ] && [ -d "$MACE_CONTEXT_DIR" ]; then
-        # In workflow context - pass the context database path
-        CONTEXT_DB="$MACE_CONTEXT_DIR/materials.db"
-        if [ -f "$CONTEXT_DB" ]; then
-            echo "Using workflow context database: $CONTEXT_DB"
-            python "$QUEUE_MANAGER" --max-jobs 250 --reserve 30 --max-submit 5 --callback-mode completion --max-recovery-attempts 3 --db-path "$CONTEXT_DB"
-        else
-            echo "Warning: Context database not found at $CONTEXT_DB, using default"
-            python "$QUEUE_MANAGER" --max-jobs 250 --reserve 30 --max-submit 5 --callback-mode completion --max-recovery-attempts 3
-        fi
-    else
-        # Not in workflow context - use default behavior
-        python "$QUEUE_MANAGER" --max-jobs 250 --reserve 30 --max-submit 5 --callback-mode completion --max-recovery-attempts 3
-    fi
-else
-    echo "Warning: Queue manager not found. Checked:"
-    echo "  - \\$MACE_HOME/mace/queue/manager.py"
-    echo "  - Various relative paths from $DIR"
-    echo "  Workflow progression may not continue automatically"
-fi'''
-        
-        # Replace the existing callback section - handle both old and new formats
-        import re
-        
-        # Check if this is a template script that generates another script
-        if "echo" in script_content and ">> $1.sh" in script_content:
-            # This is a template script like submitcrystal23.sh
-            # We need to replace the callback line with proper echo commands
-            
-            # Convert our enhanced callback to echo format
-            echo_callback_lines = []
-            for line in enhanced_callback.strip().split('\n'):
-                if line.strip():  # Skip empty lines
-                    # Escape special characters for echo
-                    escaped_line = line.replace('$', '\\$').replace('"', '\\"').replace('`', '\\`')
-                    echo_callback_lines.append(f"echo '{escaped_line}' >> $1.sh")
-            
-            enhanced_callback_echo = '\n'.join(echo_callback_lines)
-            
-            # Pattern for the original callback in template format
-            callback_pattern = r"echo '# ADDED: Auto-submit new jobs when this one completes.*?enhanced_queue_manager\.py.*?' >> \$1\.sh"
-            if re.search(callback_pattern, script_content, flags=re.DOTALL):
-                script_content = re.sub(callback_pattern, enhanced_callback_echo, script_content, flags=re.DOTALL)
-            else:
-                # Try simpler pattern without echo
-                callback_pattern2 = r"# ADDED: Auto-submit new jobs when this one completes.*?enhanced_queue_manager\.py.*"
-                if re.search(callback_pattern2, script_content, flags=re.DOTALL):
-                    # Replace with echo version
-                    script_content = re.sub(callback_pattern2, enhanced_callback_echo, script_content, flags=re.DOTALL)
-        else:
-            # This is a regular script, not a template
-            # First try the pattern with 'fi' at the end (for scripts that already have if-else logic)
-            callback_pattern1 = r'# ADDED: Auto-submit new jobs when this one completes.*?fi'
-            if re.search(callback_pattern1, script_content, flags=re.DOTALL):
-                script_content = re.sub(callback_pattern1, enhanced_callback, script_content, flags=re.DOTALL)
-            else:
-                # Try simpler pattern
-                callback_pattern2 = r"cd \$DIR\s*\n\s*enhanced_queue_manager\.py.*"
-                if re.search(callback_pattern2, script_content):
-                    script_content = re.sub(callback_pattern2, enhanced_callback.strip(), script_content)
-        
         # Add workflow metadata as comments at the top
         metadata_lines = [
             f"# Generated by CRYSTAL Workflow Manager",
@@ -2121,6 +2046,8 @@ fi'''
             if is_script_generator(script_content):
                 # A script generator: it writes <job_name>.sh, which is this
                 # very file, so it runs from a separate copy.
+                if not trust.may_run(calc_dir / script_file.name, getattr(self, 'db_path', '')):
+                    return None
                 ui.info(f"  Running script generator locally: {script_file.name}")
                 here = os.getcwd()
                 result = budget.run_generator(
@@ -2229,12 +2156,7 @@ fi'''
             json.dump(cif_config, f, indent=2)
             
         # Run NewCifToD12.py in batch mode
-        # Check for local copy first
-        local_script_path = self.work_dir / "NewCifToD12.py"
-        if local_script_path.exists():
-            script_path = local_script_path
-        else:
-            script_path = Path(__file__).parent.parent.parent / "Crystal_d12" / "NewCifToD12.py"
+        script_path = own_program("NewCifToD12.py", self.work_dir)
         
         cif_dir = self._picked_cif_dir(plan, workflow_id)
         conversion_cmd = [
@@ -2268,6 +2190,11 @@ fi'''
             ui.info(f"    STDERR: {result.stderr}")
 
         if result.returncode != 0:
+            from mace.utils.spg import NO_CELL, NOT_FINITE
+            bad = [line.split("] ", 1)[-1].strip() for line in (result.stderr or "").splitlines()
+                   if NOT_FINITE in line or NO_CELL in line]
+            if bad:
+                raise PlanInputMissing("; ".join(bad))
             ui.err(f"CIF conversion failed:")
             raise RuntimeError("CIF conversion failed")
 
@@ -2450,12 +2377,7 @@ fi'''
     def run_crystal_opt_conversion(self, output_file: str, input_file: str, 
                                  output_dir: Path, calc_type: str, config: Dict[str, Any]):
         """Run CRYSTALOptToD12.py conversion"""
-        # Check for local copy first
-        local_script_path = self.work_dir / "CRYSTALOptToD12.py"
-        if local_script_path.exists():
-            script_path = local_script_path
-        else:
-            script_path = Path(__file__).parent.parent.parent / "Crystal_d12" / "CRYSTALOptToD12.py"
+        script_path = own_program("CRYSTALOptToD12.py", self.work_dir)
         
         # Check if expert mode was already configured during planning
         if config.get("expert_mode", False) and config.get("crystal_opt_config"):
@@ -2922,8 +2844,11 @@ def main():
         ui.err(f"Plan file not found: {plan_file}")
         sys.exit(1)
         
-    executor = WorkflowExecutor(args.work_dir, args.db_path)
-    executor.execute_workflow_plan(plan_file)
+    try:
+        WorkflowExecutor.for_plan(plan_file, args.work_dir, args.db_path).execute_workflow_plan(plan_file)
+    except PlanInputMissing as e:
+        ui.err(str(e))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

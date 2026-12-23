@@ -230,6 +230,8 @@ def build_progress_plan(work_dir: Path, db_path: str, input_files: List[Path],
     if inputs.steps:
         plan["input_steps"] = inputs.input_steps(sequence)
     plan_file = planner.save_workflow_plan(plan)
+    from mace.queue import trust
+    trust.wrote(own_step_scripts(plan, Path(work_dir)).values(), work_dir)
     return plan_file, workflow_id, sequence
 
 

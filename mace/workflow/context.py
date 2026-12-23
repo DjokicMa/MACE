@@ -21,6 +21,8 @@ import sqlite3
 import threading
 from pathlib import Path
 from typing import Optional, Dict, Any, Union
+
+from mace.utils import links
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -136,13 +138,15 @@ class WorkflowContext:
             # Get schema
             schema_sql = []
             cursor = conn_shared.cursor()
-            cursor.execute("SELECT sql FROM sqlite_master WHERE type='table'")
+            cursor.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite~_%' ESCAPE '~'")
             for row in cursor.fetchall():
                 if row[0]:
                     schema_sql.append(row[0])
             conn_shared.close()
             
             # Create isolated database with same schema
+            from mace.queue import trust
+            trust.make(self.db_path)
             conn_isolated = dbsafety.connect_rw(self.db_path)
             for sql in schema_sql:
                 conn_isolated.execute(sql)
@@ -520,6 +524,7 @@ def keep_workflow_scripts(base_dir: Union[str, Path], workflow_id: str, names) -
         src = shared / name
         if src.is_file():
             own.mkdir(parents=True, exist_ok=True)
+            links.stop(own / name)
             shutil.copy2(src, own / name)
 
 
@@ -539,7 +544,7 @@ def freeze_shared_scripts(base_dir: Union[str, Path], workflow_id: Optional[str]
         return
     for ctx_dir in contexts:
         wid = ctx_dir.name[len(".mace_context_"):]
-        if not ctx_dir.is_dir() or wid == workflow_id:
+        if ctx_dir.is_symlink() or not ctx_dir.is_dir() or wid == workflow_id:
             continue
         own = ctx_dir / "workflow_scripts"
         if own.exists():

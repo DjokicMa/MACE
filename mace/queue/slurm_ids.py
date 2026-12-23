@@ -67,6 +67,8 @@ class _TestLocked(Exception):
 def note_submission() -> None:
     """Call right after every successful sbatch (a grep test enforces it)."""
     _SUBMISSIONS[0] += 1
+    from mace.queue import trust
+    trust.went_out()
     if (os.environ.get("MACE_TEST_HOOKS") == "1" and os.environ.get("MACE_TEST_LOCKED_AFTER_SBATCH") == "1"
             and not _HOOK_FIRED[0]):
         # test hook: a 'database is locked' error right after the first submission

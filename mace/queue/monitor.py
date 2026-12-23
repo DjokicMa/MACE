@@ -256,6 +256,9 @@ class MaterialMonitor:
             queue['budget'] = {'budget': cfg.budget, 'limit': cfg.limit, 'reserve': cfg.reserve,
                                'source': cfg.source}
             queue['held'] = budget.held_summary(self.db_path)
+            from mace.queue import trust
+            if not trust.trusted(self.db_path):
+                queue['trust'] = trust.line(self.db_path)
         except Exception:
             queue.setdefault('held', {})
         return queue
@@ -531,6 +534,8 @@ class MaterialMonitor:
                         else f"{used} in use")
         if queue.get('held'):
             queue_detail += f" · {sum(queue['held'].values())} held"
+        if queue.get('trust'):
+            queue.setdefault('notes', []).append("not continued (mace queue trust)")
         if queue.get('sentinel'):
             queue_detail += f" · mace-drain job {queue['sentinel']}"
         rows.append(ui.StatusRow("Queue", self._state_for(queue.get('status', 'unknown')),
@@ -620,6 +625,8 @@ class MaterialMonitor:
             print(f"  Queue budget: {queue['budget']['budget']}")
         if queue.get('held'):
             print(f"  Held: {sum(queue['held'].values())} {queue['held']}")
+        if queue.get('trust'):
+            print(f"  {queue['trust']}")
         if queue.get('sentinel'):
             print(f"  mace-drain job: {queue['sentinel']}")
         if queue['issues']:

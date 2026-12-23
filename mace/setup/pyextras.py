@@ -32,6 +32,8 @@ from statistics import median
 from types import MappingProxyType
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from mace.utils.own_programs import NEUTRAL
+
 from . import status
 
 #: what pip's dry run adds to the install's argument list (its report on stdout, nothing else)
@@ -516,7 +518,7 @@ def _pip_list(timeout: float) -> Dict[str, str]:
     from mace.preopt import proc
     try:
         r = subprocess.run(_hooked([sys.executable, "-m", "pip", "list", "--format", "json"]), capture_output=True,
-                           text=True, timeout=min(timeout, 300), stdin=subprocess.DEVNULL, env=proc.child_env(
+                           text=True, timeout=min(timeout, 300), cwd=NEUTRAL, stdin=subprocess.DEVNULL, env=proc.child_env(
                                PIP_DISABLE_PIP_VERSION_CHECK="1", PIP_NO_INPUT="1"))
         rows = json.loads(r.stdout or "[]")
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -536,7 +538,7 @@ def _imports(item: Mapping[str, Any]) -> Optional[str]:
     module = probe.target if probe is not None else status.PY_IMPORT.get(item["id"], item["id"])
     try:
         r = subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True, text=True, timeout=300,
-                           stdin=subprocess.DEVNULL)
+                           cwd=NEUTRAL, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as exc:
         return str(exc)
     if r.returncode == 0:

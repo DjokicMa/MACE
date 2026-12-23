@@ -636,18 +636,22 @@ def validate_spec(raw: Any, base_dir: Union[str, Path]) -> Dict[str, Any]:
 
 def _first_charge(spec: Dict[str, Any]) -> Any:
     """The net charge the first step's settings give a CRYSTAL deck (``net_charge``), else 0."""
+    return _first_setting(spec, "net_charge", 0)
+
+
+def _first_setting(spec: Dict[str, Any], name: str, default: Any = None) -> Any:
+    """The first step's value of a CRYSTAL setting: its overrides', else its settings file's, else ``default``."""
     entry = spec["steps"].get(f"{spec['sequence'][0]}_1") or {}
-    for src in ((entry.get("overrides") or {}),):
-        if src.get("net_charge") is not None:
-            return src["net_charge"]
+    if (entry.get("overrides") or {}).get(name) is not None:
+        return entry["overrides"][name]
     if entry.get("settings_file"):
         try:
             data = json.loads(Path(entry["settings_file"]).read_text())
         except (OSError, ValueError):
             data = {}
-        if isinstance(data, dict) and data.get("net_charge") is not None:
-            return data["net_charge"]
-    return 0
+        if isinstance(data, dict) and data.get(name) is not None:
+            return data[name]
+    return default
 
 
 def _explicit_mesh(spec: Dict[str, Any]) -> bool:
@@ -687,7 +691,7 @@ def _check_magnetic(spec: Dict[str, Any], base_dir: Path, choice: Optional[Tuple
         planned = mag_wf.structures(rule=given["rule"], studies=given["studies"], files=rule_files,
                                     listed=given["listed"], run_name=run_name, code=step_code(spec, 0),
                                     first_type=seq[0], choice=plan_choice, charge=_first_charge(spec),
-                                    base_dir=base_dir)
+                                    base_dir=base_dir, kind=_first_setting(spec, "dimensionality"))
     except mag_wf.Refused as e:
         raise SpecError(str(e))
     several = planned.branched()
@@ -803,6 +807,13 @@ def _insert_tau_steps(sequence: List[str], steps_raw: Dict[str, Any]) -> Tuple[L
             i += 1
         i += 1
     return seq, steps
+
+
+def named_steps(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """A checked spec's step entries under the keys of its whole sequence, the steps MACE puts in included."""
+    seq = list(raw.get("sequence") or WORKFLOW_TEMPLATES[raw["template"]])
+    seq, steps = _insert_tau_steps([str(t) for t in seq], raw.get("steps") or {})
+    return _insert_freq_opt_steps(seq, steps)[1] if raw.get("version") == 2 else steps
 
 
 def _base(calc_type: str) -> str:
@@ -1378,14 +1389,15 @@ def _step_method_options(spec: Dict[str, Any], i: int) -> Optional[Dict[str, Any
                 except (OSError, ValueError):
                     return None
             cfg.update(ov)
-            return {"functional": str(cfg.get("dft_functional") or cfg.get("functional") or "HSE06"),
+            name = cfg.get("dft_functional") or cfg.get("functional") or "HSE06"
+            return {"functional": str(_d12_constants().functional_spelling(name)),
                     "dispersion": cfg.get("use_dispersion", cfg.get("dispersion", True)),
                     "method_type": str(cfg.get("method") or cfg.get("method_type") or "DFT").upper()}
         if entry.get("settings_file"):
             return None
         mm = ov.get("method_modifications") or {}
         if mm.get("new_functional"):
-            return {"functional": str(mm["new_functional"]), "dispersion": mm.get("use_dispersion", True)}
+            return {"functional": str(_d12_constants().functional_spelling(mm["new_functional"])), "dispersion": mm.get("use_dispersion", True)}
         j = parent_index(list(seq), j) if j else None
     return None
 

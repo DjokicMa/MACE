@@ -284,6 +284,17 @@ def job_submit(ctx, args):
                "slurm_available": not why and getattr(backend, "name", "") == "slurm"}
     if why:
         preview["scheduler_note"] = why
+    if scripts and not args.get("overwrite_sh") and not args.get("progress"):
+        from mace.queue import trust
+        from mace.submission.job_script_age import lost_nothing_written_again
+        # as mace submit treats them without a terminal
+        found = trust.unwritten_scripts([s for s in scripts if not lost_nothing_written_again(s)], sel.cwd)
+        refused = {**found["ask"], **found["refused"]}
+        if refused:
+            folder, those = next(iter(refused.items()))
+            preview["job_scripts_refused"] = trust.scripts_refusal(folder, those).replace("--overwrite-sh", "overwrite_sh")
+        elif found["named"]:
+            preview["job_scripts_note"] = trust.named_line(found["named"]).replace("--overwrite-sh", "overwrite_sh")
     if no_scratch:
         from mace.submission import local_run
         preview["no_scratch_warning"] = local_run.NO_SCRATCH_WARNING
@@ -301,6 +312,8 @@ def job_submit(ctx, args):
         raise ValueError("the server runs with --read-only")
     if why:
         raise ValueError(why)
+    if preview.get("job_scripts_refused"):          # before the history and the command: nothing is left behind
+        raise ValueError(preview["job_scripts_refused"])
     from mace.gui import clirun, history
     if outs:
         if history.root() is None:

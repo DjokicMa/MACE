@@ -47,7 +47,8 @@ from mace.database.materials_contextual import ContextualMaterialDatabase
 from mace.database import dbsafety
 from mace.workflow.context import get_current_context
 from mace.recovery import opt_restart, screened_hybrid
-from mace.queue import budget
+from mace.queue import budget, trust
+from mace.utils import links
 from mace.codes.crystal.recovery import crystal_errors
 from mace.queue.slurm_ids import (
     ABSENT_WINDOW_SECONDS, Truncated, accounting_state_of_task, expand_queue_id,
@@ -142,6 +143,9 @@ def scheduler_submit(argv, work_dir):
         return budget.Outcome("failed", message=why, returncode=1)
     if backend.name == "slurm":
         return budget.sbatch(list(argv), work_dir)
+    no = trust.refusal()
+    if no:
+        return budget.Outcome("failed", message=no, returncode=1)
     return backend.submit(list(argv), str(work_dir))
 
 
@@ -436,8 +440,12 @@ class EnhancedCrystalQueueManager:
         
         if self.is_workflow_context and hasattr(self, 'workflow_root'):
             # In workflow context - look for workflow-specific scripts first
+            # (the folder's copies only where this user started a workflow; one that came with them is not run)
             workflow_scripts_dir = self.workflow_root / "workflow_scripts"
-            if workflow_scripts_dir.exists():
+            own = trust.own_workflow_folder(self.workflow_root)
+            if not own and any(workflow_scripts_dir.glob("*.sh")):
+                print(trust.TEMPLATES_LINE.format(trust.shown(workflow_scripts_dir)))
+            if workflow_scripts_dir.exists() and own:
                 script_paths.update({
                     'submitcrystal23_opt': workflow_scripts_dir / "submitcrystal23_opt_1.sh",
                     'submitcrystal23_sp': workflow_scripts_dir / "submitcrystal23_sp_2.sh", 
@@ -683,6 +691,7 @@ class EnhancedCrystalQueueManager:
     def save_legacy_status(self):
         """Save legacy status for backward compatibility."""
         try:
+            links.stop(self.legacy_status_file)
             with open(self.legacy_status_file, 'w') as f:
                 json.dump(self.legacy_job_status, f, indent=2)
         except Exception as e:
@@ -1118,6 +1127,9 @@ class EnhancedCrystalQueueManager:
             os.chdir(work_dir)
             job_name = input_file.stem
             script_path = Path(submit_script)
+            if not trust.may_run(script_path, getattr(self, 'db_path', '')) or \
+                    self._job_script_is_a_link(work_dir / f"{job_name}.sh"):
+                return 'single', None
             print(f"  Running script generator: {script_path.name}")
             site_gen, site_cleanup = self._site_generator(script_path, work_dir, calc_type, input_file)
             if site_gen is None:
@@ -1143,9 +1155,19 @@ class EnhancedCrystalQueueManager:
                 return 'single', None
             print(f"  Found generated script: {generated_script}")
             self._export_db_path(generated_script)
+            trust.wrote_script(generated_script)
             return 'generated', generated_script
         finally:
             os.chdir(original_cwd)
+
+    @staticmethod
+    def _job_script_is_a_link(script: Path) -> bool:
+        """The template would write through a link at ``script``: said, and kept as the reason of the failed submit."""
+        why = links.refusal(script)
+        if why:
+            print(f"  {why}")
+            budget._set_last(budget.Outcome("failed", message=why, returncode=1))
+        return bool(why)
 
     @staticmethod
     def _carry_resources(original_name: str, original_text: str, generated: Path) -> None:
@@ -1298,8 +1320,9 @@ class EnhancedCrystalQueueManager:
                                      (str(m.script), m.calc_id))
 
         try:
-            subs = job_array.submit_prepared(prepared, record_rows, on_overflow=hold_overflow) \
-                if prepared else []
+            with trust.acting_for(getattr(self, 'db_path', '')):
+                subs = job_array.submit_prepared(prepared, record_rows, on_overflow=hold_overflow) \
+                    if prepared else []
         except (job_array.ArrayRefusal, job_array.ArraySubmitError) as e:
             print(f"Error: {e}")
             hint = job_array.invalid_account_hint(str(e))
@@ -1431,6 +1454,10 @@ class EnhancedCrystalQueueManager:
         """
         if not (self.enable_tracking and self.db_path):
             return
+        why = links.refusal(job_script)
+        if why:
+            print(f"  {why}: the end of the job is recorded without the path of its database")
+            return
         try:
             db_file = str(Path(self.db_path).resolve())
             if any(c in db_file for c in '"$`\\\n'):
@@ -1446,7 +1473,8 @@ class EnhancedCrystalQueueManager:
                     from mace.submission.job_resources import _restamp
                     from mace.submission.job_script_age import generated_unmodified
                     text = '\n'.join(lines)
-                    job_script.write_text(_restamp(text) if generated_unmodified(job_script) else text)
+                    with trust.editing(job_script):
+                        job_script.write_text(_restamp(text) if generated_unmodified(job_script) else text)
                     return
         except OSError as e:
             print(f"  Warning: could not record the database path in {job_script.name}: {e}")
@@ -1482,7 +1510,8 @@ class EnhancedCrystalQueueManager:
                 carry = (Path(carry_resources_from).name, "")
         # An error-recovery override (a concrete, already-bumped SLURM script)
         # takes precedence over the per-calc-type template.
-        if submit_script_override and Path(submit_script_override).exists():
+        override = bool(submit_script_override and Path(submit_script_override).exists())
+        if override:
             submit_script = str(Path(submit_script_override).resolve())
         else:
             # Determine which submission script to use based on context
@@ -1508,8 +1537,13 @@ class EnhancedCrystalQueueManager:
             with open(script_path, 'r') as f:
                 script_content = f.read()
             
-            if 'echo \'#!/bin/bash --login\' >' in script_content or 'echo "#SBATCH' in script_content:
+            # (an override is a job script of the folder: it goes to the scheduler, and never runs on this machine)
+            if not override and ('echo \'#!/bin/bash --login\' >' in script_content
+                                 or 'echo "#SBATCH' in script_content):
                 # This is a script generator template - run locally to generate actual script
+                if not trust.may_run(script_path, getattr(self, 'db_path', '')) or \
+                        self._job_script_is_a_link(work_dir / f"{job_name}.sh"):
+                    return None
                 print(f"  Running script generator: {script_path.name}")
                 # A walltime override has to be applied to the TEMPLATE: it emits
                 # the #SBATCH lines and then submits, so rewriting the generated
@@ -1544,6 +1578,7 @@ class EnhancedCrystalQueueManager:
                             if carry:
                                 self._carry_resources(carry[0], carry[1], generated_script)
                             self._export_db_path(generated_script)
+                            trust.wrote_script(generated_script)
                             outcome = scheduler_submit(['sbatch', str(generated_script)], work_dir)  # note_submission()
                             if outcome.submitted:
                                 return outcome.job_id
@@ -1554,7 +1589,7 @@ class EnhancedCrystalQueueManager:
                     print(f"Error running script generator: {result.stderr}")
                     return None
                     
-            elif re.search(r'(?m)^\s*#SBATCH\b', script_content):
+            elif override or re.search(r'(?m)^\s*#SBATCH\b', script_content):
                 # A ready-made SLURM batch file (e.g. an error-recovery bumped
                 # --mem/--time script returned via submit_script_override). It must
                 # be handed to sbatch, NOT executed directly: executing the batch
@@ -1574,6 +1609,8 @@ class EnhancedCrystalQueueManager:
 
             else:
                 # A self-submitting executable script (legacy path) - run it directly.
+                if not trust.may_run(script_path, getattr(self, 'db_path', '')):
+                    return None
                 print(f"  Submitting SLURM script: {script_path.name}")
                 cmd = [str(script_path), job_name]
                 result = budget.run_generator(
@@ -2096,7 +2133,7 @@ class EnhancedCrystalQueueManager:
 
     def check_early_job_failure(self):
         """Check for jobs that are failing early and cancel them if needed."""
-        if not self.enable_tracking:
+        if not self.enable_tracking or not self._continues():
             return
 
         # An optimization caught in a FINALRUN loop is not a crash: it is
@@ -2118,6 +2155,8 @@ class EnhancedCrystalQueueManager:
                 
             # Check if output file shows signs of early failure
             if self.is_job_failing_early(calc):
+                if self._record_only(calc) or not self._is_own_job(calc):
+                    continue
                 print(f"Detected early failure for {calc['calc_id']}, canceling job")
                 if not self.cancel_job(calc['slurm_job_id'], calc['calc_id']):
                     continue
@@ -2141,7 +2180,7 @@ class EnhancedCrystalQueueManager:
         callback. So every check of running jobs looks for it, cancels the
         job and hands it to the finalrun_loop recovery at once.
         """
-        if not self.enable_tracking:
+        if not self.enable_tracking or not trust.trusted(getattr(self, 'db_path', '')):
             return
         own_ids = own_job_ids()
         for calc in self.db.get_calculations_by_status('running'):
@@ -2163,6 +2202,8 @@ class EnhancedCrystalQueueManager:
             except OSError:
                 continue
             if not loop:
+                continue
+            if not self._is_own_job(calc):
                 continue
             print(f"FINALRUN loop in running job {job_id} ({calc['calc_id']}): {loop}")
             try:
@@ -2359,6 +2400,10 @@ class EnhancedCrystalQueueManager:
                   f"{calc['calc_id']})")
             return False
 
+        if not self._continues(calc):
+            print(f"{calc['calc_id']} is recorded as failed and not recovered")
+            return False
+
         # Attempt automatic error recovery
         if self.enable_error_recovery and self.error_recovery_engine:
             recovery_success = self.attempt_error_recovery(calc, error_type, error_message)
@@ -2368,6 +2413,53 @@ class EnhancedCrystalQueueManager:
                 print(f"❌ Error recovery failed or not applicable for {calc_id}")
         else:
             print(f"Error analysis: {error_type} - {error_message}")
+
+    def _is_own_job(self, calc: Dict) -> bool:
+        """The scheduler lists the row's job among the user's own, and in the row's folder: asked before MACE cancels a
+        job by itself. A row's job number alone can name any job of the user."""
+        from mace.cluster import reader
+        job_id = str(calc.get('slurm_job_id') or '').strip()
+        try:
+            res = reader.squeue_own(fresh=True, tag="callback-cancel")
+            jobs = res.value if res is not None and not res.error and isinstance(res.value, list) else []
+        except Exception:       # boundary: a queue that cannot be read names no job
+            jobs = []
+        here = Path(os.path.realpath(calc.get('work_dir') or '/'))
+        for job in jobs:
+            if str(job.get('id', '')).strip() == job_id and job.get('workdir'):
+                there = Path(os.path.realpath(job['workdir']))
+                # (the tasks of a job array run from DIR/.mace_arrays/<array>, their rows' folders lie in DIR)
+                if there == here or (there.parent.name == ".mace_arrays" and here.is_relative_to(there.parents[1])):
+                    return True
+        print(f"  Job {job_id} ({calc['calc_id']}) is left running: the queue does not list it as yours in "
+              f"{calc.get('work_dir')}")
+        return False
+
+    def _records_only_here(self) -> bool:
+        """In a database MACE does not continue by itself (``mace.queue.trust``): record results, take no other step.
+        Inside a job that is the job's own row; run by hand, every row whose job ended."""
+        if not self.enable_tracking or trust.may_continue(getattr(self, 'db_path', '')):
+            return False
+        own = own_rows(self.db)
+        if not own:
+            self.check_queue_status()
+        for calc in own:
+            if calc.get('status') in ('pending', 'submitted', 'running'):
+                self.classify_own_row()
+                calc = self.db.get_calculation(calc['calc_id']) or calc
+            if calc.get('status') in ('pending', 'submitted', 'running') and not self._other_code(calc):
+                out = self._own_output(calc)
+                self._record_failure(calc['calc_id'], None, dict(calc, output_file=str(out)) if out else calc)
+        return True
+
+    def _continues(self, calc: Optional[Dict] = None) -> bool:
+        """Whether MACE may continue this database's jobs by itself (``mace.queue.trust``); the first no says so."""
+        try:
+            settings = json.loads((calc or {}).get('settings_json') or '{}')
+        except (json.JSONDecodeError, TypeError):
+            settings = {}
+        wid = settings.get('workflow_id') if isinstance(settings, dict) else None
+        return trust.may_continue(getattr(self, 'db_path', ''), wid if isinstance(wid, str) else None)
 
     def _record_failure(self, calc_id: str, slurm_state: Optional[str], calc: Optional[Dict] = None):
         """Classify a failed calculation and record it 'failed' with its
@@ -4144,6 +4236,8 @@ class EnhancedCrystalQueueManager:
         """The completion callback's own work: record results, recover
         failures, progress the workflow (submissions are held by the caller
         and drained afterwards)."""
+        if self._records_only_here():
+            return
         # First, populate database with any completed jobs not yet tracked
         if self.is_workflow_context:
             self._populate_completed_jobs_from_outputs()
@@ -4220,18 +4314,21 @@ class EnhancedCrystalQueueManager:
             
         elif mode == 'status_check':
             # General status check
-            self.check_queue_status()
-            self.recover_running_finalrun_loops()
+            if not self._records_only_here():
+                self.check_queue_status()
+                self.recover_running_finalrun_loops()
             self._drain_queue()
             
         elif mode == 'submit_new':
             # Submit new jobs if capacity available
-            self.process_new_d12_files()
+            if not self.enable_tracking or self._continues():
+                self.process_new_d12_files()
             self._drain_queue()
             
         elif mode == 'full_check':
             # Full monitoring cycle
-            self.run_monitoring_cycle()
+            if not self._records_only_here():
+                self.run_monitoring_cycle()
             self._drain_queue()
             
         # Print status summary (a full_check's monitoring cycle has printed it)
@@ -4836,7 +4933,8 @@ def main():
             sys.exit(1)
             
         try:
-            calc_id = manager.submit_calculation(d12_file)
+            with trust.user_asked():
+                calc_id = manager.submit_calculation(d12_file)
         except DeckTargetTaken as e:
             print(e, file=sys.stderr)
             sys.exit(2)
@@ -4848,6 +4946,8 @@ def main():
             
     else:
         # Run callback check
+        if trust.ask_first() and not args.disable_tracking and Path(args.db_path).is_file():
+            trust.consent(args.db_path)
         if args.callback_mode == 'completion':
             # inside a job of MACE's local queue: its runner then runs no second completion step (F456-37)
             from mace.submission.scheduler.local import own_completion_started

@@ -12,6 +12,8 @@ from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from mace.utils import links
+
 from . import parent as P
 from .writer import DISP_YAML, read_manifest, working_directory
 
@@ -217,9 +219,27 @@ class CollectResult:
     imaginary: List[Tuple[List[float], float]] = field(default_factory=list)
 
 
+def plain_data(path: Path) -> None:
+    """phonopy reads its YAML with a loader that also calls Python functions named in the file, and a set can come from
+    anyone: ValueError unless the file holds plain data only."""
+    import yaml
+    try:
+        with open(path, "rb") as f:
+            yaml.load(f, getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+    except yaml.YAMLError as exc:
+        what = str(getattr(exc, "problem", None) or exc).splitlines()[0]
+        raise ValueError(f"{path.name} is not plain data as phonopy writes it, and was not used: {what}") from None
+
+
+#: every file the analysis may write in the set's folder
+RESULT_FILES = ("FORCE_SETS", "phonopy_params.yaml", "band.yaml", "mesh.yaml", "total_dos.dat",
+                "thermal_properties.yaml", "BORN", "band_dos.pdf")
+
+
 def load_set(outdir: Path):
     import phonopy
 
+    plain_data(outdir / DISP_YAML)
     with contextlib.redirect_stdout(io.StringIO()):
         phonon = phonopy.load(str(outdir / DISP_YAML), produce_fc=False, log_level=0)
     return phonon
@@ -244,6 +264,8 @@ def collect(outdir: Path, check_only: bool = False, band: Optional[str] = "auto"
     result = CollectResult(checks=checks)
     if any(c.problems for c in checks) or check_only:
         return result
+    for name in RESULT_FILES:           # before the first is written
+        links.stop(outdir / name)
 
     n_super = len(cells[0].numbers)
     # One output at a time, so that a failure names its file: phonopy's parser

@@ -248,7 +248,11 @@ def _plain(exc: BaseException) -> str:
     if isinstance(exc, KeyError):
         return f"not found: {exc.args[0] if exc.args else exc}"
     if isinstance(exc, ImportError):
-        return f"{exc} (an optional package is missing; install it to use this tool)"
+        from mace.core.missing import missing_module
+        why = missing_module(exc, "This tool")
+        if why is None and isinstance(exc, ModuleNotFoundError):       # no package MACE knows: nothing to install
+            return f"This tool cannot load a module it needs: {exc}"
+        return why or f"{exc} (an optional package is missing; install it to use this tool)"
     return str(exc) or type(exc).__name__
 
 

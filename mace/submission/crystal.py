@@ -26,6 +26,40 @@ def _budget():
     return budget
 
 
+def _trust():
+    """mace.queue.trust (the user's own folders and job scripts), or None without the mace package."""
+    try:
+        from mace.queue import trust
+    except ImportError:          # pragma: no cover - run without the mace package
+        return None
+    return trust
+
+
+def _link_refusal(path):
+    """Why the job script at ``path`` is not written, or None: it is a link."""
+    trust = _trust()
+    return trust.links.refusal(path) if trust else None
+
+
+def _wrote_script(path):
+    trust = _trust()
+    if trust:
+        trust.wrote_script(path)
+
+
+class _NotSubmitted(Exception):
+    """The command stops before anything is written or submitted; the text says why."""
+
+
+def _may_go_out(scripts, inputs, cwd=None):
+    """Before anything is written or submitted: the job scripts that stay as they are may go out, and no link stands
+    where the jobs write; else _NotSubmitted."""
+    trust = _trust()
+    why = trust and (trust.linked_outputs(inputs, cwd or os.getcwd()) or trust.scripts_problem(scripts, cwd or os.getcwd()))
+    if why:
+        raise _NotSubmitted(why)
+
+
 class _NoBudget:
     """offer_reserve() without the mace package (a bare script run)."""
     @staticmethod
@@ -47,6 +81,11 @@ def _budget_sbatch(argv):
     """sbatch from the current directory through the queue budget; a job
     that does not fit is listed for the reserve question (offer_reserve)."""
     b = _budget()
+    if b is not _NoBudget:
+        from mace.queue import trust
+        no = trust.refusal()
+        if no:
+            return b.Outcome("failed", message=no, returncode=1)
     if b is _NoBudget:
         from types import SimpleNamespace
         r = subprocess.run(argv, capture_output=True, text=True)
@@ -674,6 +713,10 @@ def generate_or_use_script(script_to_use, submit_name, data_folder, overwrite_sh
         elif existing_sh.exists() and not other:
             print(f"  Writing {existing_sh.name} again with the requested resources (MACE wrote it; unchanged since)")
 
+        why = _link_refusal(existing_sh)
+        if why:
+            print(f"  Error: {why}")
+            return None, False
         # Generate new script by running the submission script generator.
         # The generator only writes <name>.sh; actual submission happens in
         # main() (the trailing sbatch in the template is commented out).
@@ -688,6 +731,7 @@ def generate_or_use_script(script_to_use, submit_name, data_folder, overwrite_sh
             if scratch:
                 _add_scratch(existing_sh, scratch, script_to_use)
             _site().say_script_account(existing_sh)
+            _wrote_script(existing_sh)
             return existing_sh, True  # (script_path, was_generated)
         else:
             if result.returncode != 0 and result.stderr:
@@ -723,6 +767,19 @@ def submit_code_inputs(inputs, opts, backends=None):
         print(f"Error: {text}", file=sys.stderr)
         return 2
 
+    here = [Path(p).absolute() for p in inputs]
+    if not opts.nosubmit:
+        # before anything is written, recorded or submitted (a script written again with --walltime stays out of it)
+        try:
+            _may_go_out([sh for p in here for sh in [p.with_suffix(".sh")] if sh.exists() and not opts.overwrite_sh
+                         and not (opts.walltime and age.generated_unmodified(sh))], here)
+        except _NotSubmitted as exc:
+            return refuse(exc)
+        if opts.track and os.path.islink(opts.db_path):
+            from mace.queue import trust
+            trust.consent(opts.db_path)
+            if trust.linked_db(opts.db_path):
+                return refuse(trust.linked_db(opts.db_path))
     items, edited = [], {}
     for n, path in enumerate(inputs):
         inp = Path(path).absolute()
@@ -778,7 +835,9 @@ def submit_code_inputs(inputs, opts, backends=None):
 
     manager, host, known = None, socket.gethostname(), {}
     if opts.track:
+        from mace.queue import trust
         from mace.queue.manager import EnhancedCrystalQueueManager
+        trust.consent(opts.db_path)
         manager = EnhancedCrystalQueueManager(
             d12_dir=os.getcwd(), enable_tracking=True, organize_outputs=False,
             walltime_override=opts.walltime, db_path=str(opts.db_path))
@@ -870,6 +929,8 @@ def submit_code_inputs(inputs, opts, backends=None):
             if scratch and _scratch_refusal(sh, scratch):
                 return refuse(_scratch_refusal(sh, scratch)[len("Error: "):])
         else:
+            if _link_refusal(sh):
+                return refuse(_link_refusal(sh))
             try:
                 template = Path(backend.job_template("scf"))
             except NotImplementedError as exc:
@@ -909,6 +970,7 @@ def submit_code_inputs(inputs, opts, backends=None):
                 except ValueError:
                     return refuse(f"{sh.name} was written by a generator that predates --scratch ({template}); "
                                   f"nothing was submitted")
+            _wrote_script(sh)
             print(f"  Wrote {sh.name}")
         site.say_script_account(sh)       # its own account line, or the pending note
         if opts.nosubmit:
@@ -1162,10 +1224,18 @@ def _submit_main(delta):
     given = [o for o, on in (("-i", interactive_mode), ("--walltime", walltime_override),
                              ("node exclusion", exclude_string),
                              ("--no-scratch" if scratch == _local_run().NO_SCRATCH else "--scratch", scratch)) if on]
-    regenerate, conflicts = _reuse_conflicts(data_folder, [f.rsplit(".", 1)[0] for f in d12_files],
-                                             overwrite_sh, bool(given), kind=delta.kind,
-                                             walltime=walltime_override, exclude=exclude_string,
-                                             interactive=bool(interactive_mode))
+    decks = [os.path.join(data_folder, f) for f in d12_files]
+    try:
+        if not nosubmit_mode:
+            _may_go_out([], decks)
+        regenerate, conflicts = _reuse_conflicts(data_folder, [f.rsplit(".", 1)[0] for f in d12_files],
+                                                 overwrite_sh, bool(given), kind=delta.kind,
+                                                 walltime=walltime_override, exclude=exclude_string,
+                                                 interactive=bool(interactive_mode),
+                                                 allow=None if nosubmit_mode else lambda stay: _may_go_out(stay, []))
+    except _NotSubmitted as exc:
+        print(f"Error: {exc}")
+        return 1
     if conflicts:
         print(_conflict_message(conflicts, " / ".join(given)))
         return 1

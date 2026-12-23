@@ -554,7 +554,9 @@ def _structure(parsed: Dict[str, Any], deck: Path):
     numbers = list(atoms.numbers)
     try:
         import spglib
+        from mace.utils.spg import check_cell
         cell = (atoms.cell.array, atoms.get_scaled_positions(), atoms.numbers)
+        check_cell(*cell[:2])
         prim = spglib.find_primitive(cell, symprec=1e-3)
         ds = spglib.get_symmetry_dataset(prim or cell, symprec=1e-3)
         rots = getattr(ds, "rotations", None)
@@ -745,8 +747,10 @@ def cif_size(path, calc_type: Optional[str] = None, basis: Optional[str] = None,
     try:
         from ase.io import read
         import spglib
+        from mace.utils.spg import check_cell
         atoms = read(str(path))
         cell = (atoms.cell.array, atoms.get_scaled_positions(), atoms.numbers)
+        check_cell(*cell[:2])
         prim = spglib.find_primitive(cell, symprec=1e-3) or cell
         ds = spglib.get_symmetry_dataset(prim, symprec=1e-3)
         rots = getattr(ds, "rotations", None)

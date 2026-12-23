@@ -41,6 +41,11 @@ def read_parent_cell(out_path: Path):
         cell, conv = read_crystal(str(out_path))
     if conv is None:
         raise ValueError(f"{out_path}: phonopy could not read a geometry from this output")
+    from mace.utils.spg import check_cell
+    try:
+        check_cell(cell.cell, cell.scaled_positions)       # phonopy calls spglib itself
+    except ValueError as exc:
+        raise ValueError(f"{out_path}: {exc}") from None
     return cell, list(conv)
 
 

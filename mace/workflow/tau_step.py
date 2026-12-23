@@ -547,6 +547,7 @@ def fit_group(d: Path, manifest: Dict[str, Any], st: Dict[str, Any], opts: Dict[
     band = _property_file(mass_rows.get("BAND"), "BAND")
     dos = _property_file(mass_rows.get("DOSS"), "DOSS")
     reasons: Dict[Tuple[str, str], str] = {}
+    c_notes: Dict[Tuple[str, str], List[str]] = {}
     for ax in axes:
         series = [p for p in points if p.get("axis") == ax] + zero[:1]
         for car in ("electron", "hole"):
@@ -555,11 +556,13 @@ def fit_group(d: Path, manifest: Dict[str, Any], st: Dict[str, Any], opts: Dict[
                     raise strain.StrainError(f"too few strained runs finished along {ax} (the fit needs the "
                                              f"unstrained run and two strained ones)")
                 ft = strain.fit(series, car)
+                strain.check_c(ft)
+                c_notes[(car, ax)] = ft["C_warnings"]
                 m, md, msrc, am = resolve_masses(opts["m_star"], car, ax, ft["dimensionality"], band=band,
                                                  dos=dos)
                 srcs = {"E1": f"linear fit of the {'CBM' if car == 'electron' else 'VBM'} over "
                               f"{len(ft['strains'])} strained SP runs ({ax})",
-                        "C": "quadratic fit of the total energy over the same runs (clamped ions)", **msrc}
+                        "C": ft["C_source"], **msrc}
                 if opts["m_star"] != "auto":
                     srcs["m_star"] = "the TAU step's m_star"
                 res = dpt.estimate(ft["dimensionality"], m, ft["E1_eV"], ft["C"], opts["temperature"], None,
@@ -593,15 +596,41 @@ def fit_group(d: Path, manifest: Dict[str, Any], st: Dict[str, Any], opts: Dict[
     if not (TAU_RANGE_FS[0] <= tau <= TAU_RANGE_FS[1]):
         return _fallback_summary(material_id, wid, tau_type, opts, f"tau {tau:.4g} fs is outside "
                                  f"{TAU_RANGE_FS[0]:g}-{TAU_RANGE_FS[1]:g} fs", extra)
-    low = chosen["E1_r2"] < R2_LOW
-    if low:
+    why_low = []
+    if chosen["E1_r2"] < R2_LOW:
+        why_low.append(f"E1 R^2 {chosen['E1_r2']:.2f} < {R2_LOW}")
         extra["warnings"].append(f"low confidence: the band edge shifts non-linearly with strain (E1 R^2 "
                                  f"{chosen['E1_r2']:.2f} < {R2_LOW})")
+    # a C the fit warns about (numerical noise, mixed TOLINTEG, no parabola): the warning's first clause
+    why_low += [w.split(":")[0] for w in c_notes[(carrier, axis)]]
+    extra["warnings"] += c_notes[(carrier, axis)]
+    low = bool(why_low)
+    held = bool(opts["strict"] and low)
+    if low:
+        extra["low_confidence_reasons"] = why_low
+    if held:
+        noisy = any(w.startswith("C may be ") for w in c_notes[(carrier, axis)])
+        extra["to_go_on"] = (better_c(opts["strains"], manifest.get("dimensionality")) if noisy else "") + to_go_on(d, wid)
     used = float(f"{tau:.4g}")
     return {"version": 1, "material_id": material_id, "workflow_id": wid, "step": tau_type,
             "computed_fs": tau, "used_fs": used, "fallback": False, "reason": None, "low_confidence": low,
-            "strict": opts["strict"], "held": bool(opts["strict"] and low),
+            "strict": opts["strict"], "held": held,
             "fitted_at": datetime.now().isoformat(timespec="seconds"), **extra}
+
+
+def better_c(strains: Sequence[float], dim: Optional[int]) -> str:
+    """How to get a tau whose C is not lost in numerical noise. The group's runs are done: it takes a new workflow."""
+    larger = ("with larger strains in its TAU step (strains: -0.02, -0.01, 0.01, 0.02), or "
+              if max(abs(e) for e in strains) < 0.02 - 1e-9 else "")
+    own = "mace tau fit --c-from takes C from an ELASTCON run" if dim == 3 else "mace tau estimate --c takes your own C"
+    return (f"For a better C, start a new workflow {larger}without a TAU step and with your own tau as TRANSPORT's "
+            f"relaxation_time ({own}). ")
+
+
+def to_go_on(d: Path, workflow_id: Optional[str]) -> str:
+    """How to use a tau that strict holds back."""
+    return (f"To run TRANSPORT with it all the same: in {d}, set \"strict\": false in {MANIFEST} and delete {SUMMARY}, "
+            f"then mace workflow --process {workflow_id}")
 
 
 # ------------------------------------------------------------------ TRANSPORT
@@ -647,7 +676,12 @@ def line(summary: Dict[str, Any]) -> str:
         return f"RELAXTIM {summary['used_fs']:g} fs (fallback: {summary.get('reason')})"
     s = (f"RELAXTIM {summary['used_fs']:.4g} fs (deformation potential, {summary.get('carrier')}s, "
          f"{summary.get('axis')})")
-    return s + (", low confidence" if summary.get("low_confidence") else "")
+    if not summary.get("low_confidence"):
+        return s
+    s += ", low confidence"
+    if summary.get("held") and summary.get("to_go_on"):
+        s += f": {'; '.join(summary.get('low_confidence_reasons') or [])}. {summary['to_go_on']}"
+    return s
 
 
 # ------------------------------------------------------------------ sweep

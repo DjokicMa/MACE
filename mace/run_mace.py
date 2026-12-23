@@ -232,6 +232,7 @@ Workflow Templates:
     
     if args.interactive or args.execute or args.quick_start:
         from mace.workflow.executor import PlanInputMissing
+        from mace.utils.links import LinkInTheWay
         try:
             if args.interactive:
                 run_interactive_mode(args)
@@ -239,7 +240,7 @@ Workflow Templates:
                 run_execute_mode(args)
             else:
                 run_quick_start_mode(args)
-        except PlanInputMissing as e:
+        except (PlanInputMissing, LinkInTheWay) as e:
             print(f"mace workflow: {e}", file=sys.stderr)
             sys.exit(1)
     elif isinstance(args.status, str) or args.list or args.spec or args.pause or args.resume \
@@ -300,7 +301,7 @@ def run_execute_mode(args):
     print(f"Executing Workflow Plan: {plan_file}")
     print("=" * 60)
     
-    executor = WorkflowExecutor(args.work_dir, args.db_path)
+    executor = WorkflowExecutor.for_plan(plan_file, args.work_dir, args.db_path)
     if getattr(args, "array", False):
         executor.job_arrays_override = job_arrays_setting(args)
     # an input that did not start: named in the executor's closing line, and the status is 1

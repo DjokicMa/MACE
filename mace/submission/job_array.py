@@ -635,10 +635,13 @@ def submit_prepared(prepared: Sequence[PreparedArray],
     held, recorded and released through its own commands; a backend that cannot act
     here refuses before anything is submitted.
     """
-    from mace.queue import budget
+    from mace.queue import budget, trust
     backend, why = _backend()
     if backend is None:
         raise ArraySubmitError(why)
+    no = trust.refusal()
+    if no:
+        raise ArraySubmitError(no)
     if backend.name != "slurm":
         return _submit_prepared_other(prepared, record_rows, backend)
     overflow: List[ArrayMember] = []

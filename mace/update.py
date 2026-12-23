@@ -513,7 +513,7 @@ def requirements_step(git: Git, home: Path, old: str, new: str, files: Sequence[
             say(ENV_HINT.format(req=shlex.quote(str(home / files[0]))))
         return None
     say(f"Running: {cmd}")
-    r = runner(pip_argv(home, files, user=user))
+    r = runner(pip_argv(home.absolute(), files, user=user), cwd="/")     # not the folder at hand: its pip.py would run
     if r.returncode == 0:
         say("The requirements are installed.")
         return True

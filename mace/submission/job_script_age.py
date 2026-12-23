@@ -275,6 +275,15 @@ def generated_from_custom_copy(path, kind: str) -> bool:
     return sbatch_lines(Path(path).read_text(errors="replace")) != plain
 
 
+def lost_nothing_written_again(path) -> bool:
+    """A CRYSTAL job script MACE wrote, unchanged since, with the resources MACE gives the input now. The mark can be
+    forged, so such a script is written again, never submitted because of it (mace/queue/trust.py)."""
+    from pathlib import Path
+    path = Path(path)
+    kind = "scf" if path.with_suffix(".d12").exists() else "prop" if path.with_suffix(".d3").exists() else None
+    return bool(kind) and not path.is_symlink() and generated_unmodified(path) and not generated_from_custom_copy(path, kind)
+
+
 def set_in_place(path, walltime=None, exclude=None):
     """Set the walltime and/or node exclusion of an unchanged MACE script,
     keeping everything else (its cores and memory), and stamp it again.
@@ -319,11 +328,15 @@ def set_in_place(path, walltime=None, exclude=None):
             lines.insert(sb[-1] + 1, f"#SBATCH --exclude={exclude}")
     body = "\n".join(lines)
     raw = body.encode()
-    path.write_text(body + f"{MARKER_PREFIX}{posix_cksum(raw)} {len(raw)}\n")
+    from mace.queue import trust
+    from mace.utils import links
+    links.stop(path)
+    with trust.editing(path):
+        path.write_text(body + f"{MARKER_PREFIX}{posix_cksum(raw)} {len(raw)}\n")
 
 
 def reuse_conflicts(data_folder, names, overwrite_sh: bool, resources_given: bool,
-                    kind=None, walltime=None, exclude=None, interactive=False, out=print):
+                    kind=None, walltime=None, exclude=None, interactive=False, out=print, allow=None):
     """(names to regenerate, names whose script must not be replaced).
 
     An existing <name>.sh an older MACE wrote with its default resources is
@@ -333,7 +346,8 @@ def reuse_conflicts(data_folder, names, overwrite_sh: bool, resources_given: boo
     generator (a workflow plan's copy, -i): then only the walltime / node
     exclusion asked for is set in it, so its cores and memory are kept; one
     edited by hand is a conflict, since reusing it would silently ignore
-    the options."""
+    the options.
+    ``allow``: asked with the job scripts that stay, before any of them is changed (it ends the command to refuse)."""
     from pathlib import Path
     regen, conflicts, in_place = set(), [], []
     if overwrite_sh:
@@ -357,6 +371,17 @@ def reuse_conflicts(data_folder, names, overwrite_sh: bool, resources_given: boo
         else:
             conflicts.append(name)
     if not conflicts:
+        if allow is not None:
+            stay = {n: sh for n in names if n not in regen for sh in [Path(data_folder) / f"{n}.sh"] if sh.exists()}
+            try:
+                from mace.queue.trust import unwritten_scripts
+            except ImportError:          # pragma: no cover - run without the mace package
+                unwritten_scripts = lambda scripts: {}       # noqa: E731
+            for n, sh in list(stay.items()):        # one of a MACE before the list of scripts: no question for it
+                if any(unwritten_scripts([sh]).values()) and lost_nothing_written_again(sh):
+                    regen.add(n)
+                    del stay[n]
+            allow(list(stay.values()))
         for sh in in_place:
             set_in_place(sh, walltime, exclude)
             out(in_place_message(sh.stem, walltime, exclude))

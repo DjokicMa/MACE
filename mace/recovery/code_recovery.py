@@ -327,7 +327,9 @@ def resubmit(mgr, calc: Dict, new_input: Path, head: str, change: str) -> bool:
     cwd = os.getcwd()
     os.chdir(sh.parent)
     try:
-        outcome = crystal._budget_sbatch(['sbatch', sh.name])   # _note_submission() inside
+        from mace.queue import trust
+        with trust.acting_for(mgr.db_path):
+            outcome = crystal._budget_sbatch(['sbatch', sh.name])   # _note_submission() inside
     finally:
         os.chdir(cwd)
     if getattr(outcome, 'held', False):

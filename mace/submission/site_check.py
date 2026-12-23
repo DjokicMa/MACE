@@ -515,7 +515,7 @@ def _python_item(conf: site.Site, env: Dict[str, str]) -> Dict[str, str]:
         label = " ".join(conf.python)
     else:
         argv, label = [sys.executable, "-c", code], sys.executable
-    r = _run(argv, penv, timeout=60)
+    r = _run(argv, penv, cwd="/", timeout=60)   # not the folder at hand: its files would be imported first
     if r.returncode == 0:
         found = (r.stdout or "").splitlines()[-2:]
         where, numpy = found if len(found) == 2 else ("?", "")

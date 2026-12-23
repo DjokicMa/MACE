@@ -1693,6 +1693,12 @@ def _main(argv, started) -> int:
             from mace.workflow.spec import _a
             say(f"mace run: warning: {d.path.name} is {_a(d.calc_type)}, which rarely fits on a dev "
                 f"node; it is stopped at the timeout ({fmt_duration(opts.timeout)})", err=True)
+    from mace.queue import trust
+    why = trust.linked_outputs([d.path for d in decks], os.getcwd()) or next(
+        (trust.links.refusal(p) for d in decks for p in (d.dir / ".mace_local", d.log) if trust.links.refusal(p)), None)
+    if why:
+        say(f"mace run: {why.replace(' Nothing was submitted.', '')}", err=True)
+        return EXIT_REFUSED
     try:
         prepare_inputs(decks, write=not opts.dry_run)
     except Refusal as exc:
@@ -1735,8 +1741,12 @@ def _main(argv, started) -> int:
             # run itself is asked for)
             from mace.properties import reference
             reference.RULE = folder_rule
+        trust.consent("materials.db", out=lambda line: say(line, err=True))
+        why = trust.linked_db("materials.db")
+        if why:
+            say(f"mace run: not recorded: {why}", err=True)
         try:
-            tracker = Tracker(host)
+            tracker = None if why else Tracker(host)
         except Exception as exc:
             # the inputs run all the same; each is recorded when it ends if the database opens then (round 238)
             tracker = LateTracker(host, reason_of(exc))

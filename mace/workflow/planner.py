@@ -59,6 +59,7 @@ from mace.workflow.common.constants import (opt2d3_default_band_config, opt2d3_d
                                           opt2d3_default_doss_config, opt2d3_default_transport_config)
 from mace.workflow.common.constants import PROPERTIES_MEMORY, PROPERTIES_NTASKS
 from mace.workflow.common.constants import MODULE_STEP_TYPES
+from mace.utils.own_programs import own_program
 from mace.utils.piped_answers import read_answer, stop_if_answers_refused, stop_if_out_of_step, stop_if_step_stopped
 # The SLURM script and resource questions live in planner_resources.py (P4-F, 1.1.7); the old names stay importable here.
 from mace.workflow.planner_resources import (PlannerResourcesMixin, _account_label, _fallback_account,
@@ -385,7 +386,8 @@ def _plan_orderings(request: Any, plan: Dict[str, Any], ask: Callable[[str], str
     def planned(choice):
         return mag_wf.structures(rule=rule, studies=[], files=[Path(f) for f in plan["input_files"]["cif"]],
                                  listed=[], run_name=run_name, code=cfg.get("code") or DEFAULT_CODE,
-                                 first_type=seq[0], choice=choice, base_dir=Path(plan["input_directory"]))
+                                 first_type=seq[0], choice=choice, base_dir=Path(plan["input_directory"]),
+                                 kind=(plan.get("cif_conversion_config") or {}).get("dimensionality"))
     out = planned(None)
     if out.branched():
         if mag_wf.choice_available():
@@ -698,6 +700,12 @@ class WorkflowPlanner(PlannerResourcesMixin):
         self.outputs_dir = self.work_dir / "workflow_outputs"
         self.temp_dir = self.work_dir / "workflow_temp"
         self.scripts_dir = self.work_dir / "workflow_scripts"
+        from mace.queue import trust
+        from mace.utils import links
+        trust.planned(self.work_dir)
+        why = trust.linked_folders(self.work_dir, out=ui.info)
+        if why:
+            raise links.LinkInTheWay(why)
 
         for dir_path in [
             self.configs_dir,
@@ -1059,8 +1067,10 @@ class WorkflowPlanner(PlannerResourcesMixin):
 
     def save_cif_config(self, cif_config: Dict[str, Any]) -> Path:
         """Save the plan's CIF conversion settings (cif_conversion_config.json)."""
+        from mace.utils import links
         cif_config_file = self.configs_dir / "cif_conversion_config.json"
         stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
+        links.stop(cif_config_file)
         with open(cif_config_file, "w") as f:
             json.dump(cif_config, f, indent=2)
         return cif_config_file
@@ -2076,7 +2086,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
                 v = read_answer(prompt).strip()
                 if v and v.lower() != "auto":
                     ans[key] = v
-            ans["strict"] = yes_no_prompt("  Hold TRANSPORT when tau falls back or the fit is poor?", "no")
+            ans["strict"] = yes_no_prompt("  Hold TRANSPORT when tau falls back or is of low confidence?", "no")
             try:
                 opts = check_options(ans)
             except TauOptionError as e:
@@ -3986,14 +3996,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         # Copy required scripts
         self._copy_required_scripts_for_expert_mode()
         
-        # Find CRYSTALOptToD3.py
-        local_script = self.work_dir / "CRYSTALOptToD3.py"
-        if local_script.exists():
-            script_path = local_script
-        else:
-            script_path = (
-                Path(__file__).parent.parent.parent / "Crystal_d3" / "CRYSTALOptToD3.py"
-            )
+        script_path = own_program("CRYSTALOptToD3.py", self.work_dir)
             
         if not script_path.exists():
             ui.err("    Error: CRYSTALOptToD3.py not found")
@@ -4108,14 +4111,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         # Config file
         base_config_file = temp_dir / f"{calc_type.lower()}_base_config.json"
         
-        # Find CRYSTALOptToD3.py
-        local_script = self.work_dir / "CRYSTALOptToD3.py"
-        if local_script.exists():
-            script_path = local_script
-        else:
-            script_path = (
-                Path(__file__).parent.parent.parent / "Crystal_d3" / "CRYSTALOptToD3.py"
-            )
+        script_path = own_program("CRYSTALOptToD3.py", self.work_dir)
             
         # Strip any instance numbers for CRYSTALOptToD3.py compatibility
         base_calc_type = re.sub(r'\d+$', '', calc_type)
@@ -4156,14 +4152,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         self, calc_type: str, step_num: Optional[int] = None, real_out_path: Optional[Path] = None
     ) -> Optional[Dict[str, Any]]:
         """Run CRYSTALOptToD3.py interactively for expert D3 configuration"""
-        # Find CRYSTALOptToD3.py
-        local_script = self.work_dir / "CRYSTALOptToD3.py"
-        if local_script.exists():
-            script_path = local_script
-        else:
-            script_path = (
-                Path(__file__).parent.parent.parent / "Crystal_d3" / "CRYSTALOptToD3.py"
-            )
+        script_path = own_program("CRYSTALOptToD3.py", self.work_dir)
 
         if not script_path.exists():
             ui.err(f"      Error: CRYSTALOptToD3.py not found")
@@ -4402,14 +4391,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         # Config file
         base_config_file = temp_dir / f"{calc_type.lower()}_base_config.json"
 
-        # Find CRYSTALOptToD12.py
-        local_script = self.work_dir / "CRYSTALOptToD12.py"
-        if local_script.exists():
-            script_path = local_script
-        else:
-            script_path = (
-                Path(__file__).parent.parent.parent / "Crystal_d12" / "CRYSTALOptToD12.py"
-            )
+        script_path = own_program("CRYSTALOptToD12.py", self.work_dir)
 
         # Strip any instance numbers for CRYSTALOptToD12.py compatibility
         # Handle up to 99 instances (OPT, OPT2, OPT3, ..., OPT99)
@@ -4483,14 +4465,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         # Copy required scripts
         self._copy_required_scripts_for_expert_mode()
 
-        # Find CRYSTALOptToD12.py
-        local_script = self.work_dir / "CRYSTALOptToD12.py"
-        if local_script.exists():
-            script_path = local_script
-        else:
-            script_path = (
-                Path(__file__).parent.parent.parent / "Crystal_d12" / "CRYSTALOptToD12.py"
-            )
+        script_path = own_program("CRYSTALOptToD12.py", self.work_dir)
 
         if not script_path.exists():
             ui.err("    Error: CRYSTALOptToD12.py not found")
@@ -4584,14 +4559,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         self, calc_type: str, real_d12_path: Optional[Path] = None
     ) -> Optional[Dict[str, Any]]:
         """Run CRYSTALOptToD12.py interactively for expert configuration"""
-        # Find CRYSTALOptToD12.py
-        local_script = self.work_dir / "CRYSTALOptToD12.py"
-        if local_script.exists():
-            script_path = local_script
-        else:
-            script_path = (
-                Path(__file__).parent.parent.parent / "Crystal_d12" / "CRYSTALOptToD12.py"
-            )
+        script_path = own_program("CRYSTALOptToD12.py", self.work_dir)
 
         if not script_path.exists():
             ui.err(f"      Error: CRYSTALOptToD12.py not found")
@@ -5183,6 +5151,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
         queue_config: Dict[str, Any],
     ):
         """Create a customized version of a SLURM script"""
+        from mace.utils import links
 
         source_script = bin_dir / script_config["source_script"]
         target_script = scripts_dir / script_config["step_specific_name"]
@@ -5202,6 +5171,7 @@ class WorkflowPlanner(PlannerResourcesMixin):
 
         # Write customized script
         stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
+        links.stop(target_script)
         with open(target_script, "w") as f:
             f.write(modified_content)
 
@@ -5395,6 +5365,8 @@ class WorkflowPlanner(PlannerResourcesMixin):
         stop_if_answers_refused()      # a refused piped answer: no plan file (Rule B)
         with open(plan_file, "w") as f:
             json.dump(workflow_plan, f, indent=2, default=str)
+        from mace.queue import trust
+        trust.wrote([plan_file], self.work_dir)
 
         ui.ok(f"\nWorkflow plan saved to: {plan_file}")
         ui.info(f"\nConfiguration locations:")

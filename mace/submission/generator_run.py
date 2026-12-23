@@ -28,7 +28,9 @@ def run_script_generator(script_path, job_name: str, cwd,
     looks at its own directory sees the same one), and the copy is removed
     afterwards. ``<cwd>/<job_name>.sh`` then holds the generated batch file.
     """
+    from mace.utils import links
     cwd = Path(cwd)
+    links.stop(cwd / f"{job_name}.sh")
     content = Path(script_path).read_text()
     fd, tmp_name = tempfile.mkstemp(prefix=f".{job_name}.", suffix=".generator.sh",
                                     dir=str(cwd))

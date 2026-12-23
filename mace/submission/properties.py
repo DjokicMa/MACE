@@ -19,7 +19,8 @@ _SHARED = ("_budget", "_NoBudget", "_budget_sbatch", "_note_submission", "get_de
            "_site", "_site_account", "_site_check", "_site_hint", "_site_resources", "_memory_label",
            "_max_cores", "get_safe_integer_input", "prompt_node_exclusion", "_temp_generator",
            "remove_custom_slurm_script", "_job_name_helpers", "_refuse_unusable_name", "_reuse_conflicts",
-           "_conflict_message", "_remove_custom_scripts", "check_existing_sh_file", "_finish", "_HINTS_SAID")
+           "_conflict_message", "_link_refusal", "_wrote_script", "_remove_custom_scripts", "check_existing_sh_file",
+           "_finish", "_HINTS_SAID")
 try:
     from mace.submission import crystal as _crystal
 except ImportError:          # run as a bare script from mace/submission/
@@ -386,6 +387,10 @@ def generate_or_use_script(script_to_use, submit_name, data_folder, overwrite_sh
         elif existing_sh.exists() and not other:
             print(f"  Writing {existing_sh.name} again with the requested resources (MACE wrote it; unchanged since)")
 
+        why = _link_refusal(existing_sh)
+        if why:
+            print(f"  Error: {why}")
+            return None, False
         # Generate new script by running the submission script generator.
         # The generator only writes <name>.sh; actual submission happens in
         # main() (the trailing sbatch in the template is commented out).
@@ -400,6 +405,7 @@ def generate_or_use_script(script_to_use, submit_name, data_folder, overwrite_sh
             if scratch:
                 _crystal._add_scratch(existing_sh, scratch, script_to_use)
             _site().say_script_account(existing_sh)
+            _wrote_script(existing_sh)
             return existing_sh, True  # (script_path, was_generated)
         else:
             if result.returncode != 0 and result.stderr:

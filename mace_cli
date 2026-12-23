@@ -2206,6 +2206,7 @@ Examples:
     'queue': """
 Usage: mace queue drain [--dry-run] [--json] [--db DB] [--quiet]
        mace queue status [--json]
+       mace queue trust [DIR] [--list | --remove] [--json]
 
 MACE keeps at most a budget of your jobs queued (running + pending, every
 array task counted, all workflows and manual submissions together):
@@ -2235,6 +2236,14 @@ later ([queue] sentinel = false turns it off).
   status       The budget, your queued jobs, held work by reason, the
                sentinel, and how many registered databases it leaves to other
                MACE installs
+  trust        Let MACE continue the jobs of DIR's databases by itself (this
+               folder's without DIR): submit held jobs, submit failed ones
+               again, run the next workflow steps with the scripts there.
+               Databases your own MACE makes are trusted databases already;
+               one that came with a folder, or lies in a moved or copied
+               one, is not.
+    --list     Show your list of trusted databases
+    --remove   Take DIR's off it
 
 site.toml [queue] keys: reserve (default 100, a tenth of a smaller limit),
 budget (absolute, overrides limit - reserve), limit (when SLURM does not say),
@@ -3445,14 +3454,14 @@ def _main():
         and, when something is held, run one (it also starts the mace-drain
         sentinel when no MACE job is queued)."""
         try:
-            from mace.queue import budget
+            from mace.queue import budget, trust
             plan_cap = None
             budget.register(manager.db_path, workflow_id, plan_cap)
             if held:
                 cfg = budget.resolve(quiet=True)
-                ui.info(f"Held {held} ({cfg.describe()}); they start as slots free up "
-                        f"(mace queue status shows them)")
-                budget.drain(dbs=[manager.db_path], out=ui.info, quiet=True)
+                ui.info(f"Held {held} ({cfg.describe()})" + ("; they start as slots free up (mace queue status shows them)"
+                                                             if trust.trusted(manager.db_path) else ""))
+                budget.drain(dbs=[manager.db_path], out=ui.info, quiet=True)       # (names a database it leaves alone)
         except Exception as e:
             ui.warn(f"Queue drain skipped: {e}")
 
@@ -3924,6 +3933,17 @@ def _main():
                                          ("--array", array_mode)) if on]
                 ui.err(conflict_message(conflicts, " / ".join(given)))
                 sys.exit(1)
+            # whatever stops the command stops it here, before anything is written, recorded or submitted: the same
+            # command works once the user allowed the folder
+            from mace.queue import trust
+            why = (None if progress or progress_plan else trust.linked_outputs(selected, os.getcwd())) or \
+                trust.scripts_problem(reuse_scripts.values(), os.getcwd(), out=ui.info)
+            if not why and not progress and not progress_plan and os.path.islink('materials.db'):
+                trust.consent('materials.db', out=ui.info)
+                why = trust.linked_db('materials.db')
+            if why:
+                ui.err(f"Error: {why}")
+                sys.exit(1)
             for sh in in_place:
                 set_in_place(sh, walltime=walltime)
                 ui.info(in_place_message(sh.stem, walltime=walltime))
@@ -3963,6 +3983,7 @@ def _main():
                         ui.err(f"Error: {e}")
                         sys.exit(2)
                     custom_generators['submitcrystal23' if kind == 'scf' else 'submit_prop'] = custom
+                    trust.wrote([custom])
 
             # --progress: write a real workflow plan for these decks BEFORE
             # submitting, then stamp each submission with its workflow id so
@@ -3984,6 +4005,17 @@ def _main():
                         [Path(f) for f in selected], sequence,
                         lambda p: deck_calc_type(p, "prop" if p.suffix.lower() == ".d3" else "scf"),
                         what=f"the plan of {workflow_id}")
+                    if why:
+                        raise ValueError(why)
+                    # a plan that came with the folder, and its templates: before anything is recorded, or the plan
+                    # would count as launched once the user has allowed it
+                    from mace.workflow.manual_progress import own_step_scripts
+                    root = Path(base_dir).resolve()
+                    why = trust.plan_problem(plan_file, root, root / "materials.db", out=ui.info)
+                    if not why and not trust.own_workflow_folder(root):
+                        why = next((trust.plan_refusal(t, root / "materials.db")
+                                    for t in own_step_scripts(progress_plan_data, root).values()
+                                    if not trust.written_here(t)), None)
                     if why:
                         raise ValueError(why)
                 except ValueError as e:
@@ -4029,6 +4061,9 @@ def _main():
                                                isolation_mode='isolated')
                 progress_ctx.activate()
                 manager_db = str(progress_ctx.get_database_path())
+            trust.consent(manager_db, out=ui.info)
+            if workflow_id:
+                trust.started(manager_db, workflow_id)
             manager = EnhancedCrystalQueueManager(
                 d12_dir=base_dir, enable_tracking=True, organize_outputs=False,
                 walltime_override=walltime, db_path=manager_db)
@@ -4088,17 +4123,19 @@ def _main():
             ui.info(f"\nTracking enabled: recording {len(selected)} calculation(s) in "
                     f"{manager_db}" + (" (in the workflow's step folders)" if workflow_id else " (in-place)"))
             submitted = 0
+            starts = " (they start as queue slots free up)" if trust.trusted(manager.db_path) else ""
 
             if array_mode:
                 # Job arrays: the same rows and job scripts as below, submitted
                 # as one array per resource request (mace/submission/job_array.py).
-                results = manager.submit_calculations_as_arrays(
-                    [Path(f) for f in selected], max_running=max_running,
-                    stamp=stamp_workflow if workflow_id else None, folders=first_folders)
+                with trust.user_asked():
+                    results = manager.submit_calculations_as_arrays(
+                        [Path(f) for f in selected], max_running=max_running,
+                        stamp=stamp_workflow if workflow_id else None, folders=first_folders)
                 submitted = sum(1 for _, job_id in results if job_id)
                 held = _held_rows(manager, [c for c, j in results if c and not j])
                 ui.ok(f"\nSubmitted {submitted}/{len(selected)} tracked calculation(s)"
-                      + (f", held {held} (they start as queue slots free up)" if held else ""))
+                      + (f", held {held}{starts}" if held else ""))
                 tracked_ids = [job_id for _, job_id in results if job_id]
                 if tracked_ids:
                     ui.info(f"Job ID(s): {', '.join(str(j) for j in tracked_ids)}")
@@ -4121,9 +4158,10 @@ def _main():
                     # the workflow settings go into the row before it is
                     # submitted: the queue budget reads the workflow's max_jobs
                     mid, folder = first_folders.get(str(f), (None, None))
-                    calc_id = manager.submit_calculation(Path(f), material_id=mid, work_dir=folder,
-                                                         job_script_override=reuse,
-                                                         stamp=stamp_workflow if workflow_id else None)
+                    with trust.user_asked():
+                        calc_id = manager.submit_calculation(Path(f), material_id=mid, work_dir=folder,
+                                                             job_script_override=reuse,
+                                                             stamp=stamp_workflow if workflow_id else None)
                     from mace.queue import budget as _budget
                     _o = _budget.last_outcome()
                     if calc_id:
@@ -4143,7 +4181,7 @@ def _main():
             for msg in sorted(slurm_said):
                 ui.warn(f"  SLURM refused a job at your submit limit; the rest are held: {msg}")
             ui.ok(f"\nSubmitted {submitted}/{len(selected)} tracked calculation(s)"
-                  + (f", held {len(held_ids)} (they start as queue slots free up)" if held_ids else ""))
+                  + (f", held {len(held_ids)}{starts}" if held_ids else ""))
             # Single copy-pasteable job-id line for follow-up squeue/scancel, at
             # parity with the non-tracking submit path (the per-file ids were only
             # printed scattered across the manager's own output).
@@ -4396,6 +4434,10 @@ def _main():
                 for other, count in sorted(status_dist.items()):
                     if other not in shown and count:
                         ui.info(f"  {str(other).capitalize()}: {count}")
+
+            from mace.queue import trust
+            if not trust.trusted(db.db_path):
+                ui.info(trust.line(db.db_path))
 
             if detailed and not summary:
                 # Show calculation types
@@ -4694,13 +4736,13 @@ def _main():
             # Call the main function
             queue_main()
     
-    elif args.command == 'queue' and command_args('queue')[:1] and command_args('queue')[0] in ('drain', 'status'):
+    elif args.command == 'queue' and command_args('queue')[:1] and command_args('queue')[0] in ('drain', 'status', 'trust'):
         # the user-wide queue budget: release held jobs, or show the budget
         from mace.queue.budget import main as budget_main
         sys.exit(budget_main(command_args('queue')))
 
     elif args.command == 'queue':
-        # Only drain and status. 1.1.5's alias of `mace manager` is gone: a
+        # Only drain, status and trust. 1.1.5's alias of `mace manager` is gone: a
         # bare `mace queue` ran the manager's full cycle, which submits the
         # decks under the current folder and creates materials.db there.
         rest = command_args('queue')

@@ -36,6 +36,8 @@ OPTIONAL_CALC_TYPES = {k.name for k in _core_kinds(domains={"electronic"}) if k.
 
 # Import MACE components
 from mace.database.materials import MaterialDatabase, create_material_id_from_file, extract_formula_from_d12
+from mace.queue import trust
+from mace.utils import links
 from mace.queue.slurm_ids import note_submission as _note_submission
 from mace.database.materials_contextual import ContextualMaterialDatabase
 from mace.workflow.context import get_current_context, new_workflow_id
@@ -46,6 +48,7 @@ from mace.workflow.common.constants import D3_CALC_TYPES, MODULE_STEP_TYPES
 from mace.workflow import tau_step
 # a TAU step inside a sampled-frame branch is refused by the plan check and here with one text
 from mace.workflow.spec import BRANCH_TAU_NOT_RUN
+from mace.utils.own_programs import own_program
 from mace.utils.settings_extractor import extract_input_settings
 from mace.workflow.plan_functionals import (normalize_plan_functionals,
                                             normalize_step_functionals)
@@ -664,39 +667,11 @@ class WorkflowEngine:
     
     
     def get_script_paths(self) -> Dict[str, Path]:
-        """Get paths to all the CRYSTAL workflow scripts."""
-        current_dir = Path.cwd()
-        # Get the reorganization directory (parent of mace)
-        base_path = Path(__file__).parent.parent.parent
-        
-        # Check for local copies first (in current working directory)
-        scripts = {
-            'crystal_to_d12': "CRYSTALOptToD12.py",
-            'newcif_to_d12': "NewCifToD12.py",
-            'crystal_to_d3': "CRYSTALOptToD3.py",
-            'd3_interactive': "d3_interactive.py",
-            'd3_config': "d3_config.py",
-            # Legacy scripts removed - use CRYSTALOptToD3.py instead
-            # 'alldos': "alldos.py",  # Deprecated - use CRYSTALOptToD3.py
-            # 'create_band': "create_band_d3.py",  # Deprecated - use CRYSTALOptToD3.py
-            'd12creation': "d12creation.py"
-        }
-        
-        script_paths = {}
-        
-        for key, script_name in scripts.items():
-            # First check local working directory
-            local_path = current_dir / script_name
-            if local_path.exists():
-                script_paths[key] = local_path
-            else:
-                # Fall back to repository location
-                if key in ['crystal_to_d12', 'newcif_to_d12', 'd12creation']:
-                    script_paths[key] = base_path / "Crystal_d12" / script_name
-                elif key in ['crystal_to_d3', 'd3_interactive', 'd3_config']:
-                    script_paths[key] = base_path / "Crystal_d3" / script_name
-        
-        return script_paths
+        """Paths of this install's CRYSTAL converters."""
+        return {key: own_program(name, Path.cwd()) for key, name in {
+            'crystal_to_d12': "CRYSTALOptToD12.py", 'newcif_to_d12': "NewCifToD12.py",
+            'crystal_to_d3': "CRYSTALOptToD3.py", 'd3_interactive': "d3_interactive.py",
+            'd3_config': "d3_config.py", 'd12creation': "d12creation.py"}.items()}
     
     def _create_slurm_script_for_calculation(self, calc_dir: Path, material_name: str, 
                                            calc_type: str, step_num: int, workflow_id: str) -> Path:
@@ -885,6 +860,8 @@ class WorkflowEngine:
                 template_script = base_dir / "submit_prop.sh"
 
         if template_script.exists():
+            if not trust.may_run(template_script, getattr(self.db, 'db_path', '')):
+                raise PermissionError(f"{template_script.name} is not a job script template of this user's MACE")
             # Read template content
             with open(template_script, 'r') as f:
                 template_content = f.read()
@@ -929,8 +906,10 @@ class WorkflowEngine:
         
         # Write script
         try:
+            links.stop(script_path)
             with open(script_path, 'w') as f:
                 f.write(customized_content)
+            trust.wrote([script_path])
             
             # Make executable
             script_path.chmod(0o755)
@@ -993,6 +972,8 @@ class WorkflowEngine:
             if predates_scratch_guard(content):
                 return None
             backup = template_script.with_name(template_script.name + ".pre-1.1.3")
+            links.stop(backup)
+            links.stop(template_script)
             if not backup.exists():
                 backup.write_text(old_content)
             template_script.write_text(content)
@@ -1035,6 +1016,7 @@ class WorkflowEngine:
             print(f"  Generator not run: {e}")
             return None
         try:
+            links.stop(calc_dir / f"{material_name}.sh")
             result = subprocess.run(["bash", str(generator), material_name, "100"],
                                     cwd=str(calc_dir), capture_output=True, text=True)
         finally:
@@ -1153,65 +1135,10 @@ export MACE_ISOLATION_MODE="isolated"'''
         if ("# ADDED: Auto-submit new jobs when this one completes" in customized
                 and "mace/queue/manager.py" not in customized):
             # Replace the existing queue manager logic with enhanced path resolution
-            queue_manager_logic = '''
-# ADDED: Auto-submit new jobs when this one completes
-# Check multiple possible locations for queue managers
-cd $DIR
-
-# First check if MACE_HOME is set and use it
-if [ ! -z "$MACE_HOME" ]; then
-    if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
-        QUEUE_MANAGER="$MACE_HOME/mace/queue/manager.py"
-    elif [ -f "$MACE_HOME/enhanced_queue_manager.py" ]; then
-        QUEUE_MANAGER="$MACE_HOME/enhanced_queue_manager.py"
-    fi
-else
-    # MACE_HOME not set, try to find in PATH or relative locations
-    # Try using which to find mace_cli (which we know works)
-    MACE_CLI=$(which mace_cli 2>/dev/null)
-    if [ ! -z "$MACE_CLI" ]; then
-        # Found mace_cli, derive MACE_HOME from it
-        MACE_HOME=$(dirname "$MACE_CLI")
-        if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
-            QUEUE_MANAGER="$MACE_HOME/mace/queue/manager.py"
-        fi
-    fi
-fi
-
-# If still not found, check standard relative locations
-if [ -z "$QUEUE_MANAGER" ]; then
-    if [ -f $DIR/mace/queue/manager.py ]; then
-        QUEUE_MANAGER="$DIR/mace/queue/manager.py"
-    elif [ -f $DIR/../../../../mace/queue/manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../mace/queue/manager.py"
-    elif [ -f $DIR/../../../../../mace/queue/manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../../mace/queue/manager.py"
-    elif [ -f $DIR/enhanced_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/enhanced_queue_manager.py"
-    elif [ -f $DIR/../../../../enhanced_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../enhanced_queue_manager.py"
-    elif [ -f $DIR/crystal_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/crystal_queue_manager.py"
-    elif [ -f $DIR/../../../../crystal_queue_manager.py ]; then
-        QUEUE_MANAGER="$DIR/../../../../crystal_queue_manager.py"
-    fi
-fi
-
-if [ ! -z "$QUEUE_MANAGER" ]; then
-    echo "Found queue manager at: $QUEUE_MANAGER"
-    # Use the workflow context database if available
-    if [ ! -z "$MACE_CONTEXT_DIR" ] && [ -f "$MACE_CONTEXT_DIR/materials.db" ]; then
-        echo "Using workflow context database: $MACE_CONTEXT_DIR/materials.db"
-        python "$QUEUE_MANAGER" --max-jobs 250 --reserve 30 --max-submit 5 --callback-mode completion --max-recovery-attempts 3 --db-path "$MACE_CONTEXT_DIR/materials.db"
-    else
-        python "$QUEUE_MANAGER" --max-jobs 250 --reserve 30 --max-submit 5 --callback-mode completion --max-recovery-attempts 3
-    fi
-else
-    echo "Warning: Queue manager not found. Checked:"
-    echo "  - \\$MACE_HOME/mace/queue/manager.py"
-    echo "  - Various relative paths from $DIR"
-    echo "  Workflow progression may not continue automatically"
-fi'''
+            from mace.submission.site import SUBMISSION_DIR, prelude_blocks
+            queue_manager_logic = "\n".join([
+                "", "# ADDED: Auto-submit new jobs when this one completes", 'cd "$DIR"',
+                *prelude_blocks((SUBMISSION_DIR / "prelude.sh").read_text())["CALLBACK"]])
             
             # Replace the entire queue manager section
             import re
@@ -1221,7 +1148,7 @@ fi'''
             if re.search(pattern, customized, re.DOTALL):
                 customized = re.sub(
                     pattern,
-                    queue_manager_logic.strip(),
+                    lambda _m: queue_manager_logic.strip(),
                     customized,
                     flags=re.DOTALL
                 )
@@ -1336,6 +1263,8 @@ fi'''
             if is_script_generator(script_content):
                 # A script generator: it writes <job_name>.sh, which is this
                 # very file, so it runs from a separate copy.
+                if not trust.may_run(script_path, getattr(self.db, 'db_path', '')):
+                    return None
                 print(f"  Running script generator locally: {script_filename} with job name: {job_name}")
                 here = os.getcwd()
                 result = budget.run_generator(
@@ -2072,7 +2001,7 @@ fi'''
                       f"({tau_step.tau_before(tau_seq, target_calc_type)})")
                 return None
             if gate == "held":
-                print(f"  {target_calc_type} is held: {tau_step.line(tau_summary)} and the TAU step is strict")
+                print(f"  {target_calc_type} is held, the TAU step is strict: {tau_step.line(tau_summary)}")
                 return None
         
         # Find the most recent calculation with a wavefunction
@@ -2097,8 +2026,8 @@ fi'''
         # from in MACE_WORKFLOW_FERMI_PARENTS.
         fermi_wid = self._workflow_id_of(source_calc)
         rows_of = getattr(self.db, 'get_calculations_by_status', None)    # a stand-in database may lack it
-        from mace.core.screen_rows import runs                              # runs, not machine-learned pre-screens
-        done = [c for c in runs(rows_of(material_id=material_id) if rows_of else [])
+        from mace.core.displaced_rows import steps      # no machine-learned pre-screen, no displaced supercell
+        done = [c for c in steps(rows_of(material_id=material_id) if rows_of else [])
                 if c.get('status') == 'completed' and c.get('output_file')
                 and self._workflow_id_of(c) == fermi_wid and Path(c['output_file']).is_file()
                 and os.path.abspath(c['output_file']) != os.path.abspath(str(wf_output_file)) and self._in_branch(c)]
@@ -2775,6 +2704,7 @@ fi'''
         code is its step's code (CRYSTAL for every step of a plan without ``plan_version``), and in a database
         other workflows share, a row stamped with another workflow's id is not this workflow's. In a shared
         database a tracked QE SP row used to stand in for a planned CRYSTAL SP, and BAND and DOSS started from it."""
+        from mace.core.displaced_rows import is_sample
         from mace.core.run import DEFAULT_CODE, code_of
         if rows is None:
             rows = self.db.get_calculations_by_status(material_id=material_id)
@@ -2787,6 +2717,8 @@ fi'''
                 continue
             if self._row_settings(row).get('run_mode') == 'recorded':
                 # a run a folder build recorded (populate_completed_jobs.RECORDED): never a plan step's row
+                continue
+            if is_sample(row):          # a displaced supercell of a phonon calculation: not the material's SP
                 continue
             if shared:
                 other = self._row_settings(row).get('workflow_id')
@@ -3546,6 +3478,13 @@ fi'''
         """The next workflow step(s) for a material after ``completed_calc_id`` (``_execute_workflow_step``), then the
         magnetic ordering of the completed run carried to the rows made from it (``_carry_orderings``): on every
         pass that reaches the row, so a pass killed in between is repaired by the next one. The new calc ids."""
+        calc = self.db.get_calculation(completed_calc_id) or {}
+        try:
+            wid = json.loads(calc.get('settings_json') or '{}').get('workflow_id')
+        except (json.JSONDecodeError, TypeError, AttributeError):
+            wid = None
+        if not trust.may_continue(getattr(self.db, 'db_path', ''), wid or os.environ.get('MACE_WORKFLOW_ID')):
+            return []
         made = self._execute_workflow_step(material_id, completed_calc_id)
         self._carry_orderings(self.db.get_calculation(completed_calc_id))
         return made
@@ -3670,6 +3609,12 @@ fi'''
         
         
         planned_sequence = self.get_workflow_sequence(workflow_id) if workflow_id else None
+
+        from mace.core.displaced_rows import is_sample
+        if is_sample(completed_calc):
+            print(f"{calc_type} {completed_calc_id} is a displaced supercell of a phonon calculation: "
+                  f"no workflow step follows it.")
+            return new_calc_ids
 
         # No plan -> no progression. A hand-submitted calculation reaches this
         # method through the same completion callback a workflow uses, and the
@@ -5389,9 +5334,9 @@ fi'''
         if not material:
             return {"error": f"Material {material_id} not found"}
             
-        # Get all calculations for this material (its runs, not its machine-learned pre-screens)
-        from mace.core.screen_rows import runs
-        calculations = runs(self.db.get_calculations_by_status(material_id=material_id))
+        # Get all calculations for this material (its runs, not its machine-learned pre-screens or displaced cells)
+        from mace.core.displaced_rows import steps
+        calculations = steps(self.db.get_calculations_by_status(material_id=material_id))
         
         # Organize by calculation type and status
         workflow_status = {
@@ -5474,13 +5419,16 @@ fi'''
         if not context_dir.name.startswith(prefix) or not db_file.is_file():
             return None                 # shared mode: nothing to archive
         workflow_id = context_dir.name[len(prefix):]
+        if not trust.trusted(db_file, workflow_id):
+            return None                 # its plan is not this user's: nothing is moved or deleted
         plan = self._load_workflow_plan(workflow_id) or {}
         action = plan.get('post_completion_action', 'keep')
         isolation_mode = plan.get('isolation_mode', 'isolated')
         if action not in ('archive', 'export_and_delete') or isolation_mode == 'shared':
             return None
 
-        # a machine-learned pre-screen is never progressed, so it is not waited for
+        # a machine-learned pre-screen or a displaced supercell is never progressed, so it is not waited for
+        from mace.core.displaced_rows import is_sample
         from mace.core.screen_rows import runs
         calcs = runs(MaterialDatabase(str(db_file)).get_calculations_by_status())
         if not calcs:
@@ -5488,7 +5436,7 @@ fi'''
         for calc in calcs:
             if calc.get('status') not in self.FINISHED_STATUSES:
                 return None
-            if calc.get('status') == 'completed':
+            if calc.get('status') == 'completed' and not is_sample(calc):
                 try:
                     settings = json.loads(calc.get('settings_json') or '{}')
                 except (json.JSONDecodeError, TypeError):
@@ -5563,12 +5511,15 @@ fi'''
         Returns:
             Number of new workflow steps initiated
         """
+        if not trust.may_continue(self.db.db_path):
+            return 0
         # Get recently completed calculations that haven't been processed,
         # oldest first: the material that finished first gets its next step
         # first (the next steps are held and drained in that order)
-        # (a machine-learned pre-screen is no step of a workflow: never progressed, never stamped)
-        from mace.core.screen_rows import runs
-        completed_calcs = sorted(runs(self.db.get_calculations_by_status('completed')),
+        # (a machine-learned pre-screen or a displaced supercell is no step of a workflow: never progressed, never
+        # stamped)
+        from mace.core.displaced_rows import steps
+        completed_calcs = sorted(steps(self.db.get_calculations_by_status('completed')),
                                  key=lambda c: (c.get('completed_at') or c.get('created_at') or '',
                                                 c.get('created_at') or ''))
         own_db = bool(workflow_id) and self._is_own_database(workflow_id)
@@ -5594,6 +5545,8 @@ fi'''
             held_id = settings.get('workflow_id') or os.environ.get('MACE_WORKFLOW_ID')
             if workflow_id and held_id and held_id != workflow_id:
                 continue
+            if held_id and not trust.may_continue(self.db.db_path, held_id):
+                continue        # a workflow this user did not start: left unprocessed
             # A shared database (the folder's materials.db) holds other runs
             # too: only rows stamped with this workflow's id are its own.
             if workflow_id and not settings.get('workflow_id') and not own_db:
@@ -5747,6 +5700,8 @@ def main():
                     print(ui.wrap(f"  - {failed['calc_id']} ({failed['calc_type']}): {failed['error_type']}"))
 
     elif args.action == 'process':
+        if not trust.consent(workflow_engine.db.db_path, out=lambda line: print(line, file=sys.stderr)):
+            sys.exit(2)
         print("Processing completed calculations...")
         # run by hand: also continues plans whose auto_progression is off
         workflow_engine.manual_progression = True
@@ -5762,7 +5717,7 @@ def print_workflow_summary(workflow_engine: WorkflowEngine) -> None:
     """`mace engine --action workflow` and `mace engine` alone: one line per material."""
     import contextlib
     import io
-    from mace.core.screen_rows import runs
+    from mace.core.displaced_rows import steps
     from mace.utils import ui
     all_materials = workflow_engine.db.get_all_materials()
     n = len(all_materials)
@@ -5771,7 +5726,7 @@ def print_workflow_summary(workflow_engine: WorkflowEngine) -> None:
     for material in all_materials:
         material_id = material['material_id']
         status = workflow_engine.get_workflow_status(material_id)
-        calcs = runs(workflow_engine.db.get_calculations_by_status(material_id=material_id))
+        calcs = steps(workflow_engine.db.get_calculations_by_status(material_id=material_id))
         finished = {c['calc_type'] for c in calcs if c['status'] == 'completed'}
         # the plan of the material's newest row that names a workflow (its inserted steps included)
         sequence = None

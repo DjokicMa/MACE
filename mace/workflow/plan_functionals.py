@@ -7,7 +7,7 @@ names did no harm; since 1.1.2 the engine writes them into the deck, and
 CRYSTAL23 rejects them. This module turns a legacy spelling into the CRYSTAL23
 keyword, drops a "-D3" suffix CRYSTAL23 has no parameters for (with a warning),
 and refuses a name it does not know. A name that is already valid is returned
-exactly as written.
+as MACE spells it ("uhf" is UHF).
 """
 import sys
 from pathlib import Path

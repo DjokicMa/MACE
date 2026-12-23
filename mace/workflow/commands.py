@@ -52,6 +52,18 @@ def _known(folder: Path, workflow_id: str, as_json: bool) -> Optional[int]:
 
 
 # ------------------------------------------------------------------ read
+def _not_yours(folder: Path, workflow_id: str, as_json: bool) -> Optional[int]:
+    """The refusal of a command that continues a workflow whose database or plan is not the user's own
+    (``mace.queue.trust``; asked first in a terminal), else None."""
+    from mace.queue import trust
+    db = status.database_of(folder, workflow_id, status.load_plan(folder, workflow_id))
+    said: List[str] = []
+    if db is None or status.is_archived(db) or trust.consent(
+            db, workflow_id, out=lambda text: said.append(text) if text.startswith("MACE does") else print(text, file=sys.stderr)):
+        return None
+    return _err(f"{workflow_id}: nothing was started. {said[-1]}", as_json, code=2, trust=trust.command(db))
+
+
 def cmd_status(folder: Path, workflow_id: str, as_json: bool) -> int:
     rc = _known(folder, workflow_id, as_json)
     if rc is not None:
@@ -206,6 +218,9 @@ def cmd_resume(folder: Path, workflow_id: str, as_json: bool) -> int:
     rc = _known(folder, workflow_id, as_json)
     if rc is not None:
         return rc
+    refused = _not_yours(folder, workflow_id, as_json)
+    if refused is not None:
+        return refused
     control.write_control(folder, workflow_id, "active")
     # a workflow that chooses among magnetic orderings: first what a job's completion step does (a job the
     # scheduler killed is recorded, and recovered where recovery applies)
@@ -364,6 +379,9 @@ def cmd_process(folder: Path, workflow_id: str, as_json: bool) -> int:
     rc = _known(folder, workflow_id, as_json)
     if rc is not None:
         return rc
+    refused = _not_yours(folder, workflow_id, as_json)
+    if refused is not None:
+        return refused
     held = control.state_of(control.read_control(folder, workflow_id))
     if held in control.HOLD_STATES:
         return _err(f"{workflow_id} is {held}: nothing was started (mace workflow --resume {workflow_id} "
@@ -376,7 +394,7 @@ def cmd_process(folder: Path, workflow_id: str, as_json: bool) -> int:
     if LEFT_OUT and not started:
         return _err(f"{workflow_id}: nothing was started; {_left_out_words()}", as_json)
     d = _drain_fields()
-    held_n = sum(d["held"].values())
+    held_n = sum(n for why, n in d["held"].items() if why != "untrusted")      # (the drain named those)
     _emit({"ok": True, "workflow_id": workflow_id, "steps_started": started,
            "database": str(db) if db else None, "shared_database": shared, **d, **_left_out_fields(),
            **({"completion_pass": passed} if passed is not None else {})}, as_json,
@@ -397,6 +415,9 @@ def cmd_choose(folder: Path, workflow_id: str, material: str, without: List[str]
     rc = _known(folder, workflow_id, as_json)
     if rc is not None:
         return rc
+    refused = _not_yours(folder, workflow_id, as_json)
+    if refused is not None:
+        return refused
     held = control.state_of(control.read_control(folder, workflow_id))
     if held in control.HOLD_STATES:
         return _err(f"{workflow_id} is {held}: nothing was chosen (mace workflow --resume {workflow_id} first)",

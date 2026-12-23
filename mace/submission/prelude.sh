@@ -6,9 +6,9 @@
 # @NAME@ replaced by its value, before the site settings are applied and before the generator
 # runs. Nothing sources this file at run time. CRYSTAL's templates (submitcrystal23.sh,
 # submit_prop.sh) keep their own copies of these lines, byte for byte (CODES section 14 K1):
-# INSTALL_PIN, LOCAL_RUN, CALLBACK and MARKER are lines 50-79, 485-492, 494-563 and 564-570
-# of submitcrystal23.sh; SCRATCH_GUARD is lines 81-134 with .out as @OUT@ and the sentence of
-# line 132 as @NOT_RUNNING@. CALLBACK ends with the generator echo still open: the generator
+# INSTALL_PIN, LOCAL_RUN, CALLBACK and MARKER are lines 50-82, 488-495, 497-547 and 548-554
+# of submitcrystal23.sh; SCRATCH_GUARD is lines 84-137 with .out as @OUT@ and the sentence of
+# line 135 as @NOT_RUNNING@. CALLBACK ends with the generator echo still open: the generator
 # closes it.
 # BEGIN INSTALL_PIN
 # MACE INSTALL PIN (evaluated when the job script is generated). The job runs
@@ -31,6 +31,9 @@ if [ -n "$MACE_PIN" ]; then
   echo '# MACE INSTALL. bash --login has re-read ~/.bashrc, whose MACE_HOME and
 # PYTHONPATH may name another MACE install; the completion callback below
 # (follow-up steps, recovery) runs the install that generated this script.
+# An empty entry of PYTHONPATH is this folder: Python would import from it.
+while [[ "${PYTHONPATH:-}" == *::* ]]; do PYTHONPATH="${PYTHONPATH//::/:}"; done
+PYTHONPATH="${PYTHONPATH:-}"; PYTHONPATH="${PYTHONPATH#:}"; PYTHONPATH="${PYTHONPATH%:}"
 if [ -f "$MACE_SUBMIT_HOME/mace/queue/manager.py" ]; then
   if [ -n "$MACE_HOME" ] && [ "$MACE_HOME" != "$MACE_SUBMIT_HOME" ]; then
     echo "mace: running the submitting install $MACE_SUBMIT_HOME (the login shell set MACE_HOME=$MACE_HOME)"
@@ -121,13 +124,16 @@ module load SciPy-bundle/2023.07-gfbf-2023a
 # CALLBACK PRE-CHECK. The completion step below runs MACE, which imports
 # numpy, under the Python modules this job loaded (site key [modules] python).
 # Where numpy does not import, the step is skipped with a message, and the job
-# ends as it does when no queue manager is found.
+# ends as it does when no queue manager is found. (Checked from /, as Python
+# would import a numpy.py of this folder first.)
 MACE_NO_CALLBACK=
-if ! python -c "import numpy" 2>/dev/null; then
+if ! (cd / && python -c "import numpy") 2>/dev/null; then
     echo "mace: the completion step cannot import numpy with the Python modules this job loaded (site key [modules] python; loaded: $LOADEDMODULES), so it is skipped. The files of the run are in place: the next completion step in this database records the run, or run mace manager --callback-mode completion in $DIR"
     MACE_NO_CALLBACK=1
 fi
-# First check if MACE_HOME is set and use it
+# First check if MACE_HOME is set and use it. The completion step is one of a
+# MACE install, never a file of this folder or one above it.
+QUEUE_MANAGER=
 if [ ! -z "$MACE_HOME" ]; then
     if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
         QUEUE_MANAGER="$MACE_HOME/mace/queue/manager.py"
@@ -135,7 +141,7 @@ if [ ! -z "$MACE_HOME" ]; then
         QUEUE_MANAGER="$MACE_HOME/enhanced_queue_manager.py"
     fi
 else
-    # MACE_HOME not set, try to find in PATH or relative locations
+    # MACE_HOME not set, try to find in PATH
     # Try using which to find mace_cli (which we know works)
     MACE_CLI=$(which mace_cli 2>/dev/null)
     if [ ! -z "$MACE_CLI" ]; then
@@ -144,25 +150,6 @@ else
         if [ -f "$MACE_HOME/mace/queue/manager.py" ]; then
             QUEUE_MANAGER="$MACE_HOME/mace/queue/manager.py"
         fi
-    fi
-fi
-
-# If still not found, check standard relative locations
-if [ -z "$QUEUE_MANAGER" ]; then
-    if [ -f "$DIR/mace/queue/manager.py" ]; then
-        QUEUE_MANAGER="$DIR/mace/queue/manager.py"
-    elif [ -f "$DIR/../../../../mace/queue/manager.py" ]; then
-        QUEUE_MANAGER="$DIR/../../../../mace/queue/manager.py"
-    elif [ -f "$DIR/../../../../../mace/queue/manager.py" ]; then
-        QUEUE_MANAGER="$DIR/../../../../../mace/queue/manager.py"
-    elif [ -f "$DIR/enhanced_queue_manager.py" ]; then
-        QUEUE_MANAGER="$DIR/enhanced_queue_manager.py"
-    elif [ -f "$DIR/../../../../enhanced_queue_manager.py" ]; then
-        QUEUE_MANAGER="$DIR/../../../../enhanced_queue_manager.py"
-    elif [ -f "$DIR/crystal_queue_manager.py" ]; then
-        QUEUE_MANAGER="$DIR/crystal_queue_manager.py"
-    elif [ -f "$DIR/../../../../crystal_queue_manager.py" ]; then
-        QUEUE_MANAGER="$DIR/../../../../crystal_queue_manager.py"
     fi
 fi
 
@@ -183,10 +170,7 @@ elif [ ! -z "$QUEUE_MANAGER" ]; then
         python "$QUEUE_MANAGER" --max-jobs 950 --reserve 50 --max-submit 10 --callback-mode completion --max-recovery-attempts 3
     fi
 else
-    echo "Warning: Queue manager not found. Checked:"
-    echo "  - \$MACE_HOME/mace/queue/manager.py"
-    echo "  - Various relative paths from $DIR"
-    echo "  Workflow progression may not continue automatically"
+    echo "mace: this run is not recorded and no next step starts, as no MACE install was found (MACE_HOME: ${MACE_HOME:-not set}). To do both, run mace manager --callback-mode completion in $DIR"
 fi
 # END CALLBACK
 # BEGIN MARKER

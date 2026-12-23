@@ -132,7 +132,11 @@ def read(ctx, path: str, frame: int = -1, cif_setting: Optional[str] = None) -> 
             raise ValueError(read_as.FROM_A_RUN.format(what=p.name) if p.suffix.lower() in (".out", ".pwo", ".log")
                              else read_as.NOT_A_CIF.format(name=p.name))
         return p, S.read_cif(p, setting=str(cif_setting))
-    return p, S.read_structure(p, int(frame))
+    d = S.read_structure(p, int(frame))
+    if (d.get("source") or {}).get("kind") == "out":        # CRYSTAL's: with the D3, gCP and SRB terms
+        from mace.gui import outindex
+        d["energy_au"] = outindex.build(p, live=False).opt_energies()[int(frame)]
+    return p, d
 
 
 def _np():

@@ -77,7 +77,8 @@ _DB_STATE = {
     "held": "held",
 }
 HELD_REASON_WORDS = {"budget": "queue budget full", "workflow_cap": "the workflow's max_jobs reached",
-                     "slurm_limit": "SLURM refused it (submit limit)"}
+                     "slurm_limit": "SLURM refused it (submit limit)",
+                     "untrusted": "its database is not on your list of trusted databases"}
 _ACTIVE = ("queued", "running", "ending", "waiting", "recovering")
 _PROBLEM = ("failed", "blocked", "stale")
 # the status node's geometry line (the mixed-code workflow contract §7) and the hand-off record's lines
@@ -167,7 +168,9 @@ def _settings(row: Dict[str, Any]) -> Dict[str, Any]:
 def read_rows(db_path: Optional[Path], workflow_id: str) -> List[Dict[str, Any]]:
     """The workflow's calculation rows, read-only (never creates or locks the
     file for writing). In a workflow's own database rows without a
-    workflow_id belong to it; in a shared one only rows stamped with it."""
+    workflow_id belong to it; in a shared one only rows stamped with it. The
+    displaced supercells of a phonon calculation are none of its steps."""
+    from mace.core.displaced_rows import is_sample
     if db_path is None or not Path(db_path).is_file():
         return []
     own_db = Path(db_path).parent.name.startswith(".mace_context_") or is_archived(db_path)
@@ -183,9 +186,16 @@ def read_rows(db_path: Optional[Path], workflow_id: str) -> List[Dict[str, Any]]
     finally:
         conn.close()
     out = []
+    own = None
     for r in rows:
-        wid = _settings(r).get("workflow_id")
-        if wid == workflow_id or (own_db and not wid):
+        st = _settings(r)
+        wid = st.get("workflow_id")
+        if (wid == workflow_id or (own_db and not wid)) and not is_sample(r):
+            if str(r.get("status") or "").lower() == "held" and not is_archived(db_path):
+                from mace.queue import trust        # why it waits, as this user's drain sees it
+                own = trust.trusted(db_path) if own is None else own
+                if not own:
+                    r["settings_json"] = json.dumps({**st, "held_reason": "untrusted"})
             out.append(r)
     out.sort(key=lambda r: (r.get("created_at") or "", r.get("submitted_at") or ""))
     return out
@@ -368,6 +378,8 @@ def _tau_node(row_list: List[Dict[str, Any]], sq: Optional[List[Dict[str, Any]]]
                                                     "low_confidence", "held", "carrier", "carrier_reason",
                                                     "axis", "axes", "axes_reason", "results", "warnings",
                                                     "members", "temperature_k", "json")}
+        if summary.get("to_go_on"):
+            node["tau"]["to_go_on"] = summary["to_go_on"]
         node["tau"]["line"] = tau_step.line(summary)
         node["tau"]["dir"] = str(work)
     return node
@@ -879,6 +891,9 @@ def workflow_status(folder: Union[str, Path], workflow_id: str,
             if n.get("held_reason"):
                 held[n["held_reason"]] = held.get(n["held_reason"], 0) + 1
 
+    from mace.queue import trust as _trust
+    trust = {"trusted": True} if db is None or is_archived(db) or _trust.trusted(db, workflow_id) else \
+        {"trusted": False, "line": _trust.line(db, workflow_id=workflow_id), "command": _trust.command(db)}
     result = {
         "held": held,
         "version": STATUS_VERSION,
@@ -894,6 +909,7 @@ def workflow_status(folder: Union[str, Path], workflow_id: str,
         "control": {"state": control_state, "updated": (control or {}).get("updated")},
         "database": str(db) if db else None,
         "archived": is_archived(db),
+        "trust": trust,
         "squeue": {"available": sq is not None},
         "state": overall,
         "counts": counts,
@@ -1122,6 +1138,8 @@ def format_status(st: Dict[str, Any]) -> str:
              f"  Sequence: {' -> '.join(st['sequence'])}",
              f"  Plan:     {st['plan_file']}",
              f"  Database: {st['database'] or '(none yet)'}"]
+    if not (st.get("trust") or {}).get("trusted", True):
+        lines.append(f"  {st['trust']['line']}")
     if not st["squeue"]["available"]:
         lines.append("  SLURM:    not reachable here; states are the database's")
     width = max([len(m["material_id"]) for m in st["materials"]] + [8])

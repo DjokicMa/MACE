@@ -900,9 +900,11 @@ def _worker_env(calc: Dict) -> Dict[str, str]:
 
 
 def worker_argv(e: Dict, args) -> List[str]:
-    argv = [sys.executable, "-m", "mace.recovery.resubmit", "--worker", "--db", e['db'],
-            "--calc-id", e['calc_id'], "--error-type", e['error_type'],
-            "--error-message", e['message'] or '', "--max-recovery-attempts", str(args.max_recovery_attempts)]
+    from mace.utils.own_programs import module_argv
+    argv = module_argv("mace.recovery.resubmit", "--worker", "--db", e['db'],
+                       "--calc-id", e['calc_id'], "--error-type", e['error_type'],
+                       "--error-message", e['message'] or '', "--max-recovery-attempts",
+                       str(args.max_recovery_attempts))
     if args.max_jobs is not None:            # else the worker reads the queue budget
         argv += ["--max-jobs", str(args.max_jobs), "--reserve", str(args.reserve or 0)]
     if args.config:
@@ -979,6 +981,17 @@ def _run(args, json_mode: bool) -> Tuple[int, Dict]:
             print(line, file=sys.stderr)
         payload['error'] = " ".join(refusals)
         return 2, payload
+    # what is resubmitted runs the folder's job scripts: only in a database of the user's own (mace.queue.trust)
+    from mace.queue import trust
+    if args.dry_run:
+        for db in dbs:
+            if not trust.trusted(db):
+                print(trust.line(db))
+    else:
+        named, dbs = dbs, [db for db in dbs if trust.consent(db)]
+        if not dbs:
+            payload['error'] = " ".join(trust.line(db) for db in named)
+            return 2, payload
     # the jobs mace submit recorded whose job left the queue without settling its row: ./materials.db or the
     # --db given, never a workflow's database found under --dir
     from mace.database.run_record import settle_left_queue
