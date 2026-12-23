@@ -91,6 +91,48 @@ def parse_moments(value: Any) -> Optional[Dict[Any, float]]:
     return out
 
 
+def element_key(key: Any) -> Optional[str]:
+    """The element a moment's key names, in any case ("ni": Ni), else None (a site label or an atom number)."""
+    from mace.codes import schema
+    return schema._BY_LOWER.get(key.lower()) if isinstance(key, str) else None
+
+
+#: a key that names a site and, in another case, an element of the same structure
+TWO_NAMES = ("'magnetic-moment': {key} is a site of this structure and could also be the element {el}: give {el} for "
+             "the element, or the atom numbers of the site")
+
+
+def moment_key(key: Any, structure: Any) -> Any:
+    """What a moment's key names in ``structure``, for every code: an element symbol in its own case the element;
+    in another case ("ni", "NI") the element too when no site has that label, the site when the element is not there
+    or is that site and no more, else ``Refused`` (``TWO_NAMES``). Anything else as given."""
+    from mace.codes import schema
+    el = element_key(key)
+    if el is None or el == key:
+        return key
+    labels = list(getattr(structure, "labels", None) or ())
+    if key not in labels:
+        return el
+    z = schema._SYMBOLS.index(el) + 1
+    atoms = {i for i, n in enumerate(structure.numbers) if int(n) == z}
+    if not atoms or atoms == {i for i, label in enumerate(labels) if label == key}:
+        return key
+    raise Refused(TWO_NAMES.format(key=key, el=el))
+
+
+def settle_moments(moments: Optional[Mapping[Any, Any]], structure: Any) -> Optional[Dict[Any, Any]]:
+    """``moments`` with each key as ``moment_key`` reads it in ``structure``; one name given twice is refused."""
+    if not moments:
+        return moments
+    out: Dict[Any, Any] = {}
+    for given, value in moments.items():
+        key = moment_key(given, structure)
+        if key in out:
+            raise Refused("'magnetic-moment' names %s twice" % key)
+        out[key] = value
+    return out
+
+
 def parse_pick(value: Any) -> Any:
     """``"all"``, ``"first:N"``, or a tuple of ids (str) and list numbers (int); None for nothing given."""
     if value is None or value == "" or value == ():
@@ -177,7 +219,6 @@ class Request:
         tolerance, element-keyed moments, and the pick when it is ``all`` or ``first:N`` (MAG-SPEC §6.1). Ids,
         numbers, a supercell and site- or atom-keyed moments name atoms or list positions of one structure: they
         are listed for the Note. ``sep``: "." (Quantum ESPRESSO, the form) or "_" (CRYSTAL)."""
-        from mace.magnetic import sites as sites_mod
         key = lambda name: "magnetic" + sep + name            # noqa: E731
         out: Dict[str, Any] = {key("order"): self.order, key("cell"): "this" if self.cell == "supercell" else
                                self.cell, key("with_fm"): self.with_fm, key("with_nm"): self.with_nm,
@@ -192,8 +233,8 @@ class Request:
         elif self.pick:
             left.append(texts.LEFT_OUT["pick"].format(value=",".join(str(p) for p in self.pick)))
         if self.moments:
-            elements = {k: v for k, v in self.moments.items() if isinstance(k, str) and k in sites_mod._NUMBERS}
-            others = [k for k in self.moments if k not in elements]
+            elements = {element_key(k): v for k, v in self.moments.items() if element_key(k)}
+            others = [k for k in self.moments if not element_key(k)]
             if elements:
                 out[key("moments")] = dict(elements)
             if others:
@@ -311,9 +352,12 @@ def _drops_symmetry_below_3d(code) -> bool:
 
 def _search(structure, request, code, oxidation, order=None, cell=None):
     from mace.magnetic import orderings
-    return orderings.search(structure, order=order or request.order, cell=cell or request.cell,
-                            supercell=request.supercell, moments=request.moments, oxidation=oxidation,
-                            symprec=request.symprec, code=code)
+    try:
+        return orderings.search(structure, order=order or request.order, cell=cell or request.cell,
+                                supercell=request.supercell, moments=request.moments, oxidation=oxidation,
+                                symprec=request.symprec, code=code)
+    except ValueError as exc:           # a supercell across the vacuum or of a molecule, a cell it cannot reduce
+        raise Refused(str(exc)) from None
 
 
 def _ferromagnetic(structure, request, code, oxidation) -> Optional[Dict[str, Any]]:
@@ -333,6 +377,9 @@ def plan(structure, request: Request, *, code: str, source: Any = None, oxidatio
     if oxidation is None and source is not None and str(source).lower().endswith(".cif"):
         from mace.utils.mcif import oxidation_numbers
         oxidation = oxidation_numbers(Path(source)) or None
+    settled = settle_moments(request.moments, structure)
+    if settled != request.moments:
+        request = dataclasses.replace(request, moments=settled)
     asks = sites_mod.asks(structure, oxidation)
     table = sites_mod.sites(structure, request.moments, oxidation=oxidation)
     st = Study(request, code, structure, str(source) if source is not None else None, oxidation, asks, table)
@@ -711,6 +758,30 @@ def write(study: Study, picked: Sequence[Mapping[str, Any]], target: Any, *, nam
     folder.mkdir(parents=True, exist_ok=True)
     _write_atomic(folder / STUDY_FILE, _dump(head))
     return out
+
+
+def forget(written: Sequence[Tuple[Mapping[str, Any], Optional[Path], Path]]) -> None:
+    """Take back what ``write`` returned, for the orderings that got no input: each one's ``.mcif`` and entry, its
+    folder when empty, and the study when nothing is left in it. Without this the next run is told that the ordering
+    is already written. An ordering with an input, of this run or an earlier one, stays."""
+    for entry, path, sub in written:
+        file = sub.parent / STUDY_FILE
+        data = _read_json(file, SCHEMA)
+        left = next((e for e in (data or {}).get("orderings", []) if e.get("id") == entry["id"]), None)
+        if left is None or left.get("inputs"):
+            continue
+        data["orderings"].remove(left)
+        try:
+            if path is not None:
+                Path(path).unlink()
+            if data["orderings"]:
+                _write_atomic(file, _dump(data))
+            else:
+                file.unlink()
+            sub.rmdir()                         # not empty: something else is in it, and it stays
+            sub.parent.rmdir()
+        except OSError:
+            continue
 
 
 def _article(ident: str) -> str:

@@ -752,6 +752,7 @@ class CrystalOutToCifConverter:
             "position_mismatches": 0,
         }
 
+        from mace.utils.spg import check_cell
         try:
             # Get all coordinates (P1 representation)
             all_coords = geometry_data.get("coordinates", [])
@@ -812,6 +813,7 @@ class CrystalOutToCifConverter:
             # Use spglib to find symmetry from P1 coordinates
             cell = (lattice, positions, numbers)
 
+            check_cell(lattice, positions)
             # Get space group
             sg_info = spglib.get_spacegroup(cell, symprec=tolerance)
             if sg_info:

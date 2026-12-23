@@ -217,6 +217,11 @@ class QEBackend:
         from mace.codes.qe.read import fermi        # a module function, not a facet call (CODES B1)
         return fermi(run)
 
+    def spin_orbit_run(self, run: Path):
+        """Whether a pw.x run has spin-orbit coupling; None when neither its output nor its input tells."""
+        from mace.codes.qe.read import spin_orbit_run        # a module function, not a facet call (CODES B1)
+        return spin_orbit_run(run)
+
     def intent_from_input(self, inp: Path):
         """``read.intent_from_input``; an input that states no ``input_dft`` and has no sidecar method gets the
         method its pseudopotentials were made with (``method_from_pseudopotentials``) when they agree."""

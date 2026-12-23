@@ -108,6 +108,8 @@ def write_cif(path: Path, atoms: Any, periodicity: int, *, name: str, header: Se
         return cifout.write(path, atoms, name=name, header=list(header), p1_reason=LOW_DIM_P1[periodicity])
     import spglib
     from ase.spacegroup import Spacegroup
+    from mace.utils.spg import check_cell
+    check_cell(atoms.cell.array, atoms.positions)
     ds = spglib.get_symmetry_dataset((atoms.cell[:], atoms.get_scaled_positions(), [int(z) for z in atoms.numbers]),
                                      symprec=SYMPREC)
     if ds is None:

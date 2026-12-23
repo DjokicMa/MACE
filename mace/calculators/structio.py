@@ -21,6 +21,8 @@ def atoms_from_payload(p):
     import numpy as np
     nums = [int(n) % 100 or int(n) for n in p["numbers"]]     # ECP atomic numbers (2xx) are the element
     pbc = [bool(x) for x in p.get("pbc", [True, True, True])]
+    from mace.utils.spg import check_cell
+    check_cell(p["cell"], p["frac"] if all(pbc) else p["cart"])
     if all(pbc):
         return Atoms(numbers=nums, cell=np.asarray(p["cell"], float), scaled_positions=np.asarray(p["frac"], float),
                      pbc=True)
@@ -54,7 +56,10 @@ def _read(path: Path, frame: int = -1) -> Tuple[Any, Optional[Any], Optional[Any
             return atoms, sg, kinds
         if suffix == ".traj":
             from ase.io import read as aread
-            return aread(str(path), index=frame), None, None
+            from mace.utils.spg import check_cell
+            atoms = aread(str(path), index=frame)
+            check_cell(atoms.cell.array, atoms.positions)
+            return atoms, None, None
         from mace.gui import structures
         return atoms_from_payload(structures.read_structure(path, frame)), None, None
     except CalcError:

@@ -187,11 +187,45 @@ def parse(text: str) -> List[Tuple[str, Dict[str, List[str]]]]:
     return blocks
 
 
+#: what editors and old programs leave after the last row of a complete file
+_AFTER_THE_END = ("~", "\x1a", "end", "stop_")
+
+
+def loops(text: str):
+    """(tags, number of values, whether the file ends with it) of every loop of a CIF text, in order. Words of
+    ``_AFTER_THE_END`` after the last full row of the file are no values."""
+    toks = _tokens(text)
+    i = 0
+    while i < len(toks):
+        if toks[i].lower() != "loop_":
+            i += 1
+            continue
+        i += 1
+        names, count = [], 0
+        while i < len(toks) and toks[i].startswith("_"):
+            names.append(_tag(toks[i]))
+            i += 1
+        while i < len(toks) and not toks[i].startswith("_") and toks[i].lower() != "loop_" \
+                and not toks[i].lower().startswith(("data_", "save_")):
+            count += 1
+            i += 1
+        if i >= len(toks) and names and count % len(names):
+            stray = 0
+            while stray < count and toks[-1 - stray].lower() in _AFTER_THE_END:
+                stray += 1
+            if (count - stray) % len(names) == 0:
+                count -= stray
+        yield names, count, i >= len(toks)
+
+
 def _number(name: str, tag: str, value: str) -> float:
     try:
-        return float(re.sub(r"\(\d+\)$", "", value.strip()))
+        number = float(re.sub(r"\(\d+\)$", "", value.strip()))
     except ValueError:
-        raise McifError(BAD_VALUE.format(name=name, tag=tag, value=value)) from None
+        number = float("nan")
+    if not math.isfinite(number):
+        raise McifError(BAD_VALUE.format(name=name, tag=tag, value=value))
+    return number
 
 
 _TERM = re.compile(r"([+-]?)(\d*\.?\d+(?:/\d*\.?\d+)?)?\*?([xyz])?")
@@ -285,11 +319,17 @@ def _block(name: str, text: str) -> Dict[str, List[str]]:
     raise McifError(NO_STRUCTURE.format(name=name))
 
 
-def read_mcif(path: Path) -> MagneticCell:
+def read_mcif(path: Path, warn=None) -> MagneticCell:
     """The magnetic CIF ``path`` expanded to its cell (module docstring); raises ``McifError`` with the reason for a
-    file MACE does not read (incommensurate, partly occupied, noncollinear, or not a magnetic CIF)."""
+    file MACE does not read (incommensurate, partly occupied, noncollinear, cut short, or not a magnetic CIF).
+    ``warn``: who gets the line about missing atoms (default: the CIF reader's notes)."""
     path = Path(path)
     name = path.name
+    from mace.utils import cif_symbols
+    try:
+        cif_symbols.check_rows(path)
+    except cif_symbols.CutShort as exc:
+        raise McifError("%s: %s" % (name, exc)) from None
     tags = _block(name, path.read_text(encoding="utf-8", errors="replace"))
     if any(t.startswith(("_cell_wave_vector", "_atom_site_moment_fourier", "_atom_site_fourier_wave_vector",
                          "_space_group_symop_magn_ssg")) for t in tags):
@@ -337,6 +377,14 @@ def read_mcif(path: Path) -> MagneticCell:
                     sites.append((el, lab, f, cart))
                 elif any(abs(a - b) > MOMENT_TOL for a, b in zip(hit[3], cart)) or hit[0] != el:
                     raise McifError(DISAGREE.format(name=name, label=lab))
+    found: Dict[str, float] = {}
+    for site in sites:
+        found[site[0]] = found.get(site[0], 0.0) + 1.0
+    said = [(tags.get(t) or [None])[0] for t in ("_chemical_formula_sum", "_cell_formula_units_z")]
+    line = (cif_symbols.missing_atoms(name, *said, found, multiple=True) or
+            cif_symbols.missing_hydrogen(name, *said, found, multiple=True))
+    if line:
+        (warn or cif_symbols._say)(line)
     axis = None
     signed = []
     for el, lab, f, m in sites:

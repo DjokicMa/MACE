@@ -25,7 +25,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from mace.magnetic import specs, texts
 
 __all__ = ["add_arguments", "request_from", "conflicts", "table_lines", "ask", "expand", "plan_folder",
-           "folder_lines", "expand_folder", "FolderPlan", "FolderRow", "FolderPickNeeded", "read_structure"]
+           "folder_lines", "expand_folder", "FolderPlan", "FolderRow", "FolderPickNeeded", "read_structure",
+           "searched_structure"]
 
 _METAVARS = {"magnetic.order": "ORDER", "magnetic.cell": "CELL", "magnetic.supercell": "A,B,C",
              "magnetic.pick": "IDS", "magnetic.moments": "EL=MUB", "magnetic.symprec": "LENGTH",
@@ -220,11 +221,33 @@ def _entry_texts(study) -> List[str]:
 
 # --- the question -----------------------------------------------------------------------------------------------
 
+#: how a refusal names the starting moments (--magnetic-moment)
+MOMENT_KEY = "magnetic-moment"
+
+
 def read_structure(path: Any):
     """The structure of a CIF or magnetic CIF as both codes read it (``mace.codes.cli._read_cif``)."""
     from mace.codes.cli import _read_cif
     from mace.core.structure import Structure
     return Structure.from_ase(_read_cif(Path(path)), pbc=(True, True, True))
+
+
+def searched_structure(path: Any, kind: Optional[str] = None):
+    """The structure of a file whose orderings are searched, listed and written: periodic along the vectors without
+    vacuum only, so a slab or chain is never repeated across its vacuum. ``kind``: the typed one (CRYSTAL, SLAB, POLYMER
+    or MOLECULE), else the one the vacuum shows. A turned slab's periodic vectors come first (``Structure``)."""
+    from mace.codes import cli as codes_cli
+    from mace.core.structure import Structure
+    path = Path(path)
+    atoms = codes_cli._read_cif(path)
+    detected = codes_cli.detected_pbc(atoms)
+    n = _PERIODIC.get(str(kind).upper(), 3) if kind else sum(detected)
+    if n == 3:
+        return Structure.from_ase(atoms, pbc=(True, True, True))
+    return codes_cli._structure(atoms, codes_cli._pbc(detected, n), name=path.name)
+
+
+_PERIODIC = {"CRYSTAL": 3, "SLAB": 2, "POLYMER": 1, "MOLECULE": 0}
 
 
 def _oxidation(path: Any):
@@ -253,14 +276,17 @@ def ask(source: Any, code: str, *, grammar: str, read: Callable[[str], str] = in
     from mace.magnetic import study as study_mod
     own = texts.for_code(grammar)
     p = own["PROMPTS"]
-    reader = reader or read_structure
+    reader = reader or searched_structure
     folder = isinstance(source, (list, tuple))
     if folder:
         files = [Path(f) for f in source]
         found = []
         hit = 0
         for f in files:
-            asked = sites_mod.asks(reader(f), _oxidation(f))
+            try:
+                asked = sites_mod.asks(reader(f), _oxidation(f))
+            except Exception:  # boundary: a file that cannot be read is the conversion's to report, not the question's
+                continue
             hit += bool(asked)
             found += [e for e in asked if e not in found]
         first = texts.plural(texts.T28["folder"].format(k=hit, n=len(files), El=", ".join(found)))
@@ -518,6 +544,30 @@ def _request(answers: Dict[str, Any]):
 
 # --- one structure: plan, print, write --------------------------------------------------------------------------
 
+def _moment_problems(request, structures: Sequence[Any]) -> Tuple[Optional[str], List[str]]:
+    """(refusal, notes) for starting moments given for what none of ``structures`` has, in the words of
+    ``--atomspin`` (``schema.site_problem``): a site label or an atom number is refused; an element is a Note, since
+    an options file keeps the moments by element for other structures (``Request.saved``)."""
+    from mace.codes import schema
+    from mace.magnetic import study as study_mod
+    refusal, notes = None, []
+    for given in request.moments or {}:
+        keys = {study_mod.moment_key(given, st) for st in structures}
+        key = keys.pop() if len(keys) == 1 else given
+        if isinstance(key, int):
+            found = ["" if 1 <= key <= len(st.numbers) else "'%s': the structure has no atom %d (it has %d)" % (
+                MOMENT_KEY, key, len(st.numbers)) for st in structures]
+        else:                       # one key at a time: an element and one of its sites may both be given
+            found = [schema.site_problem(MOMENT_KEY, {key: 0}, st) for st in structures]
+        if not found or not all(found):
+            continue
+        if key in schema._SYMBOLS:
+            notes.append(found[0] if len(found) == 1 else "'%s': no structure has %s" % (MOMENT_KEY, key))
+        else:
+            refusal = refusal or found[0]
+    return refusal, notes
+
+
 def expand(structure, request, *, code: str, target: Any, name: str, run_one: Callable[..., Any],
            overwrite: bool = False, write: Callable[[str], Any] = print, list_only: bool = False,
            source: Any = None, oxidation: Any = None, width: int = 80) -> Dict[str, Any]:
@@ -525,8 +575,15 @@ def expand(structure, request, *, code: str, target: Any, name: str, run_one: Ca
     write the study and call ``run_one(mcif_path_or_None, folder, ordering)`` per picked ordering, then record
     what it returns (the inputs it wrote) with ``study.add_inputs``. Raises ``study.PickNeeded`` (T-26, exit 2 by
     the caller) when several orderings fit and none is named. ``{"study", "written", "plain"}``: ``plain`` for
-    Nonmagnetic on a structure without magnetic sites (the caller writes its plain input, spin off)."""
+    Nonmagnetic on a structure without magnetic sites (the caller writes its plain input, spin off). A moment for a
+    site the structure lacks raises ``study.Refused``, one for an element it lacks is a Note."""
     from mace.magnetic import study as study_mod
+    try:
+        problem, missing = _moment_problems(request, [structure])
+        if problem:
+            raise study_mod.Refused(problem)
+    except study_mod.Refused as exc:
+        raise study_mod.Refused("%s: %s" % (Path(source).name if source is not None else name, exc)) from None
     if oxidation is None and source is not None:
         oxidation = _oxidation(source)
     st = study_mod.plan(structure, request, code=code, source=source, oxidation=oxidation)
@@ -538,7 +595,7 @@ def expand(structure, request, *, code: str, target: Any, name: str, run_one: Ca
     _, left = request.saved()
     if left:
         write(texts.SAVED_NOTE.format(what=", ".join(left)))
-    for note in st.notes:
+    for note in missing + st.notes:
         write("Note: " + note)
     if list_only:
         return {"study": st, "written": [], "plain": False}
@@ -553,14 +610,20 @@ def expand(structure, request, *, code: str, target: Any, name: str, run_one: Ca
 
 def _run_all(st, written, run_one: Callable[..., Any]) -> None:
     """``run_one`` per written ordering, given the study's lock basis (``study.lock_basis``), then the inputs and
-    the lock it recorded (``entry["_lock"]``, a writer that holds the starting net spin) in the study file."""
+    the lock it recorded (``entry["_lock"]``, a writer that holds the starting net spin) in the study file.
+    ``entry["_source"]`` is the structure file: the study's folder can have another name (``study._study_dir``).
+    When a writer fails or is stopped, the orderings without an input leave the study (``study.forget``)."""
     from mace.magnetic import study as study_mod
     basis = study_mod.lock_basis(st)
-    for entry, path, folder in written:
-        given = dict(entry, _basis=basis)
-        files = run_one(path, folder, given)
-        if files:
-            study_mod.add_inputs(folder.parent, entry["id"], list(files), lock=given.get("_lock"))
+    try:
+        for entry, path, folder in written:
+            given = dict(entry, _basis=basis, _source=st.source)
+            files = run_one(path, folder, given)
+            if files:
+                study_mod.add_inputs(folder.parent, entry["id"], list(files), lock=given.get("_lock"))
+    except BaseException:                       # Ctrl-C and the end of the piped answers too
+        study_mod.forget(written)
+        raise
 
 
 # --- folders ----------------------------------------------------------------------------------------------------
@@ -599,6 +662,7 @@ class FolderPlan:
     request: Any
     code: str
     rows: List[FolderRow]
+    notes: List[str] = dataclasses.field(default_factory=list)      # for the caller to say before the summary
 
     @property
     def needs_pick(self) -> List[str]:
@@ -616,17 +680,19 @@ def _folder_refusal(request) -> Optional[str]:
         return texts.FOLDER["supercell"]
     if isinstance(request.pick, tuple):
         return texts.T33["ids_refused"]
-    from mace.magnetic import sites as sites_mod
-    if request.moments and any(not (isinstance(k, str) and k in sites_mod._NUMBERS) for k in request.moments):
+    from mace.magnetic import study as study_mod
+    if request.moments and any(study_mod.element_key(k) is None for k in request.moments):
         return texts.FOLDER["moments"]
     return None
 
 
-def plan_folder(files: Sequence[Any], request, *, code: str, read: Callable[[Any], Any] = read_structure) -> FolderPlan:
+def plan_folder(files: Sequence[Any], request, *, code: str, read: Callable[[Any], Any] = searched_structure,
+                unread: Optional[List[Tuple[Path, str]]] = None) -> FolderPlan:
     """Plan every file of a folder under the one rule ``request`` before anything is written (MAG-SPEC §11.2):
     per file its asked elements, its status, the ids to write, the symmetry each leaves and the reason text.
     Raises ``study.Refused`` for a rule that names one structure (ids or numbers, Custom, a supercell, site or atom
-    moments)."""
+    moments). A file that cannot be read raises its error; with a list ``unread`` it is left out of the plan and
+    added there as (path, reason)."""
     from mace.core.structure import MOMENT_KNOWN_MUB
     from mace.magnetic import sites as sites_mod
     from mace.magnetic import study as study_mod
@@ -634,10 +700,22 @@ def plan_folder(files: Sequence[Any], request, *, code: str, read: Callable[[Any
     refusal = _folder_refusal(request)
     if refusal:
         raise study_mod.Refused(refusal)
-    rows = []
+    rows, structures = [], []
     for f in files:
         path = Path(f)
-        st = read(path)
+        try:
+            st = read(path)
+        except Exception as exc:  # boundary: with ``unread``, a file the reader fails on is that file's error
+            if unread is None:
+                raise
+            from mace.codes.cli import UNREADABLE
+            unread.append((path, str(exc) or UNREADABLE))
+            continue
+        try:
+            study_mod.settle_moments(request.moments, st)
+        except study_mod.Refused as exc:
+            raise study_mod.Refused("%s: %s" % (path.name, exc)) from None
+        structures.append(st)
         ox = _oxidation(path)
         asked = sites_mod.asks(st, ox)
         if st.magmoms and any(abs(m) >= MOMENT_KNOWN_MUB for m in st.magmoms):
@@ -650,7 +728,7 @@ def plan_folder(files: Sequence[Any], request, *, code: str, read: Callable[[Any
             rows.append(FolderRow(path.name, path, asked, "as_usual", text=texts.T33["as_usual"]))
             continue
         rows.append(_plan_file(path, st, ox, asked, request, code))
-    return FolderPlan(request, code, rows)
+    return FolderPlan(request, code, rows, _moment_problems(request, structures)[1])
 
 
 def _plan_file(path, st, ox, asked, request, code) -> FolderRow:
@@ -794,13 +872,22 @@ def folder_lines(plan: FolderPlan, width: int = 80) -> List[str]:
     return lines
 
 
+def reason(exc: Exception) -> str:
+    """What a file's failed write says: the refusal's words, or for an error of the program its class too (the text
+    of a KeyError is only the key)."""
+    if isinstance(exc, (LookupError, TypeError, AttributeError, AssertionError, NameError)):
+        return "internal error (%s: %s)" % (type(exc).__name__, exc)
+    return str(exc)
+
+
 def expand_folder(plan: FolderPlan, *, target: Any, run_one: Callable[..., Any], run_plain: Callable[[Path], Any],
                   overwrite: bool = False, write: Callable[[str], Any] = print, list_only: bool = False,
-                  width: int = 80) -> List[Any]:
+                  width: int = 80, failed: Optional[Callable[[Path, Exception], Any]] = None) -> List[Any]:
     """Print the summary and write every file of the plan: a study per file with orderings (``run_one`` per
     ordering, as ``expand``), ``run_plain(path)`` for a file written as usual or from its own moments (exactly the
     call a run without the rule makes), nothing for a file the rule gives nothing. Raises ``FolderPickNeeded``
-    before writing anything when a file needs a pick rule."""
+    before writing anything when a file needs a pick rule. A file refused only while its inputs are written goes to
+    ``failed`` (its path, the error) and the next one is written; without ``failed`` its error is raised."""
     from mace.magnetic import study as study_mod
     for line in folder_lines(plan, width):
         write(line)
@@ -816,10 +903,17 @@ def expand_folder(plan: FolderPlan, *, target: Any, run_one: Callable[..., Any],
                 raise study_mod.Exists("%s: %s" % (r.file, exc)) from None
     done = []
     for r in plan.rows:
-        if r.status in ("as_usual", "own_moments"):
-            done.append(run_plain(r.path))
-        elif r.status == "orderings" and r.picked:
-            written = study_mod.write(r.study, r.picked, target, name=r.path.stem, overwrite=overwrite)
-            _run_all(r.study, written, run_one)
-            done.append(written)
+        try:
+            if r.status in ("as_usual", "own_moments"):
+                done.append(run_plain(r.path))
+            elif r.status == "orderings" and r.picked:
+                written = study_mod.write(r.study, r.picked, target, name=r.path.stem, overwrite=overwrite)
+                _run_all(r.study, written, run_one)
+                done.append(written)
+        except EOFError:                        # the answers ended: the run's end, no file's error
+            raise
+        except Exception as exc:  # boundary: with ``failed``, what a writer refuses is that file's error
+            if failed is None:
+                raise
+            failed(r.path, exc)
     return done

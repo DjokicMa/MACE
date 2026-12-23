@@ -600,10 +600,11 @@ def _symbol(spec: OptionSpec, raw: Any) -> str:
 
 def _site_key(spec: OptionSpec, raw: Any) -> str:
     """A ``site_map`` key: an element symbol (canonical case), else a site label as given (a CIF's
-    ``_atom_site_label``, ``Structure.labels``); the structure's own labels are checked by ``_structure_problem``."""
+    ``_atom_site_label``, ``Structure.labels``); the structure's own labels are checked by ``_structure_problem``.
+    A starting moment's key stays as given: ``mace.magnetic.study.moment_key`` reads it with the structure."""
     if isinstance(raw, str):
         sym = _BY_LOWER.get(raw.strip().lower())
-        if sym is not None:
+        if sym is not None and spec.key != "magnetic.moments":
             return sym
         name = raw.strip()
         if name and not re.search(r"[\s,=]", name):

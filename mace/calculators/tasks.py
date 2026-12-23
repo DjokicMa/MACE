@@ -355,6 +355,39 @@ def _thermo(freq_cm, n_zero: int, T: float):
     return out, warns
 
 
+class _CenterAtRest:
+    """Random numbers for ASE's Langevin that leave the center of mass where it is.
+
+    Langevin divides its normal numbers by sqrt(m), so their part along sqrt(m) is the push on the center of mass.
+    Without that part the other 3N - 3 degrees of freedom sample exactly the temperature asked for. ASE's own
+    ``fixcm=True`` takes the same momentum from every atom instead and scales the rest up (3.23 on; 3.22 did it
+    right): 10 atoms of ethylene carbonate ran at 424 K for 298 K (its docstring says so since 3.28)."""
+
+    def __init__(self, rng, masses):
+        self.rng, self.u = rng, np.sqrt(np.asarray(masses, float) / np.sum(masses))
+
+    def standard_normal(self, size=None):
+        x = self.rng.standard_normal(size=size)
+        return x - np.outer(self.u, self.u @ x)
+
+
+def _degrees_of_freedom(atoms, rotation: bool) -> int:
+    """3N less the center of mass, which rests in every ensemble here; less the rotation too when ``rotation``. With
+    atoms held in place (a POSCAR's selective dynamics) nothing else is taken out: 3N less what they hold."""
+    if atoms.constraints:
+        return _counted_by_ase(atoms)
+    if not rotation or len(atoms) < 2:
+        return 3 * len(atoms) - 3
+    x = atoms.get_positions() - atoms.get_center_of_mass()
+    turns = np.stack([np.cross(axis, x).ravel() for axis in np.eye(3)])     # two for a linear molecule, else three
+    return 3 * len(atoms) - 3 - int(np.linalg.matrix_rank(turns, tol=1e-3))
+
+
+def _counted_by_ase(atoms) -> int:
+    """The degrees of freedom of ``Atoms.get_temperature`` (every ASE from 3.22): 3N less the constraints'."""
+    return 3 * len(atoms) - sum(int(c.get_removed_dof(atoms)) for c in atoms.constraints)
+
+
 def molecular_dynamics(atoms, calc, spec, clock) -> CalcResult:
     from ase import units
     from ase.md.velocitydistribution import MaxwellBoltzmannDistribution, Stationary, ZeroRotation
@@ -365,24 +398,36 @@ def molecular_dynamics(atoms, calc, spec, clock) -> CalcResult:
     T = float(spec.temperature)
     if T > 0:
         MaxwellBoltzmannDistribution(a, temperature_K=T, rng=rng)
-        Stationary(a)
-        if per == 0:
-            ZeroRotation(a)
+        # what is taken out is not given to the other degrees of freedom (ASE's default): they would start too hot
+        if not a.constraints:
+            Stationary(a, preserve_temperature=False)
+            if per == 0:
+                ZeroRotation(a, preserve_temperature=False)
     dt = float(spec.timestep) * units.fs
     ens = (spec.ensemble or "nvt").lower()
     warns = []
+    dof = _degrees_of_freedom(a, rotation=ens == "nve" and per == 0)       # a thermostat turns a molecule again
+    if not dof:
+        if ens == "npt":
+            raise base.CalcError("NPT needs at least two atoms that can move; use a supercell", kind="usage")
+        warns.append("nothing can move (one atom, or every atom held): the temperature is 0 K; use a supercell")
     if ens == "nve":
         from ase.md.verlet import VelocityVerlet
         dyn = VelocityVerlet(a, dt)
     elif ens == "nvt":
+        import inspect
         from ase.md.langevin import Langevin
-        dyn = Langevin(a, dt, temperature_K=T, friction=float(spec.friction) / units.fs, rng=rng)
+        kw = {"fixcm": False} if "fixcm" in inspect.signature(Langevin.__init__).parameters else {}   # ASE will drop it
+        dyn = Langevin(a, dt, temperature_K=T, friction=float(spec.friction) / units.fs,
+                       rng=rng if a.constraints else _CenterAtRest(rng, a.get_masses()), **kw)
     elif ens == "npt":
         if per < 3:
             raise base.CalcError("NPT needs a cell periodic in 3D without vacuum", kind="usage")
         from ase.md.nptberendsen import NPTBerendsen
         comp = float((spec.options or {}).get("compressibility_per_bar", 4.57e-5))
-        dyn = NPTBerendsen(a, dt, temperature_K=T, pressure_au=float(spec.pressure) * units.bar,
+        # ASE scales to a temperature that counts the resting center of mass too
+        dyn = NPTBerendsen(a, dt, temperature_K=T * dof / _counted_by_ase(a), fixcm=not a.constraints,
+                           pressure_au=float(spec.pressure) * units.bar,
                            taut=float(spec.taut) * units.fs, taup=float(spec.taup) * units.fs,
                            compressibility_au=comp / units.bar)
     else:
@@ -400,7 +445,7 @@ def molecular_dynamics(atoms, calc, spec, clock) -> CalcResult:
         ek = float(a.get_kinetic_energy())
         if not (math.isfinite(ep) and math.isfinite(ek)):
             raise base.CalcError(f"the dynamics blew up at step {done} (non-finite energy)", kind="nan")
-        tk = ek / (1.5 * units.kB * len(a)) if len(a) else 0.0
+        tk = 2 * ek / (dof * units.kB) if dof > 0 else 0.0
         temps.append(tk)
         if done % every == 0 or done == nsteps:
             row = {"step": done, "time_fs": done * float(spec.timestep), "epot_eV": ep, "ekin_eV": ek,
@@ -424,7 +469,7 @@ def molecular_dynamics(atoms, calc, spec, clock) -> CalcResult:
     e, fr, s, q = _props(final, calc, per == 3)
     tail = temps[len(temps) // 5:] or temps
     md = {"ensemble": ens, "timestep_fs": float(spec.timestep), "steps_requested": nsteps, "steps_done": done,
-          "temperature_target_K": T, "mean_temperature_K": float(np.mean(tail)) if tail else None,
+          "temperature_target_K": T, "degrees_of_freedom": dof, "mean_temperature_K": float(np.mean(tail)) if tail else None,
           "frames": len(frames), "interval": every, "seed": spec.seed}
     if ens == "nvt":
         md["friction_per_fs"] = float(spec.friction)

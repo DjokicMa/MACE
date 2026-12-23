@@ -568,6 +568,18 @@ def box_check(d: int, target: str, tol: str, minimize: str) -> List[str]:
     return out + [report, _cmd("if", '"${mace_dev} > %s" then "%s"' % (tol, minimize)), report]
 
 
+def frozen_dof(dimensionality: int, n_atoms: int) -> int:
+    """The degrees of freedom that no motion ever fills in a run without random forces (``fix nvt``), which its
+    temperatures must leave out (``compute_modify extra/dof``). ``fix nvt`` only scales the velocities, so what the start
+    sets to zero stays zero: the total momentum (3, LAMMPS's own count, ``compute_modify.rst:38-43``), the angular
+    momentum of a molecule (3 more; 2 atoms: 2 more, nothing turns about their line) and of a chain about its axis (1
+    more). Counted all the same, their heat goes to the vibrations: a molecule of 10 atoms runs at 335 K for 298.15 K.
+    A slab and a crystal have no axis to turn about. Langevin's random forces move and turn everything: 0."""
+    if n_atoms < 2 or dimensionality > 1:
+        return 3
+    return 4 if dimensionality == 1 else min(6, 2 * n_atoms + 1)
+
+
 def script_text(job: str, calc, structure, n, m: StyleMap, terms, elements: Sequence[str], w: Mapping[str, Any]
                 ) -> str:
     """The input script (LK22): head, the body of the kind, the final block."""
@@ -623,14 +635,20 @@ def script_text(job: str, calc, structure, n, m: StyleMap, terms, elements: Sequ
         stride = str(md.stride)
         out.append(_cmd("timestep", _fmt(md.timestep_fs / 1000.0)))
         velocity = ["all", "create", t, w["seed_lammps"], "dist", VELOCITY_DIST[w["velocity"]], "mom", "yes", "rot",
-                    "yes" if d == 0 else "no"]
+                    "yes" if d == 0 or (d == 1 and not langevin) else "no"]      # a chain would keep its spin
+        frozen = frozen_dof(d, len(structure.numbers) * n[0] * n[1] * n[2])
         if langevin:
             out += [_cmd("compute_modify", "thermo_temp", "extra/dof", "0"),
                     _cmd("velocity", *(velocity + ["temp", "thermo_temp"])),
                     _cmd("fix", "mace_nve", "all", "nve"),
                     _cmd("fix", "mace_tstat", "all", "langevin", t, t, damp, w["seed_lammps"])]
-        else:
+        elif frozen == 3:
             out += [_cmd("velocity", *velocity), _cmd("fix", "mace_tstat", "all", "nvt", "temp", t, t, damp)]
+        else:                                       # the printed temperature, and fix nvt's own (fix_nh.rst:452-485)
+            out += [_cmd("compute_modify", "thermo_temp", "extra/dof", frozen),
+                    _cmd("velocity", *(velocity + ["temp", "thermo_temp"])),
+                    _cmd("fix", "mace_tstat", "all", "nvt", "temp", t, t, damp),
+                    _cmd("compute_modify", "mace_tstat_temp", "extra/dof", frozen)]
         out += _thermo(MD_THERMO) + [
             _cmd("thermo", stride),
             _cmd("dump", "mace_traj", "all", "custom", stride, job + ".lammpstrj", *MD_DUMP_COLUMNS),

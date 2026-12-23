@@ -578,8 +578,6 @@ def _canons_for(par, choice, times, capped, search_info):
     canons: List[Canon] = []
     t0 = time.perf_counter()
     if choice.kind == "sweep":
-        if par.periodicity == 0:
-            raise ValueError(cells.NO_CELL_0D)
         multiples, skipped, shape_counts = [], [], {}
         for k in range(1, choice.multiple + 1):
             if k * nmag > MAX_SITES:
@@ -668,7 +666,9 @@ def search(structure, *, order: str, cell: str = "this", supercell: Any = None,
     par = cells.parent(structure, table.marks(), symprec)
     group = symmetry.parent_group(marked, symprec)
     parent_ops = len(par.rotations) if par.periodicity else len(par.operations)
-    choice = cells.parse_cell(cell, supercell)
+    choice = cells.in_frame(cells.parse_cell(cell, supercell), structure)
+    if choice.kind == "sweep" and par.periodicity == 0:
+        choice = cells.parse_cell("this")               # a molecule has no larger cells
     capped: List[Dict[str, Any]] = []
     blocked: List[Dict[str, Any]] = []
     info: Dict[str, Any] = {}
@@ -739,7 +739,7 @@ def _custom(structure, table, asked, signed, cell, supercell, symprec, code, tim
     par = cells.parent(structure, table.marks(), symprec)
     group = symmetry.parent_group(_marked(structure, table), symprec)
     parent_ops = len(par.rotations) if par.periodicity else len(par.operations)
-    choice = cells.parse_cell(cell, supercell)
+    choice = cells.in_frame(cells.parse_cell(cell, supercell), structure)
     if choice.kind == "sweep":
         raise ValueError("a custom pattern is set on this cell or a supercell")
     mag_atoms = [i for i, m in enumerate(table.moments) if m > 0]

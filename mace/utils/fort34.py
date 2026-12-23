@@ -208,6 +208,8 @@ def _same_cell(a, b, lat, dim) -> bool:
 def _spacegroup_number(cart, numbers, lat) -> int:
     try:
         import spglib
+        from mace.utils.spg import check_cell
+        check_cell(lat, cart)
         frac = np.linalg.solve(lat.T, np.asarray(cart).T).T
         ds = spglib.get_symmetry_dataset((lat, frac % 1.0, [int(z) % 100 or int(z) for z in numbers]), symprec=1e-3)
         n = ds["number"] if isinstance(ds, dict) else getattr(ds, "number", None)

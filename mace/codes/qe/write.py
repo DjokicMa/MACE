@@ -756,11 +756,9 @@ DIMENSION_ISOLATED = {2: "2D", 0: "martyna-tuckerman"}
 NOTE_DIMENSION_DEFAULT = "the dimensionality's default"
 #: two site values of one element that round to the same 0.01 are one species (``species_labels``): one is written
 NOTE_SITE_ROUNDED = "your starting magnetizations {values} round to one species: {kept} is written for each"
-#: INPUT_PW 7.4.1 (the pinned reference, qe/versions.json; the same sentence in 7.2 to 7.5) starting_magnetization,
-#: NOTE 2: "If you fix the magnetization with tot_magnetization, do not specify starting_magnetization" (a spin lock
-#: writes tot_magnetization)
-LOCK_STARTING = ("a spin lock writes tot_magnetization, and INPUT_PW says: if you fix the magnetization with "
-                 "tot_magnetization, do not specify starting_magnetization; drop one")
+#: INPUT_PW 7.4.1 (the pinned reference, qe/versions.json; the same rule in 7.2 to 7.5) starting_magnetization, NOTE 2
+LOCK_STARTING = ("a spin lock writes tot_magnetization, and INPUT_PW (starting_magnetization, NOTE 2) rules out giving "
+                 "both; drop one")
 NOTE_LOCK_STARTING = ("the parent's starting magnetization is not written: a spin lock writes tot_magnetization "
                       "(INPUT_PW starting_magnetization, NOTE 2)")
 NOTE_SITE_PARENT = "the parent's starting magnetization for {sites} is not used: this structure has no such site"

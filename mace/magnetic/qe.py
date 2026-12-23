@@ -193,7 +193,9 @@ def convert_folder(job: Any, files: Sequence[Path], typed: Mapping[str, Any], ou
     through ``run_one``, a file without a magnetic site or with its own moments as usual (``run_plain``). With
     several orderings fitting a file and no pick rule nothing is written (exit 2). ``answered``: an interactive
     run's answers per file (``_Job.answered``: the values and the axes), each file written from its own; the
-    summary is then followed by "write N inputs for M structures?" (no: nothing is written). The exit status."""
+    summary is then followed by "write N inputs for M structures?" (no: nothing is written). A file that cannot be
+    read, or that is refused (its structure, or while it is written), is named and left out. The exit status: 1 with
+    such a file, as without an order."""
     from mace.codes import cli as codes_cli
     from mace.magnetic import cli, study
     ns = job.ns
@@ -201,18 +203,32 @@ def convert_folder(job: Any, files: Sequence[Path], typed: Mapping[str, Any], ou
     quiet = _quiet(ns)
     listing = bool(getattr(ns, "magnetic_list", False) or getattr(ns, "preview", False))
     axes = dict(answered or {})
+    unread: List[Any] = []
     try:
-        plan = cli.plan_folder(list(files), req, code=job.code, read=_reader(job, axes))
+        plan = cli.plan_folder(list(files), req, code=job.code, read=_reader(job, axes), unread=unread)
     except study.Refused as exc:
         raise codes_cli._Refused(str(exc))
-    runs: Dict[str, Any] = {}
+    def failed(path, exc):                      # refused while its inputs are written
+        unread.append((path, cli.reason(exc) or codes_cli.UNREADABLE))
+        codes_cli._err(codes_cli.SKIPPED.format(cif=path, reason=unread[-1][1]))
+
+    def none_written():
+        codes_cli._err(codes_cli.NONE_WRITTEN.format(label=job.backend.label, n=len(files),
+                                                     folder=Path(files[0]).parent))
+        return 1
+    for path, reason in unread:
+        codes_cli._err(codes_cli.SKIPPED.format(cif=path, reason=reason))
+    if not plan.rows:
+        return none_written()
+    for note in plan.notes:
+        codes_cli._say(codes_cli._escape("Note: " + note))
+    runs: Dict[Path, Any] = {}
 
     def values(path):
         return dict(axes[Path(path)][0]) if Path(path) in axes else typed
 
     def one(mcif, folder, entry):
-        stem = Path(folder).parent.name
-        run = runs[stem]
+        run = runs[Path(entry["_source"])]
         return run_one(job, run, values(run.path), quiet, mcif, folder, entry, material=Path(run.path).stem,
                        options_file=job.options_file)
 
@@ -220,7 +236,7 @@ def convert_folder(job: Any, files: Sequence[Path], typed: Mapping[str, Any], ou
         return run_plain(job, typed, out, path, reuse=axes.get(Path(path)))
     for row in plan.rows:
         if row.status == "orderings" and row.picked:
-            runs[row.path.stem] = _run_of(job, row.path, out, axes.get(row.path))
+            runs[row.path] = _run_of(job, row.path, out, axes.get(row.path))
     write = codes_cli._say
     try:
         if answered is not None and not listing:     # the summary, then the confirmation, then the files
@@ -230,13 +246,15 @@ def convert_folder(job: Any, files: Sequence[Path], typed: Mapping[str, Any], ou
             if not _confirm(job, plan):
                 return 0
             write = _skipping(cli.folder_lines(plan), write)
-        cli.expand_folder(plan, target=out, run_one=one, run_plain=plain,
+        cli.expand_folder(plan, target=out, run_one=one, run_plain=plain, failed=failed,
                           overwrite=bool(getattr(ns, "overwrite", False)), write=write, list_only=listing)
     except cli.FolderPickNeeded as exc:
         raise codes_cli._Refused(str(exc))
     except (study.Refused, study.PickNeeded) as exc:
         raise codes_cli._Refused(str(exc))
-    return 0
+    if len(unread) == len(files):
+        return none_written()
+    return 1 if unread else 0
 
 
 def _confirm(job: Any, plan: Any) -> bool:

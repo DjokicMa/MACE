@@ -23,6 +23,7 @@ from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 
+from mace.core.missing import MISSING_PACKAGE
 from mace.core.refusal import Refusal, RefusedError
 
 __all__ = ["Probe", "COMPONENTS", "TEMPLATES", "MISSING_PACKAGE", "MISSING_PROGRAM", "MISSING_ENV",
@@ -32,7 +33,6 @@ __all__ = ["Probe", "COMPONENTS", "TEMPLATES", "MISSING_PACKAGE", "MISSING_PROGR
 log = logging.getLogger(__name__)
 
 # BK81: one reason per case (R-1); the Builder's capability data (CODES R-2)
-MISSING_PACKAGE = "{kind} needs the Python package {package} ({hint})"
 MISSING_PROGRAM = "{kind} needs the program {program} on PATH ({hint})"
 MISSING_ENV = "{kind} runs in its own environment: run mace build setup {tool} first"
 MISSING_ASSET = "{kind} needs {tool}, downloaded once with its license shown: run mace build setup {tool}"

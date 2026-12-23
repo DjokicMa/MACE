@@ -77,6 +77,7 @@ def _err(msg: str) -> None:
 def read_input(path: Path):
     """(atoms, spacegroup or None, kinds or None, deck scan or None)."""
     import warnings
+    from mace.utils.spg import check_cell
     suffix = path.suffix.lower()
     if suffix == ".cif":
         from mace.utils.cif_symbols import read_cif
@@ -94,6 +95,7 @@ def read_input(path: Path):
             return None, None, None, scan
         from mace.gui.structures import d12_atoms
         atoms, _ = d12_atoms(path)
+        check_cell(atoms.cell.array, atoms.positions)
         return atoms, atoms.info.get("spacegroup"), atoms.arrays.get("spacegroup_kinds"), scan
     low = path.name.lower()
     if suffix in (".xyz", ".extxyz", ".vasp", ".poscar") or low.startswith(("poscar", "contcar")):
@@ -102,6 +104,7 @@ def read_input(path: Path):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             atoms = read(str(path), format=fmt, index=-1)
+        check_cell(atoms.cell.array, atoms.positions)
         if atoms.cell.rank == 0:
             atoms.pbc = False                  # a plain XYZ: a molecule, no box
         if any(atoms.pbc) and atoms.cell.rank < 3:

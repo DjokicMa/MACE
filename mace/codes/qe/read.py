@@ -839,6 +839,25 @@ def parse_input(inp: Path) -> QEInput:
     return QEInput(notes=tuple(notes), refusal=refusal, **fields)
 
 
+def spin_orbit_run(out: Path) -> Optional[bool]:
+    """Whether pw.x ran with spin-orbit coupling. Its output says "... calculation with spin-orbit" before the first
+    iteration; without an output, ``lspinorb`` of the input beside it. A noncollinear run without it is no spin-orbit
+    run: fcc Pt has the collinear run's energy to the last digit (tests/data/same_method/qe)."""
+    out = Path(out)
+    try:
+        with open(out, encoding="utf-8", errors="replace") as fh:
+            head = fh.read(400_000)
+    except OSError:
+        head = ""
+    if "Program PWSCF" in head and "bravais-lattice index" in head:
+        return bool(re.search(r"calculation with spin-orbit", head))
+    pwi = out.with_suffix(".pwi")
+    try:
+        return parse_input(pwi).namelists.get("system", {}).get("lspinorb") is True if pwi.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
 def input_structure(inp: Path) -> Structure:
     """The input's structure (box rows dropped on non-periodic axes, I3); ``QEInputError`` with the refusal."""
     p = parse_input(inp)
@@ -1529,6 +1548,11 @@ def _spglib_groups(labels, pos, cell, pbc,
     try:
         import spglib
     except ImportError:
+        return None, None
+    from mace.utils.spg import check_cell
+    try:
+        check_cell(cell, pos)
+    except ValueError:
         return None, None
     inv = _inverse(cell)
     frac = [[sum(p[k] * inv[k][j] for k in range(3)) for j in range(3)] for p in pos]

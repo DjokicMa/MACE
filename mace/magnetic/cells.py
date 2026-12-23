@@ -25,7 +25,7 @@ from fractions import Fraction
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 __all__ = ["NOT_WHOLE", "Parent", "parent", "hnf", "hermite_forms", "shapes", "supercell", "parse_cell",
-           "CellChoice", "box", "reduce", "rotate", "flat", "reduced_basis", "wyckoffs"]
+           "CellChoice", "in_frame", "box", "reduce", "rotate", "flat", "reduced_basis", "wyckoffs"]
 
 #: the refusal of a structure whose cell is not a whole multiple of its primitive cell (MAG-SPEC §3.2)
 NOT_WHOLE = "the cell is not a whole multiple of its primitive cell at this tolerance"
@@ -579,6 +579,16 @@ def parse_cell(cell: str, supercell: Any = None) -> CellChoice:
     if dm <= 0:
         raise ValueError("a supercell matrix needs a positive determinant")
     return CellChoice("supercell", None, mat, "supercell")
+
+
+def in_frame(choice: CellChoice, structure) -> CellChoice:
+    """``choice`` with its matrix, given in the vectors of the file's cell, in those of ``structure``, whose periodic
+    vectors come first (its ``frame_permutation``: a slab with its vacuum along a has the file's b, c, a)."""
+    order = dict(structure.provenance).get("frame_permutation")
+    if choice.matrix is None or order is None:
+        return choice
+    at = [int(i) for i in order.split(",")]
+    return choice._replace(matrix=tuple(tuple(choice.matrix[i][j] for j in at) for i in at))
 
 
 def opened_cell(par: Parent, choice: CellChoice) -> Mat3:

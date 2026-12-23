@@ -556,7 +556,8 @@ def run_step(argv: List[str], log: Callable[[str], None], canceled: Callable[[],
     interpreter needs in front of LD_LIBRARY_PATH."""
     log("$ " + " ".join(argv))
     try:
-        p = subprocess.Popen(argv, env=_env(dirs), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        # (not in the folder at hand: python -m pip would import that folder's files first)
+        p = subprocess.Popen(argv, env=_env(dirs), cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
                              start_new_session=True)
     except OSError as exc:

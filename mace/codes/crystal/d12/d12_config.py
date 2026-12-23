@@ -35,10 +35,10 @@ from typing import Dict, Any, Optional, List, Union, Tuple
 from pathlib import Path
 
 try:
-    from .d12_constants import required_basis_for, scf_tolerances
+    from .d12_constants import functional_spelling, required_basis_for, scf_tolerances
 except ImportError:  # imported from outside Crystal_d12
 
-    from .d12_constants import required_basis_for, scf_tolerances
+    from .d12_constants import functional_spelling, required_basis_for, scf_tolerances
 
 
 def get_default_d12_configs() -> Dict[str, Dict[str, Any]]:
@@ -441,7 +441,8 @@ def config_to_cif_options(data: Any) -> Dict[str, Any]:
     Accepts both shapes an options file comes in:
 
     * the flat options dict cif2d12 itself saves (``dft_functional``,
-      ``use_dispersion``, ``scf_method``, ...) - kept exactly as written;
+      ``use_dispersion``, ``scf_method``, ...) - kept as written, a
+      functional's letter case aside;
     * a configuration file (``example_configs/*.json``, ``save_d12_config``)
       - unwrapped, and its opt2d12-style names (``functional``,
       ``dispersion``, ``spin_polarized``, ``scf_settings``) mapped onto
@@ -466,6 +467,11 @@ def config_to_cif_options(data: Any) -> Dict[str, Any]:
     config = unwrap_d12_config(data)
     if not isinstance(config, dict):
         raise ValueError("options file does not contain a settings object")
+    config = {k: functional_spelling(v) if k in ("functional", "dft_functional", "hf_method") else v
+              for k, v in config.items()}
+    if isinstance(config.get("method_modifications"), dict):
+        config["method_modifications"] = {k: functional_spelling(v) if k == "functional" else v
+                                          for k, v in config["method_modifications"].items()}
     opts = dict(config)
 
     for src, dst in _CONFIG_TO_CIF_KEYS.items():
@@ -498,7 +504,11 @@ def config_to_cif_options(data: Any) -> Dict[str, Any]:
             raise ValueError("a DFT options file must name its functional "
                              "('functional' or 'dft_functional')")
         method_name = opts["dft_functional"]
-    else:
+        if method_name in _HF_METHODS:
+            print(f"Note: {method_name} is a Hartree-Fock method: the deck is written with method HF")
+            method = opts["method"] = "HF"
+            opts["hf_method"] = opts.pop("dft_functional")
+    if method == "HF":
         if not opts.get("hf_method") and not config.get("functional"):
             opts["hf_method"], note = hf_without_method(bool(opts.get("is_spin_polarized")))
             print(note)

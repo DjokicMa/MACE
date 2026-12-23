@@ -1152,11 +1152,24 @@ def _functional_is_valid(name: str) -> bool:
     return _functional_base_name(name) is not None
 
 
+def functional_spelling(name: Any) -> Any:
+    """``name`` as MACE spells it ("uhf" -> "UHF", " pbesol-d3" -> "PBESOL-D3"). CRYSTAL reads a keyword in any case,
+    but the deck writers look names up as MACE spells them: whether a method is Hartree-Fock, the basis set a 3c method
+    needs, PBESOL's keyword PBESOLXC. A name MACE does not know comes back unchanged."""
+    if not isinstance(name, str) or not _functional_is_valid(name.strip()):
+        return name
+    raw = name.strip()
+    if raw.upper().endswith("-D3"):
+        base = _functional_base_name(raw[:-3])
+        return f"{base}-D3" if base else crystal23_functional_keyword(raw)
+    return _functional_base_name(raw)
+
+
 def normalize_functional(name: Any, hint: str = "re-plan this step with a functional "
                                                  "from the planner's menu") -> Tuple[Any, Optional[str]]:
     """Return ``(name CRYSTAL23 accepts, message or None)``.
 
-    A valid name comes back unchanged; a legacy spelling ("HSEsol-3C",
+    A valid name comes back as MACE spells it (``functional_spelling``); a legacy spelling ("HSEsol-3C",
     "M06-2X", "HF", ...) becomes the CRYSTAL23 keyword, and a "-D3" suffix
     CRYSTAL23 has no parameters for is dropped. Raises UnknownFunctionalError
     for a name that is neither valid nor a known legacy spelling.
@@ -1165,7 +1178,7 @@ def normalize_functional(name: Any, hint: str = "re-plan this step with a functi
         return name, None
     raw = name.strip()
     if _functional_is_valid(raw):
-        return name, None
+        return functional_spelling(raw), None
     base, d3 = raw, False
     if base.upper().endswith("-D3"):
         base, d3 = base[:-3], True

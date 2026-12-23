@@ -2134,7 +2134,7 @@ def get_calculation_options_new(deck_group: Optional[Callable[[Dict[str, Any]], 
                                 fixed_atoms_check: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None,
                                 taken: Optional[Dict[str, Any]] = None, detected: Optional[List[str]] = None,
                                 fixed: Optional[Dict[str, Any]] = None,
-                                magnetic: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
+                                magnetic: Optional[Callable[..., None]] = None) -> Dict[str, Any]:
     """Get calculation options for new calculations (from CIF)
 
     ``deck_group`` (mace convert with one structure, NewCifToD12.deck_k_group): the options so far ->
@@ -2831,7 +2831,7 @@ def _parent_levshift(options: Dict[str, Any]) -> Optional[Tuple[int, int]]:
 
 def configure_advanced_electronic_settings(options: Dict[str, Any], show_current: bool = False,
                                           force_configure: bool = False,
-                                          magnetic: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
+                                          magnetic: Optional[Callable[..., None]] = None) -> Dict[str, Any]:
     """Configure advanced electronic and convergence settings
 
     Groups together:
@@ -2939,7 +2939,7 @@ def configure_advanced_electronic_settings(options: Dict[str, Any], show_current
         # Use wrapper functions that show current settings as defaults
         spin_config = configure_spin_polarization_with_defaults(options)
         if magnetic is not None and spin_config.get("spin_polarized"):
-            magnetic()          # Magnetic order (MAG-SPEC 6.2), after the spin question answered yes
+            magnetic(options)   # Magnetic order (MAG-SPEC 6.2), after the spin question answered yes
         advanced_config.update(spin_config)
         advanced_config["is_spin_polarized"] = spin_config.get("spin_polarized", True)
         

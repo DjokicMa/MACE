@@ -150,6 +150,13 @@ class _Refused(Exception):
         self.status = status
 
 
+class _Unread(_Refused):
+    """A CIF the reader fails on (``UNREADABLE`` and the reader's own words: no file name, the caller has it)."""
+
+    def __init__(self, exc: Exception):
+        super().__init__("%s (%s)" % (UNREADABLE, exc) if str(exc) else UNREADABLE, status=1)
+
+
 def count_answers() -> None:
     """Rule B (S-71) for this command's questions: from here on every answer is counted, so that with no terminal a
     refused one keeps the command from writing (``piped_answers.stop_if_answers_refused`` before each file):
@@ -813,13 +820,19 @@ def _read_cif(path: Path, setting: Optional[str] = None) -> Any:
         atoms.set_initial_magnetic_moments(cell.moments)
         return atoms
     import warnings
-    from mace.utils.cif_symbols import read_cif
+    from mace.utils.cif_symbols import CutShort, read_cif
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
             atoms = read_cif(path)
+        except CutShort as exc:
+            raise _Unread(exc) from None
         except ValueError as exc:       # a setting that cannot be told (mace.utils.setting.SettingUnclear)
             raise _Refused(str(exc))
+        except ImportError:             # not the file's error
+            raise
+        except Exception as exc:  # boundary: ASE has no error class for a file it fails on (StopIteration: no atoms)
+            raise _Unread(exc) from exc
     from mace.gui.structures import cif_deck_origin
     try:
         atoms = cif_deck_origin(path, atoms)
@@ -1106,7 +1119,8 @@ def convert_folder(job: "_Job", folder: Path, typed: Mapping[str, Any]) -> int:
                 reuse = job.answered
     if job.held is not None:                     # every file's answers, then the folder rule (MAG-SPEC §11.2)
         from mace.magnetic import qe as magnetic_qe
-        return magnetic_qe.convert_folder(job, [c for c in cifs if c in job.held], typed, out, answered=job.held)
+        status = magnetic_qe.convert_folder(job, [c for c in cifs if c in job.held], typed, out, answered=job.held)
+        return status or (1 if failed else 0)
     if not done:
         _err(NONE_WRITTEN.format(label=job.backend.label, n=len(cifs), folder=folder))
         return 1
@@ -1198,7 +1212,10 @@ def _convert(argv: List[str]) -> int:
     out = Path(ns.output_dir) if ns.output_dir else None      # one CIF: this folder unless --output-dir is given
     if out is not None and not (ns.preview or ns.explain_defaults):
         out.mkdir(parents=True, exist_ok=True)
-    return job.convert(path, typed, out)
+    try:
+        return job.convert(path, typed, out)
+    except _Unread as exc:
+        raise _Refused(SKIPPED.format(cif=path, reason=exc), exc.status)
 
 
 class _Job:

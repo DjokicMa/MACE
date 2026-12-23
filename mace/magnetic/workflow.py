@@ -257,12 +257,12 @@ def _multiple(entry: Mapping[str, Any]) -> int:
 def structures(*, rule: Optional[Mapping[str, Any]], studies: Sequence[str], files: Sequence[Path],
                listed: Sequence[Sequence[Path]], run_name: Callable[[Any], str], code: str, first_type: str,
                choice: Optional[Mapping[str, Any]], charge: Any = 0, base_dir: Path = Path("."),
-               width: int = 80) -> Planned:
+               width: int = 80, kind: Optional[str] = None) -> Planned:
     """Plan every structure of a spec (MAG-SPEC §12.2): ``rule`` (form 1) over the structure files ``files`` by the
     batch rule (``mace.magnetic.cli.plan_folder``), the ``studies`` (form 2, absolute paths) and the ``listed``
     groups (one study's files). ``run_name``: the run name of an input path (a study file's: its run name among the
-    request's inputs). ``choice``: the first step's ``magnetic_choice`` (``check_choice``'s form) or None. Raises
-    ``Refused``."""
+    request's inputs). ``choice``: the first step's ``magnetic_choice`` (``check_choice``'s form) or None. ``kind``:
+    the dimensionality the CIF conversion's settings type, else each file's own. Raises ``Refused``."""
     from mace.magnetic import cli as mcli
     from mace.magnetic import study, texts
     out = Planned()
@@ -288,7 +288,8 @@ def structures(*, rule: Optional[Mapping[str, Any]], studies: Sequence[str], fil
         if request is None or request.order == "not-set":
             raise Refused(NO_ORDER)
         try:
-            folder = mcli.plan_folder(list(files), request, code=code)
+            folder = mcli.plan_folder(list(files), request, code=code,
+                                      read=lambda p: mcli.searched_structure(p, kind))
         except study.Refused as e:
             raise Refused("inputs.magnetic: %s" % e)
         for row in folder.rows:

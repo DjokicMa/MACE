@@ -358,6 +358,7 @@ def write_set(new_filename: str, output_file: str, input_file: Optional[str], op
     from mace.phonopy_bridge import structure as S
     from mace.phonopy_bridge import writer as W
     from mace.phonopy_bridge.cli import FALLBACK_WALLTIME, INSTALL_HINT, _kpoints, suggest_walltime
+    from mace.utils import links
 
     lines = parent_refusal(output_file, input_file)
     if lines:
@@ -388,7 +389,11 @@ def write_set(new_filename: str, output_file: str, input_file: Optional[str], op
             return None
 
     warns = P.warnings_for(deck, out_text)
-    cell, conv = S.read_parent_cell(Path(output_file))
+    try:
+        cell, conv = S.read_parent_cell(Path(output_file))
+    except ValueError as exc:           # no geometry in it, or an infinite or NaN number
+        fail(str(exc))
+        return None
     fold = S.folded_warning(cell)
     if fold:
         warns.append(fold)
@@ -423,6 +428,11 @@ def write_set(new_filename: str, output_file: str, input_file: Optional[str], op
 
     phonopy_cells = phonon.supercells_with_displacements
     names = W.job_names(stem, len(phonopy_cells))
+    for f in [setdir, *(setdir / f"{n}{x}" for n in names for x in (".ext", ".d12")),
+              setdir / W.CRY_SYM, setdir / W.DISP_YAML, setdir / W.MANIFEST]:
+        if links.refusal(f):
+            fail(links.refusal(f))
+            return None
     setdir.mkdir(parents=True, exist_ok=True)
     written: List[Path] = []
     try:

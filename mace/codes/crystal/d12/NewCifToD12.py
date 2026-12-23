@@ -61,6 +61,7 @@ AUTHOR:
     Original script by Marcus Djokic
 """
 
+import hashlib
 import os
 import re
 import sys
@@ -365,7 +366,7 @@ def parse_cif(cif_file, interactive=None, cif_setting=None):
             "name": os.path.basename(cif_file).replace(".cif", ""),
         }
 
-    except (_MissingSpaceGroup, AmbiguousOriginError, _reader_refusal()):
+    except (_MissingSpaceGroup, AmbiguousOriginError, _reader_refusal(), _not_finite(), _cut_short()):
         raise
     except Exception as e:
         # If ASE fails, use manual parsing
@@ -426,6 +427,12 @@ def parse_cif(cif_file, interactive=None, cif_setting=None):
         data["cif_atom_positions"] = positions
         data["cif_symops"] = None
         data["cif_lists_symops"] = _cif_lists_symops(cif_file)
+        from mace.utils.spg import NOT_FINITE, NotFinite, check_cell, check_cellpar
+        check_cell((), positions)
+        cell = [data[k] for k in cell_tags.values()]
+        if None in cell:                # spglib ends the process on it
+            raise NotFinite(NOT_FINITE)
+        check_cellpar(cell)
 
         return data
 
@@ -441,6 +448,18 @@ def _reader_refusal():
     to parse the file by hand."""
     from mace.utils.setting import SettingUnclear
     return SettingUnclear
+
+
+def _not_finite():
+    """The reader's refusal of an infinite or NaN number: also no reason to parse the file by hand."""
+    from mace.utils.spg import NotFinite
+    return NotFinite
+
+
+def _cut_short():
+    """The reader's refusal of a file with an incomplete row: by hand it would be read with the atoms left."""
+    from mace.utils.cif_symbols import CutShort
+    return CutShort
 
 
 def select_method():
@@ -3843,6 +3862,10 @@ class SpinRefused(Exception):
     reason, and nothing is written (mace convert exits 2)."""
 
 
+class NoneWritten(SpinRefused):
+    """No file of the folder gave a deck; each one's reason is said already."""
+
+
 def parse_atomspin(tokens):
     """``--atomspin``'s values (one pair per flag, or comma-joined pairs): ``{key: spin}``, or ``"none"``; the keys
     as ``mace.codes.schema`` reads a site map's (an element symbol in its own case, else a site label)."""
@@ -3876,11 +3899,12 @@ class _AtomspinSpec:
 _ATOMSPIN_SPEC = _AtomspinSpec()
 
 
-def _spin_cell(cif_file, options, folder):
+def _spin_cell(cif_file, options, folder, turned=None):
     """None for a CIF without starting spins (the deck is written as it always was); else the CIF that
     ``handoff_in.spin_cell`` writes in ``folder`` in the symmetry the spins allow, with its ATOMSPIN pairs and
     notes. The spins: a magnetic CIF's moment signs (``mace.utils.mcif``), then ``options["atomspin"]`` per site
-    label or element (``"none"`` turns the file's off)."""
+    label or element (``"none"`` turns the file's off). ``turned``: the atoms of the cell turned for this deck
+    (``deck_cell``), taken in place of the file's."""
     import dataclasses as _dc
     given = options.get(ATOMSPIN_KEY)
     magnetic = cif_file.lower().endswith(".mcif")
@@ -3892,7 +3916,11 @@ def _spin_cell(cif_file, options, folder):
     from mace.core.structure import Structure
     name = os.path.basename(cif_file)
     try:
-        atoms = _ATOMSPIN_READ.pop(cif_file, None) or cli._read_cif(Path(cif_file))     # read once (FIX-P3r B11)
+        atoms = turned
+        if atoms is None:
+            mark, atoms = _ATOMSPIN_READ.pop(cif_file, (None, None))        # read once (FIX-P3r B11)
+            if atoms is None or mark != content_mark(cif_file):
+                atoms = cli._read_cif(Path(cif_file))
     except cli._Refused as e:
         raise SpinRefused(str(e))
     d = _DIM_OF.get(str(options.get("dimensionality", "CRYSTAL")).upper(), 3)
@@ -3936,8 +3964,33 @@ def _spin_cell(cif_file, options, folder):
     return cell._replace(notes=tuple(notes) + cell.notes)
 
 
-#: the CIFs ``_check_atomspin_sites`` read, by path, for ``_spin_cell`` to take instead of reading each again
+#: the CIFs read for the sites' check or the kind, {path: (content_mark, atoms)}, for ``_spin_cell`` to take instead
+#: of reading each again; ``_kept`` gives an entry back only while the file holds what was read
 _ATOMSPIN_READ = {}
+
+
+def content_mark(path):
+    """The SHA-256 of a file's bytes, None when it cannot be read: what was read of a CIF belongs to its content, not
+    to its name, size or time (a file can be replaced by one of the same size within the clock's resolution)."""
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def _kept(store, key, cif_file, read):
+    """``read()``, kept in ``store`` under ``key`` for as long as ``cif_file`` holds the same bytes. A file that
+    changes while it is read is not kept."""
+    mark = content_mark(cif_file)
+    kept = store.get(key)
+    if kept is not None and mark is not None and kept[0] == mark:
+        return kept[1]
+    store.pop(key, None)
+    value = read()
+    if mark is not None and content_mark(cif_file) == mark:
+        store[key] = (mark, value)
+    return value
 
 
 def _check_atomspin_sites(cif_files, options):
@@ -3950,7 +4003,8 @@ def _check_atomspin_sites(cif_files, options):
     from mace.core.structure import Structure
     for cif_file in cif_files:
         try:
-            atoms = _ATOMSPIN_READ[cif_file] = cli._read_cif(Path(cif_file))
+            _ATOMSPIN_READ.pop(cif_file, None)          # read here, not quietly: the reader's own lines are said
+            atoms = _kept(_ATOMSPIN_READ, cif_file, cif_file, lambda: cli._read_cif(Path(cif_file)))
         except (cli._Refused, ValueError, OSError):
             continue
         problem = schema.site_problem("atomspin", given, Structure.from_ase(atoms, pbc=(True, True, True)))
@@ -3964,7 +4018,8 @@ _KIND_N = {"CRYSTAL": 3, "SLAB": 2, "POLYMER": 1, "MOLECULE": 0}
 #: what turning a cell for a kind's deck does (a rigid motion: every distance is kept)
 _TURN_WORDS = {"SLAB": "turned so the vacuum is along c", "POLYMER": "turned so the chain is along a",
                "MOLECULE": "moved into a cubic box"}
-#: what detected_kind found, by (path, cif_setting): a folder's CIFs are read once for the questions and the decks
+#: what detected_kind found, {(path, cif_setting): (content_mark, found)}: a folder's CIFs are read once for the
+#: questions and the decks, and again when a file was replaced in between (``_kept``)
 _DETECTED = {}
 
 
@@ -3983,18 +4038,29 @@ def _quiet(read):
         cif_symbols._NOTES[:] = held
 
 
+def _say_missing(cif_file):
+    """The reader's line about missing atoms for a CIF that no reader reads aloud: its deck is written from a file
+    made from it (a turned cell, starting spins). Said once (``folder_settings.note``)."""
+    from mace.utils import cif_symbols, mcif
+    lines = []
+    reader = mcif.read_mcif if cif_file.lower().endswith(".mcif") else cif_symbols.read_cif
+    try:
+        _quiet(lambda: reader(cif_file, warn=lines.append))
+    except Exception:  # boundary: a file that cannot be read has its own error at its deck
+        return
+    for line in lines:
+        cif_symbols._say(line)
+
+
 def _cif_atoms(cif_file, cif_setting=None):
     """Every atom of a CIF's cell as ``mace convert --code qe`` reads it (``mace.codes.cli._read_cif``), read once per
-    file and kept where ``_spin_cell`` takes it (``_ATOMSPIN_READ``); with a setting (--cif-setting) as
+    content of the file and kept where ``_spin_cell`` takes it (``_ATOMSPIN_READ``); with a setting (--cif-setting) as
     ``mace.utils.read_as`` reads the file in it."""
     from mace.codes import cli
     if cif_setting:
         from mace.utils import read_as
         return _quiet(lambda: read_as.read_atoms(Path(cif_file), cif_setting)[0])
-    atoms = _ATOMSPIN_READ.get(cif_file)
-    if atoms is None:
-        atoms = _ATOMSPIN_READ[cif_file] = _quiet(lambda: cli._read_cif(Path(cif_file)))
-    return atoms
+    return _kept(_ATOMSPIN_READ, cif_file, cif_file, lambda: _quiet(lambda: cli._read_cif(Path(cif_file))))
 
 
 def detected_kind(cif_file, cif_setting=None):
@@ -4004,8 +4070,7 @@ def detected_kind(cif_file, cif_setting=None):
     in Å (``mace.core.dimensionality.gaps``) and ``vacuum axes`` the letters of the non-periodic vectors (``["c"]``
     for a slab with its vacuum along c). A CIF the reader cannot read is CRYSTAL with no widths: its own error comes
     when its deck is written."""
-    key = (cif_file, cif_setting or None)
-    if key not in _DETECTED:
+    def read():
         from ase.data import covalent_radii
         from mace.codes import cli
         from mace.core.dimensionality import DIM_LABELS, gaps
@@ -4014,11 +4079,138 @@ def detected_kind(cif_file, cif_setting=None):
             flags = cli.detected_pbc(atoms)
             widths = gaps(atoms.cell[:], atoms.positions, [float(covalent_radii[z]) for z in atoms.numbers])
         except Exception:  # boundary: a CIF the reader refuses or cannot read: its own error comes at its deck
-            _DETECTED[key] = ("CRYSTAL", None, [])
-        else:
-            _DETECTED[key] = (DIM_LABELS[sum(flags)], tuple(float(w) for w in widths),
-                              ["abc"[i] for i in range(3) if not flags[i]])
-    return _DETECTED[key]
+            return "CRYSTAL", None, []
+        return (DIM_LABELS[sum(flags)], tuple(float(w) for w in widths),
+                ["abc"[i] for i in range(3) if not flags[i]])
+    return _kept(_DETECTED, (cif_file, cif_setting or None), cif_file, read)
+
+
+#: the low-dimensional group settings and the kinds they are for
+_GROUP_ANSWERS = (("layer_group", ("SLAB",)), ("rod_group", ("POLYMER",)), ("freq_rod_group", ("POLYMER",)),
+                  ("point_group", ("MOLECULE",)), ("low_dim_symmetry", ("POLYMER", "MOLECULE")))
+CHANGED = "{name} changed while the questions were open"
+KIND_CHANGED = CHANGED + ": it was a {old} and is now a {new}"
+ATOM_NUMBERS_OLD = "the atom numbers given are those of the file as it was"
+FOR_OLD = "{what} given is for the file as it was"
+
+
+def _kind_text(kind):
+    return "3D crystal" if kind == "CRYSTAL" else _KIND_WORDS[kind]
+
+
+def asked_of(cif_directory, cif_setting=None, found=None):
+    """{CIF: (content_mark, kind)} of a folder when mace convert's questions begin (``found``: its ``detected_kinds``,
+    taken just now; None when --dimensionality names the kind, which is then None here)."""
+    if found is None:
+        return {path: (content_mark(path), None) for path in cif_files_in(cif_directory)}
+    return {path: (_DETECTED.get((path, cif_setting or None), (None,))[0], kind) for path, (kind, _, _) in found}
+
+
+def kind_change(cif_file, options, asked):
+    """``(old, new)`` when a CIF shows another kind now than the one mace convert's questions were asked for, else
+    None. ``asked``: ``asked_of``; None outside a run with questions. A kind typed against what the files showed stays
+    typed; the kind the files showed, taken at the question, follows the file. A file that cannot be read now has its
+    own error at its deck."""
+    old = (asked or {}).get(cif_file, (None, None))[1]
+    typed = options.get("dimensionality")
+    if old is None or (typed and {kind for _, kind in asked.values()} != {typed}):
+        return None
+    new, widths, _ = detected_kind(cif_file, options.get("cif_setting"))
+    return None if widths is None or new == old else (old, new)
+
+
+def _numbers_atoms(options, opt, freq):
+    """Whether an answer names atoms by their number: fixed atoms, site states, the hydrogen of ANHARM, isotopes."""
+    return bool(opt.get("fixed_atoms") or options.get("site_states") or freq.get("anharm_settings")
+                or freq.get("isotopes") or freq.get("fragment"))
+
+
+def _calc_answers(options):
+    """The answers of the calculation asked for: (an optimization's, a frequency run's)."""
+    calc = options.get("calculation_type")
+    return ((options.get("optimization_settings") or {}) if calc == "OPT" else {},
+            (options.get("frequency_settings") or {}) if calc in ("FREQ", "QHA") else {})
+
+
+def _old_file_only(options, opt, freq):
+    """Why an answer holds for the file as it was and for no other content, or None: atom numbers, the setting its
+    coordinates are in (cif_setting), the dielectric tensor of WANG, the mode numbers of its frequency run."""
+    if _numbers_atoms(options, opt, freq):
+        return ATOM_NUMBERS_OLD
+    for what, given in ((f"the setting {options.get('cif_setting')}", options.get("cif_setting")),
+                        ("the dielectric tensor", freq.get("wang"))):
+        if given:
+            return FOR_OLD.format(what=what)
+    if freq.get("anhapes"):
+        return "the mode numbers given are those of the file as it was"
+    return None
+
+
+def answers_refusal(options, old, new):
+    """Why the answers given for a file of kind ``old`` do not all apply now that it is a ``new`` one, or None."""
+    opt, freq = _calc_answers(options)
+    pressure = opt.get("external_pressure")
+    if new != "CRYSTAL" and isinstance(pressure, dict) and pressure.get("pressure"):
+        return "a target pressure is for a 3D crystal only"
+    if new != "CRYSTAL" and opt and "CVOLOPT" in (options.get("optimization_type"), opt.get("type")):
+        return "an optimization at constant volume is for a 3D crystal only"
+    if new == "MOLECULE" and opt and (opt.get("type") or options.get("optimization_type")) in ("CELLONLY", "ITATOCEL"):
+        return "the optimization type chosen moves a cell, and a molecule has none"
+    if options.get("k_points_for_all_files") not in (None, "auto"):
+        return f"the k-point mesh was given for a {_kind_text(old)}"
+    if freq.get("scelphono"):
+        return f"the phonon supercell was chosen for a {_kind_text(old)}"
+    why = _old_file_only(options, opt, freq)
+    if why:
+        return why
+    if any(old in kinds and options.get(key) is not None for key, kinds in _GROUP_ANSWERS):
+        return f"the symmetry was chosen for a {_kind_text(old)}"
+    return None
+
+
+def _old_answers(options, kind):
+    """``(refusal, kept)`` for a file of the same ``kind`` with another content: why an answer that belongs to the
+    file as it was cannot be used (``_old_file_only``, a group named by its number; group 1 fits every file), else the
+    answers that are used and may not suit it (a k-point mesh, a phonon supercell or band path, starting spins by site
+    label, a locked spin, a net charge)."""
+    from mace.codes import schema
+    opt, freq = _calc_answers(options)
+    why = _old_file_only(options, opt, freq)
+    if why:
+        return why, []
+    for key, kinds in _GROUP_ANSWERS:
+        if key in ("layer_group", "rod_group", "point_group") and kind in kinds and options.get(key) not in (None, 1):
+            return f"{key.replace('_', ' ')} {options[key]} was given for the file as it was", []
+    spins, bands = options.get(ATOMSPIN_KEY), freq.get("bands") or {}
+    kept = [("the k-point mesh", options.get("k_points_for_all_files") not in (None, "auto")),
+            ("the phonon supercell", freq.get("scelphono")),
+            ("the phonon band path", isinstance(bands.get("path"), list) and not bands.get("auto_path")),
+            ("the spin lock (SPINLOCK)", options.get("spinlock")), ("the net charge", options.get("net_charge")),
+            ("the starting spins by site label", isinstance(spins, dict) and set(spins) - set(schema._SYMBOLS))]
+    return None, [what for what, given in kept if given]
+
+
+def file_change(cif_file, options, asked):
+    """What the change of a CIF during mace convert's questions means for its deck: ``(kind change or None, refusal or
+    None, warning or None)``, the last two as printed; all None when nothing changed or no answer depends on it."""
+    if not asked or cif_file not in asked:
+        return None, None, None
+    if content_mark(cif_file) == asked[cif_file][0]:    # first: a setting typed at a question can read another kind
+        return None, None, None
+    name = os.path.basename(cif_file)
+    change = kind_change(cif_file, options, asked)
+    if change:
+        told = KIND_CHANGED.format(name=name, old=_kind_text(change[0]), new=_kind_text(change[1]))
+        why = answers_refusal(options, *change)
+        warning = f"{told}; its deck is written for the file as it is now, with your answers."
+    else:
+        told = CHANGED.format(name=name)
+        why, kept = _old_answers(options, options.get("dimensionality")
+                                 or detected_kind(cif_file, options.get("cif_setting"))[0])
+        warning = f"{told}; its deck uses {' and '.join(kept)} chosen for the file as it was." if kept else None
+    if why:
+        return change, f"{told}, and {why}. No deck was written for it: run mace convert again.", None
+    return change, None, warning
 
 
 def cif_files_in(cif_directory):
@@ -4268,7 +4460,7 @@ def _write_p1(atoms, folder, cif_file):
 
 
 def process_cifs(cif_directory, options, output_directory=None, interactive=None, ask_group1=False, explicit=None,
-                 preview=False):
+                 preview=False, asked=None):
     """
     Process all CIF files in a directory
 
@@ -4284,6 +4476,8 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
         explicit (dict, optional): {resolved CIF: deck stem} (--name)
         preview (bool, optional): print the deck each CIF would write
             (--preview) and write nothing
+        asked (dict, optional): each CIF as it was when the questions began
+            (mace convert with questions; asked_of, file_change)
 
     Returns:
         tuple: (decks written, CIF files found)
@@ -4314,10 +4508,18 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
     run_names = plan_decks(cif_files, output_directory, recorded, options, explicit)
     if preview:
         for cif_file in cif_files:
-            kind = options.get("dimensionality") or detected_kind(cif_file, options.get("cif_setting"))[0]
+            change, refusal, warning = file_change(cif_file, options, asked)
+            if refusal:
+                ui.err(refusal)
+                continue
+            if warning:
+                ui.warn(warning)
+            kind = (change[1] if change else options.get("dimensionality")
+                    or detected_kind(cif_file, options.get("cif_setting"))[0])
             ui.print(f"Would write: {os.path.join(output_directory, deck_name(run_names[cif_file], kind, options))}")
         return 0, len(cif_files)
-    _check_atomspin_sites(cif_files, options)
+    # (a file that changed during the questions is checked at its own deck: the others are written)
+    _check_atomspin_sites([f for f in cif_files if f not in (asked or {}) or content_mark(f) == asked[f][0]], options)
     from mace.codes.crystal import handoff_in
 
     # Process each CIF file
@@ -4327,9 +4529,21 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
     for cif_file in cif_files:
         base_name = run_names[cif_file]
 
+        # A file that changed while the questions were open is written for what it is now when the answers still
+        # apply, else it is this file's error
+        change, refusal, warning = file_change(cif_file, options, asked)
+        if refusal:
+            ui.err(refusal)
+            refused += 1
+            continue
+        if warning:
+            ui.warn(warning)
+
+        begun = content_mark(cif_file) if asked else None
+
         # This file's kind: the one given (the question, an options file, --dimensionality), else the one its vacuum
         # shows (detected_kind); a cell the writer cannot take as it is is turned for the deck (deck_cell)
-        given = options.get("dimensionality")
+        given = None if change else options.get("dimensionality")
         found = None if given else detected_kind(cif_file, options.get("cif_setting"))
         dimensionality = given or found[0]
         said, refusal, note = [], None, None
@@ -4374,7 +4588,8 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
                 import tempfile
                 turn_dir = tempfile.mkdtemp(prefix="mace-orient-")
                 source = _write_p1(turned, turn_dir, cif_file)
-                _ATOMSPIN_READ[cif_file] = turned
+            if turned is not None or cif_file.lower().endswith(".mcif") or options.get(ATOMSPIN_KEY):
+                _say_missing(cif_file)
 
             # Starting spins (--atomspin, a magnetic CIF): the CIF in the symmetry the spins allow, which the
             # rest reads in CIF symmetry mode (one path with the hand-off from another code, handoff_in)
@@ -4382,7 +4597,7 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
             if cif_file.lower().endswith(".mcif") or options.get(ATOMSPIN_KEY) not in (None, "none", {}):
                 import tempfile
                 spin_dir = tempfile.mkdtemp(prefix="mace-atomspin-")
-                spin = _spin_cell(cif_file, file_options, spin_dir)
+                spin = _spin_cell(cif_file, file_options, spin_dir, turned)
             if spin is not None:
                 file_options = dict(file_options)
                 if options["symmetry_handling"] != "P1":
@@ -4525,6 +4740,9 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
                     f.write(text)
 
             ui.ok(f"Created {output_file}")
+            if begun is not None and content_mark(cif_file) != begun:
+                ui.warn(f"{os.path.basename(cif_file)} changed while its own questions were open; its deck is written "
+                        f"for the file as it was. Run mace convert again.")
             menu_nav.note_written(output_file)
             written += 1
             if recorded:
@@ -4552,7 +4770,7 @@ def process_cifs(cif_directory, options, output_directory=None, interactive=None
     if moved:
         ui.print(SETTING_SUMMARY.format(n=len(moved), total=len(cif_files), names=", ".join(sorted(moved))))
     if refused and not written:
-        raise SpinRefused(f"No D12 file was written for the {len(cif_files)} CIF file(s) in {cif_directory}.")
+        raise NoneWritten(f"No D12 file was written for the {len(cif_files)} CIF file(s) in {cif_directory}.")
     return written, len(cif_files)
 
 
@@ -4689,24 +4907,53 @@ def _magnetic_request(magnetic_order, args, options, magnetic, typed):
     return req
 
 
+def _magnetic_change(cif_file, options, asked, req):
+    """A CIF that changed during the questions of a run with an order set. The orderings follow from the kind, and
+    their numbers and names, like atom numbers, are those of the file as it was: nothing is written (exit status 2).
+    Moments by site label, a k-point mesh or a phonon supercell: one warning."""
+    from mace.codes import schema
+    change, refusal, warning = file_change(cif_file, options, asked)
+    again = "Run mace convert again."
+    if change:
+        _refuse_magnetic(KIND_CHANGED.format(name=os.path.basename(cif_file), old=_kind_text(change[0]),
+                                             new=_kind_text(change[1]))
+                         + f", and the magnetic order was set for the file as it was. {again}")
+    _refuse_magnetic(refusal)
+    if cif_file not in asked or content_mark(cif_file) == asked[cif_file][0]:
+        return
+    told = CHANGED.format(name=os.path.basename(cif_file))
+    moments = req.moments or {}
+    if isinstance(req.pick, tuple) and req.pick:
+        _refuse_magnetic(f"{told}, and the orderings were picked from the list of the file as it was. {again}")
+    if any(isinstance(key, int) for key in moments):
+        _refuse_magnetic(f"{told}, and {ATOM_NUMBERS_OLD}. {again}")
+    if warning:
+        ui.warn(warning)
+    if set(moments) - set(schema._SYMBOLS):
+        ui.warn(f"{told}; its decks use the moments by site label you gave for the file as it was.")
+
+
 def _convert_magnetic(magnetic_order, args, options, magnetic):
     """The decks of a run with an order set: one structure (``magnetic_order.convert``) or a folder
-    (``convert_folder``); --magnetic-list prints and writes nothing. A refusal: exit status 2."""
+    (``convert_folder``); --magnetic-list prints and writes nothing. A refusal: exit status 2. A file that cannot be
+    read is named and left out; when no file can be read, exit status 1."""
     from mace.magnetic import cli as magnetic_cli, study as magnetic_study
     req = magnetic["request"]
     files = magnetic_order.files(args.cif_dir)
     out = args.output_dir or args.cif_dir
     listing = bool(getattr(args, "magnetic_list", False))
     interactive = not args.batch
+    unread = []
     try:
         if len(files) == 1:
             got = magnetic_order.convert(files[0], req, options, out, interactive=interactive, list_only=listing,
-                                         asked=bool(magnetic.get("asked")))
+                                         asked=bool(magnetic.get("asked")), unread=unread)
             if got["plain"] and not listing:
                 process_cifs(args.cif_dir, dict(options, is_spin_polarized=False, spin_polarized=False),
                              args.output_dir, interactive=interactive)
         elif files:
-            magnetic_order.convert_folder(files, req, options, out, interactive=interactive, list_only=listing)
+            magnetic_order.convert_folder(files, req, options, out, interactive=interactive, list_only=listing,
+                                          unread=unread)
         else:
             ui.print(f"No CIF files found in {args.cif_dir}")
     except (magnetic_study.Refused, magnetic_study.PickNeeded, magnetic_cli.FolderPickNeeded) as e:
@@ -4714,6 +4961,9 @@ def _convert_magnetic(magnetic_order, args, options, magnetic):
     except SpinRefused as e:
         ui.err(str(e))
         sys.exit(2)
+    if files and len(unread) == len(files):
+        ui.err(f"No D12 file was written for the {len(files)} CIF file(s) in {args.cif_dir}.")
+        sys.exit(1)
 
 
 def main():
@@ -4906,6 +5156,7 @@ Running with no arguments starts the interactive converter.""",
                "(or conda install -c conda-forge ase)")
         sys.exit(1)
 
+    asked = {}      # each CIF as it was when the questions began (asked_of)
     taken = {}      # which path of the questions was answered (get_calculation_options_new)
     if args.batch:
         # Load options from file; none saved yet is one line (U-319)
@@ -4941,6 +5192,7 @@ Running with no arguments starts the interactive converter.""",
         ui.print("Enhanced by Marcus Djokic")
         print("")
         found = None if given_kind else detected_kinds(args.cif_dir, args.cif_setting)
+        asked = asked_of(args.cif_dir, args.cif_setting, found)
         try:
             cifs = cif_files_in(args.cif_dir)
             options = get_calculation_options_new(
@@ -4948,7 +5200,7 @@ Running with no arguments starts the interactive converter.""",
                 (lambda opts: deck_fixed_atoms_refusal(cifs[0], opts)) if len(cifs) == 1 else None,
                 taken=taken, detected=None if found is None else [kind for _, (kind, _, _) in found],
                 fixed={"dimensionality": given_kind} if given_kind else None,
-                magnetic=(magnetic_order.question(args.cif_dir, magnetic, always=typed_order == "ask")
+                magnetic=(magnetic_order.question(args.cif_dir, magnetic, always=typed_order == "ask", kind=given_kind)
                           if typed_order in (None, "ask") else None))
         except EOFError:
             # stdin ran out (empty pipe, closed stdin) before the setup
@@ -5044,12 +5296,14 @@ Running with no arguments starts the interactive converter.""",
         ui.print("Starting spins (ATOMSPIN): %s" % ("none" if spins == "none" else
                                                    ", ".join("%s=%d" % kv for kv in spins.items())))
     if magnetic.get("request") is not None and not isinstance(magnetic["request"], str):
+        for cif_file in cif_files_in(args.cif_dir):
+            _magnetic_change(cif_file, options, asked, magnetic["request"])
         _convert_magnetic(magnetic_order, args, options, magnetic)
         return
     try:
         written, found = process_cifs(args.cif_dir, options, args.output_dir,
                                       interactive=not args.batch, ask_group1=bool(taken.get("custom")),
-                                      explicit=explicit, preview=args.preview)
+                                      explicit=explicit, preview=args.preview, asked=asked)
     except SpinRefused as e:
         ui.err(str(e))
         sys.exit(2)

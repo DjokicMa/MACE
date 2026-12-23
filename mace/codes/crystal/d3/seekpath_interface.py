@@ -530,6 +530,8 @@ def get_seekpath_bandpath(cell: np.ndarray, positions: np.ndarray, numbers: List
 
     structure = (cell, positions, numbers)
 
+    from mace.utils.spg import check_cell
+    check_cell(cell, positions)                  # seekpath calls spglib itself
     result = seekpath.get_path(
         structure,
         with_time_reversal=with_time_reversal,

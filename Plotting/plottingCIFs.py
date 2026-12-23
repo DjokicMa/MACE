@@ -55,6 +55,27 @@ def _palette():
     return active_colors()
 
 
+def _not_finite(cif_path, atoms=None):
+    """What is wrong with an infinite or NaN cell or position, or angles that form no cell: in ``atoms`` or, when ase
+    could not read them, in the file. None when nothing is (also with no mace on the path)."""
+    try:
+        from mace.utils.cif_symbols import check_cif_numbers
+        from mace.utils.spg import check_cell, check_cellpar
+    except ImportError:
+        return None
+    try:
+        if atoms is None:
+            check_cif_numbers(cif_path)
+        else:
+            check_cell(atoms.get_cell().array, atoms.get_positions())
+            check_cellpar(atoms.get_cell().cellpar())
+    except ValueError as exc:
+        return str(exc)
+    except Exception:  # boundary: on a damaged CIF ase's parser raises Assertion-, Runtime-, Index- and other errors
+        return None
+    return None
+
+
 # Coordination-based coloring (overrides element color when --color-by-coord)
 COORD_COLORS = {
     1: "#FF4444",   # red         — under-coordinated
@@ -436,6 +457,9 @@ def _process_one(args):
     cif_file = Path(cif_path)
     try:
         atoms = load_structure(str(cif_file))
+        bad = _not_finite(cif_file, atoms)
+        if bad:
+            return (cif_file.name, bad)
         original_cell = atoms.get_cell().array.copy()  # Save original UC
         supercell = atoms * supercell_factors
 
@@ -460,7 +484,7 @@ def _process_one(args):
         return (cif_file.name, None)
     except Exception as e:
         import traceback
-        return (cif_file.name, traceback.format_exc())
+        return (cif_file.name, _not_finite(cif_file) or traceback.format_exc())
 
 
 def process_cif(cif_path: str, output_dir: str, supercell_factors=(2, 2, 2),

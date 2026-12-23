@@ -93,12 +93,14 @@ def _asked(path: Path, always: bool = False) -> bool:
     return not _own_moments(st) and (always or bool(sites.asks(st, cli._oxidation(path))))
 
 
-def question(cif_dir: str, state: Dict[str, Any], *, always: bool = False) -> Callable[[], None]:
+def question(cif_dir: str, state: Dict[str, Any], *, always: bool = False, kind: Optional[str] = None) -> Callable:
     """The hook of the interactive questions: when called, it asks Magnetic order (MAG-SPEC §6.2) for the one
     structure of ``cif_dir``, or once for its files, when one of them is asked about; the answer is kept in
     ``state["request"]`` (None: Not set) and ``state["asked"]`` is True. A refused piped answer is kept as refused
-    (Rule B, S-71: the run then writes nothing and ends with status 2); asked once per run."""
-    def hook():
+    (Rule B, S-71: the run then writes nothing and ends with status 2); asked once per run. ``kind``: the typed
+    dimensionality; ``options`` of the hook: the answers so far, which may hold another. The orderings listed are those
+    of the structure ``convert`` writes from."""
+    def hook(options=None):
         if state.get("asked"):
             return
         state["asked"] = True
@@ -123,7 +125,9 @@ def question(cif_dir: str, state: Dict[str, Any], *, always: bool = False) -> Ca
                 expected = line[len("Enter "):].rstrip(".") if line.startswith("Enter ") else line
                 menu_nav.stop_if_out_of_step(seen["invalid"], seen["prompt"], expected)
         source: Any = [str(f) for f in found] if len(found) > 1 else str(found[0])
-        state["request"] = cli.ask(source, CODE, grammar=CODE, read=read, write=write, width=width())
+        typed = (options or {}).get("dimensionality") or kind
+        state["request"] = cli.ask(source, CODE, grammar=CODE, read=read, write=write, width=width(),
+                                   reader=lambda f: cli.searched_structure(f, typed))
     return hook
 
 
@@ -166,13 +170,25 @@ def _kind(path: Path, options: Mapping[str, Any]) -> str:
 
 
 def _structure(path: Path, kind: str):
-    """``path`` read as the conversion reads it, with the periodicity of its kind (T-13 below 3D)."""
-    from mace.codes import cli as codes_cli
-    from mace.core.dimensionality import pbc_for
-    from mace.core.structure import Structure
-    n = {"CRYSTAL": 3, "SLAB": 2, "POLYMER": 1, "MOLECULE": 0}.get(str(kind).upper(), 3)
-    atoms = codes_cli._read_cif(path)
-    return Structure.from_ase(codes_cli._whole(atoms, pbc_for(n), name=path.name), pbc=pbc_for(n))
+    """``path`` read as the conversion reads it, with the periodicity of its kind (T-13 below 3D). The file's own
+    vacuum says which of its vectors are periodic; ``Structure`` turns the cell so that they are a and b (a chain's: a),
+    the vectors CRYSTAL's SLAB and POLYMER take as periodic. A kind the vacuum does not show: a and b, or a."""
+    from mace.magnetic import cli
+    return cli.searched_structure(path, kind)
+
+
+def _turned(structure: Any) -> bool:
+    """Whether ``_structure`` turned the file's cell."""
+    return any(key == "frame_rotation" for key, _ in structure.provenance)
+
+
+def _turn_note(path: Path, kind: str, structure: Any) -> Optional[str]:
+    """The conversion's own line about a cell turned for its deck, else None."""
+    if not _turned(structure):
+        return None
+    from mace.codes.crystal.d12.NewCifToD12 import _KIND_WORDS, _TURN_WORDS
+    kind = str(kind).upper()
+    return "Note: %s: %s (every distance kept) for its %s deck." % (path.name, _TURN_WORDS[kind], _KIND_WORDS[kind])
 
 
 def _one_file(path: Path, options: Mapping[str, Any], out: Path, interactive: bool) -> List[Path]:
@@ -365,15 +381,28 @@ def _skipping(lines: Sequence[str], say: Callable):
 
 
 def convert(path: Path, req: Any, options: Mapping[str, Any], out: Path, *, interactive: bool, list_only: bool,
-            asked: bool = False, say: Callable = print) -> Dict[str, Any]:
+            asked: bool = False, say: Callable = print, unread: Optional[list] = None) -> Dict[str, Any]:
     """One structure with an order set: the table, the study and one deck per picked ordering
     (``mace.magnetic.cli.expand``); ``list_only`` prints the table and writes nothing. Nonmagnetic on a structure
     without a magnetic site: ``plain`` (the caller writes its deck as it always did, spin off). ``asked``: the
-    order came from the question, which printed the table already. Raises ``study.Refused``, ``study.PickNeeded``."""
+    order came from the question, which printed the table already. Raises ``study.Refused``, ``study.PickNeeded``. A
+    file that cannot be read is said (``_say_unread``) and added to ``unread``; without that list its error is
+    raised."""
     from mace.magnetic import cli, study
     path = Path(path)
     kind = _kind(path, options)
-    st = _structure(path, kind)
+    try:
+        st = _structure(path, kind)
+    except Exception as exc:  # boundary: with ``unread``, a file the reader fails on is that file's error
+        if unread is None:
+            raise
+        from mace.codes.cli import UNREADABLE
+        unread.append((path, str(exc) or UNREADABLE))
+        _say_unread(unread)
+        return {"study": None, "written": [], "plain": False}
+    note = _turn_note(path, kind, st)
+    if note and req.order != "nonmagnetic":         # the source file's conversion says it itself
+        say(note)
     cols = width()
     write = say
     if asked and req.order in ("antiferromagnetic", "ferrimagnetic"):
@@ -381,6 +410,13 @@ def convert(path: Path, req: Any, options: Mapping[str, Any], out: Path, *, inte
     return cli.expand(st, req, code=CODE, target=Path(out), name=path.stem,
                       run_one=run_one(path, options, interactive=interactive, kind=kind, say=say), write=write,
                       list_only=list_only, source=path, width=cols)
+
+
+def _say_unread(unread: Sequence[Any]) -> None:
+    """Each (path, reason) of a file that cannot be read, in the words of a run without an order."""
+    from mace.utils import ui
+    for path, reason in unread:
+        ui.err("Error processing %s: %s" % (path, reason))
 
 
 def _confirm(plan: Any) -> bool:
@@ -401,23 +437,48 @@ def _confirm(plan: Any) -> bool:
 
 
 def convert_folder(files: Sequence[Path], req: Any, options: Mapping[str, Any], out: Path, *, interactive: bool,
-                   list_only: bool, say: Callable = print) -> Any:
+                   list_only: bool, say: Callable = print, unread: Optional[list] = None) -> Any:
     """``--cif-dir`` with several files and an order set (MAG-SPEC §11.2): every file planned under the one rule
     before anything is written, the summary, then each file: its orderings through ``run_one``, a file without a
     magnetic site or with its own moments as usual (``run_plain``). An interactive run asks "Write N inputs for M
     structures?" after the summary (no: nothing is written). Returns the written lists, or None when the answer
-    was no. Raises ``cli.FolderPickNeeded``, ``study.Refused``."""
+    was no. A file that cannot be read, or is refused while its decks are written, is said and left out; ``unread``
+    gets it as (path, reason). Raises
+    ``cli.FolderPickNeeded``, ``study.Refused``."""
     from mace.codes.crystal.d12 import menu_nav
-    from mace.magnetic import cli
+    from mace.codes.crystal.d12.NewCifToD12 import NoneWritten, content_mark
+    from mace.magnetic import cli, study
+    marks = {Path(f): content_mark(f) for f in files}
     kinds = {Path(f): _kind(Path(f), options) for f in files}
+    unread = [] if unread is None else unread
     plan = cli.plan_folder([Path(f) for f in files], req, code=CODE,
-                           read=lambda p: _structure(Path(p), kinds[Path(p)]))
-    by_stem = {r.path.stem: r.path for r in plan.rows}
+                           read=lambda p: _structure(Path(p), kinds[Path(p)]), unread=unread)
+    _say_unread(unread)
+    if not plan.rows:
+        return []
+    for note in plan.notes:
+        say("Note: " + note)
+    for r in plan.rows:
+        note = _turn_note(r.path, kinds[r.path], r.study.structure) if r.study is not None else None
+        if note and req.order != "nonmagnetic":
+            say(note)
 
     def one(mcif, folder, entry):
-        src = by_stem[Path(folder).parent.name]
-        return run_one(src, options, interactive=interactive, kind=kinds[src], say=say)(mcif, folder, entry)
-    plain = run_plain(options, out, interactive=interactive)
+        src = Path(entry["_source"])
+        return some(run_one(src, options, interactive=interactive, kind=kinds[src], say=say)(mcif, folder, entry))
+
+    def some(decks):                    # the converter said why it wrote none: that file's error, not the folder's
+        if not decks:
+            raise NoneWritten()
+        return decks
+
+    def plain(path):
+        return some(run_plain(options, out, interactive=interactive)(path))
+
+    def failed(path, exc):
+        unread.append((path, cli.reason(exc)))
+        if not isinstance(exc, NoneWritten):
+            _say_unread(unread[-1:])
     cols = width()
     write = say
     if interactive and not list_only:
@@ -426,9 +487,13 @@ def convert_folder(files: Sequence[Path], req: Any, options: Mapping[str, Any], 
         menu_nav.stop_if_answers_refused()          # Rule B (S-71): a refused piped answer writes nothing
         if not _confirm(plan):
             return None
+        for f, mark in marks.items():       # the plan was made from the files as they were
+            if content_mark(f) != mark:
+                raise study.Refused("%s changed while the question was open: nothing is written. Run mace convert "
+                                    "again." % f.name)
         write = _skipping(cli.folder_lines(plan, cols), say)
     return cli.expand_folder(plan, target=Path(out), run_one=one, run_plain=plain, write=write,
-                             list_only=list_only, width=cols)
+                             list_only=list_only, width=cols, failed=failed)
 
 
 def carry(parent_deck: Any, new_deck: Any, parent_output: Any = None) -> Optional[Dict[str, Any]]:

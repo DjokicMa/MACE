@@ -212,7 +212,9 @@ def _formula(atoms) -> str:
 def _spglib_key(atoms, symprec: float) -> Optional[Tuple[Any, ...]]:
     """(space group number, sorted (Z, Wyckoff letter) pairs), or None when spglib finds no group."""
     import spglib
+    from mace.utils.spg import check_cell
     try:
+        check_cell(atoms.cell.array, atoms.positions)
         ds = spglib.get_symmetry_dataset((atoms.cell.array, atoms.get_scaled_positions(wrap=True),
                                           [int(z) for z in atoms.numbers]), symprec=symprec)
     except Exception:  # boundary: spglib's C extension; a cell it cannot read has no group, as a None answer

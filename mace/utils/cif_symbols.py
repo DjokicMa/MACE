@@ -26,6 +26,7 @@ genuinely ambiguous in capitals: "CO1" may be cobalt or a carbon named "CO1",
 which is always preferred over the label.
 """
 
+import os
 import re
 from typing import List, Optional
 
@@ -265,23 +266,250 @@ def _unchecked(block, number):
         pass
 
 
-def read_cif(path, index=-1, setting=None, **kwargs):
+class CutShort(ValueError):
+    """A CIF with a row of its atom list, or of its last list, that is not whole: atoms of it are missing."""
+
+
+CUT_ROW = "the file is incomplete: a row of its {what} has too few values ({n} columns)"
+#: said, never refused: the atoms read against the file's own _chemical_formula_sum and _cell_formula_units_Z
+MISSING_ATOMS = "some atoms may be missing from the file"
+FEWER_ATOMS = "{name} states {stated}, but its atoms give {found}: " + MISSING_ATOMS + ". Check it before you run."
+HYDROGEN_LEFT = "hydrogen atoms are missing from the file"
+FEWER_HYDROGENS = ("{name} states H{stated:g} but lists H{found:g}: " + HYDROGEN_LEFT +
+                   "; add them before you compute energies")
+_FORMULA = re.compile(r"([A-Z][a-z]?)\s*(\d*\.?\d*)(?:\(\d+\))?[\s,]*")
+
+
+def check_rows(path) -> None:
+    """:class:`CutShort` when a loop with atom positions, or the last loop of the file, does not fill its rows. ase
+    drops such a row, with the row after it, and says nothing a user sees."""
+    from mace.utils.mcif import loops
+    with open(path, encoding="utf-8", errors="replace") as f:
+        found = list(loops(f.read()))
+    for names, count, last in found:
+        sites = "_atom_site_fract_x" in names
+        if (sites or last) and names and count % len(names):
+            raise CutShort(CUT_ROW.format(what="atom list" if sites else "last list", n=len(names)))
+
+
+def _stated(text):
+    """{element: count} of a ``_chemical_formula_sum`` ("C10 H12 N2 O3", "Ni0.5 O"), or None when it is not one."""
+    from mace.utils.formula import ELEMENTS
+    text = str(text or "").strip().strip("'\"").strip()
+    out, at = {}, 0
+    for m in _FORMULA.finditer(text):
+        if m.start() != at or (m.group(1) not in ELEMENTS and m.group(1) != "D"):
+            return None
+        el = "H" if m.group(1) == "D" else m.group(1)
+        try:
+            out[el] = out.get(el, 0.0) + float(m.group(2) or 1)
+        except ValueError:
+            return None
+        at = m.end()
+    return out if out and at == len(text) and any(out.values()) else None
+
+
+def _contents(atoms):
+    """{element: atoms in the cell} of what was read, a partly occupied site by its occupancies."""
+    occupancy, kinds = atoms.info.get("occupancy"), atoms.arrays.get("spacegroup_kinds")
+    out = {}
+    for i, symbol in enumerate(atoms.get_chemical_symbols()):
+        site = (occupancy or {}).get(str(kinds[i]) if kinds is not None else str(i)) or {symbol: 1.0}
+        for el, share in site.items():
+            el = "H" if el == "D" else el
+            out[el] = out.get(el, 0.0) + float(share)
+    return out
+
+
+def _formula_text(counts):
+    return " ".join("%s%s" % (el, "" if abs(n - 1) < 5e-3 else "%g" % round(n, 2)) for el, n in sorted(counts.items()))
+
+
+#: A^3 per atom other than hydrogen: no solid leaves less (diamond: 5.7), and few less than the second (Al2O3: 8.5)
+_LEAST_VOLUME, _DENSE_VOLUME = 5.0, 8.4
+
+
+def _may_be_primitive(symbol, cellpar):
+    """Whether a cell can be the primitive one of a centered lattice: not with three right angles, nor in a group
+    whose stated symbol begins with P (P 1 says nothing: every program writes it for a list of all atoms)."""
+    if all(abs(float(x) - 90) < 1e-3 for x in cellpar[3:]):
+        return False
+    text = "".join(str(symbol or "").split()).strip("'\"").upper()
+    return not text.startswith("P") or text == "P1"
+
+
+def missing_atoms(name, formula, units, found, multiple=False, primitive=True, volume=None):
+    """:data:`FEWER_ATOMS` filled in when ``found`` ({element: atoms in the cell}) holds fewer atoms than the file
+    states with its ``formula`` and ``units`` (Z), else None. Silent on what files leave out or round on purpose:
+    hydrogen, a formula that already is the cell's (Z times the smallest one), the primitive cell of a centered one,
+    more atoms than stated (disorder without occupancies), a file without a formula. Without Z, or with ``multiple``
+    (a magnetic cell is a multiple of the cell Z is for), only the ratio of the elements counts. ``primitive``:
+    whether the cell can be a primitive one (:func:`_may_be_primitive`); ``volume``: the cell's, in which a Z that
+    is too large for it counts as wrong. Whole numbers of atoms are compared exactly, others within 5 %."""
+    stated = _stated(formula)
+    heavy = {el: n for el, n in (stated or {}).items() if el != "H" and n > 0}
+    if not heavy:
+        return None
+    ratios = {el: found.get(el, 0.0) / n for el, n in heavy.items()}
+    try:
+        z = 0 if multiple else int(float(str(units).split("(")[0]))
+    except ValueError:
+        z = 0
+    exact = all(abs(n - round(n)) < 1e-3 for n in [*heavy.values(), *(found.get(el, 0.0) for el in heavy)])
+
+    def short(k):
+        return any(k * n - found.get(el, 0.0) > 0.1 + (0 if exact else 0.05) * k * n for el, n in heavy.items())
+
+    def near(k, more):
+        return not short(k) and all(found.get(el, 0.0) - k * n <= 0.1 + more * k * n for el, n in heavy.items())
+    if z > 0:
+        whole = all(abs(n / z - round(n / z)) < 1e-6 for n in heavy.values())
+        fraction = any(z % n == 0 and near(z // n, 0.02) for n in (2, 3, 4))
+        dense = volume and volume < _DENSE_VOLUME * z * sum(heavy.values())      # as likely a wrong Z
+        if not short(z) or whole and near(1, 0.5) or fraction and (primitive or dense):
+            return None
+        k = 1 if whole and short(1) else z
+        if volume and volume < _LEAST_VOLUME * k * sum(heavy.values()):
+            return None
+    else:
+        k = max(1.0, sorted(ratios.values())[len(ratios) // 2])
+        if not short(k):
+            return None
+        k = 1
+    text = _formula_text(stated)
+    if k != 1:
+        text = "%d x (%s) in its cell" % (k, text)
+    else:
+        text = "the formula " + text
+    return FEWER_ATOMS.format(name=name, stated=text, found=_formula_text(found))
+
+
+def missing_hydrogen(name, formula, units, found, multiple=False):
+    """:data:`FEWER_HYDROGENS` filled in when the cell holds every other atom that the file states and less hydrogen
+    (deuterium is hydrogen, a partly occupied site counts by its occupancy), else None. The other elements give how
+    many formulas the cell holds: one number for all of them, and one that the file's Z allows (Z, 1 when the formula
+    is the whole cell's, Z/2, Z/3 or Z/4 in a primitive cell). Tolerances as in :func:`missing_atoms`."""
+    stated = _stated(formula) or {}
+    heavy = {el: n for el, n in stated.items() if el != "H" and n > 0}
+    if not heavy or not stated.get("H"):
+        return None
+    try:
+        z = 0 if multiple else int(float(str(units).split("(")[0]))
+    except ValueError:
+        z = 0
+    el = max(heavy, key=heavy.get)
+    k = max(1, round(found.get(el, 0.0) / heavy[el]))
+    if z > 0 and k not in (z, 1) and k * 2 != z and k * 3 != z and k * 4 != z:
+        return None
+    if k == 1 and z > 4 and any(abs(n / z - round(n / z)) > 1e-6 for n in heavy.values()):
+        return None
+    exact = all(abs(n - round(n)) < 1e-3 for n in [*stated.values(), *(found.get(e, 0.0) for e in stated)])
+
+    def allowed(n):
+        return 0.1 + (0 if exact else 0.05) * k * n
+    if any(abs(found.get(e, 0.0) - k * n) > allowed(n) for e, n in heavy.items()):
+        return None
+    listed = found.get("H", 0.0)
+    if k * stated["H"] - listed <= allowed(stated["H"]):
+        return None
+    return FEWER_HYDROGENS.format(name=name, stated=round(k * stated["H"], 2), found=round(listed, 2))
+
+
+def _missing(path, block, atoms):
+    said = os.path.basename(str(path)), block.get("_chemical_formula_sum"), block.get("_cell_formula_units_z")
+    found = _contents(atoms)
+    symbol = block.get("_symmetry_space_group_name_h-m") or block.get("_space_group_name_h-m_alt")
+    return missing_atoms(*said, found, primitive=_may_be_primitive(symbol, atoms.cell.cellpar()),
+                         volume=atoms.get_volume() if atoms.cell.rank == 3 else None) or missing_hydrogen(*said, found)
+
+
+_CELL_TAGS = ("_cell_length_a", "_cell_length_b", "_cell_length_c",
+              "_cell_angle_alpha", "_cell_angle_beta", "_cell_angle_gamma")
+
+
+def _check_cell_tags(block):
+    """NotFinite when the block gives a cell of which a parameter is missing or no number: ase then reads the atoms
+    as a molecule, without a cell."""
+    from mace.utils.spg import NO_CELL, NOT_FINITE, NotFinite
+    values = {tag: block.get(tag) for tag in _CELL_TAGS}
+    if all(v is None for v in values.values()):
+        return
+    for tag, value in values.items():
+        try:
+            float(str(value).split("(")[0])
+        except ValueError:
+            raise NotFinite("%s (%s %s)" % (NOT_FINITE, tag, "is missing" if value is None else "is " + str(value))
+                            ) from None
+    lengths = [float(str(values[tag]).split("(")[0]) for tag in _CELL_TAGS[:3]]
+    if any(x <= 0 for x in lengths) and block.get("_atom_site_fract_x"):    # three zeros too: no place for an atom
+        raise NotFinite("the lengths a %g, b %g and c %g %s" % (*lengths, NO_CELL))
+
+
+def _check_block(block):
+    """ValueError when a cell parameter or a coordinate of the block is written as an infinite or NaN number, or its
+    angles form no cell."""
+    from mace.utils.spg import check_cell, check_cellpar
+
+    def numbers(tags):
+        for tag in tags:
+            value = block.get(tag)
+            for v in value if isinstance(value, list) else [value]:
+                try:
+                    yield float(v)
+                except (TypeError, ValueError):        # missing, "?", "." or "0.25(1)"
+                    pass
+
+    cellpar = list(numbers(_CELL_TAGS))
+    check_cell(cellpar,
+               list(numbers(["_atom_site_fract_x", "_atom_site_fract_y", "_atom_site_fract_z",
+                             "_atom_site_cartn_x", "_atom_site_cartn_y", "_atom_site_cartn_z"])))
+    if len(cellpar) == 6:
+        check_cellpar(cellpar)
+
+
+def check_cif_numbers(path):
+    """:func:`_check_block` for every block of a CIF that holds a structure (a caller that reads the file with ase)."""
+    from ase.io.cif import parse_cif
+    for block in parse_cif(str(path)):
+        if block.has_structure():
+            _check_block(block)
+
+
+def read_cif(path, index=-1, setting=None, warn=None, **kwargs):
     """``ase.io.read(path, format="cif")`` with the element symbols read as
     :func:`element_symbol` reads them and a file without symmetry operators expanded in the setting
     it names (:func:`normalize_block`). ``index`` picks the data block (the last by default, as ase
     does); ``setting`` names the setting instead of the file; ``kwargs`` go to
-    ``CIFBlock.get_atoms``."""
+    ``CIFBlock.get_atoms``. A file cut inside a row is refused (:func:`check_rows`); one that holds fewer
+    atoms than it states is read, and ``warn`` (default: the reader's notes) gets the line of
+    :func:`missing_atoms` or :func:`missing_hydrogen`."""
     from ase.io.cif import parse_cif
-    images = []
+    check_rows(path)
+    images, blocks = [], []
     for block in parse_cif(str(path)):
-        block = normalize_block(block, setting)
-        if block.has_structure():
-            images.append(block.get_atoms(**kwargs))
+        try:
+            block = normalize_block(block, setting)
+            if block.has_structure():
+                _check_cell_tags(block)
+                images.append(block.get_atoms(**kwargs))
+                blocks.append(block)
+        except Exception:  # boundary: ase raises many classes on a damaged CIF; the error is raised again below
+            _check_block(block)                 # an infinite or NaN number: that sentence, not what it led to
+            raise
     if not images:
         # Nothing readable: let ase raise its own error for this file.
         import ase.io
         return ase.io.read(str(path), format="cif", index=index)
-    return images[index]
+    from mace.utils.spg import check_cell, check_cellpar
+    picked = images[index]
+    for atoms in picked if isinstance(picked, list) else [picked]:
+        check_cell(atoms.cell.array, atoms.positions)
+        check_cellpar(atoms.cell.cellpar())
+    if not isinstance(picked, list):
+        line = _missing(path, blocks[index], picked)
+        if line:
+            (warn or _say)(line)
+    return picked
 
 
 def normalize_poscar_species(text: str) -> str:
