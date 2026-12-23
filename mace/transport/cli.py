@@ -213,7 +213,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         ft = strain.fit(points, args.carrier)
         sources = {"E1": f"linear fit of the {'CBM' if args.carrier == 'electron' else 'VBM'} over "
                          f"{len(ft['strains'])} strained SP runs ({ft['axis']})",
-                   "C": "quadratic fit of the total energy over the same runs (clamped ions)"}
+                   "C": ft["C_source"]}
         e1 = ft["E1_eV"]
         if args.e1 is not None:
             e1, sources["E1"] = args.e1, "given (--e1)"
@@ -222,7 +222,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             if ft["dimensionality"] != 3:
                 print("Error: --c-from reads 3D elastic constants in GPa", file=sys.stderr)
                 return 2
+            ft = strain.with_given_c(ft)
             c, sources["C"] = c_from_elastcon(args.c_from, ft["axis"]), f"C_{ft['axis']*2} of {Path(args.c_from).name} (ELASTCON)"
+        else:
+            strain.check_c(ft)
         m, md, msrc, am = resolve_masses(args.m_star, args.carrier, ft["axis"], ft["dimensionality"],
                                          args.outputs, args.band, args.dos, args.m_dos, args.mass_window)
         sources.update(msrc)

@@ -2263,16 +2263,8 @@ def get_iso_color(data_type, iso_val):
         return 'gray'
 
 
-# Cache atom traces since they don't change
-_atom_trace_cache = {}
-
-def create_atom_traces_cached(cube: CubeFile, bohr_to_ang):
-    """Create atom traces with caching for performance."""
-    cache_key = id(cube)
-
-    if cache_key in _atom_trace_cache:
-        return _atom_trace_cache[cache_key]
-
+def create_atom_traces(cube: CubeFile, bohr_to_ang):
+    """One marker trace per atom of ``cube``. Nothing is kept between figures."""
     atom_props = get_atom_properties()
     traces = []
 
@@ -2296,7 +2288,6 @@ def create_atom_traces_cached(cube: CubeFile, bohr_to_ang):
             hovertext=f"{props['name']} ({pos_ang[0]:.2f}, {pos_ang[1]:.2f}, {pos_ang[2]:.2f})"
         ))
 
-    _atom_trace_cache[cache_key] = traces
     return traces
 
 
@@ -2563,6 +2554,7 @@ def plot_isosurface_browser_optimized(cube: CubeFile, n_values=20,
     frames = []
     bohr_to_ang = BOHR_TO_ANGSTROM
     colorscale_name = get_plotly_colorscale(cube.data_type, colorscale)
+    atom_traces = create_atom_traces(cube, bohr_to_ang) if show_atoms else []     # the same in every frame
 
     for idx in calc_indices:
         iso_val = iso_values[idx]
@@ -2649,7 +2641,7 @@ def plot_isosurface_browser_optimized(cube: CubeFile, n_values=20,
 
         # Add atoms to EVERY frame (not just first!)
         if show_atoms:
-            frame_data.extend(create_atom_traces_cached(cube, bohr_to_ang))
+            frame_data.extend(atom_traces)
 
         # Create frame title with warnings if isovalue exceeds data range
         title = f"{cube.get_data_type_label()} - Iso: {iso_val:.3e}"

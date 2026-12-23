@@ -24,6 +24,10 @@ _DFT_MODIFIERS = {"SPIN", "XLGRID", "LGRID", "XXLGRID", "OLDGRID", "RADIAL", "AN
                   "FCHARGE", "SMOOTH", "SPINLOCK"}
 
 
+#: DFT-block keywords whose record changes the functional itself (manual pp. 136-138)
+_FUNCTIONAL_RECORDS = ("NONLOCAL", "SR-OMEGA", "MR-OMEGA", "LR-OMEGA", "SR-HYB", "LSRSH-PBE")
+
+
 def _number(r: str) -> bool:
     try:
         [float(x.replace("D", "E")) for x in r.split()]
@@ -32,15 +36,24 @@ def _number(r: str) -> bool:
         return False
 
 
+def _plain(number: str) -> str:
+    try:
+        return f"{float(number):g}"
+    except ValueError:
+        return number
+
+
 def _dft_block(recs) -> Optional[str]:
     """The functional of a deck's DFT block: its keyword (B3LYP, HSESOL3C,
     PBE0-D3 ...), else its EXCHANGE/CORRELAT pair as "X/C" ("PBE/PBE",
-    "LDA/VWN"; an exchange-only functional "X/NONE"), with " HYBRID n" when
-    the block mixes in n % of Hartree-Fock exchange."""
+    "LDA/VWN"; an exchange-only functional "X/NONE"), each with " HYBRID n" when
+    the block mixes in n % of Hartree-Fock exchange, and with a record that
+    changes the functional ("HSE06 SR-OMEGA 0.2", "LSRSH-PBE 0.11 0.25 1e-05")."""
     i = recs.index("DFT")
     xc = {}
     hybrid = None
     named = None
+    own = ""
     k = i + 1
     while k < len(recs):
         r = recs[k]
@@ -54,20 +67,25 @@ def _dft_block(recs) -> Optional[str]:
             hybrid = recs[k + 1].split()[0]
             k += 2
             continue
+        word = r.split()[0] if r else ""
+        if word in _FUNCTIONAL_RECORDS and k + 1 < len(recs) and _number(recs[k + 1]):
+            values = " ".join(_plain(x.replace("D", "E")) for x in recs[k + 1].split())
+            if word == "LSRSH-PBE":                       # a functional of its own
+                named = f"{word} {values}"
+            else:
+                own += f" {word} {values}"
+            k += 2
+            continue
         if r and named is None and r not in _DFT_MODIFIERS and not _number(r):
             named = r
         k += 1
     if named:
-        return named
+        return (named if hybrid is None else f"{named} HYBRID {_plain(hybrid)}") + own
     if xc:
         out = f"{xc.get('EXCHANGE') or 'NONE'}/{xc.get('CORRELAT') or 'NONE'}"
         if hybrid is not None:
-            try:
-                hybrid = f"{float(hybrid):g}"
-            except ValueError:
-                pass
-            out += f" HYBRID {hybrid}"
-        return out
+            out += f" HYBRID {_plain(hybrid)}"
+        return out + own
     return None
 
 

@@ -1604,6 +1604,26 @@ def structure_entries(structure, attrs: Optional[Dict[str, Any]] = None) -> List
             Entry("geometry_numbers", np.asarray(structure.numbers, dtype=np.int64), {}, ())]
 
 
+def final_atoms(conn, calc_id: str):
+    """(ase Atoms, attrs of geometry_cell) of the final structure stored for ``calc_id``, or None when none is: the one
+    reader of the three geometry arrays. A slab, polymer or molecule stored without vectors along its open directions
+    (NaN rows, ``structure_entries``) gets the vacuum box its output opens with (``structures.code_payload``)."""
+    got = [load(conn, calc_id, name) for name in ("geometry_cell", "geometry_cart", "geometry_numbers")]
+    if any(g is None for g in got):
+        return None
+    cell, cart, numbers = (g.values for g in got)
+    attrs = got[0].attrs
+    pbc = [bool(x) for x in attrs.get("pbc") or [True, True, True]]
+    if np.isfinite(cell).all():
+        from ase import Atoms
+        return Atoms(numbers=[int(z) for z in numbers], positions=cart, cell=cell, pbc=pbc), attrs
+    from mace.core.structure import Structure
+    from mace.gui.structures import SAVE_VACUUM
+    s = Structure(tuple(int(z) for z in numbers), tuple(tuple(map(float, p)) for p in cart),
+                  tuple(tuple(map(float, r)) if np.isfinite(r).all() else None for r in cell))
+    return s.to_ase(vacuum=SAVE_VACUUM), attrs
+
+
 def store_entries(conn, material_id: str, calc_id: Optional[str], entries: Iterable[Entry]) -> Dict[str, int]:
     """store() each entry; the count per class (write_run's)."""
     counts: Dict[str, int] = {}

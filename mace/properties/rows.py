@@ -503,13 +503,64 @@ def _mixed_cell(label: str) -> str:
     return label
 
 
+def run_method(conn, calc_id: str):
+    """The method of a default code's run (``same_method.RunMethod``) as the comparison reads it: the deck beside its
+    output when it may be opened, else the output, else the row; a properties run's is its parent's. None when the
+    row records none."""
+    from mace.properties import reference, same_method
+    have = {r[1] for r in conn.execute("PRAGMA table_info(calculations)")}
+    cols = [c for c in ("output_file", "prerequisite_calc_id", "flags_json") if c in have]
+    row = dict(zip(cols, conn.execute(f"SELECT {', '.join(cols)} FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone()))
+    parent = row.get("prerequisite_calc_id")
+    if parent and _flags(row.get("flags_json")).get("method_source") == "parent":
+        if conn.execute("SELECT 1 FROM calculations WHERE calc_id = ?", (parent,)).fetchone():
+            return run_method(conn, parent) if parent != calc_id else None
+    stored = same_method.stored(conn, [calc_id]).get(calc_id, (None, ""))
+    props = reference.light_values(conn, [calc_id]).get(calc_id) or {}
+    if props.get("dft_functional") is None:
+        return same_method.of_record(*stored)
+    out = row.get("output_file")
+    part = reference.Part(calc_id, props, calc_id=calc_id, output_file=Path(out) if out else None, via="database",
+                          code=reference.calc_code(conn, calc_id), stored=stored)
+    return None if part.method.expression else part.method
+
+
+def _spin_orbit(conn, calc_id: str, code: str) -> Optional[bool]:
+    """Whether another code's run has spin-orbit coupling, by its files (``same_method.spin_orbit``)."""
+    from mace.properties import reference, same_method
+    out = (conn.execute("SELECT output_file FROM calculations WHERE calc_id = ?", (calc_id,)).fetchone() or (None,))[0]
+    return same_method.spin_orbit(Path(out) if out and reference.may_read(Path(out)) else None, code)
+
+
+def _method_differences(calcs: Sequence[Dict[str, Any]], methods: Sequence[Any], coupled: Sequence[Optional[bool]]) -> Tuple[List[str], List[str]]:
+    """(what differs, what is not known) between the methods of every two of ``calcs``: ``same_method.compare`` for
+    two runs with a method read here, else their stored fingerprints and ``coupled``, whether each has spin-orbit
+    coupling (None: not known)."""
+    from mace.properties import same_method
+    differs: List[str] = []
+    lost: List[str] = []
+    for i, (a, ma) in enumerate(zip(calcs, methods)):
+        for j, (b, mb) in list(enumerate(zip(calcs, methods)))[i + 1:]:
+            # two rows with a record only (no functional among their values): their fingerprints decide
+            if ma is not None and mb is not None and ("d3" in ma.has or "d3" in mb.has):
+                got = same_method.compare(ma, mb, a["calc_id"], b["calc_id"])
+                differs += got.differs
+                lost += got.open_form
+            elif a["method_fingerprint"] != b["method_fingerprint"]:
+                differs.append(f"{a['method']}, {b['method']}")
+            elif None not in (coupled[i], coupled[j]):
+                differs += same_method.spin_orbit_differs(coupled[i], coupled[j], a["calc_id"], b["calc_id"])
+    return list(dict.fromkeys(differs)), list(dict.fromkeys(lost))
+
+
 def compare(conn, calc_ids: Sequence[str]) -> Dict[str, Any]:
     """Calculations side by side: ``{"calcs": [...], "energies_comparable", "reason", "rows": [{name, label_plain,
     label, unit_text, values: [display or None per calculation], energy}]}`` (``label`` in plot markup). An energy is shown only when every
-    calculation has the same ``method_fingerprint``; otherwise ``reason`` says why.
+    two calculations have one method (``same_method.compare``); otherwise ``reason`` says why.
     A cell row's label is the runs' own when they store one kind of cell, else "a (cell)" (``MIXED_CELL_WORDS``).
     Each column's rows are annotated with its own run's basis (``units.annotate``): a key stored in two units is one
-    row under the kept key, a column storing only the other unit shows it converted; the input cell's rows join the
+    row under the kept key, a column storing the other unit shows it converted; a row whose units have no conversion
+    has ``mixed_units``, no unit of its own and each value with its unit; the input cell's rows join the
     final cell's when every column's two values are equal. Each calculation also has ``head`` ("diamond · SP ·
     CRYSTAL / B3LYP-D3BJ": the code by its prose name), ``code_name``, ``type_label`` and ``cell_kind`` ("primitive
     cell" or "cell as run"); runs of different methods leave their energy rows out (``energy_rows`` counts them) and
@@ -517,16 +568,19 @@ def compare(conn, calc_ids: Sequence[str]) -> Dict[str, Any]:
     from mace import codes
     from mace.properties import display, units
     code = ", code" if any(r[1] == "code" for r in conn.execute("PRAGMA table_info(calculations)")) else ""
-    calcs, shown, as_run = [], [], set()
+    calcs, shown, as_run, run_methods, coupled = [], [], set(), [], []
     for cid in calc_ids:
         c = calc_dict(conn, cid)
         if c is None:
             raise KeyError(cid)
         fp = conn.execute(f"SELECT method_fingerprint, method_json{code}, calc_subtype FROM calculations "
                           f"WHERE calc_id = ?", (cid,)).fetchone()
-        c["method_fingerprint"], c["method"] = fp[0], tagged(_method_name(fp[1]), c)    # an academic model's tag
-        c["method_name"], c["academic"] = _method_name(fp[1]), _academic(c)
         run_code = (fp[2] if code else None) or codes.code_or_default(None)
+        run_methods.append(run_method(conn, cid) if run_code == codes.code_or_default(None) else None)
+        coupled.append(None if run_code == codes.code_or_default(None) else _spin_orbit(conn, cid, run_code))
+        name = run_methods[-1].name if run_methods[-1] else _method_name(fp[1])
+        c["method_fingerprint"], c["method"] = fp[0], tagged(name, c)    # an academic model's tag
+        c["method_name"], c["academic"] = name, _academic(c)
         as_run.add(display.cell_as_run(run_code))
         # the column's head: material, type, the code's prose name and the method; and which cell its rows are of
         c["code_name"], c["type_label"] = _code_name(run_code), type_label(c["calc_type"], fp[-1])
@@ -537,19 +591,29 @@ def compare(conn, calc_ids: Sequence[str]) -> Dict[str, Any]:
         got, _p, basis = read(conn, c)
         units.annotate(got, basis)              # the twins of one quantity in several units: one row (merged_into)
         shown.append({r["name"]: r for r in got})
-    fps = {c["method_fingerprint"] for c in calcs}
-    same = len(fps) == 1 and None not in fps
     run = [c["head"].split(" / ")[0] for c in calcs]          # each run named as its column's head names it
+    no_method = [r for r, c in zip(run, calcs) if c["method"] is None]
+    differs, lost = _method_differences(calcs, run_methods, coupled)
+    same = not (no_method or differs or lost)
     if same:
         reason = None
-    elif None in fps:
-        reason = "energies are compared only between runs of one method, and " + ", ".join(
-            r for r, c in zip(run, calcs) if c["method_fingerprint"] is None) + " records no method"
+    elif no_method:
+        reason = "energies are compared only between runs of one method, and " + ", ".join(no_method) + " records no method"
+    elif not differs:
+        reason = "energies are compared only between runs of one method: " + "; ".join(lost)
+    elif len({c["method"] for c in calcs}) == 1:                 # one name for all: say what differs
+        reason = "energies are compared only between runs of one method: " + "; ".join(differs)
     else:
         reason = "energies are compared only between runs of one method: " + ", ".join(
             f"{r} is {c['method'] or 'another method'}" for r, c in zip(run, calcs))
-    energy_note = None if same else ("Energies are not shown: the runs use different methods (" + ", ".join(
-        dict.fromkeys(c["method"] or "method not recorded" for c in calcs)) + ").")
+    used = list(dict.fromkeys(c["method"] or "method not recorded" for c in calcs))
+    if same:
+        energy_note = None
+    elif lost and not differs and not no_method:
+        energy_note = "Energies are not shown: " + "; ".join(lost) + "."
+    else:
+        energy_note = ("Energies are not shown: the runs use different methods ("
+                       + (", ".join(used) if len(used) > 1 or not differs else "; ".join(differs)) + ").")
     # a key merged into its twin in any column is shown under the twin (the kept key) in every column
     kept = {n: s[n]["merged_into"] for s in shown for n in s if s[n].get("merged_into")}
     names: List[str] = []
@@ -560,15 +624,16 @@ def compare(conn, calc_ids: Sequence[str]) -> Dict[str, Any]:
     out_rows, energy_rows = [], 0
     for n in names:
         first = first_of[n]
-        energy = _is_energy(first)
+        energy = any(_is_energy(s[n]) for s in shown if n in s)     # an old row can lack its unit
         if energy and not same:
             energy_rows += 1
             continue
-        values = [_compare_value(s, n, first, kept) for s in shown]
+        values, mixed = _compare_values(shown, n, first, kept)
         label, plain = (first["label"], first["label_plain"]) if len(as_run) == 1 else \
             (_mixed_cell(first["label"]), _mixed_cell(first["label_plain"]))
-        out_rows.append({"name": n, "label": label, "label_plain": plain, "unit_text": first["unit_text"],
-                         "group": first["group"], "energy": energy, "values": values})
+        out_rows.append({"name": n, "label": label, "label_plain": plain, "unit_text": "" if mixed else first["unit_text"],
+                         "group": first["group"], "energy": energy, "values": values,
+                         **({"mixed_units": True} if mixed else {})})
     # the input cell beside the final one: one block when every column's two values are equal (the cell's own rows,
     # group Lattice: an input density or neighbor distance stays beside its final row and keeps no cell block)
     final = {r["name"]: r["values"] for r in out_rows}
@@ -584,24 +649,31 @@ def compare(conn, calc_ids: Sequence[str]) -> Dict[str, Any]:
 MAGNETIZATION_NOISE = 1e-6
 
 
-def _compare_value(s: Dict[str, Dict[str, Any]], name: str, first: Dict[str, Any], kept: Dict[str, str]):
-    """One column's text of the row ``name``: its own row's, else a twin's value converted to the row's unit and
-    formatted as the row is (``kept``: a key -> the key its quantity is shown under); None when the run stores
-    neither."""
+def _compare_values(shown: Sequence[Dict[str, Dict[str, Any]]], name: str, first: Dict[str, Any],
+                    kept: Dict[str, str]) -> Tuple[List[Optional[str]], bool]:
+    """Each column's text of the row ``name``, and whether the row has no common unit. A column's value is its own
+    row's, else a twin's (``kept``: a key -> the key its quantity is shown under), None when the run stores neither. A
+    number stored in another unit than ``first``'s is converted to it (``units.between``) and formatted as the row is;
+    where one of them cannot be, every number stands with its own unit."""
     from mace.properties import display, units
-    r = s.get(name)
-    if r is None:
-        twin = next((s[k] for k, into in kept.items() if into == name and k in s), None)
-        v = twin.get("value") if twin else None
-        if twin is None or not isinstance(v, (int, float)) or isinstance(v, bool) or twin.get("dim") != \
-                first.get("dim") or not twin.get("unit_id") or not first.get("unit_id"):
-            return twin["display"] if twin else None
-        v = units.convert(v, first["dim"], twin["unit_id"], first["unit_id"])
-        return display.format_value(v, first["precision"], units.display_decimals(name, first.get("unit")))
-    v = r.get("value")
-    if r.get("dim") == "magnetic_moment" and isinstance(v, float) and abs(v) < MAGNETIZATION_NOISE:
-        return "0"
-    return r["display"]
+    cells = [s.get(name) or next((s[k] for k, into in kept.items() if into == name and k in s), None) for s in shown]
+    to, out, mixed = (first["name"], first.get("unit")), [], False
+    for r in cells:
+        v = r.get("value") if r else None
+        if r is None or not isinstance(v, (int, float)) or isinstance(v, bool):
+            out.append(r["display"] if r else None)
+        elif r.get("dim") == "magnetic_moment" and isinstance(v, float) and abs(v) < MAGNETIZATION_NOISE:
+            out.append("0")
+        elif r["name"] == name and r["unit_text"] == first["unit_text"]:
+            out.append(r["display"])
+        else:
+            v = units.between(v, (r["name"], r.get("unit")), to)
+            mixed = mixed or v is None
+            out.append(None if v is None else
+                       display.format_value(v, first["precision"], units.display_decimals(name, first.get("unit"))))
+    if mixed:
+        out = [r and f"{r['display']} {r['unit_text']}".strip() for r in cells]
+    return out, mixed
 
 
 def _code_name(code) -> str:
@@ -626,7 +698,7 @@ def _cell(v, width: int) -> str:
     v = v if v not in (None, "") else DASH
     if len(v) >= width:
         try:
-            float(v.replace("−", "-"))
+            float((v.split(" ")[0] if v.count(" ") == 1 else v).replace("−", "-"))      # "-0.25 Ha": a number too
         except ValueError:
             v = v[:width - 2] + "…"
     return v.ljust(width - 1) + " "
@@ -837,10 +909,11 @@ def primary_method(calcs: Sequence[Dict[str, Any]]) -> Optional[str]:
     method above a force field); of these, the method whose record has the higher rung (``method_rung``: hybrid
     above meta-GGA, GGA and LDA, a record without one lowest), then more finished runs, then the newest OPT, then
     the newest run (DBV-SPEC §4.2 step 2; a setting to choose it arrives with DBV-1a). A machine-learned pre-screen
-    (``mace.core.screen_rows``) is never the primary method."""
-    from mace.core import screen_rows
+    (``mace.core.screen_rows``) or a displaced supercell (``mace.core.displaced_rows``) never gives the primary
+    method."""
+    from mace.core import displaced_rows
     from mace.core.methods import RUNGS
-    done = [c for c in screen_rows.runs(calcs) if _completed(c) and c.get("method")]
+    done = [c for c in displaced_rows.own_runs(calcs) if _completed(c) and c.get("method")]
     if not done:
         return None
     top = max(method_level(c) for c in done)
@@ -879,14 +952,15 @@ def _freq_note(conn, calc_id: str) -> Optional[str]:
 def key_results(conn, material_id: str, families: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     """The material's headline values: for each Key result the newest finished calculation of the material's primary
     method (``primary_method``) that stores it, then the same for each other method (rows with ``primary`` False,
-    never mixed into the primary method's values). Each row: ``family``, ``key`` (the stored name), ``value`` (as
-    stored), ``label``, ``label_plain``, ``display``, ``unit_text``, ``note``, the source ``calc_id``, ``calc_type``,
-    ``type_label``, ``method``, ``completed_at``, ``primary``. A value no calculation stores is left out; a
-    machine-learned pre-screen's values are not Key results (its row is listed, never counted). The FREQ families
+    never mixed into the primary method's values). Each row: ``family``, ``key`` (the stored name), ``value`` (in
+    the unit ``unit_text`` names), ``label``, ``label_plain``, ``display``, ``unit_text``, ``note``, the source
+    ``calc_id``, ``calc_type``, ``type_label``, ``method``, ``completed_at``, ``primary``. A value no calculation
+    stores is left out; a machine-learned pre-screen's values and a displaced supercell's are not Key results (their
+    rows are listed, never counted). The FREQ families
     (``SELECTED_FAMILIES``) come from ``mace.properties.select``: the dispersion run before the plain run."""
     from mace.constants import HARTREE_TO_EV
-    from mace.core import screen_rows
-    calcs = screen_rows.runs(calculations(conn, material_id))          # oldest first
+    from mace.core import displaced_rows
+    calcs = displaced_rows.own_runs(calculations(conn, material_id))          # oldest first
     done = [c for c in calcs if _completed(c)]
     got = conn.execute("SELECT dimensionality FROM materials WHERE material_id = ?", (material_id,)).fetchone()
     dim_word = got[0] if got else None
@@ -937,7 +1011,8 @@ def key_results(conn, material_id: str, families: Optional[Sequence[str]] = None
             src = {"calc_id": c["calc_id"], "material_id": material_id, "calc_type": c["calc_type"],
                    "output_file": c.get("file"), "code": c.get("code")}
             if name in _IN_EV and isinstance(value, (int, float)):
-                shown = row(_IN_EV[name], value * HARTREE_TO_EV, None, "eV", None, None, None, src, False, None,
+                value *= HARTREE_TO_EV
+                shown = row(_IN_EV[name], value, None, "eV", None, None, None, src, False, None,
                             dimensionality=dim_word)
             else:
                 shown = row(name, value, text, unit, None, None, None, src, False, None, dimensionality=dim_word)
@@ -1158,6 +1233,7 @@ def orderings(conn, material_id: str) -> Dict[str, Any]:
     ``KMESH_SPREAD``; "Not checked: …" for a setting no run stores), ``compare`` (its first 6 runs). A run that did
     not keep its order is labeled by what it counts as (``mace.magnetic.states.counts_as``). ``ended``: the study
     runs that did not finish. Every stored value is shown through ``row`` (``mace.properties.display``)."""
+    from mace.core.displaced_rows import is_displaced
     from mace.magnetic import states
     from mace.properties import display, registry, units
     marked = {r[0] for r in conn.execute(
@@ -1180,7 +1256,7 @@ def orderings(conn, material_id: str) -> Dict[str, Any]:
                           else None, "status": c["status"], "calc_type": c["calc_type"]})
     groups: Dict[Tuple, Dict[str, Any]] = {}
     for c in calcs:
-        if not _completed(c) or c["calc_id"] not in marked or c["calc_type"] not in ORDERING_TYPES:
+        if not _completed(c) or c["calc_id"] not in marked or c["calc_type"] not in ORDERING_TYPES or is_displaced(c):
             continue
         props = registry.stored_values(conn, c["calc_id"])
         own = extra[c["calc_id"]]["settings"]

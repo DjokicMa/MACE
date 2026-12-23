@@ -1,6 +1,7 @@
 """Formation energies and charge-transition levels for a built defect set.
 
-Every result is for ions at the pristine positions ("unrelaxed").
+The built decks keep the ions at the pristine positions ("unrelaxed"). A cell the user optimized gives the energy of
+its final geometry, and the report names it.
 
 3D (measured on CRYSTAL23: MgO, LiF and Si cells of 53-249 atoms). The raw
 energy of a charged supercell carries an offset C per electron that does not
@@ -37,7 +38,7 @@ Formation energy (E_F measured from the VBM):
     E_f(q; E_F) = E_corr(q) - E_pristine - sum_i n_i mu_i + q (E_VBM + E_F) + E_MP(q)
 
 with n_i > 0 for atoms added. mu_i are absolute energies of the same method
-and basis. Every E is SCF + D3 + gCP where the method has them (-D3, 3c): the
+and basis. Every E is SCF + D3 + gCP + SRB where the method has them (-D3, 3c): the
 '== SCF ENDED' value alone leaves them out, and they do not cancel when the
 defect cell has an atom fewer or more than the pristine one. They do cancel
 between charge states at fixed geometry, so levels and offsets are the same
@@ -543,16 +544,22 @@ def analyze(manifest: dict, texts: Dict[str, str], *, mu: Optional[Dict[str, flo
     mu = mu or {}
     potc = potc or {}
     jobs = check_jobs(manifest, texts)
+    optimized = [j.name for j in jobs if j.ok and j.summary.optimized]
     dim = manifest["dimensionality"]
     report = {
         "dimensionality": dim,
         "defect": manifest["defect"],
         "site": manifest.get("site"),
-        "labels": [UNRELAXED],
+        "labels": [UNRELAXED if not optimized else f"optimized: {', '.join(optimized)}"],
         "image_charge_correction": "none" if dim == 3 else "A + B/L extrapolation (empirical)",
         "jobs": [j.as_dict() for j in jobs],
         "notes": [],
     }
+    if optimized:
+        report["notes"].append(
+            "the energy of an optimized cell is its final geometry's (OPT END); the other cells keep the pristine "
+            "positions")
+        report["notes"] += _first_geometry_notes(jobs, dim)
     counts = _defect_counts(manifest["defect"])
     missing_mu = [el for el in counts if el not in mu]
     if mu and missing_mu:
@@ -562,8 +569,8 @@ def analyze(manifest: dict, texts: Dict[str, str], *, mu: Optional[Dict[str, flo
     report["energy_terms"] = terms[0] if len(terms) == 1 else terms
     if any(t != "SCF" for t in terms):
         report["notes"].append(
-            f"energies are {' / '.join(terms)} (CRYSTAL's 'TOTAL ENERGY + DISP' total), not the bare "
-            "'SCF ENDED' value: the dispersion/gCP terms do not cancel between cells with different "
+            f"energies are {' / '.join(terms)} (CRYSTAL's corrected total), not the bare "
+            "'SCF ENDED' value: the correction terms do not cancel between cells with different "
             "atoms, so chemical potentials must include them as well")
     mu_term = -sum(n * mu[el] for el, n in counts.items()) if not missing_mu else None
 
@@ -608,6 +615,16 @@ def _alignments(manifest, texts, pris_job, defects, potc) -> Dict[float, dict]:
     return align
 
 
+def _first_geometry_notes(jobs: List[JobResult], dim: int) -> List[str]:
+    """Warnings for what an optimization prints for its first geometry only: the band edges and EXT EL-SPHEROPOLE."""
+    charged = any(j.ok and j.role == "defect" and j.q for j in jobs)
+    offset = [j.name for j in jobs if j.ok and j.summary.optimized and j.role == "defect"] if dim == 3 and charged else []
+    pristine = [j.name for j in jobs if j.ok and j.summary.optimized and j.role == "pristine"]
+    return [f"WARNING: {', '.join(names)}: {what} is that of the starting geometry, the only one CRYSTAL prints it for, "
+            "and the energy is the final one's. Run a single point at the final geometry and use its output instead"
+            for names, what in ((offset, "the charged-cell offset"), (pristine, "the valence band top")) if names]
+
+
 def _image_charge(pris_text: Optional[str], dielectric: Optional[dict], report: dict) -> Optional[dict]:
     """{'eps', 'v_M', 'f', ...} for the image-charge term, or None (reason in the notes)."""
     if dielectric is None:
@@ -630,7 +647,7 @@ def _image_charge(pris_text: Optional[str], dielectric: Optional[dict], report: 
             f"WARNING: the supercell is far from cubic (shortest image distance / V^(1/3) = "
             f"{ratio:.2f}); the Makov-Payne / Lany-Zunger term assumes a near-cubic cell and "
             "an isotropic dielectric, so treat the image-charge correction as approximate")
-    if dielectric["kind"] == "eps_0":
+    if dielectric["kind"] == "eps_0" and UNRELAXED in report["labels"]:
         report["notes"].append("eps_0 screens relaxed defects; these results are unrelaxed, for which "
                                "eps_inf is the measured choice")
     return res

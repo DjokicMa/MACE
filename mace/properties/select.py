@@ -4,7 +4,8 @@ export, the property filters, ``compare --materials``, ``correlate``, ``aggregat
 For a material and a name (a Key result family of ``mace.properties.rows.KEY_RESULTS``, else a stored key):
 
 1. only finished calculation runs count (``status = completed``; never a failed or running run, never a
-   machine-learned pre-screen, ``mace.core.screen_rows``);
+   machine-learned pre-screen, ``mace.core.screen_rows``, never a displaced supercell of a phonon calculation,
+   ``mace.core.displaced_rows``);
 2. only runs of one method: the material's primary method (``rows.primary_method``, taken as it is), or the method
    asked for; another method's values are never mixed in;
 3. one cell: the material's reference cell is the atom count of the primary method's newest finished OPT, else SP,
@@ -108,14 +109,14 @@ def _chunks(ids: Sequence[str]):
 
 
 def _calcs(conn, material_ids: Optional[Sequence[str]]):
-    """The calculation runs of each material (pre-screens left out), oldest first by their end as
-    ``rows.calculations`` orders them, each with what the rule reads; and the ids of the pre-screen rows."""
-    from mace.core import screen_rows
+    """The calculation runs of each material (pre-screens and displaced supercells left out), oldest first by their
+    end as ``rows.calculations`` orders them, each with what the rule reads; and the ids of the rows left out."""
+    from mace.core import displaced_rows
     from mace.properties import rows
     have = {r[1] for r in conn.execute("PRAGMA table_info(calculations)")}
     cols = [c for c in ("calc_id", "material_id", "calc_type", "calc_subtype", "status", "code", "method_json",
                         "settings_json", "started_at", "completed_at", "prerequisite_calc_id",
-                        "geometry_source_calc_id") if c in have]
+                        "geometry_source_calc_id", "output_file", "input_file") if c in have]
     sql = f"SELECT {', '.join(cols)} FROM calculations"
     parts = [None] if material_ids is None else list(_chunks(list(material_ids)))
     out: Dict[str, List[Dict[str, Any]]] = {}
@@ -137,9 +138,9 @@ def _calcs(conn, material_ids: Optional[Sequence[str]]):
     screens = set()
     for mid, cs in out.items():
         cs.sort(key=lambda c: (c["completed_at"] or c.get("started_at") or "", c["calc_id"]))
-        out[mid] = screen_rows.runs(cs)
+        out[mid] = displaced_rows.own_runs(cs)
         if len(out[mid]) != len(cs):
-            screens.update(c["calc_id"] for c in cs if screen_rows.is_screen(c))
+            screens.update({c["calc_id"] for c in cs} - {c["calc_id"] for c in out[mid]})
     return out, screens
 
 
@@ -176,7 +177,7 @@ def _rows(conn, keys: Sequence[str], material_ids: Optional[Sequence[str]]):
     for mid, cid, name, value, text, unit in got:
         k = (mid, cid, by_old[name])
         if k not in best or rank[name] <= best[k][0]:
-            best[k] = (rank[name], (mid, cid, by_old[name], value, text, unit))
+            best[k] = (rank[name], (mid, cid, by_old[name], value, text, property_keys.stored_unit(name, unit)))
     return [v for _, v in best.values()]
 
 

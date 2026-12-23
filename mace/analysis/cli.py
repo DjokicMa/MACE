@@ -32,6 +32,7 @@ from typing import List, Optional
 
 import numpy as np
 
+from mace.core.missing import missing_module
 from mace.utils import helpfmt
 
 TOOLS = ("porosity", "pxrd", "peaks", "index", "refine", "topology", "rcsr", "polyhedra", "bonds", "morphology",
@@ -663,7 +664,7 @@ def _many(a) -> int:
                 print(f"{path}: " + "  ".join(f"{k} {_fmt_cell(v)}" for k, v in row.items() if k != "file"), flush=True)
         except Exception as exc:                  # one structure failing does not stop the others
             failed += 1
-            msg = str(exc).strip() or type(exc).__name__
+            msg = missing_module(exc, f"mace analyze {a.tool}") or str(exc).strip() or type(exc).__name__
             runs.append({"file": path, "tool": a.tool, "params": params, "error": msg})
             rows.append({"file": path, "error": msg})
             print(f"{path}: error: {msg}", file=sys.stderr, flush=True)
@@ -861,6 +862,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         return int(a.fn(a) or 0)
     except (ValueError, FileNotFoundError, RuntimeError) as exc:
         print(f"mace analyze {a.tool}: {exc}", file=sys.stderr)
+        return 2
+    except ImportError as exc:
+        subject = f"mace analyze {a.tool}"
+        why = missing_module(exc, subject)
+        if why is None:
+            raise
+        print(why if why.startswith(subject) else f"{subject}: {why}", file=sys.stderr)
         return 2
 
 

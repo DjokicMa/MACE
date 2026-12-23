@@ -202,9 +202,11 @@ class MissingDataAnalyzer:
             existing_props = {p['property_name'] for p in properties}
             
             # Get calculation history (its runs, not its machine-learned pre-screens)
+            from mace.core.displaced_rows import own_runs
             from mace.core.screen_rows import runs
             calculations = runs(self.db.get_material_calculations(mat_id))
-            completed_calcs = {c['calc_type'] for c in calculations 
+            # (a displaced supercell's single point is not the material's SP)
+            completed_calcs = {c['calc_type'] for c in own_runs(calculations)
                              if c.get('status') == 'completed'}
             run_types.update(c['calc_type'] for c in calculations if c.get('calc_type'))
             

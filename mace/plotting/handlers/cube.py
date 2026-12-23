@@ -69,7 +69,10 @@ def _screen_engine_args(tokens: List[str]) -> Tuple[List[str], List[str]]:
     drop just the flag token and let the user see the warning)."""
     kept, rejected = [], []
     for tok in tokens:
-        if tok in _OUTPUT_CONTROLLING:
+        # the engine's argparse also takes --save=FILE and a shortened --iso-b
+        name = tok.split("=", 1)[0]
+        short = len(name) > 2 and name.startswith("--") and name not in ("--iso", "--slice")
+        if name in _OUTPUT_CONTROLLING or (short and any(f.startswith(name) for f in _OUTPUT_CONTROLLING)):
             rejected.append(tok)
         else:
             kept.append(tok)

@@ -207,6 +207,14 @@ def analyze_database(db_path: str):
         """)
         
         progression_data = cursor.fetchall()
+        # a displaced supercell's single point is not its material's SP
+        from mace.core.displaced_rows import is_displaced
+        samples = defaultdict(int)
+        for material_id, output_file, input_file in conn.execute(
+                f"SELECT material_id, output_file, input_file FROM calculations "
+                f"WHERE calc_type = 'SP' AND status = 'completed' AND {run_only}"):
+            samples[material_id] += is_displaced(
+                {'calc_type': 'SP', 'output_file': output_file, 'input_file': input_file})
         if progression_data:
             # Count materials at each stage
             stages = defaultdict(int)
@@ -215,7 +223,7 @@ def analyze_database(db_path: str):
                     stages['DOSS complete'] += 1
                 elif band > 0:
                     stages['BAND complete'] += 1
-                elif sp > 0:
+                elif sp > samples[material_id]:
                     stages['SP complete'] += 1
                 elif opt > 0:
                     stages['OPT complete'] += 1

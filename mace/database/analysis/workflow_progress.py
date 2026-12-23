@@ -177,11 +177,11 @@ class WorkflowProgress:
         # calc_type / slurm_job_id — this module used to call a phantom
         # 'get_calculations_for_material' and read a 'calculation_type'
         # column that never existed, so it crashed with AttributeError);
-        # its runs, not its machine-learned pre-screens
-        from mace.core.screen_rows import runs
+        # its runs, not its machine-learned pre-screens or displaced supercells
+        from mace.core.displaced_rows import steps
         from mace import codes
         from mace.core.run import DEFAULT_CODE
-        every_run = runs(self.db.get_material_calculations(material_id))
+        every_run = steps(self.db.get_material_calculations(material_id))
         # the templates are CRYSTAL's: a step counts only that code's runs
         calculations = [c for c in every_run if codes.code_or_default(c.get('code')) == DEFAULT_CODE]
         # each run's time is its own stored figure (wall_time_s, the one the

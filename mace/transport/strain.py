@@ -3,7 +3,10 @@
 Decks. A uniaxial strain epsilon along x, y or z is CRYSTAL's ELASTIC
 geometry edit (manual p. 47): IDEF -2 (the epsilon matrix, not volume
 conserving - the setting the manual suggests), with epsilon in the
-diagonal element of the transport axis. CRYSTAL finds the symmetry of the
+diagonal element of the transport axis. The matrix has the size of the
+periodicity: 3x3 for a crystal, 2x2 for a slab, 1x1 for a polymer (measured
+on CRYSTAL23: it reads that many numbers, and stops at the next line of a
+larger matrix with "KEYWORD 0.0 0.0 0 NOT ALLOWED"). CRYSTAL finds the symmetry of the
 deformed cell itself. The record goes right after the atoms of the parent
 SP deck, so every other setting of the parent stays; TOLDEE is raised to
 8 when looser (the energies are fitted to second order in epsilon), and a
@@ -17,7 +20,18 @@ Fits. From the outputs of those decks (and the unstrained parent):
   electrons; over both spin channels) against epsilon, in eV;
 * C = (1/V0) d^2 E / d epsilon^2 (3D, GPa), (1/S0) ... (2D, N/m) or
   (1/L0) ... (1D, J/m) - the curvature of a quadratic fit of the total
-  energy, i.e. the clamped-ion stretching modulus along the axis.
+  energy, i.e. the clamped-ion stretching modulus along the axis. The
+  total energy holds the D3, gCP and SRB terms, which CRYSTAL prints apart
+  from the SCF energy, and is E0 with SMEAR: the energy of the defect
+  formation energies (mace/defects/outputs.py ``total_energy``).
+
+Noise. Under strain CRYSTAL selects other integrals (manual p. 109,
+FIXINDEX: "the origin of numerical noise"), so the energies scatter about
+the parabola. Measured on PBE-D3 and HFsol-3c sets with TOLINTEG 8 8 8 9 24
+and 9 9 9 11 38: 1e-6 to 1.5e-5 Ha. A soft direction stores little more than
+that (h-BN along c: 2e-5 Ha at 1 %, and C came out 48 % too large with an
+R^2 of 0.98), so ``fit`` compares the two and warns, taking at least 5e-6 Ha; R^2 alone does not show
+it, as E(strain) also has a slope.
 
 The edge energies are CRYSTAL's eigenvalues as printed (TOP OF VALENCE /
 BOTTOM OF VIRTUAL BANDS). For a slab or a polymer they are referenced to
@@ -97,7 +111,7 @@ def strained_deck(text: str, axis: str, eps: float, min_toldee: int = 8) -> str:
     if abs(eps) < 1e-12:
         rec = []                                 # the unstrained point: the parent at the same TOLDEE
     else:
-        mat = [["0.0"] * 3 for _ in range(3)]
+        mat = [["0.0"] * dim for _ in range(dim)]
         mat[k][k] = f"{eps:.6f}"
         rec = ["ELASTIC", "-2"] + [" ".join(r) for r in mat]
     out = list(lines[:end]) + rec + list(lines[end:])
@@ -157,7 +171,12 @@ def write_strain_set(parent: Path, axis: str, strains: Sequence[float], output_d
 
 
 # ------------------------------------------------------------------ outputs
-_SCF_END = re.compile(r"SCF ENDED - CONVERGENCE ON ENERGY\s+E\(AU\)\s+(" + _FLOAT + ")")
+# the C fit's uncertainty (one standard error) from which it warns, and the least scatter (Ha) it assumes: a usual one
+# of the measured sets (see Noise above). Five points can lie on a parabola by chance: NaCl's (HSE06-D3) scatter by
+# 1.3e-6 Ha and give a C 15 % below ELASTCON's
+C_ERROR_WARN = 0.10
+NOISE_AU = 5e-6
+TIGHT_TOLINTEG = "12 12 12 14 40"
 _VOLUME = re.compile(r"PRIMITIVE CELL - CENTRING CODE\s+\S+\s+VOLUME=\s*(" + _FLOAT + ")")
 _CELL_HEAD = re.compile(r"^\s*A\s+B\s+C\s+ALPHA\s+BETA\s+GAMMA\s*$", re.M)
 
@@ -166,39 +185,61 @@ def _f(s: str) -> float:
     return float(s.replace("D", "E").replace("d", "e"))
 
 
+def _uniaxial(rows: List[List[float]], what: str) -> Tuple[Optional[str], float]:
+    n = len(rows)
+    nz = [r for r in range(n) if abs(rows[r][r]) > 0]
+    if len(nz) != 1 or any(abs(rows[r][c]) > 0 for r in range(n) for c in range(n) if r != c):
+        raise StrainError(f"{what} is not a uniaxial strain")
+    return AXES[nz[0]], rows[nz[0]][nz[0]]
+
+
+def _leading_floats(tokens: Sequence[str]) -> List[float]:
+    out: List[float] = []
+    for tok in tokens[:3]:
+        if not re.fullmatch(_FLOAT, tok):
+            break
+        out.append(_f(tok))
+    return out
+
+
+def _square(lines: Sequence[str], skip: int = 0) -> Optional[List[List[float]]]:
+    """The square matrix (3x3, 2x2 or 1x1) that starts on the first of ``lines``, without its first ``skip``
+    columns; None when there is none."""
+    rows = [_leading_floats(ln.split()[skip:]) for ln in lines[:3]]
+    n = len(rows[0]) if rows else 0
+    if not n or len(rows) < n or any(len(r) < n for r in rows[:n]):
+        return None
+    return [r[:n] for r in rows[:n]]
+
+
 def strain_of(deck_text: str) -> Tuple[Optional[str], float]:
-    """(axis, eps) of an ELASTIC -2 uniaxial record in a deck (None, 0.0 without one)."""
+    """(axis, eps) of an ELASTIC -2 uniaxial record in a deck (None, 0.0 without one): 3x3 for a crystal, 2x2 for
+    a slab, 1x1 for a polymer; the 3x3 that MACE once wrote for the last two is read as well."""
     lines = deck_text.splitlines()
     for i, ln in enumerate(lines):
-        if ln.strip().upper() == "ELASTIC" and i + 4 < len(lines):
-            try:
-                rows = [[_f(x) for x in lines[i + 2 + r].split()[:3]] for r in range(3)]
-            except ValueError:
-                continue
-            diag = [rows[r][r] for r in range(3)]
-            nz = [r for r in range(3) if abs(diag[r]) > 0]
-            off = any(abs(rows[r][c]) > 0 for r in range(3) for c in range(3) if r != c)
-            if len(nz) == 1 and not off:
-                return AXES[nz[0]], diag[nz[0]]
-            raise StrainError("the ELASTIC record is not a uniaxial strain")
+        if ln.strip().upper() == "ELASTIC":
+            rows = _square(lines[i + 2:i + 5])
+            if rows:
+                return _uniaxial(rows, "the ELASTIC record")
     return None, 0.0
 
 
-_STRAIN_MATRIX = re.compile(r"ELASTIC STRAIN MATRIX \(ADIMENSIONAL\)\s*\n\s*\n?((?:\s*\d\s+" + _FLOAT + r"\s+" + _FLOAT
-                            + r"\s+" + _FLOAT + r"\s*\n){3})")
+_STRAIN_HEAD = re.compile(r"ELASTIC STRAIN MATRIX \(ADIMENSIONAL\)[^\n]*\n")
 
 
 def strain_of_output(text: str) -> Tuple[Optional[str], float]:
-    """(axis, eps) from the "ELASTIC STRAIN MATRIX (ADIMENSIONAL)" CRYSTAL
-    prints for an ELASTIC deck (None, 0.0 without one)."""
-    m = _STRAIN_MATRIX.search(text)
+    """(axis, eps) from the "ELASTIC STRAIN MATRIX (ADIMENSIONAL)" CRYSTAL prints for an ELASTIC deck (None, 0.0
+    without one): numbered rows, three for a crystal, two for a slab, one for a polymer."""
+    m = _STRAIN_HEAD.search(text)
     if not m:
         return None, 0.0
-    rows = [[_f(x) for x in ln.split()[1:4]] for ln in m.group(1).strip().splitlines()]
-    nz = [r for r in range(3) if abs(rows[r][r]) > 0]
-    if len(nz) != 1 or any(abs(rows[r][c]) > 0 for r in range(3) for c in range(3) if r != c):
-        raise StrainError("the run's strain matrix is not a uniaxial strain")
-    return AXES[nz[0]], rows[nz[0]][nz[0]]
+    lines = text[m.end():m.end() + 1000].splitlines()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    rows = _square(lines, skip=1)
+    if not rows:
+        raise StrainError("the run's strain matrix cannot be read")
+    return _uniaxial(rows, "the run's strain matrix")
 
 
 def _first_cell(text: str) -> Optional[List[float]]:
@@ -210,8 +251,22 @@ def _first_cell(text: str) -> Optional[List[float]]:
     return None
 
 
+def _energy(name: str, text: str) -> Tuple[float, Dict[str, float], bool]:
+    """(the total energy, its D3, gCP and SRB terms as printed, SMEAR or not) of an output, in Ha: the defects'
+    ``total_energy``, with the zero-temperature energy E0 of a SMEAR run."""
+    from mace.defects import outputs
+    energy, reason, d3, gcp = outputs.total_energy(text)
+    if energy is None:
+        raise StrainError(f"{name}: no converged SCF: {reason}")
+    smear = "FERMI SMEARING" in text or "FINITE TEMPERATURE DFT" in text
+    if smear and "TOTAL ENERGY(" not in text[text.rfind("== SCF ENDED"):]:
+        raise StrainError(f"{name}: the output was cut before the energy E0 of its SMEAR run")
+    terms = {k: v for k, v in (("D3", d3), ("gCP", gcp), ("SRB", outputs.srb_term(text))) if v is not None}
+    return energy, terms, smear
+
+
 def read_point(out_path: Path) -> Dict[str, Any]:
-    """Strain, total energy, band edges and cell size of one SP output.
+    """Strain, total energy (D3, gCP and SRB included), band edges and cell size of one SP output.
 
     The strain is the "ELASTIC STRAIN MATRIX" CRYSTAL prints (else the
     ELASTIC record of the deck next to the output); the unstrained run has
@@ -226,17 +281,13 @@ def read_point(out_path: Path) -> Dict[str, Any]:
     deck = out_path.with_suffix(".d12")
     if axis is None and "ELASTIC STRAIN MATRIX" not in text and deck.is_file():
         axis, eps = strain_of(deck.read_text(errors="replace"))
-    m = None
-    for m in _SCF_END.finditer(text):
-        pass
-    if m is None:
-        raise StrainError(f"{out_path.name}: no converged SCF")
-    energy = _f(m.group(1))
+    energy, terms, smear = _energy(out_path.name, text)
     blocks = CrystalPropertyExtractor._final_scf_blocks(text)
     tops = [t[0] for b in blocks.values() for t in b.get("tops", [])]
     bottoms = [t[0] for b in blocks.values() for t in b.get("bottoms", [])]
     dim = dimensionality(text) or 3
     point: Dict[str, Any] = {"file": out_path.name, "axis": axis, "strain": eps, "energy_au": energy,
+                             "terms": terms, "smear": smear, "tolinteg": tolinteg_of_output(text),
                              "vbm_ev": max(tops) * HARTREE_EV if tops else None,
                              "cbm_ev": min(bottoms) * HARTREE_EV if bottoms else None, "dimensionality": dim}
     vm = _VOLUME.search(text)
@@ -256,6 +307,75 @@ def _r2(x, y, coeffs) -> float:
     ss_res = float(((y - yhat) ** 2).sum())
     ss_tot = float(((y - y.mean()) ** 2).sum())
     return 1.0 - ss_res / ss_tot if ss_tot > 0 else 1.0
+
+
+def _same_energy(pts: Sequence[Dict[str, Any]]) -> Tuple[List[str], bool]:
+    """(the correction terms the energies hold, SMEAR or not), the same for every run, or StrainError."""
+    kinds: Dict[Tuple, List[str]] = {}
+    for p in pts:
+        kinds.setdefault((tuple(p.get("terms") or ()), bool(p.get("smear"))), []).append(p["file"])
+    if len(kinds) > 1:
+        def word(kind) -> str:
+            return " + ".join(["SCF", *kind[0]]) + (" with SMEAR" if kind[1] else "")
+        raise StrainError("the outputs hold different energies: " + "; ".join(
+            f"{word(k)} in {', '.join(files)}" for k, files in kinds.items()) + ". Run every point of the set with "
+            "the same method")
+    (terms, smear), = kinds
+    return list(terms), smear
+
+
+def _c_error(eps, energies, quad) -> Tuple[float, float, bool]:
+    """(the scatter about the parabola in the energies' unit, one standard error of C as a fraction of C, whether
+    that is the points' own scatter: NOISE_AU stands in for a smaller one, which a few points cannot show)."""
+    import numpy as np
+    top = float(np.abs(eps).max())
+    dof = len(eps) - 3
+    res = energies - np.polyval(quad, eps)
+    own = math.sqrt(float((res ** 2).sum()) / dof) if dof > 0 else 0.0
+    noise = max(own, NOISE_AU * HARTREE_J)
+    design = np.vander(eps / top, 3)
+    error = noise * math.sqrt(float(np.linalg.inv(design.T @ design)[0, 0]))
+    curve = abs(float(quad[0])) * top ** 2
+    return noise, error / curve if curve > 0 else math.inf, own >= noise
+
+
+_TOLINTEG = re.compile(r"\(T([1-5])\)\s*10\*\*\s*(-?\d+)")
+
+
+def tolinteg_of_output(text: str) -> Optional[Tuple[int, ...]]:
+    """TOLINTEG as CRYSTAL prints it, "10** -7" as 7; a pure functional prints "10** 20" for the last three (no
+    exact exchange), kept as -20. None when the five are not printed."""
+    found = {int(m.group(1)): -int(m.group(2)) for m in _TOLINTEG.finditer(text)}
+    return tuple(found[k] for k in range(1, 6)) if len(found) == 5 else None
+
+
+def _tolinteg_word(tol: Tuple[int, ...]) -> str:
+    used = [v for v in tol if v >= 0]
+    return " ".join(map(str, used)) + (" (exchange not used)" if len(used) < len(tol) else "")
+
+
+def _is_tight(tol: Optional[Tuple[int, ...]]) -> bool:
+    return bool(tol) and all(v < 0 or v >= int(t) for v, t in zip(tol, TIGHT_TOLINTEG.split()))
+
+
+def _noise_remedy(dim: int, tight: bool = False) -> str:
+    return (("Use larger strains (up to 2 %)" if tight else
+             f"Give the parent deck a tighter TOLINTEG ({TIGHT_TOLINTEG}) or use larger strains (up to 2 %)")
+            + ", then write and run the whole strain set again"
+            + (", or take C from an ELASTCON run" if dim == 3 else ""))
+
+
+def check_c(ft: Dict[str, Any]) -> None:
+    """StrainError when the fitted C is not positive (not asked when C is given)."""
+    if not ft["C"] > 0:
+        raise StrainError(f"the fitted C is {ft['C']:.4g} {ft['C_unit']}, not positive: the numerical noise of the "
+                          "energies exceeds the strain energy, or the structure is not at its minimum. "
+                          + _noise_remedy(ft["dimensionality"], ft["tight"]))
+
+
+def with_given_c(ft: Dict[str, Any]) -> Dict[str, Any]:
+    """The fit without the warnings about its own C, for a C from elsewhere (ELASTCON)."""
+    return {**ft, "warnings": [w for w in ft["warnings"] if w not in ft["C_warnings"]], "C_warnings": []}
 
 
 def fit(points: Sequence[Dict[str, Any]], carrier: str) -> Dict[str, Any]:
@@ -287,6 +407,7 @@ def fit(points: Sequence[Dict[str, Any]], carrier: str) -> Dict[str, Any]:
     energies = np.array([p["energy_au"] for p in pts]) * HARTREE_J
     quad = np.polyfit(eps, energies, 2)
     zero = next(p for p in pts if abs(p["strain"]) < 1e-12)
+    terms, smear = _same_energy(pts)
     size = zero.get("size")
     if not size:
         raise StrainError(f"{zero['file']}: no cell volume/area/length to normalize C")
@@ -304,12 +425,38 @@ def fit(points: Sequence[Dict[str, Any]], carrier: str) -> Dict[str, Any]:
                         "edge splits under this strain, or the edge moves to another k point; E1 from this "
                         "fit is unreliable - strain along a direction that keeps the edge, or give E1")
     r2_c = _r2(eps, energies, quad)
-    if r2_c < 0.99:
-        warnings.append(f"E(strain) is not quadratic (R^2 {r2_c:.3f}): check the SCF convergence of each run")
+    noise, c_error, measured = _c_error(eps, energies, quad)
+    c_warnings = []
+    tols: Dict[Tuple[int, ...], List[str]] = {}
+    for p in pts:
+        if p.get("tolinteg"):
+            tols.setdefault(p["tolinteg"], []).append(p["file"])
+    tight = bool(tols) and all(_is_tight(t) for t in tols)
+    if len(tols) > 1:
+        c_warnings.append("C is unreliable: the runs used different TOLINTEG, so their energies do not compare ("
+                          + "; ".join(f"{_tolinteg_word(t)} in {', '.join(f)}" for t, f in tols.items())
+                          + "). Write and run the whole strain set again with one TOLINTEG")
+    if c_error >= C_ERROR_WARN:
+        curve = abs(float(quad[0])) * float(np.abs(eps).max()) ** 2 / HARTREE_J
+        scatter = (f"the energies scatter by {noise / HARTREE_J:.1e} Ha about the fit" if measured else
+                   f"{len(pts)} runs are too few to show how the energies scatter, usually by about {NOISE_AU:.0e} Ha")
+        off = "completely wrong" if c_error > 1 else f"wrong by {100 * c_error:.0f} % or more"
+        hidden = " does not show this" if r2_c >= 0.99 else ""
+        c_warnings.append(f"C may be {off}: {scatter}, and the strain energy it is fitted to is only {curve:.1e} Ha "
+                          f"(R^2 {r2_c:.3f}{hidden}). The scatter is mostly numerical noise of CRYSTAL's integrals. "
+                          f"{_noise_remedy(dim, tight)}")
+    elif r2_c < 0.99:
+        c_warnings.append(f"E(strain) is not quadratic (R^2 {r2_c:.3f}): check the SCF convergence of each run")
+    warnings += c_warnings
+    source = ("quadratic fit of the total energy" + (f" (SCF + {' + '.join(terms)})" if terms else "")
+              + (" at zero temperature (E0, SMEAR)" if smear else "") + " over the same runs (clamped ions)")
     return {"axis": axis, "carrier": carrier, "dimensionality": dim, "E1_eV": float(lin[0]), "warnings": warnings,
             "E1_r2": r2_e1, "C": float(c), "C_unit": {3: "GPa", 2: "N/m", 1: "J/m"}[dim],
-            "C_r2": r2_c, "strains": [float(e) for e in eps],
+            "C_r2": r2_c, "C_error": c_error if math.isfinite(c_error) else None, "C_source": source, "C_warnings": c_warnings,
+            "energy_terms": terms, "tolinteg": _tolinteg_word(*tols) if len(tols) == 1 else None, "tight": tight,
+            "strains": [float(e) for e in eps],
             "edges_eV": [float(e) for e in edges_a], "energies_au": [p["energy_au"] for p in pts],
+            "scf_energies_au": [p["energy_au"] - sum((p.get("terms") or {}).values()) for p in pts],
             "files": [p["file"] for p in pts],
             "edge_reference": ("vacuum (non-periodic directions)" if dim < 3 else
                                "CRYSTAL eigenvalues as printed; a 3D cell's reference moves with strain "

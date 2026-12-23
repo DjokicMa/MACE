@@ -710,29 +710,50 @@ def infer_lineage(db, calc_ids: Iterable[str]) -> int:
 
 # --- run columns ------------------------------------------------------------------------------------------------
 
-_METHOD_KEYS = ("dft_functional", "basis_set", "gcp_energy_au", "gcp_energy_ev")
+_METHOD_KEYS = ("dft_functional", "basis_set", "gcp_energy_au", "gcp_energy_ev", "d3_dispersion_energy_au")
 
 
-def _method_of(values: Dict[str, Any]):
-    """The method of a run from its stored rows; None when its functional is not one the registry knows."""
-    import dataclasses
-    from mace import methods
-    name = values.get("dft_functional")
-    method = methods.descriptor(name) if isinstance(name, str) and name.strip() else None
-    if method is None:
-        return None
-    basis = values.get("basis_set")
-    if method.basis is None and isinstance(basis, str) and basis.strip():
-        method = dataclasses.replace(method, basis=basis.strip())
-    if any(values.get(k) is not None for k in ("gcp_energy_au", "gcp_energy_ev")) and "gCP" not in method.corrections:
-        method = dataclasses.replace(method, corrections=tuple(method.corrections) + ("gCP",))
-    return method
+def _run_method(values: Dict[str, Any], output_file=None):
+    """The method of a run (``same_method.RunMethod``) from its stored rows and, for the dispersion correction's
+    form and parameters, from the deck beside ``output_file``, else from the output."""
+    from mace.properties import same_method
+
+    def text() -> str:
+        try:
+            return Path(output_file).read_text(errors="replace")
+        except OSError:
+            return ""
+    name, basis = (v if isinstance(v, str) and v.strip() else None
+                   for v in (values.get("dft_functional"), values.get("basis_set")))
+    return same_method.read(output_file, functional=name, basis=basis, text=text, energies={
+        "d3": values.get("d3_dispersion_energy_au") is not None,
+        "gcp": any(values.get(k) is not None for k in ("gcp_energy_au", "gcp_energy_ev"))})
+
+
+def _method_of(values: Dict[str, Any], output_file=None):
+    """``_run_method``'s registry record; None when its functional is not one the registry knows."""
+    return _run_method(values, output_file).descriptor()
+
+
+def _new_form(row, method) -> bool:
+    """Whether ``method`` (read again) gives the row's stored method another dispersion form: a row an earlier MACE
+    stored under the functional's short name. Any other stored method stays."""
+    try:
+        have = json.loads(row["method_json"])
+    except (TypeError, ValueError):
+        return False
+    return (isinstance(have, dict) and method.composite is None and have.get("name") == method.name
+            and method.dispersion is not None and have.get("dispersion") != method.dispersion)
 
 
 def fill_run_columns(db, calc_ids: Iterable[str]) -> int:
     """``code_version``, ``method_json``, ``method_fingerprint`` of the default code's calculations ``calc_ids``
-    that have none (the module's rule); the number of methods recorded."""
+    that have none (the module's rule), and the dispersion form of a method an earlier MACE stored without it
+    (``_new_form``); the number of methods recorded. A deck's own D3 parameters are kept in
+    ``flags_json.d3_parameters``."""
     from mace import codes
+    from mace.properties import same_method
+    from mace.properties.reference import may_read
     from mace.core.identity import canonical_json
     default = _default_code()
     props = _property_kinds()
@@ -755,17 +776,26 @@ def fill_run_columns(db, calc_ids: Iterable[str]) -> int:
             if version:
                 columns["code_version"] = version
         source = None
-        if not row["method_json"]:
-            with db._get_connection() as conn:
-                method = _method_of(_values(conn, row["calc_id"], _METHOD_KEYS))
-                parent_id = row["prerequisite_calc_id"] or row["geometry_source_calc_id"]
-                parent = conn.execute("SELECT method_json, method_fingerprint FROM calculations WHERE calc_id = ?",
-                                      (parent_id,)).fetchone() if parent_id else None
-            if method is not None:
+        from_parent = _flags(row).get("method_source") == "parent"
+        out = row["output_file"] if row["output_file"] and may_read(row["output_file"]) else None
+        with db._get_connection() as conn:
+            run = _run_method(_values(conn, row["calc_id"], _METHOD_KEYS), out)
+            method = run.descriptor()
+            parent_id = row["prerequisite_calc_id"] or row["geometry_source_calc_id"]
+            parent = conn.execute("SELECT method_json, method_fingerprint FROM calculations WHERE calc_id = ?",
+                                  (parent_id,)).fetchone() if parent_id else None
+        if row["method_json"] and not from_parent:
+            if method is not None and _new_form(row, method):
                 columns.update(method_json=canonical_json(method.to_dict()), method_fingerprint=method.fingerprint())
-            elif _is_properties_run(row, props) and parent and parent[0]:
+        elif method is not None and not from_parent:
+            columns.update(method_json=canonical_json(method.to_dict()), method_fingerprint=method.fingerprint())
+        elif _is_properties_run(row, props) and parent and parent[0]:
+            if parent[0] != row["method_json"]:
                 columns.update(method_json=parent[0], method_fingerprint=parent[1])
-                source = "parent"
+            source = None if from_parent else "parent"
+        own = same_method.NOT_RECORDED if run.parameters is None else run.parameters or None
+        if method is not None and run.dispersion and own != _flags(row).get("d3_parameters"):
+            merge_flags(db, row["calc_id"], d3_parameters=own)
         if columns:
             db.store_run_columns(row["calc_id"], **columns)
             n += "method_json" in columns
@@ -1109,6 +1139,13 @@ def submitted(input_file, job_id, *, code=None, work_dir=None) -> Optional[str]:
         if str(inp.parent) not in _SAID:
             _SAID.add(str(inp.parent))
             print(PHONOPY_SET, flush=True)
+        return None
+    from mace.queue import trust
+    why = trust.linked_db(SUBMIT_DB)
+    if why:
+        if why not in _SAID:
+            _SAID.add(why)
+            print(f"mace submit: not recorded: {why}", file=sys.stderr, flush=True)
         return None
     here = os.getcwd()
     try:

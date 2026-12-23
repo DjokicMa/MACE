@@ -778,6 +778,12 @@ def query_names(name: str, warn: bool = True) -> List[str]:
     return [new, *_RENAMES.get(new, ())]
 
 
+def stored_unit(name: str, unit: Optional[str]) -> Optional[str]:
+    """The unit of a row stored under ``name``. MACE 1.0.0 stored a Fermi energy (``fermi_energy`` and the two like
+    it) in Hartree with "eV" as its unit: Hartree."""
+    return 'Hartree' if ALIASES.get(name) == 'fermi_energy_au' else unit
+
+
 def normalize_rows(rows: Iterable, name_key: str = 'property_name',
                    scope: Sequence[str] = ('material_id', 'calc_id')) -> list:
     """Rows (dicts) with old names shown under their current names. A row
@@ -801,6 +807,9 @@ def normalize_rows(rows: Iterable, name_key: str = 'property_name',
         name = r.get(name_key)
         if name in ALIASES:
             r[name_key] = ALIASES[name]
+            for u in ('unit', 'property_unit'):
+                if u in r:
+                    r[u] = stored_unit(name, r[u])
         out.append(r)
     return out
 

@@ -216,6 +216,35 @@ def convert(value: float, dim: str, src: str, dst: str) -> float:
     return value * scale(dim, src) / scale(dim, dst)
 
 
+def _facts(name: str, unit: Optional[str]) -> Optional[Tuple[str, str, Optional[str]]]:
+    """(dimension, unit id, basis) of a number of ``name`` stored in ``unit``; None: a unit without a dimension. The
+    key's own dimension (``KEY_DIMENSION``) holds for its registered unit and for another unit of that dimension."""
+    own, hit = KEY_DIMENSION.get(name), STORED.get(unit or "")
+    k = property_keys.key(name)
+    if own is not None and (hit is None or hit[0] != own[0]):
+        return own if k is not None and unit == k.unit else None
+    if hit is None:
+        return (FIXED[unit], unit, None) if unit in FIXED else None
+    return (hit[0], hit[1], own[2] if own is not None else hit[2])
+
+
+def between(value: float, src: Tuple[str, Optional[str]], dst: Tuple[str, Optional[str]]) -> Optional[float]:
+    """``value``, a number of the key and stored unit ``src``, in the unit of the key and unit ``dst``: by the
+    registered conversion, or unchanged between a count and a number without a unit; None when neither holds (another
+    dimension, per cell beside per atom, or a unit that is not registered beside one that is)."""
+    if src[1] == dst[1] and src[0] == dst[0]:
+        return value
+    a, b = _facts(*src), _facts(*dst)
+    if all(f[0] in ("count", "electron_count") if f else (u or "") in UNITLESS
+           for f, u in ((a, src[1]), (b, dst[1]))):
+        return value
+    if a is None or b is None or a[0] != b[0] or (a[2] or "cell") != (b[2] or "cell"):
+        return None
+    if a[1] == b[1]:
+        return value
+    return convert(value, a[0], a[1], b[1]) if a[0] in _DIMS else None
+
+
 def units_of(dim: str) -> List[str]:
     d = _DIMS.get(dim)
     return [u[0] for u in d[1]] if d else []

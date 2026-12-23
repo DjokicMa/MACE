@@ -17,11 +17,18 @@ Facts this module relies on (measured on CRYSTAL23):
 
 The '== SCF ENDED ... E(AU)' value leaves out the D3 dispersion and gCP terms
 that -D3 and 3c methods print after the SCF ("D3 DISPERSION ENERGY (AU)",
-"GCP ENERGY (AU)"). A vacancy or interstitial cell has one atom fewer or more
+"GCP ENERGY (AU)"), and the short-range basis term of HF-3c and HFsol-3c
+("SRB ENERGY (AU)"). A vacancy or interstitial cell has one atom fewer or more
 than the pristine cell, so those terms do not cancel in a formation energy:
-the energy used is SCF + D3 + gCP. In all 340 dispersion outputs of the test
-corpus this sum equals CRYSTAL's own 'TOTAL ENERGY + DISP (+ GCP) (AU)' line
-to 1e-8 Ha, and the terms always follow the last SCF.
+the energy used is SCF + D3 + gCP + SRB. In all 340 dispersion outputs of the
+test corpus this sum equals CRYSTAL's own 'TOTAL ENERGY + DISP (+ GCP) (AU)'
+line to 1e-8 Ha, and the terms always follow the last SCF; for HF-3c the line
+is 'TOTAL ENERGY + HF-3c(v) (AU)'. B97-3c prints no SRB line: its SRB term is
+inside the gCP line.
+
+A relaxed cell (a geometry optimization) gives the energy of its "OPT END" line,
+which holds these terms already. One that did not converge, or was cut, gives
+none.
 """
 
 import re
@@ -35,12 +42,18 @@ _ATOM_ROW = re.compile(r"^\s*(\d+)\s+([A-Za-z]{1,2})\s+(\d+)\s+(-?\d+\.\d+)")
 _CONT_ROW = re.compile(r"^\s+-?\d+\.\d+(\s+-?\d+\.\d+)*\s*$")
 _D3 = re.compile(r"D3 DISPERSION ENERGY \(AU\)\s+(\S+)")
 _GCP = re.compile(r"GCP ENERGY \(AU\)\s+(\S+)")
+_SRB = re.compile(r"SRB ENERGY \(AU\)\s+(\S+)")
+_OPT_POINT = re.compile(r"OPTIMIZATION - POINT\s+(\d+)")
+_OPT_END = re.compile(r"OPT END - (\w+)[^\n]*?E\(AU\):\s*(\S+)")
+_POINT_ENERGY = re.compile(r"TOTAL ENERGY\((?:DFT|HF)\)\(AU\)")
+_SMEAR_E0 = re.compile(r"\(E\(T\)\+F\(T\)\)/2\s+\(E0\)\s+(\S+)")
 _TOP = re.compile(r"TOP OF VALENCE BANDS -\s+BAND\s+(\d+);\s+K\s+(\d+);\s+EIG\s+(\S+)")
 _BOTTOM = re.compile(r"BOTTOM OF VIRTUAL BANDS -\s+BAND\s+(\d+);\s+K\s+(\d+);\s+EIG\s+(\S+)")
 
 
 def scf_energy(text: str) -> Tuple[Optional[float], str]:
-    """(E in Ha, "") for an SCF converged on energy, else (None, reason)."""
+    """(E in Ha, "") for an SCF converged on energy, else (None, reason). With SMEAR it is E0, which the final
+    energy of an optimization ("OPT END") is too; the "SCF ENDED" line holds E."""
     found = None
     for found in _SCF_END.finditer(text):
         pass
@@ -51,30 +64,71 @@ def scf_energy(text: str) -> Tuple[Optional[float], str]:
     status = found.group(1)
     if "TOO MANY CYCLES" in status or "CONVERGENCE ON ENERGY" not in status:
         return None, f"SCF ended without convergence ({status.strip()})"
-    return float(found.group(2)), ""
+    e0 = _SMEAR_E0.search(text, found.end())
+    return float((e0 or found).group(1 if e0 else 2)), ""
+
+
+def optimization(text: str) -> Optional[Tuple[Optional[float], str]]:
+    """(the "OPT END" energy in Ha, "") of a geometry optimization that converged, (None, reason) of one that did not
+    or was cut, None for any other output. That energy is the final geometry's, with every correction term. An output
+    whose last SCF follows the "OPT END" line (another run in the same file) is not read as an optimization."""
+    points = list(_OPT_POINT.finditer(text))
+    done = [m.group(1) for m in points if _POINT_ENERGY.search(text, m.end())]
+    if not done:
+        return None
+    end = None
+    for end in _OPT_END.finditer(text):
+        pass
+    if end is None or end.start() < points[-1].start():
+        return None, f"unfinished: no OPT END line after point {done[-1]}"
+    if _SCF_END.search(text, end.end()):
+        return None
+    if end.group(1) != "CONVERGED":
+        return None, f"geometry optimization not converged (OPT END - {end.group(1)})"
+    return float(end.group(2)), ""
+
+
+def _after_last_scf(pattern, text: str) -> Optional[float]:
+    """The last value ``pattern`` finds after the last '== SCF ENDED' line; None when it finds none.
+    An optimization prints that line for its first point only (a restarted one for none) and the correction
+    terms again for its final geometry, whose energy ``total_energy`` gives."""
+    found = None
+    for found in _SCF_END.finditer(text):
+        pass
+    if found is None and optimization(text) is None:
+        return None
+    values = pattern.findall(text, found.end() if found else 0)
+    return float(values[-1]) if values else None
 
 
 def dispersion_terms(text: str) -> Tuple[Optional[float], Optional[float]]:
     """(D3, gCP) in Ha printed after the last '== SCF ENDED' line; None where absent."""
-    found = None
-    for found in _SCF_END.finditer(text):
-        pass
-    tail = text[found.end():] if found else ""
-    d3 = _D3.search(tail)
-    gcp = _GCP.search(tail)
-    return (float(d3.group(1)) if d3 else None, float(gcp.group(1)) if gcp else None)
+    return _after_last_scf(_D3, text), _after_last_scf(_GCP, text)
+
+
+def srb_term(text: str) -> Optional[float]:
+    """The short-range basis term in Ha printed after the last '== SCF ENDED' line (HF-3c, HFsol-3c); None where
+    absent."""
+    return _after_last_scf(_SRB, text)
 
 
 def total_energy(text: str) -> Tuple[Optional[float], str, Optional[float], Optional[float]]:
-    """(SCF + D3 + gCP in Ha, reason, D3, gCP); the energy is None with a reason when unusable."""
+    """(SCF + D3 + gCP + SRB in Ha, reason, D3, gCP); the energy is None with a reason when unusable.
+    ``srb_term`` gives the SRB part alone. A geometry optimization gives its "OPT END" energy, which holds them."""
+    opt = optimization(text)
     e, reason = scf_energy(text)
+    if opt is not None and (e is not None or not _SCF_END.search(text)):
+        e, reason = opt
     if e is None:
         return None, reason, None, None
     d3, gcp = dispersion_terms(text)
-    if d3 is None and gcp is None and (_D3.search(text) or _GCP.search(text)):
+    if opt is not None:
+        return e, "", d3, gcp
+    srb = srb_term(text)
+    if d3 is None and gcp is None and srb is None and any(p.search(text) for p in (_D3, _GCP, _SRB)):
         return None, ("D3/gCP terms are printed for an earlier SCF but not after the last one: "
                       "the final total energy is unknown"), None, None
-    return e + (d3 or 0.0) + (gcp or 0.0), "", d3, gcp
+    return e + (d3 or 0.0) + (gcp or 0.0) + (srb or 0.0), "", d3, gcp
 
 
 def scf_cycles(text: str) -> Optional[int]:
@@ -290,7 +344,7 @@ def dielectric(text: str) -> Dielectric:
 @dataclass
 class OutputSummary:
     name: str
-    energy: Optional[float] = None       # SCF + D3 + gCP (Ha): what formation energies use
+    energy: Optional[float] = None       # SCF + D3 + gCP + SRB (Ha): what formation energies use
     reason: str = ""
     cycles: Optional[int] = None
     cycles_overflow: bool = False        # CYCLES *** (more than 999): cycles unknown
@@ -305,16 +359,21 @@ class OutputSummary:
     scf_energy: Optional[float] = None   # the '== SCF ENDED' E(AU) alone
     d3: Optional[float] = None
     gcp: Optional[float] = None
+    srb: Optional[float] = None
+    optimized: bool = False              # a geometry optimization: the energy is its final geometry's
 
     @property
     def energy_terms(self) -> str:
-        """Which terms ``energy`` holds: 'SCF', 'SCF + D3', 'SCF + gCP' or 'SCF + D3 + gCP'."""
-        return " + ".join(["SCF"] + (["D3"] if self.d3 is not None else [])
-                          + (["gCP"] if self.gcp is not None else []))
+        """Which terms ``energy`` holds: 'SCF', 'SCF + D3', 'SCF + D3 + gCP' or 'SCF + D3 + gCP + SRB'."""
+        return " + ".join(["SCF"] + [name for name, term in (("D3", self.d3), ("gCP", self.gcp), ("SRB", self.srb))
+                                     if term is not None])
 
 
 def summarize(name: str, text: str) -> OutputSummary:
     e, reason, d3, gcp = total_energy(text)
+    srb = srb_term(text) if e is not None else None
+    optimized = optimization(text) is not None
+    plain = e - sum(x or 0.0 for x in (d3, gcp, srb)) if optimized and e is not None else scf_energy(text)[0]
     mul = mulliken(text)
     spin = mulliken_spin(text)
     return OutputSummary(name=name, energy=e, reason=reason, cycles=scf_cycles(text),
@@ -323,8 +382,8 @@ def summarize(name: str, text: str) -> OutputSummary:
                          header_electrons=header_electrons(text),
                          spin=spin.total if spin else None, edges=band_edges(text),
                          efermi=efermi(text), spheropole=spheropole(text),
-                         mulliken=mul, mulliken_spin=spin, scf_energy=scf_energy(text)[0],
-                         d3=d3, gcp=gcp)
+                         mulliken=mul, mulliken_spin=spin, scf_energy=plain,
+                         d3=d3, gcp=gcp, srb=srb, optimized=optimized)
 
 
 # ---------------------------------------------------------------------------

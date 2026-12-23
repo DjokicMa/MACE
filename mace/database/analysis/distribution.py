@@ -48,6 +48,7 @@ class PropertyDistribution:
             
         # Group properties by name
         props_by_name = defaultdict(list)
+        units = defaultdict(set)
         for prop in all_properties:
             prop_name = prop['property_name']
             prop_value = prop['property_value']
@@ -56,6 +57,9 @@ class PropertyDistribution:
             if properties and prop_name not in properties:
                 continue
                 
+            if prop.get('property_unit'):
+                units[prop_name].add(prop['property_unit'])
+
             # Try to convert to numeric
             try:
                 numeric_value = float(prop_value)
@@ -94,10 +98,17 @@ class PropertyDistribution:
                 results.setdefault('all_zero', []).append(prop_name)
             else:
                 # Numeric distribution
-                results['distributions'][prop_name] = self._analyze_numeric(prop_name, values, n_bins)
+                results['distributions'][prop_name] = {
+                    **self._analyze_numeric(prop_name, values, n_bins), 'unit': self._unit(units[prop_name])}
                 
         return results
         
+    @staticmethod
+    def _unit(stored) -> str:
+        """The unit the values are stored in, as MACE prints it ("" for a number without one)."""
+        from mace.properties.display import unit_text
+        return ", ".join(sorted({unit_text(u) for u in stored} - {""}))
+
     def _analyze_numeric(self, prop_name: str, values: List[Dict], n_bins: int) -> Dict:
         """Analyze numeric property distribution."""
         numeric_values = [v['value'] for v in values]
@@ -266,8 +277,8 @@ class PropertyDistribution:
         # Numeric properties
         if numeric_props:
             lines.append("=== Numeric Properties ===")
-            lines.append(f"{'Property':30} {'Count':>6} {'Min':>12} {'Max':>12} {'Mean':>12} {'Std Dev':>12}")
-            lines.append("-" * 90)
+            lines.append(f"{'Property':30} {'Count':>6} {'Min':>12} {'Max':>12} {'Mean':>12} {'Std Dev':>12}  Unit")
+            lines.append("-" * 100)
             
             # Sort by coefficient of variation (most variable first)
             numeric_props.sort(key=lambda x: abs(x[1]['statistics']['cv']), reverse=True)
@@ -284,8 +295,9 @@ class PropertyDistribution:
                     else:
                         return f"{val:.4f}"
                         
-                lines.append(f"{prop_display:30} {count:>6} {fmt(stats['min']):>12} "
-                           f"{fmt(stats['max']):>12} {fmt(stats['mean']):>12} {fmt(stats['std_dev']):>12}")
+                lines.append((f"{prop_display:30} {count:>6} {fmt(stats['min']):>12} "
+                              f"{fmt(stats['max']):>12} {fmt(stats['mean']):>12} {fmt(stats['std_dev']):>12}  "
+                              f"{dist['unit']}").rstrip())
                            
                 # Show histogram for first few
                 if i < 3:

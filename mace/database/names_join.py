@@ -312,7 +312,9 @@ def _primitive(g: Geom, symprec: float, size: float) -> _Cell:
     nums = np.asarray(g.numbers, int)
     frac = np.linalg.solve(lat.T, pos.T).T % 1.0
     cell = (lat, frac, nums)
+    from mace.utils.spg import check_cell
     try:
+        check_cell(lat, frac)
         prim = spglib.standardize_cell(cell, to_primitive=True, no_idealize=True, symprec=symprec)
     except Exception:  # boundary: spglib's C extension; a cell it cannot reduce is compared as given
         prim = None

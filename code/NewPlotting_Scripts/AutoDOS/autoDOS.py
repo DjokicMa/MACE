@@ -274,7 +274,8 @@ def get_dos_data(db_path: str, material_id: str) -> Tuple[np.ndarray, np.ndarray
         """, (calc_id,))
         
         result = cursor.fetchone()
-        fermi_energy = result[0] if result else 0.0
+        # stored in Hartree (older databases call it eV)
+        fermi_energy = result[0] * 27.2114 if result else 0.0
         
         # Check for POTC data (vacuum reference)
         cursor.execute("""

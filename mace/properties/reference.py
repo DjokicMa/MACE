@@ -24,6 +24,7 @@ import re
 import sqlite3
 from collections import Counter
 from fractions import Fraction
+from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -212,15 +213,16 @@ class Part:
     def __init__(self, label: str, props: Dict[str, Any], *, role: str = "run", calc_id: Optional[str] = None,
                  material_id: Optional[str] = None, output_file: Optional[Path] = None,
                  weight: Optional[float] = None, via: str = "", text: Optional[str] = None,
-                 dim: Optional[int] = None, calc_type: Optional[str] = None, code: Optional[str] = None):
+                 dim: Optional[int] = None, calc_type: Optional[str] = None, code: Optional[str] = None,
+                 stored: Tuple[Any, Any] = (None, "")):
         self.label, self.props, self.role = label, props or {}, role
-        self._code = code
+        self._code, self._stored = code, stored          # stored: same_method.stored of its row
         if output_file is not None and via != "the run" and not may_read(output_file):   # (its functional, basis set)
             output_file = None
         self.calc_id, self.material_id, self.output_file = calc_id, material_id, output_file
         self.weight, self.via, self._text, self._dim = weight, via, text, dim
         self.calc_type = calc_type or self.props.get("calculation_type")
-        self._comp = self._settings = self._multiple = None
+        self._comp = self._settings = self._multiple = self._method = None
         self._comp_done = False
 
     @classmethod
@@ -230,7 +232,8 @@ class Part:
             code = calc_code(ctx.db, ctx.calc_id)
         return cls(Path(ctx.output_file).name, ctx.properties, role="run", calc_id=ctx.calc_id,
                    material_id=ctx.material_id, output_file=Path(ctx.output_file), via="the run",
-                   text=ctx.content, dim=ctx.dimensionality, calc_type=ctx.calc_type, code=code)
+                   text=ctx.content, dim=ctx.dimensionality, calc_type=ctx.calc_type, code=code,
+                   stored=_stored(ctx.db, ctx.calc_id))
 
     @classmethod
     def of_ref(cls, ref, role: str, conn=None) -> "Part":
@@ -244,7 +247,8 @@ class Part:
         code = calc_code(conn, ref.calc_id) if ref.calc_id and conn is not None else None
         label = Path(out).name if out else ref.describe()
         return cls(label, ref.properties, role=role, calc_id=ref.calc_id, material_id=mid,
-                   output_file=Path(out) if out else None, weight=ref.weight, via=ref.via, calc_type=ct, code=code)
+                   output_file=Path(out) if out else None, weight=ref.weight, via=ref.via, calc_type=ct, code=code,
+                   stored=_stored(conn, ref.calc_id))
 
     def as_ref(self):
         from mace.properties.registry import RunRef
@@ -348,6 +352,21 @@ class Part:
                               "components": p.get("total_energy_au") is not None}
         return self._settings
 
+    @property
+    def method(self):
+        """The run's method (``same_method.RunMethod``)."""
+        if self._method is None:
+            from mace.core.run import DEFAULT_CODE
+            from mace.properties import same_method
+            s = self.settings
+            self._method = same_method.read(
+                self.output_file, functional=s["functional"], basis=s["basis_set"], text=self.text,
+                energies={k: s.get(k) if s["components"] else None for k in ("d3", "gcp", "srb")},
+                method_json=self._stored[0], parameters=self._stored[1],
+                decks=(self.code or DEFAULT_CODE) == DEFAULT_CODE,
+                code=None if (self.code or DEFAULT_CODE) == DEFAULT_CODE else self.code)
+        return self._method
+
     def info(self) -> Dict[str, Any]:
         """What the property's JSON says about the run."""
         s = self.settings
@@ -372,6 +391,12 @@ def calc_row(conn, calc_id: str) -> Optional[Tuple[str, Optional[str], Optional[
                             (calc_id,)).fetchone()
     except sqlite3.Error:
         return None
+
+
+def _stored(conn, calc_id: Optional[str]) -> Tuple[Any, Any]:
+    """What the row stores of its method (``same_method.stored``); (None, "") without a database row."""
+    from mace.properties import same_method
+    return same_method.stored(conn, [calc_id]).get(calc_id, (None, "")) if conn is not None and calc_id else (None, "")
 
 
 def calc_code(conn, calc_id: str) -> Optional[str]:
@@ -416,16 +441,6 @@ def tracked_calc(conn, path: Path) -> Optional[str]:
 
 
 # ------------------------------------------------------------------ may they be combined?
-#: CRYSTAL's shorthand keywords that are one EXCHANGE/CORRELAT pair (run_info.functional's "X/C")
-_FN_SAME = {"PBEXC": "PBE/PBE", "PBESOLXC": "PBESOL/PBESOL", "SVWN": "LDA/VWN", "BLYP": "BECKE/LYP"}
-
-
-def _fn_norm(f: str) -> Tuple[str, bool]:
-    s = " ".join(str(f).upper().split())
-    s = _FN_SAME.get(s, s)
-    return s, bool(re.search(r"[*+]", s))          # True: CRYSTAL's ENERGY EXPRESSION, not a keyword
-
-
 def _major(v: str) -> Optional[str]:
     m = re.search(r"CRYSTAL\s*(\d{2})", str(v).upper())
     return m.group(1) if m else None
@@ -435,12 +450,13 @@ def check(a: Part, b: Part) -> Tuple[List[str], List[str]]:
     """(refusals, warnings) of combining ``a`` and ``b``.
 
     Refused: runs of two codes (CRYSTAL and Quantum ESPRESSO: their total
-    energies are not comparable), different functionals (both named the same way), different
-    named basis sets, different CRYSTAL versions (CRYSTAL17 and CRYSTAL23),
-    D3 or gCP in one run only (both printing their energy terms), and a run
-    with no energy. Warned: a setting one run does not say (no deck beside
-    it), a basis set written in the deck (not compared), a functional named
-    as a keyword in one run and as CRYSTAL's energy expression in the other,
+    energies are not comparable), different methods (``same_method.compare``:
+    the functional, the dispersion correction with its form and parameters,
+    gCP, SRB, a named basis set), different CRYSTAL versions (CRYSTAL17 and
+    CRYSTAL23), and a run with no energy. Warned: a setting one run does not
+    say (no deck beside it; a D3 version that is not recorded), a basis set
+    written in the deck (not compared), a functional named as a keyword in
+    one run and as CRYSTAL's energy expression in the other,
     another release of the same CRYSTAL version, and spin-polarized against
     closed shell (valid only when the closed-shell run has no unpaired
     electrons)."""
@@ -455,27 +471,10 @@ def check(a: Part, b: Part) -> Tuple[List[str], List[str]]:
         refuse.append(f"the code differs: {a.label} {_code_label(ca)}, {b.label} {_code_label(cb)} (total "
                       "energies of two codes are not comparable)")
         return refuse, warn
-    fa, fb = sa["functional"], sb["functional"]
-    if fa and fb:
-        (na, ea), (nb, eb) = _fn_norm(fa), _fn_norm(fb)
-        if ea == eb and na != nb:
-            refuse.append(f"the functional differs: {a.label} {fa}, {b.label} {fb}")
-        elif ea != eb:
-            warn.append(f"the functional is not compared: {a.label} {fa}, {b.label} {fb} "
-                        "(one named by its deck keyword, the other by CRYSTAL's energy expression)")
-    else:
-        warn.append(f"the functional of {(b if fa else a).label} is not known (no deck beside the output)")
-    ba, bb = sa["basis_set"], sb["basis_set"]
-    if ba and bb:
-        if CUSTOM_BASIS in (ba, bb):
-            if ba == bb:
-                warn.append(f"{a.label} and {b.label} write their basis sets in the deck: not compared")
-            else:
-                warn.append(f"the basis set is not compared: {a.label} {ba}, {b.label} {bb}")
-        elif ba.strip().upper() != bb.strip().upper():
-            refuse.append(f"the basis set differs: {a.label} {ba}, {b.label} {bb}")
-    else:
-        warn.append(f"the basis set of {(b if ba else a).label} is not known (no deck beside the output)")
+    from mace.properties import same_method
+    method = same_method.compare(a.method, b.method, a.label, b.label)
+    refuse += method.differs
+    warn += method.unknown
     va, vb = sa["crystal_version"], sb["crystal_version"]
     if va and vb:
         ma, mb = _major(va), _major(vb)
@@ -485,11 +484,6 @@ def check(a: Part, b: Part) -> Tuple[List[str], List[str]]:
             warn.append(f"another CRYSTAL release: {a.label} {va}, {b.label} {vb}")
     else:
         warn.append(f"the CRYSTAL version of {(b if va else a).label} is not known")
-    if sa["components"] and sb["components"]:
-        for k, what in (("d3", "D3 dispersion"), ("gcp", "the gCP correction")):
-            if sa[k] != sb[k]:
-                has, lacks = (a, b) if sa[k] else (b, a)
-                refuse.append(f"{what} is in {has.label} and not in {lacks.label}")
     pa, pb = sa["spin_polarized"], sb["spin_polarized"]
     if pa is not None and pb is not None and bool(pa) != bool(pb):
         op, cl = (a, b) if pa else (b, a)
@@ -549,20 +543,24 @@ def candidates(conn, *, calc_types: Sequence[str] = REF_TYPES, dims: Optional[Se
     (a run's references are of its own code: ``check``)."""
     if conn is None:
         return []
-    from mace.core.screen_rows import runs_sql     # runs, not machine-learned pre-screens (before the LIMIT)
+    from mace.core.displaced_rows import is_displaced
+    from mace.core.screen_rows import runs_sql     # runs, not machine-learned pre-screens
     skip = set(exclude)
     mat = " AND c.material_id = ?" if material_id else ""
     from mace.core.run import DEFAULT_CODE
     has_code = any(r[1] == "code" for r in conn.execute("PRAGMA table_info(calculations)"))
     rows = conn.execute(
         f"SELECT c.calc_id, c.material_id, c.calc_type, c.output_file, m.formula, m.dimensionality, "
-        f"{'c.code' if has_code else 'NULL'} "
+        f"{'c.code' if has_code else 'NULL'}, c.input_file "
         "FROM calculations c LEFT JOIN materials m ON m.material_id = c.material_id "
         f"WHERE c.status = 'completed' AND {runs_sql(conn, 'c.')} AND c.calc_type IN({','.join('?' * len(calc_types))}){mat} "
-        "ORDER BY COALESCE(c.completed_at, c.created_at) DESC LIMIT ?",
-        (*calc_types, *([material_id] if material_id else []), int(limit))).fetchall()
+        "ORDER BY COALESCE(c.completed_at, c.created_at) DESC",
+        (*calc_types, *([material_id] if material_id else [])))
+    # nor a phonon set's displaced supercells: none takes a place among the ``limit`` newest
+    rows = islice((r for r in rows if not is_displaced({"calc_type": r[2], "output_file": r[3], "input_file": r[7]})),
+                  int(limit))
     keep = []
-    for cid, mid, ct, out, f, dim, run_code in rows:
+    for cid, mid, ct, out, f, dim, run_code, _inp in rows:
         run_code = run_code if isinstance(run_code, str) and run_code.strip() else DEFAULT_CODE
         if cid in skip or (code and run_code != code):
             continue
@@ -577,6 +575,8 @@ def candidates(conn, *, calc_types: Sequence[str] = REF_TYPES, dims: Optional[Se
     again = [c for c, v in vals.items() if composition(v) is None]
     for c, v in light_values(conn, again, _FALLBACK).items():
         vals[c].update(v)
+    from mace.properties import same_method
+    methods = same_method.stored(conn, [k[0] for k in keep])
     parts = []
     for cid, mid, ct, out, run_code in keep:
         v = vals.get(cid) or {}
@@ -584,7 +584,7 @@ def candidates(conn, *, calc_types: Sequence[str] = REF_TYPES, dims: Optional[Se
             continue
         p = Path(out) if out else None
         parts.append(Part(p.name if p else cid, v, role=role, calc_id=cid, material_id=mid, output_file=p,
-                          via="database", calc_type=ct, code=run_code))
+                          via="database", calc_type=ct, code=run_code, stored=methods.get(cid, (None, ""))))
     return parts
 
 

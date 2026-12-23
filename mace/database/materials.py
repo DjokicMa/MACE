@@ -22,6 +22,7 @@ import tempfile
 import shutil
 
 from . import dbsafety        # the SQLite journal/lock/backup policy (stdlib only)
+from mace.utils import links
 from mace.utils import property_keys  # the key registry and the old-name aliases (stdlib only)
 
 # The status stored in the database for a canceled job. The value keeps its
@@ -141,7 +142,7 @@ class MaterialDatabase:
     
     def __init__(self, db_path: str = "materials.db", ase_db_path: str = "structures.db", auto_initialize: bool = True):
         self._given_path = str(db_path)     # the path as the caller wrote it, for the schema line
-        self.db_path = Path(db_path).resolve()
+        self.db_path = links.in_folder(db_path)      # (a link there stays one: mace.queue.trust)
         self.ase_db_path = Path(ase_db_path).resolve()
         self.lock = threading.RLock()
         self._initialized = False
@@ -209,6 +210,9 @@ class MaterialDatabase:
             self._existed = self.db_path.stat().st_size > 0
         except OSError:
             self._existed = False
+        from mace.queue import trust
+        if not self._existed:
+            trust.make(self.db_path)      # MACE continues the jobs of a database the user's own MACE made
         with self._get_connection() as conn:
             conn.executescript("""
                 -- Materials table: Core material information
@@ -424,6 +428,8 @@ class MaterialDatabase:
             backup = self._schema_backup
             print(f"{self._given_path}: updated to the current schema"
                   + (f"; a copy as it was is {backup}" if backup else ""), file=sys.stderr)
+        from mace.queue import trust
+        trust.mark(self.db_path)
 
     def _missing_117(self, conn) -> bool:
         """Whether any 1.1.7 column, the property_arrays table or its index is absent."""
@@ -1524,13 +1530,11 @@ class MaterialDatabase:
         # Standard workflow: OPT -> SP -> (BAND + DOSS in parallel)
         completed_calcs = set()
         
-        from mace.core.screen_rows import runs_sql     # a machine-learned pre-screen is not the material's run
+        from mace.core.displaced_rows import steps     # no machine-learned pre-screen, no displaced supercell
         with self._get_connection() as conn:
-            cursor = conn.execute(f"""
-                SELECT calc_type FROM calculations 
-                WHERE material_id = ? AND status = 'completed' AND {runs_sql(conn)}
-            """, (material_id,))
-            completed_calcs = {row[0] for row in cursor.fetchall()}
+            cursor = conn.execute(
+                "SELECT * FROM calculations WHERE material_id = ? AND status = 'completed'", (material_id,))
+            completed_calcs = {row['calc_type'] for row in steps(dict(r) for r in cursor.fetchall())}
             
         # Workflow logic
         if 'OPT' not in completed_calcs:
