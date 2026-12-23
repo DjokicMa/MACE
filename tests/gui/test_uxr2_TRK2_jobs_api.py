@@ -169,6 +169,7 @@ def test_the_hook_skips_a_busy_database_and_a_failed_poll(tmp_path, monkeypatch)
 def test_a_recorded_failed_job_is_offered_recover_and_stays_recorded_only(srv):
     from test_recover_api import _seed as seed_failed
     w, cid = seed_failed(srv.root, settings={"run_mode": "submitted"})
+    srv.own()
     srv.fake.update(sacct_rows={"": [f"12345|3_dia3_opt_rev1|OUT_OF_MEMORY|00:10:00|{w}"]})
     st, _, rec = srv.req("api/jobs/recent")
     assert st == 200

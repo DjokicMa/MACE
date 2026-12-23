@@ -11,6 +11,7 @@ import pytest
 
 from conftest import REPO_ROOT
 from test_workflow_spec_cli_e2e import _setup
+from array_helpers import execute_plan
 from test_array_default_path_golden import _mace
 
 CIFS = REPO_ROOT / "examples" / "gui" / "structures"
@@ -52,7 +53,7 @@ def test_a_plan_with_bare_names_still_copies_and_a_missing_one_is_said(tmp_path)
         p = dict(plan, input_directory=str(root / "cifs"), input_files={"cif": picked, "d12": []})
         (again / "plan.json").write_text(json.dumps(p))
         n0 = len(fake.calls("sbatch"))
-        r = _mace(again, env, "workflow", "--execute", "plan.json")
+        r = execute_plan(again, env, "plan.json")
         if name == "subset":
             assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout[-3000:] + r.stderr[-3000:]
             assert len(fake.calls("sbatch")) - n0 == 1

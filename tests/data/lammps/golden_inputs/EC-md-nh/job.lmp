@@ -36,8 +36,10 @@ improper_style  fourier
 improper_coeff  1 0.722735070696682 1 -1 0 1
 special_bonds   lj 0.0 0.0 1.0
 timestep        0.001
-velocity        all create 298.15 778 dist gaussian mom yes rot yes
+compute_modify  thermo_temp extra/dof 6
+velocity        all create 298.15 778 dist gaussian mom yes rot yes temp thermo_temp
 fix             mace_tstat all nvt temp 298.15 298.15 0.1
+compute_modify  mace_tstat_temp extra/dof 6
 thermo_style    custom step time temp pe ke etotal press vol density evdwl ebond eangle edihed eimp
 thermo_modify   format float %.15g
 thermo_modify   colname step step colname time time colname temp temp colname pe pe colname ke ke colname etotal etotal colname press press colname vol vol colname density density colname evdwl evdwl colname ebond ebond colname eangle eangle colname edihed edihed colname eimp eimp

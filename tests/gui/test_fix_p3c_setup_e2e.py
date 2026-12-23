@@ -24,7 +24,7 @@ pytest.importorskip("ase")
 REPO = H.REPO_ROOT
 MCIF = REPO / "tests" / "data" / "mcif"
 SUITE = REPO / "examples" / "suite"
-NOTE_2 = "if you fix the magnetization with tot_magnetization, do not specify starting_magnetization"
+NOTE_2 = "INPUT_PW (starting_magnetization, NOTE 2) rules out giving both"
 B = "#batch-host "
 
 

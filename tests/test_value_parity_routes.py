@@ -46,6 +46,15 @@ def families():
     return [f for f, *_ in rows.KEY_RESULTS]
 
 
+def cell_value(conn, r):
+    """A Key result's number as the exports and the filters read it: as stored (a Fermi energy in Hartree, which the
+    Key results give in eV)."""
+    if r["key"] != "fermi_energy_au":
+        return r["value"]
+    return conn.execute("SELECT property_value FROM properties WHERE calc_id = ? AND property_name = ?",
+                        (r["calc_id"], r["key"])).fetchone()[0]
+
+
 @pytest.fixture(scope="module")
 def suite(suite_db):  # noqa: F811
     return suite_db.parent, suite_db
@@ -59,7 +68,7 @@ def view(suite):
     out = {}
     with sqlite3.connect(str(db)) as conn:
         for (mid,) in conn.execute("SELECT material_id FROM materials ORDER BY material_id"):
-            out[mid] = {r["family"]: r["value"] for r in rows.key_results(conn, mid)["rows"] if r["primary"]}
+            out[mid] = {r["family"]: cell_value(conn, r) for r in rows.key_results(conn, mid)["rows"] if r["primary"]}
     assert sum(len(v) for v in out.values()) > 50
     return out
 
@@ -181,7 +190,7 @@ def test_the_mixed_database_routes_read_the_views_cells(suite, tmp_path):
     fams = families()
     with sqlite3.connect(str(db)) as conn:
         ids = [r[0] for r in conn.execute("SELECT material_id FROM materials ORDER BY material_id")]
-        view = {mid: {r["family"]: r["value"] for r in rows.key_results(conn, mid)["rows"] if r["primary"]}
+        view = {mid: {r["family"]: cell_value(conn, r) for r in rows.key_results(conn, mid)["rows"] if r["primary"]}
                 for mid in ids}
     from mace.utils import db_export_values
     with sqlite3.connect(str(db)) as conn:

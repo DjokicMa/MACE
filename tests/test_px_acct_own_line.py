@@ -130,6 +130,7 @@ def _callback(tmp, line, toml=None, detect=True, job_account=OLD):
             fake.add_record(id=str(r["slurm_job_id"]), state="RUNNING", user="tester",
                             name=Path(r["input_file"]).stem, workdir=r["work_dir"],
                             command=str(Path(r["input_file"]).with_suffix(".sh")))
+    R.own(env, next(p for p in (db.parent, *db.parents) if (p / "workflow_scripts").is_dir() and ".mace_context" not in p.name))
     before = {r["calc_id"] for r in R.db_rows(db)}
     (row,) = [r for r in R.db_rows(db) if r["status"] == "submitted" and r["calc_type"] == "OPT"]
     p = R.complete_row(env, fake, R.REPO_ROOT, row)

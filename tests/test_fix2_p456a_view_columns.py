@@ -29,7 +29,7 @@ import statistics
 import pytest
 
 from test_bld_screen import suite_db  # noqa: F401  (the module fixture of the example suite)
-from test_value_parity_routes import CLI, REPO_ROOT, _listed, cli  # noqa: F401
+from test_value_parity_routes import CLI, REPO_ROOT, _listed, cell_value, cli  # noqa: F401
 
 #: the families whose keys are one quantity found two ways (each key's column holds the family's cell)
 ONE_QUANTITY = ("gap", "direct_gap")
@@ -56,7 +56,8 @@ def cells(suite):
     _root, db = suite
     with sqlite3.connect(str(db)) as conn:
         ids = [r[0] for r in conn.execute("SELECT material_id FROM materials ORDER BY material_id")]
-        view = {mid: {r["family"]: r for r in rows.key_results(conn, mid)["rows"] if r["primary"]} for mid in ids}
+        view = {mid: {r["family"]: dict(r, value=cell_value(conn, r)) for r in rows.key_results(conn, mid)["rows"]
+                      if r["primary"]} for mid in ids}
         stored = select.material_values(conn, [k for k, _f in COLUMNS], ids)
     expected, old = {}, {}
     for col, fam in COLUMNS:

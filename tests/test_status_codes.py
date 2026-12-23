@@ -184,6 +184,7 @@ def _status_116(name, base):
     _unpack(ARCHIVE.read_bytes(), entry, base)
     wf = Path(base) / "wf"
     st = S.workflow_status(wf / entry["plan_dir"], entry["workflow_id"], use_squeue=False, now=NOW)
+    assert st.pop("trust", None) == {"trusted": True}         # (added after these were recorded)
     return _normalized(st, (wf, wf.resolve()))
 
 
@@ -226,6 +227,7 @@ def _crystal_only(name, folder):
 @pytest.mark.parametrize("name", sorted(CRYSTAL_ROWS))
 def test_a_crystal_only_plan_gives_the_status_it_gave(name, tmp_path, base_status):
     st = _crystal_only(name, tmp_path)
+    assert st.pop("trust") == {"trusted": True}               # (added after these were recorded)
     assert _normalized(st, (tmp_path, tmp_path.resolve())) == json.dumps(base_status["v1/" + name])
     # each row on its own node: DOSS on DOSS (it records BAND's position), FREQ on FREQ (it records SP's)
     sequence, rows = CRYSTAL_ROWS[name]

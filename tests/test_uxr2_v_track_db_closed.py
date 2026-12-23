@@ -33,8 +33,9 @@ def cbox(tmp_path):
 
 
 def _said(err):
-    """stderr's lines without the import's warning of an install without ASE"""
-    return [ln for ln in err.splitlines() if not ln.startswith("Warning: ASE not available")]
+    """stderr's lines without the import's warning of an install without ASE, nor the line about a materials.db
+    that this test wrote (mace/queue/trust.py)"""
+    return [ln for ln in err.splitlines() if not ln.startswith(("Warning: ASE not available", "MACE does not continue"))]
 
 
 def _wait(path, seconds=120):

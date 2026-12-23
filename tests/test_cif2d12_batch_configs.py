@@ -151,14 +151,15 @@ def test_a_3c_method_with_another_basis_is_written_as_asked(capsys):
 @pytest.mark.parametrize("functional,basis", [("PBEH3C", "DEF2-MSVP"),
                                               ("hsesol3c", "soldef2msvp")])
 def test_a_flat_file_basis_is_written_as_spelled(capsys, functional, basis):
-    """The spelling is the deck's BASISSET line and part of the file name;
-    it is only normalized to compare it with the table."""
+    """The basis set's spelling is the deck's BASISSET line and part of the file
+    name; it is only normalized to compare it with the table. The functional is
+    written as MACE spells it (test_functional_letter_case.py)."""
     opts = config_to_cif_options({"calculation_type": "OPT", "method": "DFT",
                                   "dimensionality": "CRYSTAL",
                                   "dft_functional": functional,
                                   "basis_set": basis})
     assert opts["basis_set"] == basis
-    assert opts["dft_functional"] == functional
+    assert opts["dft_functional"] == functional.upper()
     assert capsys.readouterr().err == ""  # the same basis, no warning
 
 

@@ -837,10 +837,10 @@ def test_script_md_langevin(lammps, tmp_path, seed777):
 
 def test_script_md_nose_hoover(lammps, tmp_path, seed777):
     work, _ = write(lammps, tmp_path, ec(), "MD", {"md.thermostat": "nose-hoover", "md.velocity_init": "uniform"})
-    cmds = commands(work)
-    assert "compute_modify" not in cmds
+    # a molecule never starts to rotate under fix nvt: 3 + 3 degrees of freedom less (tests/test_lammps_md_dof.py)
+    assert args_of(work, "compute_modify") == [["thermo_temp", "extra/dof", "6"], ["mace_tstat_temp", "extra/dof", "6"]]
     assert args_of(work, "velocity") == [["all", "create", "298.15", "778", "dist", "uniform", "mom", "yes", "rot",
-                                          "yes"]]
+                                          "yes", "temp", "thermo_temp"]]
     assert args_of(work, "fix") == [["mace_tstat", "all", "nvt", "temp", "298.15", "298.15", "0.1"]]
     assert args_of(work, "unfix") == [["mace_tstat"]]
 

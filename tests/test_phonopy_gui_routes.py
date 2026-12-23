@@ -131,7 +131,8 @@ def test_tau_routes_estimate_series_and_fit(tmp_path):
     ser = MR.series(st, tmp_path)["series"]
     assert len(ser) == 1 and ser[0]["name"] == "dia_sp_dp_x" and len(ser[0]["outputs"]) == 5
     r = MR.fit(st, {"outputs": ser[0]["outputs"], "carrier": "hole", "m_star": 0.5})
-    assert r["result"]["fit"]["C"] == pytest.approx(1147, rel=0.01) and "Bardeen" in r["report"]
+    # from energies with D3 (tests/test_transport_strain_energy.py: a fit of the printed totals without MACE's code)
+    assert r["result"]["fit"]["C"] == pytest.approx(1129.20, abs=0.01) and "Bardeen" in r["report"]
     with pytest.raises(ValueError, match="m\\*"):
         MR.fit(st, {"outputs": ser[0]["outputs"], "carrier": "hole"})
     e = MR.estimate({"dim": 2, "m_star": 0.17, "m_other": 1.12, "e1": 2.72, "c": 28.94})

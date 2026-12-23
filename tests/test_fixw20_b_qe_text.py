@@ -132,7 +132,7 @@ def test_help_has_one_unit_and_the_pw_x_key():
     sel = _sel("OPT")
     p = argparse.ArgumentParser()
     schema.add_arguments(p, schema.specs_for(sel), selection=sel)
-    text = p.format_help()
+    text = " ".join(p.format_help().split())            # the line breaks fall where the texts before put them
     for doubled in ("(Ry) (Ry)", "(Ry; ", "(bohr) (bohr)", "(amu) (amu)", "(kbar; ", "(Å, total) (Å)"):
         assert doubled not in text, doubled
     assert "pw.x: ecutrho" in text and "pw.x: press_conv_thr" in text

@@ -1,6 +1,7 @@
 """Shared pieces of the queue budget tests (mace/queue/budget.py): a fake
 SLURM with a per-user MaxSubmitJobs, site settings, held rows made by hand,
 and the real mace_cli / job callback run as subprocesses."""
+import contextlib
 import json
 import re
 import shutil
@@ -16,7 +17,7 @@ from test_array_default_path_golden import OPT_D12, SP_D12, _env, _mace
 
 __all__ = ["callback", "rows", "OPT_D12", "SP_D12", "_mace", "setup", "site", "decks", "live",
            "held_rows", "make_held", "make_db", "drain", "plan_spec", "launch_spec", "complete",
-           "by_type", "free_others", "add_others", "sbatch_calls"]
+           "by_type", "free_others", "add_others", "sbatch_calls", "own"]
 
 
 def setup(tmp_path, max_submit=None, others=0, site_text=None, assoc=None, state=None):
@@ -54,6 +55,14 @@ def decks(folder, n, prefix="m", text=OPT_D12):
     for i in range(n):
         (folder / f"{prefix}{i:03d}_dia_opt_rev1.d12").write_text(text)
     return folder
+
+
+def own(env, where):
+    """The user of ``env`` says that a database, or those of a folder, are theirs, as in a shell: one that a test makes
+    itself (or unpacks) is on nobody's list (mace/queue/trust.py), and a MACE of its own process asks the real list."""
+    folder = Path(where) if Path(where).is_dir() else Path(where).parent
+    p = _mace(folder, env, "queue", "trust", str(where), cwd=folder)
+    assert p.returncode == 0, p.stdout + p.stderr
 
 
 def live(fake):
@@ -104,14 +113,19 @@ def make_held(db, work, name, step=1, since=None, reason="budget", workflow_id=N
 
 
 def register(env, db):
-    """Put a database in the registry of active workflows, as a hold does."""
+    """Put a database in the registry of active workflows, as a hold does, and on the user's list."""
+    _in_state(env, lambda budget: budget.register(db))
+    own(env, db)
+
+
+def _in_state(env, do):
     import os
     saved = os.environ.get("MACE_QUEUE_STATE_DIR")
     os.environ["MACE_QUEUE_STATE_DIR"] = env["MACE_QUEUE_STATE_DIR"]
     try:
         sys.path.insert(0, str(REPO_ROOT))
         from mace.queue import budget
-        budget.register(db)
+        do(budget)
     finally:
         if saved is None:
             os.environ.pop("MACE_QUEUE_STATE_DIR", None)
@@ -120,8 +134,11 @@ def register(env, db):
 
 
 def drain(tmp_path, env, *args, cwd=None):
-    p = _mace(tmp_path, env, "queue", "drain", *args, cwd=cwd)
-    return p
+    """``mace queue drain``; the databases it names are the user's own."""
+    for flag, db in zip(args, args[1:]):
+        if flag == "--db" and Path(db).is_file():
+            own(env, db)
+    return _mace(tmp_path, env, "queue", "drain", *args, cwd=cwd)
 
 
 def plan_spec(root, env, sequence, inputs="decks", kind="d12", execution=None):
@@ -176,3 +193,17 @@ def add_others(fake, n, start=950000):
 
 def old(minutes):
     return (datetime.now() - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+
+
+def everything(*tops):
+    """Every folder, and every file with its content: what a refused command must leave as it was. (A database by its
+    rows, without the files SQLite keeps beside it; ``.lock``: an empty lock file.)"""
+    def content(p):
+        if p.is_dir():
+            return None
+        if p.suffix != ".db" or not p.stat().st_size:
+            return p.read_bytes()
+        with contextlib.closing(sqlite3.connect(p)) as conn:
+            return list(conn.iterdump())
+    return {str(p): content(p) for top in tops for p in Path(top).rglob("*")
+            if p.exists() and not p.name.endswith((".lock", ".db-wal", ".db-shm"))}

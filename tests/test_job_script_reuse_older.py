@@ -28,6 +28,7 @@ import pytest
 
 from conftest import REPO_ROOT
 from fake_slurm import FakeSlurm
+from queue_budget_helpers import own
 from test_array_default_path_golden import OPT_D12, SP_D12
 from test_site_jobscript import _env, _mace
 
@@ -137,6 +138,7 @@ def _plan_script(tmp_path, d, env):
     subprocess.run(["bash", str(copy), "x"], cwd=d, env=env, check=True, capture_output=True)
     from mace.submission.job_script_age import generated_unmodified
     assert generated_unmodified(d / "x.sh")
+    own(env, tmp_path)              # (the workflow's files are made by hand here)
 
 
 @pytest.mark.parametrize("track", [False, True])

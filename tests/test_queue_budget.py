@@ -590,8 +590,8 @@ def test_a_row_canceled_during_a_drain_is_not_submitted_or_held_again(tmp_path, 
     make_held(db, tmp_path / "work", "B0", since=old(4), workflow_id="W2")
     real = budget.held_rows
 
-    def read_then_cancel(p):
-        rows_ = real(p)
+    def read_then_cancel(p, env=None):
+        rows_ = real(p, env)
         budget.cancel_held(p, "W1")              # re-entrant here; another process waits for the lock
         return rows_
     monkeypatch.setattr(budget, "held_rows", read_then_cancel)

@@ -31,6 +31,7 @@ import pytest
 from array_helpers import callback, rows
 from conftest import REPO_ROOT
 from fake_slurm import FakeSlurm
+from queue_budget_helpers import own
 from test_array_default_path_golden import _env, _mace
 
 DATA = Path(__file__).resolve().parent / "data" / "existing_calcs"
@@ -170,6 +171,7 @@ def test_a_plan_launched_in_place_by_an_older_mace_still_progresses(tmp_path):
     with sqlite3.connect(ctx / "materials.db") as con:
         con.execute("UPDATE calculations SET status='completed', output_file=? WHERE calc_id=?",
                     (str(root / "fresh_opt.out"), calc_id))
+    own(env, root)
     r = json.loads(_ok(_mace(root, env, "workflow", "--process", wid, "--json")).stdout)
     assert r["steps_started"] == 1
     (sp,) = _by(ctx / "materials.db", "SP").values()

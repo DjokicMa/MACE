@@ -334,7 +334,7 @@ def test_thermo_series_of_the_whole_md_block(tmp_path):
 @pytest.mark.parametrize("gid,thermostat,friction", [("EC-md", "langevin", 0.01), ("EC-md-nh", "nose-hoover", None)])
 def test_md_intent_equals_the_writers(tmp_path, gid, thermostat, friction):
     # friction 1 / (0.1 ps x 1000) = 0.01 / fs (EC-md/job.lmp:42 "fix mace_tstat all langevin 298.15 298.15 0.1
-    # 778"); Nosé-Hoover's 0.1 is Tdamp, no friction (EC-md-nh/job.lmp:40)
+    # 778"); Nosé-Hoover's 0.1 is Tdamp, no friction (EC-md-nh/job.lmp:41)
     folder = tmp_path / gid
     folder.mkdir()
     for f in (GOLDEN / gid).iterdir():

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from mace.queue import trust
 from mace.workflow.engine import WorkflowEngine
 from mace.workflow.executor import WorkflowExecutor
 from mace.workflow.planner import WorkflowPlanner
@@ -161,6 +162,7 @@ def test_executor_loads_the_file_and_persists_it_for_callbacks(tmp_path, input_d
 def test_executor_mints_one_id_for_a_plan_without_one(tmp_path, input_dir):
     plan_file = tmp_path / "p.json"
     plan_file.write_text(json.dumps(make_plan(str(input_dir), workflow_id=None)))
+    trust.allow_plan(plan_file)
     ex = bare_executor(tmp_path)
     seen = []
     ex._execute_workflow_plan_impl = lambda plan, wid, mode: seen.append((plan, wid))

@@ -6,6 +6,7 @@ QE_PARITY.md §1.1, §3.4; PQ-B2 §1.5). Development tool, not shipped, not coll
     python tests/tools/qe_keys.py --source FILE --out mace/codes/qe/keys.py
     python tests/tools/qe_keys.py --check     # offline: regenerate from the reviewed copy, compare byte for byte
     python tests/tools/qe_keys.py --counts    # the parse counts only
+    python tests/tools/qe_keys.py --source FILE --runs tests/data/qe_input_pw_runs.bin    # for test_qe_key_help.py
 
 Source: ``PW/Doc/INPUT_PW.def`` at tag ``qe-7.4.1`` (GitLab raw, the GitHub mirror when GitLab refuses, or
 ``--source FILE``); its sha256 must equal ``SHA256`` (the reviewed copy FIX-W15 cited) or the tool stops with
@@ -25,7 +26,10 @@ tagged as QE_PARITY §1.1 tags it: ``L`` with the id of its ``capabilities`` tex
 does not run (``TAG_L``, every ``&FCP`` and ``&RISM`` name, ``TAG_L_CARD``), else ``O`` (an expert override, D40;
 §1.1's ``G`` names PQ-A left uncurated, ``esm_*`` and ``diago_*``, are overrides too). No §1.1 ``P`` name is
 uncovered. A name or card PQ-A curated is never generated (no O row duplicates a G key); a card option is covered
-by its card's row (``key_row``'s fallback).
+by its card's row (``key_row``'s fallback). An O row's sentence is MACE's own, from ``mace/codes/qe/key_help.py``
+(INPUT_PW is GPL-2 text: none of its sentences is copied); an L row has none, and
+``OWN_DEFAULTS`` words six defaults. ``--runs`` writes the hashes of the
+.def's six-word runs, by which ``tests/test_qe_key_help.py`` finds copied text without holding it.
 
 Standard library only (the curated rows are read from ``mace.codes.qe.schema`` of this checkout).
 """
@@ -47,6 +51,8 @@ SHA256 = "5df9455f8aa847097694990b9865775b9a25cf7fb2f2eb79190da73f4f3e9c62"
 #: the reviewed copy: ``MACE_QE_INPUT_PW_DEF`` when set (REV-W17 finding 12: a clone outside the agents' scratch
 #: folder has no sibling copy), else ``<worktree>/../crt-c-w15/qe741/INPUT_PW.def``
 REVIEWED = Path(os.environ.get("MACE_QE_INPUT_PW_DEF") or REPO.parent / "crt-c-w15" / "qe741" / "INPUT_PW.def")
+#: a run of this many words is copied text
+RUN = 6
 NAMELISTS = ("CONTROL", "SYSTEM", "ELECTRONS", "IONS", "CELL", "FCP", "RISM")
 #: the namelists whose names can be expert overrides (QE.md D40); &FCP and &RISM go with lfcp and trism (L)
 OVERRIDABLE = ("&CONTROL", "&SYSTEM", "&ELECTRONS", "&IONS", "&CELL")
@@ -72,6 +78,16 @@ TAG_L_NAMELIST = {"&FCP": "R28f", "&RISM": "R28e"}
 TAG_L_CARD = {"ATOMIC_FORCES": "R28n3"}
 #: an L row's text for a name INPUT_PW calls obsolete (``mace.codes.qe.schema`` fills ``{key}``)
 OBSOLETE = "{key} is obsolete in pw.x 7.4.1 (INPUT_PW: no longer implemented)"
+
+#: the default of a refused key where INPUT_PW states it in words or conditions: MACE's own wording (GPL-2 text)
+OWN_DEFAULTS = {
+    "nbnd_cond": "collinear: nbnd - nelec/2; noncollinear: nbnd - nelec",
+    "fcp_mass": "ESM: 5.D+6 over the cell's xy area; with RISM 5.D+4 over it",
+    "rism3d_conv_thr": "1.D-5; with lgcscf 5.D-6",
+    "rism3d_conv_level": "0.5 with laue_both_hands; without it 0.1, or 0.3 with lgcscf",
+    "laue_buffer_right": "8.0 when laue_expand_right is positive, else -1.0",
+    "laue_buffer_left": "8.0 when laue_expand_left is positive, else -1.0",
+}
 
 
 class Node:
@@ -104,7 +120,7 @@ def _commands(text):
     words, line = [], 1
     while i < n:
         ch = text[i]
-        if ch == "\n":
+        if ch in "\n;":                                 # ";" also ends a command: "default { 0.0 }; see { q2sigma }"
             if words:
                 out.append((words, line))
                 words = []
@@ -129,7 +145,7 @@ def _commands(text):
             i = j
             continue
         j = i
-        while j < n and not text[j].isspace() and text[j] not in "{}":
+        while j < n and not text[j].isspace() and text[j] not in "{};":
             j += 1
         if j == i:                                     # a stray '}' (unbalanced text): skip it
             j = i + 1
@@ -182,21 +198,17 @@ def _var(node, where, name=None, type_=None):
         kind = node.words[2]                             # tgdiis_step: "var tgdiis_step LOGICAL {" (no -type)
     if head in ("dimension", "multidimension"):
         kind = "%s(%s:%s)" % (kind, _arg(node.words, "-start"), _arg(node.words, "-end"))
-    default, values, info = None, [], ""
+    default, values = None, []
     for sub in node.body or () if isinstance(node.body, list) else ():
         h = sub.words[0]
         if h in ("default", "defauls") and default is None:
             default = _clean(sub.body)
-        elif h == "info" and not info:
-            info = _clean(sub.body)
         elif h == "options" and isinstance(sub.body, list):
             for o in sub.body:
                 if o.words[0] == "opt" and "-val" in o.words:
                     values.append(_opt_values(o.words[o.words.index("-val") + 1]))
-                elif o.words[0] == "info" and not info:
-                    info = _clean(o.body)
     return {"key": name, "where": where, "type": kind.upper() if kind.islower() else kind, "default": default,
-            "values": values, "info": info, "line": node.line}
+            "values": values, "line": node.line}
 
 
 def _walk_namelist(nodes, where, out):
@@ -267,13 +279,35 @@ def read_source(source=None, *, check=False):
     raise SystemExit("cannot fetch %s (%s); use --source FILE" % (PATH, last))
 
 
-def _summary(info, limit=160):
-    """INPUT_PW's ``info`` text without its markup, cut at a word boundary to ``limit`` characters."""
-    text = " ".join(re.sub(r"@(?:ref|b|i|br)\b\s*", "", info or "").split())
-    text = re.sub(r"^(?:Optional|Note):\s*", "", text)
-    if len(text) <= limit:
-        return text
-    return text[:limit - 3].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+def words(text):
+    """The words the copied-text test compares: lower-case runs of letters, digits and ``_``."""
+    return re.findall(r"[a-z0-9_]+", text.lower())
+
+
+def run_hashes(text, allowed=frozenset()):
+    """The first 8 bytes of the sha256 of each run of ``RUN`` words, as a set; a run of numbers and ``allowed`` names
+    only is left out."""
+    w = words(text)
+    runs = (w[i:i + RUN] for i in range(len(w) - RUN + 1))
+    return {hashlib.sha256(" ".join(run).encode("ascii")).digest()[:8] for run in runs
+            if not all(x in allowed or x.isdigit() for x in run)}
+
+
+def source_hashes(text, names, cards):
+    """The run hashes of INPUT_PW.def, as written and without its ``@ref`` markup."""
+    allowed = frozenset(n["key"].lower() for n in names) | frozenset(c["card"].lower() for c in cards)
+    return run_hashes(text, allowed) | run_hashes(re.sub(r"@(?:ref|b|i|br)\b", " ", text), allowed)
+
+
+def sentences(keys):
+    """``mace/codes/qe/key_help.py``'s sentences; stops unless they are exactly those of ``keys`` (the O rows)."""
+    sys.path.insert(0, str(REPO))
+    from mace.codes.qe.key_help import KEY_HELP
+    wrong = ["no sentence for %s" % k for k in keys if not KEY_HELP.get(k)]
+    wrong += ["%s is not an O row" % k for k in KEY_HELP if k not in keys]
+    if wrong:
+        raise SystemExit("mace/codes/qe/key_help.py: " + "; ".join(wrong))
+    return KEY_HELP
 
 
 def _kinds(where):
@@ -283,13 +317,16 @@ def _kinds(where):
 def rows(names, cards, curated):
     """The generated rows: (key, where, type, default, choices, info, calc kinds, tag, refusal id)."""
     covered = {k for k, v in curated if v is None}
+    refusal = {n["key"]: TAG_L_NAMELIST.get(n["where"]) or TAG_L.get(n["key"]) for n in names}
+    own = sentences([n["key"] for n in names if n["key"] not in covered and refusal[n["key"]] is None])
     out = []
     for n in names:
         if n["key"] in covered:
             continue
-        rid = TAG_L_NAMELIST.get(n["where"]) or TAG_L.get(n["key"])
+        rid = refusal[n["key"]]
         choices = tuple(v for vals in n["values"] for v in vals) if n["type"] == "CHARACTER" else ()
-        out.append((n["key"], n["where"], n["type"], n["default"], choices, _summary(n["info"]),
+        default = OWN_DEFAULTS.get(n["key"], n["default"])
+        out.append((n["key"], n["where"], n["type"], default, choices, "" if rid else own[n["key"]],
                     () if rid else _kinds(n["where"]), "L" if rid else "O", rid))
     for c in cards:
         if c["card"] in covered:
@@ -319,6 +356,7 @@ def emit(names, cards, generated, where):
         % (len(names), len(cards), n_opt),
         "``ROWS``: %d rows (O %d, L %d), each ``(key, where, type, default, choices, info, calc kinds, tag, refusal)``,"
         % (len(generated), tags["O"], tags["L"]),
+        "``info`` MACE's own sentence (edited in ``mace/codes/qe/key_help.py``; empty in an L row),",
         "``refusal`` the ``mace.codes.qe.capabilities`` id of an L row's text (``OBSOLETE``: this module's template);",
         "``mace.codes.qe.schema`` turns them into ``KeyRow``s and the O rows into the \"pw.x keys\" specs. No imports.",
         '"""',
@@ -346,6 +384,7 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--counts", action="store_true")
+    ap.add_argument("--runs", metavar="FILE")
     a = ap.parse_args(argv)
     data, where = read_source(a.source, check=a.check or a.counts)
     digest = hashlib.sha256(data).hexdigest()
@@ -353,6 +392,11 @@ def main(argv=None):
         print("%s: sha256 %s, expected %s" % (where, digest, SHA256), file=sys.stderr)
         return 2
     names, cards = parse(data.decode("utf-8"))
+    if a.runs:
+        hashes = sorted(source_hashes(data.decode("utf-8"), names, cards))
+        Path(a.runs).write_bytes(b"".join(hashes))
+        print("wrote %d hashes to %s" % (len(hashes), a.runs))
+        return 0
     generated = rows(names, cards, _curated())
     if a.counts:
         tags = {t: sum(r[7] == t for r in generated) for t in "OL"}

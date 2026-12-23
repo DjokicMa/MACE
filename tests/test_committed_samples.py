@@ -35,6 +35,8 @@ OPT_DECKS = [d for d in DECKS if _deck_type(d) == "OPT"]
 EXTERNAL_DECKS = [d for d in DECKS
                   if re.search(r"^\s*99\s+0\s*$", d.read_text(), re.M)
                   and "BASISSET" not in d.read_text()]
+#: decks with a geometry of their own; a phonopy displacement deck reads its cell from the .ext file beside it
+OWN_GEOMETRY = [d for d in DECKS if d.read_text().splitlines()[1].strip() != "EXTERNAL"]
 
 
 def _ids(paths):
@@ -49,11 +51,12 @@ def test_the_sample_has_every_kind_of_deck_the_sweeps_need():
     counts = {k: len(v) for k, v in kinds.items()}
     assert counts["CRYSTAL"] >= 4 and counts["SLAB"] >= 3 and counts["POLYMER"] >= 2, counts
     assert len(OPT_DECKS) >= 4 and len(EXTERNAL_DECKS) >= 4
+    assert {d.with_suffix(".ext").is_file() for d in DECKS if d not in OWN_GEOMETRY} == {True}
 
 
 # ------------------- test_deck_geometry_parser: every deck rebuilds its geometry
 
-@pytest.mark.parametrize("deck", DECKS, ids=_ids(DECKS))
+@pytest.mark.parametrize("deck", OWN_GEOMETRY, ids=_ids(OWN_GEOMETRY))
 def test_geometry_rebuilds_from_the_parse(tmp_path, deck):
     with contextlib.redirect_stdout(io.StringIO()):
         parsed = CrystalInputParser(str(deck)).parse()

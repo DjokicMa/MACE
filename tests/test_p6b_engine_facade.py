@@ -331,16 +331,16 @@ CHAIN_AT_BASE = {    # recorded with --record at the W12 base (py312, py311 and 
         "7663ba9d71b67aa9de022d2ccf2825b506d184ce43a66534c5c20fd3b78cedcb",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4c (BUG-1), strict normalization equal; was d951b0f4...7da
     "in/.mace_context_workflow_<ID>/workflow_scripts/submit_prop_band_4.sh":
-        "beb6c74a54cd2b0c7bee2c83aaf3e1de8927e4c0c3637929bc0d6834702c8c23",
+        "310ec1b39cbaa2c06229d162d9bfd5baed0283bd5dd1113eecc4281b368a6cd7",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 1ad718be...b70
     "in/.mace_context_workflow_<ID>/workflow_scripts/submitcrystal23_opt2_2.sh":
-        "e2542318b9f7607ebc52a1d0e2723d5b3d27c98941ba3be25f8644cb164a87ba",
+        "d9f88b3c4c73751ea9c246f80ac0b251ec80948feb0c4b3c94e5766e89ca756e",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 6656d604...2ac
     "in/.mace_context_workflow_<ID>/workflow_scripts/submitcrystal23_sp2_3.sh":
-        "ab09e2cee31512821e2ee3f9cd5d9a1180e65879cd3a59508c2fafba2e2a3e72",
+        "b5c1ef607f100add2614378fea3a84d1090e9ecbd235a4cb1be327f5e996c8c0",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 6656d604...2ac
     "in/.mace_context_workflow_<ID>/workflow_scripts/submitcrystal23_sp_1.sh":
-        "ab09e2cee31512821e2ee3f9cd5d9a1180e65879cd3a59508c2fafba2e2a3e72",
+        "b5c1ef607f100add2614378fea3a84d1090e9ecbd235a4cb1be327f5e996c8c0",
     "in/workflow_configs/.workflow_ids/workflow_<ID>":
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "in/workflow_configs/spec_<TS>/spec.json":
@@ -357,7 +357,7 @@ CHAIN_AT_BASE = {    # recorded with --record at the W12 base (py312, py311 and 
     # MACE_HOSTNAME (login1 here) the file is the same on Zoro (workstation) and on dev-amd20 (HPCC)
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 3e26e0b4...1d7
     "in/workflow_outputs/workflow_<ID>/step_001_SP/diamond/diamond_sp.sh":
-        "35a4865570bc6181121cb52253006ac9ad6185467b0662da37114fd549dff171",
+        "e19a1e0c3514ed41755bee00ca957413b1a246f94d6fe6b9f2048dab9ac5eceb",
     "in/workflow_outputs/workflow_<ID>/step_002_OPT2/diamond_opt2/.workflow_metadata.json":
         "acfe6dd10a8eebf473a95fbe9ecb754e13870126fbbeb6323091d758623c6091",
     "in/workflow_outputs/workflow_<ID>/step_002_OPT2/diamond_opt2/diamond_opt2.d12":
@@ -368,7 +368,7 @@ CHAIN_AT_BASE = {    # recorded with --record at the W12 base (py312, py311 and 
         "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 57e7d20b...e2d
     "in/workflow_outputs/workflow_<ID>/step_002_OPT2/diamond_opt2/diamond_opt2.sh":
-        "2d02467baf35a5d3c126114177b4eb5ef9e49ceab3a55632741a39a8146de1f4",
+        "3ed952fff59cfb2102fb6804edc61b1d558ffbf3309d5d4cb48006968ea6a8d2",
     "in/workflow_outputs/workflow_<ID>/step_003_SP2/diamond_sp2/.workflow_metadata.json":
         "a69988c7e69595950607954a1e08d0616237bad22f325377ca60d4dc488c49b5",
     "in/workflow_outputs/workflow_<ID>/step_003_SP2/diamond_sp2/diamond_sp2.d12":
@@ -379,26 +379,26 @@ CHAIN_AT_BASE = {    # recorded with --record at the W12 base (py312, py311 and 
         "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 649925ac...08c
     "in/workflow_outputs/workflow_<ID>/step_003_SP2/diamond_sp2/diamond_sp2.sh":
-        "90fe2d5623a671d9ff3c8c0209a3ada87487fa2d11bc3773b28f51f737c1eb31",
+        "79a0ff4dacc38207ae3c37509d48d9ebea081cafd03ad7cb953016815e215d2b",
     "in/workflow_outputs/workflow_<ID>/step_004_BAND/diamond_band/diamond_band.d3":
         "bf6f78312855e6eb1f3ef07779c3150667c00b7c66053f56223dff1f22256e0c",
     "in/workflow_outputs/workflow_<ID>/step_004_BAND/diamond_band/diamond_band.f9":
         "7a3ebcdaabe4c3545cd607461655ef349e73f8aba1b2f0739fe6fc9e170ad866",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4c (BUG-1), strict normalization equal; was 0eb60353...f1c
     "in/workflow_outputs/workflow_<ID>/step_004_BAND/diamond_band/diamond_band.sh":
-        "47ed0c393263065af6abd85d071dbcc6dcac80a863e3999feb718f2780b9c7db",
+        "562de8dd731f997c73eda0d3e66b935bfbc746df418cbac95d55b8202a318f25",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4c (BUG-1), strict normalization equal; was d951b0f4...7da
     "in/workflow_scripts/submit_prop_band_4.sh":
-        "beb6c74a54cd2b0c7bee2c83aaf3e1de8927e4c0c3637929bc0d6834702c8c23",
+        "310ec1b39cbaa2c06229d162d9bfd5baed0283bd5dd1113eecc4281b368a6cd7",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 1ad718be...b70
     "in/workflow_scripts/submitcrystal23_opt2_2.sh":
-        "e2542318b9f7607ebc52a1d0e2723d5b3d27c98941ba3be25f8644cb164a87ba",
+        "d9f88b3c4c73751ea9c246f80ac0b251ec80948feb0c4b3c94e5766e89ca756e",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 6656d604...2ac
     "in/workflow_scripts/submitcrystal23_sp2_3.sh":
-        "ab09e2cee31512821e2ee3f9cd5d9a1180e65879cd3a59508c2fafba2e2a3e72",
+        "b5c1ef607f100add2614378fea3a84d1090e9ecbd235a4cb1be327f5e996c8c0",
     # 2026-11-14 (FIX-P2i, BARRIER-P2 B5): BG-4b, BG-4c (BUG-1), strict normalization equal; was 6656d604...2ac
     "in/workflow_scripts/submitcrystal23_sp_1.sh":
-        "ab09e2cee31512821e2ee3f9cd5d9a1180e65879cd3a59508c2fafba2e2a3e72",
+        "b5c1ef607f100add2614378fea3a84d1090e9ecbd235a4cb1be327f5e996c8c0",
     "spec.json":
         "92c5b10adb1e1700bdf7b401aa52ae7ccaa09c372a9e5b111b407532aa8ddfa6",
 }

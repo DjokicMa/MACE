@@ -93,7 +93,8 @@ def test_callback_submits_the_sp_deck_the_expert_file_describes(tmp_path):
     from array_helpers import callback, rows
     from conftest import find_data
     from fake_slurm import FakeSlurm
-    from test_array_default_path_golden import _env, _mace
+    from array_helpers import execute_plan
+    from test_array_default_path_golden import _env
     from test_workflow_isolation_scripts import _ok, _seed_plan, _write_plan
 
     out = find_data("OPT/1_dia_opt_rev1.out")
@@ -105,7 +106,7 @@ def test_callback_submits_the_sp_deck_the_expert_file_describes(tmp_path):
     cfg = _write(tmp_path / "mine" / "sp.json", {"calculation_type": "SP", "functional": "PBE0"})
     template["step_configurations"]["SP_2"]["expert_config_file"] = str(cfg)
     _write_plan(root, template, deck, "one", "workflow_20991231_000003", 16)
-    _ok(_mace(root, env, "workflow", "--execute", "plan_one.json"))
+    _ok(execute_plan(root, env, "plan_one.json"))
 
     db = root / ".mace_context_workflow_20991231_000003" / "materials.db"
     (opt,) = [r for r in rows(db).values() if r["calc_type"] == "OPT"]

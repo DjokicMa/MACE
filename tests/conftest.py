@@ -230,6 +230,16 @@ def _queue_state_in_tmp(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _queue_databases_are_the_users_own(request, monkeypatch):
+    """The databases tests build by hand count as made by the user's own MACE (mace/queue/trust.py), in this process:
+    a MACE the test starts asks the real list (queue_budget_helpers.own). The tests of the list ask it here too."""
+    if not request.path.name.startswith("test_queue_trust"):
+        from mace.queue import trust
+        monkeypatch.setattr(trust, "trusted", lambda *a, **kw: True)
+        monkeypatch.setattr(trust, "own_workflow_folder", lambda *a, **kw: True)
+
+
+@pytest.fixture(autouse=True)
 def _history_store_in_tmp(tmp_path_factory, monkeypatch):
     """The GUI's File History (mace/gui/history.py) writes under
     XDG_STATE_HOME: in-process tests keep it in a temp dir, never in ~."""

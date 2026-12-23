@@ -221,7 +221,9 @@ def tracked(tmp_path, monkeypatch):
     stubs = {
         "sbatch": f'echo "sbatch $*" >> {log}; echo "Submitted batch job {NEW_JOB}"',
         "scancel": f'echo "scancel $*" >> {log}',
-        "squeue": (f"echo 'JOBID,STATE,START'; if grep -q '^scancel {JOB}' {log} 2>/dev/null; "
+        # (asked for the folder too, %Z: the user's own jobs, read before a cancel; the fields of cluster/reader.py)
+        "squeue": (f"case \"$*\" in *%Z*) echo '{JOB}|RUNNING|||||||||||{tmp_path / 'work'}||(null)|case'; exit;; esac; "
+                   f"echo 'JOBID,STATE,START'; if grep -q '^scancel {JOB}' {log} 2>/dev/null; "
                    f"then echo '{JOB},CANCELLED,2026-01-01T00:00:00'; "
                    f"else echo '{JOB},RUNNING,2026-01-01T00:00:00'; fi; "
                    f"if grep -q '^sbatch' {log} 2>/dev/null; then echo '{NEW_JOB},PENDING,N/A'; fi"),
@@ -272,6 +274,25 @@ def tracked(tmp_path, monkeypatch):
         return log.read_text() if log.exists() else ""
 
     return mgr, add, row, canceled, slurm_log
+
+
+@pytest.mark.parametrize("who", ["another folder's job", "a database that is not the user's own"])
+def test_a_job_that_is_not_the_rows_own_is_left_running(tracked, tmp_path, monkeypatch, who):
+    """A row that came with a folder can name any job number of the user."""
+    from mace.cluster import reader
+    from mace.queue import trust
+    mgr, add, row, canceled, slurm_log = tracked
+    calc_id = add(_long(" Killed By Signal: 9\n"))
+    if who.startswith("another"):
+        listed = reader.squeue_own(fresh=True)
+        assert [j["workdir"] for j in listed.value] == [str(tmp_path / "work")]
+        listed.value[0]["workdir"] = str(tmp_path)
+        monkeypatch.setattr(reader, "squeue_own", lambda **k: listed)
+    else:
+        monkeypatch.setattr(trust, "trusted", lambda *a, **kw: False)        # (the list itself: test_queue_trust.py)
+    for step in (mgr.check_early_job_failure, mgr.recover_running_finalrun_loops):
+        _quiet(step)
+    assert canceled == [] and _submissions(slurm_log()) == [] and row(calc_id)["status"] == "running"
 
 
 def _submissions(slurm_log):
@@ -352,7 +373,8 @@ def test_early_failure_callback_mode_recovers_an_oom_kill(tmp_path):
     bindir.mkdir()
     log = tmp_path / "slurm.log"
     stubs = {
-        "squeue": f"echo 'JOBID,STATE,START'; echo '{JOB},RUNNING,2026-01-01T00:00:00'",
+        "squeue": f"case \"$*\" in *%Z*) echo '{JOB}|RUNNING|||||||||||{tmp_path / 'work'}||(null)|case'; exit;; esac; "
+                  f"echo 'JOBID,STATE,START'; echo '{JOB},RUNNING,2026-01-01T00:00:00'",
         "sacct": "echo RUNNING",
         "scancel": f'echo "scancel $*" >> {log}',
         "sbatch": f'echo "sbatch $*" >> {log}; echo "Submitted batch job {NEW_JOB}"',

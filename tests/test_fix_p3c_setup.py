@@ -34,8 +34,8 @@ DIAMOND_CIF = SUITE / "2-dense-3d" / "diamond" / "OPT" / "diamond_opt.cif"
 MCIF = REPO_ROOT / "tests" / "data" / "mcif"
 NIO_CIF = MCIF / "NiO_afm.cif"
 NIO_MCIF = MCIF / "NiO_afm_R-3m.mcif"
-#: INPUT_PW 7.5 starting_magnetization, NOTE 2 (the page read on 2026-11-16)
-NOTE_2 = "if you fix the magnetization with tot_magnetization, do not specify starting_magnetization"
+#: MACE's words for INPUT_PW 7.5 starting_magnetization, NOTE 2 (the page read on 2026-11-16)
+NOTE_2 = "INPUT_PW (starting_magnetization, NOTE 2) rules out giving both"
 
 
 def _ase():

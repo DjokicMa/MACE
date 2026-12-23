@@ -60,7 +60,8 @@ def early_cancel(text, calc_type="SP"):
         stubs = {
             "sbatch": f'echo "sbatch $*" >> {log}; echo "Submitted batch job {NEW_JOB}"',
             "scancel": f'echo "scancel $*" >> {log}',
-            "squeue": f"echo 'JOBID,STATE,START'; echo '{JOB},RUNNING,2026-01-01T00:00:00'",
+            "squeue": f"case \"$*\" in *%Z*) echo '{JOB}|RUNNING|||||||||||{work}||(null)|case'; exit;; esac; "
+                     f"echo 'JOBID,STATE,START'; echo '{JOB},RUNNING,2026-01-01T00:00:00'",
             "sacct": "echo RUNNING",
             # SLURM's third tool, by which MACE knows SLURM is here (scheduler/slurm.py TOOLS): it answers as a
             # controller that cannot be reached (without it `auto` takes MACE's local queue where it can be made)

@@ -7,7 +7,8 @@ since 1.1.2 the engine writes the name into the deck verbatim and CRYSTAL23
 rejects it. A plan is now normalized when it is loaded: legacy spellings
 become the CRYSTAL23 keyword, a -D3 suffix CRYSTAL23 has no parameters for is
 dropped with a warning, an unknown name stops that step before a deck is
-written, and a valid name is never changed.
+written, and a valid name is changed in its letter case only
+(test_functional_letter_case.py).
 """
 import json
 
@@ -52,7 +53,7 @@ def test_unparametrized_d3_suffix_is_dropped_with_a_warning(tmp_path, capsys, le
 
 
 @pytest.mark.parametrize("valid", ["PBE0", "PBE0-D3", "LC-wPBE-D3", "wB97X-D3", "UHF",
-                                   "HSESOL3C", "mPW1PW91-D3", "VBH", "hse06"])
+                                   "HSESOL3C", "mPW1PW91-D3", "VBH"])
 def test_valid_functional_is_never_changed(tmp_path, valid):
     assert _cfg(tmp_path, {"custom_functional": valid})["method_modifications"] == {
         "functional": valid}

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from array_helpers import MANAGER, OPT_D12, callback, rows, task_env
+from array_helpers import MANAGER, OPT_D12, callback, execute_plan, rows, task_env
 from conftest import REPO_ROOT, find_data
 from fake_slurm import FakeSlurm
 from test_array_default_path_golden import _env, _mace
@@ -85,7 +85,7 @@ def test_execute_flag_overrides_and_persists(tmp_path):
     (other / "plan.json").write_text(json.dumps(plan))
     shutil.copytree(d, other / "decks")
     before = len(fake.calls("sbatch"))
-    _ok(_mace(other, env, "workflow", "--execute", "plan.json", "--array"))
+    _ok(execute_plan(other, env, "plan.json", "--array"))
     assert [c["argv"][:2] for c in fake.calls("sbatch")[before:]] == [["sbatch", "--hold"]]
     assert _plan(other)["job_arrays"] == {"first_step": True, "max_running": None}
 
@@ -199,7 +199,7 @@ def test_ready_made_source_script_is_never_run_here(tmp_path, array):
     scripts[name]["source_script"] = str(ready)
     (other / "plan.json").write_text(json.dumps(plan))
     before = len(fake.calls("sbatch"))
-    _ok(_mace(other, env, "workflow", "--execute", "plan.json", *(["--array"] if array else [])))
+    _ok(execute_plan(other, env, "plan.json", *(["--array"] if array else [])))
     assert not marker.exists()
     calls = fake.calls("sbatch")[before:]
     if not array:

@@ -5,6 +5,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -116,3 +117,38 @@ def shift_absent_since(db_path, calc_id, minutes):
             - timedelta(minutes=minutes)).isoformat()
         conn.execute("UPDATE calculations SET settings_json=? WHERE calc_id=?",
                      (json.dumps(s), calc_id))
+
+
+def execute_plan(root, env, plan, *more):
+    """``mace workflow --execute`` of a plan that the test wrote or changed by hand: allowed first, as its user does."""
+    from test_array_default_path_golden import _mace
+    p = _mace(root, env, "queue", "trust", plan)
+    assert p.returncode == 0, p.stdout + p.stderr
+    return _mace(root, env, "workflow", "--execute", plan, *more)
+
+
+def job_submit(root, env, **arguments):
+    """The text of ``mace mcp``'s answers to one ``job_submit`` in ``root``. The input stays open until the answer: the
+    server gives a running call only a few seconds once its input ends."""
+    asks = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "job_submit", "arguments": arguments}}]
+    # (MACE_GUI_TEST_HOOKS: else the server drops the fake SLURM from a submit's environment)
+    with subprocess.Popen([sys.executable, str(MACE_CLI), "--no-banner", "mcp"], cwd=str(root), text=True,
+                          env=dict(env, MACE_GUI_TEST_HOOKS="1"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as p:
+        stop = threading.Timer(600, p.kill)
+        stop.start()
+        try:
+            p.stdin.write("".join(json.dumps(a) + "\n" for a in asks))
+            p.stdin.flush()
+            said = ""
+            for answer in p.stdout:
+                said += answer
+                if json.loads(answer).get("id") == 2:
+                    break
+            p.stdin.close()
+            return said + p.stdout.read()
+        finally:
+            stop.cancel()

@@ -172,6 +172,35 @@ def test_tau_group_fit_and_transport_relaxtim(launched):
     assert "Relaxation time:" in text and "RELAXTIM" in text and "low confidence" in text
 
 
+def test_strict_holds_transport_and_the_line_it_prints_releases_it(launched):
+    """TRANSPORT is held for a low-confidence tau; what the status says to do makes it run."""
+    L = launched
+    db, env, fake = L["db"], L["env"], L["fake"]
+    _sp_done(L)
+    by = {_member(r): r for r in _of(db, "TAU")}
+    folder = Path(by["x_p0pct"]["work_dir"])
+    group = json.loads((folder / "tau_group.json").read_text())
+    group["options"]["strict"] = True
+    (folder / "tau_group.json").write_text(json.dumps(group))
+    for kind, suffix in (("BAND", ".BAND.DAT"), ("DOSS", ".DOSS.DAT")):
+        (row,) = _of(db, kind)
+        src = find_data((DIA_BAND if kind == "BAND" else DIA_DOSS) + suffix)
+        _finish(env, fake, db, row, src.with_name(src.name.replace(suffix, ".out")), extra=[(src, suffix)])
+    for m, r in by.items():
+        _finish(env, fake, db, r, _strained_out(m))
+    assert json.loads((folder / "tau_summary.json").read_text())["held"] and not _of(db, "TRANSPORT")
+    st = json.loads(_ok(_mace(L["root"], env, "workflow", "--status", L["wid"], "--json")).stdout)
+    node = st["materials"][0]["nodes"][4]
+    assert node["state"] == "held" and "low confidence: E1 R^2" in node["reason"]
+    assert f"mace workflow --process {L['wid']}" in node["reason"] and str(folder) in node["reason"]
+
+    group["options"]["strict"] = False
+    (folder / "tau_group.json").write_text(json.dumps(group))
+    (folder / "tau_summary.json").unlink()
+    p = _ok(_mace(L["root"], env, "workflow", "--process", L["wid"]))
+    assert len(_of(db, "TRANSPORT")) == 1, p.stdout[-4000:]
+
+
 def test_a_failed_member_is_recovered_and_the_last_failure_still_fits(launched):
     """A member that fails recoverably is resubmitted as the same member; one
     that fails for good is left out, and the fit (with the rest) runs from

@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from array_helpers import MACE_CLI, callback, rows
+from array_helpers import MACE_CLI, callback, execute_plan, rows
 from conftest import REPO_ROOT, find_data
 from fake_slurm import FakeSlurm
-from test_array_default_path_golden import _env, _mace
+from test_array_default_path_golden import _env
 from test_workflow_isolation_scripts import _ok, _seed_plan, _write_plan
 
 WID = "workflow_20991231_000004"
@@ -48,7 +48,7 @@ def test_callback_follows_auto_progression(tmp_path, auto):
     template.setdefault("execution_settings", {})["auto_progression"] = auto
     root = tmp_path / "wf"
     _write_plan(root, template, deck, "one", WID, 16)
-    _ok(_mace(root, env, "workflow", "--execute", "plan_one.json"))
+    _ok(execute_plan(root, env, "plan_one.json"))
 
     before = len(fake.calls("sbatch"))
     db, opt, p = _complete_opt(root, env, fake, out)

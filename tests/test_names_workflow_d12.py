@@ -200,6 +200,9 @@ def test_a_plan_an_older_mace_wrote_keeps_its_names(tmp_path):
     (root / "workflow_configs").mkdir()
     pf = root / "workflow_configs" / f"workflow_plan_{plan['workflow_id'][len('workflow_'):]}.json"
     pf.write_text(json.dumps(plan, indent=2))
+    p = _mace(root, env, "workflow", "--execute", str(pf))      # no list says who wrote it: the user allows the folder
+    assert p.returncode == 1 and "To allow it: mace queue trust " in _said(p), _said(p)[-2000:]
+    _ok(_mace(root, env, "queue", "trust", str(root)))
     p = _ok(_mace(root, env, "workflow", "--execute", str(pf)))
     assert _first_folders(root, plan["workflow_id"]) == ["NiO", "NiO_2"], _said(p)[-2000:]
 

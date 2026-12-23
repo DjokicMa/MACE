@@ -50,6 +50,7 @@ def srv(tmp_path):
 
 def test_preview_is_the_dry_run_and_the_run_uses_its_argv(srv):
     w, cid = _seed(srv.root)
+    srv.own()
     srv.fake.update(sacct_rows={"": [f"12345|3_dia3_opt_rev1|OUT_OF_MEMORY|00:10:00|{w}"]})
     st, _, rec = srv.req("api/jobs/recent")
     assert st == 200
@@ -86,6 +87,7 @@ def test_preview_is_the_dry_run_and_the_run_uses_its_argv(srv):
 
 def test_recover_failed_scopes_the_folder_and_untracked_ids_are_refused(srv):
     _, cid = _seed(srv.root)
+    srv.own()
     st, prev = srv.task_result(srv.req("api/jobs/recover/preview", {"all": True, "wait": 120}))
     assert st == 200, prev
     assert prev["argv"] == ["mace", "recover", "--dir", ".", "--dry-run", "--json"]
@@ -101,6 +103,7 @@ def test_recover_failed_scopes_the_folder_and_untracked_ids_are_refused(srv):
 
 def test_recover_failed_runs_only_the_previewed_calculations(srv):
     _, cid = _seed(srv.root)
+    srv.own()
     st, prev = srv.task_result(srv.req("api/jobs/recover/preview", {"all": True, "wait": 120}))
     assert st == 200 and prev["ready"] == 1, prev
     # another calculation fails after the preview was shown
@@ -117,6 +120,7 @@ def test_a_held_workflow_step_is_not_offered_for_recovery(srv):
     import json
     wid = "workflow_20261015_000000_abcd"
     _, cid = _seed(srv.root, settings={"workflow_id": wid, "workflow_step": 1})
+    srv.own()
     ctl = srv.root / "workflow_configs" / f"workflow_control_{wid[len('workflow_'):]}.json"
     ctl.parent.mkdir(parents=True, exist_ok=True)
     ctl.write_text(json.dumps({"version": 1, "workflow_id": wid, "state": "canceled"}))

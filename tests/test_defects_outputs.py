@@ -130,7 +130,8 @@ _PRINTED_TOTAL = re.compile(r"TOTAL ENERGY \+ DISP(?: \+ GCP)? \(AU\)\s+(\S+)")
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="test/ corpus not present")
 def test_corpus_totals_match_crystals_disp_gcp_line():
-    """SCF + D3 + gCP equals the printed 'TOTAL ENERGY + DISP (+ GCP)' after the last SCF."""
+    """SCF + D3 + gCP equals the printed 'TOTAL ENERGY + DISP (+ GCP)' after the last SCF; a geometry optimization has
+    the energy of its 'OPT END' line (that total is its first geometry's)."""
     checked = 0
     for path in sorted(CORPUS.glob("*/*.out")):
         text = path.read_text(errors="replace")
@@ -139,11 +140,12 @@ def test_corpus_totals_match_crystals_disp_gcp_line():
         e, reason, d3, gcp = out.total_energy(text)
         if e is None:
             continue
-        last = list(re.finditer(r"== SCF ENDED", text))[-1]
-        printed = _PRINTED_TOTAL.search(text, last.end())
-        if printed is None:
-            continue
-        assert e == pytest.approx(float(printed.group(1)), abs=1e-8), path.name
+        end = re.findall(r"OPT END - CONVERGED \* E\(AU\):\s+(\S+)", text)
+        if not end:
+            printed = _PRINTED_TOTAL.search(text, list(re.finditer(r"== SCF ENDED", text))[-1].end())
+            if printed is None:
+                continue
+        assert e == pytest.approx(float(end[-1] if end else printed.group(1)), abs=1e-8), path.name
         assert e != pytest.approx(out.scf_energy(text)[0], abs=1e-6), path.name
         checked += 1
     assert checked > 0

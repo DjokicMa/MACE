@@ -201,7 +201,9 @@ def test_backup_while_a_writer_commits(tmp_path):
     try:
         assert w.stdout.readline().strip() == "started"
         copies = [D.snapshot_backup(db, tmp_path / "backups") for _ in range(3)]
+        assert w.poll() is None or w.returncode == 0                # it never failed beside a backup
     finally:
+        w.terminate()               # its commits after the last copy test nothing: 3000 took over 120 s on a slow disk
         w.wait(timeout=120)
     assert len({p.name for p in copies}) == 3 and all(p.is_file() for p in copies)   # same second: _2, _3
     for p in copies:

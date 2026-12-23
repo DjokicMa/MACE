@@ -326,6 +326,18 @@ def test_crystal_and_other_codes_unchanged(fake_codes):  # noqa: F811
     assert not schema._table(fspecs)                                    # no key loop for a code without a table
 
 
+def test_a_default_is_a_value_not_the_name_after_see():
+    # INPUT_PW.def@qe-7.4.1 lines 1210 (ecfixed, default 0.0), 1211 (qcutz, 0.0) and 2787 (w_1, 0.01D0), each with
+    # its "see" on the same line; pw.x sets the same (Modules/read_namelists.f90:194, 195, 551)
+    want = {"ecfixed": "0.0", "qcutz": "0.0", "w_1": "0.01D0"}
+    helps = {s.key: s.help for s in qs.KEY_SPECS}
+    for key, default in want.items():
+        assert qs.key_row(key).default == default
+        assert helps["qe." + key].endswith("(INPUT_PW default: %s)" % default)
+    names = {name for _where, name in keys.ALL_NAMES}
+    assert [r[0] for r in keys.ROWS if r[3] in names] == []
+
+
 # --- 7. unset overrides are not recorded --------------------------------------------------------------------------
 
 def test_unset_overrides_are_not_recorded():

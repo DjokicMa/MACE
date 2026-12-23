@@ -135,8 +135,11 @@ def test_the_committed_outputs_are_listed():
     tests/data/uxr2_cphf/{hbn,mgo_tet,mgo_ort}_cphf.out (bulk hBN and two strained MgO cells, see its README); then the
     magnetic studies' 16 runs: the example suite's 5 under <m>/MAGNETIC/<m>/<ordering>/ (NiO's AFM-1, AFM-2 and FM,
     CrI3's AFM-1 and FM), tests/data/mag_golden/crystal/starts/NiO_{AFM-1,AFM-2,FM,default}.out (four starts) and
-    the 7 CrI3 runs in tests/data/magnetic_runs/ (cri3_*: its HSEsol-3c and PBEsol0-3c runs)."""
-    assert len(_committed_crystal_outputs()) == 252
+    the 7 CrI3 runs in tests/data/magnetic_runs/ (cri3_*: its HSEsol-3c and PBEsol0-3c runs); then the strain fit's
+    10 runs in tests/data/strain_dim/: hBN and polyacetylene at five strains each (see its SOURCES.txt); then 2 runs in
+    tests/data/phonopy/diamond_ph/: diamond's OPT and one displaced supercell of its phonopy set; then
+    SAME-METHOD's 16 CRYSTAL23 runs of N2 and CO2, tests/data/same_method, see its README."""
+    assert len(_committed_crystal_outputs()) == 280
 
 
 @pytest.mark.parametrize("name", _committed_crystal_outputs())

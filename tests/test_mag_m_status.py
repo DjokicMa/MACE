@@ -90,6 +90,7 @@ def sampled_status(root):
     rows, one of them completed, read at a fixed time with no queue; the calc ids, the folder and the times named."""
     from mace.workflow import status
     st = status.workflow_status(root, WID, squeue=[], use_squeue=False, now=datetime(2026, 12, 4, 12, 0, 0))
+    assert st.pop("trust", None) in (None, {"trusted": True})  # (added after the base's status was recorded)
     text = status.format_status(st)
     doc = json.dumps(st, sort_keys=True, indent=1, default=str)
     for k, r in enumerate(sorted(rows(root), key=lambda r: (str(r["created_at"]), r["calc_id"]))):

@@ -58,8 +58,8 @@ KNOWN_BASE = {"slurm": {"account", "partition", "qos", "constraint", "extra", "g
               "scheduler": {"backend", "none", "pbs_variant", "pbs_account_directive", "pbs_account_default"}}      # P5-E: [scheduler] backend (README W19 §6.1 Q7 (a)); P5-I: [scheduler.none] cores
 
 # the shipped templates (CODES §14 K1: edited only as an approved listed change; Marcus, round 78 R6: the SciPy-bundle module, the callback pre-check, the FREQ restart files; round 116 "7 a": the SPOLBP units; round 140 "2B": no built-in account, the marker line)
-TEMPLATE_SHA256 = {"scf": "e9fb1b1583853b6034a868abd25d78f50df62ece73887d08e545aa4ad7d20d27",
-                   "prop": "ec5e52bb1ac29d76133fcbb59caf28e8b140d74c966d4cb17384a9f86a8a783a"}
+TEMPLATE_SHA256 = {"scf": "7e5919c612e8ee93165c748442554a72ca09811d9905201370ee520611eb2a47",
+                   "prop": "f97b4c0f27007658b8df5c01b0527fd37bccbcd4432d9fbd5c5fbd1514c47de5"}
 
 # what `import mace.submission.site` loads of mace.codes and mace.core (a5c55bbe: no mace.codes)
 CODES_AFTER_SITE = ["mace.codes", "mace.codes.crystal", "mace.codes.crystal.site"]
@@ -387,6 +387,7 @@ def test_hand_edited_plan_through_workflow_execute(tmp_path):
     submitted to (fake) SLURM carry them; at a5c55bbe they had --mem=80G and --mem-per-cpu=5G."""
     import shutil
     from fake_slurm import FakeSlurm
+    from array_helpers import execute_plan
     from test_array_default_path_golden import _decks, _env, _mace
     fake = FakeSlurm(tmp_path)
     env = _env(tmp_path, fake)
@@ -408,7 +409,7 @@ def test_hand_edited_plan_through_workflow_execute(tmp_path):
                 input_files={"d12": [str(run / "decks" / "a_opt.d12")], "cif": []})
     (run / "plan.json").write_text(json.dumps(plan))
     before = len(fake.calls("sbatch"))
-    p = _mace(run, env, "workflow", "--execute", "plan.json")
+    p = execute_plan(run, env, "plan.json")
     assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
     name = steps[band]["slurm_config"]["scripts"]["submit_prop.sh"]["step_specific_name"]
     assert _mem((run / "workflow_scripts" / name).read_text()) == [PER_CPU]

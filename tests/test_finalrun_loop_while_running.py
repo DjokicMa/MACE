@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from conftest import REPO_ROOT
+from queue_budget_helpers import own
 from test_finalrun_loop import DECK, loop_output
 from test_opt_timeout_restart import job_script
 
@@ -31,7 +32,9 @@ def _box(tmp_path, out_text, calc_type="OPT"):
     bindir.mkdir()
     log = tmp_path / "slurm.log"
     stubs = {
-        "squeue": f"echo 'JOBID,STATE,START'; echo '{JOB},RUNNING,2026-01-01T00:00:00'",
+        # (asked with %Z, for the user's own jobs: the job and its folder, by which MACE knows it may cancel it)
+        "squeue": f"""case "$*" in *%Z*) echo '{JOB}|RUNNING|None||||30:00|1|1|q|a|n1|{tmp_path / "work"}|{JOB}|N/A|si';;
+*) echo 'JOBID,STATE,START'; echo '{JOB},RUNNING,2026-01-01T00:00:00';; esac""",
         "sacct": "echo RUNNING",
         "scancel": f'echo "scancel $*" >> {log}',
         "sbatch": f'echo "sbatch $*" >> {log}; echo "Submitted batch job 999002"',
@@ -65,6 +68,7 @@ def _box(tmp_path, out_text, calc_type="OPT"):
     for var in ("MACE_CONTEXT_DIR", "MACE_WORKFLOW_ID", "MACE_ISOLATION_MODE", "SLURM_JOB_ID",
                 "MACE_HOME", "PYTHONPATH", "COLORTERM", "TERM", "NO_COLOR"):
         env.pop(var, None)
+    own(env, work)
     return work, calc_id, env, log
 
 

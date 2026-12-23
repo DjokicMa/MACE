@@ -10,7 +10,7 @@ import re
 import pytest
 
 from conftest import REPO_ROOT
-from queue_budget_helpers import _mace, setup
+from queue_budget_helpers import _mace, own, setup
 
 
 @pytest.fixture
@@ -28,6 +28,7 @@ def three_failed(tmp_path):
                                      work_dir=str(work))
         db.update_calculation_status(calc, "failed", error_type="scf_convergence")
     env = dict(env, COLUMNS="80")
+    own(env, work)
     return env, work
 
 

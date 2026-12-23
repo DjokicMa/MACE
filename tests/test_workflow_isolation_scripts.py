@@ -16,7 +16,7 @@ import shutil
 
 import pytest
 
-from array_helpers import callback, rows
+from array_helpers import callback, execute_plan, rows
 from conftest import find_data
 from fake_slurm import FakeSlurm
 from test_array_default_path_golden import _env, _mace
@@ -78,12 +78,12 @@ def test_second_workflow_does_not_change_the_first_ones_resources(tmp_path,
     _write_plan(root, template, deck, "one", "workflow_20991231_000001", 16)
     _write_plan(root, template, deck, "two", "workflow_20991231_000002", 32)
     before = len(fake.calls("sbatch"))
-    _ok(_mace(root, env, "workflow", "--execute", "plan_one.json"))
+    _ok(execute_plan(root, env, "plan_one.json"))
     own = root / ".mace_context_workflow_20991231_000001" / "workflow_scripts"
     assert _ntasks((own / "submitcrystal23_sp_2.sh").read_text()) == ["16"]
     if planned_before_fix:
         shutil.rmtree(own)
-    _ok(_mace(root, env, "workflow", "--execute", "plan_two.json"))
+    _ok(execute_plan(root, env, "plan_two.json"))
     assert len(fake.calls("sbatch")) == before + 2
     # the folder's shared copy is the latest workflow's, as before
     assert _ntasks((root / "workflow_scripts" / "submitcrystal23_sp_2.sh").read_text()) == ["32"]
@@ -119,7 +119,7 @@ def test_shared_mode_keeps_no_copy_of_its_own(tmp_path):
     root = tmp_path / "shared_folder"
     _write_plan(root, template, deck, "one", "workflow_20991231_000001", 16,
                 isolation_mode="shared")
-    _ok(_mace(root, env, "workflow", "--execute", "plan_one.json"))
+    _ok(execute_plan(root, env, "plan_one.json"))
     assert _ntasks((root / "workflow_scripts" / "submitcrystal23_sp_2.sh").read_text()) == ["16"]
     assert not list(root.glob(".mace_context_*/workflow_scripts"))
 

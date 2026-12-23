@@ -162,24 +162,24 @@ def test_the_13_blocks_in_order_and_the_modules_around_the_launch(tmp_path, qe_r
 
 
 def test_prelude_blocks_are_twins_of_the_crystal_template_lines():
-    """Blocks 4, 10, 12, 13 equal submitcrystal23.sh:50-79, :485-492, :494-563 (the last line without the
-    generator's ``' >> $1.sh``), :564-570; block 5 equals :81-134 after @OUT@ -> .out and @NOT_RUNNING@ ->
-    the sentence of :132 (QE.md Q14; ranges re-measured after the SciPy-bundle line and the callback
+    """Blocks 4, 10, 12, 13 equal submitcrystal23.sh:50-82, :488-495, :497-547 (the last line without the
+    generator's ``' >> $1.sh``), :548-554; block 5 equals :84-137 after @OUT@ -> .out and @NOT_RUNNING@ ->
+    the sentence of :135 (QE.md Q14; ranges re-measured after the SciPy-bundle line and the callback
     pre-check, each pinned by its first line)."""
     crys = CRYSTAL_TEMPLATE.read_text().split("\n")
     rng = lambda a, b: crys[a - 1:b]
-    assert crys[49].startswith("# MACE INSTALL PIN") and crys[80].startswith("# SCRATCH GUARD.")
-    assert crys[484].startswith("# LOCAL RUN.") and crys[493].startswith("# CALLBACK PRE-CHECK.")
-    assert crys[563].startswith("# MACE MARKER") and crys[562] == "fi' >> $1.sh"
+    assert crys[49].startswith("# MACE INSTALL PIN") and crys[83].startswith("# SCRATCH GUARD.")
+    assert crys[487].startswith("# LOCAL RUN.") and crys[496].startswith("# CALLBACK PRE-CHECK.")
+    assert crys[547].startswith("# MACE MARKER") and crys[546] == "fi' >> $1.sh"
     blocks = site.prelude_blocks(PRELUDE.read_text())
-    assert blocks["INSTALL_PIN"] == rng(50, 79)
-    assert blocks["LOCAL_RUN"] == rng(485, 492)
-    assert blocks["CALLBACK"] == rng(494, 562) + ["fi"]
-    assert blocks["MARKER"] == rng(564, 570)
+    assert blocks["INSTALL_PIN"] == rng(50, 82)
+    assert blocks["LOCAL_RUN"] == rng(488, 495)
+    assert blocks["CALLBACK"] == rng(497, 546) + ["fi"]
+    assert blocks["MARKER"] == rng(548, 554)
     sentence = "Not running CRYSTAL: it would read an empty INPUT."
-    assert sentence in crys[131]
+    assert sentence in crys[134]
     guard = [l.replace("@OUT@", ".out").replace("@NOT_RUNNING@", sentence) for l in blocks["SCRATCH_GUARD"]]
-    assert guard == rng(81, 134)
+    assert guard == rng(84, 137)
     # the guard carries the first --scratch anchor; the QE template the second (P5-D)
     assert local_run.SCRATCH_ANCHORS[0] in blocks["SCRATCH_GUARD"]
     assert QE_TEMPLATE.read_text().split("\n").count(local_run.SCRATCH_ANCHORS[1]) == 1

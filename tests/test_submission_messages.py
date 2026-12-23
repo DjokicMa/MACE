@@ -62,6 +62,7 @@ def test_execution_does_not_claim_the_workflow_completed(tmp_path, capsys, monke
     from mace.workflow.executor import WorkflowExecutor
     ex = WorkflowExecutor.__new__(WorkflowExecutor)
     ex.active_workflows = {}
+    ex._my_plan = True          # (execute_workflow_plan sets it)
     for name in ("_configure_queue_manager_from_plan", "_apply_execution_settings",
                  "recreate_workflow_scripts",
                  "prepare_input_files", "execute_workflow_steps"):

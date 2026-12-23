@@ -440,6 +440,8 @@ def test_a_clone_keeps_each_steps_code_options_and_answers(tmp_path):
                "steps": {"SP_2": {"overrides": {"method_modifications": {"new_functional": "PBE0",
                                                                          "use_dispersion": True}}}}}
     draft, notes = _clone(tmp_path, crystal)
+    kept = draft["steps"]["SP_2"].pop("kept")           # the spec's own entry, written back while nothing is changed
+    assert kept["entry"] == crystal["steps"]["SP_2"]
     assert draft["steps"] == {"SP_2": {"method": {"functional": "PBE0", "dispersion": True},
                                        "answers": {"functional": "PBE0", "dispersion": "Yes"}}} and not notes
     hf = {**crystal, "steps": {"SP_2": {"overrides": {"method_modifications": {"new_functional": "UHF"}}}}}

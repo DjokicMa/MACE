@@ -144,6 +144,48 @@ def test_afm_2_of_the_2x_cells_is_drawn_on_ghost_atoms_and_afm_1_on_the_cell(app
     assert not drv.execute_script("return window.__mace.viewport.scene().spinDimmed()")
 
 
+#: holds back the first request for the orderings of cells up to 2x until ``window.__magHold.end(...)``: its own answer, or
+#: an error; every other request passes. ``sent``: the requests of that kind so far
+HOLD = """const real = window.fetch.bind(window), hold = window.__magHold = {sent: 0, done: false, stop: () => { window.fetch = real; }};
+  const gate = new Promise((r) => { hold.end = r; });
+  window.fetch = async (url, init) => {
+    let cell = null;
+    try { cell = JSON.parse(init.body).cell; } catch (e) { /* no JSON body */ }
+    if (cell !== '2x' || hold.sent++ > 0) return real(url, init);
+    const got = await real(url, init), how = await gate;
+    setTimeout(() => { hold.done = true; }, 0);
+    return how === 'answer' ? got : new Response('{"error": "stopped"}', {status: 500, headers: {'Content-Type': 'application/json'}});
+  };"""
+
+
+@pytest.mark.parametrize("how", ["answer", "error"])
+def test_an_answer_for_a_replaced_form_does_not_undo_the_picked_ordering(app, how):
+    """The pane draws its form into a new element after a change, and the new one asks for the orderings again. The
+    answer of the first request, held back until AFM-2 is picked in the list the second one filled, changes neither
+    the list nor the arrows."""
+    drv = app.drv
+    setup(drv, "NiO.cif")
+    _choose(drv, "magnetic.order", "Antiferromagnetic")
+    H.wait(drv, READY, 300)
+    drv.execute_script(HOLD)
+    try:
+        _choose(drv, "magnetic.cell", "Cells up to 2× the primitive cell")
+        H.wait(drv, "return window.__magHold.sent >= 2", 120)
+        H.wait(drv, READY, 300)
+        assert [e[0] for e in _entries(drv)] == ["AFM-1", "AFM-2"]
+        drv.execute_script("const l = document.querySelector('#inspector .sf-mag-list'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', {key: 'End', bubbles: true}))")
+        H.wait(drv, "return window.__mace.viewport.scene().spinLegendText().includes('AFM-2')", 60)
+        listed, arrows = _entries(drv), spins(drv)
+        assert drv.execute_script("return window.__magHold.done") is False, "the first answer was not held back"
+        drv.execute_script("window.__magHold.end(arguments[0])", how)
+        H.wait(drv, "return window.__magHold.done", 30)
+        frames(drv, 10)
+        assert "AFM-2" in legend(drv) and spins(drv) == arrows and len(arrows) == 2, legend(drv)
+        assert _entries(drv) == listed
+    finally:
+        drv.execute_script("window.__magHold.end('answer'); window.__magHold.stop()")
+
+
 def test_not_set_gives_the_file_s_own_arrows_back_and_closing_the_pane_clears(app):
     drv = app.drv
     setup(drv, MCIF.name)

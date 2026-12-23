@@ -186,7 +186,8 @@ def test_key_results_are_the_stored_values_of_their_calculations(app):
             assert src["calc_type"] in SOURCES[k["family"]], k
             (v,) = rows(db, "SELECT property_value FROM properties WHERE calc_id = ? AND property_name = ?",
                         (k["calc_id"], k["key"]))
-            assert v["property_value"] == k["value"], k
+            stored = v["property_value"]           # a Fermi energy: stored in Hartree, given in eV (CODATA 2018)
+            assert k["value"] == (stored * 27.211386245988 if k["key"] == "fermi_energy_au" else stored), k
             # an energy is shown in eV, a Fermi energy stored in Hartree too (the HOMO of EC: fermi_energy_au)
             if k["family"] in ("energy", "gap", "direct_gap", "fermi", "homo_lumo_gap", "zpe", "gibbs"):
                 assert k["unit_text"] == "eV", k

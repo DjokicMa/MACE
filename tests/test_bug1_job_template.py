@@ -183,7 +183,7 @@ def _no_callback_status(tmp_path, job):
     script = generate(folder, job, gen / "submitcrystal23.sh", env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)})
     assert "MACE_SUBMIT_HOME=" not in script.read_text()
     r = run_job(tmp_path, script, STUB_NUMPY="1", STUB_CALLS=str(tmp_path / "nocb.calls"))
-    assert "Queue manager not found" in r.stdout, r.stdout
+    assert "mace: this run is not recorded" in r.stdout, r.stdout
     return r.returncode
 
 
@@ -199,7 +199,7 @@ def test_the_pre_check_skips_the_completion_step_without_numpy(tmp_path, submit)
             "The files of the run are in place: the next completion step in this database records the run, or "
             f"run mace manager --callback-mode completion in {submit}") in out, out
     assert not calls.exists(), calls.read_text()                     # the queue manager never ran
-    assert "Found queue manager" not in out and "Queue manager not found" not in out
+    assert "Found queue manager" not in out and "this run is not recorded" not in out
     assert r.returncode == _no_callback_status(tmp_path, "c")
     # numpy imports: the queue manager runs as before
     r = run_job(tmp_path, script, STUB_NUMPY="1")

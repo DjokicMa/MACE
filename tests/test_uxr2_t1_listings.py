@@ -221,7 +221,8 @@ def test_compare_without_properties_shows_the_key_results(db):
                 continue
             stored = rows(db, "SELECT property_value FROM properties WHERE calc_id = ? AND property_name = ?",
                           (r["calc_id"], r["key"]))
-            assert stored and stored[0][0] == r["value"], r
+            factor = 27.211386245988 if r["key"] == "fermi_energy_au" else 1      # stored in Hartree, shown in eV
+            assert stored and r["value"] == pytest.approx(stored[0][0] * factor, rel=1e-12), r
             lines = [ln for ln in p.stdout.splitlines() if ln.startswith(f"  {r['label_plain'][:34]}")]
             assert any(r["display"] in ln.split() for ln in lines), (r["display"], lines)
             checked += 1

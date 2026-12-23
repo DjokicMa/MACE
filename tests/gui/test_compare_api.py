@@ -4,6 +4,8 @@ Position matching recovers a shuffled structure exactly (100 random
 permutations of a 2x2x2 MgO), mismatched counts and species are refused with
 the reason, the symmetry row names both ends, and Compare with Input finds
 the .d12 beside an output. Fixtures are written by ase into a temp dir."""
+import json
+import subprocess
 import sys
 import time
 
@@ -221,3 +223,80 @@ def test_slab_against_its_cif_keeps_a_real_move():
     lengths = [d["length"] for d in c["displacements"]]
     assert max(lengths[i] for i in (0, 2, 3)) < 0.1, lengths
     assert lengths[4] > 0.15 and lengths[1] > 0.1, lengths
+
+
+# --- the energies Compare draws and lists -----------------------------------------------------------------------------
+DATA = H.REPO_ROOT / "tests" / "data"
+RELAXED, SINGLE = "cmp/dia_opt.out", "cmp/dia_sp.out"
+RELAXED_E = [-76.217159957139, -76.217205447083, -76.217215565143, -76.217187737807, -76.21718773781]
+SINGLE_E = -76.217187747023        # "TOTAL ENERGY + DISP" of a single point at the same cell
+
+
+@pytest.fixture(scope="module")
+def runs(served):
+    root, base = served
+    (root / RELAXED).write_bytes((DATA / "existing_calcs" / "dia_opt.out").read_bytes())
+    (root / SINGLE).write_bytes((DATA / "hpcc_116" / "strain" / "dia_sp_dp_x_p0pct.out").read_bytes())
+    return base
+
+
+def test_convergence_energies_hold_the_d3_term_at_every_point(runs):
+    """The first point's "TOTAL ENERGY(DFT)" line has no D3 term: it was drawn 0.62 eV per cell too high."""
+    st, _, r = U.req(runs, f"api/convergence?path={RELAXED}&path={SINGLE}")
+    assert st == 200, r
+    assert [x["energies"] for x in r["runs"]] == [pytest.approx(RELAXED_E, abs=1e-11), pytest.approx([SINGLE_E], abs=1e-11)]
+
+
+def test_two_runs_are_compared_with_their_corrected_energies(runs):
+    st, _, r = U.req(runs, f"api/compare?a={RELAXED}&b={SINGLE}")
+    assert st == 200 and [r["a"]["energy_au"], r["b"]["energy_au"]] == pytest.approx([RELAXED_E[-1], SINGLE_E], abs=1e-11), r
+    st, _, r = U.req(runs, f"api/compare/input?path={RELAXED}")
+    assert st == 200 and r["input"]["kind"] == "frame0"
+    assert [r["a"]["energy_au"], r["b"]["energy_au"]] == pytest.approx([RELAXED_E[0], RELAXED_E[-1]], abs=1e-11)
+    st, _, r = U.req(runs, "api/compare?a=structures/MgO.cif&b=structures/MgO.cif")
+    assert st == 200 and r["a"].get("energy_au") is None
+
+
+def test_the_mcp_tool_reads_a_run_still_being_written(tmp_path):
+    """Its last geometry is half written, and its last line has no newline: the energy is that geometry's (none yet),
+    not the one's before, and the read comes to an end (in a process of its own: it once did not)."""
+    lines = (DATA / "existing_calcs" / "dia_opt.out").read_text(errors="replace").splitlines(keepends=True)
+    starts = [i for i, ln in enumerate(lines) if ln.startswith(" PRIMITIVE CELL - CENTRING CODE")]
+    code = ("import sys, json; from pathlib import Path; from mace.mcp_server.tools import structure\n"
+            "class Ctx:\n    def path(self, p, kind=None): return Path(p)\n"
+            "d = structure.read(Ctx(), sys.argv[1])[1]; print(json.dumps([d['n_frames'], d['energy_au']]))")
+    for rows in (8, 12):          # in the atoms' table, and after it
+        path = tmp_path / f"cut{rows}.out"
+        path.write_text("".join(lines[:starts[1] + rows]) + lines[starts[1] + rows][:9].rstrip("\n"))
+        r = subprocess.run([sys.executable, "-c", code, str(path)], cwd=H.REPO_ROOT, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stderr
+        assert json.loads(r.stdout) == [2, None], rows
+
+
+def test_a_molecule_has_its_corrected_energies(tmp_path):
+    from mace.gui import outindex
+    idx = outindex.build(DATA / "charged_runs" / "li_fsi_ec_neutral.out")
+    assert idx.molecule and idx.opt_energies() == [-1425.3245432099]
+    water = outindex.build(H.REPO_ROOT / "tests" / "fixtures" / "gui_parity" / "water_opt.out")
+    assert water.labels == ["initial", "final"] and water.opt_energies() == [-76.397241902011, -76.41476102470]
+
+
+def test_every_view_of_a_structure_has_the_corrected_energy(runs, served):
+    """The "E = …" badge (api/structure), a Timeline step, the animation's labels and the MCP structure tool."""
+    from mace.gui import animexport, cache
+    from mace.mcp_server.tools import structure
+    root = served[0]
+    for path, energy in ((RELAXED, RELAXED_E[-1]), (SINGLE, SINGLE_E)):
+        st, _, r = U.req(runs, f"api/structure?path={path}")
+        assert st == 200 and r["energy_au"] == pytest.approx(energy, abs=1e-11)
+    st, _, r = U.req(runs, f"api/out/step?path={RELAXED}&step=0")
+    assert st == 200 and r["energy_au"] == pytest.approx(RELAXED_E[0], abs=1e-11)
+    labels = [f["label"] for f in animexport.frames_from_path(root / RELAXED)["frames"]]
+    assert [float(x.split("E = ")[1].split()[0]) for x in labels] == pytest.approx(RELAXED_E, abs=1e-8)
+
+    class Ctx:
+        def path(self, p, kind=None):
+            return root / p
+    assert structure.read(Ctx(), RELAXED, 0)[1]["energy_au"] == pytest.approx(RELAXED_E[0], abs=1e-11)
+    assert structure.read(Ctx(), SINGLE)[1]["energy_au"] == pytest.approx(SINGLE_E, abs=1e-11)
+    assert cache.PARSER_VERSION >= 2         # a browser must not keep the summary of the version before

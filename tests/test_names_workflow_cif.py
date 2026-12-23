@@ -359,36 +359,37 @@ def _records(root):
     return sorted(str(p.relative_to(root)) for p in (root / "workflow_outputs").rglob(".mace_names.json*"))
 
 
-# A converter copy in the working folder is the one the workflow runs (the executor's NewCifToD12.py, the engine's
-# CRYSTALOptToD3.py: a local copy first). This one notes the variable that makes its folder a stage, then runs the
-# repository's converter as it is.
-WRAPPER = """import os
-import runpy
+# Python reads this at every start: it notes a converter's file and the variable that makes its folder a stage.
+NOTE = """import os
 import sys
-from pathlib import Path
-with open(Path(__file__).with_name("stage_env.txt"), "a") as fh:
-    fh.write(repr(os.environ.get("MACE_NAMES_STAGE")) + "\\n")
-REAL = Path({real!r})
-sys.path.insert(0, str(REAL.parent))
-sys.argv[0] = str(REAL)
-runpy.run_path(str(REAL), run_name="__main__")
+prog = next((a for a in sys.orig_argv[1:] if os.path.basename(a) == {name!r}), None)
+if prog:
+    with open({seen!r}, "a") as fh:
+        fh.write(os.path.realpath(prog) + " " + repr(os.environ.get("MACE_NAMES_STAGE")) + "\\n")
 """
 
 
-def _wrap(folder, converter):
-    real = REPO_ROOT / converter
-    (folder / real.name).write_text(WRAPPER.format(real=str(real)))
-    return folder / "stage_env.txt"
+def _watch(tmp, folder, converter):
+    """(PYTHONPATH that notes the calls of ``converter``, the notes, the file that a copy of its name in the project
+    folder ``folder`` would write)."""
+    real, site = REPO_ROOT / converter, tmp / "site"
+    site.mkdir()
+    seen, copy_ran = tmp / "seen.txt", tmp / "copy_ran"
+    (site / "sitecustomize.py").write_text(NOTE.format(name=real.name, seen=str(seen)))
+    (folder / real.name).write_text(f"open({str(copy_ran)!r}, 'w').close()\n")
+    return str(site), seen, copy_ran
 
 
 def test_the_cif_conversion_writes_no_name_record_in_the_step_folders(tmp_path):
     fake, env, root = _root(tmp_path)
     _three(root)
-    seen = _wrap(root, "Crystal_d12/NewCifToD12.py")
-    w, run = _launch(root, env)
+    site, seen, copy_ran = _watch(tmp_path, root, "Crystal_d12/NewCifToD12.py")
+    w, run = _launch(root, dict(env, PYTHONPATH=site))
     _ok(run)
     assert len(fake.calls("sbatch")) == 3
-    assert seen.read_text().splitlines() == ["'1'"], _said(run)
+    # MACE's own converter, once, in a stage of its own; the file of its name in the project folder never ran
+    assert seen.read_text().splitlines() == [f"{REPO_ROOT / 'Crystal_d12/NewCifToD12.py'} '1'"], _said(run)
+    assert not copy_ran.exists()
     assert _records(root) == []
 
 
@@ -411,10 +412,12 @@ def test_the_properties_step_writes_no_name_record_in_its_folder(tmp_path):
     (work / f"{stem}.f9").write_bytes(b"not a real density matrix: the workflow copies it, never reads it\n")
     exports = dict(re.findall(r'^export (MACE_WORKFLOW_ID|MACE_CONTEXT_DIR|MACE_ISOLATION_MODE)="([^"]*)"',
                               (work / f"{stem}.sh").read_text(), re.M))
-    seen = _wrap(work, "Crystal_d3/CRYSTALOptToD3.py")
+    site, seen, copy_ran = _watch(tmp_path, work, "Crystal_d3/CRYSTALOptToD3.py")
     fake.set_record(row["slurm_job_id"], state="COMPLETED")
-    cb = _ok(callback(env, work, db, mode="completion", extra_env=dict(exports, SLURM_JOB_ID=row["slurm_job_id"])))
+    cb = _ok(callback(env, work, db, mode="completion", extra_env=dict(exports, SLURM_JOB_ID=row["slurm_job_id"],
+                                                                                   PYTHONPATH=f"{site}:{REPO_ROOT}")))
     band = [r for r in rows(db).values() if r["calc_type"] == "BAND"]
     assert len(band) == 1 and band[0]["slurm_job_id"], cb.stdout[-3000:] + cb.stderr[-3000:]
-    assert seen.read_text().splitlines() == ["'1'"], cb.stdout[-3000:]
+    assert seen.read_text().splitlines() == [f"{REPO_ROOT / 'Crystal_d3/CRYSTALOptToD3.py'} '1'"], cb.stdout[-3000:]
+    assert not copy_ran.exists()
     assert _records(root) == []

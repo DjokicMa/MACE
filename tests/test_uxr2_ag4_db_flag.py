@@ -94,6 +94,9 @@ def test_both_spellings_read_the_same_database(tmp_path, one_row, name, words, s
         cwd.mkdir()
         if setup is not None:
             setup(cwd)
+        if name == "workflow":              # a plan that MACE did not write: the user allows it
+            trust = [MACE_CLI, "--no-banner", "queue", "trust", "plan.json"]
+            assert _run(tmp_path, cwd, trust, tmp_path / "trust.txt")[0].returncode == 0
         p, opened = _run(tmp_path, cwd, _argv(words, flag, one_row), tmp_path / f"opened{flag}.txt")
         out = p.stdout + p.stderr
         assert "unrecognized arguments" not in out and "unknown option" not in out, (flag, out[-2000:])

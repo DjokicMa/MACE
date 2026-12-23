@@ -15,10 +15,10 @@ import shutil
 
 import pytest
 
-from array_helpers import callback, rows
+from array_helpers import callback, execute_plan, rows
 from conftest import find_data
 from fake_slurm import FakeSlurm
-from test_array_default_path_golden import _env, _mace
+from test_array_default_path_golden import _env
 from test_workflow_isolation_scripts import _ok, _seed_plan, _write_plan
 
 WID = "workflow_20991231_000010"
@@ -50,7 +50,7 @@ def test_context_is_archived_only_after_the_last_step(tmp_path, action):
 
     root = tmp_path / "wf"
     _write_plan(root, template, deck, "one", WID, 16, post_completion_action=action)
-    _ok(_mace(root, env, "workflow", "--execute", "plan_one.json"))
+    _ok(execute_plan(root, env, "plan_one.json"))
     context = root / f".mace_context_{WID}"
     assert context.is_dir(), "the context must stay while the workflow's jobs run"
     assert not (root / "archived_workflows").exists()

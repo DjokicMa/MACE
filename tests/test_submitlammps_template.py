@@ -168,23 +168,23 @@ def _contiguous(lines, block):
 
 
 def test_prelude_blocks_are_twins_of_the_crystal_template_lines(tmp_path):
-    """Blocks 4, 7, 9, 10 equal submitcrystal23.sh:50-79, :485-492, :494-563 (the last line without the
-    generator's ``' >> $1.sh``, PLX-25), :564-570; the scratch guard equals :81-134 after .out -> .log and the
-    sentence of :132 -> LC7's (ranges re-measured after the SciPy-bundle line and the callback pre-check,
+    """Blocks 4, 7, 9, 10 equal submitcrystal23.sh:50-82, :488-495, :497-547 (the last line without the
+    generator's ``' >> $1.sh``, PLX-25), :548-554; the scratch guard equals :84-137 after .out -> .log and the
+    sentence of :135 -> LC7's (ranges re-measured after the SciPy-bundle line and the callback pre-check,
     each pinned by its first line)."""
     crys = CRYSTAL_TEMPLATE.read_text().split("\n")
     rng = lambda a, b: crys[a - 1:b]
-    assert crys[49].startswith("# MACE INSTALL PIN") and crys[80].startswith("# SCRATCH GUARD.")
-    assert crys[484].startswith("# LOCAL RUN.") and crys[493].startswith("# CALLBACK PRE-CHECK.")
-    assert crys[563].startswith("# MACE MARKER") and crys[562] == "fi' >> $1.sh"
+    assert crys[49].startswith("# MACE INSTALL PIN") and crys[83].startswith("# SCRATCH GUARD.")
+    assert crys[487].startswith("# LOCAL RUN.") and crys[496].startswith("# CALLBACK PRE-CHECK.")
+    assert crys[547].startswith("# MACE MARKER") and crys[546] == "fi' >> $1.sh"
     sentence = "Not running CRYSTAL: it would read an empty INPUT."
-    assert sentence in crys[131]
+    assert sentence in crys[134]
     gen = site.expand_prelude(TEMPLATE.read_text(), generator=TEMPLATE).split("\n")
-    assert _contiguous(gen, rng(50, 79))
-    assert _contiguous(gen, rng(485, 492))
-    assert _contiguous(gen, rng(494, 562) + ["fi", "' >> $1.sh"])
-    assert _contiguous(gen, rng(564, 570))
-    guard = [l.replace("$JOB.out", "$JOB.log").replace(sentence, NOT_RUNNING) for l in rng(81, 134)]
+    assert _contiguous(gen, rng(50, 82))
+    assert _contiguous(gen, rng(488, 495))
+    assert _contiguous(gen, rng(497, 546) + ["fi", "' >> $1.sh"])
+    assert _contiguous(gen, rng(548, 554))
+    guard = [l.replace("$JOB.out", "$JOB.log").replace(sentence, NOT_RUNNING) for l in rng(84, 137)]
     assert _contiguous(gen, guard)
     _, job = render(tmp_path)
     assert _contiguous(job.split("\n"), guard)              # the guard reaches the job script as written

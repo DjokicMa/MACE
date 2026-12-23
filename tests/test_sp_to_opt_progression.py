@@ -21,6 +21,7 @@ import pytest
 
 from conftest import REPO_ROOT, find_data
 from mace.database.materials import MaterialDatabase
+from queue_budget_helpers import own
 
 WF = "workflow_20260924_120000"
 
@@ -56,6 +57,7 @@ def test_sp_then_opt_stays_in_the_workflow(tmp_path):
             ".execute_workflow_step('dia', sys.argv[3]))")
     env = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
     env.pop("MACE_WORKFLOW_ID", None)
+    own(env, tmp_path)
     r = subprocess.run([sys.executable, "-c", code, str(db_path), str(tmp_path), sp_id],
                        cwd=tmp_path, env=env, capture_output=True, text=True,
                        timeout=300, stdin=subprocess.DEVNULL)
@@ -128,6 +130,7 @@ def test_opt_after_band_or_doss_comes_from_the_sp(tmp_path, between):
             ".execute_workflow_step('dia', sys.argv[3]))")
     env = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
     env.pop("MACE_WORKFLOW_ID", None)
+    own(env, tmp_path)
     r = subprocess.run([sys.executable, "-c", code, str(db_path), str(tmp_path), mid_id],
                        cwd=tmp_path, env=env, capture_output=True, text=True,
                        timeout=300, stdin=subprocess.DEVNULL)

@@ -176,6 +176,7 @@ def test_mace_recover_resubmits_a_branch_row_of_a_workflow(tmp_path):
     submits it."""
     from fake_slurm import FakeSlurm
     from array_helpers import rows
+    from queue_budget_helpers import own
     output = find_data("FAILED_QA/1_dia_b3lyp_fermi_not_in_interval.out")
     deck = find_data("SP/1_dia_opt_rev1_sp_B3LYP-D3-D3_optimized.d12")
     fake = FakeSlurm(tmp_path / "fs")
@@ -203,6 +204,7 @@ def test_mace_recover_resubmits_a_branch_row_of_a_workflow(tmp_path):
                                  work_dir=str(work), settings={"workflow_id": WID, "workflow_step": 1,
                                                                "workflow_calc_type": "SP", "frame_branch": 3})
     mdb.update_calculation_status(cid, "failed", slurm_job_id="12345", output_file=str(work / "NiO_sp_f3.out"))
+    own(env, root)
 
     def recover(*args):
         p = subprocess.run([sys.executable, str(MACE_CLI), "--no-banner", "recover", "--db", str(db), *args],

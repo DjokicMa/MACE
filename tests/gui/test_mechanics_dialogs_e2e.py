@@ -221,6 +221,24 @@ def test_relaxation_time_dialog(app):
     assert not H.errors(drv)
 
 
+def test_a_noisy_strain_series_says_so_in_the_dialog(app):
+    """The diamond series with made-up noise on its energies: C, the energies it comes from, and the warning."""
+    drv, base, root = app
+    from test_transport_strain_energy import DIAMOND, _noisy
+    (root / "noisy").mkdir()
+    for eps, src in DIAMOND.items():
+        (root / "noisy" / src.name).write_text(_noisy(eps, src.read_text()))
+    _open_dialog(drv, "analysis.tau", "noisy/dia_sp_dp_x_p0pct.out", "tau-dlg")
+    H.wait(drv, "return document.querySelector('#tau-dlg [data-k=series]').textContent.includes('dia_sp_dp_x')", 30)
+    drv.execute_script("const d = document.getElementById('tau-dlg'); d.querySelector('[data-k=carrier]').value = 'hole';"
+                       "d.querySelector('[data-k=f_m_star]').value = '0.5'; d.querySelector('[data-act=fit]').click();")
+    H.wait(drv, "return /C may be wrong by/.test(document.querySelector('#tau-dlg [data-k=fit-warn]').textContent)", 30)
+    assert "SCF + D3" in drv.execute_script("return document.querySelector('#tau-dlg [data-k=fit-out]').textContent")
+    U.shot(drv, "tau_noise_warning")
+    drv.execute_script("document.querySelector('#tau-dlg [data-close]').click()")
+    assert not H.errors(drv)
+
+
 def test_relaxation_time_finds_m_star_beside_the_series(app):
     drv, base, root = app
     _open_dialog(drv, "analysis.tau", "mstar/dia_sp_dp_x_p0pct.out", "tau-dlg")

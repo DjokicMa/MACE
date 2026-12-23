@@ -1,0 +1,11 @@
+Data of tests/test_transport_strain_energy.py.
+
+hbn_sp_dp_x_*.out, pa_sp_dp_x_*.out
+    Complete CRYSTAL23 outputs (Pcrystal, 8 MPI tasks, 2026-12-22) of the decks `mace tau strain --axis x` writes
+    from two single points of examples/suite: 3-slab-2d/hBN/SP/hBN_sp.d12 (a slab: the ELASTIC matrix is 2x2) and
+    4-polymer-1d/polyacetylene/SP/polyacetylene_sp.d12 (a polymer: 1x1). HSEsol-3c, TOLINTEG 8 8 8 9 24, TOLDEE 8,
+    strains -1, -0.5, 0, 0.5 and 1 %. Only the last line of each, which named the scratch folder, is left out.
+
+Reference values in the test: C11 of clamped-ion ELASTCON runs (ELASTCON, NUMDERIV 5, STEPSIZE 0.005, CLAMPION) of the
+same two decks, same program and day, from "SYMMETRIZED ELASTIC CONSTANTS FOR HEXAGONAL CASE, IN HARTREE": 3.991 (h-BN),
+and "FOR TRICLINIC CASE, IN HARTREE": 5.479 (polyacetylene).

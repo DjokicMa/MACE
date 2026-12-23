@@ -173,9 +173,10 @@ BASE_TEMPLATE_SHA256 = {
 # 1.1.7 (Marcus, round 116 "7 a"): the properties script keeps a POLARI run's fort.27 as $JOB.f27 and stages
 # $JOB.f28 / $JOB.f29 for a SPOLBP deck (tests/test_cry_prop_spolbp.py). 1.1.7 (Marcus, round 140 "2B"): no account is
 # built in; each template's account line is the marker comment (class TPL-DIGEST, V1-P456).
+# 1.2.0: the end of a job script runs only a MACE install's completion step (tests/test_job_script_completion_step.py).
 TEMPLATE_SHA256 = {
-    "submitcrystal23.sh": "e9fb1b1583853b6034a868abd25d78f50df62ece73887d08e545aa4ad7d20d27",
-    "submit_prop.sh": "ec5e52bb1ac29d76133fcbb59caf28e8b140d74c966d4cb17384a9f86a8a783a",
+    "submitcrystal23.sh": "7e5919c612e8ee93165c748442554a72ca09811d9905201370ee520611eb2a47",
+    "submit_prop.sh": "f97b4c0f27007658b8df5c01b0527fd37bccbcd4432d9fbd5c5fbd1514c47de5",
 }
 
 

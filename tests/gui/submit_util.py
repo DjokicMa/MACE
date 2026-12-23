@@ -46,6 +46,16 @@ class Served:
         self.proc, self.base, _ = H.start_server(self.root, self.tmp / "xdg", MACE_GUI_TEST_HOOKS="1",
                                                  MACE_GUI_NO_WARMUP="1", **self.env)
 
+    def own(self, folder="."):
+        """The user of this GUI allows the databases of ``folder``, made by the test itself (``mace queue trust``)."""
+        shell = {**os.environ, **fake_env(self.fake, self.tmp)}                 # a twin's
+        server = {k: v for k, v in {**os.environ, **self.env}.items() if k not in H.RUNNER_FOLDERS}
+        for env in (shell, dict(server, XDG_CONFIG_HOME=str(self.tmp / "xdg"))):
+            p = subprocess.run([sys.executable, str(MACE_CLI), "--no-banner", "queue", "trust", "."],
+                               cwd=str(self.root / folder), env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                               text=True, timeout=600)
+            assert p.returncode == 0, p.stdout + p.stderr
+
     def stop(self):
         self.proc.terminate()
         self.proc.wait(timeout=60)

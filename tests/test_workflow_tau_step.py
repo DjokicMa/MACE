@@ -281,6 +281,79 @@ def test_fallback_tau_out_of_range(engine):
     assert s["fallback"] and "outside 1-100000 fs" in s["reason"] and s["computed_fs"] > 1e5
 
 
+def test_the_noise_of_the_energies_is_said_in_the_summary(engine):
+    from test_transport_strain_energy import _noisy
+    rows, seq = _group(engine, {"m_star": 0.5, "carrier": "hole"})
+    eps = {m["member"]: m["strain"] for m in json.loads(
+        (Path(rows["x_p0pct"]["work_dir"]) / T.MANIFEST).read_text())["members"]}
+    for m, r in rows.items():
+        _done(engine, r, m, lambda t, m=m: _noisy(eps[m], t))
+    s = T.try_fit(engine, "dia", WID, "TAU", seq)
+    assert not s["fallback"] and any(w.startswith("C may be wrong by") for w in s["warnings"])
+    # a low confidence as a poor E1 is: used without strict
+    assert s["low_confidence"] and any(w.startswith("C may be wrong by") for w in s["low_confidence_reasons"])
+    assert not s["held"] and "to_go_on" not in s and T.line(s).endswith(", low confidence")
+    assert T.transport_gate(engine, "dia", WID, seq, "TRANSPORT")[0] == "go"
+
+
+def test_strict_holds_transport_for_a_noisy_c_and_says_how_to_go_on(engine, monkeypatch):
+    from mace.transport import strain
+    from test_transport_strain_energy import _noisy
+    real = strain.fit
+    monkeypatch.setattr(strain, "fit", lambda points, car: {**real(points, car), "E1_r2": 0.99})   # C alone is poor
+    rows, seq = _group(engine, {"m_star": 0.5, "carrier": "hole", "strict": True})
+    folder = Path(rows["x_p0pct"]["work_dir"])
+    manifest = json.loads((folder / T.MANIFEST).read_text())
+    eps = {m["member"]: m["strain"] for m in manifest["members"]}
+    for m, r in rows.items():
+        _done(engine, r, m, lambda t, m=m: _noisy(eps[m], t))
+    gate, s = T.transport_gate(engine, "dia", WID, seq, "TRANSPORT")
+    assert gate == "held" and s["held"] and s["results"]["hole"]["x"]["E1_r2"] == 0.99
+    assert [w[:17] for w in s["low_confidence_reasons"]] == ["C may be wrong by"]
+    line = T.line(s)
+    assert "strains: -0.02, -0.01, 0.01, 0.02" in line and "mace tau fit --c-from" in line
+    assert "low confidence: C may be wrong by" in line and f"mace workflow --process {WID}" in line and str(folder) in line
+    # the Workflows view: the step's own reason, not a plan with automatic progression off
+    from mace.gui.workflow import status_view
+    st = status_view(Path(engine.base_work_dir), None, WID, squeue=None, eta=False)
+    (node,) = [n for n in st["materials"][0]["nodes"] if n["calc_type"] == "TRANSPORT"]
+    assert node["state"] == "held" and node["help"] == "Held by its TAU step: see why."
+    assert f"mace workflow --process {WID}" in node["reason"]
+    # what the line says: strict off for this group, the summary away, and TRANSPORT may start
+    manifest["options"]["strict"] = False
+    (folder / T.MANIFEST).write_text(json.dumps(manifest))
+    (folder / T.SUMMARY).unlink()
+    assert T.transport_gate(engine, "dia", WID, seq, "TRANSPORT")[0] == "go"
+
+
+def test_the_larger_strains_the_held_line_names_end_the_warning_of_a_soft_crystal():
+    """C x cell volume = 2000 GPa A^3 (h-BN along c has about 1300): smooth energies, so only the usual noise counts."""
+    from mace.transport import strain
+    c, vol = 20.0, 100.0
+
+    def fit(strains):
+        return strain.fit([{"axis": "z" if e else None, "strain": e, "dimensionality": 3, "size": vol, "file": f"{e}.out",
+                            "cbm_ev": 5 + 3 * e, "vbm_ev": 2 * e, "tolinteg": (12, 12, 12, 14, 40),
+                            "energy_au": -80 + 0.5 * c * 1e9 * vol * 1e-30 * e * e / strain.HARTREE_J}
+                           for e in (0.0, *strains)], "hole")
+    assert fit(T.check_options({})["strains"])["C_warnings"][0].startswith("C may be wrong by")
+    larger = [-0.02, -0.01, 0.01, 0.02]
+    ft = fit(larger)
+    assert f"strains: {', '.join(map(str, larger))}" in T.better_c([-0.01, 0.01], 3)
+    assert ft["C"] == pytest.approx(c, rel=1e-3) and not ft["C_warnings"] and ft["C_error"] < 0.07
+    # already that large: only an own C is left; a slab has no --c-from
+    assert "strains" not in T.better_c(larger, 3) and "mace tau estimate --c " in T.better_c(larger, 2)
+
+
+def test_a_fitted_c_that_is_not_positive_falls_back_with_the_reason(engine):
+    rows, seq = _group(engine, {"m_star": 0.5, "carrier": "hole"})
+    from test_transport_strain_energy import _shifted
+    for m, r in rows.items():
+        _done(engine, r, m, (lambda t: _shifted(t, 0.01)) if m == "x_p0pct" else None)
+    s = T.try_fit(engine, "dia", WID, "TAU", seq)
+    assert s["fallback"] and "not positive" in s["reason"] and "effective mass" not in s["reason"]
+
+
 def test_low_confidence_is_used_and_flagged(engine):
     rows, seq = _group(engine, {"m_star": 0.5})              # electrons: diamond's CBM along x, R^2 0.54
     for m, r in rows.items():

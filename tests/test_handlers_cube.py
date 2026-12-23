@@ -129,3 +129,15 @@ def test_interactive_cube_slice_auto_renders_a_real_cube(tmp_path):
     cfg["show_atoms"] = False
     out = cube_h.plot_cube([str(cube)], cfg, str(tmp_path))
     assert out and all(Path(p).exists() for p in out)
+
+
+@pytest.mark.parametrize("token", ["--iso-b", "--iso-browse", "--slice-b=z", "--save=x.html", "--save-p", "-i", "--vis"])
+def test_a_shortened_output_flag_is_refused_too(token):
+    from mace.plotting.handlers.cube import _screen_engine_args
+    assert _screen_engine_args([token]) == ([], [token])
+
+
+def test_other_engine_flags_are_kept():
+    from mace.plotting.handlers.cube import _screen_engine_args
+    tokens = ["--iso", "0.01", "--slice", "z", "0.5", "--slices", "4", "--iso-count", "5", "--shape-iso", "-0.1", "--align-grids"]
+    assert _screen_engine_args(tokens) == (tokens, [])

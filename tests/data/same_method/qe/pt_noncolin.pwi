@@ -1,0 +1,16 @@
+&CONTROL
+ calculation='scf', prefix='pt_noncolin', outdir='./tmp_pt_noncolin', pseudo_dir='.'
+/
+&SYSTEM
+ ibrav=2, celldm(1)=7.40, nat=1, ntyp=1, ecutwfc=60, occupations='smearing', smearing='mv', degauss=0.02
+ noncolin=.true.
+/
+&ELECTRONS
+ conv_thr=1d-9
+/
+ATOMIC_SPECIES
+Pt 195.08 Pt_std_PBEsol-FR.upf
+ATOMIC_POSITIONS crystal
+Pt 0 0 0
+K_POINTS automatic
+4 4 4 0 0 0

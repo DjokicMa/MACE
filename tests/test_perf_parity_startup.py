@@ -128,7 +128,7 @@ def _run_command(kind, root, site=None, importtime=False):
     cwd = root / "cwd"
     cwd.mkdir(parents=True)
     if kind == "status_db":
-        _make_materials_db(root / "setup", cwd)
+        _make_materials_db(root, cwd)               # (by the MACE of the same user)
     flags = ["-X", "importtime"] if importtime else []
     if kind == "callback":
         # the job scripts export PYTHONPATH=$MACE_SUBMIT_HOME before running manager.py
@@ -500,7 +500,7 @@ def test_print_timings(tmp_path, capsys):
             cwd = root / "cwd"
             cwd.mkdir(parents=True)
             if kind == "status_db":
-                _make_materials_db(root / "setup", cwd)
+                _make_materials_db(root, cwd)               # (by the MACE of the same user)
             if kind == "callback":
                 args = [sys.executable, str(MANAGER), "--callback-mode", "completion"]
                 env = make_env(root, pythonpath=REPO_ROOT)

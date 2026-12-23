@@ -23,6 +23,8 @@ def walk(db):
     with sqlite3.connect(str(db)) as conn:
         for (mid,) in conn.execute("SELECT material_id FROM materials ORDER BY material_id"):
             for r in rows.key_results(conn, mid)["rows"]:
+                if r["key"] == "fermi_energy_au":       # the golden holds the stored number, in Hartree
+                    r["value"] /= 27.211386245988
                 out.append({"material_id": mid, "family": r["family"], "method": r["method"], "primary": r["primary"],
                             "key": r["key"], "value": r["value"], "type_label": r["type_label"]})
     return out

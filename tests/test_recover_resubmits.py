@@ -22,6 +22,7 @@ import pytest
 from array_helpers import callback, rows
 from conftest import REPO_ROOT, find_data
 from fake_slurm import FakeSlurm
+from queue_budget_helpers import own
 
 MACE_CLI = REPO_ROOT / "mace_cli"
 
@@ -532,11 +533,13 @@ def test_recover_uses_the_queue_budget_not_115s_250_limit(tmp_path):
                MACE_QUEUE_STATE_DIR=str(tmp_path / "qs"))
     work = tmp_path / "w"
     _seed(work, "oom_opt")
+    own(env, work)
     out = _ok(_recover(env, work, "--yes"))
     assert "Queue nearly full" not in out and "Resubmitted 1 of 1 calculation(s)." in out, out
     # an explicit --max-jobs still throttles
     work2 = tmp_path / "w2"
     _seed(work2, "oom_opt")
+    own(env, work2)
     out = _recover(env, work2, "--yes", "--max-jobs", "240", "--reserve", "20").stdout
     assert "Queue nearly full (231/240)" in out, out
 

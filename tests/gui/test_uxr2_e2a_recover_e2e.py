@@ -32,6 +32,7 @@ def app(tmp_path):
     try:
         w, ready = _seed(s.root, job_id=READY[0], name=READY[1])
         _, nofix = _seed(s.root, job_id=NOFIX[0], name=NOFIX[1])
+        s.own()
         (w / f"{NOFIX[1]}.sh").unlink()                     # the memory fix has no job script to change
         s.fake.update(sacct_rows={"": [f"{READY[0]}|{READY[1]}|OUT_OF_MEMORY|00:10:00|{w}",
                                        f"{NOFIX[0]}|{NOFIX[1]}|OUT_OF_MEMORY|00:10:00|{w}"]})

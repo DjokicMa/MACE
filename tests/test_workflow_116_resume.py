@@ -50,6 +50,7 @@ if str(HERE) not in sys.path:
 from corpus_golden.run import _FIXED_ENV, _WORK_DIRS  # noqa: E402  (read-only reuse of the harness's child env)
 from fake_modules import FakeModules  # noqa: E402
 from fake_slurm import FakeSlurm  # noqa: E402
+from queue_budget_helpers import own  # noqa: E402
 
 DATA = HERE / "data" / "workflow_116"
 ARCHIVE = DATA / "fixtures.tar.xz"
@@ -371,6 +372,8 @@ def test_1_1_6_folder_is_resumed(name, isolated_dir, archive_blob, monkeypatch):
             fake.add_record(id=str(r["slurm_job_id"]), state="RUNNING", user="tester",
                             name=Path(r["input_file"]).stem, workdir=r["work_dir"],
                             command=str(Path(r["input_file"]).with_suffix(".sh")))
+
+    own(env, plan_dir)
 
     # 1. --status reads the 1.1.6 folder
     def status():

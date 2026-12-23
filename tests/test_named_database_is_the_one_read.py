@@ -29,6 +29,9 @@ def test_every_command_reads_the_named_database_in_a_workflow_folder(tmp_path, o
     if setup is not None:
         setup(cwd)
     wf = _workflow(cwd)
+    if name == "workflow":          # a plan the test wrote itself: allowed first, as its user does
+        trust = [MACE_CLI, "--no-banner", "queue", "trust", "plan.json"]
+        assert _run(tmp_path, cwd, trust, tmp_path / "trust.txt")[0].returncode == 0
     p, opened = _run(tmp_path, cwd, _argv(words, ["--db", one_row]), tmp_path / "opened.txt")
     assert str(one_row.resolve()) in opened and str(wf) not in opened, (sorted(opened), (p.stdout + p.stderr)[-2000:])
 

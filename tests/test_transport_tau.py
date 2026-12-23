@@ -178,10 +178,12 @@ def test_the_real_series_reads():
 
 
 def test_fitted_c_matches_the_elastcon_c11():
-    """The clamped-ion C of the strain series against ELASTCON's C11 (1150.4 GPa) of the same diamond."""
+    """The clamped-ion C of the strain series against ELASTCON's C11 (1150.4 GPa) of the same diamond: both from
+    energies with D3. The noise of these five runs (7e-6 Ha) allows 5 % (``C_error``); they differ by 1.8 %."""
     ft = strain.fit([strain.read_point(f) for f in SERIES], "hole")
-    assert ft["C_unit"] == "GPa" and ft["C"] == pytest.approx(1150.4, rel=0.01)
-    assert ft["C_r2"] > 0.999
+    assert ft["C_unit"] == "GPa" and ft["C"] == pytest.approx(1150.4, rel=0.02)
+    assert ft["C_error"] == pytest.approx(0.051, abs=0.001) and not ft["C_warnings"]
+    assert ft["C_r2"] > 0.99                                  # 0.9953; the slope without D3 made it 0.9999
     # diamond's triply degenerate VBM splits under uniaxial strain: flagged, not hidden
     assert ft["E1_r2"] < 0.95 and ft["warnings"]
 

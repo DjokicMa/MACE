@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from conftest import REPO_ROOT
+from queue_budget_helpers import own
 from test_codes_lammps_read import assemble
 from test_codes_qe_read import stage
 from test_mcp_server import Client
@@ -142,6 +143,9 @@ def test_the_queue_manager_registers_hidden_runs_only_with_the_option(tree, tmp_
         for n in ("workflow_scripts", "workflow_configs", "workflow_outputs"):    # workflow folders mark one
             (d / n).mkdir()
     db = tree / "materials.db"
+    run(tree, db)                             # (a workflow's files without a database: the user's word comes first)
+    assert not _registered(db)
+    own(_env(tmp_path), tree)
     run(tree, db)
     assert db.is_file()
     first = _rel(tree, _registered(db))
